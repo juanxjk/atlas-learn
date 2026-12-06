@@ -1,7 +1,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-use atlas_core::profiles::{DEFAULT_ID, MAX_NAME, Profiles};
+use atlas_core::profiles::{DEFAULT_ID, MAX_NAME, Profiles, Session};
+use atlas_core::study::Prompt;
 use atlas_core::{Db, Error, ImportOptions};
 
 const NOW: i64 = 1_800_000_000;
@@ -256,4 +257,65 @@ fn keeps_everything_beside_the_file_it_was_given() {
     for bad in ["", ":memory:", "folder/.."] {
         assert!(Profiles::new(bad.into()).is_err(), "{bad:?}");
     }
+}
+
+#[test]
+fn refuses_calls_made_for_a_profile_that_is_no_longer_open() {
+    let folder = Folder::new();
+    let mut session = Session::start(folder.store(), NOW).unwrap();
+    let ana = session.create("Ana").unwrap();
+    assert_eq!(session.list().unwrap().active, DEFAULT_ID);
+    assert!(matches!(session.db(&ana), Err(Error::Rejected(_))));
+
+    // Both profiles hold a card with the same id.
+    session.switch(&ana, NOW).unwrap();
+    add(session.db(&ana).unwrap());
+    let topic = session.db(&ana).unwrap().topics(NOW).unwrap()[0].id;
+    let Prompt::Card { id, .. } = session.db(&ana).unwrap().drill(topic, NOW).unwrap()[0] else {
+        panic!("expected a card");
+    };
+    session.switch(DEFAULT_ID, NOW).unwrap();
+    add(session.db(DEFAULT_ID).unwrap());
+    let late = session
+        .db(&ana)
+        .and_then(|db| db.answer_card(id, true, 5, NOW));
+    assert!(matches!(late, Err(Error::Rejected(_))));
+
+    session.switch(&ana, NOW).unwrap();
+    let queue = session.db(&ana).unwrap().drill(topic, NOW).unwrap();
+    assert_eq!(
+        queue.len(),
+        1,
+        "the late answer changed nothing here either"
+    );
+}
+
+#[test]
+fn opens_the_last_used_profile_and_falls_back_when_it_cannot() {
+    let folder = Folder::new();
+    let mut session = Session::start(folder.store(), NOW).unwrap();
+    let ana = session.create("Ana").unwrap();
+    session.switch(&ana, NOW).unwrap();
+    assert!(session.switch("0000000000000000", NOW).is_err());
+    assert_eq!(session.list().unwrap().active, ana);
+    drop(session);
+
+    let again = Session::start(folder.store(), NOW).unwrap();
+    assert_eq!(again.list().unwrap().active, ana);
+    drop(again);
+
+    fs::remove_file(folder.0.join(format!("atlas.db.profile-{ana}.db"))).unwrap();
+    let mut session = Session::start(folder.store(), NOW).unwrap();
+    let list = session.list().unwrap();
+    assert_eq!(list.active, DEFAULT_ID);
+    assert!(list.warning.unwrap().contains("Ana"));
+    assert!(session.switch(&ana, NOW).is_err());
+    assert_eq!(session.list().unwrap().active, DEFAULT_ID);
+    session.switch(DEFAULT_ID, NOW).unwrap();
+    assert_eq!(session.list().unwrap().warning, None);
+    assert_eq!(
+        folder.store().load().unwrap().current,
+        ana,
+        "tried again next time"
+    );
 }

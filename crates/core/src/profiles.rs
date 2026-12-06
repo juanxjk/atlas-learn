@@ -41,6 +41,88 @@ pub struct Profiles {
     name: String,
 }
 
+/// What the interface needs to show the profiles.
+#[derive(Debug, Serialize)]
+pub struct ProfileList {
+    /// The profile that is open.
+    pub active: String,
+    pub profiles: Vec<Profile>,
+    /// Why the profile used last is not the one open.
+    pub warning: Option<String>,
+}
+
+/// The one profile that is open. Data is only reached by naming it, so a call
+/// made before a switch cannot act on another profile's data.
+pub struct Session {
+    store: Profiles,
+    active: String,
+    db: Db,
+    warning: Option<String>,
+}
+
+impl Session {
+    /// Opens the profile used last, or the default one if that fails.
+    pub fn start(store: Profiles, now: i64) -> Result<Self> {
+        let registry = store.load()?;
+        let mut active = registry.current.clone();
+        let mut warning = None;
+        let db = match store.open(&active, now) {
+            Ok(db) => db,
+            Err(error) if active != DEFAULT_ID => {
+                let name = &find(&registry, &active)?.name;
+                warning = Some(format!("Could not open the profile \"{name}\": {error}"));
+                active = DEFAULT_ID.into();
+                store.open(&active, now)?
+            }
+            Err(error) => return Err(error),
+        };
+        Ok(Self {
+            store,
+            active,
+            db,
+            warning,
+        })
+    }
+
+    /// The database, only if `profile` is the one open.
+    pub fn db(&mut self, profile: &str) -> Result<&mut Db> {
+        if profile != self.active {
+            return Err(Error::Rejected(
+                "another profile is open now, so nothing was changed".into(),
+            ));
+        }
+        Ok(&mut self.db)
+    }
+
+    pub fn list(&self) -> Result<ProfileList> {
+        Ok(ProfileList {
+            active: self.active.clone(),
+            profiles: self.store.load()?.profiles,
+            warning: self.warning.clone(),
+        })
+    }
+
+    pub fn create(&self, name: &str) -> Result<String> {
+        Ok(self.store.create(name)?.id)
+    }
+
+    pub fn rename(&self, id: &str, name: &str) -> Result<()> {
+        self.store.rename(id, name)
+    }
+
+    /// Opens another profile. On failure the current one stays open.
+    pub fn switch(&mut self, id: &str, now: i64) -> Result<()> {
+        if id != self.active {
+            let db = self.store.open(id, now)?;
+            self.store.set_current(id)?;
+            self.db = db;
+            self.active = id.into();
+        }
+        self.warning = None;
+        Ok(())
+    }
+}
+
 impl Profiles {
     /// `main` is the database of the default profile, normally `db::default_path()`.
     pub fn new(main: PathBuf) -> Result<Self> {
