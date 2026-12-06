@@ -40,6 +40,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 ## Interface
 
 - [x] About page
+- [ ] Settings page, including your OpenRouter key
 - [ ] English, Brazilian Portuguese and Spanish (English only today)
 - [ ] Full keyboard access and clearer feedback for colour-blind users
 
