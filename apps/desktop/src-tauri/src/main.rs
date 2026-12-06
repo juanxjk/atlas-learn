@@ -4,7 +4,7 @@
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use atlas_core::study::{StoredItem, Topic};
+use atlas_core::study::{Feedback, Prompt, StoredItem, Topic};
 use atlas_core::{Db, ImportOptions, ImportReport};
 use serde::Serialize;
 use tauri::State;
@@ -54,6 +54,27 @@ fn items(app: State<App>, topic: i64) -> Reply<Vec<StoredItem>> {
 }
 
 #[tauri::command]
+fn drill(app: State<App>, topic: i64) -> Reply<Vec<Prompt>> {
+    Ok(app.db().drill(topic, now())?)
+}
+
+#[tauri::command]
+fn answer_card(app: State<App>, id: i64, remembered: bool, ms: i64) -> Reply<()> {
+    Ok(app.db().answer_card(id, remembered, ms, now())?)
+}
+
+#[tauri::command]
+fn answer_choice(
+    app: State<App>,
+    id: i64,
+    chosen: usize,
+    guessed: bool,
+    ms: i64,
+) -> Reply<Feedback> {
+    Ok(app.db().answer_choice(id, chosen, guessed, ms, now())?)
+}
+
+#[tauri::command]
 fn import_content(app: State<App>, json: String, options: ImportOptions) -> Reply<ImportReport> {
     Ok(app.db().import(&json, "app", options, now())?)
 }
@@ -80,6 +101,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             topics,
             items,
+            drill,
+            answer_card,
+            answer_choice,
             import_content,
             agent_prompt
         ])

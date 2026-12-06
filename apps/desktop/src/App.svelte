@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, failure, type Topic } from "./lib/api";
   import Browse from "./lib/Browse.svelte";
+  import Drill from "./lib/Drill.svelte";
   import Import from "./lib/Import.svelte";
   import TopicTree from "./lib/TopicTree.svelte";
 
@@ -52,11 +53,14 @@
         <h2>{current.name}</h2>
         <nav>
           <button class:active={view === "browse"} onclick={() => open("browse")}>Browse</button>
+          <button class:active={view === "drill"} onclick={() => open("drill")}>Drill ({current.due})</button>
         </nav>
       </header>
       {#key `${view}:${current.id}`}
         {#if view === "browse"}
           <Browse topic={current.id} />
+        {:else if view === "drill"}
+          <Drill topic={current.id} done={refresh} />
         {/if}
       {/key}
     {:else}
