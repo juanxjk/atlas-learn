@@ -30,6 +30,7 @@ The checklist is the heart of the plan. **Each item is exactly one commit** in C
 - Write each item as: `- [ ] N. <commit message> — check: <command or manual step>`.
 - A check is something that can fail: a `cargo test` filter, `cargo clippy -- -D warnings`, `pnpm check`, or a precise manual step in the app ("paste payload X; nothing executes").
 - Say which branch and worktree each item is committed on: the code branch (`dev` or a `feat/<topic>` branch in `worktrees/feat-<topic>`) or `documentation`. Design changes need a `docs(...)` item on `documentation` (AGENTS.md: update the docs when behavior changes).
+- If public users can see the change, add a `docs(readme)` item.
 - Steps that need the user (approve the plan, install a tool, push, merge, sign) are **gates**, listed separately. They are not checklist items.
 
 ## 4. Security, data and contract

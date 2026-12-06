@@ -2,9 +2,21 @@
 
 ## Project
 
-Atlas Learn is an open-source, local-first desktop app for studying with notes, quick cards and multiple-choice questions. It is in the design stage: there is no code yet.
+Atlas Learn is an open-source, local-first desktop app for studying with notes, quick cards and multiple-choice questions. It is an early prototype.
 
-Planned stack: Rust, Tauri, SQLite and an MCP server for AI agents.
+Stack: Rust, Tauri 2, SQLite, Svelte and, later, an MCP server for AI agents.
+
+- `crates/core`: import format, storage, scheduling, exams and seeds
+- `apps/desktop`: Svelte interface and the Tauri app in `src-tauri`
+- `prompts/agent-system-prompt.txt`: must stay in step with the import format
+
+## Toolchain and checks
+
+Rust and Node are managed with asdf and pinned in `.tool-versions`.
+
+- Frontend, in `apps/desktop`: `pnpm check`, `pnpm test`, `pnpm build` (build before compiling the app)
+- Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
+- Run the app: `pnpm tauri dev`. Set `ATLAS_LEARN_DB` to a temporary file to keep your own data out of it.
 
 ## Branches and documentation
 
@@ -18,6 +30,8 @@ Planned stack: Rust, Tauri, SQLite and an MCP server for AI agents.
 
 ## Plans
 
+- Use the `create-plan` skill.
+- A plan has a checklist, and every checklist item is one commit.
 - Write a plan and get it approved before starting implementation work.
 - Every plan has its own orphan branch named `plans-<topic>`, checked out in `worktrees/plans-<topic>`: `git worktree add --orphan -b plans-<topic> worktrees/plans-<topic>`
 - Plan branches contain only `.md` files.
@@ -25,6 +39,8 @@ Planned stack: Rust, Tauri, SQLite and an MCP server for AI agents.
 
 ## Project rules
 
+- When the project has something new and useful to show public users, update `README.md` in the same piece of work.
+- The interface will support English, Brazilian Portuguese and Spanish. Study content stays in the language the user wrote.
 - User data stays on the user's machine. Require no account or remote server.
 - The app calls no AI provider. Agents connect to it.
 - All content, from any source, passes the same validation.
