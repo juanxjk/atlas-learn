@@ -2,6 +2,7 @@
   import { api, failure, type Topic } from "./lib/api";
   import Browse from "./lib/Browse.svelte";
   import Drill from "./lib/Drill.svelte";
+  import Exam from "./lib/Exam.svelte";
   import Import from "./lib/Import.svelte";
   import TopicTree from "./lib/TopicTree.svelte";
 
@@ -54,6 +55,7 @@
         <nav>
           <button class:active={view === "browse"} onclick={() => open("browse")}>Browse</button>
           <button class:active={view === "drill"} onclick={() => open("drill")}>Drill ({current.due})</button>
+          <button class:active={view === "exam"} onclick={() => open("exam")}>Exam</button>
         </nav>
       </header>
       {#key `${view}:${current.id}`}
@@ -61,6 +63,8 @@
           <Browse topic={current.id} />
         {:else if view === "drill"}
           <Drill topic={current.id} done={refresh} />
+        {:else}
+          <Exam {topics} start={current.id} done={refresh} />
         {/if}
       {/key}
     {:else}

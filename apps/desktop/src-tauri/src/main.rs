@@ -4,6 +4,7 @@
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::study::{Feedback, Prompt, StoredItem, Topic};
 use atlas_core::{Db, ImportOptions, ImportReport};
 use serde::Serialize;
@@ -75,6 +76,16 @@ fn answer_choice(
 }
 
 #[tauri::command]
+fn start_exam(app: State<App>, topics: Vec<i64>, count: usize) -> Reply<Exam> {
+    Ok(app.db().start_exam(&topics, count, now())?)
+}
+
+#[tauri::command]
+fn submit_exam(app: State<App>, exam: i64, answers: Vec<Option<usize>>) -> Reply<ExamResult> {
+    Ok(app.db().submit_exam(exam, &answers, now())?)
+}
+
+#[tauri::command]
 fn import_content(app: State<App>, json: String, options: ImportOptions) -> Reply<ImportReport> {
     Ok(app.db().import(&json, "app", options, now())?)
 }
@@ -104,6 +115,8 @@ fn main() {
             drill,
             answer_card,
             answer_choice,
+            start_exam,
+            submit_exam,
             import_content,
             agent_prompt
         ])
