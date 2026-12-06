@@ -74,6 +74,9 @@ export type Api = ReturnType<typeof apiFor>;
 
 export const profilesApi = {
   list: () => invoke<ProfileList>("profiles"),
+  create: (name: string) => invoke<string>("create_profile", { name }),
+  rename: (id: string, name: string) => invoke<void>("rename_profile", { id, name }),
+  switch: (id: string) => invoke<void>("switch_profile", { id }),
 };
 
 export const failure = (e: unknown): Failure =>

@@ -7,6 +7,8 @@
   import { failure, type Topic } from "./api";
   import { provideApi } from "./context";
   import NameInput from "./NameInput.svelte";
+  import { profiles } from "./profiles.svelte";
+  import ProfileSwitcher from "./ProfileSwitcher.svelte";
   import Browse from "./Browse.svelte";
   import Drill from "./Drill.svelte";
   import Exam from "./Exam.svelte";
@@ -89,6 +91,7 @@
 <div class="layout">
   <aside>
     <h1>Atlas Learn</h1>
+    <ProfileSwitcher />
     <div class="section">
       <h2>Topics</h2>
       <button class="icon" aria-label="New topic" title="New topic" onclick={() => (addingTop = true)}><Plus size={16} /></button>
@@ -110,6 +113,8 @@
         </div>
       </div>
     {/if}
+    {#if profiles.list?.warning}<p class="bad" role="alert">{profiles.list.warning}</p>{/if}
+    {#if profiles.error}<p class="bad" role="alert">{profiles.error}</p>{/if}
     {#if error}<p class="bad">{error}</p>{/if}
     {#if notice}<p class="good" role="status">{notice}</p>{/if}
     {#if view === "import"}

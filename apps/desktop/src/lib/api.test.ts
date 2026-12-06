@@ -48,9 +48,9 @@ describe("api", () => {
 
   it("names its profile in every data call", () => {
     callEverything("ana");
-    const unbound = ["agent_prompt", "profiles"];
+    const unbound = ["agent_prompt", "profiles", "create_profile", "rename_profile", "switch_profile"];
     for (const [command, args] of calls.filter(([command]) => !unbound.includes(command))) {
-      if (!command.endsWith("_profile")) expect(args.profile, command).toBe("ana");
+      expect(args.profile, command).toBe("ana");
     }
   });
 });

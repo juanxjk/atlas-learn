@@ -1,19 +1,16 @@
 <script lang="ts">
-  import { failure, profilesApi, type ProfileList } from "./lib/api";
+  import { loadProfiles, profiles } from "./lib/profiles.svelte";
   import Workspace from "./lib/Workspace.svelte";
 
-  let profiles = $state<ProfileList | null>(null);
-  let error = $state("");
-
-  profilesApi.list().then(
-    (list) => (profiles = list),
-    (e) => (error = failure(e).message),
-  );
+  loadProfiles();
 </script>
 
-{#if error}<p class="bad">{error}</p>{/if}
-{#if profiles}
-  {#key profiles.active}
-    <Workspace profile={profiles.active} />
+{#if profiles.switching}
+  <p class="muted" role="status">Opening profile…</p>
+{:else if profiles.list}
+  {#key profiles.list.active}
+    <Workspace profile={profiles.list.active} />
   {/key}
+{:else if profiles.error}
+  <p class="bad">{profiles.error}</p>
 {/if}

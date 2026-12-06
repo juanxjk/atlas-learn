@@ -61,6 +61,21 @@ fn profiles(app: State<App>) -> Reply<ProfileList> {
 }
 
 #[tauri::command]
+fn create_profile(app: State<App>, name: String) -> Reply<String> {
+    Ok(app.session().create(&name)?)
+}
+
+#[tauri::command]
+fn rename_profile(app: State<App>, id: String, name: String) -> Reply<()> {
+    Ok(app.session().rename(&id, &name)?)
+}
+
+#[tauri::command]
+fn switch_profile(app: State<App>, id: String) -> Reply<()> {
+    Ok(app.session().switch(&id, now())?)
+}
+
+#[tauri::command]
 fn topics(app: State<App>, profile: String) -> Reply<Vec<Topic>> {
     app.with(&profile, |db| db.topics(now()))
 }
@@ -194,6 +209,9 @@ fn main() {
         .manage(App(Mutex::new(session)))
         .invoke_handler(tauri::generate_handler![
             profiles,
+            create_profile,
+            rename_profile,
+            switch_profile,
             topics,
             create_topic,
             rename_topic,
