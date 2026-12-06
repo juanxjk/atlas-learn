@@ -1,4 +1,6 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
+import type { LinkName } from "./links";
 
 export type Topic = {
   id: number;
@@ -85,6 +87,13 @@ export const profilesApi = {
   create: (name: string) => invoke<string>("create_profile", { name }),
   rename: (id: string, name: string) => invoke<void>("rename_profile", { id, name }),
   switch: (id: string) => invoke<void>("switch_profile", { id }),
+};
+
+/** The version the app was built with. */
+export const appVersion = () => getVersion();
+
+export const appApi = {
+  openLink: (link: LinkName) => invoke<void>("open_link", { link }),
 };
 
 export const failure = (e: unknown): Failure =>

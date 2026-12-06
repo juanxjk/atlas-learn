@@ -10,5 +10,6 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 atlas-core = { path = "../../../crates/core" }
 atlas-runner = { path = "../../../crates/runner" }
+open = { version = "5.4", features = ["shellexecute-on-windows"] }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }

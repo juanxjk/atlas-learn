@@ -1,6 +1,8 @@
 // Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod links;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -11,6 +13,7 @@ use atlas_core::study::{Feedback, Prompt, StoredItem, Topic};
 use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
 use atlas_runner::{Language, Outcome, process};
+use links::Link;
 use serde::Serialize;
 use tauri::State;
 
@@ -249,6 +252,15 @@ fn stop_script(runner: State<Runner>) {
     }
 }
 
+/// Opens one of the app's own links in the system browser, on the user's click.
+#[tauri::command(async)]
+fn open_link(link: Link) -> Reply<()> {
+    open::that_detached(link.url()).map_err(|_| Failure {
+        message: "Could not open the browser. Copy the address instead.".into(),
+        details: Vec::new(),
+    })
+}
+
 #[tauri::command]
 fn agent_prompt() -> &'static str {
     AGENT_PROMPT
@@ -291,7 +303,8 @@ fn main() {
             update_note,
             run_script,
             stop_script,
-            agent_prompt
+            agent_prompt,
+            open_link
         ])
         .run(tauri::generate_context!())
         .expect("could not start Atlas Learn");
