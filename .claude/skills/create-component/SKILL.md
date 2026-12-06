@@ -1,0 +1,50 @@
+---
+name: create-component
+description: Write or change a Svelte 5 component in the Atlas Learn desktop app (apps/desktop/src). Use when adding a screen, panel, editor or other component, or when changing how a component loads data, renders content or handles unsaved edits.
+---
+
+# Create a component
+
+Components live in `apps/desktop/src/lib/` (PascalCase `.svelte`) and are mounted from `App.svelte`. Logic that can be tested without the DOM goes in a plain `.ts` module beside them (as `toolbar.ts` and `languages.ts`), see `create-test`.
+
+## Svelte 5 runes only
+
+- Props: `let { topic, done }: { topic: number; done: () => void } = $props();` with an inline type. Callbacks are props (`done`, `close`, `select`), not events.
+- State with `$state`, computed values with `$derived`. Event handlers as attributes: `onclick={...}`.
+- Shared state goes in a `.svelte.ts` module, as `unsaved.svelte.ts` does.
+
+## Talking to the backend
+
+- Call only through `api` in `src/lib/api.ts`, with its types (`Topic`, `Item`, `Prompt`, `Failure`...). Never call `invoke` from a component. A new command is added there first (see `add-tauri-command`).
+- Catch errors with `failure(e)` and show `failure(e).message` (and `details` when there are any) in `<p class="bad">`.
+- Guard actions against double clicks with a `busy` flag, as `Drill.svelte` does with `once`.
+
+## Load data once, not in `$effect`
+
+Load in `onMount` (or once at the top of the script), not in an `$effect`. An `$effect` reruns whenever anything it reads changes: in `Drill.svelte` it reloaded the drill queue each time the topic counts refreshed after an answer, which skipped items. `App.svelte` already remounts the screen with `` {#key `${view}:${current.id}`} `` when the view or topic changes. Keep `$effect` for syncing with the DOM or outside state (highlighting in `Markdown.svelte`, `unsaved.dirty` in `NoteEditor.svelte`).
+
+## Render content safely
+
+All study content is untrusted (it may come from an agent that read hostile pages).
+
+- Render Markdown and formulas only with `<Markdown source={...} />`, which uses `render` from `markdown.ts` (raw HTML escaped, links and images shown as text, DOMPurify, KaTeX with its default `trust: false`).
+- Everything else as plain text with `{value}`. No `{@html}` anywhere except `Markdown.svelte`; no `innerHTML`.
+- Never load remote URLs; the CSP in `tauri.conf.json` blocks them anyway.
+
+## Styling
+
+- Use the classes and tokens in `src/app.css`: `--bg`, `--panel`, `--line`, `--text`, `--muted`, `--accent`, `--good`, `--bad` (they cover light and dark), and classes such as `.panel`, `.actions`, `.muted`, `.bad`, `button.primary`.
+- Add new shared rules to `app.css`; no hard-coded colors, no CSS frameworks, no inline `<script>`.
+- Interface text is English for now and will be translated (`AGENTS.md`): keep strings short and whole, not built from pieces.
+
+## Accessibility
+
+- Real `<button>`s for actions and `<label>` around inputs. Do not remove the `:focus-visible` outline.
+- Give icon-only controls, toolbars and regions an `aria-label` (see `NoteEditor.svelte`). Dialogs get a `role` (`alertdialog` for the unsaved-changes prompt).
+- Everything must work with the keyboard alone.
+
+## Unsaved changes
+
+A component that edits text sets `unsaved.dirty` while its content differs from what it opened with, and clears `dirty` and `pending` when it closes (see `NoteEditor.svelte`). Navigation that could lose edits goes through `leave(() => ...)` from `unsaved.svelte.ts`; `App.svelte` shows the "Discard unsaved changes?" prompt.
+
+Then run `pnpm check`, `pnpm test`, `pnpm build` and the `verify-ui` skill.

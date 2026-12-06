@@ -10,6 +10,7 @@ pub const SEEDS: &[&str] = &[
     include_str!("../seeds/python.json"),
     include_str!("../seeds/javascript.json"),
     include_str!("../seeds/rust.json"),
+    include_str!("../seeds/lua.json"),
 ];
 
 impl Db {
