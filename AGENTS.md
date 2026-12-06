@@ -23,6 +23,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 ## Branches and documentation
 
+- After a branch is merged into `dev`, remove its worktree (only if clean and unused) and delete the branch with `git branch -d`. Leave unmerged branches, `documentation` and `plans-*` alone. A new branch with no commits of its own also looks merged: do not delete one that is still in use.
 - All worktrees live in `worktrees/` at the repository root, which is gitignored. Never create one elsewhere or commit that folder. Do not run `git clean -x` with `-ff`, which would delete them.
 - `dev` holds the code.
 - `documentation` is a separate (orphan) branch for technical plans and notes, checked out as a worktree in `worktrees/documentation`. Read it before designing or building anything.
