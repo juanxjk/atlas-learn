@@ -34,6 +34,7 @@ export type ExamResult = {
 };
 export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number };
 export type MergeReport = { items_moved: number; renamed_keys: string[] };
+export type Outcome = { output: string; error: string | null; truncated: boolean };
 export type Profile = { id: string; name: string };
 export type ProfileList = { active: string; profiles: Profile[]; warning: string | null };
 export type Failure = { message: string; details: string[] };
@@ -71,6 +72,13 @@ export const apiFor = (profile: string) => ({
 });
 
 export type Api = ReturnType<typeof apiFor>;
+
+// Scripts touch no profile data, so these are not bound to one.
+export const runnerApi = {
+  run: (language: "lua" | "javascript", source: string) =>
+    invoke<Outcome>("run_script", { language, source }),
+  stop: () => invoke<void>("stop_script"),
+};
 
 export const profilesApi = {
   list: () => invoke<ProfileList>("profiles"),

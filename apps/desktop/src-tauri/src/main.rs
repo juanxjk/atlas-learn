@@ -1,7 +1,8 @@
 // Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_core::exam::{Exam, ExamResult};
@@ -9,6 +10,7 @@ use atlas_core::profiles::{ProfileList, Profiles, Session};
 use atlas_core::study::{Feedback, Prompt, StoredItem, Topic};
 use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
+use atlas_runner::{Language, Outcome, process};
 use serde::Serialize;
 use tauri::State;
 
@@ -37,6 +39,16 @@ impl App {
         action: impl FnOnce(&mut Db) -> atlas_core::Result<T>,
     ) -> Reply<T> {
         Ok(action(self.session()?.db(profile)?)?)
+    }
+}
+
+/// The stop flag of the script now running, if any. Separate from the database lock.
+#[derive(Default)]
+struct Runner(Mutex<Option<Arc<AtomicBool>>>);
+
+impl Runner {
+    fn current(&self) -> MutexGuard<'_, Option<Arc<AtomicBool>>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
@@ -202,6 +214,41 @@ fn update_note(
     })
 }
 
+/// Runs only on the user's request, in a child process, never on the UI thread.
+#[tauri::command]
+async fn run_script(
+    runner: State<'_, Runner>,
+    language: Language,
+    source: String,
+) -> Result<Outcome, Failure> {
+    let fail = |message: &str| Failure {
+        message: message.into(),
+        details: Vec::new(),
+    };
+    let program = std::env::current_exe().map_err(|e| fail(&e.to_string()))?;
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let mut current = runner.current();
+        if current.is_some() {
+            return Err(fail("a script is already running"));
+        }
+        *current = Some(stop.clone());
+    }
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        process::run(&program, language, &source, process::TIMEOUT, &stop)
+    })
+    .await;
+    *runner.current() = None;
+    outcome.map_err(|_| fail("the script runner failed"))
+}
+
+#[tauri::command]
+fn stop_script(runner: State<Runner>) {
+    if let Some(stop) = runner.current().as_ref() {
+        stop.store(true, Ordering::Relaxed);
+    }
+}
+
 #[tauri::command]
 fn agent_prompt() -> &'static str {
     AGENT_PROMPT
@@ -213,9 +260,15 @@ fn open() -> Result<Session, Box<dyn std::error::Error>> {
 }
 
 fn main() {
+    // The same program is the script runner: it must not open the database or a window.
+    if std::env::args().nth(1).as_deref() == Some(process::ARGUMENT) {
+        process::child_main();
+        return;
+    }
     let session = open().map(Mutex::new).map_err(|e| e.to_string());
     tauri::Builder::default()
         .manage(App(session))
+        .manage(Runner::default())
         .invoke_handler(tauri::generate_handler![
             profiles,
             create_profile,
@@ -236,6 +289,8 @@ fn main() {
             import_content,
             create_note,
             update_note,
+            run_script,
+            stop_script,
             agent_prompt
         ])
         .run(tauri::generate_context!())

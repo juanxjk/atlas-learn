@@ -109,4 +109,43 @@ select { font: inherit; font-size: .85rem; color: inherit; background: var(--pan
 .tok-operator, .tok-punctuation { color: var(--muted); }
 .md pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .8rem; }
 .toolbar button.icon { width: 2rem; height: 2rem; border-color: var(--line); background: var(--panel); color: var(--text); }
+.runbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .6rem; }
+.runbar .actions { margin: 0; }
+.runbar select { margin-left: .4rem; }
+.output { margin: .5rem 0; max-height: 40vh; overflow: auto; font-family: ui-monospace, monospace; }
+
+/* Window sizes. The sidebar keeps its buttons in view: only the topic list scrolls. */
+.layout { grid-template-columns: clamp(200px, 26vw, 280px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+aside { min-height: 0; overflow: hidden; }
+aside > .tree { min-height: 0; overflow-y: auto; }
+aside > button, aside > h1, aside > .section { flex: none; }
+main { min-width: 0; }
+.panel { min-width: 0; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: .25rem 0; }
+.split { grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); }
+/* Deep trees keep names readable in a narrow sidebar. */
+.tree .tree { margin-left: .5rem; padding-left: .25rem; }
+@media (max-width: 820px) {
+  aside { padding: .75rem .6rem; }
+  main { padding: .75rem 1rem 2rem; }
+}
+
+/* Content is a centered column that uses the window; editors and the scratchpad go wider. */
+.layout > main > * { max-width: 64rem; margin-inline: auto; }
+.layout > main > :has(.split) { max-width: 96rem; }
+.layout > main > .scratch-page { max-width: 110rem; }
+.scratch { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(30rem, 100%), 1fr)); gap: 1rem; align-items: stretch; }
+.scratch > .panel { margin: 0; display: flex; flex-direction: column; }
+.scratch .editor { flex: 1; display: flex; flex-direction: column; }
+.scratch .editor .cm-editor { flex: 1; min-height: max(16rem, calc(100vh - 19rem)); max-height: calc(100vh - 19rem); }
+.scratch .output { max-height: calc(100vh - 19rem); }
+/* CodeMirror's own light colors do not follow dark mode. */
+.editor .cm-editor .cm-gutters { background: transparent; color: var(--muted); border-right: 1px solid var(--line); }
+.editor .cm-editor .cm-activeLineGutter, .editor .cm-editor .cm-activeLine { background: transparent; }
+.editor .cm-editor .cm-selectionBackground { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.editor .cm-editor .cm-placeholder { color: var(--muted); }
+
+.panel { box-sizing: border-box; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Everything in the sidebar but the topic list keeps its size. */
+.layout > aside > :not(.tree) { flex: none; }

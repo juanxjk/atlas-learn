@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import main from "../../src-tauri/src/main.rs?raw";
-import { apiFor, profilesApi } from "./api";
+import { apiFor, profilesApi, runnerApi } from "./api";
 
 const calls = vi.hoisted(() => [] as [string, Record<string, unknown>][]);
 vi.mock("@tauri-apps/api/core", () => ({
@@ -14,7 +14,7 @@ const camel = (name: string) => name.replace(/_(\w)/g, (_, letter: string) => le
 
 /** Commands in `main.rs` with the argument names the webview must send. */
 const commands = new Map(
-  [...main.matchAll(/#\[tauri::command(?:\(async\))?\]\s*fn (\w+)\(([^)]*)\)/g)].map(([, name, list]) => [
+  [...main.matchAll(/#\[tauri::command(?:\(async\))?\]\s*(?:async )?fn (\w+)\(([^)]*)\)/g)].map(([, name, list]) => [
     name,
     [...list.matchAll(/(\w+):(?!:)\s*([\w:<>]+)/g)]
       .filter(([, , type]) => !type.startsWith("State<"))
@@ -24,7 +24,7 @@ const commands = new Map(
 );
 
 function callEverything(profile: string) {
-  for (const group of [apiFor(profile), profilesApi]) {
+  for (const group of [apiFor(profile), profilesApi, runnerApi]) {
     for (const call of Object.values(group)) (call as (...args: string[]) => unknown)("a", "b", "c", "d", "e");
   }
 }
@@ -48,7 +48,7 @@ describe("api", () => {
 
   it("names its profile in every data call", () => {
     callEverything("ana");
-    const unbound = ["agent_prompt", "profiles", "create_profile", "rename_profile", "switch_profile"];
+    const unbound = ["agent_prompt", "profiles", "create_profile", "rename_profile", "switch_profile", "run_script", "stop_script"];
     for (const [command, args] of calls.filter(([command]) => !unbound.includes(command))) {
       expect(args.profile, command).toBe("ana");
     }
