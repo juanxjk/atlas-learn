@@ -2,9 +2,12 @@
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import Pencil from "@lucide/svelte/icons/pencil";
   import { onMount } from "svelte";
-  import { api, failure, type Item } from "./api";
+  import { failure, type Item } from "./api";
+  import { useApi } from "./context";
   import Markdown from "./Markdown.svelte";
   import NoteEditor from "./NoteEditor.svelte";
+
+  const api = useApi();
 
   let { topic, done }: { topic: number; done: () => void } = $props();
   let items = $state<Item[] | null>(null);

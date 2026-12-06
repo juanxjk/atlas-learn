@@ -1,7 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, failure, type MergeReport, type Topic } from "./api";
+  import { failure, type MergeReport, type Topic } from "./api";
+  import { useApi } from "./context";
   import { destinations, flatten } from "./tree";
+
+  const api = useApi();
 
   let {
     mode,

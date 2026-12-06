@@ -7,10 +7,13 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Trash from "@lucide/svelte/icons/trash-2";
-  import { api, type Topic } from "./api";
+  import { type Topic } from "./api";
+  import { useApi } from "./context";
   import NameInput from "./NameInput.svelte";
   import Tree from "./TopicTree.svelte";
   import { closeTreeUi, treeUi } from "./tree-ui.svelte";
+
+  const api = useApi();
 
   type Props = {
     topics: Topic[];

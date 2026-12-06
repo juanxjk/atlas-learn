@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { api, failure, type Failure, type ImportReport } from "./api";
+  import { failure, type Failure, type ImportReport } from "./api";
+  import { useApi } from "./context";
+
+  const api = useApi();
 
   let { done }: { done: () => void } = $props();
 

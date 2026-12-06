@@ -2,7 +2,7 @@
   import Play from "@lucide/svelte/icons/play";
   import Square from "@lucide/svelte/icons/square";
   import { onDestroy } from "svelte";
-  import { api, failure, type Outcome } from "./api";
+  import { failure, runnerApi, type Outcome } from "./api";
   import { scratch } from "./scratch.svelte";
   import ScriptEditor from "./ScriptEditor.svelte";
 
@@ -16,14 +16,14 @@
     outcome = null;
     error = "";
     try {
-      outcome = await api.runScript(scratch.language, scratch.source[scratch.language]);
+      outcome = await runnerApi.run(scratch.language, scratch.source[scratch.language]);
     } catch (e) {
       error = failure(e).message;
     }
     running = false;
   }
 
-  const stop = () => api.stopScript();
+  const stop = () => runnerApi.stop();
 
   // Leaving the screen does not leave a script behind.
   onDestroy(() => {
