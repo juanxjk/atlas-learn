@@ -34,3 +34,5 @@ Always use the [Conventional Commits](https://www.conventionalcommits.org) (sema
 - Keep each commit to one logical change.
 
 Example: `feat(core): validate multiple-choice questions`
+
+The `semantic-commit` skill in `.claude/skills/` walks through the steps.
