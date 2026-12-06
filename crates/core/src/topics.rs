@@ -35,6 +35,29 @@ impl Db {
         Ok(tx.commit()?)
     }
 
+    /// Moves a topic and everything under it. `None` is the top level.
+    pub fn move_topic(&mut self, id: i64, parent: Option<i64>) -> Result<()> {
+        let tx = self.write()?;
+        exists(&tx, id)?;
+        if let Some(parent) = parent {
+            exists(&tx, parent)?;
+            if is_within(&tx, parent, id)? {
+                return Err(Error::Rejected("a topic cannot move into itself".into()));
+            }
+        }
+        let name: String =
+            tx.query_row("SELECT name FROM topics WHERE id = ?1", params![id], |r| {
+                r.get(0)
+            })?;
+        check_free(&tx, parent, &name, Some(id))?;
+        check_depth(depth(&tx, parent)? + height(&tx, id)?)?;
+        tx.execute(
+            "UPDATE topics SET parent_id = ?1 WHERE id = ?2",
+            params![parent, id],
+        )?;
+        Ok(tx.commit()?)
+    }
+
     fn write(&mut self) -> Result<Transaction<'_>> {
         Ok(self
             .conn
@@ -92,4 +115,29 @@ fn check_free(
         )));
     }
     Ok(())
+}
+
+/// Whether `id` is `root` or sits somewhere under it.
+fn is_within(conn: &Connection, id: i64, root: i64) -> Result<bool> {
+    let mut current = Some(id);
+    while let Some(id) = current {
+        if id == root {
+            return Ok(true);
+        }
+        current = exists(conn, id)?;
+    }
+    Ok(false)
+}
+
+/// Levels in the subtree starting at `id`, counting it.
+fn height(conn: &Connection, id: i64) -> Result<usize> {
+    let levels: i64 = conn.query_row(
+        "WITH RECURSIVE sub(id, level) AS (
+           SELECT ?1, 1 UNION ALL
+           SELECT t.id, sub.level + 1 FROM topics t JOIN sub ON t.parent_id = sub.id)
+         SELECT max(level) FROM sub",
+        params![id],
+        |r| r.get(0),
+    )?;
+    Ok(levels as usize)
 }

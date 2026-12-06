@@ -1,4 +1,4 @@
-use atlas_core::study::Topic;
+use atlas_core::study::{Prompt, Topic};
 use atlas_core::{Db, Error};
 
 const NOW: i64 = 1_800_000_000;
@@ -40,4 +40,49 @@ fn creates_and_renames() {
             .unwrap();
     }
     assert!(db.create_topic(Some(parent), "too deep").is_err());
+}
+
+#[test]
+fn moves_with_content_and_history() {
+    let mut db = Db::in_memory().unwrap();
+    db.seed_if_empty(NOW).unwrap();
+    let tree = db.topics(NOW).unwrap();
+    let id = |name: &str| find(&tree, name).unwrap().id;
+    let (math, calculus, programming) = (id("Math"), id("Calculus"), id("Programming"));
+    let card = db
+        .items(calculus)
+        .unwrap()
+        .iter()
+        .find(|i| matches!(i.content, atlas_core::format::Item::Card { .. }))
+        .unwrap()
+        .id;
+    db.answer_card(card, true, 1, NOW).unwrap();
+    let before = db.items(calculus).unwrap().len();
+
+    assert!(
+        db.move_topic(math, Some(calculus)).is_err(),
+        "into its own subtree"
+    );
+    assert!(db.move_topic(math, Some(math)).is_err());
+    db.move_topic(calculus, Some(programming)).unwrap();
+    assert_eq!(db.items(calculus).unwrap().len(), before);
+    let moved = db.topics(NOW).unwrap();
+    assert!(
+        find(
+            &find(&moved, "Programming").unwrap().children,
+            "Differentials"
+        )
+        .is_some()
+    );
+    // The answered card keeps its schedule: it is not served again today.
+    let served = db.drill(calculus, NOW).unwrap();
+    assert!(
+        !served
+            .iter()
+            .any(|p| matches!(p, Prompt::Card { id, .. } if *id == card))
+    );
+
+    db.move_topic(calculus, None).unwrap();
+    db.create_topic(Some(math), "calculus").unwrap();
+    assert!(db.move_topic(calculus, Some(math)).is_err(), "name taken");
 }
