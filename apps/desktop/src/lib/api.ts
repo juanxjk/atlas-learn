@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { LinkName } from "./links";
 
 export type Topic = {
   id: number;
@@ -85,6 +86,10 @@ export const profilesApi = {
   create: (name: string) => invoke<string>("create_profile", { name }),
   rename: (id: string, name: string) => invoke<void>("rename_profile", { id, name }),
   switch: (id: string) => invoke<void>("switch_profile", { id }),
+};
+
+export const appApi = {
+  openLink: (link: LinkName) => invoke<void>("open_link", { link }),
 };
 
 export const failure = (e: unknown): Failure =>
