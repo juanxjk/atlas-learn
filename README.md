@@ -12,6 +12,7 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 - **Review quick cards** with a question on one side and the answer on the other.
 - **Answer multiple-choice questions**, and learn why when you get one wrong.
 - **Remember for longer** with spaced repetition, which brings weak spots back sooner.
+- **Test yourself** in exam mode, with a score that shows where you stand.
 
 ## Bring your own AI
 
