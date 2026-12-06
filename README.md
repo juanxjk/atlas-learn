@@ -4,10 +4,15 @@
 
 Atlas Learn is an open-source desktop app that keeps your study material in one place and helps you review it. Your data stays on your computer, with no account needed.
 
-> **Status: early prototype.** You can try it with example math studies. Expect changes, and don't rely on it for data you can't lose.
+> [!WARNING]
+> **Alpha stage.** Atlas Learn is unfinished. Expect bugs and breaking changes, including to your saved data, and don't rely on it for anything you can't lose.
+
+> [!CAUTION]
+> **Vibe-coded app.** The code is written mostly by an AI coding agent, directed by a person. It has had no independent code review or security audit. Use it at your own risk.
 
 ## What works today
 
+- Start with ready-made studies: basic math, and Python, JavaScript and Rust for beginners.
 - Browse topics, from Math down to Differentials, with formulas displayed properly.
 - Write and edit notes in Markdown, with a live preview and colored code in many programming languages.
 - Drill cards and multiple-choice questions, with an explanation when you get one wrong.
