@@ -106,3 +106,19 @@ select { font: inherit; font-size: .85rem; color: inherit; background: var(--pan
 .runbar .actions { margin: 0; }
 .runbar select { margin-left: .4rem; }
 .output { margin: .5rem 0; max-height: 40vh; overflow: auto; font-family: ui-monospace, monospace; }
+
+/* Window sizes. The sidebar keeps its buttons in view: only the topic list scrolls. */
+.layout { grid-template-columns: clamp(200px, 26vw, 280px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+aside { min-height: 0; overflow: hidden; }
+aside > .tree { min-height: 0; overflow-y: auto; }
+aside > button, aside > h1, aside > .section { flex: none; }
+main { min-width: 0; }
+.panel { min-width: 0; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: .25rem 0; }
+.split { grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); }
+/* Deep trees keep names readable in a narrow sidebar. */
+.tree .tree { margin-left: .5rem; padding-left: .25rem; }
+@media (max-width: 820px) {
+  aside { padding: .75rem .6rem; }
+  main { padding: .75rem 1rem 2rem; }
+}
