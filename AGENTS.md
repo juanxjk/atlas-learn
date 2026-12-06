@@ -7,9 +7,9 @@ Atlas Learn is an open-source, local-first desktop app for studying with notes, 
 Stack: Rust, Tauri 2, SQLite, Svelte and, later, an MCP server for AI agents.
 
 - `crates/core`: import format, storage, scheduling, exams and seeds
-- `crates/runner`: restricted Lua and JavaScript, run in a child process
+- `crates/runner`: restricted Lua and JavaScript, run in a child process; it also judges coding challenges
 - `apps/desktop`: Svelte interface and the Tauri app in `src-tauri`
-- `prompts/agent-system-prompt.txt`: must stay in step with the import format
+- `prompts/agent-system-prompt.txt` and `prompts/challenge-system-prompt.txt`: must stay in step with the import format
 
 ## Toolchain and checks
 
@@ -43,6 +43,8 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 ## Project rules
 
 - Scripts run only when the user asks, through `crates/runner`: never on import, preview, drill or exam load, and never with the system's own interpreters. Do not give scripts file, network, process or database functions.
+- Challenge tests are data, never code. Expected values are never sent to the process that runs the solution: results are compared in the app. Code from a challenge that did not ship with the app runs only after the user says they read it.
+- Every shipped challenge needs reference solutions in Lua and JavaScript in `crates/runner/tests/seed_challenges.rs`, never in the shipped files, and original wording.
 - Critical work always gets a security and performance review by an Opus agent before it is merged: anything that runs code, handles secrets or network traffic, can lose or mix user data, or changes the database schema. Fix serious findings first.
 - When the project has something new and useful to show public users, update `README.md` in the same piece of work.
 - The interface will support English, Brazilian Portuguese and Spanish. Study content stays in the language the user wrote.
