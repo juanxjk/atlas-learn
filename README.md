@@ -20,7 +20,3 @@ Ask the AI agent you already use, such as Claude Code, to turn your material int
 ## Where it will run
 
 Linux, Windows and macOS.
-
-## Documentation
-
-Technical plans and notes are kept on the `documentation` branch.

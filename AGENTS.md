@@ -10,7 +10,9 @@ Planned stack: Rust, Tauri, SQLite and an MCP server for AI agents.
 
 - `dev` holds the code.
 - `documentation` is a separate (orphan) branch for technical plans and notes, checked out as a worktree in `../atlas-learn-docs`. Read it before designing or building anything.
-- If the worktree is missing: `git worktree add ../atlas-learn-docs documentation`
+- `documentation` is local only for now. Never push it, including through `git push --all` or `--mirror`, and do not point public files such as `README.md` to it.
+- A fresh clone will not have it. If so, carry on without it and say that it is missing.
+- If the branch exists but the worktree is missing: `git worktree add ../atlas-learn-docs documentation`
 - `README.md` on `dev` only presents the project. Keep it short and non-technical; technical material goes on `documentation`.
 
 ## Project rules
