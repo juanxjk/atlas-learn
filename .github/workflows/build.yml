@@ -1,0 +1,78 @@
+name: build
+
+# Started by hand: Actions > build > Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Which installers to build
+        type: choice
+        default: all
+        options: [all, linux, windows, macos]
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          all='[
+            {"name":"linux","os":"ubuntu-22.04","args":""},
+            {"name":"windows","os":"windows-latest","args":""},
+            {"name":"macos","os":"macos-latest","args":"--target universal-apple-darwin"}
+          ]'
+          echo "matrix=$(jq -c --arg p "$PLATFORM" '{include: map(select($p == "all" or .name == $p))}' <<<"$all")" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: select
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Linux libraries for Tauri
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .tool-versions
+      - name: Install the pinned Rust
+        shell: bash
+        run: |
+          version=$(awk '/^rust /{print $2}' .tool-versions)
+          rustup toolchain install "$version" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
+      - name: Add both Mac architectures
+        if: matrix.name == 'macos'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Build installers
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm tauri build ${{ matrix.args }} -- --locked
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: atlas-learn-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            target/**/release/bundle/**/*.AppImage
+            target/**/release/bundle/**/*.deb
+            target/**/release/bundle/**/*.rpm
+            target/**/release/bundle/**/*.msi
+            target/**/release/bundle/**/*-setup.exe
+            target/**/release/bundle/**/*.dmg

@@ -17,6 +17,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - Frontend, in `apps/desktop`: `pnpm check`, `pnpm test`, `pnpm build` (build before compiling the app)
 - Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
 - While the app is running, keep it up to date: run `pnpm tauri dev` from the worktree being changed, so the interface hot reloads and Rust changes rebuild and restart it. If work moves to another worktree, restart it from there, keeping the same `ATLAS_LEARN_DB`. After a change, confirm the running app picked it up and report build errors.
+- Installers for Linux, Windows and macOS are built by hand with the `build` workflow on GitHub (Actions > build > Run workflow). They are unsigned.
 - Run the app: `pnpm tauri dev`. Set `ATLAS_LEARN_DB` to a temporary file to keep your own data out of it.
 
 ## Branches and documentation
