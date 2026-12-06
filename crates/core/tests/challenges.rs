@@ -109,6 +109,55 @@ fn only_a_passing_attempt_at_the_current_revision_solves_it() {
 }
 
 #[test]
+fn a_new_database_has_the_shipped_challenges_with_nothing_solved() {
+    let mut db = Db::in_memory().unwrap();
+    db.seed_if_empty(NOW).unwrap();
+    let list = db.challenges().unwrap();
+    assert_eq!(list.len(), 31);
+    assert!(list.iter().all(|c| c.shipped && !c.solved));
+    assert_eq!(db.add_example_challenges(NOW).unwrap(), 0);
+}
+
+#[test]
+fn adding_examples_is_safe_to_repeat_and_changes_nothing_else() {
+    let mut db = Db::in_memory().unwrap();
+    // A database from before challenges: it has content, so it was never seeded again.
+    import(
+        &mut db,
+        "app",
+        &["Programming"],
+        &[json!({ "type": "note", "title": "mine", "body": "b" })],
+    );
+    // The user's own challenge already uses one of the examples' keys.
+    import(
+        &mut db,
+        "app",
+        &["Mine"],
+        &[challenge("atlas-sum-list", "easy")],
+    );
+
+    assert_eq!(db.add_example_challenges(NOW).unwrap(), 30);
+    assert_eq!(db.add_example_challenges(NOW).unwrap(), 0);
+    let list = db.challenges().unwrap();
+    assert_eq!(list.len(), 31);
+    assert_eq!(list.iter().filter(|c| c.shipped).count(), 30);
+    assert!(
+        list.iter()
+            .any(|c| c.topic == "Mine" && c.title == "atlas-sum-list")
+    );
+
+    // Moved or renamed topics do not bring a second copy back.
+    let tree = db.topics(NOW).unwrap();
+    let programming = tree.iter().find(|t| t.name == "Programming").unwrap();
+    assert_eq!((programming.notes, programming.challenges), (1, 30));
+    let challenges = programming.children[0].id;
+    db.rename_topic(challenges, "Practice").unwrap();
+    db.move_topic(challenges, None).unwrap();
+    assert_eq!(db.add_example_challenges(NOW).unwrap(), 0);
+    assert_eq!(db.topics(NOW).unwrap().len(), 3);
+}
+
+#[test]
 fn a_note_is_not_a_challenge() {
     let mut db = Db::in_memory().unwrap();
     import(

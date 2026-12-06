@@ -1,0 +1,376 @@
+{
+  "version": 1,
+  "topic": [
+    "Programming",
+    "Challenges",
+    "Sorting"
+  ],
+  "items": [
+    {
+      "type": "challenge",
+      "key": "atlas-sort-numbers",
+      "tags": [
+        "sorting",
+        "arrays"
+      ],
+      "title": "Put numbers in order",
+      "difficulty": "medium",
+      "prompt": "Return the numbers of `numbers` from smallest to largest, keeping repeats.\n\nThe list holds at most 200 whole numbers. For practice, try writing the sorting yourself instead of calling the one built into the language.",
+      "function": "sort_numbers",
+      "starter": {
+        "lua": "function sort_numbers(numbers)\n    -- write your solution here\nend\n",
+        "javascript": "function sort_numbers(numbers) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            [
+              3,
+              1,
+              2
+            ]
+          ],
+          "expected": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "args": [
+            [
+              5,
+              -1,
+              5,
+              0
+            ]
+          ],
+          "expected": [
+            -1,
+            0,
+            5,
+            5
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "expected": [],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1
+            ]
+          ],
+          "expected": [
+            1
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              2,
+              1
+            ]
+          ],
+          "expected": [
+            1,
+            2
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              10,
+              9,
+              100,
+              1
+            ]
+          ],
+          "expected": [
+            1,
+            9,
+            10,
+            100
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              4,
+              4,
+              4
+            ]
+          ],
+          "expected": [
+            4,
+            4,
+            4
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              -3,
+              -30,
+              3,
+              30,
+              0
+            ]
+          ],
+          "expected": [
+            -30,
+            -3,
+            0,
+            3,
+            30
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-merge-sorted",
+      "tags": [
+        "sorting",
+        "arrays"
+      ],
+      "title": "Merge two sorted lists",
+      "difficulty": "easy",
+      "prompt": "Both lists are sorted from smallest to largest. Return one sorted list holding all the values of both, repeats included.\n\nEach list holds at most 100 whole numbers and may be empty.",
+      "function": "merge_sorted",
+      "starter": {
+        "lua": "function merge_sorted(first, second)\n    -- write your solution here\nend\n",
+        "javascript": "function merge_sorted(first, second) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              4,
+              6
+            ],
+            [
+              2,
+              3,
+              7
+            ]
+          ],
+          "expected": [
+            1,
+            2,
+            3,
+            4,
+            6,
+            7
+          ]
+        },
+        {
+          "args": [
+            [
+              1
+            ],
+            []
+          ],
+          "expected": [
+            1
+          ]
+        },
+        {
+          "args": [
+            [],
+            []
+          ],
+          "expected": [],
+          "hidden": true
+        },
+        {
+          "args": [
+            [],
+            [
+              5,
+              6
+            ]
+          ],
+          "expected": [
+            5,
+            6
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1,
+              1
+            ],
+            [
+              1
+            ]
+          ],
+          "expected": [
+            1,
+            1,
+            1
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              10,
+              20
+            ],
+            [
+              1,
+              2
+            ]
+          ],
+          "expected": [
+            1,
+            2,
+            10,
+            20
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              -5,
+              0,
+              9
+            ],
+            [
+              -6,
+              10,
+              11,
+              12
+            ]
+          ],
+          "expected": [
+            -6,
+            -5,
+            0,
+            9,
+            10,
+            11,
+            12
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-sort-words",
+      "tags": [
+        "sorting",
+        "strings"
+      ],
+      "title": "Short words first",
+      "difficulty": "medium",
+      "prompt": "Return the words from shortest to longest. Words of the same length go in alphabetical order. Keep repeats.\n\nThe list holds at most 100 words, each of 1 to 20 lowercase letters.",
+      "function": "sort_words",
+      "starter": {
+        "lua": "function sort_words(words)\n    -- write your solution here\nend\n",
+        "javascript": "function sort_words(words) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            [
+              "pear",
+              "fig",
+              "apple"
+            ]
+          ],
+          "expected": [
+            "fig",
+            "pear",
+            "apple"
+          ]
+        },
+        {
+          "args": [
+            [
+              "bb",
+              "aa",
+              "c"
+            ]
+          ],
+          "expected": [
+            "c",
+            "aa",
+            "bb"
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "expected": [],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              "one"
+            ]
+          ],
+          "expected": [
+            "one"
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              "to",
+              "be",
+              "or",
+              "not",
+              "to",
+              "be"
+            ]
+          ],
+          "expected": [
+            "be",
+            "be",
+            "or",
+            "to",
+            "to",
+            "not"
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              "zeta",
+              "beta",
+              "alpha",
+              "pi"
+            ]
+          ],
+          "expected": [
+            "pi",
+            "beta",
+            "zeta",
+            "alpha"
+          ],
+          "hidden": true
+        }
+      ]
+    }
+  ]
+}
