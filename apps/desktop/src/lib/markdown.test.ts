@@ -34,4 +34,28 @@ describe("render", () => {
   it("leaves dollar signs in code alone", () => {
     expect(dom("`$PATH$`").querySelector("code")?.textContent).toBe("$PATH$");
   });
+
+  it("cannot be made to hang or break by crafted formulas or nesting", () => {
+    const big = "x".repeat(500);
+    const calls = "\\a".repeat(900);
+    const attacks = [
+      `$\\def\\a{${big}}${calls}$`,
+      `$$\\gdef\\a{${big}}${calls}$$`,
+      `$\\newcommand{\\a}{${big}}${calls}$`,
+      `$${"{".repeat(2000)}${"}".repeat(2000)}$`,
+      `$${"\\sqrt{".repeat(900)}x${"}".repeat(900)}$`,
+      `$${"x+".repeat(5000)}x$`,
+      "> ".repeat(5000) + "deep",
+    ];
+    for (const source of attacks) {
+      const started = performance.now();
+      expect(() => render(source), source.slice(0, 40)).not.toThrow();
+      expect(performance.now() - started, source.slice(0, 40)).toBeLessThan(1500);
+    }
+  });
+
+  it("still renders ordinary formulas that look like macro names", () => {
+    expect(dom("$\\lim_{x \\to 0} \\delta x$").querySelector(".katex")).not.toBeNull();
+    expect(dom("$\\definitely$").textContent).toBeTruthy();
+  });
 });
