@@ -4,6 +4,7 @@
 
 mod js;
 mod lua;
+pub mod process;
 
 use std::cell::RefCell;
 use std::rc::Rc;
