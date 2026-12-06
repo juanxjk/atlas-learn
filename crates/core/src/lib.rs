@@ -1,6 +1,9 @@
 //! Atlas Learn core: import contract, storage, scheduling and exams.
 
+pub mod db;
 pub mod format;
+
+pub use db::{Db, ImportOptions, ImportReport};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
