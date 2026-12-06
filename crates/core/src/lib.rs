@@ -3,6 +3,7 @@
 pub mod db;
 pub mod format;
 pub mod seed;
+pub mod study;
 
 pub use db::{Db, ImportOptions, ImportReport};
 

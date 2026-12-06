@@ -1,4 +1,5 @@
-use atlas_core::{Db, Error, ImportOptions, format};
+use atlas_core::study::{NEW_PER_DAY, Prompt};
+use atlas_core::{Db, Error, ImportOptions, format, seed};
 
 const NOW: i64 = 1_800_000_000;
 const CREATE: ImportOptions = ImportOptions {
@@ -13,11 +14,32 @@ fn question(answer: &str) -> String {
     )
 }
 
+fn seeded() -> (Db, i64) {
+    let mut db = Db::in_memory().unwrap();
+    assert!(db.seed_if_empty(NOW).unwrap());
+    let math = db.topics(NOW).unwrap()[0].id;
+    (db, math)
+}
+
 fn errors(json: &str) -> String {
     match format::parse(json) {
         Err(Error::Invalid(list)) => list.join("; "),
         other => panic!("expected invalid, got {other:?}"),
     }
+}
+
+#[test]
+fn seeds_follow_the_contract() {
+    for json in seed::SEEDS {
+        format::parse(json).unwrap();
+    }
+    let (mut db, math) = seeded();
+    assert!(!db.seed_if_empty(NOW).unwrap(), "seeding happens once");
+    let tree = db.topics(NOW).unwrap();
+    assert_eq!(tree.len(), 1);
+    assert_eq!(tree[0].children.len(), 4);
+    assert!(tree[0].notes == 4 && tree[0].questions >= 10);
+    assert!(db.items(math).unwrap().len() > 20);
 }
 
 #[test]
@@ -73,4 +95,44 @@ fn import_is_all_or_nothing_and_guards_topics_and_keys() {
     };
     let lower = question("two").replace("Math", " math ");
     assert_eq!(db.import(&lower, "t", update, NOW).unwrap().updated, 1);
+    assert_eq!(
+        db.topics(NOW).unwrap().len(),
+        1,
+        "names ignore case and spaces"
+    );
+}
+
+#[test]
+fn drilling_schedules_and_caps_new_items() {
+    let (mut db, math) = seeded();
+    let queue = db.drill(math, NOW).unwrap();
+    assert_eq!(queue.len(), NEW_PER_DAY as usize);
+    for prompt in &queue {
+        match prompt {
+            Prompt::Card { id, .. } => db.answer_card(*id, true, 10, NOW).unwrap(),
+            Prompt::MultipleChoice { id, .. } => {
+                // Stored index 0 is the correct option in every seed.
+                assert!(db.answer_choice(*id, 0, false, 10, NOW).unwrap().correct);
+            }
+        }
+    }
+    assert!(
+        db.drill(math, NOW).unwrap().is_empty(),
+        "allowance used, nothing due yet"
+    );
+    assert!(!db.drill(math, NOW + 400 * 86_400).unwrap().is_empty());
+}
+
+#[test]
+fn a_wrong_drill_answer_explains_and_returns_soon() {
+    let mut db = Db::in_memory().unwrap();
+    db.import(&question("q"), "t", CREATE, NOW).unwrap();
+    let topic = db.topics(NOW).unwrap()[0].id;
+    let Prompt::MultipleChoice { id, .. } = db.drill(topic, NOW).unwrap().remove(0) else {
+        panic!("expected a question");
+    };
+    let feedback = db.answer_choice(id, 1, false, 10, NOW).unwrap();
+    assert!(!feedback.correct);
+    assert_eq!(feedback.explanation.as_deref(), Some("no"));
+    assert_eq!(db.drill(topic, NOW + 3_600).unwrap().len(), 1);
 }

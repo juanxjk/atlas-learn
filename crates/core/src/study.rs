@@ -1,0 +1,329 @@
+//! Browsing the topic tree and drilling with FSRS.
+
+use fsrs::{FSRS, MemoryState};
+use rand::seq::SliceRandom;
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::Serialize;
+
+use crate::format::Item;
+use crate::{Db, Error, Result};
+
+/// New items introduced by drilling per local day.
+pub const NEW_PER_DAY: i64 = 20;
+const RETENTION: f32 = 0.9;
+const DAY: f32 = 86_400.0;
+
+pub const AGAIN: u32 = 1;
+pub const HARD: u32 = 2;
+pub const GOOD: u32 = 3;
+
+/// Ids of a topic and everything under it. Takes the topic id as `?1`.
+pub(crate) const SUBTREE: &str = "WITH RECURSIVE sub(id) AS (
+  SELECT ?1 UNION ALL SELECT t.id FROM topics t JOIN sub ON t.parent_id = sub.id) ";
+
+#[derive(Debug, Serialize)]
+pub struct Topic {
+    pub id: i64,
+    pub name: String,
+    /// Counts include subtopics.
+    pub notes: i64,
+    pub cards: i64,
+    pub questions: i64,
+    /// Items a drill session would serve now.
+    pub due: usize,
+    pub children: Vec<Topic>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StoredItem {
+    pub id: i64,
+    pub content: Item,
+}
+
+/// What a drill shows before the answer. Never says which option is correct.
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Prompt {
+    Card {
+        id: i64,
+        front: String,
+        back: String,
+    },
+    MultipleChoice {
+        id: i64,
+        prompt: String,
+        options: Vec<ShownOption>,
+    },
+}
+
+#[derive(Debug, Serialize)]
+pub struct ShownOption {
+    /// Position in the stored question.
+    pub index: usize,
+    pub text: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Feedback {
+    pub correct: bool,
+    pub correct_index: usize,
+    /// Why the chosen option is wrong, or the note on the correct one.
+    pub explanation: Option<String>,
+}
+
+impl Db {
+    pub fn topics(&self, now: i64) -> Result<Vec<Topic>> {
+        self.children(None, now)
+    }
+
+    fn children(&self, parent: Option<i64>, now: i64) -> Result<Vec<Topic>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, name FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) ORDER BY name_fold",
+        )?;
+        let rows = stmt
+            .query_map(params![parent], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        rows.into_iter()
+            .map(|(id, name)| {
+                let count = |kind: &str| -> Result<i64> {
+                    Ok(self.conn.query_row(
+                        &format!("{SUBTREE} SELECT count(*) FROM items WHERE kind = ?2 AND topic_id IN sub"),
+                        params![id, kind],
+                        |r| r.get(0),
+                    )?)
+                };
+                Ok(Topic {
+                    id,
+                    name,
+                    notes: count("note")?,
+                    cards: count("card")?,
+                    questions: count("multiple_choice")?,
+                    due: self.queue_ids(id, now)?.len(),
+                    children: self.children(Some(id), now)?,
+                })
+            })
+            .collect()
+    }
+
+    pub fn items(&self, topic: i64) -> Result<Vec<StoredItem>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "{SUBTREE} SELECT id, content FROM items WHERE topic_id IN sub ORDER BY topic_id, id"
+        ))?;
+        let rows = stmt
+            .query_map(params![topic], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        rows.into_iter()
+            .map(|(id, content)| {
+                Ok(StoredItem {
+                    id,
+                    content: serde_json::from_str(&content)?,
+                })
+            })
+            .collect()
+    }
+
+    /// Due items, then new items up to today's remaining allowance.
+    fn queue_ids(&self, topic: i64, now: i64) -> Result<Vec<i64>> {
+        let ids = |sql: &str, extra: i64| -> Result<Vec<i64>> {
+            let mut stmt = self.conn.prepare(&format!("{SUBTREE} {sql}"))?;
+            let rows = stmt.query_map(params![topic, extra], |r| r.get(0))?;
+            Ok(rows.collect::<rusqlite::Result<Vec<i64>>>()?)
+        };
+        let mut queue = ids(
+            "SELECT i.id FROM items i JOIN schedule s ON s.item_id = i.id
+             WHERE i.topic_id IN sub AND i.kind != 'note' AND s.due <= ?2",
+            now,
+        )?;
+        let introduced: i64 = self.conn.query_row(
+            "SELECT count(*) FROM schedule WHERE introduced_at IS NOT NULL
+             AND date(introduced_at, 'unixepoch', 'localtime') = date(?1, 'unixepoch', 'localtime')",
+            params![now],
+            |r| r.get(0),
+        )?;
+        queue.extend(ids(
+            "SELECT i.id FROM items i LEFT JOIN schedule s ON s.item_id = i.id
+             WHERE i.topic_id IN sub AND i.kind != 'note' AND s.item_id IS NULL
+             ORDER BY random() LIMIT ?2",
+            (NEW_PER_DAY - introduced).max(0),
+        )?);
+        Ok(queue)
+    }
+
+    /// A drill session over a topic and its subtopics, mixed together.
+    pub fn drill(&self, topic: i64, now: i64) -> Result<Vec<Prompt>> {
+        let mut ids = self.queue_ids(topic, now)?;
+        let mut rng = rand::rng();
+        ids.shuffle(&mut rng);
+        ids.into_iter()
+            .map(|id| match self.item(id)?.0 {
+                Item::Card { front, back, .. } => Ok(Prompt::Card { id, front, back }),
+                Item::MultipleChoice {
+                    prompt, options, ..
+                } => {
+                    let mut shown: Vec<ShownOption> = options
+                        .into_iter()
+                        .enumerate()
+                        .map(|(index, o)| ShownOption {
+                            index,
+                            text: o.text,
+                        })
+                        .collect();
+                    shown.shuffle(&mut rng);
+                    Ok(Prompt::MultipleChoice {
+                        id,
+                        prompt,
+                        options: shown,
+                    })
+                }
+                Item::Note { .. } => Err(Error::Rejected("notes are not drilled".into())),
+            })
+            .collect()
+    }
+
+    /// The current content and revision of an item.
+    pub(crate) fn item(&self, id: i64) -> Result<(Item, i64)> {
+        let (content, revision): (String, i64) = self.conn.query_row(
+            "SELECT content, revision FROM items WHERE id = ?1",
+            params![id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok((serde_json::from_str(&content)?, revision))
+    }
+
+    pub fn answer_card(&mut self, id: i64, remembered: bool, ms: i64, now: i64) -> Result<()> {
+        let (item, revision) = self.item(id)?;
+        if !matches!(item, Item::Card { .. }) {
+            return Err(Error::Rejected("this item is not a card".into()));
+        }
+        let rating = if remembered { GOOD } else { AGAIN };
+        let tx = self.conn.transaction()?;
+        review(
+            &tx,
+            Review {
+                id,
+                revision,
+                rating,
+                ms: Some(ms),
+                chosen: None,
+                source: "drill",
+                now,
+            },
+        )?;
+        Ok(tx.commit()?)
+    }
+
+    pub fn answer_choice(
+        &mut self,
+        id: i64,
+        chosen: usize,
+        guessed: bool,
+        ms: i64,
+        now: i64,
+    ) -> Result<Feedback> {
+        let (item, revision) = self.item(id)?;
+        let Item::MultipleChoice { options, .. } = item else {
+            return Err(Error::Rejected("this item is not a question".into()));
+        };
+        let option = options
+            .get(chosen)
+            .ok_or_else(|| Error::Rejected("no such option".into()))?;
+        let correct_index = options.iter().position(|o| o.correct).unwrap_or(0);
+        let rating = match (option.correct, guessed) {
+            (false, _) => AGAIN,
+            (true, true) => HARD,
+            (true, false) => GOOD,
+        };
+        let tx = self.conn.transaction()?;
+        review(
+            &tx,
+            Review {
+                id,
+                revision,
+                rating,
+                ms: Some(ms),
+                chosen: Some(chosen),
+                source: "drill",
+                now,
+            },
+        )?;
+        tx.commit()?;
+        Ok(Feedback {
+            correct: option.correct,
+            correct_index,
+            explanation: option.explanation.clone(),
+        })
+    }
+}
+
+pub(crate) struct Review {
+    pub id: i64,
+    pub revision: i64,
+    pub rating: u32,
+    pub ms: Option<i64>,
+    pub chosen: Option<usize>,
+    pub source: &'static str,
+    pub now: i64,
+}
+
+/// Logs a review and moves the item's schedule.
+pub(crate) fn review(conn: &Connection, r: Review) -> Result<()> {
+    let previous: Option<(f32, f32, f32, i64)> = conn
+        .query_row(
+            "SELECT stability, difficulty, stability_fast, last_review FROM schedule WHERE item_id = ?1",
+            params![r.id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .optional()?;
+    let state = previous.map(|(stability, difficulty, stability_fast, _)| MemoryState {
+        stability,
+        difficulty,
+        stability_fast,
+    });
+    let elapsed = previous.map_or(0.0, |(.., last)| (r.now - last).max(0) as f32 / DAY);
+    let next = FSRS::default()
+        .next_states_with_elapsed_days(state, RETENTION, elapsed)
+        .map_err(|e| Error::Scheduling(e.to_string()))?;
+    let chosen = match r.rating {
+        AGAIN => next.again,
+        HARD => next.hard,
+        GOOD => next.good,
+        _ => next.easy,
+    };
+    // A minute at least, so a missed item does not come back within the same click.
+    let due = r.now + ((chosen.interval * DAY) as i64).max(60);
+    // Only drilling uses up the daily allowance of new items.
+    let introduced = (r.source == "drill" && previous.is_none()).then_some(r.now);
+    conn.execute(
+        "INSERT INTO schedule (item_id, stability, difficulty, stability_fast, last_review, due, introduced_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT (item_id) DO UPDATE SET stability = ?2, difficulty = ?3, stability_fast = ?4,
+           last_review = ?5, due = ?6",
+        params![
+            r.id,
+            chosen.memory.stability,
+            chosen.memory.difficulty,
+            chosen.memory.stability_fast,
+            r.now,
+            due,
+            introduced
+        ],
+    )?;
+    conn.execute(
+        "INSERT INTO review_log (item_id, revision, at, rating, response_ms, chosen_option, source)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![
+            r.id,
+            r.revision,
+            r.now,
+            r.rating,
+            r.ms,
+            r.chosen.map(|c| c as i64),
+            r.source
+        ],
+    )?;
+    Ok(())
+}
