@@ -1,0 +1,69 @@
+---
+name: create-plan
+description: Write an implementation plan for Atlas Learn and get it approved before any code is written. Use when asked to plan, design or scope a feature, fix, refactor, migration, import-format or MCP change, CI or release work, or before starting any non-trivial implementation in this repository.
+---
+
+# Create a plan
+
+Rules on branches, plans and commits are in `AGENTS.md` at the repository root. Read it first, then the design on the `documentation` branch (`worktrees/documentation`), above all `security.md` and `data-model.md`. If that branch is missing, carry on and say so in the plan. Earlier plans live on `plans-*` branches (`git worktree list`).
+
+## 1. Set up the plan branch
+
+- Pick a short kebab-case topic, such as `mcp-server`.
+- From the repository root (the main checkout, not another worktree): `git worktree add --orphan -b plans-<topic> worktrees/plans-<topic>`
+- Write the plan to `worktrees/plans-<topic>/plan.md`, starting from [template.md](template.md). Extra notes go in more `.md` files. Nothing else goes on the branch.
+- Commit it there with the `semantic-commit` skill, for example `docs(plan): draft mcp server plan`. Never push a `plans-*` or `documentation` branch.
+
+## 2. Research before writing
+
+- Read the code that will change. Name files, crates (`core`, `desktop`, `mcp`) and Tauri commands precisely.
+- Check the toolchain without installing anything: Rust and Node are pinned in `.tool-versions` and managed with asdf (`asdf current`). A version change is a checklist item and needs approval. Do not use `rustup override` or a `rust-toolchain.toml` that bypasses asdf.
+- For every new dependency, check the current version and license from its source, not from memory. Record name, version and license.
+- Mark anything still unverified as an assumption or open question.
+
+## 3. Write the checklist
+
+The checklist is the heart of the plan. **Each item is exactly one commit** in Conventional Commits format (see `AGENTS.md`).
+
+- Size each item as one logical change that builds and passes the checks on its own. Tests go in the same commit as the code they cover.
+- Too big if the commit message needs "and" or touches unrelated areas. Too small if it would not build or make sense alone (a dependency is added in the commit that first uses it).
+- Write each item as: `- [ ] N. <commit message> — check: <command or manual step>`.
+- A check is something that can fail: a `cargo test` filter, `cargo clippy -- -D warnings`, `pnpm check`, or a precise manual step in the app ("paste payload X; nothing executes").
+- Say which branch and worktree each item is committed on: the code branch (`dev` or a `feat/<topic>` branch in `worktrees/feat-<topic>`) or `documentation`. Design changes need a `docs(...)` item on `documentation` (AGENTS.md: update the docs when behavior changes).
+- Steps that need the user (approve the plan, install a tool, push, merge, sign) are **gates**, listed separately. They are not checklist items.
+
+## 4. Security, data and contract
+
+- Fill in the security review in the template. Every row that applies becomes a checklist item or a named check on an item. A row that does not apply says `n/a` and why, in one line. No row stays blank and none is answered with prose only.
+- If the plan touches the import contract (format, validation rules, MCP tool inputs or outputs, or the agent system prompt in `prompts/agent-system-prompt.txt`), show in the plan: the full example JSON, the field table, whether `version` changes and how old files are treated, and the full agent system prompt with the changes marked. Add an item to update `import-format.md` or `mcp.md` on `documentation`.
+- If the schema changes, fill in the data and migration section: `PRAGMA user_version` bump, snapshot before migrating, a test that migrates a database from the previous version, and what `atlas-learn-mcp` does with an older or newer schema.
+
+## 5. Get approval
+
+- Set `Status: draft`, commit, and show the user the plan path plus a short summary: goal, checklist, gates, open questions and the security rows that apply.
+- Do not write code, add dependencies or create the code branch until the user approves explicitly. Then set `Status: approved (<date>)` and commit the change on the plan branch.
+- After approval, changes to scope, contract, schema or a security row need new approval. Note each change in the plan's change log.
+
+## 6. While implementing: ticking items
+
+The plan and the code live on different branches, so a tick is a separate commit on the plan branch.
+
+1. Implement one item, run its check, commit it on the code branch. Never tick an item whose check failed or that is not committed.
+2. In `worktrees/plans-<topic>/plan.md`, change `[ ]` to `[x]` and append the short hash: `— check: ... — a1b2c3d`.
+3. Commit on the plan branch: `docs(plan): tick item N`. Several ticks may share one plan commit. Plan-branch commits are bookkeeping, not checklist items.
+4. If the code branch is rebased or squashed later, update the hashes.
+
+Items that change no code:
+
+- Research or a decision: the item's one commit is on the plan branch (for example `docs(plan): record toolchain and licenses`) or on `documentation`. Write the result into the plan and tick it with that hash.
+- Nothing to commit after all (already done or no longer needed): tick it as `[x] ~~N. ...~~ — skipped: <reason>`. Never make an empty commit to satisfy an item.
+
+Rework:
+
+- Found before the next item starts and not pushed: amend that commit, rerun the check, update the hash.
+- Found later: leave the old item ticked and add a new item for the fix (`fix(...)`, `refactor(...)` or `revert: ...`), with its own check. Do not rewrite shared history.
+- An item that turns out too big: stop, split it in the plan, record it in the change log, then continue.
+
+## Done
+
+The plan is done when every item is ticked or skipped with a reason, the gates are cleared or handed to the user, and the documentation branch matches the new behavior. Set `Status: done` and commit on the plan branch.
