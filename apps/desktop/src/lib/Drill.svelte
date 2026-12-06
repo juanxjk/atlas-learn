@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { api, failure, type Feedback, type Prompt } from "./api";
   import Markdown from "./Markdown.svelte";
 
@@ -14,7 +15,8 @@
   let shownAt = Date.now();
   let current = $derived(queue?.[position]);
 
-  $effect(() => {
+  // Once per session: an $effect would reload, and skip items, each time the topic counts refresh.
+  onMount(() => {
     api.drill(topic).then(
       (v) => { queue = v; shownAt = Date.now(); },
       (e) => (error = failure(e).message),
