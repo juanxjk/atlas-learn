@@ -6,16 +6,20 @@ export type Topic = {
   notes: number;
   cards: number;
   questions: number;
+  challenges: number;
   due: number;
   children: Topic[];
 };
 
 export type Choice = { text: string; correct: boolean; explanation?: string };
 
+export type Difficulty = "easy" | "medium" | "hard";
+
 export type Content =
   | { type: "note"; title: string; body: string; tags: string[] }
   | { type: "card"; front: string; back: string }
-  | { type: "multiple_choice"; prompt: string; options: Choice[] };
+  | { type: "multiple_choice"; prompt: string; options: Choice[] }
+  | { type: "challenge"; title: string; prompt: string; difficulty: Difficulty };
 
 export type Item = { id: number; revision: number; content: Content };
 export type ShownOption = { index: number; text: string };

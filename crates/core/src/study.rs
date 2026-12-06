@@ -31,6 +31,7 @@ pub struct Topic {
     pub notes: i64,
     pub cards: i64,
     pub questions: i64,
+    pub challenges: i64,
     /// Items a drill session would serve now.
     pub due: usize,
     pub children: Vec<Topic>,
@@ -48,6 +49,7 @@ struct Counts {
     notes: i64,
     cards: i64,
     questions: i64,
+    challenges: i64,
     due: i64,
     new: i64,
 }
@@ -67,11 +69,13 @@ fn build(
         counts.notes += mine.notes;
         counts.cards += mine.cards;
         counts.questions += mine.questions;
+        counts.challenges += mine.challenges;
         counts.due += mine.due;
         counts.new += mine.new;
         total.notes += counts.notes;
         total.cards += counts.cards;
         total.questions += counts.questions;
+        total.challenges += counts.challenges;
         total.due += counts.due;
         total.new += counts.new;
         list.push(Topic {
@@ -80,6 +84,7 @@ fn build(
             notes: counts.notes,
             cards: counts.cards,
             questions: counts.questions,
+            challenges: counts.challenges,
             due: (counts.due + counts.new.min(allowance)) as usize,
             children: below,
         });
@@ -127,8 +132,9 @@ impl Db {
                     sum(i.kind = 'note'),
                     sum(i.kind = 'card'),
                     sum(i.kind = 'multiple_choice'),
-                    sum(i.kind != 'note' AND s.due <= ?1),
-                    sum(i.kind != 'note' AND s.item_id IS NULL)
+                    sum(i.kind IN ('card', 'multiple_choice') AND s.due <= ?1),
+                    sum(i.kind IN ('card', 'multiple_choice') AND s.item_id IS NULL),
+                    sum(i.kind = 'challenge')
              FROM items i LEFT JOIN schedule s ON s.item_id = i.id
              GROUP BY i.topic_id",
         )?;
@@ -140,6 +146,7 @@ impl Db {
                 questions: count(3)?,
                 due: count(4)?,
                 new: count(5)?,
+                challenges: count(6)?,
             };
             Ok((r.get::<_, i64>(0)?, counts))
         })?;
@@ -210,13 +217,14 @@ impl Db {
         };
         let mut queue = ids(
             "SELECT i.id FROM items i JOIN schedule s ON s.item_id = i.id
-             WHERE i.topic_id IN sub AND i.kind != 'note' AND s.due <= ?2",
+             WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice') AND s.due <= ?2",
             now,
         )?;
         let introduced = self.introduced_today(now)?;
         queue.extend(ids(
             "SELECT i.id FROM items i LEFT JOIN schedule s ON s.item_id = i.id
-             WHERE i.topic_id IN sub AND i.kind != 'note' AND s.item_id IS NULL
+             WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice')
+               AND s.item_id IS NULL
              ORDER BY random() LIMIT ?2",
             (NEW_PER_DAY - introduced).max(0),
         )?);
@@ -249,7 +257,9 @@ impl Db {
                         options: shown,
                     })
                 }
-                Item::Note { .. } => Err(Error::Rejected("notes are not drilled".into())),
+                Item::Note { .. } | Item::Challenge { .. } => Err(Error::Rejected(
+                    "only cards and questions are drilled".into(),
+                )),
             })
             .collect()
     }

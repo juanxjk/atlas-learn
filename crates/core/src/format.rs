@@ -3,12 +3,32 @@
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use unicode_normalization::UnicodeNormalization;
 
 // Provisional limits: the design has not fixed these values yet.
 pub const MAX_TEXT: usize = 20_000;
 pub const MAX_ITEMS: usize = 500;
 pub const MAX_DEPTH: usize = 16;
+
+// Coding challenges.
+pub const MAX_TITLE: usize = 120;
+pub const MAX_FUNCTION: usize = 40;
+pub const MAX_STARTER: usize = 5_000;
+pub const MAX_TESTS: usize = 50;
+pub const MAX_ARGS: usize = 6;
+/// Arrays or objects inside one another in a test value.
+pub const MAX_NESTING: usize = 6;
+/// Bytes of the arguments and expected value of one test, as JSON.
+pub const MAX_TEST_BYTES: usize = 4_000;
+/// The largest whole number both Lua and JavaScript hold exactly.
+const MAX_NUMBER: u64 = (1 << 53) - 1;
+/// Words that cannot name a function in Lua or in JavaScript.
+const RESERVED: &str = "and arguments async await break case catch class const continue \
+    debugger default delete do else elseif end enum eval export extends false finally for \
+    function goto if implements import in instanceof interface let local new nil not null or \
+    package private protected public repeat return static super switch then this throw true \
+    try typeof undefined until var void while with yield Infinity NaN";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -45,6 +65,57 @@ pub enum Item {
         prompt: String,
         options: Vec<Choice>,
     },
+    /// A function to write. Its tests are data, never code.
+    Challenge {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
+        #[serde(default)]
+        tags: Vec<String>,
+        title: String,
+        prompt: String,
+        difficulty: Difficulty,
+        function: String,
+        starter: Starter,
+        #[serde(default)]
+        compare: Compare,
+        tests: Vec<TestCase>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Difficulty {
+    Easy,
+    Medium,
+    Hard,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Starter {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lua: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub javascript: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Compare {
+    #[default]
+    Exact,
+    /// The order of the outermost list does not matter.
+    AnyOrder,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestCase {
+    pub args: Vec<Value>,
+    pub expected: Value,
+    /// Visible tests are the examples shown to the learner.
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -62,14 +133,16 @@ impl Item {
             Item::Note { .. } => "note",
             Item::Card { .. } => "card",
             Item::MultipleChoice { .. } => "multiple_choice",
+            Item::Challenge { .. } => "challenge",
         }
     }
 
     pub fn key(&self) -> Option<&str> {
         match self {
-            Item::Note { key, .. } | Item::Card { key, .. } | Item::MultipleChoice { key, .. } => {
-                key.as_deref()
-            }
+            Item::Note { key, .. }
+            | Item::Card { key, .. }
+            | Item::MultipleChoice { key, .. }
+            | Item::Challenge { key, .. } => key.as_deref(),
         }
     }
 }
@@ -144,6 +217,27 @@ pub fn parse(json: &str) -> crate::Result<Payload> {
                 }
                 (key, tags)
             }
+            Item::Challenge {
+                key,
+                tags,
+                title,
+                prompt,
+                difficulty: _,
+                function,
+                starter,
+                compare: _,
+                tests,
+            } => {
+                check.text(&format!("{at}.title"), title);
+                if title.chars().count() > MAX_TITLE {
+                    check.fail(&format!("{at}.title"), "is too long");
+                }
+                check.text(&format!("{at}.prompt"), prompt);
+                check.function(&format!("{at}.function"), function);
+                check.starter(&format!("{at}.starter"), starter, function);
+                check.tests(&format!("{at}.tests"), tests);
+                (key, tags)
+            }
         };
         for (j, tag) in tags.iter_mut().enumerate() {
             check.text(&format!("{at}.tags[{j}]"), tag);
@@ -190,13 +284,18 @@ impl Check {
 
     /// Normalizes to NFC and rejects empty, oversized or control-character text.
     fn text(&mut self, at: &str, value: &mut String) {
-        *value = value.nfc().collect();
+        self.characters(at, value);
         if value.trim().is_empty() {
             self.fail(at, "must not be empty");
         }
         if value.chars().count() > MAX_TEXT {
             self.fail(at, "is too long");
         }
+    }
+
+    /// Normalizes to NFC and rejects control characters.
+    fn characters(&mut self, at: &str, value: &mut String) {
+        *value = value.nfc().collect();
         if value
             .chars()
             .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
@@ -207,4 +306,114 @@ impl Check {
             );
         }
     }
+
+    fn function(&mut self, at: &str, name: &str) {
+        let shaped = name.starts_with(|c: char| c.is_ascii_alphabetic())
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && name.len() <= MAX_FUNCTION;
+        if !shaped {
+            self.fail(
+                at,
+                &format!("needs letters, digits or _, a letter first, {MAX_FUNCTION} at most"),
+            );
+        } else if RESERVED.split_whitespace().any(|word| word == name) {
+            self.fail(at, "is a reserved word in Lua or JavaScript");
+        }
+    }
+
+    fn starter(&mut self, at: &str, starter: &mut Starter, function: &str) {
+        if starter.lua.is_none() && starter.javascript.is_none() {
+            self.fail(at, "needs lua, javascript or both");
+        }
+        for (language, code) in [
+            ("lua", &mut starter.lua),
+            ("javascript", &mut starter.javascript),
+        ] {
+            let Some(code) = code else { continue };
+            let at = format!("{at}.{language}");
+            self.text(&at, code);
+            if code.chars().count() > MAX_STARTER {
+                self.fail(&at, "is too long");
+            }
+            if !code.contains(function) {
+                self.fail(&at, "must define the function");
+            }
+        }
+    }
+
+    fn tests(&mut self, at: &str, tests: &mut [TestCase]) {
+        if tests.is_empty() || tests.len() > MAX_TESTS {
+            self.fail(at, &format!("needs 1 to {MAX_TESTS} tests"));
+            return;
+        }
+        if tests.iter().all(|t| t.hidden) {
+            self.fail(at, "needs at least one test that is not hidden");
+        }
+        let arity = tests[0].args.len();
+        for (i, test) in tests.iter_mut().enumerate() {
+            let at = format!("{at}[{i}]");
+            if !(1..=MAX_ARGS).contains(&test.args.len()) {
+                self.fail(
+                    &format!("{at}.args"),
+                    &format!("needs 1 to {MAX_ARGS} values"),
+                );
+            } else if test.args.len() != arity {
+                self.fail(
+                    &format!("{at}.args"),
+                    "every test needs the same number of values",
+                );
+            }
+            for (j, value) in test.args.iter_mut().enumerate() {
+                self.value(&format!("{at}.args[{j}]"), value, 0);
+            }
+            self.value(&format!("{at}.expected"), &mut test.expected, 0);
+            let args: usize = test.args.iter().map(json_length).sum();
+            if args + json_length(&test.expected) > MAX_TEST_BYTES {
+                self.fail(&at, "is too large");
+            }
+        }
+    }
+
+    /// A test value that means the same in Lua and JavaScript. `depth` counts the
+    /// arrays and objects around it.
+    fn value(&mut self, at: &str, value: &mut Value, depth: usize) {
+        match value {
+            Value::Null if depth > 0 => self.fail(at, "null cannot be inside an array or object"),
+            Value::Null | Value::Bool(_) => {}
+            Value::Number(n) => {
+                let fits = match (n.as_u64(), n.as_i64()) {
+                    (Some(n), _) => n <= MAX_NUMBER,
+                    (_, Some(n)) => n.unsigned_abs() <= MAX_NUMBER,
+                    _ => n.as_f64().is_some_and(|n| n.abs() <= MAX_NUMBER as f64),
+                };
+                if !fits {
+                    self.fail(at, "is a number too large to compare exactly");
+                }
+            }
+            Value::String(text) => self.characters(at, text),
+            Value::Array(_) | Value::Object(_) if depth >= MAX_NESTING => {
+                self.fail(at, "is nested too deeply")
+            }
+            Value::Array(list) => {
+                for item in list {
+                    self.value(at, item, depth + 1);
+                }
+            }
+            Value::Object(map) => {
+                let mut clean = serde_json::Map::new();
+                for (mut name, mut item) in std::mem::take(map) {
+                    self.characters(at, &mut name);
+                    self.value(at, &mut item, depth + 1);
+                    if clean.insert(name, item).is_some() {
+                        self.fail(at, "repeats a name inside an object");
+                    }
+                }
+                *map = clean;
+            }
+        }
+    }
+}
+
+fn json_length(value: &Value) -> usize {
+    value.to_string().len()
 }
