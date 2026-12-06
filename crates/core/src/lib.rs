@@ -2,6 +2,7 @@
 
 pub mod db;
 pub mod format;
+pub mod seed;
 
 pub use db::{Db, ImportOptions, ImportReport};
 

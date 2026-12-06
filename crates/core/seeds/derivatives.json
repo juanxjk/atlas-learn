@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "topic": [
+    "Math",
+    "Calculus",
+    "Differentials"
+  ],
+  "items": [
+    {
+      "type": "note",
+      "key": "derivative",
+      "title": "The derivative",
+      "body": "The derivative measures how fast a function changes:\n\n$$f'(x) = \\lim_{h \\to 0} \\frac{f(x+h) - f(x)}{h}$$"
+    },
+    {
+      "type": "card",
+      "key": "power-rule",
+      "front": "What is the power rule?",
+      "back": "$\\frac{d}{dx} x^n = n x^{n-1}$"
+    },
+    {
+      "type": "card",
+      "key": "constant",
+      "front": "What is the derivative of a constant?",
+      "back": "$0$"
+    },
+    {
+      "type": "card",
+      "key": "sine",
+      "front": "What is $\\frac{d}{dx} \\sin x$?",
+      "back": "$\\cos x$"
+    },
+    {
+      "type": "multiple_choice",
+      "key": "cube",
+      "prompt": "What is the derivative of $x^3$?",
+      "options": [
+        {
+          "text": "$3x^2$",
+          "correct": true
+        },
+        {
+          "text": "$x^2$",
+          "correct": false,
+          "explanation": "The old exponent also becomes a factor."
+        },
+        {
+          "text": "$3x^3$",
+          "correct": false,
+          "explanation": "The exponent goes down by one."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "polynomial",
+      "prompt": "Differentiate $4x^2 + 7x - 5$.",
+      "options": [
+        {
+          "text": "$8x + 7$",
+          "correct": true
+        },
+        {
+          "text": "$8x + 2$",
+          "correct": false,
+          "explanation": "The derivative of $7x$ is $7$, and constants vanish."
+        },
+        {
+          "text": "$4x + 7$",
+          "correct": false,
+          "explanation": "The exponent $2$ multiplies the $4$."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "exponential",
+      "prompt": "What is $\\frac{d}{dx} e^x$?",
+      "options": [
+        {
+          "text": "$e^x$",
+          "correct": true
+        },
+        {
+          "text": "$x e^{x-1}$",
+          "correct": false,
+          "explanation": "The power rule is for a variable base, not a variable exponent."
+        },
+        {
+          "text": "$\\ln x$",
+          "correct": false,
+          "explanation": "The logarithm is the inverse function, not the derivative."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "product",
+      "prompt": "Which is the product rule for $(fg)'$?",
+      "options": [
+        {
+          "text": "$f'g + fg'$",
+          "correct": true
+        },
+        {
+          "text": "$f'g'$",
+          "correct": false,
+          "explanation": "Derivatives do not distribute over a product."
+        },
+        {
+          "text": "$f'g - fg'$",
+          "correct": false,
+          "explanation": "The minus sign belongs to the quotient rule."
+        }
+      ]
+    }
+  ]
+}
