@@ -15,6 +15,13 @@ Planned stack: Rust, Tauri, SQLite and an MCP server for AI agents.
 - If the branch exists but the worktree is missing: `git worktree add ../atlas-learn-docs documentation`
 - `README.md` on `dev` only presents the project. Keep it short and non-technical; technical material goes on `documentation`.
 
+## Plans
+
+- Write a plan and get it approved before starting implementation work.
+- Every plan has its own orphan branch named `plans-<topic>`, checked out in `../atlas-learn-plans-<topic>`: `git worktree add --orphan -b plans-<topic> ../atlas-learn-plans-<topic>`
+- Plan branches contain only `.md` files.
+- Plan branches are local only. Never push them.
+
 ## Project rules
 
 - User data stays on the user's machine. Require no account or remote server.
