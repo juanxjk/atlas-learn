@@ -136,3 +136,22 @@ fn a_wrong_drill_answer_explains_and_returns_soon() {
     assert_eq!(feedback.explanation.as_deref(), Some("no"));
     assert_eq!(db.drill(topic, NOW + 3_600).unwrap().len(), 1);
 }
+
+#[test]
+fn exam_scores_and_only_answered_mistakes_are_scheduled() {
+    let (mut db, math) = seeded();
+    let exam = db.start_exam(&[math, math], 3, NOW).unwrap();
+    assert_eq!(exam.questions.len(), 3);
+    let result = db
+        .submit_exam(exam.id, &[Some(0), Some(1), None], NOW)
+        .unwrap();
+    assert_eq!((result.correct, result.total, result.percent), (1, 3, 33));
+    assert_eq!(result.review[2].chosen, None);
+    assert!(db.submit_exam(exam.id, &[None, None, None], NOW).is_err());
+    // Exactly the one answered mistake was scheduled, and it is due within the hour.
+    let all = db.topics(NOW + 3_600).unwrap()[0].due;
+    assert_eq!(all, NEW_PER_DAY as usize + 1);
+
+    let big = db.start_exam(&[math], 1_000, NOW).unwrap();
+    assert!(big.questions.len() < big.requested);
+}
