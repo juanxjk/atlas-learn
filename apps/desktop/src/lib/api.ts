@@ -34,6 +34,7 @@ export type ExamResult = {
 };
 export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number };
 export type MergeReport = { items_moved: number; renamed_keys: string[] };
+export type Outcome = { output: string; error: string | null; truncated: boolean };
 export type Failure = { message: string; details: string[] };
 
 export const api = {
@@ -63,6 +64,9 @@ export const api = {
     invoke<number>("create_note", { topic, title, body, tags }),
   updateNote: (id: number, revision: number, title: string, body: string, tags: string[]) =>
     invoke<number>("update_note", { id, revision, title, body, tags }),
+  runScript: (language: "lua" | "javascript", source: string) =>
+    invoke<Outcome>("run_script", { language, source }),
+  stopScript: () => invoke<void>("stop_script"),
   agentPrompt: () => invoke<string>("agent_prompt"),
 };
 

@@ -102,3 +102,7 @@ select { font: inherit; font-size: .85rem; color: inherit; background: var(--pan
 .tok-operator, .tok-punctuation { color: var(--muted); }
 .md pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .8rem; }
 .toolbar button.icon { width: 2rem; height: 2rem; border-color: var(--line); background: var(--panel); color: var(--text); }
+.runbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .6rem; }
+.runbar .actions { margin: 0; }
+.runbar select { margin-left: .4rem; }
+.output { margin: .5rem 0; max-height: 40vh; overflow: auto; font-family: ui-monospace, monospace; }

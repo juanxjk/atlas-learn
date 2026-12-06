@@ -107,6 +107,7 @@ name = "atlas-learn"
 version = "0.1.0"
 dependencies = [
  "atlas-core",
+ "atlas-runner",
  "serde",
  "tauri",
  "tauri-build",

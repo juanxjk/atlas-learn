@@ -3,9 +3,11 @@
   import GraduationCap from "@lucide/svelte/icons/graduation-cap";
   import Plus from "@lucide/svelte/icons/plus";
   import Repeat from "@lucide/svelte/icons/repeat";
+  import Terminal from "@lucide/svelte/icons/terminal";
   import Upload from "@lucide/svelte/icons/upload";
   import { api, failure, type Topic } from "./lib/api";
   import NameInput from "./lib/NameInput.svelte";
+  import Scratchpad from "./lib/Scratchpad.svelte";
   import Browse from "./lib/Browse.svelte";
   import Drill from "./lib/Drill.svelte";
   import Exam from "./lib/Exam.svelte";
@@ -14,7 +16,7 @@
   import TopicTree from "./lib/TopicTree.svelte";
   import { discard, leave, unsaved } from "./lib/unsaved.svelte";
 
-  type View = "browse" | "drill" | "exam" | "import";
+  type View = "browse" | "drill" | "exam" | "import" | "run";
 
   let topics = $state<Topic[]>([]);
   let selected = $state<number | null>(null);
@@ -71,11 +73,11 @@
   }
 
   function select(id: number) {
-    if (id === selected && view !== "import") return;
+    if (id === selected && view !== "import" && view !== "run") return;
     leave(() => {
       notice = "";
       selected = id;
-      if (view === "import") view = "browse";
+      if (view === "import" || view === "run") view = "browse";
     });
   }
 </script>
@@ -91,6 +93,7 @@
       <NameInput label="New topic" save={addTopic} cancel={() => (addingTop = false)} />
     {/if}
     <TopicTree {topics} {selected} {select} changed={refresh} {act} />
+    <button class="with-icon" class:active={view === "run"} onclick={() => open("run")}><Terminal size={16} /> Scratchpad</button>
     <button class="with-icon" class:active={view === "import"} onclick={() => open("import")}><Upload size={16} /> Import</button>
   </aside>
 
@@ -108,6 +111,8 @@
     {#if notice}<p class="good" role="status">{notice}</p>{/if}
     {#if view === "import"}
       <Import done={refresh} />
+    {:else if view === "run"}
+      <Scratchpad />
     {:else if current}
       <header>
         <h2>{current.name}</h2>
