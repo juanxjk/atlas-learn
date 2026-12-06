@@ -41,6 +41,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 ## Project rules
 
+- Critical work always gets a security and performance review by an Opus agent before it is merged: anything that runs code, handles secrets or network traffic, can lose or mix user data, or changes the database schema. Fix serious findings first.
 - When the project has something new and useful to show public users, update `README.md` in the same piece of work.
 - The interface will support English, Brazilian Portuguese and Spanish. Study content stays in the language the user wrote.
 - User data stays on the user's machine. Require no account or remote server.
