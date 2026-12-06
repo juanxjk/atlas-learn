@@ -13,11 +13,11 @@ export type Topic = {
 export type Choice = { text: string; correct: boolean; explanation?: string };
 
 export type Content =
-  | { type: "note"; title: string; body: string }
+  | { type: "note"; title: string; body: string; tags: string[] }
   | { type: "card"; front: string; back: string }
   | { type: "multiple_choice"; prompt: string; options: Choice[] };
 
-export type Item = { id: number; content: Content };
+export type Item = { id: number; revision: number; content: Content };
 export type ShownOption = { index: number; text: string };
 
 export type Prompt =
@@ -51,6 +51,10 @@ export const api = {
       json,
       options: { create_topics: createTopics, update_existing: updateExisting },
     }),
+  createNote: (topic: number, title: string, body: string, tags: string[]) =>
+    invoke<number>("create_note", { topic, title, body, tags }),
+  updateNote: (id: number, revision: number, title: string, body: string, tags: string[]) =>
+    invoke<number>("update_note", { id, revision, title, body, tags }),
   agentPrompt: () => invoke<string>("agent_prompt"),
 };
 

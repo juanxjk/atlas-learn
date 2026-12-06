@@ -41,4 +41,10 @@ label { display: block; margin: .35rem 0; }
 textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: .85rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .5rem; }
 input[type="number"] { width: 5rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .2rem .4rem; }
 pre { white-space: pre-wrap; font-size: .85rem; }
+input[type="text"] { display: block; width: 100%; box-sizing: border-box; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .35rem .5rem; }
+.editor { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.editor .cm-editor { min-height: 16rem; max-height: 60vh; font-size: .9rem; }
+.editor .cm-scroller { font-family: ui-monospace, monospace; }
+.editor .cm-content { caret-color: var(--text); }
+.editor .cm-cursor { border-left-color: var(--text); }
 .md { overflow-wrap: anywhere; }

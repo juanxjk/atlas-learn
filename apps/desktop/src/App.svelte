@@ -60,7 +60,7 @@
       </header>
       {#key `${view}:${current.id}`}
         {#if view === "browse"}
-          <Browse topic={current.id} />
+          <Browse topic={current.id} done={refresh} />
         {:else if view === "drill"}
           <Drill topic={current.id} done={refresh} />
         {:else}
