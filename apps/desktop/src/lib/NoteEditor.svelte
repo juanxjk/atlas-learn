@@ -7,12 +7,15 @@
   import Sigma from "@lucide/svelte/icons/sigma";
   import SquareCode from "@lucide/svelte/icons/square-code";
   import X from "@lucide/svelte/icons/x";
-  import { api, failure, type Failure } from "./api";
+  import { failure, type Failure } from "./api";
+  import { useApi } from "./context";
   import CodeEditor from "./CodeEditor.svelte";
   import Markdown from "./Markdown.svelte";
   import { codeLanguages } from "./languages";
   import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
   import { leave, unsaved } from "./unsaved.svelte";
+
+  const api = useApi();
 
   type Note = { id: number; revision: number; title: string; body: string; tags: string[] };
 

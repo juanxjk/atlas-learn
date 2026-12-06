@@ -34,36 +34,46 @@ export type ExamResult = {
 };
 export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number };
 export type MergeReport = { items_moved: number; renamed_keys: string[] };
+export type Profile = { id: string; name: string };
+export type ProfileList = { active: string; profiles: Profile[]; warning: string | null };
 export type Failure = { message: string; details: string[] };
 
-export const api = {
-  topics: () => invoke<Topic[]>("topics"),
-  createTopic: (parent: number | null, name: string) => invoke<number>("create_topic", { parent, name }),
-  renameTopic: (id: number, name: string) => invoke<void>("rename_topic", { id, name }),
-  moveTopic: (id: number, parent: number | null) => invoke<void>("move_topic", { id, parent }),
+/** Data calls for one profile. The backend refuses them once another is open. */
+export const apiFor = (profile: string) => ({
+  topics: () => invoke<Topic[]>("topics", { profile }),
+  createTopic: (parent: number | null, name: string) => invoke<number>("create_topic", { profile, parent, name }),
+  renameTopic: (id: number, name: string) => invoke<void>("rename_topic", { profile, id, name }),
+  moveTopic: (id: number, parent: number | null) => invoke<void>("move_topic", { profile, id, parent }),
   mergeTopic: (source: number, target: number) =>
-    invoke<MergeReport>("merge_topic", { source, target }),
+    invoke<MergeReport>("merge_topic", { profile, source, target }),
   deleteTopic: (id: number, destination: number | null) =>
-    invoke<MergeReport>("delete_topic", { id, destination }),
-  items: (topic: number) => invoke<Item[]>("items", { topic }),
-  drill: (topic: number) => invoke<Prompt[]>("drill", { topic }),
+    invoke<MergeReport>("delete_topic", { profile, id, destination }),
+  items: (topic: number) => invoke<Item[]>("items", { profile, topic }),
+  drill: (topic: number) => invoke<Prompt[]>("drill", { profile, topic }),
   answerCard: (id: number, remembered: boolean, ms: number) =>
-    invoke<void>("answer_card", { id, remembered, ms }),
+    invoke<void>("answer_card", { profile, id, remembered, ms }),
   answerChoice: (id: number, chosen: number, guessed: boolean, ms: number) =>
-    invoke<Feedback>("answer_choice", { id, chosen, guessed, ms }),
-  startExam: (topics: number[], count: number) => invoke<Exam>("start_exam", { topics, count }),
+    invoke<Feedback>("answer_choice", { profile, id, chosen, guessed, ms }),
+  startExam: (topics: number[], count: number) => invoke<Exam>("start_exam", { profile, topics, count }),
   submitExam: (exam: number, answers: (number | null)[]) =>
-    invoke<ExamResult>("submit_exam", { exam, answers }),
+    invoke<ExamResult>("submit_exam", { profile, exam, answers }),
   importContent: (json: string, createTopics: boolean, updateExisting: boolean) =>
     invoke<ImportReport>("import_content", {
+      profile,
       json,
       options: { create_topics: createTopics, update_existing: updateExisting },
     }),
   createNote: (topic: number, title: string, body: string, tags: string[]) =>
-    invoke<number>("create_note", { topic, title, body, tags }),
+    invoke<number>("create_note", { profile, topic, title, body, tags }),
   updateNote: (id: number, revision: number, title: string, body: string, tags: string[]) =>
-    invoke<number>("update_note", { id, revision, title, body, tags }),
+    invoke<number>("update_note", { profile, id, revision, title, body, tags }),
   agentPrompt: () => invoke<string>("agent_prompt"),
+});
+
+export type Api = ReturnType<typeof apiFor>;
+
+export const profilesApi = {
+  list: () => invoke<ProfileList>("profiles"),
 };
 
 export const failure = (e: unknown): Failure =>
