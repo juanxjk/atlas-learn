@@ -16,6 +16,10 @@ aside { border-right: 1px solid var(--line); padding: 1rem; overflow: auto; disp
 aside h1 { font-size: 1.05rem; margin: 0; }
 main { overflow: auto; padding: 1rem 2rem 3rem; }
 main > * { max-width: 46rem; }
+main > :has(.split) { max-width: 80rem; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: .75rem; align-items: stretch; }
+.split > * { min-width: 0; }
+.preview { border: 1px dashed var(--line); border-radius: 6px; padding: 0 .8rem; max-height: 60vh; overflow: auto; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 nav, .actions { display: flex; gap: .5rem; align-items: center; }
 .actions { justify-content: flex-end; margin-top: 1rem; }

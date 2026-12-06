@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, failure, type Failure } from "./api";
   import CodeEditor from "./CodeEditor.svelte";
+  import Markdown from "./Markdown.svelte";
 
   type Note = { id: number; revision: number; title: string; body: string; tags: string[] };
 
@@ -34,7 +35,10 @@
 <article class="panel">
   <h3>{start ? "Edit note" : "New note"}</h3>
   <label>Title <input type="text" bind:value={title} /></label>
-  <CodeEditor bind:value={body} label="Note body" />
+  <div class="split">
+    <CodeEditor bind:value={body} label="Note body" />
+    <section class="preview" aria-label="Preview"><Markdown source={body} /></section>
+  </div>
   <label>Tags, separated by commas <input type="text" bind:value={tags} /></label>
   {#if problem}
     <p class="bad">{problem.message}</p>
