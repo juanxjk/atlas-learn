@@ -52,9 +52,10 @@
     }
   }
 
-  async function changed(id: number, message = "") {
+  async function changed(id: number | null, message = "") {
     notice = message;
     selected = id;
+    if (id === null) view = "browse";
     await refresh();
   }
 

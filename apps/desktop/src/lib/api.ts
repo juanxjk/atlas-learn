@@ -43,6 +43,8 @@ export const api = {
   moveTopic: (id: number, parent: number | null) => invoke<void>("move_topic", { id, parent }),
   mergeTopic: (source: number, target: number) =>
     invoke<MergeReport>("merge_topic", { source, target }),
+  deleteTopic: (id: number, destination: number | null) =>
+    invoke<MergeReport>("delete_topic", { id, destination }),
   items: (topic: number) => invoke<Item[]>("items", { topic }),
   drill: (topic: number) => invoke<Prompt[]>("drill", { topic }),
   answerCard: (id: number, remembered: boolean, ms: number) =>

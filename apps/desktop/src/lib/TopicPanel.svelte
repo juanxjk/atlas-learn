@@ -2,7 +2,7 @@
   import { api, failure, type MergeReport, type Topic } from "./api";
   import { destinations, flatten } from "./tree";
 
-  let { topic, topics, done }: { topic: Topic; topics: Topic[]; done: (select: number, notice?: string) => void } =
+  let { topic, topics, done }: { topic: Topic; topics: Topic[]; done: (select: number | null, notice?: string) => void } =
     $props();
 
   // The panel is re-created for each topic, so these start from the current one.
@@ -12,6 +12,7 @@
   let error = $state("");
   let message = $state("");
   let busy = $state(false);
+  const total = (t: Topic) => t.notes + t.cards + t.questions;
   let targets = $derived(destinations(topics, topic));
   let parent = $derived(flatten(topics).find((e) => e.id === topic.id)?.parent ?? null);
   /** "" is nothing chosen, 0 is the top level. */
@@ -19,8 +20,28 @@
   let mergeInto = $state<number | "">("");
   let confirmingMerge = $state(false);
 
+  let empty = $derived(total(topic) === 0 && topic.children.length === 0);
+  // Content goes to the parent unless another place is chosen.
+  let chosen = $state<number | "">("");
+  let destination = $derived<number | "">(chosen !== "" ? chosen : (parent ?? ""));
+  let confirmingDelete = $state(false);
+
+  async function remove() {
+    if (busy) return;
+    busy = true;
+    error = message = "";
+    try {
+      const target = empty ? null : Number(destination);
+      const next = target ?? parent;
+      const report = await api.deleteTopic(topic.id, target);
+      done(next, empty ? "Topic deleted." : `Topic deleted. ${summary(report)}`);
+    } catch (e) {
+      error = failure(e).message;
+    }
+    busy = false;
+  }
+
   const pathOf = (id: number | "") => targets.find((e) => e.id === id)?.path ?? "";
-  const total = (t: Topic) => t.notes + t.cards + t.questions;
 
   const summary = (report: MergeReport) =>
     `Moved ${report.items_moved} items.` +
@@ -130,6 +151,40 @@
   {:else}
     <div class="actions">
       <button onclick={() => (confirmingMerge = true)} disabled={mergeInto === ""}>Merge…</button>
+    </div>
+  {/if}
+</section>
+
+<section class="panel">
+  <h3>Delete topic</h3>
+  {#if empty}
+    <p class="muted">This topic is empty.</p>
+  {:else}
+    <p class="muted">
+      Nothing is destroyed. Its {total(topic)} items and {topic.children.length} subtopics move to:
+    </p>
+    <label>
+      Destination
+      <select value={destination} onchange={(e) => { chosen = Number(e.currentTarget.value); confirmingDelete = false; }}>
+        <option value="" disabled>Choose…</option>
+        {#each targets as entry (entry.id)}
+          <option value={entry.id}>{entry.path}</option>
+        {/each}
+      </select>
+    </label>
+    {#if !targets.length}<p class="muted">Create another topic first, to receive the content.</p>{/if}
+  {/if}
+  {#if confirmingDelete}
+    <p class="bad">
+      Delete “{topic.name}”{empty ? "" : ` and move its content to “${pathOf(destination)}”`}? This cannot be undone.
+    </p>
+    <div class="actions">
+      <button onclick={() => (confirmingDelete = false)}>Cancel</button>
+      <button class="primary" onclick={remove} disabled={busy}>Confirm delete</button>
+    </div>
+  {:else}
+    <div class="actions">
+      <button onclick={() => (confirmingDelete = true)} disabled={!empty && destination === ""}>Delete…</button>
     </div>
   {/if}
 </section>

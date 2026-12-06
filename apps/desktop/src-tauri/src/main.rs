@@ -71,6 +71,11 @@ fn merge_topic(app: State<App>, source: i64, target: i64) -> Reply<MergeReport> 
 }
 
 #[tauri::command]
+fn delete_topic(app: State<App>, id: i64, destination: Option<i64>) -> Reply<MergeReport> {
+    Ok(app.db().delete_topic(id, destination, now())?)
+}
+
+#[tauri::command]
 fn items(app: State<App>, topic: i64) -> Reply<Vec<StoredItem>> {
     Ok(app.db().items(topic)?)
 }
@@ -161,6 +166,7 @@ fn main() {
             rename_topic,
             move_topic,
             merge_topic,
+            delete_topic,
             items,
             drill,
             answer_card,
