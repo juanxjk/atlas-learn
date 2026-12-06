@@ -1,5 +1,6 @@
 <script lang="ts">
   import BookOpen from "@lucide/svelte/icons/book-open";
+  import Code from "@lucide/svelte/icons/code";
   import GraduationCap from "@lucide/svelte/icons/graduation-cap";
   import Plus from "@lucide/svelte/icons/plus";
   import Repeat from "@lucide/svelte/icons/repeat";
@@ -12,6 +13,8 @@
   import ProfileSwitcher from "./ProfileSwitcher.svelte";
   import Scratchpad from "./Scratchpad.svelte";
   import Browse from "./Browse.svelte";
+  import ChallengeRunner from "./ChallengeRunner.svelte";
+  import Challenges from "./Challenges.svelte";
   import Drill from "./Drill.svelte";
   import Exam from "./Exam.svelte";
   import Import from "./Import.svelte";
@@ -19,9 +22,9 @@
   import TopicTree from "./TopicTree.svelte";
   import { discard, leave, unsaved } from "./unsaved.svelte";
 
-  type View = "browse" | "drill" | "exam" | "import" | "run";
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -31,6 +34,8 @@
   let topics = $state<Topic[]>([]);
   let selected = $state<number | null>(null);
   let view = $state<View>("browse");
+  /** The challenge shown on the Challenges screen, or its list. */
+  let challenge = $state<number | null>(null);
   let error = $state("");
   let notice = $state("");
 
@@ -82,6 +87,15 @@
     });
   }
 
+  function challenges(id: number | null) {
+    leave(() => {
+      notice = "";
+      view = "challenges";
+      challenge = id;
+      refresh();
+    });
+  }
+
   function select(id: number) {
     if (id === selected && !standalone(view)) return;
     leave(() => {
@@ -104,6 +118,7 @@
       <NameInput label="New topic" save={addTopic} cancel={() => (addingTop = false)} />
     {/if}
     <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} />
+    <button class="with-icon" class:active={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> Challenges</button>
     <button class="with-icon" class:active={view === "run"} onclick={() => open("run")}><Terminal size={16} /> Scratchpad</button>
     <button class="with-icon" class:active={view === "import"} onclick={() => open("import")}><Upload size={16} /> Import</button>
   </aside>
@@ -126,6 +141,14 @@
       <Import done={refresh} />
     {:else if view === "run"}
       <Scratchpad />
+    {:else if view === "challenges"}
+      {#if challenge === null}
+        <Challenges open={challenges} added={refresh} />
+      {:else}
+        {#key challenge}
+          <ChallengeRunner {profile} id={challenge} back={() => challenges(null)} />
+        {/key}
+      {/if}
     {:else if current}
       <header>
         <h2>{current.name}</h2>
@@ -137,7 +160,7 @@
       </header>
       {#key `${view}:${current.id}`}
         {#if view === "browse"}
-          <Browse topic={current.id} done={refresh} />
+          <Browse topic={current.id} done={refresh} openChallenge={challenges} />
         {:else if view === "drill"}
           <Drill topic={current.id} done={refresh} />
         {:else}

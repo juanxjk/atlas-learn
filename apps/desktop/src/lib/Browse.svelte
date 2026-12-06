@@ -9,7 +9,11 @@
 
   const api = useApi();
 
-  let { topic, done }: { topic: number; done: () => void } = $props();
+  let {
+    topic,
+    done,
+    openChallenge,
+  }: { topic: number; done: () => void; openChallenge: (id: number) => void } = $props();
   let items = $state<Item[] | null>(null);
   let error = $state("");
   /** The note being edited, "new", or nothing. */
@@ -56,6 +60,7 @@
       <small>Challenge ({content.difficulty})</small>
       <h3>{content.title}</h3>
       <Markdown source={content.prompt} />
+      <div class="actions"><button onclick={() => openChallenge(item.id)}>Open challenge</button></div>
     {:else}
       <small>Question</small>
       <Markdown source={content.prompt} />
