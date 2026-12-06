@@ -4,10 +4,11 @@
   import Drill from "./lib/Drill.svelte";
   import Exam from "./lib/Exam.svelte";
   import Import from "./lib/Import.svelte";
+  import TopicPanel from "./lib/TopicPanel.svelte";
   import TopicTree from "./lib/TopicTree.svelte";
   import { discard, leave, unsaved } from "./lib/unsaved.svelte";
 
-  type View = "browse" | "drill" | "exam" | "import";
+  type View = "browse" | "drill" | "exam" | "topic" | "import";
 
   let topics = $state<Topic[]>([]);
   let selected = $state<number | null>(null);
@@ -33,6 +34,28 @@
   }
   refresh();
 
+  let adding = $state(false);
+  let newTopic = $state("");
+
+  async function addTopic(event: Event) {
+    event.preventDefault();
+    try {
+      const id = await api.createTopic(null, newTopic);
+      newTopic = "";
+      adding = false;
+      await refresh();
+      select(id);
+    } catch (e) {
+      const problem = failure(e);
+      error = [problem.message, ...problem.details].join(" ");
+    }
+  }
+
+  async function changed(id: number) {
+    selected = id;
+    await refresh();
+  }
+
   function open(next: View) {
     if (next === view) return void refresh();
     leave(() => {
@@ -54,6 +77,17 @@
   <aside>
     <h1>Atlas Learn</h1>
     <TopicTree {topics} {selected} {select} />
+    {#if adding}
+      <form onsubmit={addTopic}>
+        <input type="text" aria-label="Name of the new topic" placeholder="Topic name" bind:value={newTopic} />
+        <div class="actions">
+          <button type="button" onclick={() => (adding = false)}>Cancel</button>
+          <button class="primary" disabled={!newTopic.trim()}>Add</button>
+        </div>
+      </form>
+    {:else}
+      <button onclick={() => (adding = true)}>New topic</button>
+    {/if}
     <button class="wide" class:active={view === "import"} onclick={() => open("import")}>Import</button>
   </aside>
 
@@ -77,6 +111,7 @@
           <button class:active={view === "browse"} onclick={() => open("browse")}>Browse</button>
           <button class:active={view === "drill"} onclick={() => open("drill")}>Drill ({current.due})</button>
           <button class:active={view === "exam"} onclick={() => open("exam")}>Exam</button>
+          <button class:active={view === "topic"} onclick={() => open("topic")}>Edit topic</button>
         </nav>
       </header>
       {#key `${view}:${current.id}`}
@@ -84,8 +119,10 @@
           <Browse topic={current.id} done={refresh} />
         {:else if view === "drill"}
           <Drill topic={current.id} done={refresh} />
-        {:else}
+        {:else if view === "exam"}
           <Exam {topics} start={current.id} done={refresh} />
+        {:else}
+          <TopicPanel topic={current} done={changed} />
         {/if}
       {/key}
     {:else}

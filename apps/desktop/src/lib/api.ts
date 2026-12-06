@@ -37,6 +37,8 @@ export type Failure = { message: string; details: string[] };
 
 export const api = {
   topics: () => invoke<Topic[]>("topics"),
+  createTopic: (parent: number | null, name: string) => invoke<number>("create_topic", { parent, name }),
+  renameTopic: (id: number, name: string) => invoke<void>("rename_topic", { id, name }),
   items: (topic: number) => invoke<Item[]>("items", { topic }),
   drill: (topic: number) => invoke<Prompt[]>("drill", { topic }),
   answerCard: (id: number, remembered: boolean, ms: number) =>

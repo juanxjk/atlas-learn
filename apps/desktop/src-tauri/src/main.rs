@@ -50,6 +50,16 @@ fn topics(app: State<App>) -> Reply<Vec<Topic>> {
 }
 
 #[tauri::command]
+fn create_topic(app: State<App>, parent: Option<i64>, name: String) -> Reply<i64> {
+    Ok(app.db().create_topic(parent, &name)?)
+}
+
+#[tauri::command]
+fn rename_topic(app: State<App>, id: i64, name: String) -> Reply<()> {
+    Ok(app.db().rename_topic(id, &name)?)
+}
+
+#[tauri::command]
 fn items(app: State<App>, topic: i64) -> Reply<Vec<StoredItem>> {
     Ok(app.db().items(topic)?)
 }
@@ -136,6 +146,8 @@ fn main() {
         .manage(App(Mutex::new(db)))
         .invoke_handler(tauri::generate_handler![
             topics,
+            create_topic,
+            rename_topic,
             items,
             drill,
             answer_card,
