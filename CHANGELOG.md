@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+Nothing has been released yet. This lists what is in the `dev` branch.
+
+### Added
+
+- Desktop app for studying with notes, quick cards and multiple-choice questions, with formulas.
+- Drilling with spaced repetition, explaining wrong answers.
+- Exam mode with a score and a review at the end.
+- Import by file or paste, checked before saving, with a prompt for your own AI agent.
+- Topics inside topics, which you can create, rename, move, merge and delete from the sidebar.
+- Markdown note editor with live preview, formatting buttons and code highlighting.
+- Separate profiles, each with its own topics and progress (no passwords).
+- Lua and JavaScript scratchpad that runs scripts with time and memory limits.
+- Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
+- About page with the version, author and project links.
+- Manual workflow to build installers for Linux, Windows and macOS (not yet tried).
+
+### Security
+
+- Content is shown without raw HTML, remote images or clickable links.
+- Crafted formulas and extreme nesting are shown as text instead of freezing the window.
+- Scripts get no file or network functions. This is not a full sandbox.
+
+[Unreleased]: https://github.com/juanxjk/atlas-learn/commits/dev

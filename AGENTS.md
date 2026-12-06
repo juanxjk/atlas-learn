@@ -43,6 +43,8 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 ## Project rules
 
+- Update `CHANGELOG.md` with every change users or contributors would notice, in the same piece of work. Follow [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/): newest first, under `[Unreleased]`, grouped as `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`.
+- Each changelog entry is 1 to 2 lines at most, written for users, not a copy of commit messages.
 - `ROADMAP.md` is the public checklist of tasks. In the same piece of work, tick a box when a feature reaches `dev` and add new public tasks when they are agreed. Keep it non-technical, with no private plans or local branch names.
 - Scripts run only when the user asks, through `crates/runner`: never on import, preview, drill or exam load, and never with the system's own interpreters. Do not give scripts file, network, process or database functions.
 - Critical work always gets a security and performance review by an Opus agent before it is merged: anything that runs code, handles secrets or network traffic, can lose or mix user data, or changes the database schema. Fix serious findings first.
