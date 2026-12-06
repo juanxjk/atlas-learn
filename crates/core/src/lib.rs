@@ -6,6 +6,7 @@ pub mod format;
 pub mod notes;
 pub mod seed;
 pub mod study;
+pub mod topics;
 
 pub use db::{Db, ImportOptions, ImportReport};
 

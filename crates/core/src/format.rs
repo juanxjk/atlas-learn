@@ -166,6 +166,18 @@ pub fn parse(json: &str) -> crate::Result<Payload> {
     }
 }
 
+/// A topic name under the same rules as in an import.
+pub fn topic_name(name: &str) -> crate::Result<String> {
+    let mut check = Check::default();
+    let mut value = name.to_string();
+    check.text("name", &mut value);
+    if check.errors.is_empty() {
+        Ok(value.trim().to_string())
+    } else {
+        Err(crate::Error::Invalid(check.errors))
+    }
+}
+
 #[derive(Default)]
 struct Check {
     errors: Vec<String>,
