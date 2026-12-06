@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The main window gets only the core defaults: no shell or filesystem plugins.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

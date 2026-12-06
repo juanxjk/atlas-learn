@@ -1,0 +1,60 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type Topic = {
+  id: number;
+  name: string;
+  notes: number;
+  cards: number;
+  questions: number;
+  due: number;
+  children: Topic[];
+};
+
+export type Choice = { text: string; correct: boolean; explanation?: string };
+
+export type Content =
+  | { type: "note"; title: string; body: string }
+  | { type: "card"; front: string; back: string }
+  | { type: "multiple_choice"; prompt: string; options: Choice[] };
+
+export type Item = { id: number; content: Content };
+export type ShownOption = { index: number; text: string };
+
+export type Prompt =
+  | { kind: "card"; id: number; front: string; back: string }
+  | { kind: "multiple_choice"; id: number; prompt: string; options: ShownOption[] };
+
+export type Feedback = { correct: boolean; correct_index: number; explanation: string | null };
+export type Exam = { id: number; requested: number; questions: { prompt: string; options: ShownOption[] }[] };
+export type ExamResult = {
+  correct: number;
+  total: number;
+  percent: number;
+  review: { prompt: string; options: Choice[]; chosen: number | null; correct: boolean }[];
+};
+export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number };
+export type Failure = { message: string; details: string[] };
+
+export const api = {
+  topics: () => invoke<Topic[]>("topics"),
+  items: (topic: number) => invoke<Item[]>("items", { topic }),
+  drill: (topic: number) => invoke<Prompt[]>("drill", { topic }),
+  answerCard: (id: number, remembered: boolean, ms: number) =>
+    invoke<void>("answer_card", { id, remembered, ms }),
+  answerChoice: (id: number, chosen: number, guessed: boolean, ms: number) =>
+    invoke<Feedback>("answer_choice", { id, chosen, guessed, ms }),
+  startExam: (topics: number[], count: number) => invoke<Exam>("start_exam", { topics, count }),
+  submitExam: (exam: number, answers: (number | null)[]) =>
+    invoke<ExamResult>("submit_exam", { exam, answers }),
+  importContent: (json: string, createTopics: boolean, updateExisting: boolean) =>
+    invoke<ImportReport>("import_content", {
+      json,
+      options: { create_topics: createTopics, update_existing: updateExisting },
+    }),
+  agentPrompt: () => invoke<string>("agent_prompt"),
+};
+
+export const failure = (e: unknown): Failure =>
+  typeof e === "object" && e !== null && "message" in e
+    ? { details: [], ...(e as { message: string; details?: string[] }) }
+    : { message: String(e), details: [] };

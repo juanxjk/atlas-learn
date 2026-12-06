@@ -1,0 +1,44 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f6f2, #16181c);
+  --panel: light-dark(#ffffff, #1f2228);
+  --line: light-dark(#dcd9d0, #33373f);
+  --text: light-dark(#1d1f23, #e8e6e1);
+  --muted: light-dark(#66686e, #9a9da5);
+  --accent: light-dark(#2457a6, #7aa7ee);
+  --good: light-dark(#1d7a46, #5fc98d);
+  --bad: light-dark(#b3372f, #f0877f);
+  font: 15px/1.55 system-ui, sans-serif;
+}
+body { margin: 0; background: var(--bg); color: var(--text); }
+.layout { display: grid; grid-template-columns: 240px 1fr; height: 100vh; }
+aside { border-right: 1px solid var(--line); padding: 1rem; overflow: auto; display: flex; flex-direction: column; gap: .5rem; }
+aside h1 { font-size: 1.05rem; margin: 0; }
+main { overflow: auto; padding: 1rem 2rem 3rem; }
+main > * { max-width: 46rem; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+nav, .actions { display: flex; gap: .5rem; align-items: center; }
+.actions { justify-content: flex-end; margin-top: 1rem; }
+.tree { list-style: none; margin: 0; padding: 0; flex: 1; }
+.tree .tree { padding-left: .9rem; }
+.tree button { display: flex; justify-content: space-between; width: 100%; border-color: transparent; background: none; text-align: left; }
+button, input, textarea { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .35rem .8rem; cursor: pointer; }
+button:disabled { cursor: default; opacity: .6; }
+button.active, button.picked { border-color: var(--accent); color: var(--accent); }
+.tree button.active { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; margin: 1rem 0; }
+.option { display: block; width: 100%; box-sizing: border-box; text-align: left; border: 1px solid var(--line); border-radius: 6px; padding: 0 .8rem; margin: .5rem 0; }
+button.option:disabled { opacity: 1; }
+.option.right { border: 2px solid var(--good); }
+.option.wrong { border: 2px solid var(--bad); }
+.why, .muted, small { color: var(--muted); }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+label { display: block; margin: .35rem 0; }
+textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: .85rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .5rem; }
+input[type="number"] { width: 5rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .2rem .4rem; }
+pre { white-space: pre-wrap; font-size: .85rem; }
+.md { overflow-wrap: anywhere; }
