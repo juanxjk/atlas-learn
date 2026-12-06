@@ -2,6 +2,7 @@
 //!
 //! This limits what a script can ask for. It is not an operating-system sandbox.
 
+mod js;
 mod lua;
 
 use std::cell::RefCell;
@@ -18,6 +19,7 @@ const MAX_ERROR: usize = 4 * 1024;
 #[serde(rename_all = "lowercase")]
 pub enum Language {
     Lua,
+    Javascript,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -74,6 +76,7 @@ pub fn run_here(language: Language, source: &str) -> Outcome {
     let sink = Shared::default();
     let error = match language {
         Language::Lua => lua::run(source, &sink),
+        Language::Javascript => js::run(source, &sink),
     }
     .err()
     .map(|mut e| {
