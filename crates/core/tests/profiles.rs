@@ -319,3 +319,15 @@ fn opens_the_last_used_profile_and_falls_back_when_it_cannot() {
         "tried again next time"
     );
 }
+
+#[test]
+fn a_first_start_creates_the_data_folder_and_seeds_the_default_profile() {
+    let folder = Folder::new();
+    let data = folder.0.join("not-yet").join("atlas-learn");
+    let store = Profiles::new(data.join("atlas.db")).unwrap();
+    let mut session = Session::start(store, NOW).unwrap();
+    let list = session.list().unwrap();
+    assert_eq!((list.active.as_str(), list.warning), (DEFAULT_ID, None));
+    assert!(!session.db(DEFAULT_ID).unwrap().is_empty().unwrap());
+    assert!(data.join("atlas.db").is_file());
+}
