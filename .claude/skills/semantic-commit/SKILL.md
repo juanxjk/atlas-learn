@@ -9,7 +9,7 @@ The commit rules are in the "Commits" section of `AGENTS.md` at the repository r
 
 ## Steps
 
-1. Check what changed with `git status` and `git diff`. For technical docs, check the `../atlas-learn-docs` worktree too.
+1. Check what changed with `git status` and `git diff`. For technical docs, check the `worktrees/documentation` worktree too.
 2. Group the changes so each commit holds one logical change.
 3. Stage files by name. Never stage secrets or local settings such as `.claude/settings.local.json`.
 4. Commit with `<type>(<optional scope>): <description>`. Add a body when the reason is not obvious.
