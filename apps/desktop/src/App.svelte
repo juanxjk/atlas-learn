@@ -92,7 +92,8 @@
     {#if addingTop}
       <NameInput label="New topic" save={addTopic} cancel={() => (addingTop = false)} />
     {/if}
-    <TopicTree {topics} {selected} {select} changed={refresh} {act} />
+    <!-- No topic is marked while the screen shown does not belong to one. -->
+    <TopicTree {topics} selected={view === "import" || view === "run" ? null : selected} {select} changed={refresh} {act} />
     <button class="with-icon" class:active={view === "run"} onclick={() => open("run")}><Terminal size={16} /> Scratchpad</button>
     <button class="with-icon" class:active={view === "import"} onclick={() => open("import")}><Upload size={16} /> Import</button>
   </aside>

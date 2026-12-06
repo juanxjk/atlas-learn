@@ -31,11 +31,13 @@
   });
 </script>
 
+<div class="scratch-page">
 <header><h2>Scratchpad</h2></header>
 <p class="muted">
   Runs on your computer with no access to files or the network, and stops after 5 seconds. This is not
   a full sandbox: only run code you understand.
 </p>
+<div class="scratch">
 <article class="panel">
   <div class="runbar">
     <label>
@@ -70,3 +72,5 @@
   {#if error}<p class="bad">{error}</p>{/if}
   {#if outcome && !outcome.output && !outcome.error}<p class="muted">The script printed nothing.</p>{/if}
 </section>
+</div>
+</div>

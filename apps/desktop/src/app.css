@@ -122,3 +122,20 @@ main { min-width: 0; }
   aside { padding: .75rem .6rem; }
   main { padding: .75rem 1rem 2rem; }
 }
+
+/* Content is a centered column that uses the window; editors and the scratchpad go wider. */
+.layout > main > * { max-width: 64rem; margin-inline: auto; }
+.layout > main > :has(.split) { max-width: 96rem; }
+.layout > main > .scratch-page { max-width: 110rem; }
+.scratch { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(30rem, 100%), 1fr)); gap: 1rem; align-items: stretch; }
+.scratch > .panel { margin: 0; display: flex; flex-direction: column; }
+.scratch .editor { flex: 1; display: flex; flex-direction: column; }
+.scratch .editor .cm-editor { flex: 1; min-height: max(16rem, calc(100vh - 19rem)); max-height: calc(100vh - 19rem); }
+.scratch .output { max-height: calc(100vh - 19rem); }
+/* CodeMirror's own light colors do not follow dark mode. */
+.editor .cm-editor .cm-gutters { background: transparent; color: var(--muted); border-right: 1px solid var(--line); }
+.editor .cm-editor .cm-activeLineGutter, .editor .cm-editor .cm-activeLine { background: transparent; }
+.editor .cm-editor .cm-selectionBackground { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.editor .cm-editor .cm-placeholder { color: var(--muted); }
+
+.panel { box-sizing: border-box; }
