@@ -37,6 +37,7 @@ pub struct Topic {
 #[derive(Debug, Serialize)]
 pub struct StoredItem {
     pub id: i64,
+    pub revision: i64,
     pub content: Item,
 }
 
@@ -109,17 +110,22 @@ impl Db {
 
     pub fn items(&self, topic: i64) -> Result<Vec<StoredItem>> {
         let mut stmt = self.conn.prepare(&format!(
-            "{SUBTREE} SELECT id, content FROM items WHERE topic_id IN sub ORDER BY topic_id, id"
+            "{SUBTREE} SELECT id, content, revision FROM items WHERE topic_id IN sub ORDER BY topic_id, id"
         ))?;
         let rows = stmt
             .query_map(params![topic], |r| {
-                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)?,
+                ))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         rows.into_iter()
-            .map(|(id, content)| {
+            .map(|(id, content, revision)| {
                 Ok(StoredItem {
                     id,
+                    revision,
                     content: serde_json::from_str(&content)?,
                 })
             })
