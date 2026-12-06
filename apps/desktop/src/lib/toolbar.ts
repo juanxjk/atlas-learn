@@ -37,6 +37,13 @@ function prefix(doc: string, from: number, to: number, mark: string): Change {
   return { from: start, to: end, insert, anchor: start + insert.length, head: start + insert.length };
 }
 
+/** A fenced block around the selection, starting and ending on its own lines. */
+export function codeBlock(doc: string, from: number, to: number, language = ""): Change {
+  const before = from === 0 || doc[from - 1] === "\n" ? "" : "\n";
+  const after = to === doc.length || doc[to] === "\n" ? "" : "\n";
+  return wrap(doc, from, to, `${before}\`\`\`${language}\n`, `\n\`\`\`${after}`);
+}
+
 export function format(kind: Format, doc: string, from: number, to: number): Change {
   switch (kind) {
     case "bold":
@@ -51,11 +58,7 @@ export function format(kind: Format, doc: string, from: number, to: number): Cha
       return prefix(doc, from, to, "- ");
     case "code": {
       const block = doc.slice(from, to).includes("\n") || from === to;
-      if (!block) return wrap(doc, from, to, "`");
-      // A fenced block must start and end on its own lines.
-      const before = from === 0 || doc[from - 1] === "\n" ? "" : "\n";
-      const after = to === doc.length || doc[to] === "\n" ? "" : "\n";
-      return wrap(doc, from, to, `${before}\`\`\`\n`, `\n\`\`\`${after}`);
+      return block ? codeBlock(doc, from, to) : wrap(doc, from, to, "`");
     }
   }
 }

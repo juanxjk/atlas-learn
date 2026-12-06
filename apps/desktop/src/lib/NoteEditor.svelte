@@ -3,7 +3,8 @@
   import { api, failure, type Failure } from "./api";
   import CodeEditor from "./CodeEditor.svelte";
   import Markdown from "./Markdown.svelte";
-  import { type Format, format, formats } from "./toolbar";
+  import { codeLanguages } from "./languages";
+  import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
   import { leave, unsaved } from "./unsaved.svelte";
 
   type Note = { id: number; revision: number; title: string; body: string; tags: string[] };
@@ -21,15 +22,24 @@
   let busy = $state(false);
   let editor = $state<EditorView>();
 
-  function apply(kind: Format) {
+  function edit(make: (doc: string, from: number, to: number) => Change) {
     if (!editor) return;
     const { from, to } = editor.state.selection.main;
-    const change = format(kind, editor.state.doc.toString(), from, to);
+    const change = make(editor.state.doc.toString(), from, to);
     editor.dispatch({
       changes: { from: change.from, to: change.to, insert: change.insert },
       selection: { anchor: change.anchor, head: change.head },
     });
     editor.focus();
+  }
+
+  const apply = (kind: Format) => edit((doc, from, to) => format(kind, doc, from, to));
+
+  function insertBlock(event: Event) {
+    const menu = event.currentTarget as HTMLSelectElement;
+    const tag = menu.value;
+    menu.value = "";
+    edit((doc, from, to) => codeBlock(doc, from, to, tag));
   }
 
   // What the editor opened with, on purpose not reactive.
@@ -66,6 +76,12 @@
     {#each formats as { id, label }}
       <button onclick={() => apply(id)}>{label}</button>
     {/each}
+    <select aria-label="Insert code block in a language" onchange={insertBlock}>
+      <option value="" disabled selected>Code block…</option>
+      {#each codeLanguages as { name, tag }}
+        <option value={tag}>{name}</option>
+      {/each}
+    </select>
   </div>
   <div class="split">
     <CodeEditor bind:value={body} bind:view={editor} label="Note body" />

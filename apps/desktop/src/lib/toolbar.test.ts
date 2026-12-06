@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Format, format } from "./toolbar";
+import { type Format, codeBlock, format } from "./toolbar";
 
 function apply(kind: Format, doc: string, from = 0, to = doc.length) {
   const c = format(kind, doc, from, to);
@@ -25,6 +25,10 @@ describe("toolbar", () => {
     expect(apply("list", "intro\none\ntwo\nend", 7, 11).result).toBe("intro\n- one\n- two\nend");
     expect(apply("list", "", 0, 0).result).toBe("- ");
     expect(apply("heading", "\nsecond", 0, 0).result).toBe("## \nsecond");
+  });
+
+  it("labels a block with its language", () => {
+    expect(codeBlock("x = 1", 0, 5, "python").insert).toBe("```python\nx = 1\n```");
   });
 
   it("makes fenced blocks on their own lines", () => {

@@ -69,3 +69,7 @@ input[type="text"] { display: block; width: 100%; box-sizing: border-box; backgr
 .confirm .actions { margin: 0; }
 .toolbar { display: flex; flex-wrap: wrap; gap: .35rem; margin: .75rem 0 .5rem; }
 .toolbar button { font-size: .85rem; padding: .2rem .6rem; }
+select { font: inherit; font-size: .85rem; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .2rem .5rem; }
+.tok-definition, .tok-propertyName { color: var(--accent); }
+.tok-operator, .tok-punctuation { color: var(--muted); }
+.md pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .8rem; }
