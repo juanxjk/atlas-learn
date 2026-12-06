@@ -14,6 +14,7 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 
 - Start with ready-made studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
 - Browse topics, from Math down to Differentials, with formulas displayed properly.
+- Organize topics your way: create, rename, move, merge or delete them without losing what you studied.
 - Write and edit notes in Markdown, with a live preview and colored code in many programming languages.
 - Drill cards and multiple-choice questions, with an explanation when you get one wrong.
 - Take an exam and see your score and answers at the end.

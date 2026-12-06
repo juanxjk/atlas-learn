@@ -1,9 +1,16 @@
 <script lang="ts">
+  import BookOpen from "@lucide/svelte/icons/book-open";
+  import GraduationCap from "@lucide/svelte/icons/graduation-cap";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Repeat from "@lucide/svelte/icons/repeat";
+  import Upload from "@lucide/svelte/icons/upload";
   import { api, failure, type Topic } from "./lib/api";
+  import NameInput from "./lib/NameInput.svelte";
   import Browse from "./lib/Browse.svelte";
   import Drill from "./lib/Drill.svelte";
   import Exam from "./lib/Exam.svelte";
   import Import from "./lib/Import.svelte";
+  import TopicDialog from "./lib/TopicDialog.svelte";
   import TopicTree from "./lib/TopicTree.svelte";
   import { discard, leave, unsaved } from "./lib/unsaved.svelte";
 
@@ -13,6 +20,7 @@
   let selected = $state<number | null>(null);
   let view = $state<View>("browse");
   let error = $state("");
+  let notice = $state("");
 
   const find = (list: Topic[], id: number | null): Topic | undefined => {
     for (const t of list) {
@@ -33,6 +41,27 @@
   }
   refresh();
 
+  let addingTop = $state(false);
+  let dialog = $state<{ mode: "move" | "merge" | "delete"; topic: Topic } | null>(null);
+
+  async function addTopic(name: string) {
+    const id = await api.createTopic(null, name);
+    addingTop = false;
+    await refresh();
+    select(id);
+  }
+
+  // Moving or removing the shown topic would close the editor, so ask first.
+  const act = (mode: "move" | "merge" | "delete", topic: Topic) =>
+    leave(() => (dialog = { mode, topic }));
+
+  async function changed(id: number | null, message: string) {
+    dialog = null;
+    notice = message;
+    selected = id;
+    await refresh();
+  }
+
   function open(next: View) {
     if (next === view) return void refresh();
     leave(() => {
@@ -44,6 +73,7 @@
   function select(id: number) {
     if (id === selected && view !== "import") return;
     leave(() => {
+      notice = "";
       selected = id;
       if (view === "import") view = "browse";
     });
@@ -53,8 +83,15 @@
 <div class="layout">
   <aside>
     <h1>Atlas Learn</h1>
-    <TopicTree {topics} {selected} {select} />
-    <button class="wide" class:active={view === "import"} onclick={() => open("import")}>Import</button>
+    <div class="section">
+      <h2>Topics</h2>
+      <button class="icon" aria-label="New topic" title="New topic" onclick={() => (addingTop = true)}><Plus size={16} /></button>
+    </div>
+    {#if addingTop}
+      <NameInput label="New topic" save={addTopic} cancel={() => (addingTop = false)} />
+    {/if}
+    <TopicTree {topics} {selected} {select} changed={refresh} {act} />
+    <button class="with-icon" class:active={view === "import"} onclick={() => open("import")}><Upload size={16} /> Import</button>
   </aside>
 
   <main>
@@ -68,15 +105,16 @@
       </div>
     {/if}
     {#if error}<p class="bad">{error}</p>{/if}
+    {#if notice}<p class="good" role="status">{notice}</p>{/if}
     {#if view === "import"}
       <Import done={refresh} />
     {:else if current}
       <header>
         <h2>{current.name}</h2>
         <nav>
-          <button class:active={view === "browse"} onclick={() => open("browse")}>Browse</button>
-          <button class:active={view === "drill"} onclick={() => open("drill")}>Drill ({current.due})</button>
-          <button class:active={view === "exam"} onclick={() => open("exam")}>Exam</button>
+          <button class="with-icon" class:active={view === "browse"} onclick={() => open("browse")}><BookOpen size={16} /> Browse</button>
+          <button class="with-icon" class:active={view === "drill"} onclick={() => open("drill")}><Repeat size={16} /> Drill ({current.due})</button>
+          <button class="with-icon" class:active={view === "exam"} onclick={() => open("exam")}><GraduationCap size={16} /> Exam</button>
         </nav>
       </header>
       {#key `${view}:${current.id}`}
@@ -93,3 +131,7 @@
     {/if}
   </main>
 </div>
+
+{#if dialog}
+  <TopicDialog {...dialog} {topics} close={() => (dialog = null)} done={changed} />
+{/if}

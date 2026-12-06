@@ -33,10 +33,18 @@ export type ExamResult = {
   review: { prompt: string; options: Choice[]; chosen: number | null; correct: boolean }[];
 };
 export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number };
+export type MergeReport = { items_moved: number; renamed_keys: string[] };
 export type Failure = { message: string; details: string[] };
 
 export const api = {
   topics: () => invoke<Topic[]>("topics"),
+  createTopic: (parent: number | null, name: string) => invoke<number>("create_topic", { parent, name }),
+  renameTopic: (id: number, name: string) => invoke<void>("rename_topic", { id, name }),
+  moveTopic: (id: number, parent: number | null) => invoke<void>("move_topic", { id, parent }),
+  mergeTopic: (source: number, target: number) =>
+    invoke<MergeReport>("merge_topic", { source, target }),
+  deleteTopic: (id: number, destination: number | null) =>
+    invoke<MergeReport>("delete_topic", { id, destination }),
   items: (topic: number) => invoke<Item[]>("items", { topic }),
   drill: (topic: number) => invoke<Prompt[]>("drill", { topic }),
   answerCard: (id: number, remembered: boolean, ms: number) =>

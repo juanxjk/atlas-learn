@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::study::{Feedback, Prompt, StoredItem, Topic};
+use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
 use serde::Serialize;
 use tauri::State;
@@ -47,6 +48,31 @@ fn now() -> i64 {
 #[tauri::command]
 fn topics(app: State<App>) -> Reply<Vec<Topic>> {
     Ok(app.db().topics(now())?)
+}
+
+#[tauri::command]
+fn create_topic(app: State<App>, parent: Option<i64>, name: String) -> Reply<i64> {
+    Ok(app.db().create_topic(parent, &name)?)
+}
+
+#[tauri::command]
+fn rename_topic(app: State<App>, id: i64, name: String) -> Reply<()> {
+    Ok(app.db().rename_topic(id, &name)?)
+}
+
+#[tauri::command]
+fn move_topic(app: State<App>, id: i64, parent: Option<i64>) -> Reply<()> {
+    Ok(app.db().move_topic(id, parent)?)
+}
+
+#[tauri::command]
+fn merge_topic(app: State<App>, source: i64, target: i64) -> Reply<MergeReport> {
+    Ok(app.db().merge_topic(source, target, now())?)
+}
+
+#[tauri::command]
+fn delete_topic(app: State<App>, id: i64, destination: Option<i64>) -> Reply<MergeReport> {
+    Ok(app.db().delete_topic(id, destination, now())?)
 }
 
 #[tauri::command]
@@ -136,6 +162,11 @@ fn main() {
         .manage(App(Mutex::new(db)))
         .invoke_handler(tauri::generate_handler![
             topics,
+            create_topic,
+            rename_topic,
+            move_topic,
+            merge_topic,
+            delete_topic,
             items,
             drill,
             answer_card,
