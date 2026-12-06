@@ -1,5 +1,7 @@
 //! Browsing the topic tree and drilling with FSRS.
 
+use std::collections::HashMap;
+
 use fsrs::{FSRS, MemoryState};
 use rand::seq::SliceRandom;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -41,6 +43,50 @@ pub struct StoredItem {
     pub content: Item,
 }
 
+#[derive(Default, Clone, Copy)]
+struct Counts {
+    notes: i64,
+    cards: i64,
+    questions: i64,
+    due: i64,
+    new: i64,
+}
+
+/// Builds the children of `parent` and returns them with their summed counts.
+fn build(
+    parent: Option<i64>,
+    children: &HashMap<Option<i64>, Vec<(i64, String)>>,
+    own: &HashMap<i64, Counts>,
+    allowance: i64,
+) -> (Vec<Topic>, Counts) {
+    let mut total = Counts::default();
+    let mut list = Vec::new();
+    for (id, name) in children.get(&parent).into_iter().flatten() {
+        let (below, mut counts) = build(Some(*id), children, own, allowance);
+        let mine = own.get(id).copied().unwrap_or_default();
+        counts.notes += mine.notes;
+        counts.cards += mine.cards;
+        counts.questions += mine.questions;
+        counts.due += mine.due;
+        counts.new += mine.new;
+        total.notes += counts.notes;
+        total.cards += counts.cards;
+        total.questions += counts.questions;
+        total.due += counts.due;
+        total.new += counts.new;
+        list.push(Topic {
+            id: *id,
+            name: name.clone(),
+            notes: counts.notes,
+            cards: counts.cards,
+            questions: counts.questions,
+            due: (counts.due + counts.new.min(allowance)) as usize,
+            children: below,
+        });
+    }
+    (list, total)
+}
+
 /// What a drill shows before the answer. Never says which option is correct.
 #[derive(Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -73,39 +119,62 @@ pub struct Feedback {
 }
 
 impl Db {
+    /// The topic tree with counts. One pass over the data, however many topics there are.
     pub fn topics(&self, now: i64) -> Result<Vec<Topic>> {
-        self.children(None, now)
+        let mut own: HashMap<i64, Counts> = HashMap::new();
+        let mut stmt = self.conn.prepare(
+            "SELECT i.topic_id,
+                    sum(i.kind = 'note'),
+                    sum(i.kind = 'card'),
+                    sum(i.kind = 'multiple_choice'),
+                    sum(i.kind != 'note' AND s.due <= ?1),
+                    sum(i.kind != 'note' AND s.item_id IS NULL)
+             FROM items i LEFT JOIN schedule s ON s.item_id = i.id
+             GROUP BY i.topic_id",
+        )?;
+        let rows = stmt.query_map(params![now], |r| {
+            let count = |i| r.get::<_, Option<i64>>(i).map(Option::unwrap_or_default);
+            let counts = Counts {
+                notes: count(1)?,
+                cards: count(2)?,
+                questions: count(3)?,
+                due: count(4)?,
+                new: count(5)?,
+            };
+            Ok((r.get::<_, i64>(0)?, counts))
+        })?;
+        for row in rows {
+            let (topic, counts) = row?;
+            own.insert(topic, counts);
+        }
+
+        let mut children: HashMap<Option<i64>, Vec<(i64, String)>> = HashMap::new();
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, parent_id, name FROM topics ORDER BY name_fold")?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, Option<i64>>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?;
+        for row in rows {
+            let (id, parent, name) = row?;
+            children.entry(parent).or_default().push((id, name));
+        }
+
+        let allowance = (NEW_PER_DAY - self.introduced_today(now)?).max(0);
+        Ok(build(None, &children, &own, allowance).0)
     }
 
-    fn children(&self, parent: Option<i64>, now: i64) -> Result<Vec<Topic>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, name FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) ORDER BY name_fold",
-        )?;
-        let rows = stmt
-            .query_map(params![parent], |r| {
-                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        rows.into_iter()
-            .map(|(id, name)| {
-                let count = |kind: &str| -> Result<i64> {
-                    Ok(self.conn.query_row(
-                        &format!("{SUBTREE} SELECT count(*) FROM items WHERE kind = ?2 AND topic_id IN sub"),
-                        params![id, kind],
-                        |r| r.get(0),
-                    )?)
-                };
-                Ok(Topic {
-                    id,
-                    name,
-                    notes: count("note")?,
-                    cards: count("card")?,
-                    questions: count("multiple_choice")?,
-                    due: self.queue_ids(id, now)?.len(),
-                    children: self.children(Some(id), now)?,
-                })
-            })
-            .collect()
+    fn introduced_today(&self, now: i64) -> Result<i64> {
+        Ok(self.conn.query_row(
+            "SELECT count(*) FROM schedule WHERE introduced_at IS NOT NULL
+             AND date(introduced_at, 'unixepoch', 'localtime') = date(?1, 'unixepoch', 'localtime')",
+            params![now],
+            |r| r.get(0),
+        )?)
     }
 
     pub fn items(&self, topic: i64) -> Result<Vec<StoredItem>> {
@@ -144,12 +213,7 @@ impl Db {
              WHERE i.topic_id IN sub AND i.kind != 'note' AND s.due <= ?2",
             now,
         )?;
-        let introduced: i64 = self.conn.query_row(
-            "SELECT count(*) FROM schedule WHERE introduced_at IS NOT NULL
-             AND date(introduced_at, 'unixepoch', 'localtime') = date(?1, 'unixepoch', 'localtime')",
-            params![now],
-            |r| r.get(0),
-        )?;
+        let introduced = self.introduced_today(now)?;
         queue.extend(ids(
             "SELECT i.id FROM items i LEFT JOIN schedule s ON s.item_id = i.id
              WHERE i.topic_id IN sub AND i.kind != 'note' AND s.item_id IS NULL

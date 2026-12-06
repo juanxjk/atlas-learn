@@ -64,3 +64,7 @@ Always use the [Conventional Commits](https://www.conventionalcommits.org) (sema
 Example: `feat(core): validate multiple-choice questions`
 
 The `semantic-commit` skill in `.claude/skills/` walks through the steps.
+
+## Skills
+
+`.claude/skills/` holds: `create-plan`, `semantic-commit`, `land-on-dev`, `run-app`, `verify-ui`, `create-component`, `create-test`, `add-tauri-command`, `change-database-schema`, `contract-sync`, `seed-content`.

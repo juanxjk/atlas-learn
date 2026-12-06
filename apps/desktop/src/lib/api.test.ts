@@ -14,7 +14,7 @@ const camel = (name: string) => name.replace(/_(\w)/g, (_, letter: string) => le
 
 /** Commands in `main.rs` with the argument names the webview must send. */
 const commands = new Map(
-  [...main.matchAll(/#\[tauri::command\]\s*fn (\w+)\(([^)]*)\)/g)].map(([, name, list]) => [
+  [...main.matchAll(/#\[tauri::command(?:\(async\))?\]\s*fn (\w+)\(([^)]*)\)/g)].map(([, name, list]) => [
     name,
     [...list.matchAll(/(\w+):(?!:)\s*([\w:<>]+)/g)]
       .filter(([, , type]) => !type.startsWith("State<"))

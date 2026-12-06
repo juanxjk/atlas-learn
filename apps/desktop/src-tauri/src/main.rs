@@ -55,6 +55,7 @@ impl From<atlas_core::Error> for Failure {
     }
 }
 
+// Database commands are `command(async)`, so a slow one never freezes the window.
 type Reply<T> = Result<T, Failure>;
 
 fn now() -> i64 {
@@ -63,52 +64,52 @@ fn now() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn profiles(app: State<App>) -> Reply<ProfileList> {
     Ok(app.session()?.list()?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_profile(app: State<App>, name: String) -> Reply<String> {
     Ok(app.session()?.create(&name)?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn rename_profile(app: State<App>, id: String, name: String) -> Reply<()> {
     Ok(app.session()?.rename(&id, &name)?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn switch_profile(app: State<App>, id: String) -> Reply<()> {
     Ok(app.session()?.switch(&id, now())?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn topics(app: State<App>, profile: String) -> Reply<Vec<Topic>> {
     app.with(&profile, |db| db.topics(now()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_topic(app: State<App>, profile: String, parent: Option<i64>, name: String) -> Reply<i64> {
     app.with(&profile, |db| db.create_topic(parent, &name))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn rename_topic(app: State<App>, profile: String, id: i64, name: String) -> Reply<()> {
     app.with(&profile, |db| db.rename_topic(id, &name))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn move_topic(app: State<App>, profile: String, id: i64, parent: Option<i64>) -> Reply<()> {
     app.with(&profile, |db| db.move_topic(id, parent))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn merge_topic(app: State<App>, profile: String, source: i64, target: i64) -> Reply<MergeReport> {
     app.with(&profile, |db| db.merge_topic(source, target, now()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn delete_topic(
     app: State<App>,
     profile: String,
@@ -118,22 +119,22 @@ fn delete_topic(
     app.with(&profile, |db| db.delete_topic(id, destination, now()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn items(app: State<App>, profile: String, topic: i64) -> Reply<Vec<StoredItem>> {
     app.with(&profile, |db| db.items(topic))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn drill(app: State<App>, profile: String, topic: i64) -> Reply<Vec<Prompt>> {
     app.with(&profile, |db| db.drill(topic, now()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn answer_card(app: State<App>, profile: String, id: i64, remembered: bool, ms: i64) -> Reply<()> {
     app.with(&profile, |db| db.answer_card(id, remembered, ms, now()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn answer_choice(
     app: State<App>,
     profile: String,
@@ -147,12 +148,12 @@ fn answer_choice(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn start_exam(app: State<App>, profile: String, topics: Vec<i64>, count: usize) -> Reply<Exam> {
     app.with(&profile, |db| db.start_exam(&topics, count, now()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn submit_exam(
     app: State<App>,
     profile: String,
@@ -162,7 +163,7 @@ fn submit_exam(
     app.with(&profile, |db| db.submit_exam(exam, &answers, now()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn import_content(
     app: State<App>,
     profile: String,
@@ -172,7 +173,7 @@ fn import_content(
     app.with(&profile, |db| db.import(&json, "app", options, now()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_note(
     app: State<App>,
     profile: String,
@@ -186,7 +187,7 @@ fn create_note(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn update_note(
     app: State<App>,
     profile: String,
