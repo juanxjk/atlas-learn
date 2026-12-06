@@ -4,9 +4,16 @@
 
 Atlas Learn is an open-source desktop app that keeps your study material in one place and helps you review it. Your data stays on your computer, with no account needed.
 
-> **Status: design stage.** Nothing is built yet. This page describes what we intend to make.
+> **Status: early prototype.** You can try it with example math studies. Expect changes, and don't rely on it for data you can't lose.
 
-## What you can do
+## What works today
+
+- Browse topics, from Math down to Differentials, with formulas displayed properly.
+- Drill cards and multiple-choice questions, with an explanation when you get one wrong.
+- Take an exam and see your score and answers at the end.
+- Import your own content, with a ready-made prompt to give your AI agent.
+
+## What we are building
 
 - **Keep notes** on each topic you are learning.
 - **Review quick cards** with a question on one side and the answer on the other.
@@ -16,8 +23,24 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 
 ## Bring your own AI
 
-Ask the AI agent you already use, such as Claude Code, to turn your material into notes, cards and questions. Atlas Learn checks the content before saving it. You can also add it yourself.
+Ask the AI agent you already use, such as Claude Code, to turn your material into notes, cards and questions. Copy the prompt from the Import screen, then paste the agent's reply back. Atlas Learn checks the content before saving it. You can also write it yourself.
+
+## Languages
+
+Your study content can be in any language. The interface is in English today; Brazilian Portuguese and Spanish are planned.
 
 ## Where it will run
 
-Linux, Windows and macOS.
+Linux, Windows and macOS. So far it has only been tried on macOS, and there are no downloads yet.
+
+## Try it
+
+You need Rust and Node.js (versions are listed in `.tool-versions`), pnpm and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+
+```sh
+cd apps/desktop
+pnpm install
+pnpm tauri dev
+```
+
+No license has been chosen yet.
