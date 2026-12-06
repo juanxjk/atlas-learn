@@ -31,6 +31,11 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Stronger isolation for running code from other people
 - [ ] Python
 
+## Music theory
+
+- [ ] Music theory tools
+- [ ] Sheet music editor and player
+
 ## Working with AI
 
 - [x] Import content, with a ready-made prompt for your own AI agent
