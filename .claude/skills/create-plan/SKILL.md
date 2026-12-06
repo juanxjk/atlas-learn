@@ -16,7 +16,7 @@ Rules on branches, plans and commits are in `AGENTS.md` at the repository root. 
 
 ## 2. Research before writing
 
-- Read the code that will change. Name files, crates (`core`, `desktop`, `mcp`) and Tauri commands precisely.
+- Read the code that will change. Name files, crates (`core`, `desktop`, and `mcp`, which is planned and does not exist yet) and Tauri commands precisely.
 - Check the toolchain without installing anything: Rust and Node are pinned in `.tool-versions` and managed with asdf (`asdf current`). A version change is a checklist item and needs approval. Do not use `rustup override` or a `rust-toolchain.toml` that bypasses asdf.
 - For every new dependency, check the current version and license from its source, not from memory. Record name, version and license.
 - Mark anything still unverified as an assumption or open question.
@@ -28,7 +28,7 @@ The checklist is the heart of the plan. **Each item is exactly one commit** in C
 - Size each item as one logical change that builds and passes the checks on its own. Tests go in the same commit as the code they cover.
 - Too big if the commit message needs "and" or touches unrelated areas. Too small if it would not build or make sense alone (a dependency is added in the commit that first uses it).
 - Write each item as: `- [ ] N. <commit message> — check: <command or manual step>`.
-- A check is something that can fail: a `cargo test` filter, `cargo clippy -- -D warnings`, `pnpm check`, or a precise manual step in the app ("paste payload X; nothing executes").
+- A check is something that can fail, written as CI runs it (`.github/workflows/checks.yml`): a `cargo test --locked <filter>`, `cargo clippy --all-targets --locked -- -D warnings`, `pnpm check`, or a precise manual step in the app ("paste payload X; nothing executes").
 - Say which branch and worktree each item is committed on: the code branch (`dev` or a `feat/<topic>` branch in `worktrees/feat-<topic>`) or `documentation`. Design changes need a `docs(...)` item on `documentation` (AGENTS.md: update the docs when behavior changes).
 - If public users can see the change, add a `docs(readme)` item.
 - Steps that need the user (approve the plan, install a tool, push, merge, sign) are **gates**, listed separately. They are not checklist items.
