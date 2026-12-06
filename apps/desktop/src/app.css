@@ -67,3 +67,5 @@ input[type="text"] { display: block; width: 100%; box-sizing: border-box; backgr
 .tok-invalid { color: var(--bad); }
 .confirm { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; border-color: var(--bad); }
 .confirm .actions { margin: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: .35rem; margin: .75rem 0 .5rem; }
+.toolbar button { font-size: .85rem; padding: .2rem .6rem; }

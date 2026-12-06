@@ -1,7 +1,9 @@
 <script lang="ts">
+  import type { EditorView } from "@codemirror/view";
   import { api, failure, type Failure } from "./api";
   import CodeEditor from "./CodeEditor.svelte";
   import Markdown from "./Markdown.svelte";
+  import { type Format, format, formats } from "./toolbar";
   import { leave, unsaved } from "./unsaved.svelte";
 
   type Note = { id: number; revision: number; title: string; body: string; tags: string[] };
@@ -17,7 +19,21 @@
   let tags = $state(start?.tags.join(", ") ?? "");
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
+  let editor = $state<EditorView>();
 
+  function apply(kind: Format) {
+    if (!editor) return;
+    const { from, to } = editor.state.selection.main;
+    const change = format(kind, editor.state.doc.toString(), from, to);
+    editor.dispatch({
+      changes: { from: change.from, to: change.to, insert: change.insert },
+      selection: { anchor: change.anchor, head: change.head },
+    });
+    editor.focus();
+  }
+
+  // What the editor opened with, on purpose not reactive.
+  // svelte-ignore state_referenced_locally
   const initial = JSON.stringify([title, body, tags]);
   $effect(() => {
     unsaved.dirty = JSON.stringify([title, body, tags]) !== initial;
@@ -46,8 +62,13 @@
 <article class="panel">
   <h3>{start ? "Edit note" : "New note"}</h3>
   <label>Title <input type="text" bind:value={title} /></label>
+  <div class="toolbar" role="toolbar" aria-label="Formatting">
+    {#each formats as { id, label }}
+      <button onclick={() => apply(id)}>{label}</button>
+    {/each}
+  </div>
   <div class="split">
-    <CodeEditor bind:value={body} label="Note body" />
+    <CodeEditor bind:value={body} bind:view={editor} label="Note body" />
     <section class="preview" aria-label="Preview"><Markdown source={body} /></section>
   </div>
   <label>Tags, separated by commas <input type="text" bind:value={tags} /></label>
