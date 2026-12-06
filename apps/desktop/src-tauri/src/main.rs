@@ -14,12 +14,20 @@ use tauri::State;
 
 const AGENT_PROMPT: &str = include_str!("../../../../prompts/agent-system-prompt.txt");
 
-struct App(Mutex<Session>);
+/// The open session, or why the data could not be opened. The window starts either
+/// way, so the reason can be shown.
+struct App(Result<Mutex<Session>, String>);
 
 impl App {
-    fn session(&self) -> MutexGuard<'_, Session> {
-        // Every write is a transaction, so a poisoned lock leaves the data consistent.
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    fn session(&self) -> Reply<MutexGuard<'_, Session>> {
+        match &self.0 {
+            // Every write is a transaction, so a poisoned lock leaves the data consistent.
+            Ok(session) => Ok(session.lock().unwrap_or_else(|e| e.into_inner())),
+            Err(reason) => Err(Failure {
+                message: format!("Atlas Learn could not open your data: {reason}"),
+                details: Vec::new(),
+            }),
+        }
     }
 
     /// Runs `action` on the data of `profile`, refusing if another one is open.
@@ -28,7 +36,7 @@ impl App {
         profile: &str,
         action: impl FnOnce(&mut Db) -> atlas_core::Result<T>,
     ) -> Reply<T> {
-        Ok(action(self.session().db(profile)?)?)
+        Ok(action(self.session()?.db(profile)?)?)
     }
 }
 
@@ -57,22 +65,22 @@ fn now() -> i64 {
 
 #[tauri::command]
 fn profiles(app: State<App>) -> Reply<ProfileList> {
-    Ok(app.session().list()?)
+    Ok(app.session()?.list()?)
 }
 
 #[tauri::command]
 fn create_profile(app: State<App>, name: String) -> Reply<String> {
-    Ok(app.session().create(&name)?)
+    Ok(app.session()?.create(&name)?)
 }
 
 #[tauri::command]
 fn rename_profile(app: State<App>, id: String, name: String) -> Reply<()> {
-    Ok(app.session().rename(&id, &name)?)
+    Ok(app.session()?.rename(&id, &name)?)
 }
 
 #[tauri::command]
 fn switch_profile(app: State<App>, id: String) -> Reply<()> {
-    Ok(app.session().switch(&id, now())?)
+    Ok(app.session()?.switch(&id, now())?)
 }
 
 #[tauri::command]
@@ -204,9 +212,9 @@ fn open() -> Result<Session, Box<dyn std::error::Error>> {
 }
 
 fn main() {
-    let session = open().expect("could not open the database");
+    let session = open().map(Mutex::new).map_err(|e| e.to_string());
     tauri::Builder::default()
-        .manage(App(Mutex::new(session)))
+        .manage(App(session))
         .invoke_handler(tauri::generate_handler![
             profiles,
             create_profile,
