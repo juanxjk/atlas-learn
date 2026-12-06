@@ -37,6 +37,7 @@ impl From<atlas_core::Error> for Failure {
     }
 }
 
+// Database commands are `command(async)`, so a slow one never freezes the window.
 type Reply<T> = Result<T, Failure>;
 
 fn now() -> i64 {
@@ -45,52 +46,52 @@ fn now() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn topics(app: State<App>) -> Reply<Vec<Topic>> {
     Ok(app.db().topics(now())?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_topic(app: State<App>, parent: Option<i64>, name: String) -> Reply<i64> {
     Ok(app.db().create_topic(parent, &name)?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn rename_topic(app: State<App>, id: i64, name: String) -> Reply<()> {
     Ok(app.db().rename_topic(id, &name)?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn move_topic(app: State<App>, id: i64, parent: Option<i64>) -> Reply<()> {
     Ok(app.db().move_topic(id, parent)?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn merge_topic(app: State<App>, source: i64, target: i64) -> Reply<MergeReport> {
     Ok(app.db().merge_topic(source, target, now())?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn delete_topic(app: State<App>, id: i64, destination: Option<i64>) -> Reply<MergeReport> {
     Ok(app.db().delete_topic(id, destination, now())?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn items(app: State<App>, topic: i64) -> Reply<Vec<StoredItem>> {
     Ok(app.db().items(topic)?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn drill(app: State<App>, topic: i64) -> Reply<Vec<Prompt>> {
     Ok(app.db().drill(topic, now())?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn answer_card(app: State<App>, id: i64, remembered: bool, ms: i64) -> Reply<()> {
     Ok(app.db().answer_card(id, remembered, ms, now())?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn answer_choice(
     app: State<App>,
     id: i64,
@@ -101,22 +102,22 @@ fn answer_choice(
     Ok(app.db().answer_choice(id, chosen, guessed, ms, now())?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn start_exam(app: State<App>, topics: Vec<i64>, count: usize) -> Reply<Exam> {
     Ok(app.db().start_exam(&topics, count, now())?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn submit_exam(app: State<App>, exam: i64, answers: Vec<Option<usize>>) -> Reply<ExamResult> {
     Ok(app.db().submit_exam(exam, &answers, now())?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn import_content(app: State<App>, json: String, options: ImportOptions) -> Reply<ImportReport> {
     Ok(app.db().import(&json, "app", options, now())?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_note(
     app: State<App>,
     topic: i64,
@@ -127,7 +128,7 @@ fn create_note(
     Ok(app.db().create_note(topic, &title, &body, tags, now())?)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn update_note(
     app: State<App>,
     id: i64,
