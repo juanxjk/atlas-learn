@@ -3,6 +3,7 @@
 pub mod db;
 pub mod exam;
 pub mod format;
+pub mod notes;
 pub mod seed;
 pub mod study;
 

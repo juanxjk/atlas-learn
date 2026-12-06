@@ -1,23 +1,48 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { api, failure, type Item } from "./api";
   import Markdown from "./Markdown.svelte";
+  import NoteEditor from "./NoteEditor.svelte";
 
-  let { topic }: { topic: number } = $props();
+  let { topic, done }: { topic: number; done: () => void } = $props();
   let items = $state<Item[] | null>(null);
   let error = $state("");
+  /** The note being edited, "new", or nothing. */
+  let editing = $state<Item | "new" | null>(null);
 
-  $effect(() => {
+  const load = () =>
     api.items(topic).then((v) => (items = v), (e) => (error = failure(e).message));
+  onMount(() => {
+    load();
   });
+
+  function close(saved: boolean) {
+    editing = null;
+    if (saved) {
+      load();
+      done();
+    }
+  }
+
+  const draft = (item: Item | "new") =>
+    item !== "new" && item.content.type === "note"
+      ? { id: item.id, revision: item.revision, ...item.content, tags: item.content.tags ?? [] }
+      : null;
 </script>
 
 {#if error}<p class="bad">{error}</p>{/if}
-{#each items ?? [] as { id, content } (id)}
+{#if editing}
+  <NoteEditor {topic} note={draft(editing)} {close} />
+{:else}
+<div class="actions"><button onclick={() => (editing = "new")}>New note</button></div>
+{#each items ?? [] as item (item.id)}
+  {@const content = item.content}
   <article class="panel">
     {#if content.type === "note"}
       <small>Note</small>
       <h3>{content.title}</h3>
       <Markdown source={content.body} />
+      <div class="actions"><button onclick={() => (editing = item)}>Edit</button></div>
     {:else if content.type === "card"}
       <small>Card</small>
       <Markdown source={content.front} />
@@ -38,3 +63,4 @@
   </article>
 {/each}
 {#if items && !items.length}<p>This topic has no content yet.</p>{/if}
+{/if}

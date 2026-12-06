@@ -5,6 +5,7 @@
   import Exam from "./lib/Exam.svelte";
   import Import from "./lib/Import.svelte";
   import TopicTree from "./lib/TopicTree.svelte";
+  import { discard, leave, unsaved } from "./lib/unsaved.svelte";
 
   type View = "browse" | "drill" | "exam" | "import";
 
@@ -33,19 +34,39 @@
   refresh();
 
   function open(next: View) {
-    view = next;
-    refresh();
+    if (next === view) return void refresh();
+    leave(() => {
+      view = next;
+      refresh();
+    });
+  }
+
+  function select(id: number) {
+    if (id === selected && view !== "import") return;
+    leave(() => {
+      selected = id;
+      if (view === "import") view = "browse";
+    });
   }
 </script>
 
 <div class="layout">
   <aside>
     <h1>Atlas Learn</h1>
-    <TopicTree {topics} {selected} select={(id) => { selected = id; if (view === "import") view = "browse"; }} />
+    <TopicTree {topics} {selected} {select} />
     <button class="wide" class:active={view === "import"} onclick={() => open("import")}>Import</button>
   </aside>
 
   <main>
+    {#if unsaved.pending}
+      <div class="panel confirm" role="alertdialog" aria-label="Unsaved changes">
+        <span>Discard unsaved changes?</span>
+        <div class="actions">
+          <button onclick={() => (unsaved.pending = null)}>Keep editing</button>
+          <button class="primary" onclick={discard}>Discard</button>
+        </div>
+      </div>
+    {/if}
     {#if error}<p class="bad">{error}</p>{/if}
     {#if view === "import"}
       <Import done={refresh} />
@@ -60,7 +81,7 @@
       </header>
       {#key `${view}:${current.id}`}
         {#if view === "browse"}
-          <Browse topic={current.id} />
+          <Browse topic={current.id} done={refresh} />
         {:else if view === "drill"}
           <Drill topic={current.id} done={refresh} />
         {:else}

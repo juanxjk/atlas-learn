@@ -26,6 +26,7 @@ Rules:
 - Text may use Markdown and LaTeX between $ signs, except titles, topics and
   tags. Double every backslash, as JSON requires: "$\\frac{1}{2}$".
 - Do not use HTML or images.
+- Put code in fenced blocks that name the language, for example ```rust.
 - Test one idea per card or question.
 - Use only facts from the material the user gives you. If it is not enough,
   leave the item out.

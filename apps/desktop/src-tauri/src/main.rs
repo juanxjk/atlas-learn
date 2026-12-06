@@ -91,6 +91,31 @@ fn import_content(app: State<App>, json: String, options: ImportOptions) -> Repl
 }
 
 #[tauri::command]
+fn create_note(
+    app: State<App>,
+    topic: i64,
+    title: String,
+    body: String,
+    tags: Vec<String>,
+) -> Reply<i64> {
+    Ok(app.db().create_note(topic, &title, &body, tags, now())?)
+}
+
+#[tauri::command]
+fn update_note(
+    app: State<App>,
+    id: i64,
+    revision: i64,
+    title: String,
+    body: String,
+    tags: Vec<String>,
+) -> Reply<i64> {
+    Ok(app
+        .db()
+        .update_note(id, revision, &title, &body, tags, now())?)
+}
+
+#[tauri::command]
 fn agent_prompt() -> &'static str {
     AGENT_PROMPT
 }
@@ -118,6 +143,8 @@ fn main() {
             start_exam,
             submit_exam,
             import_content,
+            create_note,
+            update_note,
             agent_prompt
         ])
         .run(tauri::generate_context!())

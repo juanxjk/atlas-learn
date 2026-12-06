@@ -28,6 +28,8 @@ const marked = new Marked({
   renderer: {
     // Raw HTML is shown as text, images and links are not followed.
     html: ({ text }) => escape(text),
+    code: ({ text, lang }) =>
+      `<pre><code data-lang="${escape(lang?.trim().split(/\s+/)[0] ?? "")}">${escape(text)}\n</code></pre>`,
     image: ({ text }) => escape(text),
     link: ({ text, href }) => `${escape(text)} (${escape(href)})`,
   },
