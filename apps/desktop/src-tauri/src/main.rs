@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::study::{Feedback, Prompt, StoredItem, Topic};
+use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
 use serde::Serialize;
 use tauri::State;
@@ -57,6 +58,16 @@ fn create_topic(app: State<App>, parent: Option<i64>, name: String) -> Reply<i64
 #[tauri::command]
 fn rename_topic(app: State<App>, id: i64, name: String) -> Reply<()> {
     Ok(app.db().rename_topic(id, &name)?)
+}
+
+#[tauri::command]
+fn move_topic(app: State<App>, id: i64, parent: Option<i64>) -> Reply<()> {
+    Ok(app.db().move_topic(id, parent)?)
+}
+
+#[tauri::command]
+fn merge_topic(app: State<App>, source: i64, target: i64) -> Reply<MergeReport> {
+    Ok(app.db().merge_topic(source, target, now())?)
 }
 
 #[tauri::command]
@@ -148,6 +159,8 @@ fn main() {
             topics,
             create_topic,
             rename_topic,
+            move_topic,
+            merge_topic,
             items,
             drill,
             answer_card,

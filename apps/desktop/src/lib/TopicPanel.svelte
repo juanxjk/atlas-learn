@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { api, failure, type Topic } from "./api";
+  import { api, failure, type MergeReport, type Topic } from "./api";
+  import { destinations, flatten } from "./tree";
 
-  let { topic, done }: { topic: Topic; done: (select: number) => void } = $props();
+  let { topic, topics, done }: { topic: Topic; topics: Topic[]; done: (select: number, notice?: string) => void } =
+    $props();
 
   // The panel is re-created for each topic, so these start from the current one.
   // svelte-ignore state_referenced_locally
@@ -10,6 +12,42 @@
   let error = $state("");
   let message = $state("");
   let busy = $state(false);
+  let targets = $derived(destinations(topics, topic));
+  let parent = $derived(flatten(topics).find((e) => e.id === topic.id)?.parent ?? null);
+  /** "" is nothing chosen, 0 is the top level. */
+  let moveTo = $state<number | "">("");
+  let mergeInto = $state<number | "">("");
+  let confirmingMerge = $state(false);
+
+  const pathOf = (id: number | "") => targets.find((e) => e.id === id)?.path ?? "";
+  const total = (t: Topic) => t.notes + t.cards + t.questions;
+
+  const summary = (report: MergeReport) =>
+    `Moved ${report.items_moved} items.` +
+    (report.renamed_keys.length ? ` Keys renamed: ${report.renamed_keys.join(", ")}.` : "");
+
+  function move() {
+    run(async () => {
+      await api.moveTopic(topic.id, moveTo === 0 ? null : Number(moveTo));
+      moveTo = "";
+      return topic.id;
+    }, "Moved.");
+  }
+
+  async function merge() {
+    if (busy || mergeInto === "") return;
+    busy = true;
+    error = message = "";
+    try {
+      const target = mergeInto;
+      const report = await api.mergeTopic(topic.id, target);
+      // This topic is gone, so the target is shown and reports what happened.
+      done(target, summary(report));
+    } catch (e) {
+      error = failure(e).message;
+    }
+    busy = false;
+  }
 
   async function run(action: () => Promise<number>, success: string) {
     if (busy) return;
@@ -56,3 +94,42 @@
   <label>New subtopic <input type="text" bind:value={child} /></label>
   <div class="actions"><button class="primary" disabled={busy || !child.trim()}>Add subtopic</button></div>
 </form>
+
+<section class="panel">
+  <label>
+    Move under
+    <select bind:value={moveTo}>
+      <option value="" disabled>Choose…</option>
+      {#if parent !== null}<option value={0}>Top level</option>{/if}
+      {#each targets.filter((e) => e.id !== parent) as entry (entry.id)}
+        <option value={entry.id}>{entry.path}</option>
+      {/each}
+    </select>
+  </label>
+  <div class="actions"><button onclick={move} disabled={busy || moveTo === ""}>Move</button></div>
+</section>
+
+<section class="panel">
+  <label>
+    Merge into
+    <select bind:value={mergeInto} onchange={() => (confirmingMerge = false)}>
+      <option value="" disabled>Choose…</option>
+      {#each targets as entry (entry.id)}
+        <option value={entry.id}>{entry.path}</option>
+      {/each}
+    </select>
+  </label>
+  {#if confirmingMerge}
+    <p class="bad">
+      Merge “{topic.name}” ({total(topic)} items) into “{pathOf(mergeInto)}”? This cannot be undone.
+    </p>
+    <div class="actions">
+      <button onclick={() => (confirmingMerge = false)}>Cancel</button>
+      <button class="primary" onclick={merge} disabled={busy}>Confirm merge</button>
+    </div>
+  {:else}
+    <div class="actions">
+      <button onclick={() => (confirmingMerge = true)} disabled={mergeInto === ""}>Merge…</button>
+    </div>
+  {/if}
+</section>

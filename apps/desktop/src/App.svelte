@@ -14,6 +14,7 @@
   let selected = $state<number | null>(null);
   let view = $state<View>("browse");
   let error = $state("");
+  let notice = $state("");
 
   const find = (list: Topic[], id: number | null): Topic | undefined => {
     for (const t of list) {
@@ -51,7 +52,8 @@
     }
   }
 
-  async function changed(id: number) {
+  async function changed(id: number, message = "") {
+    notice = message;
     selected = id;
     await refresh();
   }
@@ -67,6 +69,7 @@
   function select(id: number) {
     if (id === selected && view !== "import") return;
     leave(() => {
+      notice = "";
       selected = id;
       if (view === "import") view = "browse";
     });
@@ -102,6 +105,7 @@
       </div>
     {/if}
     {#if error}<p class="bad">{error}</p>{/if}
+    {#if notice}<p class="good" role="status">{notice}</p>{/if}
     {#if view === "import"}
       <Import done={refresh} />
     {:else if current}
@@ -122,7 +126,7 @@
         {:else if view === "exam"}
           <Exam {topics} start={current.id} done={refresh} />
         {:else}
-          <TopicPanel topic={current} done={changed} />
+          <TopicPanel topic={current} {topics} done={changed} />
         {/if}
       {/key}
     {:else}
