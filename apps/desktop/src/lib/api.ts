@@ -39,6 +39,44 @@ export type ExamResult = {
 export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number };
 export type MergeReport = { items_moved: number; renamed_keys: string[] };
 export type Outcome = { output: string; error: string | null; truncated: boolean };
+export type Language = "lua" | "javascript";
+export type ChallengeSummary = {
+  id: number;
+  title: string;
+  difficulty: Difficulty;
+  tags: string[];
+  topic: string;
+  solved: boolean;
+  shipped: boolean;
+};
+export type Challenge = ChallengeSummary & {
+  revision: number;
+  prompt: string;
+  function: string;
+  starter: Partial<Record<Language, string>>;
+  any_order: boolean;
+  examples: { args: string[]; expected: string }[];
+  hidden: number;
+};
+export type TestStatus = "passed" | "failed" | "error" | "timed_out" | "not_run";
+export type TestReport = {
+  status: TestStatus;
+  hidden: boolean;
+  ms: number | null;
+  args: string[] | null;
+  expected: string | null;
+  got: string | null;
+  output: string;
+  error: string | null;
+};
+export type ChallengeRun = {
+  tests: TestReport[];
+  passed: number;
+  total_ms: number;
+  error: string | null;
+  truncated: boolean;
+  unsaved: string | null;
+};
 export type Profile = { id: string; name: string };
 export type ProfileList = { active: string; profiles: Profile[]; warning: string | null };
 export type Failure = { message: string; details: string[] };
@@ -72,6 +110,12 @@ export const apiFor = (profile: string) => ({
     invoke<number>("create_note", { profile, topic, title, body, tags }),
   updateNote: (id: number, revision: number, title: string, body: string, tags: string[]) =>
     invoke<number>("update_note", { profile, id, revision, title, body, tags }),
+  challenges: () => invoke<ChallengeSummary[]>("challenges", { profile }),
+  challenge: (id: number) => invoke<Challenge>("challenge", { profile, id }),
+  addExampleChallenges: () => invoke<number>("add_example_challenges", { profile }),
+  /** Runs the user's code: call only from a Run or Submit button. */
+  runChallenge: (id: number, revision: number, language: Language, source: string, submit: boolean) =>
+    invoke<ChallengeRun>("run_challenge", { profile, id, revision, language, source, submit }),
   agentPrompt: () => invoke<string>("agent_prompt"),
 });
 
@@ -79,7 +123,7 @@ export type Api = ReturnType<typeof apiFor>;
 
 // Scripts touch no profile data, so these are not bound to one.
 export const runnerApi = {
-  run: (language: "lua" | "javascript", source: string) =>
+  run: (language: Language, source: string) =>
     invoke<Outcome>("run_script", { language, source }),
   stop: () => invoke<void>("stop_script"),
 };
