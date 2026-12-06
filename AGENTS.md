@@ -1,0 +1,36 @@
+# Agent instructions
+
+## Project
+
+Atlas Learn is an open-source, local-first desktop app for studying with notes, quick cards and multiple-choice questions. It is in the design stage: there is no code yet.
+
+Planned stack: Rust, Tauri, SQLite and an MCP server for AI agents.
+
+## Branches and documentation
+
+- `dev` holds the code.
+- `documentation` is a separate (orphan) branch for technical plans and notes, checked out as a worktree in `../atlas-learn-docs`. Read it before designing or building anything.
+- If the worktree is missing: `git worktree add ../atlas-learn-docs documentation`
+- `README.md` on `dev` only presents the project. Keep it short and non-technical; technical material goes on `documentation`.
+
+## Project rules
+
+- User data stays on the user's machine. Require no account or remote server.
+- The app calls no AI provider. Agents connect to it.
+- All content, from any source, passes the same validation.
+- When behavior or design changes, update the documentation branch too.
+
+## Commits
+
+Always use the [Conventional Commits](https://www.conventionalcommits.org) (semantic commit) format:
+
+```
+<type>(<optional scope>): <description>
+```
+
+- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- Write the description in the imperative, lowercase, with no final period.
+- Mark breaking changes with `!` after the type or scope, and explain them in a `BREAKING CHANGE:` footer.
+- Keep each commit to one logical change.
+
+Example: `feat(core): validate multiple-choice questions`
