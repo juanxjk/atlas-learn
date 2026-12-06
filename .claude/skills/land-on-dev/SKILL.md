@@ -10,7 +10,7 @@ Branch and worktree rules are in `AGENTS.md`; commit format in the `semantic-com
 ## 1. Know where you are
 
 - `git worktree list` and `git branch --show-current`: find which checkout has `dev` (usually the main checkout at the repository root) and which worktree has the feature branch.
-- In the feature worktree, `git status` must be clean and every commit made. Never commit to a branch that is already merged: `git branch --merged dev` lists them. New work after a merge goes on a new branch.
+- In the feature worktree, `git status` must be clean and every commit made. Never commit to a branch that is already merged: look for its merge in `git log --merges --oneline dev` (`git branch --merged dev` also lists new branches with no commits yet). New work after a merge goes on a new branch.
 - `git log --oneline dev..<branch>` shows what will land. Check it matches the plan's checklist.
 
 ## 2. Merge
