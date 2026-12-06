@@ -135,7 +135,11 @@ fn refuses_bad_names() {
         Err(Error::Rejected(_))
     ));
     assert_eq!(names(&store), ["Default", "Ana"]);
-    assert_eq!(folder.files().len(), 2, "one database and the registry");
+    assert_eq!(
+        folder.files().len(),
+        3,
+        "one database, the registry and its lock"
+    );
 
     store.create(&"é".repeat(MAX_NAME)).unwrap();
     // Composed and decomposed forms are the same name.
@@ -159,7 +163,8 @@ fn names_never_become_file_names() {
         folder.files(),
         [
             format!("atlas.db.profile-{}.db", profile.id),
-            "atlas.db.profiles.json".into()
+            "atlas.db.profiles.json".into(),
+            "atlas.db.profiles.lock".into()
         ]
     );
 }

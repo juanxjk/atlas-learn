@@ -223,6 +223,7 @@ impl Profiles {
     /// Adds an empty profile and returns it. It does not become current.
     pub fn create(&self, name: &str) -> Result<Profile> {
         let name = valid_name(name)?;
+        let _lock = self.lock()?;
         let mut registry = self.load()?;
         check_free(&registry, &name, None)?;
         let (id, path) = self.reserve()?;
@@ -241,6 +242,7 @@ impl Profiles {
 
     pub fn rename(&self, id: &str, name: &str) -> Result<()> {
         let name = valid_name(name)?;
+        let _lock = self.lock()?;
         let mut registry = self.load()?;
         find(&registry, id)?;
         check_free(&registry, &name, Some(id))?;
@@ -251,6 +253,7 @@ impl Profiles {
     }
 
     pub fn set_current(&self, id: &str) -> Result<()> {
+        let _lock = self.lock()?;
         let mut registry = self.load()?;
         find(&registry, id)?;
         registry.current = id.into();
@@ -272,6 +275,21 @@ impl Profiles {
 
     fn beside(&self, suffix: &str) -> PathBuf {
         self.main.with_file_name(format!("{}{suffix}", self.name))
+    }
+
+    /// Held while the registry is read, changed and written, so two running copies
+    /// of the app take turns. Released when the returned file is dropped.
+    fn lock(&self) -> Result<fs::File> {
+        if let Some(folder) = self.main.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let file = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(self.beside(".profiles.lock"))?;
+        file.lock()?;
+        Ok(file)
     }
 
     /// `None` when there is no registry or it cannot be understood.
@@ -302,12 +320,14 @@ impl Profiles {
                 .expect("the range does not end");
             fs::rename(&path, aside)?;
         }
-        let temporary = self.beside(".profiles.json.tmp");
-        let mut file = fs::File::create(&temporary)?;
-        file.write_all(&serde_json::to_vec_pretty(registry)?)?;
-        file.sync_all()?;
-        drop(file);
-        Ok(fs::rename(temporary, path)?)
+        // A name of its own, so no other writer can truncate or move it.
+        let temporary = self.beside(&format!(".profiles.{:016x}.tmp", rand::random::<u64>()));
+        let written = write_new(&temporary, &serde_json::to_vec_pretty(registry)?)
+            .and_then(|()| fs::rename(&temporary, path));
+        if written.is_err() {
+            let _ = fs::remove_file(&temporary);
+        }
+        Ok(written?)
     }
 
     /// Ids of the profile databases present, in a stable order.
@@ -352,6 +372,12 @@ impl Profiles {
             }
         }
     }
+}
+
+fn write_new(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    file.write_all(bytes)?;
+    file.sync_all()
 }
 
 fn is_generated(id: &str) -> bool {
