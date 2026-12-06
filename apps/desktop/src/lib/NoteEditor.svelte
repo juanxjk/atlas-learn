@@ -2,6 +2,7 @@
   import { api, failure, type Failure } from "./api";
   import CodeEditor from "./CodeEditor.svelte";
   import Markdown from "./Markdown.svelte";
+  import { leave, unsaved } from "./unsaved.svelte";
 
   type Note = { id: number; revision: number; title: string; body: string; tags: string[] };
 
@@ -17,6 +18,15 @@
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
 
+  const initial = JSON.stringify([title, body, tags]);
+  $effect(() => {
+    unsaved.dirty = JSON.stringify([title, body, tags]) !== initial;
+  });
+  $effect(() => () => {
+    unsaved.dirty = false;
+    unsaved.pending = null;
+  });
+
   async function save() {
     busy = true;
     problem = null;
@@ -24,6 +34,7 @@
     try {
       if (start) await api.updateNote(start.id, start.revision, title, body, list);
       else await api.createNote(topic, title, body, list);
+      unsaved.dirty = false;
       close(true);
     } catch (e) {
       problem = failure(e);
@@ -45,7 +56,7 @@
     <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
   {/if}
   <div class="actions">
-    <button onclick={() => close(false)}>Cancel</button>
+    <button onclick={() => leave(() => close(false))}>Cancel</button>
     <button class="primary" onclick={save} disabled={busy}>Save</button>
   </div>
 </article>

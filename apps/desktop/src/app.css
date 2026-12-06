@@ -65,3 +65,5 @@ input[type="text"] { display: block; width: 100%; box-sizing: border-box; backgr
 .tok-heading, .tok-strong { font-weight: 700; }
 .tok-emphasis { font-style: italic; }
 .tok-invalid { color: var(--bad); }
+.confirm { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; border-color: var(--bad); }
+.confirm .actions { margin: 0; }
