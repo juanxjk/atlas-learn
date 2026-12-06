@@ -104,7 +104,7 @@ impl Db {
     }
 }
 
-fn edit_batch(conn: &rusqlite::Connection, now: i64) -> Result<i64> {
+pub(crate) fn edit_batch(conn: &rusqlite::Connection, now: i64) -> Result<i64> {
     conn.execute(
         "INSERT INTO import_batches (source, format_version, created_at) VALUES ('edit', 1, ?1)",
         params![now],

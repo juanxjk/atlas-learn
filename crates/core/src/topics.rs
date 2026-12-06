@@ -1,9 +1,17 @@
 //! Changing the topic tree. Items keep their ids, so history and schedules follow them.
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use serde::Serialize;
 
-use crate::format::{self, MAX_DEPTH};
+use crate::format::{self, Item, MAX_DEPTH};
 use crate::{Db, Error, Result};
+
+#[derive(Debug, Default, Serialize)]
+pub struct MergeReport {
+    pub items_moved: usize,
+    /// Keys changed because both topics used them, as "old -> new".
+    pub renamed_keys: Vec<String>,
+}
 
 impl Db {
     pub fn create_topic(&mut self, parent: Option<i64>, name: &str) -> Result<i64> {
@@ -56,6 +64,51 @@ impl Db {
             params![parent, id],
         )?;
         Ok(tx.commit()?)
+    }
+
+    /// Moves everything in `source` into `target`, then removes `source`.
+    pub fn merge_topic(&mut self, source: i64, target: i64, now: i64) -> Result<MergeReport> {
+        let tx = self.write()?;
+        exists(&tx, source)?;
+        exists(&tx, target)?;
+        if is_within(&tx, target, source)? {
+            return Err(Error::Rejected(
+                "a topic cannot be merged into itself or its own subtopics".into(),
+            ));
+        }
+        let mut report = MergeReport::default();
+        merge(&tx, source, target, now, &mut report)?;
+        tx.commit()?;
+        Ok(report)
+    }
+
+    /// Removes a topic. Content is never destroyed: unless the topic is empty,
+    /// it moves to `destination`.
+    pub fn delete_topic(
+        &mut self,
+        id: i64,
+        destination: Option<i64>,
+        now: i64,
+    ) -> Result<MergeReport> {
+        if let Some(destination) = destination {
+            return self.merge_topic(id, destination, now);
+        }
+        let tx = self.write()?;
+        exists(&tx, id)?;
+        let used: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM items WHERE topic_id = ?1)
+                 OR EXISTS (SELECT 1 FROM topics WHERE parent_id = ?1)",
+            params![id],
+            |r| r.get(0),
+        )?;
+        if used {
+            return Err(Error::Rejected(
+                "choose where this topic's content should go".into(),
+            ));
+        }
+        tx.execute("DELETE FROM topics WHERE id = ?1", params![id])?;
+        tx.commit()?;
+        Ok(MergeReport::default())
     }
 
     fn write(&mut self) -> Result<Transaction<'_>> {
@@ -140,4 +193,120 @@ fn height(conn: &Connection, id: i64) -> Result<usize> {
         |r| r.get(0),
     )?;
     Ok(levels as usize)
+}
+
+/// Merges `source` into `target`, joining subtopics that share a name.
+fn merge(
+    conn: &Connection,
+    source: i64,
+    target: i64,
+    now: i64,
+    report: &mut MergeReport,
+) -> Result<()> {
+    // Frees the source's name, in case one of its subtopics has the same one and moves beside it.
+    conn.execute(
+        "UPDATE topics SET name_fold = char(1) || id WHERE id = ?1",
+        params![source],
+    )?;
+    move_items(conn, source, target, now, report)?;
+
+    let children = {
+        let mut stmt = conn.prepare("SELECT id, name_fold FROM topics WHERE parent_id = ?1")?;
+        stmt.query_map(params![source], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    for (child, fold) in children {
+        let twin: Option<i64> = conn
+            .query_row(
+                "SELECT id FROM topics WHERE parent_id = ?1 AND name_fold = ?2",
+                params![target, fold],
+                |r| r.get(0),
+            )
+            .optional()?;
+        match twin {
+            Some(twin) => merge(conn, child, twin, now, report)?,
+            None => {
+                check_depth(depth(conn, Some(target))? + height(conn, child)?)?;
+                conn.execute(
+                    "UPDATE topics SET parent_id = ?1 WHERE id = ?2",
+                    params![target, child],
+                )?;
+            }
+        }
+    }
+    conn.execute("DELETE FROM topics WHERE id = ?1", params![source])?;
+    Ok(())
+}
+
+fn move_items(
+    conn: &Connection,
+    source: i64,
+    target: i64,
+    now: i64,
+    report: &mut MergeReport,
+) -> Result<()> {
+    let items = {
+        let mut stmt =
+            conn.prepare("SELECT id, key, content, revision FROM items WHERE topic_id = ?1")?;
+        stmt.query_map(params![source], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, Option<String>>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, i64>(3)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    let used = |key: &str| -> Result<bool> {
+        Ok(conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM items WHERE topic_id IN (?1, ?2) AND key = ?3)",
+            params![source, target, key],
+            |r| r.get(0),
+        )?)
+    };
+    let mut batch = None;
+    for (id, key, content, revision) in items {
+        let clash = match &key {
+            Some(key) => conn.query_row(
+                "SELECT EXISTS (SELECT 1 FROM items WHERE topic_id = ?1 AND key = ?2)",
+                params![target, key],
+                |r| r.get::<_, bool>(0),
+            )?,
+            None => false,
+        };
+        if let (true, Some(old)) = (clash, key) {
+            let mut n = 2;
+            while used(&format!("{old}-{n}"))? {
+                n += 1;
+            }
+            let new = format!("{old}-{n}");
+            // The key is part of the content, so changing it is a new revision.
+            let mut value: serde_json::Value = serde_json::from_str(&content)?;
+            value["key"] = new.clone().into();
+            let content = serde_json::to_string(&serde_json::from_value::<Item>(value)?)?;
+            let batch = match batch {
+                Some(id) => id,
+                None => *batch.insert(crate::notes::edit_batch(conn, now)?),
+            };
+            conn.execute(
+                "UPDATE items SET topic_id = ?1, key = ?2, content = ?3, revision = ?4 WHERE id = ?5",
+                params![target, new, content, revision + 1, id],
+            )?;
+            conn.execute(
+                "INSERT INTO item_revisions (item_id, revision, content, batch_id) VALUES (?1, ?2, ?3, ?4)",
+                params![id, revision + 1, content, batch],
+            )?;
+            report.renamed_keys.push(format!("{old} -> {new}"));
+        } else {
+            conn.execute(
+                "UPDATE items SET topic_id = ?1 WHERE id = ?2",
+                params![target, id],
+            )?;
+        }
+        report.items_moved += 1;
+    }
+    Ok(())
 }
