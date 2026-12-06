@@ -1,5 +1,12 @@
 <script lang="ts">
   import type { EditorView } from "@codemirror/view";
+  import Heading from "@lucide/svelte/icons/heading-2";
+  import Italic from "@lucide/svelte/icons/italic";
+  import List from "@lucide/svelte/icons/list";
+  import Save from "@lucide/svelte/icons/save";
+  import Sigma from "@lucide/svelte/icons/sigma";
+  import SquareCode from "@lucide/svelte/icons/square-code";
+  import X from "@lucide/svelte/icons/x";
   import { api, failure, type Failure } from "./api";
   import CodeEditor from "./CodeEditor.svelte";
   import Markdown from "./Markdown.svelte";
@@ -21,6 +28,8 @@
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
   let editor = $state<EditorView>();
+  // Bold has no icon in the set, so it shows as a heavy letter.
+  const icons = { bold: null, italic: Italic, heading: Heading, list: List, code: SquareCode, formula: Sigma };
 
   function edit(make: (doc: string, from: number, to: number) => Change) {
     if (!editor) return;
@@ -74,7 +83,10 @@
   <label>Title <input type="text" bind:value={title} /></label>
   <div class="toolbar" role="toolbar" aria-label="Formatting">
     {#each formats as { id, label }}
-      <button onclick={() => apply(id)}>{label}</button>
+      {@const Icon = icons[id]}
+      <button class="icon" aria-label={label} title={label} onclick={() => apply(id)}>
+        {#if Icon}<Icon size={16} />{:else}<strong>B</strong>{/if}
+      </button>
     {/each}
     <select aria-label="Insert code block in a language" onchange={insertBlock}>
       <option value="" disabled selected>Code block…</option>
@@ -93,7 +105,7 @@
     <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
   {/if}
   <div class="actions">
-    <button onclick={() => leave(() => close(false))}>Cancel</button>
-    <button class="primary" onclick={save} disabled={busy}>Save</button>
+    <button class="with-icon" onclick={() => leave(() => close(false))}><X size={16} /> Cancel</button>
+    <button class="primary with-icon" onclick={save} disabled={busy}><Save size={16} /> Save</button>
   </div>
 </article>

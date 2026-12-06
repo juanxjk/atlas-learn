@@ -1,4 +1,6 @@
 <script lang="ts">
+  import FilePlus from "@lucide/svelte/icons/file-plus";
+  import Pencil from "@lucide/svelte/icons/pencil";
   import { onMount } from "svelte";
   import { api, failure, type Item } from "./api";
   import Markdown from "./Markdown.svelte";
@@ -34,7 +36,7 @@
 {#if editing}
   <NoteEditor {topic} note={draft(editing)} {close} />
 {:else}
-<div class="actions"><button onclick={() => (editing = "new")}>New note</button></div>
+<div class="actions"><button class="with-icon" onclick={() => (editing = "new")}><FilePlus size={16} /> New note</button></div>
 {#each items ?? [] as item (item.id)}
   {@const content = item.content}
   <article class="panel">
@@ -42,7 +44,7 @@
       <small>Note</small>
       <h3>{content.title}</h3>
       <Markdown source={content.body} />
-      <div class="actions"><button onclick={() => (editing = item)}>Edit</button></div>
+      <div class="actions"><button class="with-icon" onclick={() => (editing = item)}><Pencil size={15} /> Edit</button></div>
     {:else if content.type === "card"}
       <small>Card</small>
       <Markdown source={content.front} />
