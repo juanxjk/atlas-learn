@@ -1,6 +1,9 @@
 <script lang="ts">
-  import { api, failure, type Exam, type ExamResult, type Topic } from "./api";
+  import { failure, type Exam, type ExamResult, type Topic } from "./api";
+  import { useApi } from "./context";
   import Markdown from "./Markdown.svelte";
+
+  const api = useApi();
 
   let { topics, start, done }: { topics: Topic[]; start: number; done: () => void } = $props();
 

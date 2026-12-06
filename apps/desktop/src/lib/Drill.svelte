@@ -1,7 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, failure, type Feedback, type Prompt } from "./api";
+  import { failure, type Feedback, type Prompt } from "./api";
+  import { useApi } from "./context";
   import Markdown from "./Markdown.svelte";
+
+  const api = useApi();
 
   let { topic, done }: { topic: number; done: () => void } = $props();
 

@@ -4,6 +4,7 @@ pub mod db;
 pub mod exam;
 pub mod format;
 pub mod notes;
+pub mod profiles;
 pub mod seed;
 pub mod study;
 pub mod topics;
@@ -20,6 +21,8 @@ pub enum Error {
     ExistingKeys(Vec<String>),
     #[error("{0}")]
     Rejected(String),
+    #[error("file error: {0}")]
+    Io(#[from] std::io::Error),
     #[error("database error: {0}")]
     Sql(#[from] rusqlite::Error),
     #[error("stored data is unreadable: {0}")]

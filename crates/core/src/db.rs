@@ -95,6 +95,7 @@ pub struct ImportReport {
 
 /// Where the database lives. Every program must use this, so they agree.
 /// `ATLAS_LEARN_DB` overrides it, for development.
+/// This is the default profile; the others are kept beside it (see `profiles`).
 pub fn default_path() -> Option<PathBuf> {
     match std::env::var_os("ATLAS_LEARN_DB") {
         Some(path) => Some(path.into()),

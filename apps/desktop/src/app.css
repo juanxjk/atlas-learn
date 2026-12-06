@@ -46,6 +46,13 @@ button.icon:hover:not(:disabled), button.icon[aria-expanded="true"] { color: var
 .menu button { display: flex; align-items: center; gap: .5rem; border: 0; text-align: left; }
 .menu button:hover { background: var(--bg); }
 .with-icon { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
+.profile { display: flex; align-items: center; gap: .5rem; width: 100%; text-align: left; }
+.profile > span, .profile-menu button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile svg, .profile-menu svg, .profile-menu .no-icon { flex: none; }
+.profile-menu { margin: 0; max-height: 50vh; overflow: auto; flex: none; }
+.profile-menu .no-icon { width: 15px; }
+.profile-menu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: .25rem 0; }
+.profile-menu p { padding: 0 .5rem; }
 .name-input { display: flex; align-items: center; gap: .2rem; margin: .15rem 0; }
 .name-input input[type="text"] { flex: 1; min-width: 0; padding: .2rem .4rem; }
 .indent { margin-left: 1.1rem; }
@@ -102,3 +109,4 @@ select { font: inherit; font-size: .85rem; color: inherit; background: var(--pan
 .tok-operator, .tok-punctuation { color: var(--muted); }
 .md pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .8rem; }
 .toolbar button.icon { width: 2rem; height: 2rem; border-color: var(--line); background: var(--panel); color: var(--text); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

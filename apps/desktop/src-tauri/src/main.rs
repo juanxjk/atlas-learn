@@ -5,6 +5,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_core::exam::{Exam, ExamResult};
+use atlas_core::profiles::{ProfileList, Profiles, Session};
 use atlas_core::study::{Feedback, Prompt, StoredItem, Topic};
 use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
@@ -13,12 +14,29 @@ use tauri::State;
 
 const AGENT_PROMPT: &str = include_str!("../../../../prompts/agent-system-prompt.txt");
 
-struct App(Mutex<Db>);
+/// The open session, or why the data could not be opened. The window starts either
+/// way, so the reason can be shown.
+struct App(Result<Mutex<Session>, String>);
 
 impl App {
-    fn db(&self) -> MutexGuard<'_, Db> {
-        // Every write is a transaction, so a poisoned lock leaves the data consistent.
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    fn session(&self) -> Reply<MutexGuard<'_, Session>> {
+        match &self.0 {
+            // Every write is a transaction, so a poisoned lock leaves the data consistent.
+            Ok(session) => Ok(session.lock().unwrap_or_else(|e| e.into_inner())),
+            Err(reason) => Err(Failure {
+                message: format!("Atlas Learn could not open your data: {reason}"),
+                details: Vec::new(),
+            }),
+        }
+    }
+
+    /// Runs `action` on the data of `profile`, refusing if another one is open.
+    fn with<T>(
+        &self,
+        profile: &str,
+        action: impl FnOnce(&mut Db) -> atlas_core::Result<T>,
+    ) -> Reply<T> {
+        Ok(action(self.session()?.db(profile)?)?)
     }
 }
 
@@ -47,99 +65,141 @@ fn now() -> i64 {
 }
 
 #[tauri::command(async)]
-fn topics(app: State<App>) -> Reply<Vec<Topic>> {
-    Ok(app.db().topics(now())?)
+fn profiles(app: State<App>) -> Reply<ProfileList> {
+    Ok(app.session()?.list()?)
 }
 
 #[tauri::command(async)]
-fn create_topic(app: State<App>, parent: Option<i64>, name: String) -> Reply<i64> {
-    Ok(app.db().create_topic(parent, &name)?)
+fn create_profile(app: State<App>, name: String) -> Reply<String> {
+    Ok(app.session()?.create(&name)?)
 }
 
 #[tauri::command(async)]
-fn rename_topic(app: State<App>, id: i64, name: String) -> Reply<()> {
-    Ok(app.db().rename_topic(id, &name)?)
+fn rename_profile(app: State<App>, id: String, name: String) -> Reply<()> {
+    Ok(app.session()?.rename(&id, &name)?)
 }
 
 #[tauri::command(async)]
-fn move_topic(app: State<App>, id: i64, parent: Option<i64>) -> Reply<()> {
-    Ok(app.db().move_topic(id, parent)?)
+fn switch_profile(app: State<App>, id: String) -> Reply<()> {
+    Ok(app.session()?.switch(&id, now())?)
 }
 
 #[tauri::command(async)]
-fn merge_topic(app: State<App>, source: i64, target: i64) -> Reply<MergeReport> {
-    Ok(app.db().merge_topic(source, target, now())?)
+fn topics(app: State<App>, profile: String) -> Reply<Vec<Topic>> {
+    app.with(&profile, |db| db.topics(now()))
 }
 
 #[tauri::command(async)]
-fn delete_topic(app: State<App>, id: i64, destination: Option<i64>) -> Reply<MergeReport> {
-    Ok(app.db().delete_topic(id, destination, now())?)
+fn create_topic(app: State<App>, profile: String, parent: Option<i64>, name: String) -> Reply<i64> {
+    app.with(&profile, |db| db.create_topic(parent, &name))
 }
 
 #[tauri::command(async)]
-fn items(app: State<App>, topic: i64) -> Reply<Vec<StoredItem>> {
-    Ok(app.db().items(topic)?)
+fn rename_topic(app: State<App>, profile: String, id: i64, name: String) -> Reply<()> {
+    app.with(&profile, |db| db.rename_topic(id, &name))
 }
 
 #[tauri::command(async)]
-fn drill(app: State<App>, topic: i64) -> Reply<Vec<Prompt>> {
-    Ok(app.db().drill(topic, now())?)
+fn move_topic(app: State<App>, profile: String, id: i64, parent: Option<i64>) -> Reply<()> {
+    app.with(&profile, |db| db.move_topic(id, parent))
 }
 
 #[tauri::command(async)]
-fn answer_card(app: State<App>, id: i64, remembered: bool, ms: i64) -> Reply<()> {
-    Ok(app.db().answer_card(id, remembered, ms, now())?)
+fn merge_topic(app: State<App>, profile: String, source: i64, target: i64) -> Reply<MergeReport> {
+    app.with(&profile, |db| db.merge_topic(source, target, now()))
+}
+
+#[tauri::command(async)]
+fn delete_topic(
+    app: State<App>,
+    profile: String,
+    id: i64,
+    destination: Option<i64>,
+) -> Reply<MergeReport> {
+    app.with(&profile, |db| db.delete_topic(id, destination, now()))
+}
+
+#[tauri::command(async)]
+fn items(app: State<App>, profile: String, topic: i64) -> Reply<Vec<StoredItem>> {
+    app.with(&profile, |db| db.items(topic))
+}
+
+#[tauri::command(async)]
+fn drill(app: State<App>, profile: String, topic: i64) -> Reply<Vec<Prompt>> {
+    app.with(&profile, |db| db.drill(topic, now()))
+}
+
+#[tauri::command(async)]
+fn answer_card(app: State<App>, profile: String, id: i64, remembered: bool, ms: i64) -> Reply<()> {
+    app.with(&profile, |db| db.answer_card(id, remembered, ms, now()))
 }
 
 #[tauri::command(async)]
 fn answer_choice(
     app: State<App>,
+    profile: String,
     id: i64,
     chosen: usize,
     guessed: bool,
     ms: i64,
 ) -> Reply<Feedback> {
-    Ok(app.db().answer_choice(id, chosen, guessed, ms, now())?)
+    app.with(&profile, |db| {
+        db.answer_choice(id, chosen, guessed, ms, now())
+    })
 }
 
 #[tauri::command(async)]
-fn start_exam(app: State<App>, topics: Vec<i64>, count: usize) -> Reply<Exam> {
-    Ok(app.db().start_exam(&topics, count, now())?)
+fn start_exam(app: State<App>, profile: String, topics: Vec<i64>, count: usize) -> Reply<Exam> {
+    app.with(&profile, |db| db.start_exam(&topics, count, now()))
 }
 
 #[tauri::command(async)]
-fn submit_exam(app: State<App>, exam: i64, answers: Vec<Option<usize>>) -> Reply<ExamResult> {
-    Ok(app.db().submit_exam(exam, &answers, now())?)
+fn submit_exam(
+    app: State<App>,
+    profile: String,
+    exam: i64,
+    answers: Vec<Option<usize>>,
+) -> Reply<ExamResult> {
+    app.with(&profile, |db| db.submit_exam(exam, &answers, now()))
 }
 
 #[tauri::command(async)]
-fn import_content(app: State<App>, json: String, options: ImportOptions) -> Reply<ImportReport> {
-    Ok(app.db().import(&json, "app", options, now())?)
+fn import_content(
+    app: State<App>,
+    profile: String,
+    json: String,
+    options: ImportOptions,
+) -> Reply<ImportReport> {
+    app.with(&profile, |db| db.import(&json, "app", options, now()))
 }
 
 #[tauri::command(async)]
 fn create_note(
     app: State<App>,
+    profile: String,
     topic: i64,
     title: String,
     body: String,
     tags: Vec<String>,
 ) -> Reply<i64> {
-    Ok(app.db().create_note(topic, &title, &body, tags, now())?)
+    app.with(&profile, |db| {
+        db.create_note(topic, &title, &body, tags, now())
+    })
 }
 
 #[tauri::command(async)]
 fn update_note(
     app: State<App>,
+    profile: String,
     id: i64,
     revision: i64,
     title: String,
     body: String,
     tags: Vec<String>,
 ) -> Reply<i64> {
-    Ok(app
-        .db()
-        .update_note(id, revision, &title, &body, tags, now())?)
+    app.with(&profile, |db| {
+        db.update_note(id, revision, &title, &body, tags, now())
+    })
 }
 
 #[tauri::command]
@@ -147,21 +207,20 @@ fn agent_prompt() -> &'static str {
     AGENT_PROMPT
 }
 
-fn open() -> Result<Db, Box<dyn std::error::Error>> {
+fn open() -> Result<Session, Box<dyn std::error::Error>> {
     let path = atlas_core::db::default_path().ok_or("no data folder on this system")?;
-    if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    let mut db = Db::open(&path)?;
-    db.seed_if_empty(now())?;
-    Ok(db)
+    Ok(Session::start(Profiles::new(path)?, now())?)
 }
 
 fn main() {
-    let db = open().expect("could not open the database");
+    let session = open().map(Mutex::new).map_err(|e| e.to_string());
     tauri::Builder::default()
-        .manage(App(Mutex::new(db)))
+        .manage(App(session))
         .invoke_handler(tauri::generate_handler![
+            profiles,
+            create_profile,
+            rename_profile,
+            switch_profile,
             topics,
             create_topic,
             rename_topic,
