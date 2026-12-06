@@ -18,6 +18,7 @@ use serde::Serialize;
 use tauri::State;
 
 const AGENT_PROMPT: &str = include_str!("../../../../prompts/agent-system-prompt.txt");
+const CHALLENGE_PROMPT: &str = include_str!("../../../../prompts/challenge-system-prompt.txt");
 
 /// The open session, or why the data could not be opened. The window starts either
 /// way, so the reason can be shown.
@@ -346,6 +347,11 @@ fn agent_prompt() -> &'static str {
     AGENT_PROMPT
 }
 
+#[tauri::command]
+fn challenge_prompt() -> &'static str {
+    CHALLENGE_PROMPT
+}
+
 fn open() -> Result<Session, Box<dyn std::error::Error>> {
     let path = atlas_core::db::default_path().ok_or("no data folder on this system")?;
     Ok(Session::start(Profiles::new(path)?, now())?)
@@ -387,7 +393,8 @@ fn main() {
             challenge,
             add_example_challenges,
             run_challenge,
-            agent_prompt
+            agent_prompt,
+            challenge_prompt
         ])
         .run(tauri::generate_context!())
         .expect("could not start Atlas Learn");

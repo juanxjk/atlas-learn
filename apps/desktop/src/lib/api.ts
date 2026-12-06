@@ -117,6 +117,7 @@ export const apiFor = (profile: string) => ({
   runChallenge: (id: number, revision: number, language: Language, source: string, submit: boolean) =>
     invoke<ChallengeRun>("run_challenge", { profile, id, revision, language, source, submit }),
   agentPrompt: () => invoke<string>("agent_prompt"),
+  challengePrompt: () => invoke<string>("challenge_prompt"),
 });
 
 export type Api = ReturnType<typeof apiFor>;
