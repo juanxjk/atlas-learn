@@ -1,0 +1,321 @@
+//! Profiles: one database file each, listed in a small registry beside them.
+//!
+//! Profiles organise study data. They are not a security boundary.
+//!
+//! Everything is named after the main database file, which is the default
+//! profile: `<main>.profiles.json` and `<main>.profile-<id>.db`. No file name
+//! comes from text the user typed.
+
+use std::collections::HashSet;
+use std::ffi::OsStr;
+use std::fs::{self, OpenOptions};
+use std::io::{ErrorKind, Write};
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Db, Error, Result, format};
+
+pub const DEFAULT_ID: &str = "default";
+pub const MAX_NAME: usize = 40;
+const DEFAULT_NAME: &str = "Default";
+const VERSION: u64 = 1;
+const ID_LENGTH: usize = 16;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Profile {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Registry {
+    version: u64,
+    /// The profile used last.
+    pub current: String,
+    pub profiles: Vec<Profile>,
+}
+
+pub struct Profiles {
+    main: PathBuf,
+    name: String,
+}
+
+impl Profiles {
+    /// `main` is the database of the default profile, normally `db::default_path()`.
+    pub fn new(main: PathBuf) -> Result<Self> {
+        let name = main
+            .file_name()
+            .and_then(OsStr::to_str)
+            .filter(|name| *name != ":memory:")
+            .ok_or_else(|| Error::Rejected("the database path must name a file".into()))?
+            .to_string();
+        Ok(Self { main, name })
+    }
+
+    /// The registry as it should be, even if its file is missing or damaged.
+    /// Reading never writes.
+    pub fn load(&self) -> Result<Registry> {
+        let stored = self.read()?.unwrap_or_else(|| Registry {
+            version: VERSION,
+            current: DEFAULT_ID.into(),
+            profiles: Vec::new(),
+        });
+
+        let mut ids = HashSet::new();
+        let mut entries: Vec<Profile> = stored
+            .profiles
+            .into_iter()
+            .filter(|p| is_id(&p.id) && ids.insert(p.id.clone()))
+            .collect();
+        if ids.insert(DEFAULT_ID.into()) {
+            entries.insert(
+                0,
+                Profile {
+                    id: DEFAULT_ID.into(),
+                    name: DEFAULT_NAME.into(),
+                },
+            );
+        }
+        // A database the registry does not list is still someone's data.
+        for id in self.files()? {
+            if ids.insert(id.clone()) {
+                entries.push(Profile {
+                    id,
+                    name: String::new(),
+                });
+            }
+        }
+
+        let mut taken = HashSet::new();
+        for entry in &mut entries {
+            entry.name = match valid_name(&entry.name) {
+                Ok(name) if taken.insert(name.to_lowercase()) => name,
+                _ => String::new(),
+            };
+        }
+        let mut number = 0;
+        for entry in entries.iter_mut().filter(|p| p.name.is_empty()) {
+            entry.name = loop {
+                number += 1;
+                let name = format!("Recovered profile {number}");
+                if taken.insert(name.to_lowercase()) {
+                    break name;
+                }
+            };
+        }
+
+        let current = if ids.contains(&stored.current) {
+            stored.current
+        } else {
+            DEFAULT_ID.into()
+        };
+        Ok(Registry {
+            version: VERSION,
+            current,
+            profiles: entries,
+        })
+    }
+
+    /// Opens a listed profile. Only the default one gets the example studies.
+    pub fn open(&self, id: &str, now: i64) -> Result<Db> {
+        find(&self.load()?, id)?;
+        let path = self.path(id);
+        if id == DEFAULT_ID {
+            if let Some(folder) = path.parent() {
+                fs::create_dir_all(folder)?;
+            }
+            let mut db = Db::open(&path)?;
+            db.seed_if_empty(now)?;
+            return Ok(db);
+        }
+        // Opening a missing file would create an empty one and hide the loss.
+        if !path.is_file() {
+            return Err(Error::Rejected(
+                "the file of this profile is missing".into(),
+            ));
+        }
+        Db::open(&path)
+    }
+
+    /// Adds an empty profile and returns it. It does not become current.
+    pub fn create(&self, name: &str) -> Result<Profile> {
+        let name = valid_name(name)?;
+        let mut registry = self.load()?;
+        check_free(&registry, &name, None)?;
+        let (id, path) = self.reserve()?;
+        let profile = Profile { id, name };
+        registry.profiles.push(profile.clone());
+        let stored = Db::open(&path)
+            .map(drop)
+            .and_then(|()| self.save(&registry));
+        if let Err(error) = stored {
+            // The file was made just now and holds nothing.
+            let _ = fs::remove_file(&path);
+            return Err(error);
+        }
+        Ok(profile)
+    }
+
+    pub fn rename(&self, id: &str, name: &str) -> Result<()> {
+        let name = valid_name(name)?;
+        let mut registry = self.load()?;
+        find(&registry, id)?;
+        check_free(&registry, &name, Some(id))?;
+        for profile in registry.profiles.iter_mut().filter(|p| p.id == id) {
+            profile.name.clone_from(&name);
+        }
+        self.save(&registry)
+    }
+
+    pub fn set_current(&self, id: &str) -> Result<()> {
+        let mut registry = self.load()?;
+        find(&registry, id)?;
+        registry.current = id.into();
+        self.save(&registry)
+    }
+
+    /// Where a profile's database is. `id` must be listed or freshly made.
+    fn path(&self, id: &str) -> PathBuf {
+        if id == DEFAULT_ID {
+            self.main.clone()
+        } else {
+            self.beside(&format!(".profile-{id}.db"))
+        }
+    }
+
+    fn registry_path(&self) -> PathBuf {
+        self.beside(".profiles.json")
+    }
+
+    fn beside(&self, suffix: &str) -> PathBuf {
+        self.main.with_file_name(format!("{}{suffix}", self.name))
+    }
+
+    /// `None` when there is no registry or it cannot be understood.
+    fn read(&self) -> Result<Option<Registry>> {
+        let bytes = match fs::read(self.registry_path()) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
+        let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            return Ok(None);
+        };
+        if value["version"].as_u64().is_some_and(|v| v > VERSION) {
+            return Err(Error::Rejected(
+                "the list of profiles was written by a newer version of the app".into(),
+            ));
+        }
+        Ok(serde_json::from_value(value).ok())
+    }
+
+    /// Replaces the registry in one step, keeping a damaged one aside.
+    fn save(&self, registry: &Registry) -> Result<()> {
+        let path = self.registry_path();
+        if path.exists() && self.read()?.is_none() {
+            let aside = (1..)
+                .map(|n| self.beside(&format!(".profiles.damaged-{n}.json")))
+                .find(|p| !p.exists())
+                .expect("the range does not end");
+            fs::rename(&path, aside)?;
+        }
+        let temporary = self.beside(".profiles.json.tmp");
+        let mut file = fs::File::create(&temporary)?;
+        file.write_all(&serde_json::to_vec_pretty(registry)?)?;
+        file.sync_all()?;
+        drop(file);
+        Ok(fs::rename(temporary, path)?)
+    }
+
+    /// Ids of the profile databases present, in a stable order.
+    fn files(&self) -> Result<Vec<String>> {
+        let folder = match self.main.parent() {
+            Some(folder) if !folder.as_os_str().is_empty() => folder,
+            _ => Path::new("."),
+        };
+        let entries = match fs::read_dir(folder) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(e.into()),
+        };
+        let prefix = format!("{}.profile-", self.name);
+        let mut ids = Vec::new();
+        for entry in entries {
+            let file = entry?.file_name();
+            let id = file
+                .to_str()
+                .and_then(|f| f.strip_prefix(&prefix))
+                .and_then(|f| f.strip_suffix(".db"));
+            if let Some(id) = id.filter(|id| is_generated(id)) {
+                ids.push(id.to_string());
+            }
+        }
+        ids.sort();
+        Ok(ids)
+    }
+
+    /// Makes an empty file under a new random id.
+    fn reserve(&self) -> Result<(String, PathBuf)> {
+        if let Some(folder) = self.main.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        loop {
+            let id = format!("{:016x}", rand::random::<u64>());
+            let path = self.path(&id);
+            match OpenOptions::new().write(true).create_new(true).open(&path) {
+                Ok(_) => return Ok((id, path)),
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+    }
+}
+
+fn is_generated(id: &str) -> bool {
+    id.len() == ID_LENGTH && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Ids become file names, so even those from the registry are checked.
+fn is_id(id: &str) -> bool {
+    id == DEFAULT_ID || is_generated(id)
+}
+
+/// The rules for topic names, on one line and shorter.
+fn valid_name(name: &str) -> Result<String> {
+    let name = format::topic_name(name)?;
+    if name.chars().any(char::is_control) {
+        return Err(Error::Invalid(vec![
+            "name: must be a single line of text".into(),
+        ]));
+    }
+    if name.chars().count() > MAX_NAME {
+        return Err(Error::Invalid(vec![format!(
+            "name: must have {MAX_NAME} characters at most"
+        )]));
+    }
+    Ok(name)
+}
+
+fn find<'a>(registry: &'a Registry, id: &str) -> Result<&'a Profile> {
+    registry
+        .profiles
+        .iter()
+        .find(|p| p.id == id)
+        .ok_or_else(|| Error::Rejected("this profile does not exist".into()))
+}
+
+/// Profile names are unique, ignoring case.
+fn check_free(registry: &Registry, name: &str, except: Option<&str>) -> Result<()> {
+    let fold = name.to_lowercase();
+    if registry
+        .profiles
+        .iter()
+        .any(|p| Some(p.id.as_str()) != except && p.name.to_lowercase() == fold)
+    {
+        return Err(Error::Rejected(format!(
+            "a profile named \"{name}\" already exists"
+        )));
+    }
+    Ok(())
+}
