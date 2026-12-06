@@ -81,3 +81,74 @@ fn stops_on_request_and_survives_crashes() {
     );
     assert!(deep.error.is_some());
 }
+
+#[test]
+fn printing_cannot_use_memory_past_the_limits() {
+    // Each of these once copied about a gigabyte outside the interpreter's limit.
+    for (language, source) in [
+        (
+            Language::Lua,
+            "local s = string.rep('x', 10485760) local t = {} for i = 1, 100 do t[i] = s end print(table.unpack(t))",
+        ),
+        (
+            Language::Lua,
+            "local o = setmetatable({}, {__tostring = function() return string.rep('y', 10485760) end}) print(o, o, o, o, o, o, o, o)",
+        ),
+        (
+            Language::Javascript,
+            "console.log(...Array(100).fill('x'.repeat(10485760)))",
+        ),
+    ] {
+        let out = run(language, source, 5_000);
+        assert!(out.truncated, "{source}: {:?}", out.error);
+        assert!(out.output.len() <= atlas_runner::MAX_OUTPUT);
+    }
+}
+
+#[test]
+fn odd_values_print_and_throw_readably() {
+    assert_eq!(run(Language::Lua, "print('a\\255b')", 5_000).error, None);
+    assert_eq!(
+        run(Language::Javascript, "console.log('\\uD800')", 5_000).error,
+        None
+    );
+    let thrown = run(Language::Javascript, "throw { code: 7 }", 5_000)
+        .error
+        .unwrap();
+    assert!(
+        thrown.contains("\"code\":7") && !thrown.contains("0x"),
+        "{thrown}"
+    );
+    let deep = run(
+        Language::Javascript,
+        "function f() { return f() } f()",
+        5_000,
+    )
+    .error
+    .unwrap();
+    assert!(deep.contains("stack"), "{deep}");
+}
+
+#[test]
+fn the_child_leaves_when_the_app_does() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let mut child = Command::new(program())
+        .arg(process::ARGUMENT)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let request = br#"{"language":"lua","source":"while true do end"}"#;
+    let mut input = child.stdin.take().unwrap();
+    writeln!(input, "{}", request.len()).unwrap();
+    input.write_all(request).unwrap();
+    thread::sleep(Duration::from_millis(300));
+    assert!(child.try_wait().unwrap().is_none(), "still running");
+
+    let closed = Instant::now();
+    drop(input);
+    child.wait().unwrap();
+    assert!(closed.elapsed() < Duration::from_secs(1));
+}

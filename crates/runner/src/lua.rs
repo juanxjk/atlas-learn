@@ -1,5 +1,5 @@
 use mlua::chunk::ChunkMode;
-use mlua::{Lua, LuaOptions, MultiValue, StdLib, Value};
+use mlua::{Function, Lua, LuaOptions, MultiValue, StdLib, Value};
 
 use crate::{MAX_MEMORY, Shared};
 
@@ -30,17 +30,27 @@ fn execute(source: &str, sink: &Shared) -> mlua::Result<()> {
         .set("dump", Value::Nil)?;
 
     let out = sink.clone();
+    // Kept aside, so a script that replaces `tostring` does not change `print`.
+    let tostring: Function = globals.get("tostring")?;
     globals.set(
         "print",
         lua.create_function(move |_, values: MultiValue| {
-            let mut parts = Vec::new();
+            let limit = || mlua::Error::runtime("output limit reached");
+            let mut line = out.borrow().start('\t').ok_or_else(limit)?;
             for value in values {
-                parts.push(value.to_string()?);
+                if line.full() {
+                    break;
+                }
+                // Copies only what fits: these copies are outside Lua's memory limit.
+                match value {
+                    Value::String(text) => line.add(&text.as_bytes()),
+                    other => line.add(&tostring.call::<mlua::LuaString>(other)?.as_bytes()),
+                }
             }
-            if out.borrow_mut().line(&parts.join("\t")) {
+            if out.borrow_mut().line(line.text()) {
                 Ok(())
             } else {
-                Err(mlua::Error::runtime("output limit reached"))
+                Err(limit())
             }
         })?,
     )?;

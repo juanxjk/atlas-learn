@@ -1,6 +1,6 @@
 //! Runs each script in a child process that can always be killed.
 
-use std::io::{Read, Write};
+use std::io::{BufRead, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,8 +14,11 @@ use crate::{Language, MAX_SOURCE, Outcome, run_here};
 /// The argument that turns the program into a script runner.
 pub const ARGUMENT: &str = "--run-script";
 pub const TIMEOUT: Duration = Duration::from_secs(5);
-/// The child ends itself after this, in case the app dies and cannot kill it.
-const CHILD_LIMIT: Duration = Duration::from_secs(10);
+/// The child ends itself after this, whatever happens to the app.
+const CHILD_LIMIT: Duration = Duration::from_secs(6);
+/// The child ends itself above this much memory for the whole process (Unix only).
+#[cfg(unix)]
+const CHILD_MEMORY: u64 = 256 * 1024 * 1024;
 const MAX_REPLY: u64 = 2 * 1024 * 1024;
 
 #[derive(Serialize, Deserialize)]
@@ -24,27 +27,78 @@ struct Request {
     source: String,
 }
 
-/// The child side: one request on standard input, one outcome on standard output.
+/// The child side: a length line and a request on standard input, one outcome on output.
 pub fn child_main() {
-    thread::spawn(|| {
-        thread::sleep(CHILD_LIMIT);
-        std::process::exit(2);
-    });
-    let mut input = String::new();
-    let limit = (MAX_SOURCE * 8) as u64;
-    if std::io::stdin()
-        .take(limit)
-        .read_to_string(&mut input)
-        .is_err()
-    {
-        std::process::exit(1);
-    }
-    let Ok(request) = serde_json::from_str::<Request>(&input) else {
+    thread::spawn(watch_limits);
+    let Some(request) = read_request() else {
         std::process::exit(1);
     };
+    // The app keeps the pipe open while it waits. If it closes, the app is gone.
+    thread::spawn(|| {
+        let mut rest = [0; 64];
+        while matches!(std::io::stdin().read(&mut rest), Ok(n) if n > 0) {}
+        std::process::exit(2);
+    });
     let outcome = run_here(request.language, &request.source);
     let reply = serde_json::to_vec(&outcome).unwrap_or_default();
     let _ = std::io::stdout().write_all(&reply);
+    let _ = std::io::stdout().flush();
+    std::process::exit(0);
+}
+
+fn read_request() -> Option<Request> {
+    let mut input = std::io::stdin().lock();
+    let mut length = String::new();
+    input.read_line(&mut length).ok()?;
+    let length: usize = length.trim().parse().ok()?;
+    if length > MAX_SOURCE * 8 {
+        return None;
+    }
+    let mut body = vec![0; length];
+    input.read_exact(&mut body).ok()?;
+    serde_json::from_slice(&body).ok()
+}
+
+fn watch_limits() {
+    let started = Instant::now();
+    while started.elapsed() < CHILD_LIMIT {
+        #[cfg(unix)]
+        if peak_memory() > CHILD_MEMORY {
+            std::process::exit(3);
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    std::process::exit(2);
+}
+
+#[cfg(unix)]
+fn peak_memory() -> u64 {
+    // SAFETY: getrusage only writes into the zeroed struct it is given.
+    let usage = unsafe {
+        let mut usage: libc::rusage = std::mem::zeroed();
+        if libc::getrusage(libc::RUSAGE_SELF, &mut usage) != 0 {
+            return 0;
+        }
+        usage
+    };
+    // Bytes on macOS, kilobytes elsewhere.
+    let unit = if cfg!(target_os = "macos") { 1 } else { 1024 };
+    usage.ru_maxrss as u64 * unit
+}
+
+/// Keeps every file and socket the app has open out of the child.
+#[cfg(unix)]
+fn close_on_exec(command: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: only fcntl runs between fork and exec, which is async-signal-safe.
+    unsafe {
+        command.pre_exec(|| {
+            for fd in 3..4096 {
+                libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC);
+            }
+            Ok(())
+        });
+    }
 }
 
 fn failed(why: &str) -> Outcome {
@@ -84,6 +138,8 @@ pub fn run(
     if let Some(root) = std::env::var_os("SystemRoot") {
         command.env("SystemRoot", root);
     }
+    #[cfg(unix)]
+    close_on_exec(&mut command);
     match command.spawn() {
         Ok(child) => supervise(child, request, timeout, stop),
         Err(e) => failed(&format!("could not start the script runner: {e}")),
@@ -95,8 +151,10 @@ fn supervise(mut child: Child, request: Vec<u8>, timeout: Duration, stop: &Atomi
     let mut input = child.stdin.take();
     let writer = thread::spawn(move || {
         if let Some(input) = input.as_mut() {
-            let _ = input.write_all(&request);
+            let _ = writeln!(input, "{}", request.len()).and_then(|()| input.write_all(&request));
         }
+        // Returned, not dropped: closing it tells the child the app has gone.
+        input
     });
     let output = child.stdout.take();
     let reader = thread::spawn(move || {
