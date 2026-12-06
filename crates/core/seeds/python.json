@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "topic": [
+    "Programming",
+    "Python"
+  ],
+  "items": [
+    {
+      "type": "note",
+      "key": "first-steps",
+      "title": "Python: first steps",
+      "body": "A **variable** is a name for a value. `print` shows it on screen.\n\n```python\nname = \"Ana\"\nage = 20\nprint(f\"{name} is {age}\")\n```\n\nThe `f` before the quotes lets you put variables inside `{ }`.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "note",
+      "key": "lists-loops",
+      "title": "Python: lists, loops and functions",
+      "body": "A **list** holds several values. A **for** loop visits each one. Indentation marks what is inside a block.\n\n```python\ndef double(n):\n    return n * 2\n\nfor number in [1, 2, 3]:\n    print(double(number))\n```",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "print",
+      "front": "How do you show text on the screen in Python?",
+      "back": "With `print`, for example `print(\"Hello\")`.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "comment",
+      "front": "How do you write a comment in Python?",
+      "back": "Start it with `#`.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "def",
+      "front": "Which keyword defines a function?",
+      "back": "`def`",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "indent",
+      "front": "What shows that lines belong to an `if` or a loop?",
+      "back": "Their indentation.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "first-index",
+      "prompt": "What is `x[0]` if `x = [5, 6, 7]`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`5`",
+          "correct": true
+        },
+        {
+          "text": "`6`",
+          "correct": false,
+          "explanation": "Positions start at `0`, so `6` is `x[1]`."
+        },
+        {
+          "text": "`7`",
+          "correct": false,
+          "explanation": "`7` is the last item, `x[-1]`."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "division",
+      "prompt": "What is `7 // 2`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`3`",
+          "correct": true
+        },
+        {
+          "text": "`3.5`",
+          "correct": false,
+          "explanation": "That is `7 / 2`. `//` rounds down to a whole number."
+        },
+        {
+          "text": "`1`",
+          "correct": false,
+          "explanation": "That is the remainder, `7 % 2`."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "range",
+      "prompt": "Which numbers does `range(3)` give?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`0, 1, 2`",
+          "correct": true
+        },
+        {
+          "text": "`1, 2, 3`",
+          "correct": false,
+          "explanation": "`range` starts at `0` unless you say otherwise."
+        },
+        {
+          "text": "`0, 1, 2, 3`",
+          "correct": false,
+          "explanation": "The end value is not included."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "append",
+      "prompt": "How do you add `4` to the end of the list `x`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`x.append(4)`",
+          "correct": true
+        },
+        {
+          "text": "`x.add(4)`",
+          "correct": false,
+          "explanation": "Lists have no `add` method. Sets do."
+        },
+        {
+          "text": "`x + 4`",
+          "correct": false,
+          "explanation": "`+` joins two lists. It cannot add a number to a list."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "mix-types",
+      "prompt": "What happens with `\"a\" + 1`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "A `TypeError`",
+          "correct": true
+        },
+        {
+          "text": "The text `\"a1\"`",
+          "correct": false,
+          "explanation": "Python does not turn the number into text for you."
+        },
+        {
+          "text": "The number `1`",
+          "correct": false,
+          "explanation": "Text cannot be added to a number."
+        }
+      ]
+    }
+  ]
+}

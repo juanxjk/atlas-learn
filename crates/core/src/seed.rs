@@ -7,6 +7,9 @@ pub const SEEDS: &[&str] = &[
     include_str!("../seeds/algebra.json"),
     include_str!("../seeds/geometry.json"),
     include_str!("../seeds/derivatives.json"),
+    include_str!("../seeds/python.json"),
+    include_str!("../seeds/javascript.json"),
+    include_str!("../seeds/rust.json"),
 ];
 
 impl Db {
