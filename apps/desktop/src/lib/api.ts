@@ -16,8 +16,11 @@ export type Choice = { text: string; correct: boolean; explanation?: string };
 
 export type Content =
   | { type: "note"; title: string; body: string; tags: string[] }
-  | { type: "card"; front: string; back: string }
-  | { type: "multiple_choice"; prompt: string; options: Choice[] };
+  | { type: "card"; front: string; back: string; tags: string[] }
+  | { type: "multiple_choice"; prompt: string; options: Choice[]; tags: string[] };
+
+/** What `updateItem` saves. Notes have their own call. */
+export type Editable = Extract<Content, { type: "card" | "multiple_choice" }>;
 
 export type Item = { id: number; revision: number; content: Content };
 export type ShownOption = { index: number; text: string };
@@ -70,6 +73,8 @@ export const apiFor = (profile: string) => ({
     invoke<number>("create_note", { profile, topic, title, body, tags }),
   updateNote: (id: number, revision: number, title: string, body: string, tags: string[]) =>
     invoke<number>("update_note", { profile, id, revision, title, body, tags }),
+  updateItem: (id: number, revision: number, item: Editable) =>
+    invoke<number>("update_item", { profile, id, revision, item }),
   agentPrompt: () => invoke<string>("agent_prompt"),
 });
 
