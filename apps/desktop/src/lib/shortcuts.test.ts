@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { drillKey, surroundings, type DrillState, type Key, type Surroundings } from "./shortcuts";
+import { drillKey, editorKey, isSaveChord, surroundings, type DrillState, type Key, type Surroundings } from "./shortcuts";
 
 const press = (key: string, extra: Partial<Key> = {}): Key => ({
   key,
@@ -67,6 +67,43 @@ describe("drill keys", () => {
     for (const state of Object.values(states))
       for (const key of [" ", "Enter"]) expect(drillKey(press(key), state, onButton)).toBeNull();
     expect(drillKey(press("2"), shown, onButton)).toEqual({ do: "good" });
+  });
+});
+
+describe("note editor keys", () => {
+  const idle = { busy: false, mac: true };
+  const outside = { ...free, inside: false };
+  const inField = { ...free, typing: true, inside: true };
+  const save = press("s", { metaKey: true });
+
+  it("saves with the platform's own modifier only", () => {
+    expect(editorKey(save, idle, inField)).toBe("save");
+    expect(editorKey(press("S", { metaKey: true }), idle, outside)).toBe("save");
+    expect(editorKey(press("s", { ctrlKey: true }), { ...idle, mac: false }, inField)).toBe("save");
+    for (const extra of [{}, { ctrlKey: true }, { metaKey: true, ctrlKey: true }, { metaKey: true, altKey: true }, { metaKey: true, shiftKey: true }])
+      expect(editorKey(press("s", extra), idle, inField), JSON.stringify(extra)).toBeNull();
+    expect(isSaveChord(press("s", { metaKey: true }), false)).toBe(false);
+  });
+
+  it("does not save from a field that is not part of the editor", () => {
+    expect(editorKey(save, idle, { ...inField, inside: false })).toBeNull();
+  });
+
+  it("cancels with Escape only outside fields and editors", () => {
+    expect(editorKey(press("Escape"), idle, outside)).toBe("cancel");
+    expect(editorKey(press("Escape"), idle, { ...free, control: true, inside: true })).toBe("cancel");
+    expect(editorKey(press("Escape"), idle, inField)).toBeNull();
+    expect(editorKey(press("Escape", { shiftKey: true }), idle, outside)).toBeNull();
+    expect(editorKey(press("Enter"), idle, outside)).toBeNull();
+  });
+
+  it("does nothing on repeat, composition, a handled event, a dialog or while saving", () => {
+    for (const key of [save, press("Escape")]) {
+      for (const flag of ["repeat", "isComposing", "defaultPrevented"] as const)
+        expect(editorKey({ ...key, [flag]: true }, idle, outside), flag).toBeNull();
+      expect(editorKey(key, idle, { ...outside, overlay: true })).toBeNull();
+      expect(editorKey(key, { ...idle, busy: true }, outside)).toBeNull();
+    }
   });
 });
 

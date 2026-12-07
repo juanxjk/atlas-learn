@@ -63,3 +63,23 @@ export function drillKey(event: Key, state: DrillState, around: Surroundings): D
   if (enter) return { do: "answer" };
   return key.toLowerCase() === "g" ? { do: "guess" } : null;
 }
+
+/** Cmd+S on a Mac, Ctrl+S elsewhere. */
+export const isSaveChord = (event: Key, mac: boolean) =>
+  event.key.toLowerCase() === "s" &&
+  (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
+  !event.altKey &&
+  !event.shiftKey;
+
+/** Save works while typing in the editor's own fields; cancel only outside any field. */
+export function editorKey(
+  event: Key,
+  state: { busy: boolean; mac: boolean },
+  around: Surroundings & { inside: boolean },
+): "save" | "cancel" | null {
+  if (event.repeat || event.isComposing || event.defaultPrevented) return null;
+  if (around.overlay || state.busy) return null;
+  if (isSaveChord(event, state.mac)) return around.inside || !around.typing ? "save" : null;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return null;
+  return event.key === "Escape" && !around.typing ? "cancel" : null;
+}
