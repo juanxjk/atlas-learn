@@ -10,6 +10,7 @@
   import { failure, type Topic } from "./api";
   import { provideApi } from "./context";
   import NameInput from "./NameInput.svelte";
+  import ProfileScreen from "./ProfileScreen.svelte";
   import { profiles } from "./profiles.svelte";
   import ProfileSwitcher from "./ProfileSwitcher.svelte";
   import Scratchpad from "./Scratchpad.svelte";
@@ -21,9 +22,9 @@
   import TopicTree from "./TopicTree.svelte";
   import { discard, leave, unsaved } from "./unsaved.svelte";
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "about";
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "about" | "profiles";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "about";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "about" || v === "profiles";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -97,7 +98,7 @@
 <div class="layout">
   <aside>
     <h1>Atlas Learn</h1>
-    <ProfileSwitcher />
+    <ProfileSwitcher manage={() => open("profiles")} managing={view === "profiles"} />
     <div class="section">
       <h2>Topics</h2>
       <button class="icon" aria-label="New topic" title="New topic" onclick={() => (addingTop = true)}><Plus size={16} /></button>
@@ -131,6 +132,8 @@
       <Scratchpad />
     {:else if view === "about"}
       <About />
+    {:else if view === "profiles"}
+      <ProfileScreen />
     {:else if current}
       <header>
         <h2>{current.name}</h2>
