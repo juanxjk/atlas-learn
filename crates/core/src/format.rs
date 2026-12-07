@@ -10,6 +10,8 @@ use unicode_normalization::UnicodeNormalization;
 pub const MAX_TEXT: usize = 20_000;
 pub const MAX_ITEMS: usize = 500;
 pub const MAX_DEPTH: usize = 16;
+/// Problems listed for one payload; the rest are only counted.
+pub const MAX_ERRORS: usize = 100;
 
 // Coding challenges.
 pub const MAX_TITLE: usize = 120;
@@ -253,11 +255,7 @@ pub fn parse(json: &str) -> crate::Result<Payload> {
         }
     }
 
-    if check.errors.is_empty() {
-        Ok(payload)
-    } else {
-        Err(crate::Error::Invalid(check.errors))
-    }
+    check.finish(payload)
 }
 
 /// A topic name under the same rules as in an import.
@@ -265,21 +263,34 @@ pub fn topic_name(name: &str) -> crate::Result<String> {
     let mut check = Check::default();
     let mut value = name.to_string();
     check.text("name", &mut value);
-    if check.errors.is_empty() {
-        Ok(value.trim().to_string())
-    } else {
-        Err(crate::Error::Invalid(check.errors))
-    }
+    let name = value.trim().to_string();
+    check.finish(name)
 }
 
 #[derive(Default)]
 struct Check {
     errors: Vec<String>,
+    /// Problems found after the list was full.
+    more: usize,
 }
 
 impl Check {
     fn fail(&mut self, at: &str, why: &str) {
-        self.errors.push(format!("{at}: {why}"));
+        if self.errors.len() < MAX_ERRORS {
+            self.errors.push(format!("{at}: {why}"));
+        } else {
+            self.more += 1;
+        }
+    }
+
+    fn finish<T>(mut self, value: T) -> crate::Result<T> {
+        if self.errors.is_empty() {
+            return Ok(value);
+        }
+        if self.more > 0 {
+            self.errors.push(format!("and {} more", self.more));
+        }
+        Err(crate::Error::Invalid(self.errors))
     }
 
     /// Normalizes to NFC and rejects empty, oversized or control-character text.
@@ -357,6 +368,10 @@ impl Check {
                     &format!("{at}.args"),
                     &format!("needs 1 to {MAX_ARGS} values"),
                 );
+                // Too many values are not walked: there may be millions.
+                if test.args.len() > MAX_ARGS {
+                    return;
+                }
             } else if test.args.len() != arity {
                 self.fail(
                     &format!("{at}.args"),

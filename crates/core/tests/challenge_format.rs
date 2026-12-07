@@ -233,3 +233,19 @@ fn the_example_in_the_agent_prompt_is_valid() {
     let example: Value = serde_json::from_str(&PROMPT[start..end]).unwrap();
     accepts(&example);
 }
+
+#[test]
+fn the_list_of_problems_is_capped() {
+    let item = with("/tests/0/expected", json!(vec![Value::Null; 1_000]));
+    let Err(Error::Invalid(list)) = format::parse(&payload(&item)) else {
+        panic!("expected invalid");
+    };
+    assert_eq!(list.len(), format::MAX_ERRORS + 1);
+    // 1000 nulls and one "too large".
+    assert_eq!(list.last().unwrap(), "and 901 more");
+
+    // Too many arguments are refused without looking at each of them.
+    let args = vec![json!([null]); 1_000];
+    let item = with("/tests/0/args", json!(args));
+    assert_eq!(errors(&item), "items[0].tests[0].args: needs 1 to 6 values");
+}
