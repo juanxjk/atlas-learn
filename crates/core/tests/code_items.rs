@@ -1,8 +1,8 @@
 //! The `code` item: what is accepted, how it is saved, and where it never appears.
 
 use atlas_core::format::{
-    self, CodeFile, Item, MAX_CODE_BYTES, MAX_FILE_BYTES, MAX_FILE_NAME, MAX_FILES, MAX_TEXT,
-    MAX_TITLE,
+    self, CodeFile, Item, MAX_CODE_BYTES, MAX_FILE_BYTES, MAX_FILE_NAME, MAX_FILES, MAX_ITEMS,
+    MAX_PAYLOAD_BYTES, MAX_TEXT, MAX_TITLE,
 };
 use atlas_core::{Db, Error, ImportOptions};
 use serde_json::{Value, json};
@@ -75,6 +75,7 @@ fn the_example_and_limits_in_the_agent_prompt_are_right() {
         format!("at most {MAX_FILE_NAME} characters"),
         format!("at most {MAX_FILE_BYTES} bytes"),
         format!("at most {MAX_CODE_BYTES} bytes"),
+        format!("at most {MAX_ITEMS} items and {MAX_PAYLOAD_BYTES} bytes"),
     ] {
         assert!(PROMPT.contains(&stated), "{stated}");
     }
@@ -311,4 +312,19 @@ fn counts_repeats_as_the_topic_changes_during_an_import() {
     ];
     let report = db.import(&json(&items), "t", update, NOW).unwrap();
     assert_eq!((report.updated, report.duplicates), (1, 1));
+}
+
+#[test]
+fn refuses_an_oversized_payload_before_reading_it() {
+    let json = payload(&code(vec![file("a", "x")]));
+    // Trailing spaces are still valid JSON, so only the size differs.
+    let sized = |n: usize| format!("{json}{}", " ".repeat(n - json.len()));
+    assert!(format::parse(&sized(MAX_PAYLOAD_BYTES)).is_ok());
+    for over in [
+        sized(MAX_PAYLOAD_BYTES + 1),
+        "{".repeat(MAX_PAYLOAD_BYTES + 1),
+    ] {
+        let found = format::parse(&over).unwrap_err().details().join("; ");
+        assert!(found.contains("larger than"), "{found}");
+    }
 }

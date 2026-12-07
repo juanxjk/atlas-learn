@@ -207,7 +207,7 @@ impl Item {
 pub fn parse(json: &str) -> crate::Result<Payload> {
     if json.len() > MAX_PAYLOAD_BYTES {
         return Err(crate::Error::Invalid(vec![format!(
-            "the payload is over {MAX_PAYLOAD_BYTES} bytes"
+            "the content is larger than {MAX_PAYLOAD_BYTES} bytes; split it into several imports"
         )]));
     }
     let mut payload: Payload =

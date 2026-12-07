@@ -57,6 +57,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 ### Fixed
 
 - Importing many large items no longer freezes the app for many seconds.
+- Imports larger than 5 MB are refused at once, with a message to split them.
 
 ### Security
 
