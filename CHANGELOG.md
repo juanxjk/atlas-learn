@@ -22,6 +22,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
 - About page with the version, author and project links.
 - Manual workflow to build installers for Linux, Windows and macOS (not yet tried).
+- Keyboard shortcuts for drilling, shown under each card and question.
 
 ### Security
 

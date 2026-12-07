@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { drillKey, surroundings, type DrillState, type Key, type Surroundings } from "./shortcuts";
+
+const press = (key: string, extra: Partial<Key> = {}): Key => ({
+  key,
+  repeat: false,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  shiftKey: false,
+  isComposing: false,
+  defaultPrevented: false,
+  ...extra,
+});
+
+const free: Surroundings = { typing: false, control: false, overlay: false };
+const card: DrillState = { kind: "card", busy: false, revealed: false, options: 0, picked: false, answered: false };
+const shown: DrillState = { ...card, revealed: true };
+const question: DrillState = { ...card, kind: "multiple_choice", options: 4 };
+const picked: DrillState = { ...question, picked: true };
+const answered: DrillState = { ...picked, answered: true };
+
+const states = { card, shown, question, picked, answered };
+const keys = [" ", "Enter", "0", "1", "2", "3", "4", "5", "g", "G", "a", "Escape"];
+
+describe("drill keys", () => {
+  it("do exactly these things in each state and nothing else", () => {
+    const pick = (position: number) => ({ do: "pick", position });
+    const picks = { "1": pick(0), "2": pick(1), "3": pick(2), "4": pick(3) };
+    const expected = {
+      card: { " ": { do: "reveal" }, Enter: { do: "reveal" } },
+      shown: { "1": { do: "again" }, "2": { do: "good" } },
+      question: picks,
+      picked: { ...picks, Enter: { do: "answer" }, g: { do: "guess" }, G: { do: "guess" } },
+      answered: { Enter: { do: "next" } },
+    };
+    for (const [name, state] of Object.entries(states)) {
+      const found = Object.fromEntries(
+        keys.flatMap((key) => {
+          const action = drillKey(press(key), state, free);
+          return action ? [[key, action]] : [];
+        }),
+      );
+      expect(found, name).toEqual(expected[name as keyof typeof expected]);
+    }
+  });
+
+  it("do nothing on repeat, composition, a handled event or any modifier", () => {
+    const flags = ["repeat", "isComposing", "defaultPrevented", "ctrlKey", "metaKey", "altKey", "shiftKey"] as const;
+    for (const flag of flags)
+      for (const state of Object.values(states))
+        for (const key of keys) expect(drillKey(press(key, { [flag]: true }), state, free), `${flag} ${key}`).toBeNull();
+  });
+
+  it("do nothing while typing, behind a dialog or menu, or while saving", () => {
+    for (const state of Object.values(states))
+      for (const key of keys) {
+        expect(drillKey(press(key), state, { ...free, typing: true })).toBeNull();
+        expect(drillKey(press(key), state, { ...free, overlay: true })).toBeNull();
+        expect(drillKey(press(key), { ...state, busy: true }, free)).toBeNull();
+      }
+  });
+
+  it("leave Space and Enter to a focused control, but keep the digits", () => {
+    const onButton = { ...free, control: true };
+    for (const state of Object.values(states))
+      for (const key of [" ", "Enter"]) expect(drillKey(press(key), state, onButton)).toBeNull();
+    expect(drillKey(press("2"), shown, onButton)).toEqual({ do: "good" });
+  });
+});
+
+describe("surroundings of a key press", () => {
+  const page = (html: string) => {
+    const doc = document.implementation.createHTMLDocument();
+    doc.body.innerHTML = html;
+    return doc;
+  };
+  const around = (html: string) => {
+    const doc = page(html);
+    return surroundings(doc.querySelector("#at") ?? doc.body, doc);
+  };
+
+  it("counts fields and editors as typing", () => {
+    for (const html of [
+      '<input id="at">',
+      '<input id="at" type="checkbox">',
+      '<textarea id="at"></textarea>',
+      '<select id="at"></select>',
+      '<div contenteditable="true"><b id="at">x</b></div>',
+      '<div contenteditable=""><b id="at">x</b></div>',
+      '<div class="cm-editor"><div id="at"></div></div>',
+    ])
+      expect(around(html).typing, html).toBe(true);
+    expect(around('<p id="at">text</p>').typing).toBe(false);
+  });
+
+  it("knows a focused control", () => {
+    expect(around('<button><span id="at">Next</span></button>').control).toBe(true);
+    expect(around('<details><summary id="at">Answer</summary></details>').control).toBe(true);
+    expect(around('<main id="at"></main>').control).toBe(false);
+  });
+
+  it("sees an open dialog or menu anywhere on the page", () => {
+    for (const html of ["<dialog open></dialog>", '<div role="alertdialog"></div>', '<div class="menu"></div>'])
+      expect(around(html).overlay, html).toBe(true);
+    expect(around("<dialog></dialog>").overlay).toBe(false);
+  });
+});
