@@ -27,7 +27,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 ## Code practice
 
 - [x] Lua and JavaScript scratchpad
-- [ ] Coding challenges that check your answer and time it
+- [x] Coding challenges that check your answer and time it
 - [ ] Stronger isolation for running code from other people
 - [ ] Python
 
@@ -45,6 +45,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 ## Interface
 
 - [x] About page
+- [ ] Color themes built in: light, dark, black-and-white (Vercel style), GitHub style and colorful
+- [ ] Color themes from an external provider
 - [ ] Settings page, including your OpenRouter key
 - [ ] English, Brazilian Portuguese and Spanish (English only today)
 - [ ] Full keyboard access and clearer feedback for colour-blind users

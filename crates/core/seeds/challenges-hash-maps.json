@@ -1,0 +1,435 @@
+{
+  "version": 1,
+  "topic": [
+    "Programming",
+    "Challenges",
+    "Hash maps"
+  ],
+  "items": [
+    {
+      "type": "challenge",
+      "key": "atlas-pair-with-sum",
+      "tags": [
+        "hash-maps",
+        "arrays"
+      ],
+      "title": "Two numbers that make a total",
+      "difficulty": "medium",
+      "prompt": "Find the two different positions of `numbers` whose values add up to `target`, and return them as a list of two positions, the smaller first.\n\n**Positions are counted from 0**, also in Lua. At most one pair works; if none does, return an empty list.\n\nThe list holds at most 100 whole numbers.",
+      "function": "pair_with_sum",
+      "starter": {
+        "lua": "function pair_with_sum(numbers, target)\n    -- write your solution here\nend\n",
+        "javascript": "function pair_with_sum(numbers, target) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            [
+              2,
+              7,
+              11,
+              15
+            ],
+            9
+          ],
+          "expected": [
+            0,
+            1
+          ]
+        },
+        {
+          "args": [
+            [
+              3,
+              2,
+              4
+            ],
+            6
+          ],
+          "expected": [
+            1,
+            2
+          ]
+        },
+        {
+          "args": [
+            [
+              3,
+              3
+            ],
+            6
+          ],
+          "expected": [
+            0,
+            1
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ],
+            100
+          ],
+          "expected": [],
+          "hidden": true
+        },
+        {
+          "args": [
+            [],
+            0
+          ],
+          "expected": [],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              5
+            ],
+            10
+          ],
+          "expected": [],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              -4,
+              10,
+              7,
+              -3
+            ],
+            -7
+          ],
+          "expected": [
+            0,
+            3
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              0,
+              8,
+              0
+            ],
+            0
+          ],
+          "expected": [
+            0,
+            2
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-count-words",
+      "tags": [
+        "hash-maps",
+        "strings"
+      ],
+      "title": "Count the words",
+      "difficulty": "medium",
+      "prompt": "Return how many times each word appears in `text`, as an object (a table with text keys in Lua) from word to count.\n\nThe text holds lowercase letters and spaces only, at most 300 characters. Words are separated by one or more spaces. With no words, return an empty object.",
+      "function": "count_words",
+      "starter": {
+        "lua": "function count_words(text)\n    -- write your solution here\nend\n",
+        "javascript": "function count_words(text) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            "red blue red"
+          ],
+          "expected": {
+            "red": 2,
+            "blue": 1
+          }
+        },
+        {
+          "args": [
+            "one"
+          ],
+          "expected": {
+            "one": 1
+          }
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": {},
+          "hidden": true
+        },
+        {
+          "args": [
+            "   "
+          ],
+          "expected": {},
+          "hidden": true
+        },
+        {
+          "args": [
+            "  tea   tea  "
+          ],
+          "expected": {
+            "tea": 2
+          },
+          "hidden": true
+        },
+        {
+          "args": [
+            "a b c a b a"
+          ],
+          "expected": {
+            "a": 3,
+            "b": 2,
+            "c": 1
+          },
+          "hidden": true
+        },
+        {
+          "args": [
+            "go going gone go"
+          ],
+          "expected": {
+            "go": 2,
+            "going": 1,
+            "gone": 1
+          },
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-anagrams",
+      "tags": [
+        "hash-maps",
+        "strings"
+      ],
+      "title": "Same letters",
+      "difficulty": "easy",
+      "prompt": "Return `true` if the two words use exactly the same letters, each the same number of times, in any order. Otherwise return `false`.\n\nBoth words hold at most 100 lowercase letters.",
+      "function": "are_anagrams",
+      "starter": {
+        "lua": "function are_anagrams(first, second)\n    -- write your solution here\nend\n",
+        "javascript": "function are_anagrams(first, second) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            "listen",
+            "silent"
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            "apple",
+            "pale"
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            "",
+            ""
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            "a",
+            "a"
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            "a",
+            "b"
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            "aab",
+            "abb"
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            "stressed",
+            "desserts"
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            "abc",
+            "abcd"
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            "night",
+            "thing"
+          ],
+          "expected": true,
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-common-values",
+      "tags": [
+        "hash-maps",
+        "arrays"
+      ],
+      "title": "Values in both lists",
+      "difficulty": "easy",
+      "prompt": "Return the values that appear in both lists, each one once. Their order does not matter.\n\nEach list holds at most 100 whole numbers. If nothing is shared, return an empty list.",
+      "function": "common_values",
+      "starter": {
+        "lua": "function common_values(first, second)\n    -- write your solution here\nend\n",
+        "javascript": "function common_values(first, second) {\n    // write your solution here\n}\n"
+      },
+      "compare": "any_order",
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              2,
+              3,
+              4
+            ]
+          ],
+          "expected": [
+            2,
+            3
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              1
+            ],
+            [
+              1
+            ]
+          ],
+          "expected": [
+            1
+          ]
+        },
+        {
+          "args": [
+            [],
+            [
+              1
+            ]
+          ],
+          "expected": [],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1,
+              2
+            ],
+            [
+              3,
+              4
+            ]
+          ],
+          "expected": [],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              5,
+              6,
+              7
+            ],
+            [
+              7,
+              6,
+              5
+            ]
+          ],
+          "expected": [
+            5,
+            6,
+            7
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              2,
+              2,
+              2,
+              3
+            ],
+            [
+              3,
+              3,
+              2,
+              2
+            ]
+          ],
+          "expected": [
+            2,
+            3
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              0,
+              -1,
+              9
+            ],
+            [
+              9,
+              0,
+              100
+            ]
+          ],
+          "expected": [
+            0,
+            9
+          ],
+          "hidden": true
+        }
+      ]
+    }
+  ]
+}
