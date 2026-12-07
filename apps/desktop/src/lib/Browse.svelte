@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { failure, type Item } from "./api";
   import { useApi } from "./context";
+  import ItemEditor from "./ItemEditor.svelte";
   import Markdown from "./Markdown.svelte";
   import NoteEditor from "./NoteEditor.svelte";
 
@@ -12,7 +13,7 @@
   let { topic, done }: { topic: number; done: () => void } = $props();
   let items = $state<Item[] | null>(null);
   let error = $state("");
-  /** The note being edited, "new", or nothing. */
+  /** The item being edited, "new" for a new note, or nothing. */
   let editing = $state<Item | "new" | null>(null);
 
   const load = () =>
@@ -36,7 +37,9 @@
 </script>
 
 {#if error}<p class="bad">{error}</p>{/if}
-{#if editing}
+{#if editing && editing !== "new" && editing.content.type !== "note"}
+  <ItemEditor item={{ ...editing, content: editing.content }} {close} />
+{:else if editing}
   <NoteEditor {topic} note={draft(editing)} {close} />
 {:else}
 <div class="actions"><button class="with-icon" onclick={() => (editing = "new")}><FilePlus size={16} /> New note</button></div>
@@ -52,6 +55,7 @@
       <small>Card</small>
       <Markdown source={content.front} />
       <details><summary>Answer</summary><Markdown source={content.back} /></details>
+      <div class="actions"><button class="with-icon" onclick={() => (editing = item)}><Pencil size={15} /> Edit</button></div>
     {:else}
       <small>Question</small>
       <Markdown source={content.prompt} />
@@ -64,6 +68,7 @@
           </div>
         {/each}
       </details>
+      <div class="actions"><button class="with-icon" onclick={() => (editing = item)}><Pencil size={15} /> Edit</button></div>
     {/if}
   </article>
 {/each}

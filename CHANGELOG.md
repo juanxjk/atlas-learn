@@ -17,6 +17,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Import by file or paste, checked before saving, with a prompt for your own AI agent.
 - Topics inside topics, which you can create, rename, move, merge and delete from the sidebar.
 - Markdown note editor with live preview, formatting buttons and code highlighting.
+- Edit your cards and multiple-choice questions, with a preview. Review progress is kept.
 - Separate profiles, each with its own topics and progress (no passwords).
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
 - Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
