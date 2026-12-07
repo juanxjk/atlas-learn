@@ -33,3 +33,18 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 .layout > main > .profiles-page { max-width: 96rem; }
 /* Card and question editor. */
 
+/* Code items: the file list beside the editor, or above it in a narrow window. */
+.layout > main > .code-page { max-width: 96rem; }
+.code-work { display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr); gap: .75rem; margin: .75rem 0; }
+.files, .file { min-width: 0; }
+.files ul { list-style: none; margin: 0 0 .5rem; padding: 0; max-height: 60vh; overflow: auto; }
+.files li button { width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: .25rem; }
+.file-bar { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin-bottom: .5rem; }
+.file-bar label { flex: 1; min-width: 12rem; margin: 0; }
+.confirm-file { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; padding: .35rem .6rem; border: 1px solid var(--bad); border-radius: 6px; overflow-wrap: anywhere; }
+.file-names { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; padding: 0; }
+.file-names li { border: 1px solid var(--line); border-radius: 6px; padding: 0 .5rem; overflow-wrap: anywhere; font: .85rem ui-monospace, monospace; }
+@media (max-width: 900px) {
+  .code-work { grid-template-columns: minmax(0, 1fr); }
+  .files ul { max-height: 9rem; }
+}

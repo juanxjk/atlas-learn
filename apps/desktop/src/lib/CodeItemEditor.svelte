@@ -1,0 +1,157 @@
+<script lang="ts">
+  import { LanguageDescription } from "@codemirror/language";
+  import { languages } from "@codemirror/language-data";
+  import FilePlus from "@lucide/svelte/icons/file-plus";
+  import Save from "@lucide/svelte/icons/save";
+  import Trash from "@lucide/svelte/icons/trash-2";
+  import X from "@lucide/svelte/icons/x";
+  import { onMount, tick } from "svelte";
+  import { failure, type CodeItem, type Failure } from "./api";
+  import { MAX_FILES, fromDraft, newFile, toDraft } from "./codeDraft";
+  import { useApi } from "./context";
+  import Markdown from "./Markdown.svelte";
+  import ScriptEditor from "./ScriptEditor.svelte";
+  import { editorKey, isSaveChord, surroundings } from "./shortcuts";
+  import { leave, unsaved } from "./unsaved.svelte";
+
+  const api = useApi();
+
+  let { topic, item = null, close }: { topic: number; item?: CodeItem | null; close: (saved: boolean) => void } =
+    $props();
+
+  // The editor works on a copy taken when it opens.
+  // svelte-ignore state_referenced_locally
+  const start = item;
+  let draft = $state(toDraft(start?.content));
+  const initial = JSON.stringify(toDraft(start?.content));
+  let selected = $state(0);
+  let file = $derived(draft.files.find((f) => f.id === selected) ?? draft.files[0]);
+  /** Highlighting follows the file name, so a rename can change it. */
+  let language = $derived(LanguageDescription.matchFilename(languages, file.name)?.name ?? "");
+  let removing = $state(false);
+  let problem = $state<Failure | null>(null);
+  let busy = $state(false);
+  let root: HTMLElement;
+  let titleInput: HTMLInputElement;
+  let nameInput: HTMLInputElement;
+
+  // The editor replaces the list, which may have been scrolled far down.
+  onMount(() => titleInput.focus());
+
+  $effect(() => {
+    unsaved.dirty = JSON.stringify(draft) !== initial;
+  });
+  $effect(() => () => {
+    unsaved.dirty = false;
+    unsaved.pending = null;
+  });
+
+  function select(id: number) {
+    selected = id;
+    removing = false;
+  }
+
+  async function add() {
+    const added = newFile(draft.files);
+    draft.files.push(added);
+    select(added.id);
+    await tick();
+    nameInput.focus();
+    nameInput.select();
+  }
+
+  function remove() {
+    const at = draft.files.findIndex((f) => f.id === file.id);
+    draft.files.splice(at, 1);
+    select(draft.files[Math.min(at, draft.files.length - 1)].id);
+  }
+
+  const mac = navigator.platform.startsWith("Mac");
+  const saveKeys = mac ? "Cmd+S" : "Ctrl+S";
+  const cancel = () => leave(() => close(false));
+
+  function onkey(event: KeyboardEvent) {
+    // The webview's own "save page" never applies here.
+    const chord = isSaveChord(event, mac);
+    const inside = event.target instanceof Node && root.contains(event.target);
+    const action = editorKey(event, { busy, mac }, { ...surroundings(event.target), inside });
+    if (chord || action) event.preventDefault();
+    if (action === "save") save();
+    else if (action === "cancel") cancel();
+  }
+
+  async function save() {
+    if (busy) return;
+    busy = true;
+    problem = null;
+    try {
+      const content = fromDraft(draft, start?.content);
+      if (start) await api.updateItem(start.id, start.revision, content);
+      else await api.createCode(topic, content);
+      unsaved.dirty = false;
+      close(true);
+    } catch (e) {
+      problem = failure(e);
+    }
+    busy = false;
+  }
+</script>
+
+<svelte:window onkeydowncapture={onkey} />
+
+<article class="panel code-page" bind:this={root}>
+  <h3>{start ? "Edit code" : "New code"}</h3>
+  <p class="muted small">Saved to read and edit. Nothing here is run.</p>
+  <label>Title <input type="text" bind:value={draft.title} bind:this={titleInput} /></label>
+  <label>Description, optional, in Markdown <textarea rows="3" bind:value={draft.description}></textarea></label>
+  {#if draft.description.trim()}
+    <section class="preview" aria-label="Description preview"><Markdown source={draft.description} /></section>
+  {/if}
+
+  <div class="code-work">
+    <div class="files">
+      <ul aria-label="Files">
+        {#each draft.files as f (f.id)}
+          <li>
+            <button class:active={f.id === file.id} aria-current={f.id === file.id} title={f.name} onclick={() => select(f.id)}>
+              <bdi>{f.name || "(no name)"}</bdi>
+            </button>
+          </li>
+        {/each}
+      </ul>
+      <button class="with-icon" onclick={add} disabled={draft.files.length >= MAX_FILES}><FilePlus size={15} /> Add file</button>
+    </div>
+    <div class="file">
+      <div class="file-bar">
+        <label>File name <input type="text" bind:value={file.name} bind:this={nameInput} spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
+        <button class="with-icon" onclick={() => (removing = true)} disabled={draft.files.length < 2}><Trash size={15} /> Delete file</button>
+      </div>
+      {#if removing}
+        <div class="confirm-file" role="alertdialog" aria-label="Delete file">
+          <span>Delete “<bdi>{file.name}</bdi>”?</span>
+          <button onclick={() => (removing = false)}>Keep</button>
+          <button class="primary" onclick={remove}>Delete</button>
+        </div>
+      {/if}
+      <!-- One editor per file and language; `f` stays the file it was made for. -->
+      {#each [file] as f (`${f.id}:${language}`)}
+        <ScriptEditor initial={f.content} filename={f.name} label="File content" change={(text) => (f.content = text)} />
+      {/each}
+    </div>
+  </div>
+
+  <label>Tags, separated by commas <input type="text" bind:value={draft.tags} /></label>
+  {#if problem}
+    <div role="alert">
+      <p class="bad">{problem.message}</p>
+      <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
+    </div>
+  {/if}
+  <div class="actions">
+    <button class="with-icon" onclick={cancel} aria-keyshortcuts="Escape"><X size={16} /> Cancel</button>
+    <button class="primary with-icon" onclick={save} disabled={busy} aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}>
+      <Save size={16} /> Save
+    </button>
+  </div>
+  <p class="muted small">Keys: {saveKeys} saves. Esc cancels when you are not typing in a field.</p>
+</article>

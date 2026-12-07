@@ -25,6 +25,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - The About page lists the licenses of the packages, libraries and fonts the app uses.
 - Turn Mermaid flowcharts and sequence diagrams into editable shapes from the drawing editor's More tools menu.
 - The interface is available in English, Brazilian Portuguese and Spanish. It follows your system language, and you can change it in Settings.
+- Save code with several files in a topic, and edit it with syntax highlighting.
 - Separate profiles, each with its own topics and progress (no passwords).
 - Each profile is a folder with its database and files, kept wherever you choose. Create a profile in a folder you pick, open a folder that already holds one, choose which profile opens at start, and remove a profile from the list without deleting anything. Your existing profiles are copied into this layout on first start, and the old files stay where they were.
 - Profiles screen to create, rename and switch profiles, showing what each holds and when it was last studied.

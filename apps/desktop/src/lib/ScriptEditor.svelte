@@ -11,10 +11,21 @@
 
   let {
     initial,
-    language,
+    language = "",
+    filename = "",
+    label,
     change,
     run,
-  }: { initial: string; language: string; change: (text: string) => void; run: () => void } = $props();
+  }: {
+    initial: string;
+    /** The language to highlight, or else a file name to guess it from. */
+    language?: string;
+    filename?: string;
+    /** The editor's accessible name; the scratchpad's by default. */
+    label?: string;
+    change: (text: string) => void;
+    run?: () => void;
+  } = $props();
 
   let host: HTMLDivElement;
 
@@ -22,7 +33,7 @@
   const words = new Compartment();
   let view: EditorView | undefined;
   const wording = () => [
-    EditorView.contentAttributes.of({ "aria-label": t("script.label"), "aria-description": t("editor.leaveHint") }),
+    EditorView.contentAttributes.of({ "aria-label": label ?? t("script.label"), "aria-description": t("editor.leaveHint") }),
     editorPhrases(),
   ];
 
@@ -33,18 +44,24 @@
 
   onMount(() => {
     let closed = false;
-    const description = LanguageDescription.matchLanguageName(languages, language, false);
-    Promise.resolve(description?.load()).then((support) => {
+    const description = filename
+      ? LanguageDescription.matchFilename(languages, filename)
+      : LanguageDescription.matchLanguageName(languages, language, false);
+    // A language that fails to load leaves the text plain.
+    Promise.resolve(description?.load()).catch(() => undefined).then((support) => {
       if (closed) return;
       view = new EditorView({
         parent: host,
         doc: initial,
         extensions: [
-          Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (run(), true) }])),
+          run ? Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (run?.(), true) }])) : [],
           editorSetup({ words: true }),
           lineNumbers(),
           support ?? [],
-          EditorState.languageData.of(() => [{ autocomplete: sandboxCompletion(language === "lua" ? "lua" : "javascript") }]),
+          // Sandbox globals only make sense for scripts the runner runs, not for saved code files.
+          filename
+            ? []
+            : EditorState.languageData.of(() => [{ autocomplete: sandboxCompletion(language === "lua" ? "lua" : "javascript") }]),
           syntaxHighlighting(classHighlighter),
           words.of(wording()),
           EditorView.updateListener.of((update) => {

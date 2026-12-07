@@ -1,0 +1,49 @@
+// The editable copy of a code item, and what to save from it. Names, sizes and
+// counts are checked by the backend; the limit here only disables a button.
+import type { CodeContent } from "./api";
+
+export const MAX_FILES = 20;
+
+/** `id` follows a file through renames; it is not saved. */
+export type DraftFile = { id: number; name: string; content: string };
+export type CodeDraft = { title: string; description: string; tags: string; files: DraftFile[] };
+
+const empty: CodeContent = {
+  type: "code",
+  title: "",
+  description: "",
+  tags: [],
+  files: [{ name: "untitled.txt", content: "" }],
+};
+
+export function toDraft(item: CodeContent = empty): CodeDraft {
+  return {
+    title: item.title,
+    description: item.description,
+    tags: item.tags.join(", "),
+    files: item.files.map((file, id) => ({ id, ...file })),
+  };
+}
+
+export function newFile(files: DraftFile[]): DraftFile {
+  const taken = new Set(files.map((f) => f.name.toLowerCase()));
+  let name = "untitled.txt";
+  for (let n = 2; taken.has(name); n++) name = `untitled-${n}.txt`;
+  return { id: Math.max(-1, ...files.map((f) => f.id)) + 1, name, content: "" };
+}
+
+/** `original` is what the editor opened, if it was not new. */
+export function fromDraft(draft: CodeDraft, original?: CodeContent): CodeContent {
+  // A stored tag may hold a comma, so untouched tags are not split again.
+  const tags =
+    original && draft.tags === original.tags.join(", ")
+      ? [...original.tags]
+      : draft.tags.split(",").map((t) => t.trim()).filter(Boolean);
+  return {
+    type: "code",
+    tags,
+    title: draft.title,
+    description: draft.description,
+    files: draft.files.map(({ name, content }) => ({ name, content })),
+  };
+}

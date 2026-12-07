@@ -15,7 +15,7 @@ use atlas_core::folders;
 use atlas_core::format::Item;
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::study::Pool;
-use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
+use atlas_core::study::{Feedback, ListedItem, Prompt, StoredItem, Topic};
 use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
 use atlas_runner::judge::{self, Case, Limits, Report, Task};
@@ -369,6 +369,16 @@ fn update_item(app: State<App>, profile: String, id: i64, revision: i64, item: I
     app.with(&profile, |db| db.update_item(id, revision, item, now()))
 }
 
+#[tauri::command(async)]
+fn code_item(app: State<App>, profile: String, id: i64) -> Reply<StoredItem> {
+    app.with(&profile, |db| db.code_item(id))
+}
+
+#[tauri::command(async)]
+fn create_code(app: State<App>, profile: String, topic: i64, item: Item) -> Reply<i64> {
+    app.with(&profile, |db| db.create_code(topic, item, now()))
+}
+
 /// Runs only on the user's request, in a child process, never on the UI thread.
 #[tauri::command]
 async fn run_script(
@@ -561,6 +571,8 @@ fn main() {
             drawing,
             update_drawing,
             update_item,
+            code_item,
+            create_code,
             run_script,
             stop_script,
             challenges,
