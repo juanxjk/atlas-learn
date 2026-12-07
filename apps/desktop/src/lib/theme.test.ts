@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from "vitest";
+import boot from "../../public/theme.js?raw";
 import css from "../themes.css?raw";
+import { chooseTheme, currentTheme, KEY, parseTheme, THEMES } from "./theme";
 
 type Tokens = Record<string, string>;
 
@@ -71,5 +74,45 @@ describe("theme colors", () => {
 
   it("fixes the color scheme of every named theme", () => {
     for (const [theme, tokens] of blocks) if (theme) expect(["light", "dark"]).toContain(tokens["color-scheme"]);
+  });
+});
+
+describe("the chosen theme", () => {
+  const shown = () => document.documentElement.dataset.theme;
+  /** What the app does when it starts again. */
+  const restart = () => {
+    delete document.documentElement.dataset.theme;
+    new Function(boot)();
+  };
+  beforeEach(() => {
+    localStorage.clear();
+    delete document.documentElement.dataset.theme;
+  });
+
+  it("follows the system until one is chosen", () => {
+    restart();
+    expect(shown()).toBeUndefined();
+    expect(currentTheme()).toBe("system");
+  });
+
+  it("is shown again at the next start", () => {
+    for (const { id } of THEMES) {
+      chooseTheme(id);
+      restart();
+      expect(currentTheme(), id).toBe(id);
+      expect(localStorage.getItem(KEY), id).toBe(id === "system" ? null : id);
+    }
+  });
+
+  it("treats anything unknown as the system setting", () => {
+    for (const value of [null, undefined, "", "Dark", "solarized", 3]) expect(parseTheme(value)).toBe("system");
+    localStorage.setItem(KEY, "solarized");
+    restart();
+    expect(currentTheme()).toBe("system");
+  });
+
+  it("has colors for every choice and no more", () => {
+    const named = THEMES.map((theme) => theme.id).filter((id) => id !== "system");
+    expect([...blocks.keys()].filter(Boolean)).toEqual(named);
   });
 });

@@ -239,3 +239,9 @@ button.quiet.active { border-color: var(--accent); color: var(--accent); }
 fieldset { min-width: 0; margin: .75rem 0; padding: .25rem .8rem .6rem; border: 1px solid var(--line); border-radius: 6px; }
 fieldset.right { border: 2px solid var(--good); }
 .option-bar { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+
+/* Bottom of the sidebar: About and the color theme, wrapping in a narrow window. */
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .25rem; }
+.theme-picker { display: flex; align-items: center; gap: .3rem; min-width: 0; margin: 0; color: var(--muted); }
+.theme-picker svg { flex: none; }
+.theme-picker select { min-width: 0; }

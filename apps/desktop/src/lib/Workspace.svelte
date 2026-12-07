@@ -21,6 +21,7 @@
   import Drill from "./Drill.svelte";
   import Exam from "./Exam.svelte";
   import Import from "./Import.svelte";
+  import ThemePicker from "./ThemePicker.svelte";
   import TopicDialog from "./TopicDialog.svelte";
   import TopicTree from "./TopicTree.svelte";
   import { discard, leave, unsaved } from "./unsaved.svelte";
@@ -124,7 +125,10 @@
     <button class="with-icon" class:active={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> Challenges</button>
     <button class="with-icon" class:active={view === "run"} onclick={() => open("run")}><Terminal size={16} /> Scratchpad</button>
     <button class="with-icon" class:active={view === "import"} onclick={() => open("import")}><Upload size={16} /> Import</button>
-    <button class="with-icon quiet" class:active={view === "about"} onclick={() => open("about")}><Info size={14} /> About</button>
+    <div class="foot">
+      <button class="with-icon quiet" class:active={view === "about"} onclick={() => open("about")}><Info size={14} /> About</button>
+      <ThemePicker />
+    </div>
   </aside>
 
   <main>
