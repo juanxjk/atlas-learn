@@ -397,14 +397,19 @@ impl Check {
     /// Normalizes to NFC and rejects control characters.
     fn characters(&mut self, at: &str, value: &mut String) {
         *value = value.nfc().collect();
+        self.controls(
+            at,
+            value,
+            "contains a control character (double each backslash in formulas)",
+        );
+    }
+
+    fn controls(&mut self, at: &str, value: &str, why: &str) {
         if value
             .chars()
             .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
         {
-            self.fail(
-                at,
-                "contains a control character (double each backslash in formulas)",
-            );
+            self.fail(at, why);
         }
     }
 
@@ -434,7 +439,12 @@ impl Check {
             if !names.insert(file.name.to_lowercase()) {
                 self.fail(&format!("{at}.name"), "repeats the name of another file");
             }
-            self.characters(&format!("{at}.content"), &mut file.content);
+            // Kept as written: normalizing would change what the code does.
+            self.controls(
+                &format!("{at}.content"),
+                &file.content,
+                "contains a control character (double each backslash in formulas)",
+            );
             if file.content.len() > MAX_FILE_BYTES {
                 self.fail(
                     &format!("{at}.content"),

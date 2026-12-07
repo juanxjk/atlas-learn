@@ -328,3 +328,18 @@ fn refuses_an_oversized_payload_before_reading_it() {
         assert!(found.contains("larger than"), "{found}");
     }
 }
+
+#[test]
+fn keeps_file_contents_exactly_as_written() {
+    // Decomposed accents and characters that NFC would replace.
+    let written = "s = \"e\u{301} \u{212b} \u{f900}\"\r\n\tend\n";
+    let (mut db, topic) = setup();
+    let id = db
+        .create_code(topic, item("t\u{65}\u{301}", &[("a", written)]), NOW)
+        .unwrap();
+    let Item::Code { title, files, .. } = db.code_item(id).unwrap().content else {
+        panic!("not code")
+    };
+    assert_eq!(files[0].content, written);
+    assert_eq!(title, "t\u{e9}");
+}
