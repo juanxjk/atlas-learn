@@ -21,6 +21,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
 - Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
 - About page with the version, author and project links.
+- Coding challenges in Lua or JavaScript, with 31 examples, hidden tests, timing and solved marks.
+- A second agent prompt on the import screen, to ask for new coding challenges.
 - Manual workflow to build installers for Linux, Windows and macOS (not yet tried).
 
 ### Security
@@ -28,5 +30,6 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Content is shown without raw HTML, remote images or clickable links.
 - Crafted formulas and extreme nesting are shown as text instead of freezing the window.
 - Scripts get no file or network functions. This is not a full sandbox.
+- Challenges that did not ship with the app ask you to read their code before running it.
 
 [Unreleased]: https://github.com/juanxjk/atlas-learn/commits/dev
