@@ -28,6 +28,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Manual workflow to build installers for Linux, Windows and macOS (not yet tried).
 - Keyboard shortcuts for drilling, shown under each card and question.
 - Note editor shortcuts: Cmd or Ctrl + S saves, Esc cancels when you are not typing in a field.
+- Color themes: light, dark, black and white, developer and colorful, or follow your system (default).
 
 ### Security
 
