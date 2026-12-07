@@ -11,7 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use atlas_core::challenges::{ChallengeSummary, ChallengeTests, ChallengeView};
 use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::format::Item;
-use atlas_core::profiles::{ProfileList, Profiles, Session};
+use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
@@ -113,6 +113,13 @@ fn now() -> i64 {
 #[tauri::command(async)]
 fn profiles(app: State<App>) -> Reply<ProfileList> {
     Ok(app.session()?.list()?)
+}
+
+#[tauri::command(async)]
+fn profile_stats(app: State<App>) -> Reply<Vec<ProfileStats>> {
+    // The lock is released at the end of this line, so counting blocks no other command.
+    let files = app.session()?.files()?;
+    Ok(profiles::stats(files))
 }
 
 #[tauri::command(async)]
@@ -387,6 +394,7 @@ fn main() {
         .manage(Runner::default())
         .invoke_handler(tauri::generate_handler![
             profiles,
+            profile_stats,
             create_profile,
             rename_profile,
             switch_profile,

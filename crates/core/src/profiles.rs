@@ -11,9 +11,12 @@ use std::ffi::OsStr;
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
+use crate::db::SCHEMA_VERSION;
 use crate::{Db, Error, Result, format};
 
 pub const DEFAULT_ID: &str = "default";
@@ -49,6 +52,24 @@ pub struct ProfileList {
     pub profiles: Vec<Profile>,
     /// Why the profile used last is not the one open.
     pub warning: Option<String>,
+}
+
+/// What a profile holds, to tell profiles apart.
+#[derive(Debug, Default, PartialEq, Serialize)]
+pub struct Figures {
+    pub topics: i64,
+    pub notes: i64,
+    pub cards: i64,
+    pub questions: i64,
+    /// When something was last answered or an exam finished.
+    pub last_studied: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ProfileStats {
+    pub id: String,
+    /// `None` when the profile's file is missing or cannot be read.
+    pub figures: Option<Figures>,
 }
 
 /// The one profile that is open. Data is only reached by naming it, so a call
@@ -100,6 +121,19 @@ impl Session {
             profiles: self.store.load()?.profiles,
             warning: self.warning.clone(),
         })
+    }
+
+    /// The id and database file of every listed profile, to give to [`stats`].
+    /// Counting can be slow, so it is done after the session is let go.
+    pub fn files(&self) -> Result<Vec<(String, PathBuf)>> {
+        let profiles = self.store.load()?.profiles;
+        Ok(profiles
+            .into_iter()
+            .map(|p| {
+                let path = self.store.path(&p.id);
+                (p.id, path)
+            })
+            .collect())
     }
 
     pub fn create(&self, name: &str) -> Result<String> {
@@ -372,6 +406,58 @@ impl Profiles {
             }
         }
     }
+}
+
+/// Figures for each of [`Session::files`]. Reading them changes no data.
+pub fn stats(files: Vec<(String, PathBuf)>) -> Vec<ProfileStats> {
+    files
+        .into_iter()
+        .map(|(id, path)| ProfileStats {
+            figures: figures(&path).ok().flatten(),
+            id,
+        })
+        .collect()
+}
+
+/// Read-only, so a profile that is not open is never created, migrated or changed.
+/// `None` for a schema this version does not know.
+fn figures(path: &Path) -> Result<Option<Figures>> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let mut conn = Connection::open_with_flags(path, flags)?;
+    // The window is waiting, so give up soon rather than late.
+    conn.busy_timeout(Duration::from_millis(500))?;
+    // One transaction, so the figures agree with each other.
+    let tx = conn.transaction()?;
+    let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    if version != SCHEMA_VERSION {
+        return Ok(None);
+    }
+    let mut figures = Figures {
+        topics: tx.query_row("SELECT count(*) FROM topics", [], |r| r.get(0))?,
+        ..Figures::default()
+    };
+    let mut kinds = tx.prepare("SELECT kind, count(*) FROM items GROUP BY kind")?;
+    for row in kinds.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get(1)?)))? {
+        let (kind, count) = row?;
+        match kind.as_str() {
+            "note" => figures.notes = count,
+            "card" => figures.cards = count,
+            "multiple_choice" => figures.questions = count,
+            _ => {}
+        }
+    }
+    // The log only grows, so its last row is the latest answer.
+    let answered: Option<i64> = tx
+        .query_row(
+            "SELECT at FROM review_log ORDER BY id DESC LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let examined: Option<i64> =
+        tx.query_row("SELECT max(finished_at) FROM exams", [], |r| r.get(0))?;
+    figures.last_studied = answered.max(examined);
+    Ok(Some(figures))
 }
 
 fn write_new(path: &Path, bytes: &[u8]) -> std::io::Result<()> {

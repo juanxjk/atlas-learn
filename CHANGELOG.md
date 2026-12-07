@@ -19,6 +19,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Markdown note editor with live preview, formatting buttons and code highlighting.
 - Edit your cards and multiple-choice questions, with a preview. Review progress is kept.
 - Separate profiles, each with its own topics and progress (no passwords).
+- Profiles screen to create, rename and switch profiles, showing what each holds and when it was last studied.
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
 - Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
 - About page with the version, author and project links.

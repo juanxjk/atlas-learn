@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use atlas_core::profiles::{DEFAULT_ID, MAX_NAME, Profiles, Session};
+use atlas_core::profiles::{DEFAULT_ID, Figures, MAX_NAME, Profiles, Session, stats};
 use atlas_core::study::Prompt;
 use atlas_core::{Db, Error, ImportOptions};
 
@@ -335,4 +335,84 @@ fn a_first_start_creates_the_data_folder_and_seeds_the_default_profile() {
     assert_eq!((list.active.as_str(), list.warning), (DEFAULT_ID, None));
     assert!(!session.db(DEFAULT_ID).unwrap().is_empty().unwrap());
     assert!(data.join("atlas.db").is_file());
+}
+
+#[test]
+fn figures_describe_each_profile_without_changing_it() {
+    let folder = Folder::new();
+    let mut session = Session::start(folder.store(), NOW).unwrap();
+    let ana = session.create("Ana").unwrap();
+    session.switch(&ana, NOW).unwrap();
+    let db = session.db(&ana).unwrap();
+    add(db);
+    let card = match db
+        .drill(db.topics(NOW).unwrap()[0].id, NOW)
+        .unwrap()
+        .remove(0)
+    {
+        Prompt::Card { id, .. } => id,
+        other => panic!("{other:?}"),
+    };
+    db.answer_card(card, true, 900, NOW + 60).unwrap();
+    session.switch(DEFAULT_ID, NOW).unwrap();
+    let bo = session.create("Bo").unwrap();
+
+    let files = folder.files();
+    let counted = stats(session.files().unwrap());
+    let of = |id: &str| {
+        counted
+            .iter()
+            .find(|s| s.id == id)
+            .unwrap()
+            .figures
+            .as_ref()
+    };
+    assert_eq!(
+        of(&ana),
+        Some(&Figures {
+            topics: 1,
+            cards: 1,
+            last_studied: Some(NOW + 60),
+            ..Figures::default()
+        })
+    );
+    assert_eq!(of(&bo), Some(&Figures::default()));
+    assert!(of(DEFAULT_ID).unwrap().questions > 0);
+    // SQLite may keep its own -wal and -shm files; no database appears or goes.
+    let databases = |names: Vec<String>| {
+        let mut names = names;
+        names.retain(|n| !n.ends_with("-wal") && !n.ends_with("-shm"));
+        names
+    };
+    assert_eq!(databases(folder.files()), databases(files));
+}
+
+#[test]
+fn a_missing_damaged_or_empty_profile_has_no_figures_and_is_left_alone() {
+    let folder = Folder::new();
+    let session = Session::start(folder.store(), NOW).unwrap();
+    let ids: Vec<String> = ["Gone", "Damaged", "Empty"]
+        .iter()
+        .map(|name| session.create(name).unwrap())
+        .collect();
+    let path = |id: &str| folder.0.join(format!("atlas.db.profile-{id}.db"));
+    fs::remove_file(path(&ids[0])).unwrap();
+    fs::write(path(&ids[1]), b"not a database").unwrap();
+    // An empty file has schema version 0: it must not be given tables.
+    fs::write(path(&ids[2]), b"").unwrap();
+
+    let counted = stats(session.files().unwrap());
+    for id in &ids[1..] {
+        assert!(counted.iter().any(|s| &s.id == id && s.figures.is_none()));
+    }
+    // A missing file is still listed.
+    assert!(
+        counted
+            .iter()
+            .any(|s| s.id == ids[0] && s.figures.is_none())
+    );
+    assert!(counted[0].figures.is_some());
+    assert!(!path(&ids[0]).exists());
+    assert_eq!(fs::read(path(&ids[1])).unwrap(), b"not a database");
+    assert_eq!(fs::read(path(&ids[2])).unwrap(), b"");
 }
