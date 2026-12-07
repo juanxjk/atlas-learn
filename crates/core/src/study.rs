@@ -33,6 +33,7 @@ pub struct Topic {
     pub cards: i64,
     pub questions: i64,
     pub challenges: i64,
+    pub code: i64,
     /// Items a drill session would serve now, learned ones left out.
     pub due: usize,
     /// Notes, cards and questions marked as learned, subtopics included.
@@ -63,6 +64,7 @@ struct Counts {
     cards: i64,
     questions: i64,
     challenges: i64,
+    code: i64,
     due: i64,
     new: i64,
     learned: i64,
@@ -84,6 +86,7 @@ fn build(
         counts.cards += mine.cards;
         counts.questions += mine.questions;
         counts.challenges += mine.challenges;
+        counts.code += mine.code;
         counts.due += mine.due;
         counts.new += mine.new;
         counts.learned += mine.learned;
@@ -91,6 +94,7 @@ fn build(
         total.cards += counts.cards;
         total.questions += counts.questions;
         total.challenges += counts.challenges;
+        total.code += counts.code;
         total.due += counts.due;
         total.new += counts.new;
         total.learned += counts.learned;
@@ -101,6 +105,7 @@ fn build(
             cards: counts.cards,
             questions: counts.questions,
             challenges: counts.challenges,
+            code: counts.code,
             due: (counts.due + counts.new.min(allowance)) as usize,
             learned: counts.learned,
             children: below,
@@ -162,7 +167,8 @@ impl Db {
                     sum(i.kind IN ('card', 'multiple_choice') AND s.due <= ?1 AND l.item_id IS NULL),
                     sum(i.kind IN ('card', 'multiple_choice') AND s.item_id IS NULL AND l.item_id IS NULL),
                     sum(i.kind = 'challenge'),
-                    sum(l.item_id IS NOT NULL)
+                    sum(l.item_id IS NOT NULL),
+                    sum(i.kind = 'code')
              FROM items i LEFT JOIN schedule s ON s.item_id = i.id
                           LEFT JOIN learned l ON l.item_id = i.id
              GROUP BY i.topic_id",
@@ -177,6 +183,7 @@ impl Db {
                 new: count(5)?,
                 challenges: count(6)?,
                 learned: count(7)?,
+                code: count(8)?,
             };
             Ok((r.get::<_, i64>(0)?, counts))
         })?;
@@ -289,7 +296,8 @@ impl Db {
 }
 
 /// What the list shows of an item that is not a drawing. A challenge keeps only what is listed
-/// there, so its tests and their answers are not sent along.
+/// there, so its tests and their answers are not sent along. A code item keeps its file names;
+/// the contents come with [`Db::code_item`].
 fn listed(item: Item) -> Result<Value> {
     Ok(match &item {
         Item::Challenge {
@@ -302,6 +310,19 @@ fn listed(item: Item) -> Result<Value> {
             "title": title,
             "prompt": prompt,
             "difficulty": difficulty,
+        }),
+        Item::Code {
+            title,
+            description,
+            tags,
+            files,
+            ..
+        } => json!({
+            "type": item.kind(),
+            "title": title,
+            "description": description,
+            "tags": tags,
+            "files": files.iter().map(|f| &f.name).collect::<Vec<_>>(),
         }),
         other => serde_json::to_value(other)?,
     })
@@ -400,9 +421,12 @@ impl Db {
                         learned: self.is_learned(id)?,
                     })
                 }
-                Item::Note { .. } | Item::Challenge { .. } | Item::Drawing { .. } => Err(
-                    Error::Rejected("only cards and questions are drilled".into()),
-                ),
+                Item::Note { .. }
+                | Item::Challenge { .. }
+                | Item::Drawing { .. }
+                | Item::Code { .. } => Err(Error::Rejected(
+                    "only cards and questions are drilled".into(),
+                )),
             })
             .collect()
     }

@@ -181,7 +181,7 @@ fn refuses_stale_missing_and_mismatched_saves() {
         (9_999, 1, card("x", "x"), "no longer exists"),
         (q, 1, card("x", "x"), "not a card"),
         (note, 1, card("x", "x"), "not a card"),
-        (note, 1, as_note, "only cards and questions"),
+        (note, 1, as_note, "only cards, questions and code"),
     ] {
         match db.update_item(id, revision, item, NOW) {
             Err(Error::Rejected(why)) => assert!(why.contains(expected), "{why}"),
