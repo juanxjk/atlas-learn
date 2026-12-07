@@ -267,3 +267,48 @@ fn deleting_a_topic_that_holds_code_needs_a_destination() {
     assert!(db.delete_topic(topic, None, NOW).is_err());
     assert_eq!(db.items(topic).unwrap().len(), 1);
 }
+
+#[test]
+fn counts_repeats_as_the_topic_changes_during_an_import() {
+    let (mut db, _) = setup();
+    let keyed = |key: &str, content: &str| {
+        let mut item = code(vec![file("a", content)]);
+        item["key"] = key.into();
+        item
+    };
+    let json =
+        |items: &[Value]| json!({ "version": 1, "topic": ["Code"], "items": items }).to_string();
+    let update = ImportOptions {
+        create_topics: false,
+        update_existing: true,
+    };
+    let mut keyless = keyed("x", "same");
+    keyless.as_object_mut().unwrap().remove("key");
+
+    // Within one file, and against what is stored, whatever the keys.
+    let first = [keyless.clone(), keyless.clone(), keyed("one", "same")];
+    assert_eq!(
+        db.import(&json(&first), "t", CREATE, NOW)
+            .unwrap()
+            .duplicates,
+        2
+    );
+    assert_eq!(
+        db.import(&json(&first[..1]), "t", CREATE, NOW)
+            .unwrap()
+            .duplicates,
+        1
+    );
+
+    // An update changes what counts as a repeat from then on.
+    db.import(&json(&[keyed("two", "old")]), "t", CREATE, NOW)
+        .unwrap();
+    let items = [
+        keyed("three", "unrelated"),
+        keyed("two", "new"),
+        keyed("four", "old"),
+        keyed("five", "new"),
+    ];
+    let report = db.import(&json(&items), "t", update, NOW).unwrap();
+    assert_eq!((report.updated, report.duplicates), (1, 1));
+}

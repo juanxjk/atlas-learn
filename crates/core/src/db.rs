@@ -1,5 +1,8 @@
 //! SQLite storage: topics, items, revisions and import.
 
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -307,6 +310,7 @@ impl Db {
 
         let mut report = ImportReport::default();
         let mut blocked = Vec::new();
+        let mut contents = Contents::default();
         for item in &payload.items {
             let content = serde_json::to_string(item)?;
             let existing: Option<(i64, String, i64, String)> = match item.key() {
@@ -331,7 +335,8 @@ impl Db {
                 Some(_) if !options.update_existing => {
                     blocked.push(item.key().unwrap_or_default().to_string())
                 }
-                Some((id, _, revision, _)) => {
+                Some((id, old, revision, _)) => {
+                    contents.replace(item.kind(), &old, &content)?;
                     tx.execute(
                         "UPDATE items SET content = ?1, revision = ?2 WHERE id = ?3",
                         params![content, revision + 1, id],
@@ -340,7 +345,13 @@ impl Db {
                     report.updated += 1;
                 }
                 None => {
-                    if is_duplicate(&tx, topic_id, item, &content)? {
+                    // Drawings are compared in SQLite, so their scenes are never read into Rust.
+                    let repeated = if matches!(item, Item::Drawing { .. }) {
+                        is_duplicate_drawing(&tx, topic_id, item, &content)?
+                    } else {
+                        contents.add(&tx, topic_id, item.kind(), &content)?
+                    };
+                    if repeated {
                         report.duplicates += 1;
                     }
                     tx.execute(
@@ -374,47 +385,95 @@ fn add_revision(
     Ok(())
 }
 
-/// Same content apart from the key.
-fn is_duplicate(conn: &Connection, topic_id: i64, item: &Item, content: &str) -> Result<bool> {
+/// Same content apart from the key, for a drawing.
+fn is_duplicate_drawing(
+    conn: &Connection,
+    topic_id: i64,
+    item: &Item,
+    content: &str,
+) -> Result<bool> {
     // Drawings can be large, so SQLite compares them without bringing any scene into Rust. A
     // stored item is serialized as `{"type":…,"key":"…",…}`, so `"key":` plus the quoted key
     // plus a comma (7 bytes and the quoted key) is all that sets two same-content drawings apart
     // in length. Rows of another length are skipped before any JSON is parsed. `octet_length`
     // (SQLite 3.43+) reads a text's size from the row header, where `length(CAST(… AS BLOB))`
     // would read every scene in full.
-    if matches!(item, Item::Drawing { .. }) {
-        let key_bytes =
-            |key: &str| -> Result<i64> { Ok(serde_json::to_string(key)?.len() as i64 + 7) };
-        let bare = content.len() as i64 - item.key().map(key_bytes).transpose()?.unwrap_or(0);
-        let found = conn
-            .query_row(
-                "SELECT 1 FROM items WHERE topic_id = ?1 AND kind = 'drawing'
-                   AND octet_length(content)
-                       - CASE WHEN key IS NULL THEN 0
-                              ELSE octet_length(json_quote(key)) + 7 END = ?2
-                   AND json_remove(content, '$.key') = json_remove(?3, '$.key')
-                 LIMIT 1",
-                params![topic_id, bare, content],
-                |_| Ok(()),
-            )
-            .optional()?;
-        return Ok(found.is_some());
-    }
-    let strip = |json: &str| -> Result<serde_json::Value> {
+    let key_bytes = |key: &str| -> Result<i64> { Ok(serde_json::to_string(key)?.len() as i64 + 7) };
+    let bare = content.len() as i64 - item.key().map(key_bytes).transpose()?.unwrap_or(0);
+    let found = conn
+        .query_row(
+            "SELECT 1 FROM items WHERE topic_id = ?1 AND kind = 'drawing'
+               AND octet_length(content)
+                   - CASE WHEN key IS NULL THEN 0
+                          ELSE octet_length(json_quote(key)) + 7 END = ?2
+               AND json_remove(content, '$.key') = json_remove(?3, '$.key')
+             LIMIT 1",
+            params![topic_id, bare, content],
+            |_| Ok(()),
+        )
+        .optional()?;
+    Ok(found.is_some())
+}
+
+/// What a topic holds, keys apart, to count repeats during one import. Each kind
+/// is read once, when first needed, so an import does not reread it for every item.
+#[derive(Default)]
+struct Contents {
+    hasher: RandomState,
+    /// Per kind, how many items have each fingerprint.
+    kinds: HashMap<&'static str, HashMap<u64, usize>>,
+}
+
+impl Contents {
+    fn fingerprint(hasher: &RandomState, json: &str) -> Result<u64> {
         let mut value: serde_json::Value = serde_json::from_str(json)?;
         if let Some(object) = value.as_object_mut() {
             object.remove("key");
         }
-        Ok(value)
-    };
-    let wanted = strip(content)?;
-    let mut stmt = conn.prepare("SELECT content FROM items WHERE topic_id = ?1 AND kind = ?2")?;
-    for row in stmt.query_map(params![topic_id, item.kind()], |r| r.get::<_, String>(0))? {
-        if strip(&row?)? == wanted {
-            return Ok(true);
-        }
+        Ok(hasher.hash_one(serde_json::to_string(&value)?))
     }
-    Ok(false)
+
+    /// Records an item about to be stored. Says whether the topic already had it.
+    fn add(
+        &mut self,
+        conn: &Connection,
+        topic_id: i64,
+        kind: &'static str,
+        content: &str,
+    ) -> Result<bool> {
+        let counts = match self.kinds.entry(kind) {
+            Entry::Occupied(found) => found.into_mut(),
+            Entry::Vacant(empty) => {
+                let mut counts = HashMap::new();
+                let mut stmt =
+                    conn.prepare("SELECT content FROM items WHERE topic_id = ?1 AND kind = ?2")?;
+                for row in stmt.query_map(params![topic_id, kind], |r| r.get::<_, String>(0))? {
+                    *counts
+                        .entry(Self::fingerprint(&self.hasher, &row?)?)
+                        .or_default() += 1;
+                }
+                empty.insert(counts)
+            }
+        };
+        let count: &mut usize = counts
+            .entry(Self::fingerprint(&self.hasher, content)?)
+            .or_default();
+        *count += 1;
+        Ok(*count > 1)
+    }
+
+    /// Follows an update. A kind not read yet will be read as updated.
+    fn replace(&mut self, kind: &str, old: &str, new: &str) -> Result<()> {
+        if let Some(counts) = self.kinds.get_mut(kind) {
+            if let Some(count) = counts.get_mut(&Self::fingerprint(&self.hasher, old)?) {
+                *count = count.saturating_sub(1);
+            }
+            *counts
+                .entry(Self::fingerprint(&self.hasher, new)?)
+                .or_default() += 1;
+        }
+        Ok(())
+    }
 }
 
 /// Existing paths whose last name resembles the requested one.

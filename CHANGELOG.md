@@ -54,6 +54,10 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - A new Settings screen, opened from the sidebar, holds the color theme, language and profile switcher, which used to sit in the sidebar.
 - The app starts even if no profile can be opened, for example when a profile is on a drive that is not connected, and shows the Profiles screen.
 
+### Fixed
+
+- Importing many large items no longer freezes the app for many seconds.
+
 ### Security
 
 - Content is shown without raw HTML, remote images or clickable links.
