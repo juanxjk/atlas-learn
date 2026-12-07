@@ -451,3 +451,31 @@ fn memory_output_and_stop_are_limited() {
     let jobs = "function f(x) { const g = () => Promise.resolve().then(g); g(); return x * 2 }";
     assert!(run(&task(Javascript, jobs, double())).all_passed());
 }
+
+#[test]
+fn hidden_tests_report_no_text_the_solution_wrote() {
+    let hidden = vec![Case {
+        hidden: true,
+        ..case(json!(["unseen"]), json!("unseen"))
+    }];
+    for (language, source) in [
+        (Lua, "function f(x) print(x) error(x) end"),
+        (Lua, "function f(x) error({x}) end"),
+        (Javascript, "function f(x) { console.log(x); throw x }"),
+        (Javascript, "function f(x) { throw new Error(x) }"),
+        (
+            Javascript,
+            "function f(x) { return { get a() { throw x } } }",
+        ),
+        (
+            Lua,
+            "function f(x) for i = 1, 200 do print(string.rep(x, 200)) end end",
+        ),
+    ] {
+        let report = run(&task(language, source, hidden.clone()));
+        assert_ne!(report.tests[0].status, Status::Passed);
+        let text = serde_json::to_string(&report).unwrap();
+        assert!(!text.contains("unseen"), "{source}: {text}");
+        assert!(!report.truncated, "{source}");
+    }
+}

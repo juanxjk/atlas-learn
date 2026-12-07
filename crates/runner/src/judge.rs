@@ -23,12 +23,15 @@ pub const TOTAL_TIMEOUT: Duration = Duration::from_secs(10);
 /// How far apart two decimal numbers may be, relative to the expected one.
 const TOLERANCE: f64 = 1e-9;
 const MAX_REPLY: u64 = 8 * 1024 * 1024;
+/// All a hidden case says about an error: the solution writes the message, and could
+/// put the test's input in it.
+const HIDDEN_ERROR: &str = "the solution raised an error or returned an invalid value";
 
 #[derive(Debug, Clone)]
 pub struct Case {
     pub args: Vec<Value>,
     pub expected: Value,
-    /// Only pass or fail, time and errors are reported for hidden cases.
+    /// Only pass or fail, time and a generic error are reported for hidden cases.
     pub hidden: bool,
 }
 
@@ -79,6 +82,7 @@ pub struct TestReport {
     pub got: Option<String>,
     /// Printed text. Empty for hidden cases.
     pub output: String,
+    /// For hidden cases, never text the solution wrote.
     pub error: Option<String>,
 }
 
@@ -90,7 +94,7 @@ pub struct Report {
     pub total_ms: f64,
     /// Why no or not every test ran: the code did not load, or it was stopped.
     pub error: Option<String>,
-    /// Some printed text was dropped.
+    /// Some printed text of a visible case was dropped.
     pub truncated: bool,
 }
 
@@ -276,7 +280,7 @@ pub fn judge(program: &Path, task: &Task, limits: Limits, stop: &AtomicBool) -> 
                 truncated,
             }) if test < task.cases.len() => {
                 running = None;
-                report.truncated |= truncated;
+                report.truncated |= truncated && !task.cases[test].hidden;
                 report.total_ms += ms;
                 settle(&mut report.tests[test], task, test, ms, got, error, output);
             }
@@ -290,7 +294,11 @@ pub fn judge(program: &Path, task: &Task, limits: Limits, stop: &AtomicBool) -> 
                     report.error = Some(error);
                 } else {
                     report.tests[test].status = Status::Error;
-                    report.tests[test].error = Some(error);
+                    report.tests[test].error = Some(if task.cases[test].hidden {
+                        HIDDEN_ERROR.into()
+                    } else {
+                        error
+                    });
                 }
                 if !task.cases[test].hidden {
                     report.tests[test].output = output;
@@ -370,7 +378,9 @@ fn settle(
     if result.error.is_some() {
         result.status = Status::Error;
     }
-    if !case.hidden {
+    if case.hidden {
+        result.error = result.error.take().map(|_| HIDDEN_ERROR.into());
+    } else {
         result.got = got;
         result.output = output;
     }
