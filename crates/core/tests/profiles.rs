@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use atlas_core::profiles::{DEFAULT_ID, Figures, MAX_NAME, Profiles, Session};
+use atlas_core::profiles::{DEFAULT_ID, Figures, MAX_NAME, Profiles, Session, stats};
 use atlas_core::study::Prompt;
 use atlas_core::{Db, Error, ImportOptions};
 
@@ -358,8 +358,15 @@ fn figures_describe_each_profile_without_changing_it() {
     let bo = session.create("Bo").unwrap();
 
     let files = folder.files();
-    let stats = session.stats().unwrap();
-    let of = |id: &str| stats.iter().find(|s| s.id == id).unwrap().figures.as_ref();
+    let counted = stats(session.files().unwrap());
+    let of = |id: &str| {
+        counted
+            .iter()
+            .find(|s| s.id == id)
+            .unwrap()
+            .figures
+            .as_ref()
+    };
     assert_eq!(
         of(&ana),
         Some(&Figures {
@@ -394,13 +401,17 @@ fn a_missing_damaged_or_empty_profile_has_no_figures_and_is_left_alone() {
     // An empty file has schema version 0: it must not be given tables.
     fs::write(path(&ids[2]), b"").unwrap();
 
-    let stats = session.stats().unwrap();
+    let counted = stats(session.files().unwrap());
     for id in &ids[1..] {
-        assert!(stats.iter().any(|s| &s.id == id && s.figures.is_none()));
+        assert!(counted.iter().any(|s| &s.id == id && s.figures.is_none()));
     }
     // A missing file is still listed.
-    assert!(stats.iter().any(|s| s.id == ids[0] && s.figures.is_none()));
-    assert!(stats[0].figures.is_some());
+    assert!(
+        counted
+            .iter()
+            .any(|s| s.id == ids[0] && s.figures.is_none())
+    );
+    assert!(counted[0].figures.is_some());
     assert!(!path(&ids[0]).exists());
     assert_eq!(fs::read(path(&ids[1])).unwrap(), b"not a database");
     assert_eq!(fs::read(path(&ids[2])).unwrap(), b"");

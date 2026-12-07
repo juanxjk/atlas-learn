@@ -123,14 +123,15 @@ impl Session {
         })
     }
 
-    /// Figures for every listed profile. Reading them changes no data.
-    pub fn stats(&self) -> Result<Vec<ProfileStats>> {
+    /// The id and database file of every listed profile, to give to [`stats`].
+    /// Counting can be slow, so it is done after the session is let go.
+    pub fn files(&self) -> Result<Vec<(String, PathBuf)>> {
         let profiles = self.store.load()?.profiles;
         Ok(profiles
             .into_iter()
-            .map(|p| ProfileStats {
-                figures: figures(&self.store.path(&p.id)).ok().flatten(),
-                id: p.id,
+            .map(|p| {
+                let path = self.store.path(&p.id);
+                (p.id, path)
             })
             .collect())
     }
@@ -405,6 +406,17 @@ impl Profiles {
             }
         }
     }
+}
+
+/// Figures for each of [`Session::files`]. Reading them changes no data.
+pub fn stats(files: Vec<(String, PathBuf)>) -> Vec<ProfileStats> {
+    files
+        .into_iter()
+        .map(|(id, path)| ProfileStats {
+            figures: figures(&path).ok().flatten(),
+            id,
+        })
+        .collect()
 }
 
 /// Read-only, so a profile that is not open is never created, migrated or changed.

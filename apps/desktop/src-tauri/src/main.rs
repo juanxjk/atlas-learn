@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_core::exam::{Exam, ExamResult};
-use atlas_core::profiles::{ProfileList, ProfileStats, Profiles, Session};
+use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::study::{Feedback, Prompt, StoredItem, Topic};
 use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
@@ -86,7 +86,9 @@ fn profiles(app: State<App>) -> Reply<ProfileList> {
 
 #[tauri::command(async)]
 fn profile_stats(app: State<App>) -> Reply<Vec<ProfileStats>> {
-    Ok(app.session()?.stats()?)
+    // The lock is released at the end of this line, so counting blocks no other command.
+    let files = app.session()?.files()?;
+    Ok(profiles::stats(files))
 }
 
 #[tauri::command(async)]
