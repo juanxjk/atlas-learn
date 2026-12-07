@@ -1,0 +1,77 @@
+/* Color tokens of every theme. Components use only these. theme.test.ts checks their contrast. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f6f2, #16181c);
+  --panel: light-dark(#ffffff, #1f2228);
+  --side: var(--bg);
+  --line: light-dark(#dcd9d0, #33373f);
+  --text: light-dark(#1d1f23, #e8e6e1);
+  --muted: light-dark(#66686e, #9a9da5);
+  --accent: light-dark(#2457a6, #7aa7ee);
+  --primary: var(--accent);
+  --on-primary: var(--bg);
+  --good: light-dark(#1d7a46, #5fc98d);
+  --bad: light-dark(#b3372f, #f0877f);
+  --tok-keyword: light-dark(#8a2da5, #d8a1e8);
+  --tok-string: light-dark(#1d6b3a, #8fd0a4);
+  --tok-number: light-dark(#a1530a, #f0b274);
+}
+/* Without data-theme the system setting decides. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+/* Black and white. */
+:root[data-theme="mono"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --panel: #111111;
+  --line: #333333;
+  --text: #ededed;
+  --muted: #a1a1a1;
+  --accent: #ffffff;
+  --good: #62c073;
+  --bad: #ff6b6f;
+  --tok-keyword: #ff7ab2;
+  --tok-string: #62c073;
+  --tok-number: #62aefc;
+}
+/* Developer: white, cool grays, blue links and green main buttons. */
+:root[data-theme="developer"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --side: #f2f4f7;
+  --line: #d3d9e0;
+  --text: #1f2630;
+  --muted: #57606b;
+  --accent: #0a5cc0;
+  --primary: #1a7a3c;
+  --on-primary: #ffffff;
+  --good: #17753a;
+  --bad: #bd232a;
+  --tok-keyword: #b4232c;
+  --tok-string: #0c3f7a;
+  --tok-number: #0a5cc0;
+}
+/* Colorful: red, blue and yellow. */
+:root[data-theme="colorful"] {
+  color-scheme: light;
+  --bg: #fffcee;
+  --panel: #ffffff;
+  --side: #ffe45c;
+  --line: #cbb64e;
+  --text: #14142b;
+  --muted: #4b4a57;
+  --accent: #0a41b8;
+  --on-primary: #ffffff;
+  --good: #12662b;
+  --bad: #bd0f1c;
+  --tok-keyword: #bd0f1c;
+  --tok-string: #12662b;
+  --tok-number: #0a41b8;
+}
+:root[data-theme="colorful"] aside { border-right: 4px solid var(--bad); }
+:root[data-theme="colorful"] .panel { border-top: 4px solid var(--accent); }

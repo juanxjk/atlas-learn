@@ -1,18 +1,11 @@
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#f7f6f2, #16181c);
-  --panel: light-dark(#ffffff, #1f2228);
-  --line: light-dark(#dcd9d0, #33373f);
-  --text: light-dark(#1d1f23, #e8e6e1);
-  --muted: light-dark(#66686e, #9a9da5);
-  --accent: light-dark(#2457a6, #7aa7ee);
-  --good: light-dark(#1d7a46, #5fc98d);
-  --bad: light-dark(#b3372f, #f0877f);
+  accent-color: var(--accent);
   font: 15px/1.55 system-ui, sans-serif;
 }
 body { margin: 0; background: var(--bg); color: var(--text); }
+::placeholder { color: var(--muted); }
 .layout { display: grid; grid-template-columns: 280px 1fr; height: 100vh; }
-aside { border-right: 1px solid var(--line); padding: 1rem; overflow: auto; display: flex; flex-direction: column; gap: .5rem; }
+aside { background: var(--side); border-right: 1px solid var(--line); padding: 1rem; overflow: auto; display: flex; flex-direction: column; gap: .5rem; }
 aside h1 { font-size: 1.05rem; margin: 0; }
 main { overflow: auto; padding: 1rem 2rem 3rem; }
 main > * { max-width: 46rem; }
@@ -65,7 +58,7 @@ button { background: var(--panel); border: 1px solid var(--line); border-radius:
 button:disabled { cursor: default; opacity: .6; }
 button.active, button.picked { border-color: var(--accent); color: var(--accent); }
 .tree button.active { border-color: var(--accent); }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+button.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; margin: 1rem 0; }
 .option { display: block; width: 100%; box-sizing: border-box; text-align: left; border: 1px solid var(--line); border-radius: 6px; padding: 0 .8rem; margin: .5rem 0; }
@@ -86,11 +79,6 @@ input[type="text"] { display: block; width: 100%; box-sizing: border-box; backgr
 .editor .cm-content { caret-color: var(--text); }
 .editor .cm-cursor { border-left-color: var(--text); }
 .md { overflow-wrap: anywhere; }
-:root {
-  --tok-keyword: light-dark(#8a2da5, #d8a1e8);
-  --tok-string: light-dark(#1d6b3a, #8fd0a4);
-  --tok-number: light-dark(#a1530a, #f0b274);
-}
 .tok-keyword, .tok-atom, .tok-bool { color: var(--tok-keyword); }
 .tok-string, .tok-string2, .tok-url { color: var(--tok-string); }
 .tok-number, .tok-literal { color: var(--tok-number); }
@@ -143,6 +131,10 @@ main { min-width: 0; }
 .editor .cm-editor .cm-activeLineGutter, .editor .cm-editor .cm-activeLine { background: transparent; }
 .editor .cm-editor .cm-selectionBackground { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .editor .cm-editor .cm-placeholder { color: var(--muted); }
+.editor .cm-editor.cm-focused { outline: 2px solid var(--accent); outline-offset: -2px; }
+.editor .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+/* KaTeX colors a broken formula inline, with a red too dark for dark themes. */
+.katex-error { color: var(--bad) !important; }
 
 .panel { box-sizing: border-box; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
