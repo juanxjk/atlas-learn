@@ -26,7 +26,7 @@
   // svelte-ignore state_referenced_locally
   const targets = destinations(topics, topic).filter((e) => mode !== "move" || e.id !== parent);
   // svelte-ignore state_referenced_locally
-  const items = topic.notes + topic.cards + topic.questions;
+  const items = topic.notes + topic.cards + topic.questions + topic.challenges;
   // svelte-ignore state_referenced_locally
   const empty = items === 0 && topic.children.length === 0;
   // svelte-ignore state_referenced_locally

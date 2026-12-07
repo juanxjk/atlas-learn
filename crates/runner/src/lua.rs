@@ -4,10 +4,21 @@ use mlua::{Function, Lua, LuaOptions, MultiValue, StdLib, Value};
 use crate::{MAX_MEMORY, Shared};
 
 pub(crate) fn run(source: &str, sink: &Shared) -> Result<(), String> {
-    execute(source, sink).map_err(|e| e.to_string())
+    sandbox(sink)
+        .and_then(|lua| load(&lua, source))
+        .map_err(|e| e.to_string())
 }
 
-fn execute(source: &str, sink: &Shared) -> mlua::Result<()> {
+/// Runs the script's top level. Text only: bytecode is refused.
+pub(crate) fn load(lua: &Lua, source: &str) -> mlua::Result<()> {
+    lua.load(source)
+        .set_name("=script")
+        .set_mode(ChunkMode::Text)
+        .exec()
+}
+
+/// A fresh interpreter with only what a script may use. `print` goes to `sink`.
+pub(crate) fn sandbox(sink: &Shared) -> mlua::Result<Lua> {
     // No io, os, package or debug library.
     let libs = StdLib::TABLE | StdLib::STRING | StdLib::MATH | StdLib::UTF8 | StdLib::COROUTINE;
     let lua = Lua::new_with(libs, LuaOptions::default())?;
@@ -54,9 +65,6 @@ fn execute(source: &str, sink: &Shared) -> mlua::Result<()> {
             }
         })?,
     )?;
-
-    lua.load(source)
-        .set_name("=script")
-        .set_mode(ChunkMode::Text)
-        .exec()
+    drop(globals);
+    Ok(lua)
 }

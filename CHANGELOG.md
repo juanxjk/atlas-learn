@@ -17,10 +17,13 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Import by file or paste, checked before saving, with a prompt for your own AI agent.
 - Topics inside topics, which you can create, rename, move, merge and delete from the sidebar.
 - Markdown note editor with live preview, formatting buttons and code highlighting.
+- Edit your cards and multiple-choice questions, with a preview. Review progress is kept.
 - Separate profiles, each with its own topics and progress (no passwords).
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
 - Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
 - About page with the version, author and project links.
+- Coding challenges in Lua or JavaScript, with 31 examples, hidden tests, timing and solved marks.
+- A second agent prompt on the import screen, to ask for new coding challenges.
 - Manual workflow to build installers for Linux, Windows and macOS (not yet tried).
 - Keyboard shortcuts for drilling, shown under each card and question.
 - Note editor shortcuts: Cmd or Ctrl + S saves, Esc cancels when you are not typing in a field.
@@ -30,5 +33,6 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Content is shown without raw HTML, remote images or clickable links.
 - Crafted formulas and extreme nesting are shown as text instead of freezing the window.
 - Scripts get no file or network functions. This is not a full sandbox.
+- Challenges that did not ship with the app ask you to read their code before running it.
 
 [Unreleased]: https://github.com/juanxjk/atlas-learn/commits/dev

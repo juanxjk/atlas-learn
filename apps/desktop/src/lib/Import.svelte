@@ -11,10 +11,13 @@
   let updateExisting = $state(false);
   let report = $state<ImportReport | null>(null);
   let problem = $state<Failure | null>(null);
-  let prompt = $state("");
-  let copied = $state(false);
+  let prompts = $state([
+    { title: "Prompt for your AI agent", text: "", copied: false },
+    { title: "Prompt for coding challenges", text: "", copied: false },
+  ]);
 
-  api.agentPrompt().then((v) => (prompt = v));
+  api.agentPrompt().then((v) => (prompts[0].text = v));
+  api.challengePrompt().then((v) => (prompts[1].text = v));
 
   async function load(event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0];
@@ -32,9 +35,9 @@
     }
   }
 
-  async function copy() {
-    await navigator.clipboard.writeText(prompt);
-    copied = true;
+  async function copy(prompt: { text: string; copied: boolean }) {
+    await navigator.clipboard.writeText(prompt.text);
+    prompt.copied = true;
   }
 </script>
 
@@ -57,10 +60,14 @@
   {/if}
 </article>
 
-<article class="panel">
-  <details>
-    <summary>Prompt for your AI agent</summary>
-    <pre>{prompt}</pre>
-    <button onclick={copy}>{copied ? "Copied" : "Copy"}</button>
-  </details>
-</article>
+{#each prompts as prompt (prompt.title)}
+  <article class="panel">
+    <details>
+      <summary>{prompt.title}</summary>
+      <pre>{prompt.text}</pre>
+    </details>
+    <div class="actions">
+      <button aria-label="Copy: {prompt.title}" onclick={() => copy(prompt)}>{prompt.copied ? "Copied" : "Copy"}</button>
+    </div>
+  </article>
+{/each}

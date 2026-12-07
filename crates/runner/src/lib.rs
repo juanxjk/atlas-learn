@@ -2,7 +2,9 @@
 //!
 //! This limits what a script can ask for. It is not an operating-system sandbox.
 
+mod evaluate;
 mod js;
+pub mod judge;
 mod lua;
 pub mod process;
 
@@ -109,19 +111,29 @@ fn floor(text: &str, mut at: usize) -> usize {
 /// Runs a script in this process. Memory and output are limited here, time is not:
 /// use [`process::run`] for anything the user can type.
 pub fn run_here(language: Language, source: &str) -> Outcome {
-    // A roomy stack of its own, so deep recursion raises the interpreter's error on every
-    // system and from every caller, instead of overflowing the real stack.
+    on_roomy_stack(|| interpret(language, source)).unwrap_or_else(|| Outcome {
+        error: Some("the script runner failed".into()),
+        ..Outcome::default()
+    })
+}
+
+/// Runs on a thread with a roomy stack of its own, so deep recursion raises the
+/// interpreter's error on every system and from every caller, instead of overflowing
+/// the real stack.
+pub(crate) fn on_roomy_stack<T: Send>(work: impl FnOnce() -> T + Send) -> Option<T> {
     std::thread::scope(|scope| {
         std::thread::Builder::new()
             .stack_size(STACK)
-            .spawn_scoped(scope, || interpret(language, source))
+            .spawn_scoped(scope, work)
             .ok()
             .and_then(|thread| thread.join().ok())
-            .unwrap_or_else(|| Outcome {
-                error: Some("the script runner failed".into()),
-                ..Outcome::default()
-            })
     })
+}
+
+/// Cuts an error message to its limit.
+pub(crate) fn shorten(mut message: String) -> String {
+    message.truncate(floor(&message, MAX_ERROR));
+    message
 }
 
 fn interpret(language: Language, source: &str) -> Outcome {
@@ -137,10 +149,7 @@ fn interpret(language: Language, source: &str) -> Outcome {
         Language::Javascript => js::run(source, &sink),
     }
     .err()
-    .map(|mut e| {
-        e.truncate(floor(&e, MAX_ERROR));
-        e
-    });
+    .map(shorten);
     let sink = sink.borrow();
     Outcome {
         output: sink.text.clone(),
