@@ -45,6 +45,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 ## Interface
 
 - [x] About page
+- [ ] Color themes: at least three built in, including light and dark
+- [ ] Color themes from an external provider
 - [ ] Settings page, including your OpenRouter key
 - [ ] English, Brazilian Portuguese and Spanish (English only today)
 - [ ] Full keyboard access and clearer feedback for colour-blind users
