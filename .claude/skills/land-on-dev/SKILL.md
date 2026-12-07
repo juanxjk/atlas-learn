@@ -21,7 +21,7 @@ In the checkout that has `dev`:
 git merge --no-ff <branch> -m "feat: merge <what> into dev"
 ```
 
-Always `--no-ff`, so the feature stays visible as one merge (see earlier merges with `git log --merges --oneline`). End the message with the attribution line, if one is required. On a conflict, stop and show the user; do not resolve content conflicts by guessing.
+Always `--no-ff`, so the feature stays visible as one merge (see earlier merges with `git log --merges --oneline`). Add no AI attribution line. On a conflict, stop and show the user; do not resolve content conflicts by guessing.
 
 ## 3. Run the full CI set on the merged result
 
