@@ -37,7 +37,7 @@
 </script>
 
 {#if error}<p class="bad">{error}</p>{/if}
-{#if editing && editing !== "new" && editing.content.type !== "note"}
+{#if editing && editing !== "new" && (editing.content.type === "card" || editing.content.type === "multiple_choice")}
   <ItemEditor item={{ ...editing, content: editing.content }} {close} />
 {:else if editing}
   <NoteEditor {topic} note={draft(editing)} {close} />
