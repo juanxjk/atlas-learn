@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_core::exam::{Exam, ExamResult};
-use atlas_core::profiles::{ProfileList, Profiles, Session};
+use atlas_core::profiles::{ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::study::{Feedback, Prompt, StoredItem, Topic};
 use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
@@ -82,6 +82,11 @@ fn now() -> i64 {
 #[tauri::command(async)]
 fn profiles(app: State<App>) -> Reply<ProfileList> {
     Ok(app.session()?.list()?)
+}
+
+#[tauri::command(async)]
+fn profile_stats(app: State<App>) -> Reply<Vec<ProfileStats>> {
+    Ok(app.session()?.stats()?)
 }
 
 #[tauri::command(async)]
@@ -283,6 +288,7 @@ fn main() {
         .manage(Runner::default())
         .invoke_handler(tauri::generate_handler![
             profiles,
+            profile_stats,
             create_profile,
             rename_profile,
             switch_profile,

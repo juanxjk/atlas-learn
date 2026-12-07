@@ -39,6 +39,14 @@ export type MergeReport = { items_moved: number; renamed_keys: string[] };
 export type Outcome = { output: string; error: string | null; truncated: boolean };
 export type Profile = { id: string; name: string };
 export type ProfileList = { active: string; profiles: Profile[]; warning: string | null };
+export type Figures = {
+  topics: number;
+  notes: number;
+  cards: number;
+  questions: number;
+  last_studied: number | null;
+};
+export type ProfileStats = { id: string; figures: Figures | null };
 export type Failure = { message: string; details: string[] };
 
 /** Data calls for one profile. The backend refuses them once another is open. */
@@ -84,6 +92,7 @@ export const runnerApi = {
 
 export const profilesApi = {
   list: () => invoke<ProfileList>("profiles"),
+  stats: () => invoke<ProfileStats[]>("profile_stats"),
   create: (name: string) => invoke<string>("create_profile", { name }),
   rename: (id: string, name: string) => invoke<void>("rename_profile", { id, name }),
   switch: (id: string) => invoke<void>("switch_profile", { id }),
