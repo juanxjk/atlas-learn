@@ -24,7 +24,8 @@ pub(crate) struct Call {
     pub(crate) result: Result<String, String>,
 }
 
-/// `Err` means the source could not be loaded or does not define the function.
+/// `Err` means the source could not be loaded or does not define the function, or that
+/// the name is a built-in, which would then be called in place of a solution.
 pub(crate) fn call(
     language: Language,
     source: &str,
@@ -60,9 +61,16 @@ fn missing(function: &str) -> String {
     format!("define a global function named {function}")
 }
 
+fn taken(function: &str) -> String {
+    format!("{function} is a built-in name, so no solution can use it")
+}
+
 fn call_lua(source: &str, function: &str, args: &[Value], sink: &Shared) -> Result<Call, String> {
     let text = |e: mlua::Error| e.to_string();
     let lua = lua::sandbox(sink).map_err(text)?;
+    if lua.globals().contains_key(function).map_err(text)? {
+        return Err(taken(function));
+    }
     lua::load(&lua, source).map_err(text)?;
     let mlua::Value::Function(solution) = lua.globals().get(function).map_err(text)? else {
         return Err(missing(function));
@@ -258,6 +266,10 @@ fn call_js(source: &str, function: &str, args: &[Value], sink: &Shared) -> Resul
         let show = js::console(&ctx, sink).map_err(text)?;
         let read: Function = ctx.eval(READ).map_err(text)?;
         let thrown = |e| js::describe(e, &show);
+        // Inherited names such as `toString` count too.
+        if ctx.globals().contains_key(function).map_err(text)? {
+            return Err(taken(function));
+        }
         ctx.eval::<rquickjs::Value, _>(source)
             .catch(&ctx)
             .map_err(thrown)?;
@@ -294,4 +306,72 @@ fn arguments<'js>(ctx: &Ctx<'js>, args: &[Value]) -> rquickjs::Result<Args<'js>>
         list.push_arg(ctx.json_parse(arg.to_string())?)?;
     }
     Ok(list)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every global a challenge could name before its source loads.
+    fn builtins() -> Vec<String> {
+        let sink = Shared::default();
+        let lua = lua::sandbox(&sink).unwrap();
+        let mut names: Vec<String> = lua
+            .globals()
+            .pairs::<String, mlua::Value>()
+            .map(|pair| pair.unwrap().0)
+            .collect();
+        let (_runtime, context) = js::engine().unwrap();
+        context.with(|ctx| {
+            js::console(&ctx, &sink).unwrap();
+            let all: Vec<String> = ctx
+                .eval(
+                    "[globalThis, Object.getPrototypeOf(globalThis), Object.prototype]
+                     .flatMap(o => Object.getOwnPropertyNames(o))",
+                )
+                .unwrap();
+            names.extend(all);
+        });
+        // Only names the import format could otherwise accept.
+        names.retain(|n| {
+            n.starts_with(|c: char| c.is_ascii_alphabetic())
+                && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        });
+        names.sort();
+        names.dedup();
+        names
+    }
+
+    #[test]
+    fn a_built_in_never_stands_in_for_a_solution() {
+        let names = builtins();
+        for (language, name) in [
+            (Language::Lua, "pcall"),
+            (Language::Lua, "print"),
+            (Language::Javascript, "Function"),
+            (Language::Javascript, "String"),
+            (Language::Javascript, "toString"),
+            (Language::Javascript, "console"),
+        ] {
+            assert!(names.iter().any(|n| n == name), "{name}");
+            let error = call(language, "", name, &[Value::from(1)], &Shared::default()).err();
+            assert_eq!(error, Some(taken(name)));
+        }
+    }
+
+    #[test]
+    fn the_import_format_refuses_every_built_in_name() {
+        let accepted: Vec<String> = builtins()
+            .into_iter()
+            .filter(|name| {
+                let json = serde_json::json!({ "version": 1, "topic": ["t"], "items": [{
+                    "type": "challenge", "title": "t", "prompt": "p", "difficulty": "easy",
+                    "function": name, "starter": { "lua": name },
+                    "tests": [{ "args": [1], "expected": 1 }]
+                }]});
+                atlas_core::format::parse(&json.to_string()).is_ok()
+            })
+            .collect();
+        assert!(accepted.is_empty(), "{}", accepted.join(" "));
+    }
 }

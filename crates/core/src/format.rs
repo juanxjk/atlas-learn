@@ -32,6 +32,20 @@ const RESERVED: &str = "and arguments async await break case catch class const c
     package private protected public repeat return static super switch then this throw true \
     try typeof undefined until var void while with yield Infinity NaN";
 
+/// Names the runner's interpreters already define. A test there keeps this complete.
+const BUILTINS: &str = "AggregateError Array ArrayBuffer AsyncDisposableStack Atomics BigInt BigInt64Array \
+    BigUint64Array Boolean DOMException DataView Date DisposableStack Error EvalError \
+    FinalizationRegistry Float16Array Float32Array Float64Array Function Int16Array \
+    Int32Array Int8Array InternalError Iterator JSON Map Math Number Object Promise Proxy \
+    RangeError ReferenceError Reflect RegExp Set SharedArrayBuffer String SuppressedError \
+    Symbol SyntaxError TypeError URIError Uint16Array Uint32Array Uint8Array \
+    Uint8ClampedArray WeakMap WeakRef WeakSet assert atob btoa console constructor \
+    coroutine decodeURI decodeURIComponent encodeURI encodeURIComponent error escape \
+    getmetatable globalThis hasOwnProperty ipairs isFinite isNaN isPrototypeOf math next \
+    pairs parseFloat parseInt pcall performance print propertyIsEnumerable queueMicrotask \
+    rawequal rawget rawlen rawset select setmetatable string table toLocaleString toString \
+    tonumber tostring type unescape utf8 valueOf xpcall";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Payload {
@@ -329,6 +343,8 @@ impl Check {
             );
         } else if RESERVED.split_whitespace().any(|word| word == name) {
             self.fail(at, "is a reserved word in Lua or JavaScript");
+        } else if BUILTINS.split_whitespace().any(|word| word == name) {
+            self.fail(at, "is a built-in name in Lua or JavaScript");
         }
     }
 
