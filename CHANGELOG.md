@@ -18,6 +18,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Topics inside topics, which you can create, rename, move, merge and delete from the sidebar.
 - Markdown note editor with live preview, formatting buttons and code highlighting.
 - Separate profiles, each with its own topics and progress (no passwords).
+- Profiles screen to create, rename and switch profiles, showing what each holds and when it was last studied.
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
 - Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
 - About page with the version, author and project links.
