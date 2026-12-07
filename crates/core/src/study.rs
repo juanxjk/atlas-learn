@@ -6,6 +6,7 @@ use fsrs::{FSRS, MemoryState};
 use rand::seq::SliceRandom;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
+use serde_json::json;
 
 use crate::format::Item;
 use crate::{Db, Error, Result};
@@ -42,6 +43,14 @@ pub struct StoredItem {
     pub id: i64,
     pub revision: i64,
     pub content: Item,
+}
+
+/// An item as the browsing screen shows it.
+#[derive(Debug, Serialize)]
+pub struct ListedItem {
+    pub id: i64,
+    pub revision: i64,
+    pub content: serde_json::Value,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -203,6 +212,35 @@ impl Db {
                     id,
                     revision,
                     content: serde_json::from_str(&content)?,
+                })
+            })
+            .collect()
+    }
+
+    /// The items of [`Db::items`] for the screen. A challenge keeps only what is
+    /// listed there, so its tests and their answers are not sent along.
+    pub fn listed_items(&self, topic: i64) -> Result<Vec<ListedItem>> {
+        self.items(topic)?
+            .into_iter()
+            .map(|item| {
+                let content = match &item.content {
+                    Item::Challenge {
+                        title,
+                        prompt,
+                        difficulty,
+                        ..
+                    } => json!({
+                        "type": item.content.kind(),
+                        "title": title,
+                        "prompt": prompt,
+                        "difficulty": difficulty,
+                    }),
+                    other => serde_json::to_value(other)?,
+                };
+                Ok(ListedItem {
+                    id: item.id,
+                    revision: item.revision,
+                    content,
                 })
             })
             .collect()

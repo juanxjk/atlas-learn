@@ -11,7 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use atlas_core::challenges::{ChallengeSummary, ChallengeTests, ChallengeView};
 use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::profiles::{ProfileList, Profiles, Session};
-use atlas_core::study::{Feedback, Prompt, StoredItem, Topic};
+use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
 use atlas_runner::judge::{self, Case, Limits, Report, Task};
@@ -165,8 +165,8 @@ fn delete_topic(
 }
 
 #[tauri::command(async)]
-fn items(app: State<App>, profile: String, topic: i64) -> Reply<Vec<StoredItem>> {
-    app.with(&profile, |db| db.items(topic))
+fn items(app: State<App>, profile: String, topic: i64) -> Reply<Vec<ListedItem>> {
+    app.with(&profile, |db| db.listed_items(topic))
 }
 
 #[tauri::command(async)]

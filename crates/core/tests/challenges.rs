@@ -172,3 +172,18 @@ fn a_note_is_not_a_challenge() {
     assert!(db.challenge(note).is_err());
     assert!(db.record_attempt(note, 1, true, 1, NOW).is_err());
 }
+
+#[test]
+fn listing_a_topic_sends_no_tests() {
+    let mut db = Db::in_memory().unwrap();
+    import(&mut db, "app", &["A"], &[challenge("c", "easy")]);
+    let topic = db.topics(NOW).unwrap()[0].id;
+    let listed = db.listed_items(topic).unwrap();
+    assert_eq!(
+        listed[0].content,
+        json!({ "type": "challenge", "title": "c", "prompt": "Return it.", "difficulty": "easy" })
+    );
+    // What is stored stays whole.
+    let id = listed[0].id;
+    assert_eq!(db.challenge_tests(id, 1).unwrap().tests.len(), 2);
+}
