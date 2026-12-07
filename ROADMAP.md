@@ -11,7 +11,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Exam mode with a score and review at the end
 - [x] Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners
 - [ ] Exam time limit, pass mark, score history and breakdown by subtopic
-- [ ] Keyboard shortcuts for drilling and editing
+- [x] Keyboard shortcuts for drilling and editing
 
 ## Organizing and writing
 

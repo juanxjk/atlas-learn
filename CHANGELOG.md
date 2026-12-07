@@ -25,6 +25,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Coding challenges in Lua or JavaScript, with 31 examples, hidden tests, timing and solved marks.
 - A second agent prompt on the import screen, to ask for new coding challenges.
 - Manual workflow to build installers for Linux, Windows and macOS (not yet tried).
+- Keyboard shortcuts for drilling, shown under each card and question.
+- Note editor shortcuts: Cmd or Ctrl + S saves, Esc cancels when you are not typing in a field.
 
 ### Security
 
