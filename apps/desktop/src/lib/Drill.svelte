@@ -3,6 +3,7 @@
   import { failure, type Feedback, type Prompt } from "./api";
   import { useApi } from "./context";
   import Markdown from "./Markdown.svelte";
+  import { drillKey, surroundings } from "./shortcuts";
 
   const api = useApi();
 
@@ -57,7 +58,30 @@
     once(async () => {
       feedback = await api.answerChoice(current!.id, chosen!, guessed, Date.now() - shownAt);
     });
+
+  // The keys do what the buttons do; shortcuts.ts decides when.
+  function onkey(event: KeyboardEvent) {
+    if (!current) return;
+    const options = current.kind === "multiple_choice" ? current.options : [];
+    const action = drillKey(
+      event,
+      { kind: current.kind, busy, revealed, options: options.length, picked: chosen !== null, answered: !!feedback },
+      surroundings(event.target),
+    );
+    if (!action) return;
+    event.preventDefault();
+    if (action.do === "reveal") revealed = true;
+    else if (action.do === "again") rate(false);
+    else if (action.do === "good") rate(true);
+    else if (action.do === "pick") chosen = options[action.position].index;
+    else if (action.do === "answer") answer(false);
+    else if (action.do === "guess") answer(true);
+    else next();
+  }
 </script>
+
+<!-- Capture, so an open menu is still on the page when its own listener has not closed it yet. -->
+<svelte:window onkeydowncapture={onkey} />
 
 {#if error}<p class="bad">{error}</p>{/if}
 {#if current}
@@ -69,11 +93,11 @@
         <hr />
         <Markdown source={current.back} />
         <div class="actions">
-          <button onclick={() => rate(false)} disabled={busy}>Again</button>
-          <button class="primary" onclick={() => rate(true)} disabled={busy}>Good</button>
+          <button onclick={() => rate(false)} disabled={busy} aria-keyshortcuts="1">Again</button>
+          <button class="primary" onclick={() => rate(true)} disabled={busy} aria-keyshortcuts="2">Good</button>
         </div>
       {:else}
-        <div class="actions"><button class="primary" onclick={() => (revealed = true)}>Show answer</button></div>
+        <div class="actions"><button class="primary" onclick={() => (revealed = true)} aria-keyshortcuts="Space Enter">Show answer</button></div>
       {/if}
     {:else}
       <Markdown source={current.prompt} />
@@ -92,15 +116,24 @@
       {#if feedback}
         <p class={feedback.correct ? "good" : "bad"}>{feedback.correct ? "Correct" : "Not quite"}</p>
         {#if feedback.explanation}<Markdown source={feedback.explanation} />{/if}
-        <div class="actions"><button class="primary" onclick={next}>Next</button></div>
+        <div class="actions"><button class="primary" onclick={next} aria-keyshortcuts="Enter">Next</button></div>
       {:else}
         <div class="actions">
-          <button onclick={() => answer(true)} disabled={chosen === null || busy}>I guessed</button>
-          <button class="primary" onclick={() => answer(false)} disabled={chosen === null || busy}>Answer</button>
+          <button onclick={() => answer(true)} disabled={chosen === null || busy} aria-keyshortcuts="G">I guessed</button>
+          <button class="primary" onclick={() => answer(false)} disabled={chosen === null || busy} aria-keyshortcuts="Enter">Answer</button>
         </div>
       {/if}
     {/if}
   </article>
+  <p class="muted small">
+    {#if current.kind === "card"}
+      {revealed ? "Keys: 1 Again, 2 Good." : "Keys: Space or Enter shows the answer."}
+    {:else if feedback}
+      Keys: Enter for the next one.
+    {:else}
+      Keys: 1 to {current.options.length} picks an option from the top, Enter answers, G if you guessed.
+    {/if}
+  </p>
 {:else if queue}
   <p>{queue.length ? "Session finished." : "Nothing to drill right now."}</p>
 {/if}

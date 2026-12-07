@@ -11,6 +11,7 @@
   import { useApi } from "./context";
   import CodeEditor from "./CodeEditor.svelte";
   import Markdown from "./Markdown.svelte";
+  import { editorKey, isSaveChord, surroundings } from "./shortcuts";
   import { codeLanguages } from "./languages";
   import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
   import { leave, unsaved } from "./unsaved.svelte";
@@ -65,7 +66,23 @@
     unsaved.pending = null;
   });
 
+  const mac = navigator.platform.startsWith("Mac");
+  const saveKeys = mac ? "Cmd+S" : "Ctrl+S";
+  let root: HTMLElement;
+  const cancel = () => leave(() => close(false));
+
+  function onkey(event: KeyboardEvent) {
+    // The webview's own "save page" never applies here.
+    const chord = isSaveChord(event, mac);
+    const inside = event.target instanceof Node && root.contains(event.target);
+    const action = editorKey(event, { busy, mac }, { ...surroundings(event.target), inside });
+    if (chord || action) event.preventDefault();
+    if (action === "save") save();
+    else if (action === "cancel") cancel();
+  }
+
   async function save() {
+    if (busy) return;
     busy = true;
     problem = null;
     const list = tags.split(",").map((t) => t.trim()).filter(Boolean);
@@ -81,7 +98,9 @@
   }
 </script>
 
-<article class="panel">
+<svelte:window onkeydowncapture={onkey} />
+
+<article class="panel" bind:this={root}>
   <h3>{start ? "Edit note" : "New note"}</h3>
   <label>Title <input type="text" bind:value={title} /></label>
   <div class="toolbar" role="toolbar" aria-label="Formatting">
@@ -108,7 +127,10 @@
     <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
   {/if}
   <div class="actions">
-    <button class="with-icon" onclick={() => leave(() => close(false))}><X size={16} /> Cancel</button>
-    <button class="primary with-icon" onclick={save} disabled={busy}><Save size={16} /> Save</button>
+    <button class="with-icon" onclick={cancel} aria-keyshortcuts="Escape"><X size={16} /> Cancel</button>
+    <button class="primary with-icon" onclick={save} disabled={busy} aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}>
+      <Save size={16} /> Save
+    </button>
   </div>
+  <p class="muted small">Keys: {saveKeys} saves. Esc cancels when you are not typing in a field.</p>
 </article>

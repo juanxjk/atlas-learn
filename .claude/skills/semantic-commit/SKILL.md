@@ -13,7 +13,7 @@ The commit rules are in the "Commits" section of `AGENTS.md` at the repository r
 2. Check what changed with `git status` and `git diff`. For technical docs, check the `worktrees/documentation` worktree too.
 3. Group the changes so each commit holds one logical change.
 4. Stage files by name. Never stage secrets or local settings such as `.claude/settings.local.json`.
-5. Commit with `<type>(<optional scope>): <description>`. Add a body when the reason is not obvious.
+5. Commit with `<type>(<optional scope>): <description>`. Add a body when the reason is not obvious. Never add an AI co-author or "Generated with" line.
 6. Confirm with `git log --oneline -5` and `git status`.
 
 ## Amending and history

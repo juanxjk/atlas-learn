@@ -11,7 +11,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Exam mode with a score and review at the end
 - [x] Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners
 - [ ] Exam time limit, pass mark, score history and breakdown by subtopic
-- [ ] Keyboard shortcuts for drilling and editing
+- [x] Keyboard shortcuts for drilling and editing
 
 ## Organizing and writing
 
@@ -19,7 +19,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Markdown note editor with live preview and code highlighting
 - [x] Separate profiles
 - [x] Better profile editor
-- [ ] Edit cards and questions
+- [x] Edit cards and questions
 - [ ] Delete items, with a trash, and undo an import
 - [ ] Save code with several files under a topic
 - [ ] Backup and export
@@ -27,7 +27,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 ## Code practice
 
 - [x] Lua and JavaScript scratchpad
-- [ ] Coding challenges that check your answer and time it
+- [x] Coding challenges that check your answer and time it
 - [ ] Stronger isolation for running code from other people
 - [ ] Python
 
@@ -45,6 +45,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 ## Interface
 
 - [x] About page
+- [ ] Color themes built in: light, dark, black-and-white (Vercel style), GitHub style and colorful
+- [ ] Color themes from an external provider
 - [ ] Settings page, including your OpenRouter key
 - [ ] English, Brazilian Portuguese and Spanish (English only today)
 - [ ] Full keyboard access and clearer feedback for colour-blind users

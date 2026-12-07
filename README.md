@@ -16,8 +16,10 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 - Browse topics, from Math down to Differentials, with formulas displayed properly.
 - Organize topics your way: create, rename, move, merge or delete them without losing what you studied.
 - Write and edit notes in Markdown, with a live preview and colored code in many programming languages.
-- Drill cards and multiple-choice questions, with an explanation when you get one wrong.
+- Fix or improve your cards and questions as you go, without losing your review progress.
+- Drill cards and multiple-choice questions, from the keyboard if you like, with an explanation when you get one wrong.
 - Take an exam and see your score and answers at the end.
+- Practise programming with 31 short coding challenges in Lua or JavaScript. Your code is checked against examples and hidden tests, and you see how long it took. The app remembers which ones you solved, but not your code once you close it.
 - Import your own content, with a ready-made prompt to give your AI agent.
 - Try out Lua and JavaScript in a scratchpad that runs on your computer. Scripts can't reach your files or the network and stop after 5 seconds, but this isn't a full sandbox, so only run code you understand.
 - Keep separate profiles, each with its own topics, progress and exams. They are for keeping things tidy, not private: there are no passwords.
@@ -35,6 +37,10 @@ See the [roadmap](ROADMAP.md) for what is done and what comes next, and the [cha
 ## Bring your own AI
 
 Ask the AI agent you already use, such as Claude Code, to turn your material into notes, cards and questions. Copy the prompt from the Import screen, then paste the agent's reply back. Atlas Learn checks the content before saving it. You can also write it yourself.
+
+A second prompt on the same screen asks your agent for new coding challenges. A challenge from outside the app can contain code someone else wrote. Importing it runs nothing, and the app asks you to read the code before running it. There is no full sandbox yet, so only run code you understand.
+
+If you already use Atlas Learn, open Challenges and press **Add example challenges** to get the 31 examples.
 
 ## Languages
 

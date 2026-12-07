@@ -3,21 +3,26 @@
 
 mod links;
 
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use atlas_core::challenges::{ChallengeSummary, ChallengeTests, ChallengeView};
 use atlas_core::exam::{Exam, ExamResult};
+use atlas_core::format::Item;
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
-use atlas_core::study::{Feedback, Prompt, StoredItem, Topic};
+use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
+use atlas_runner::judge::{self, Case, Limits, Report, Task};
 use atlas_runner::{Language, Outcome, process};
 use links::Link;
 use serde::Serialize;
 use tauri::State;
 
 const AGENT_PROMPT: &str = include_str!("../../../../prompts/agent-system-prompt.txt");
+const CHALLENGE_PROMPT: &str = include_str!("../../../../prompts/challenge-system-prompt.txt");
 
 /// The open session, or why the data could not be opened. The window starts either
 /// way, so the reason can be shown.
@@ -52,6 +57,32 @@ struct Runner(Mutex<Option<Arc<AtomicBool>>>);
 impl Runner {
     fn current(&self) -> MutexGuard<'_, Option<Arc<AtomicBool>>> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Runs `work` off the UI thread. One script at a time, and `stop_script` ends it.
+    async fn run<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&Path, &AtomicBool) -> T + Send + 'static,
+    ) -> Reply<T> {
+        let program = std::env::current_exe().map_err(|e| fail(&e.to_string()))?;
+        let stop = Arc::new(AtomicBool::new(false));
+        {
+            let mut current = self.current();
+            if current.is_some() {
+                return Err(fail("a script is already running"));
+            }
+            *current = Some(stop.clone());
+        }
+        let result = tauri::async_runtime::spawn_blocking(move || work(&program, &stop)).await;
+        *self.current() = None;
+        result.map_err(|_| fail("the script runner failed"))
+    }
+}
+
+fn fail(message: &str) -> Failure {
+    Failure {
+        message: message.into(),
+        details: Vec::new(),
     }
 }
 
@@ -142,8 +173,8 @@ fn delete_topic(
 }
 
 #[tauri::command(async)]
-fn items(app: State<App>, profile: String, topic: i64) -> Reply<Vec<StoredItem>> {
-    app.with(&profile, |db| db.items(topic))
+fn items(app: State<App>, profile: String, topic: i64) -> Reply<Vec<ListedItem>> {
+    app.with(&profile, |db| db.listed_items(topic))
 }
 
 #[tauri::command(async)]
@@ -224,6 +255,11 @@ fn update_note(
     })
 }
 
+#[tauri::command(async)]
+fn update_item(app: State<App>, profile: String, id: i64, revision: i64, item: Item) -> Reply<i64> {
+    app.with(&profile, |db| db.update_item(id, revision, item, now()))
+}
+
 /// Runs only on the user's request, in a child process, never on the UI thread.
 #[tauri::command]
 async fn run_script(
@@ -231,25 +267,88 @@ async fn run_script(
     language: Language,
     source: String,
 ) -> Result<Outcome, Failure> {
-    let fail = |message: &str| Failure {
-        message: message.into(),
-        details: Vec::new(),
+    runner
+        .run(move |program, stop| process::run(program, language, &source, process::TIMEOUT, stop))
+        .await
+}
+
+#[tauri::command(async)]
+fn challenges(app: State<App>, profile: String) -> Reply<Vec<ChallengeSummary>> {
+    app.with(&profile, |db| db.challenges())
+}
+
+#[tauri::command(async)]
+fn challenge(app: State<App>, profile: String, id: i64) -> Reply<ChallengeView> {
+    app.with(&profile, |db| db.challenge(id))
+}
+
+#[tauri::command(async)]
+fn add_example_challenges(app: State<App>, profile: String) -> Reply<usize> {
+    app.with(&profile, |db| db.add_example_challenges(now()))
+}
+
+#[derive(Serialize)]
+struct ChallengeRun {
+    #[serde(flatten)]
+    report: Report,
+    /// Why a submitted attempt could not be saved.
+    unsaved: Option<String>,
+}
+
+/// Checks a solution, only when the user presses Run or Submit. Run tries the examples;
+/// Submit tries every test and records the attempt. The database is not locked while
+/// the code runs.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+async fn run_challenge(
+    app: State<'_, App>,
+    runner: State<'_, Runner>,
+    profile: String,
+    id: i64,
+    revision: i64,
+    language: Language,
+    source: String,
+    submit: bool,
+) -> Result<ChallengeRun, Failure> {
+    let ChallengeTests {
+        function,
+        any_order,
+        tests,
+        ..
+    } = app.with(&profile, |db| db.challenge_tests(id, revision))?;
+    let task = Task {
+        language,
+        source,
+        function,
+        any_order,
+        cases: tests
+            .into_iter()
+            .filter(|t| submit || !t.hidden)
+            .map(|t| Case {
+                args: t.args,
+                expected: t.expected,
+                hidden: t.hidden,
+            })
+            .collect(),
     };
-    let program = std::env::current_exe().map_err(|e| fail(&e.to_string()))?;
-    let stop = Arc::new(AtomicBool::new(false));
-    {
-        let mut current = runner.current();
-        if current.is_some() {
-            return Err(fail("a script is already running"));
-        }
-        *current = Some(stop.clone());
+    let (report, stopped) = runner
+        .run(move |program, stop| {
+            let report = judge::judge(program, &task, Limits::default(), stop);
+            (report, stop.load(Ordering::Relaxed))
+        })
+        .await?;
+    let mut unsaved = None;
+    if submit && !stopped {
+        let passed = report.all_passed();
+        let ms = report.total_ms.round() as i64;
+        unsaved = app
+            .with(&profile, |db| {
+                db.record_attempt(id, revision, passed, ms, now())
+            })
+            .err()
+            .map(|e| e.message);
     }
-    let outcome = tauri::async_runtime::spawn_blocking(move || {
-        process::run(&program, language, &source, process::TIMEOUT, &stop)
-    })
-    .await;
-    *runner.current() = None;
-    outcome.map_err(|_| fail("the script runner failed"))
+    Ok(ChallengeRun { report, unsaved })
 }
 
 #[tauri::command]
@@ -271,6 +370,11 @@ fn open_link(link: Link) -> Reply<()> {
 #[tauri::command]
 fn agent_prompt() -> &'static str {
     AGENT_PROMPT
+}
+
+#[tauri::command]
+fn challenge_prompt() -> &'static str {
+    CHALLENGE_PROMPT
 }
 
 fn open() -> Result<Session, Box<dyn std::error::Error>> {
@@ -309,9 +413,15 @@ fn main() {
             import_content,
             create_note,
             update_note,
+            update_item,
             run_script,
             stop_script,
+            challenges,
+            challenge,
+            add_example_challenges,
+            run_challenge,
             agent_prompt,
+            challenge_prompt,
             open_link
         ])
         .run(tauri::generate_context!())
