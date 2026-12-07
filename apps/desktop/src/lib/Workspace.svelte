@@ -2,10 +2,12 @@
   import BookOpen from "@lucide/svelte/icons/book-open";
   import Code from "@lucide/svelte/icons/code";
   import GraduationCap from "@lucide/svelte/icons/graduation-cap";
+  import Info from "@lucide/svelte/icons/info";
   import Plus from "@lucide/svelte/icons/plus";
   import Repeat from "@lucide/svelte/icons/repeat";
   import Terminal from "@lucide/svelte/icons/terminal";
   import Upload from "@lucide/svelte/icons/upload";
+  import About from "./About.svelte";
   import { failure, type Topic } from "./api";
   import { provideApi } from "./context";
   import NameInput from "./NameInput.svelte";
@@ -22,9 +24,9 @@
   import TopicTree from "./TopicTree.svelte";
   import { discard, leave, unsaved } from "./unsaved.svelte";
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges";
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "about";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "about";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -121,6 +123,7 @@
     <button class="with-icon" class:active={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> Challenges</button>
     <button class="with-icon" class:active={view === "run"} onclick={() => open("run")}><Terminal size={16} /> Scratchpad</button>
     <button class="with-icon" class:active={view === "import"} onclick={() => open("import")}><Upload size={16} /> Import</button>
+    <button class="with-icon quiet" class:active={view === "about"} onclick={() => open("about")}><Info size={14} /> About</button>
   </aside>
 
   <main>
@@ -149,6 +152,8 @@
           <ChallengeRunner {profile} id={challenge} back={() => challenges(null)} />
         {/key}
       {/if}
+    {:else if view === "about"}
+      <About />
     {:else if current}
       <header>
         <h2>{current.name}</h2>

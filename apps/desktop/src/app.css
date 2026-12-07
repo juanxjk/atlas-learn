@@ -212,3 +212,12 @@ button.card:hover { border-color: var(--accent); }
 @media (min-width: 1500px) {
   .challenge-page > .workbench { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 4fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "description solution results"; }
 }
+
+/* About: a small sidebar entry, and addresses that can be selected and copied. */
+button.quiet { align-self: flex-start; border-color: transparent; background: none; color: var(--muted); font-size: .8rem; padding: .2rem .4rem; }
+button.quiet.active { border-color: var(--accent); color: var(--accent); }
+.facts dt { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.facts dd { margin: .15rem 0 .9rem; }
+.address { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .25rem; }
+.address code { overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.address button { font-size: .85rem; padding: .2rem .6rem; }

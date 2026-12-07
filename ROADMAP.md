@@ -1,0 +1,58 @@
+# Roadmap
+
+What Atlas Learn does and what is still to come. It is an alpha: plans can change, and there are no dates.
+
+A box is checked when the feature is in the `dev` branch. It does not mean it is finished or well tested.
+
+## Studying
+
+- [x] Notes, quick cards and multiple-choice questions, with formulas
+- [x] Drilling with spaced repetition, with an explanation when you get one wrong
+- [x] Exam mode with a score and review at the end
+- [x] Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners
+- [ ] Exam time limit, pass mark, score history and breakdown by subtopic
+- [ ] Keyboard shortcuts for drilling and editing
+
+## Organizing and writing
+
+- [x] Topics inside topics: create, rename, move, merge and delete
+- [x] Markdown note editor with live preview and code highlighting
+- [x] Separate profiles
+- [ ] Better profile editor
+- [ ] Edit cards and questions
+- [ ] Delete items, with a trash, and undo an import
+- [ ] Save code with several files under a topic
+- [ ] Backup and export
+
+## Code practice
+
+- [x] Lua and JavaScript scratchpad
+- [ ] Coding challenges that check your answer and time it
+- [ ] Stronger isolation for running code from other people
+- [ ] Python
+
+## Music theory
+
+- [ ] Music theory tools
+- [ ] Sheet music editor and player
+
+## Working with AI
+
+- [x] Import content, with a ready-made prompt for your own AI agent
+- [ ] Optional note review with your own OpenRouter key
+- [ ] Let AI agents add content directly (MCP)
+
+## Interface
+
+- [x] About page
+- [ ] Settings page, including your OpenRouter key
+- [ ] English, Brazilian Portuguese and Spanish (English only today)
+- [ ] Full keyboard access and clearer feedback for colour-blind users
+
+## Releases and project
+
+- [x] Automatic checks on Linux, Windows and macOS
+- [x] Manual workflow to build installers
+- [ ] First tested downloads for Linux, Windows and macOS
+- [ ] Signed installers
+- [ ] Choose a license

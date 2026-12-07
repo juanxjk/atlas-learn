@@ -23,6 +23,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 ## Branches and documentation
 
+- After a branch is merged into `dev`, remove its worktree (only if clean and unused) and delete the branch with `git branch -d`. Leave unmerged branches, `documentation` and `plans-*` alone. A new branch with no commits of its own also looks merged: do not delete one that is still in use.
 - All worktrees live in `worktrees/` at the repository root, which is gitignored. Never create one elsewhere or commit that folder. Do not run `git clean -x` with `-ff`, which would delete them.
 - `dev` holds the code.
 - `documentation` is a separate (orphan) branch for technical plans and notes, checked out as a worktree in `worktrees/documentation`. Read it before designing or building anything.
@@ -42,6 +43,9 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 ## Project rules
 
+- Update `CHANGELOG.md` with every change users or contributors would notice, in the same piece of work. Follow [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/): newest first, under `[Unreleased]`, grouped as `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`.
+- Each changelog entry is 1 to 2 lines at most, written for users, not a copy of commit messages.
+- `ROADMAP.md` is the public checklist of tasks. In the same piece of work, tick a box when a feature reaches `dev` and add new public tasks when they are agreed. Keep it non-technical, with no private plans or local branch names.
 - Scripts run only when the user asks, through `crates/runner`: never on import, preview, drill or exam load, and never with the system's own interpreters. Do not give scripts file, network, process or database functions.
 - Challenge tests are data, never code. Expected values are never sent to the process that runs the solution: results are compared in the app. Code from a challenge that did not ship with the app runs only after the user says they read it.
 - Every shipped challenge needs reference solutions in Lua and JavaScript in `crates/runner/tests/seed_challenges.rs`, never in the shipped files, and original wording.
