@@ -11,6 +11,7 @@ Each item is one of:
 - { "type": "note", "title": string, "body": string }
 - { "type": "card", "front": string, "back": string }
 - { "type": "multiple_choice", "prompt": string, "options": [option, ...] }
+- { "type": "code", "title": string, "description": string, "files": [file, ...] }
 
 Any item may also have "key": string and "tags": [string, ...]. A key is a
 short, stable name for the item, unique within the topic. Reusing a key means
@@ -19,10 +20,24 @@ updating that item.
 An option is { "text": string, "correct": boolean, "explanation": string }.
 "explanation" is optional on the correct option.
 
+A "code" item saves source files to read later, never drilled or run. Use it
+only when the user asks to keep code; short examples belong in fenced blocks.
+"description" is optional. A file is { "name": string, "content": string }, for
+example:
+{ "type": "code", "key": "stack", "title": "A stack", "description": "Push and pop.",
+  "files": [ { "name": "stack.lua", "content": "local Stack = {}\nreturn Stack\n" } ] }
+- "title" is at most 120 characters.
+- Give 1 to 20 files. A name is a plain file name of at most 100 characters: no
+  "/", "\" or "..", not ".", no space at either end, and unlike every other
+  name in the item even ignoring case.
+- "content" is the file's text, written as is, without a fence. It may be empty.
+  Each is at most 100000 bytes, and all in one item at most 500000 bytes.
+
 Rules:
 - Give 2 to 6 options, exactly one with "correct": true.
 - Every wrong option needs an explanation of why it is wrong.
-- Strings must not be empty. Add no other fields.
+- Strings must not be empty, except "description" and "content" of code. Add no
+  other fields.
 - Text may use Markdown and LaTeX between $ signs, except titles, topics and
   tags. Double every backslash, as JSON requires: "$\\frac{1}{2}$".
 - Do not use HTML or images.

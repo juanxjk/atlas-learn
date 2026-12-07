@@ -62,6 +62,24 @@ fn setup() -> (Db, i64) {
     (db, topic)
 }
 
+const PROMPT: &str = include_str!("../../../prompts/agent-system-prompt.txt");
+
+#[test]
+fn the_example_and_limits_in_the_agent_prompt_are_right() {
+    let start = PROMPT.find("{ \"type\": \"code\", \"key\"").unwrap();
+    let mut values = serde_json::Deserializer::from_str(&PROMPT[start..]).into_iter::<Value>();
+    accepts(&values.next().unwrap().unwrap());
+    for stated in [
+        format!("at most {MAX_TITLE} characters"),
+        format!("1 to {MAX_FILES} files"),
+        format!("at most {MAX_FILE_NAME} characters"),
+        format!("at most {MAX_FILE_BYTES} bytes"),
+        format!("at most {MAX_CODE_BYTES} bytes"),
+    ] {
+        assert!(PROMPT.contains(&stated), "{stated}");
+    }
+}
+
 #[test]
 fn accepts_ordinary_names_and_empty_files() {
     for name in [
