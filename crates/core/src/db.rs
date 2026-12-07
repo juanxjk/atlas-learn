@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::format::{self, Item};
 use crate::{Error, Result};
 
-const SCHEMA_VERSION: i64 = 1;
+pub(crate) const SCHEMA_VERSION: i64 = 1;
 
 const SCHEMA: &str = "
 CREATE TABLE topics (
