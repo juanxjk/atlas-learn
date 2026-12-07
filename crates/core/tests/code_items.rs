@@ -354,3 +354,13 @@ fn code_may_hold_form_feeds_and_is_not_told_about_formulas() {
         "{found}"
     );
 }
+
+#[test]
+fn lists_file_names_in_order_whatever_they_hold() {
+    let (mut db, topic) = setup();
+    let names = ["z \"q\".js", "{\"a\":1}", "[1]", "ação.py", "a"];
+    let files: Vec<(&str, &str)> = names.iter().map(|n| (*n, "secret")).collect();
+    db.create_code(topic, item("t", &files), NOW).unwrap();
+    let listed = db.listed_items(topic).unwrap();
+    assert_eq!(listed[1].content["files"], json!(names));
+}

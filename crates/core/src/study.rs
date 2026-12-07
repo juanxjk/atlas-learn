@@ -247,8 +247,9 @@ impl Db {
 
     /// The items of [`Db::items`] for the screen, as [`listed`] shows them.
     ///
-    /// A drawing's scene is fetched when it is opened, not with the list: SQLite takes it out
-    /// before the row reaches Rust, so a topic full of large drawings lists as fast as one of notes.
+    /// A drawing's scene and a code item's file contents are fetched when it is opened, not with
+    /// the list: SQLite takes them out before the row reaches Rust, so a topic full of large
+    /// drawings or code lists as fast as one of notes.
     pub fn listed_items(&self, topic: i64) -> Result<Vec<ListedItem>> {
         /// A drawing as listed, without its scene.
         #[derive(serde::Deserialize)]
@@ -260,7 +261,12 @@ impl Db {
         }
         let mut stmt = self.conn.prepare(&format!(
             "{SUBTREE} SELECT i.id, i.kind = 'drawing',
-               CASE WHEN i.kind = 'drawing' THEN json_remove(i.content, '$.scene') ELSE i.content END,
+               CASE i.kind
+                 WHEN 'drawing' THEN json_remove(i.content, '$.scene')
+                 WHEN 'code' THEN json_set(i.content, '$.files', json((
+                   SELECT json_group_array(json_object('name', value ->> 'name', 'content', ''))
+                   FROM json_each(i.content, '$.files'))))
+                 ELSE i.content END,
                revision, l.at
              FROM items i LEFT JOIN learned l ON l.item_id = i.id
              WHERE i.topic_id IN sub ORDER BY i.topic_id, i.id"
