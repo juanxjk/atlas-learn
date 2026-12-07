@@ -8,7 +8,7 @@ fn check(db: &Db, topics: &[Topic], now: i64) {
     for topic in topics {
         let items = db.items(topic.id).unwrap().len() as i64;
         assert_eq!(
-            topic.notes + topic.cards + topic.questions,
+            topic.notes + topic.cards + topic.questions + topic.challenges,
             items,
             "{}",
             topic.name

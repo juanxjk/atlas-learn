@@ -32,12 +32,17 @@ const CONSOLE: &str = r#"(emit, limit) => {
   return show;
 }"#;
 
-pub(crate) fn run(source: &str, sink: &Shared) -> Result<(), String> {
-    // A bare runtime: no module loader, and QuickJS's std and os modules are not added.
+/// A bare runtime: no module loader, and QuickJS's std and os modules are not added.
+pub(crate) fn engine() -> Result<(Runtime, Context), String> {
     let runtime = Runtime::new().map_err(|e| e.to_string())?;
     runtime.set_memory_limit(MAX_MEMORY);
     runtime.set_max_stack_size(MAX_STACK);
     let context = Context::full(&runtime).map_err(|e| e.to_string())?;
+    Ok((runtime, context))
+}
+
+pub(crate) fn run(source: &str, sink: &Shared) -> Result<(), String> {
+    let (_runtime, context) = engine()?;
 
     context.with(|ctx| {
         let show = console(&ctx, sink).map_err(|e| e.to_string())?;
@@ -51,7 +56,7 @@ pub(crate) fn run(source: &str, sink: &Shared) -> Result<(), String> {
     })
 }
 
-fn describe<'js>(error: CaughtError<'js>, show: &Function<'js>) -> String {
+pub(crate) fn describe<'js>(error: CaughtError<'js>, show: &Function<'js>) -> String {
     match error {
         CaughtError::Value(value) => show.call::<_, String>((value, 1000)).map_or_else(
             |_| "the script threw a value".into(),
@@ -61,7 +66,7 @@ fn describe<'js>(error: CaughtError<'js>, show: &Function<'js>) -> String {
     }
 }
 
-fn console<'js>(ctx: &Ctx<'js>, sink: &Shared) -> rquickjs::Result<Function<'js>> {
+pub(crate) fn console<'js>(ctx: &Ctx<'js>, sink: &Shared) -> rquickjs::Result<Function<'js>> {
     let out = sink.clone();
     let emit = Function::new(ctx.clone(), move |ctx: Ctx<'js>, line: String| {
         if out.borrow_mut().line(&line) {

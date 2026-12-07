@@ -2,13 +2,15 @@
 
 use std::io::{BufRead, Read, Write};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::judge::{self, Job};
 use crate::{Language, MAX_SOURCE, Outcome, run_here};
 
 /// The argument that turns the program into a script runner.
@@ -20,16 +22,23 @@ const CHILD_LIMIT: Duration = Duration::from_secs(6);
 #[cfg(unix)]
 const CHILD_MEMORY: u64 = 256 * 1024 * 1024;
 const MAX_REPLY: u64 = 2 * 1024 * 1024;
+/// Source and test arguments, with room for JSON escapes.
+const MAX_REQUEST: usize = MAX_SOURCE * 8 + 1024 * 1024;
 
 #[derive(Serialize, Deserialize)]
-struct Request {
-    language: Language,
-    source: String,
+pub(crate) struct Request {
+    pub(crate) language: Language,
+    pub(crate) source: String,
+    /// Present when the source is a solution to check, not a script to run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) job: Option<Job>,
 }
 
 /// The child side: a length line and a request on standard input, one outcome on output.
 pub fn child_main() {
-    thread::spawn(watch_limits);
+    let limit = Arc::new(AtomicU64::new(CHILD_LIMIT.as_millis() as u64));
+    let watched = limit.clone();
+    thread::spawn(move || watch_limits(&watched));
     let Some(request) = read_request() else {
         std::process::exit(1);
     };
@@ -39,10 +48,19 @@ pub fn child_main() {
         while matches!(std::io::stdin().read(&mut rest), Ok(n) if n > 0) {}
         std::process::exit(2);
     });
-    let outcome = run_here(request.language, &request.source);
-    let reply = serde_json::to_vec(&outcome).unwrap_or_default();
-    let _ = std::io::stdout().write_all(&reply);
-    let _ = std::io::stdout().flush();
+    match request.job {
+        Some(job) => {
+            let longest = judge::TOTAL_TIMEOUT + Duration::from_secs(1);
+            limit.store(longest.as_millis() as u64, Ordering::Relaxed);
+            judge::child(request.language, &request.source, &job);
+        }
+        None => {
+            let outcome = run_here(request.language, &request.source);
+            let reply = serde_json::to_vec(&outcome).unwrap_or_default();
+            let _ = std::io::stdout().write_all(&reply);
+            let _ = std::io::stdout().flush();
+        }
+    }
     std::process::exit(0);
 }
 
@@ -51,7 +69,7 @@ fn read_request() -> Option<Request> {
     let mut length = String::new();
     input.read_line(&mut length).ok()?;
     let length: usize = length.trim().parse().ok()?;
-    if length > MAX_SOURCE * 8 {
+    if length > MAX_REQUEST {
         return None;
     }
     let mut body = vec![0; length];
@@ -59,9 +77,9 @@ fn read_request() -> Option<Request> {
     serde_json::from_slice(&body).ok()
 }
 
-fn watch_limits() {
+fn watch_limits(limit: &AtomicU64) {
     let started = Instant::now();
-    while started.elapsed() < CHILD_LIMIT {
+    while started.elapsed() < Duration::from_millis(limit.load(Ordering::Relaxed)) {
         #[cfg(unix)]
         if peak_memory() > CHILD_MEMORY {
             std::process::exit(3);
@@ -122,10 +140,19 @@ pub fn run(
     let request = match serde_json::to_vec(&Request {
         language,
         source: source.into(),
+        job: None,
     }) {
         Ok(request) => request,
         Err(e) => return failed(&e.to_string()),
     };
+    match spawn(program) {
+        Ok(child) => supervise(child, request, timeout, stop),
+        Err(e) => failed(&e),
+    }
+}
+
+/// Starts the child with nothing of ours: no environment, no open files.
+pub(crate) fn spawn(program: &Path) -> Result<Child, String> {
     let mut command = Command::new(program);
     command
         .arg(ARGUMENT)
@@ -140,22 +167,26 @@ pub fn run(
     }
     #[cfg(unix)]
     close_on_exec(&mut command);
-    match command.spawn() {
-        Ok(child) => supervise(child, request, timeout, stop),
-        Err(e) => failed(&format!("could not start the script runner: {e}")),
-    }
+    command
+        .spawn()
+        .map_err(|e| format!("could not start the script runner: {e}"))
 }
 
-fn supervise(mut child: Child, request: Vec<u8>, timeout: Duration, stop: &AtomicBool) -> Outcome {
-    // Both pipes are served from threads, so a full pipe cannot stall the clock.
+/// Sends the request from a thread, so a full pipe cannot stall the clock.
+pub(crate) fn send(child: &mut Child, request: Vec<u8>) -> thread::JoinHandle<Option<ChildStdin>> {
     let mut input = child.stdin.take();
-    let writer = thread::spawn(move || {
+    thread::spawn(move || {
         if let Some(input) = input.as_mut() {
             let _ = writeln!(input, "{}", request.len()).and_then(|()| input.write_all(&request));
         }
         // Returned, not dropped: closing it tells the child the app has gone.
         input
-    });
+    })
+}
+
+fn supervise(mut child: Child, request: Vec<u8>, timeout: Duration, stop: &AtomicBool) -> Outcome {
+    // Both pipes are served from threads, so a full pipe cannot stall the clock.
+    let writer = send(&mut child, request);
     let output = child.stdout.take();
     let reader = thread::spawn(move || {
         let mut reply = Vec::new();

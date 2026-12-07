@@ -1,0 +1,361 @@
+{
+  "version": 1,
+  "topic": [
+    "Programming",
+    "Challenges",
+    "Strings"
+  ],
+  "items": [
+    {
+      "type": "challenge",
+      "key": "atlas-reverse-text",
+      "tags": [
+        "strings"
+      ],
+      "title": "Reverse a string",
+      "difficulty": "easy",
+      "prompt": "Return `text` written backwards.\n\nThe text has at most 200 ASCII characters and may be empty.",
+      "function": "reverse_text",
+      "starter": {
+        "lua": "function reverse_text(text)\n    -- write your solution here\nend\n",
+        "javascript": "function reverse_text(text) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            "atlas"
+          ],
+          "expected": "salta"
+        },
+        {
+          "args": [
+            "ab cd"
+          ],
+          "expected": "dc ba"
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": "",
+          "hidden": true
+        },
+        {
+          "args": [
+            "x"
+          ],
+          "expected": "x",
+          "hidden": true
+        },
+        {
+          "args": [
+            "level"
+          ],
+          "expected": "level",
+          "hidden": true
+        },
+        {
+          "args": [
+            "Hello, World!"
+          ],
+          "expected": "!dlroW ,olleH",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-count-vowels",
+      "tags": [
+        "strings"
+      ],
+      "title": "Count the vowels",
+      "difficulty": "easy",
+      "prompt": "Return how many characters of `text` are vowels: `a`, `e`, `i`, `o` or `u`, in lower or upper case.\n\nThe text has at most 200 ASCII characters.",
+      "function": "count_vowels",
+      "starter": {
+        "lua": "function count_vowels(text)\n    -- write your solution here\nend\n",
+        "javascript": "function count_vowels(text) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            "banana"
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            "Sky"
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": 0,
+          "hidden": true
+        },
+        {
+          "args": [
+            "AEIOU"
+          ],
+          "expected": 5,
+          "hidden": true
+        },
+        {
+          "args": [
+            "rhythm"
+          ],
+          "expected": 0,
+          "hidden": true
+        },
+        {
+          "args": [
+            "Programming is fun"
+          ],
+          "expected": 5,
+          "hidden": true
+        },
+        {
+          "args": [
+            "queue"
+          ],
+          "expected": 4,
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-palindrome",
+      "tags": [
+        "strings"
+      ],
+      "title": "Same both ways",
+      "difficulty": "easy",
+      "prompt": "Return `true` if `text` reads the same forwards and backwards when only its letters and digits are considered and upper and lower case are treated alike. Otherwise return `false`.\n\nThe text has at most 200 ASCII characters. Text with no letters or digits reads the same both ways.",
+      "function": "is_palindrome",
+      "starter": {
+        "lua": "function is_palindrome(text)\n    -- write your solution here\nend\n",
+        "javascript": "function is_palindrome(text) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            "Never odd or even"
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            "atlas"
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            "a"
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            "Was it a car or a cat I saw?"
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            "12321"
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            "12 31"
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            "ab"
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            "...!"
+          ],
+          "expected": true,
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-shift-letters",
+      "tags": [
+        "strings",
+        "math"
+      ],
+      "title": "Shift every letter",
+      "difficulty": "medium",
+      "prompt": "Replace each lowercase letter of `text` with the letter `shift` places later in the alphabet, going back to `a` after `z`. Leave every other character as it is.\n\nThe text has at most 200 ASCII characters. `shift` is a whole number from 0 to 1000.",
+      "function": "shift_letters",
+      "starter": {
+        "lua": "function shift_letters(text, shift)\n    -- write your solution here\nend\n",
+        "javascript": "function shift_letters(text, shift) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            "abc",
+            1
+          ],
+          "expected": "bcd"
+        },
+        {
+          "args": [
+            "zebra!",
+            2
+          ],
+          "expected": "bgdtc!"
+        },
+        {
+          "args": [
+            "",
+            5
+          ],
+          "expected": "",
+          "hidden": true
+        },
+        {
+          "args": [
+            "hello world",
+            0
+          ],
+          "expected": "hello world",
+          "hidden": true
+        },
+        {
+          "args": [
+            "xyz",
+            3
+          ],
+          "expected": "abc",
+          "hidden": true
+        },
+        {
+          "args": [
+            "abc",
+            26
+          ],
+          "expected": "abc",
+          "hidden": true
+        },
+        {
+          "args": [
+            "ABC abc 123",
+            1
+          ],
+          "expected": "ABC bcd 123",
+          "hidden": true
+        },
+        {
+          "args": [
+            "a",
+            27
+          ],
+          "expected": "b",
+          "hidden": true
+        },
+        {
+          "args": [
+            "attack at dawn",
+            13
+          ],
+          "expected": "nggnpx ng qnja",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-encode-runs",
+      "tags": [
+        "strings"
+      ],
+      "title": "Count repeated letters",
+      "difficulty": "medium",
+      "prompt": "Shorten `text` by writing each run of equal neighbouring characters as the character followed by the length of the run. A single character is followed by `1`.\n\nFor `aaabcc` the answer is `a3b1c2`.\n\nThe text holds at most 200 lowercase letters and may be empty.",
+      "function": "encode_runs",
+      "starter": {
+        "lua": "function encode_runs(text)\n    -- write your solution here\nend\n",
+        "javascript": "function encode_runs(text) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            "aaabcc"
+          ],
+          "expected": "a3b1c2"
+        },
+        {
+          "args": [
+            "abc"
+          ],
+          "expected": "a1b1c1"
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": "",
+          "hidden": true
+        },
+        {
+          "args": [
+            "z"
+          ],
+          "expected": "z1",
+          "hidden": true
+        },
+        {
+          "args": [
+            "zzzzzzzzzzzz"
+          ],
+          "expected": "z12",
+          "hidden": true
+        },
+        {
+          "args": [
+            "aabbaa"
+          ],
+          "expected": "a2b2a2",
+          "hidden": true
+        },
+        {
+          "args": [
+            "xxxyxx"
+          ],
+          "expected": "x3y1x2",
+          "hidden": true
+        }
+      ]
+    }
+  ]
+}
