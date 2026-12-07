@@ -32,6 +32,9 @@ export function newFile(files: DraftFile[]): DraftFile {
   return { id: Math.max(-1, ...files.map((f) => f.id)) + 1, name, content: "" };
 }
 
+/** The line break to save a text with: the editor itself only keeps the lines. */
+export const lineBreak = (text: string) => (text.includes("\r\n") ? "\r\n" : "\n");
+
 /** `original` is what the editor opened, if it was not new. */
 export function fromDraft(draft: CodeDraft, original?: CodeContent): CodeContent {
   // A stored tag may hold a comma, so untouched tags are not split again.

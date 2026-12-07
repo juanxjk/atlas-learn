@@ -5,6 +5,7 @@
   import { EditorView, keymap, lineNumbers } from "@codemirror/view";
   import { classHighlighter } from "@lezer/highlight";
   import { onMount } from "svelte";
+  import { lineBreak } from "./codeDraft";
   import { editorPhrases, editorSetup } from "./editorSetup";
   import { t } from "./i18n.svelte";
   import { sandboxCompletion } from "./sandboxCompletion";
@@ -43,6 +44,7 @@
   });
 
   onMount(() => {
+    const separator = lineBreak(initial);
     let closed = false;
     const description = filename
       ? LanguageDescription.matchFilename(languages, filename)
@@ -65,7 +67,8 @@
           syntaxHighlighting(classHighlighter),
           words.of(wording()),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) change(update.state.doc.toString());
+            const { doc } = update.state;
+            if (update.docChanged) change(doc.sliceString(0, doc.length, separator));
           }),
         ],
       });

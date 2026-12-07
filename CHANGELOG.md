@@ -25,7 +25,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - The About page lists the licenses of the packages, libraries and fonts the app uses.
 - Turn Mermaid flowcharts and sequence diagrams into editable shapes from the drawing editor's More tools menu.
 - The interface is available in English, Brazilian Portuguese and Spanish. It follows your system language, and you can change it in Settings.
-- Save code with several files in a topic, kept as written, and edit it with syntax highlighting.
+- Save code with several files in a topic, kept as written (Windows line breaks too), and edit it with syntax highlighting.
 - Save the scratchpad's script into a topic.
 - The agent prompt can ask for code files, which import like other content.
 - Separate profiles, each with its own topics and progress (no passwords).

@@ -1,6 +1,7 @@
+import { Text } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import type { CodeContent } from "./api";
-import { fromDraft, newFile, toDraft } from "./codeDraft";
+import { fromDraft, lineBreak, newFile, toDraft } from "./codeDraft";
 
 const stored: CodeContent = {
   type: "code",
@@ -37,5 +38,15 @@ describe("code drafts", () => {
     files[1].name = "untitled-2.txt";
     expect(newFile(files).name).toBe("untitled-3.txt");
     expect(newFile([]).id).toBe(0);
+  });
+});
+
+describe("line breaks", () => {
+  it("are saved as the opened file had them", () => {
+    for (const text of ["a\r\nb\r\n", "a\nb\n", ""]) {
+      // The editor splits a text into lines like this.
+      const doc = Text.of(text.split(/\r\n?|\n/));
+      expect(doc.sliceString(0, doc.length, lineBreak(text))).toBe(text);
+    }
   });
 });
