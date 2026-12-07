@@ -1,12 +1,19 @@
 <script lang="ts">
   import Play from "@lucide/svelte/icons/play";
+  import Save from "@lucide/svelte/icons/save";
   import Square from "@lucide/svelte/icons/square";
   import { onDestroy } from "svelte";
   import { failure, runnerApi, type Outcome } from "./api";
   import { t } from "./i18n.svelte";
+  import SaveScript from "./SaveScript.svelte";
   import { scratch } from "./scratch.svelte";
   import ScriptEditor from "./ScriptEditor.svelte";
 
+  /** Called after code is saved into a topic. */
+  let { saved }: { saved: () => void } = $props();
+
+  let saving = $state(false);
+  let savedTo = $state("");
   let running = $state(false);
   let outcome = $state<Outcome | null>(null);
   let error = $state("");
@@ -33,7 +40,13 @@
 </script>
 
 <div class="scratch-page">
-<header class="flex flex-wrap items-center justify-between gap-4"><h2>{t("workspace.scratchpad")}</h2></header>
+<header class="flex flex-wrap items-center justify-between gap-4">
+  <h2>{t("workspace.scratchpad")}</h2>
+  <div class="flex flex-wrap items-center gap-3">
+    <span class="text-good text-[.85rem]" role="status">{savedTo && `Saved to ${savedTo}.`}</span>
+    <button class="btn" onclick={() => ((saving = true), (savedTo = ""))}><Save size={15} /> Save to topic</button>
+  </div>
+</header>
 <p class="text-muted">
   {t("scratch.intro")}
 </p>
@@ -74,3 +87,16 @@
 </section>
 </div>
 </div>
+
+{#if saving}
+  <SaveScript
+    language={scratch.language}
+    source={scratch.source[scratch.language]}
+    close={() => (saving = false)}
+    saved={(path) => {
+      saving = false;
+      savedTo = path;
+      saved();
+    }}
+  />
+{/if}

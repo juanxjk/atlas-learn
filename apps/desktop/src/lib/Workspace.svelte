@@ -167,7 +167,7 @@
     {#if view === "import"}
       <Import done={refresh} />
     {:else if view === "run"}
-      <Scratchpad />
+      <Scratchpad saved={refresh} />
     {:else if view === "challenges"}
       {#if challenge === null}
         <Challenges open={challenges} added={refresh} />
