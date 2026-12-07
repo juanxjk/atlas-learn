@@ -357,6 +357,12 @@ pub fn topic_name(name: &str) -> crate::Result<String> {
     check.finish(name)
 }
 
+fn has_control(value: &str, allowed: &[char]) -> bool {
+    value
+        .chars()
+        .any(|c| c.is_control() && !allowed.contains(&c))
+}
+
 #[derive(Default)]
 struct Check {
     errors: Vec<String>,
@@ -397,19 +403,11 @@ impl Check {
     /// Normalizes to NFC and rejects control characters.
     fn characters(&mut self, at: &str, value: &mut String) {
         *value = value.nfc().collect();
-        self.controls(
-            at,
-            value,
-            "contains a control character (double each backslash in formulas)",
-        );
-    }
-
-    fn controls(&mut self, at: &str, value: &str, why: &str) {
-        if value
-            .chars()
-            .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
-        {
-            self.fail(at, why);
+        if has_control(value, &['\n', '\r', '\t']) {
+            self.fail(
+                at,
+                "contains a control character (double each backslash in formulas)",
+            );
         }
     }
 
@@ -440,11 +438,10 @@ impl Check {
                 self.fail(&format!("{at}.name"), "repeats the name of another file");
             }
             // Kept as written: normalizing would change what the code does.
-            self.controls(
-                &format!("{at}.content"),
-                &file.content,
-                "contains a control character (double each backslash in formulas)",
-            );
+            // Form feeds separate pages in some source files.
+            if has_control(&file.content, &['\n', '\r', '\t', '\u{c}']) {
+                self.fail(&format!("{at}.content"), "contains a control character");
+            }
             if file.content.len() > MAX_FILE_BYTES {
                 self.fail(
                     &format!("{at}.content"),

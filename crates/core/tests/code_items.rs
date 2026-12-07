@@ -343,3 +343,13 @@ fn keeps_file_contents_exactly_as_written() {
     assert_eq!(files[0].content, written);
     assert_eq!(title, "t\u{e9}");
 }
+
+#[test]
+fn code_may_hold_form_feeds_and_is_not_told_about_formulas() {
+    accepts(&code(vec![file("a.c", "one\n\u{c}\ntwo\n")]));
+    let found = errors(&code(vec![file("a", "bell\u{7}")]));
+    assert!(
+        found.ends_with("content: contains a control character"),
+        "{found}"
+    );
+}
