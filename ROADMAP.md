@@ -19,7 +19,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Markdown note editor with live preview and code highlighting
 - [x] Separate profiles
 - [ ] Better profile editor
-- [ ] Edit cards and questions
+- [x] Edit cards and questions
 - [ ] Delete items, with a trash, and undo an import
 - [ ] Save code with several files under a topic
 - [ ] Backup and export

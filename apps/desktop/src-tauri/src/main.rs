@@ -10,6 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_core::challenges::{ChallengeSummary, ChallengeTests, ChallengeView};
 use atlas_core::exam::{Exam, ExamResult};
+use atlas_core::format::Item;
 use atlas_core::profiles::{ProfileList, Profiles, Session};
 use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::MergeReport;
@@ -247,6 +248,11 @@ fn update_note(
     })
 }
 
+#[tauri::command(async)]
+fn update_item(app: State<App>, profile: String, id: i64, revision: i64, item: Item) -> Reply<i64> {
+    app.with(&profile, |db| db.update_item(id, revision, item, now()))
+}
+
 /// Runs only on the user's request, in a child process, never on the UI thread.
 #[tauri::command]
 async fn run_script(
@@ -399,6 +405,7 @@ fn main() {
             import_content,
             create_note,
             update_note,
+            update_item,
             run_script,
             stop_script,
             challenges,
