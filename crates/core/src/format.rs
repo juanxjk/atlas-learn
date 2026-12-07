@@ -467,8 +467,9 @@ impl Check {
         if name.chars().count() > MAX_FILE_NAME {
             self.fail(at, "is too long");
         }
-        if name.contains(['/', '\\']) || name.contains("..") || name == "." {
-            self.fail(at, "must be a file name, without /, \\ or ..");
+        // Without separators, only these two names mean a folder.
+        if name.contains(['/', '\\']) || name == "." || name == ".." {
+            self.fail(at, "must be a file name, without / or \\, and not . or ..");
         }
         // Line and direction controls can make a name look like another.
         if name.chars().any(|c| {

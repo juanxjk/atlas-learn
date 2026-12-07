@@ -90,6 +90,8 @@ fn accepts_ordinary_names_and_empty_files() {
         "my file (1).js",
         "ação.py",
         "<img onerror=x>.js",
+        "a..b",
+        "[...slug].js",
     ] {
         accepts(&code(vec![file(name, "")]));
     }
@@ -107,7 +109,6 @@ fn refuses_names_that_look_like_paths_or_disguise_themselves() {
         ".",
         "..",
         "../a",
-        "a..b",
         "/etc/passwd",
         "src/a.js",
         "C:\\a",

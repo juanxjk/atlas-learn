@@ -29,7 +29,7 @@ example:
   "files": [ { "name": "stack.lua", "content": "local Stack = {}\nreturn Stack\n" } ] }
 - "title" is at most 120 characters.
 - Give 1 to 20 files. A name is a plain file name of at most 100 characters: no
-  "/", "\" or "..", not ".", no space at either end, and unlike every other
+  "/" or "\", not "." or "..", no space at either end, and unlike every other
   name in the item even ignoring case.
 - "content" is the file's text, written as is, without a fence. It may be empty.
   Each is at most 100000 bytes, and all in one item at most 500000 bytes.
