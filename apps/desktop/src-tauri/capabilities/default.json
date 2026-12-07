@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "The main window gets only the core defaults: no shell or filesystem plugins.",
+  "description": "The main window gets the core defaults and may set its light or dark look: no shell or filesystem plugins.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-set-theme"]
 }

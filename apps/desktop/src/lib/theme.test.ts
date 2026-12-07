@@ -111,6 +111,10 @@ describe("the chosen theme", () => {
     expect(currentTheme()).toBe("system");
   });
 
+  it("gives the window the same light or dark look as the page", () => {
+    for (const { id, scheme } of THEMES) if (id !== "system") expect(blocks.get(id)?.["color-scheme"], id).toBe(scheme);
+  });
+
   it("has colors for every choice and no more", () => {
     const named = THEMES.map((theme) => theme.id).filter((id) => id !== "system");
     expect([...blocks.keys()].filter(Boolean)).toEqual(named);
