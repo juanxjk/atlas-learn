@@ -1,6 +1,8 @@
 //! The `drawing` item: what the import accepts, how a scene is cleaned, and where it never shows.
 
-use atlas_core::drawing::{MAX_ELEMENTS, MAX_POINTS, MAX_SCENE_BYTES, MAX_TOTAL_POINTS};
+use atlas_core::drawing::{
+    MAX_ELEMENTS, MAX_FILL_COST, MAX_POINTS, MAX_SCENE_BYTES, MAX_TOTAL_POINTS,
+};
 use atlas_core::format::{self, Item, MAX_PAYLOAD_BYTES, MAX_TITLE};
 use atlas_core::{Db, Error, ImportOptions};
 use serde_json::{Value, json};
@@ -154,6 +156,128 @@ fn limits_hold_at_and_over() {
     let mut bad_point = stroke("p", 2);
     bad_point["points"] = json!([[0, 0], [1e9, 0]]);
     assert!(errors(&scene(vec![bad_point])).contains("point"));
+}
+
+fn with(key: &str, value: Value) -> Value {
+    let mut e = element("a");
+    e[key] = value;
+    e
+}
+
+#[test]
+fn style_fields_hold_at_their_limits_and_are_refused_past_them() {
+    let ok = |key: &str, value: Value| {
+        stored(&scene(vec![with(key, value.clone())]));
+    };
+    let bad = |key: &str, value: Value| {
+        let why = errors(&scene(vec![with(key, value.clone())]));
+        assert!(why.contains(key), "{key}={value}: {why}");
+    };
+    for style in ["solid", "hachure", "cross-hatch", "zigzag"] {
+        ok("fillStyle", json!(style));
+    }
+    for style in ["dots", "zigzag-line", "", "SOLID"] {
+        bad("fillStyle", json!(style));
+    }
+    bad("fillStyle", json!(1));
+    for style in ["solid", "dashed", "dotted"] {
+        ok("strokeStyle", json!(style));
+    }
+    bad("strokeStyle", json!("wavy"));
+
+    for (key, low, high, below, above) in [
+        ("strokeWidth", 0.5, 32.0, 0.499, 32.01),
+        ("roughness", 0.0, 2.0, -0.01, 2.01),
+        ("opacity", 0.0, 100.0, -1.0, 101.0),
+        ("fontSize", 1.0, 1000.0, 0.99, 1000.5),
+    ] {
+        ok(key, json!(low));
+        ok(key, json!(high));
+        bad(key, json!(below));
+        bad(key, json!(above));
+        bad(key, json!("2"));
+    }
+    bad("strokeWidth", json!(0.001));
+
+    for color in ["#000", "#1e1e1e", "#ffc9c9ff", "transparent"] {
+        ok("strokeColor", json!(color));
+        ok("backgroundColor", json!(color));
+    }
+    for color in ["red", "url(#x)", "#12345", "#ggg", "transparent\u{7}"] {
+        bad("strokeColor", json!(color));
+        bad("backgroundColor", json!(color));
+    }
+
+    // Fields left out are fine: the editor fills in its defaults.
+    stored(&scene(vec![json!({ "id": "bare", "type": "ellipse" })]));
+}
+
+#[test]
+fn element_ids_are_short_and_plain() {
+    for id in ["a", "Ab-9_z", &"x".repeat(200)] {
+        stored(&scene(vec![element(id)]));
+    }
+    for id in [
+        "",
+        &"x".repeat(201),
+        "a b",
+        "a\u{7}",
+        "<b>",
+        "a.b",
+        "\u{e9}",
+    ] {
+        assert!(errors(&scene(vec![element(id)])).contains("id"), "{id:?}");
+    }
+    let mut no_id = element("a");
+    no_id.as_object_mut().unwrap().remove("id");
+    assert!(errors(&scene(vec![no_id])).contains("id"));
+}
+
+#[test]
+fn patterned_fills_are_bounded_across_the_scene() {
+    let filled = |id: &str, size: f64, style: &str, stroke: f64| {
+        json!({ "id": id, "type": "rectangle", "x": 0, "y": 0, "width": size, "height": size,
+                "fillStyle": style, "strokeWidth": stroke, "backgroundColor": "#ffc9c9" })
+    };
+    // The case that made this limit: a huge shape with a dense fill and the thinnest stroke.
+    let why = errors(&scene(vec![filled("a", 1e6, "hachure", 0.5)]));
+    assert!(why.contains("too large to draw"), "{why}");
+    // The renderer's own `dots` pattern and a hair-thin stroke never get that far.
+    let why = errors(&scene(vec![filled("a", 1e6, "dots", 0.001)]));
+    assert!(why.contains("fillStyle"), "{why}");
+    // Each shape alone is fine; together they are over the limit.
+    // One 1000 x 1000 shape at 0.5 costs 1e6 / 2 = 500_000, so 400 of them reach the limit.
+    let unit = 1000.0 * 1000.0 / (4.0 * 0.5);
+    let count = (MAX_FILL_COST / unit) as usize;
+    let many = |n: usize, style: &str| {
+        scene(
+            (0..n)
+                .map(|i| filled(&format!("f{i}"), 1000.0, style, 0.5))
+                .collect(),
+        )
+    };
+    stored(&many(count, "hachure"));
+    assert!(errors(&many(count + 1, "hachure")).contains("too large to draw"));
+    // Cross-hatch and zigzag count double.
+    stored(&many(count / 2, "zigzag"));
+    assert!(errors(&many(count / 2 + 1, "cross-hatch")).contains("too large to draw"));
+    // A missing fill style or stroke counts at its most expensive.
+    let mut bare = filled("a", 1e6, "hachure", 0.5);
+    let fields = bare.as_object_mut().unwrap();
+    fields.remove("fillStyle");
+    fields.remove("strokeWidth");
+    assert!(errors(&scene(vec![bare])).contains("too large to draw"));
+
+    // Solid fills, transparent backgrounds and shapes that never fill draw no pattern.
+    stored(&scene(vec![filled("a", 1e6, "solid", 0.5)]));
+    let mut clear = filled("b", 1e6, "zigzag", 0.5);
+    clear["backgroundColor"] = json!("transparent");
+    stored(&scene(vec![clear]));
+    let mut frame = filled("c", 1e6, "zigzag", 0.5);
+    frame["type"] = json!("frame");
+    stored(&scene(vec![frame]));
+    // A thick stroke makes the pattern sparse enough.
+    stored(&scene(vec![filled("d", 10_000.0, "hachure", 32.0)]));
 }
 
 #[test]

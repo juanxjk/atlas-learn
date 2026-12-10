@@ -17,6 +17,28 @@ pub const MAX_TOTAL_POINTS: usize = 100_000;
 pub const MAX_COORDINATE: f64 = 1_000_000.0;
 /// Characters of one text in a scene.
 pub const MAX_ELEMENT_TEXT: usize = 20_000;
+/// Range of `strokeWidth`. The editor offers 1, 2 and 4.
+pub const STROKE_WIDTH: (f64, f64) = (0.5, 32.0);
+/// Range of `fontSize`.
+pub const FONT_SIZE: (f64, f64) = (1.0, 1000.0);
+/// Range of `roughness`. The editor offers 0, 1 and 2.
+pub const ROUGHNESS: (f64, f64) = (0.0, 2.0);
+/// Range of `opacity`, in percent.
+pub const OPACITY: (f64, f64) = (0.0, 100.0);
+/// Most work all patterned fills of a scene may take together.
+///
+/// A hatched fill draws a line about every `4 * strokeWidth` pixels, so its work grows with
+/// `width * height / (4 * strokeWidth)`. Cross-hatch and zigzag draw about twice as much and
+/// count double. A `solid` fill is one path and a `transparent` (or missing) background draws no
+/// fill, so neither counts. A missing `fillStyle` counts as hachure and a missing `strokeWidth`
+/// as the smallest allowed, so nothing left out costs less than it could. The limit leaves room
+/// for several hundred filled shapes of 1000 by 1000 at the thinnest stroke.
+pub const MAX_FILL_COST: f64 = 200_000_000.0;
+
+const FILL_STYLES: [&str; 4] = ["solid", "hachure", "cross-hatch", "zigzag"];
+const STROKE_STYLES: [&str; 3] = ["solid", "dashed", "dotted"];
+/// Types whose background is painted with the fill pattern.
+const FILLED: [&str; 5] = ["rectangle", "diamond", "ellipse", "line", "freedraw"];
 
 /// `magicframe` belongs to Excalidraw's AI feature, and `image`, `embeddable` and `iframe` load
 /// content from elsewhere, so none of them is listed.
@@ -72,12 +94,12 @@ pub fn clean(scene: &str) -> Result<String, Vec<String>> {
     }
 
     let mut kept = Vec::with_capacity(live);
-    let mut total_points = 0usize;
+    let mut totals = Totals::default();
     for (i, element) in elements.into_iter().enumerate() {
         if element.get("isDeleted") == Some(&Value::Bool(true)) {
             continue;
         }
-        match element_clean(element, &mut total_points) {
+        match element_clean(element, &mut totals) {
             Ok(element) => kept.push(Value::Object(element)),
             Err(why) => {
                 if problems.len() < 20 {
@@ -128,7 +150,41 @@ pub fn clean(scene: &str) -> Result<String, Vec<String>> {
     Ok(text)
 }
 
-fn element_clean(element: Value, total_points: &mut usize) -> Result<Map<String, Value>, String> {
+/// What the scene has used so far of the limits shared by all its elements.
+#[derive(Default)]
+struct Totals {
+    points: usize,
+    fill: f64,
+}
+
+fn id_ok(id: &str) -> bool {
+    (1..=200).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// A number field, if present, must lie in `range`.
+fn in_range(map: &Map<String, Value>, key: &str, (low, high): (f64, f64)) -> Result<(), String> {
+    match map.get(key) {
+        None => Ok(()),
+        Some(value) => match value.as_f64() {
+            Some(n) if (low..=high).contains(&n) => Ok(()),
+            _ => Err(format!("{key} must be a number from {low} to {high}")),
+        },
+    }
+}
+
+/// A text field, if present, must be one of `allowed`.
+fn one_of(map: &Map<String, Value>, key: &str, allowed: &[&str]) -> Result<(), String> {
+    match map.get(key) {
+        None => Ok(()),
+        Some(Value::String(s)) if allowed.contains(&s.as_str()) => Ok(()),
+        Some(_) => Err(format!("{key} must be one of {}", allowed.join(", "))),
+    }
+}
+
+fn element_clean(element: Value, totals: &mut Totals) -> Result<Map<String, Value>, String> {
     let Value::Object(mut map) = element else {
         return Err("must be an object".into());
     };
@@ -141,8 +197,21 @@ fn element_clean(element: Value, total_points: &mut usize) -> Result<Map<String,
         return Err(format!("type \"{}\" is not supported", clip(&kind)));
     }
     match map.get("id") {
-        Some(Value::String(id)) if !id.is_empty() && id.chars().count() <= 200 => {}
-        _ => return Err("needs an id of 1 to 200 characters".into()),
+        Some(Value::String(id)) if id_ok(id) => {}
+        _ => return Err("needs an id of 1 to 200 letters, digits, _ or -".into()),
+    }
+    one_of(&map, "fillStyle", &FILL_STYLES)?;
+    one_of(&map, "strokeStyle", &STROKE_STYLES)?;
+    in_range(&map, "strokeWidth", STROKE_WIDTH)?;
+    in_range(&map, "roughness", ROUGHNESS)?;
+    in_range(&map, "opacity", OPACITY)?;
+    in_range(&map, "fontSize", FONT_SIZE)?;
+    for key in ["strokeColor", "backgroundColor"] {
+        match map.get(key) {
+            None => {}
+            Some(Value::String(c)) if color_ok(c) => {}
+            Some(_) => return Err(format!("{key} needs #rgb, #rrggbb or transparent")),
+        }
     }
     match map.get("link") {
         None | Some(Value::Null) => {}
@@ -159,6 +228,14 @@ fn element_clean(element: Value, total_points: &mut usize) -> Result<Map<String,
             }
         }
     }
+    let fill = fill_cost(&kind, &map);
+    totals.fill += fill;
+    if totals.fill > MAX_FILL_COST {
+        return Err(format!(
+            "the scene's patterned fills are too large to draw (limit {MAX_FILL_COST}); \
+             use a solid fill, a thicker stroke or smaller shapes"
+        ));
+    }
     if let Some(points) = map.get("points") {
         let Value::Array(points) = points else {
             return Err("points must be a list".into());
@@ -166,8 +243,8 @@ fn element_clean(element: Value, total_points: &mut usize) -> Result<Map<String,
         if points.len() > MAX_POINTS {
             return Err(format!("has more than {MAX_POINTS} points"));
         }
-        *total_points += points.len();
-        if *total_points > MAX_TOTAL_POINTS {
+        totals.points += points.len();
+        if totals.points > MAX_TOTAL_POINTS {
             return Err(format!("the scene has more than {MAX_TOTAL_POINTS} points"));
         }
         for point in points {
@@ -219,6 +296,29 @@ fn strings_clean(value: &mut Value, depth: usize) -> Result<(), String> {
         Value::Null | Value::Bool(_) | Value::Number(_) => {}
     }
     Ok(())
+}
+
+/// The work of drawing one element's fill pattern, as described at [`MAX_FILL_COST`].
+/// Called after the fields it reads have been checked.
+fn fill_cost(kind: &str, map: &Map<String, Value>) -> f64 {
+    if !FILLED.contains(&kind) {
+        return 0.0;
+    }
+    match map.get("backgroundColor").and_then(Value::as_str) {
+        None | Some("transparent") => return 0.0,
+        Some(_) => {}
+    }
+    let weight = match map.get("fillStyle").and_then(Value::as_str) {
+        Some("solid") => return 0.0,
+        Some("cross-hatch" | "zigzag") => 2.0,
+        _ => 1.0,
+    };
+    let size = |key| map.get(key).and_then(Value::as_f64).unwrap_or(0.0).abs();
+    let stroke = map
+        .get("strokeWidth")
+        .and_then(Value::as_f64)
+        .unwrap_or(STROKE_WIDTH.0);
+    weight * size("width") * size("height") / (4.0 * stroke)
 }
 
 fn color_ok(color: &str) -> bool {
