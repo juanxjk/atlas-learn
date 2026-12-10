@@ -100,15 +100,34 @@ fn hostile_text_stays_inert_text() {
 }
 
 #[test]
-fn normalizes_text_and_refuses_control_characters() {
+fn normalizes_text_and_strips_or_refuses_control_characters() {
     let mut text = element("t");
     text["type"] = json!("text");
     text["text"] = json!("e\u{301}");
     assert_eq!(stored(&scene(vec![text]))["elements"][0]["text"], "\u{e9}");
-    let mut bad = element("t");
-    bad["type"] = json!("text");
-    bad["text"] = json!("a\u{7}b");
-    assert!(errors(&scene(vec![bad])).contains("control character"));
+
+    // Changed on purpose: control characters in what the reader wrote used to refuse the whole
+    // scene, which lost a drawing over one stray pasted character. They are now taken out of
+    // the text, while line breaks and tabs stay.
+    let mut typed = element("t");
+    typed["type"] = json!("text");
+    typed["text"] = json!("a\u{7}b\n\tc\r\u{1b}");
+    typed["originalText"] = json!("a\u{0}b");
+    let kept = stored(&scene(vec![typed]));
+    assert_eq!(kept["elements"][0]["text"], "ab\n\tc\r");
+    assert_eq!(kept["elements"][0]["originalText"], "ab");
+    let mut frame = element("f");
+    frame["type"] = json!("frame");
+    frame["name"] = json!("Part\u{85} 1");
+    assert_eq!(stored(&scene(vec![frame]))["elements"][0]["name"], "Part 1");
+
+    // Anywhere else they still refuse the scene.
+    let mut in_reference = element("t");
+    in_reference["type"] = json!("text");
+    in_reference["containerId"] = json!("box\u{7}");
+    assert!(errors(&scene(vec![in_reference])).contains("control character"));
+    assert!(errors(&scene(vec![element("a\u{7}")])).contains("id"));
+    assert!(errors(&scene(vec![with("strokeColor", json!("#000\u{7}"))])).contains("strokeColor"));
 }
 
 #[test]

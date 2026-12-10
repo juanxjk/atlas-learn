@@ -134,6 +134,9 @@ fn own_keys(kind: &str) -> &'static [&'static str] {
     }
 }
 
+/// Fields that hold text written by the reader: a text's words and a frame's name.
+const TEXT_KEYS: [&str; 3] = ["text", "originalText", "name"];
+
 /// Characters of a key at any depth of an element.
 const MAX_KEY: usize = 100;
 
@@ -340,6 +343,14 @@ fn element_clean(element: Value, totals: &mut Totals) -> Result<Map<String, Valu
             if !ok {
                 return Err("a point must be two numbers within range".into());
             }
+        }
+    }
+    // Text the reader typed or pasted loses stray control characters rather than the whole
+    // scene being refused. Anywhere else (ids, names of fields, colors, references) they still
+    // refuse it.
+    for key in TEXT_KEYS {
+        if let Some(Value::String(text)) = map.get_mut(key) {
+            text.retain(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'));
         }
     }
     let mut value = Value::Object(map);
