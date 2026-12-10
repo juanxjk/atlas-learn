@@ -1,3 +1,19 @@
 /* Theme and utilities only. Preflight (the reset) is added when screens move over. */
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+
+/* Tailwind colors point at the theme tokens in themes.css, so every theme and light/dark keep working.
+   `inline` makes the utilities read the variable at use time, where data-theme applies. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-side: var(--side);
+  --color-line: var(--line);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+}
