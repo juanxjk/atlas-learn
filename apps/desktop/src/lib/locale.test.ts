@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { chooseLocale, initLocale, state } from "./i18n.svelte";
+import { chooseLocale, initLocale, i18n } from "./i18n.svelte";
 import { detectLocale, KEY, parseLocale } from "./locale";
 
 describe("detectLocale", () => {
@@ -34,15 +34,15 @@ describe("the choice", () => {
     expect(localStorage.getItem(KEY)).toBe("es");
     expect(document.documentElement.lang).toBe("es");
     initLocale();
-    expect(state.locale).toBe("es");
+    expect(i18n.locale).toBe("es");
     chooseLocale(null);
     expect(localStorage.getItem(KEY)).toBeNull();
-    expect(state.choice).toBeNull();
+    expect(i18n.choice).toBeNull();
   });
 
   it("ignores a stored value that is not a language of ours", () => {
     localStorage.setItem(KEY, "klingon");
     initLocale();
-    expect(state.choice).toBeNull();
+    expect(i18n.choice).toBeNull();
   });
 });

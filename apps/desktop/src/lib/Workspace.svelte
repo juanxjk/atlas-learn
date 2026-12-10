@@ -22,6 +22,7 @@
   import Drill from "./Drill.svelte";
   import Exam from "./Exam.svelte";
   import Import from "./Import.svelte";
+  import LanguagePicker from "./LanguagePicker.svelte";
   import ThemePicker from "./ThemePicker.svelte";
   import TopicDialog from "./TopicDialog.svelte";
   import TopicTree from "./TopicTree.svelte";
@@ -140,7 +141,10 @@
         <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "about"} onclick={() => open("about")}><Info size={14} /> About</button>
         {#if version}<span class="text-xs text-muted" title="Version {version}">v{version}</span>{/if}
       </div>
-      <ThemePicker />
+      <div class="flex flex-col items-end gap-1">
+        <LanguagePicker />
+        <ThemePicker />
+      </div>
     </div>
   </aside>
 

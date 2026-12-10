@@ -10,22 +10,22 @@ export { LOCALES, type Locale } from "./locale";
 const dictionaries: Record<Locale, Record<Key, string>> = { en, "pt-BR": ptBR, es };
 
 /** `choice` is null while the interface follows the system. */
-export const state = $state<{ locale: Locale; choice: Locale | null }>({ locale: "en", choice: null });
+export const i18n = $state<{ locale: Locale; choice: Locale | null }>({ locale: "en", choice: null });
 
 export function setLocale(locale: Locale) {
-  state.locale = locale;
+  i18n.locale = locale;
   if (typeof document !== "undefined") document.documentElement.lang = locale;
 }
 
 /** Picks the stored choice or the system language. Run once, before the app is drawn. */
 export function initLocale() {
-  state.choice = storedLocale();
-  setLocale(state.choice ?? detectLocale(navigator.languages ?? [navigator.language]));
+  i18n.choice = storedLocale();
+  setLocale(i18n.choice ?? detectLocale(navigator.languages ?? [navigator.language]));
 }
 
 /** Shows a language and remembers it. `null` follows the system again. */
 export function chooseLocale(choice: Locale | null) {
-  state.choice = choice;
+  i18n.choice = choice;
   rememberLocale(choice);
   setLocale(choice ?? detectLocale(navigator.languages ?? [navigator.language]));
 }
@@ -47,9 +47,9 @@ export function render(words: Record<string, string>, fallback: Record<string, s
 }
 
 /** The text for a key in the active language. A missing text falls back to English. */
-export const t = (key: Key, params?: Params): string => render(dictionaries[state.locale], en, state.locale, key, params);
+export const t = (key: Key, params?: Params): string => render(dictionaries[i18n.locale], en, i18n.locale, key, params);
 
 /** Dates and numbers follow the language too. */
 export const formatDate = (when: Date | number, options?: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(state.locale, options).format(when);
-export const formatNumber = (value: number) => new Intl.NumberFormat(state.locale).format(value);
+  new Intl.DateTimeFormat(i18n.locale, options).format(when);
+export const formatNumber = (value: number) => new Intl.NumberFormat(i18n.locale).format(value);
