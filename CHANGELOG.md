@@ -23,6 +23,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
 - Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
 - About page with the version, author and project links.
+- Pull request template and a `create-pr` skill, so every contributor opens PRs the same way.
 - Coding challenges in Lua or JavaScript, with 31 examples, hidden tests, timing and solved marks.
 - A second agent prompt on the import screen, to ask for new coding challenges.
 - Manual workflow to build installers for Linux, Windows and macOS (not yet tried).
