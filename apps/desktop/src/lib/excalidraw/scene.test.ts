@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import type { SceneData } from "./mount";
-import { pasteAllowed, sceneProblem, sceneSignature, sceneText, withoutForeign } from "./scene";
+import { blockDrops, pasteAllowed, sceneProblem, sceneSignature, sceneText, withoutForeign } from "./scene";
 
 const scene = (elements: object[]): SceneData => ({ elements, viewBackgroundColor: "#ffffff", gridSize: null });
 const box = { id: "a", type: "rectangle", version: 1 };
@@ -73,5 +74,41 @@ describe("sceneText", () => {
     const parsed = JSON.parse(sceneText({ ...scene([box]), gridSize: 20 }));
     expect(parsed.elements).toEqual([box]);
     expect(parsed.appState).toEqual({ viewBackgroundColor: "#ffffff", gridSize: 20 });
+  });
+});
+
+describe("blockDrops", () => {
+  const setup = () => {
+    const host = document.createElement("div");
+    const editor = document.createElement("div");
+    host.appendChild(editor);
+    const seen: string[] = [];
+    // Stand-ins for the editor's listener on its container and React's on the root.
+    editor.addEventListener("drop", () => seen.push("editor"));
+    editor.addEventListener("dragover", () => seen.push("editor"));
+    return { host, editor, seen };
+  };
+
+  it("stops drops and drags before the editor or the root sees them", () => {
+    const { host, editor, seen } = setup();
+    const unblock = blockDrops(host);
+    host.addEventListener("drop", () => seen.push("root"));
+    host.addEventListener("drop", () => seen.push("root capture"), { capture: true });
+    for (const type of ["dragover", "drop"]) {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      editor.dispatchEvent(event);
+      expect(event.defaultPrevented, type).toBe(true);
+    }
+    expect(seen).toEqual([]);
+    unblock();
+  });
+
+  it("lets drops through again once removed", () => {
+    const { host, editor, seen } = setup();
+    blockDrops(host)();
+    const event = new Event("drop", { bubbles: true, cancelable: true });
+    editor.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(seen).toEqual(["editor"]);
   });
 });

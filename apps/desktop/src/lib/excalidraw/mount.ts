@@ -1,7 +1,7 @@
 // Mounts the Excalidraw editor, written in React, into a plain element. Everything is loaded
 // on demand so the rest of the app does not pay for it.
 import { loadExcalidraw } from "./load";
-import { pasteAllowed, withoutForeign } from "./scene";
+import { blockDrops, pasteAllowed, withoutForeign } from "./scene";
 
 export type SceneData = {
   elements: readonly unknown[];
@@ -36,6 +36,8 @@ export async function mountEditor(host: HTMLElement, options: EditorOptions): Pr
     import("@excalidraw/excalidraw/index.css"),
   ]);
   let api: Api | null = null;
+  // Before the root is created, so these listeners run ahead of React's on the same element.
+  const unblockDrops = blockDrops(host);
   const root = createRoot(host);
   const h = React.createElement;
   // A menu with only harmless items: no open, export, library or help links.
@@ -52,8 +54,9 @@ export async function mountEditor(host: HTMLElement, options: EditorOptions): Pr
     theme: options.theme,
     langCode: options.langCode ?? "en",
     onChange: (elements: readonly unknown[]) => {
-      // A dropped `.excalidraw` file skips `onPaste`, so foreign elements are taken out here,
-      // before they render. Removing them changes the scene again, but then nothing is left.
+      // Drops are blocked above; this is the backstop for anything else that skips `onPaste`.
+      // Foreign elements are taken out here. Removing them changes the scene again, but then
+      // nothing is left.
       if (api && withoutForeign(elements)) {
         const current = api;
         queueMicrotask(() => {
@@ -83,6 +86,7 @@ export async function mountEditor(host: HTMLElement, options: EditorOptions): Pr
     },
     unmount() {
       root.unmount();
+      unblockDrops();
     },
   };
 }

@@ -39,6 +39,25 @@ export function withoutForeign<T>(elements: readonly T[]): T[] | null {
   return elements.filter((e) => !isForeign(e));
 }
 
+/**
+ * Keeps dropped files from reaching the editor inside `host`. Excalidraw would load a dropped
+ * `.excalidraw` file and draw it once before any check could run, and the app never needs a
+ * drop: opening and importing files is turned off. Listening in the capture phase on the host,
+ * before the editor is mounted in it, runs ahead of the editor's own listeners and React's.
+ * Returns a function that removes the listeners.
+ */
+export function blockDrops(host: EventTarget): () => void {
+  const stop = (event: Event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  const types = ["dragover", "drop"];
+  for (const type of types) host.addEventListener(type, stop, { capture: true });
+  return () => {
+    for (const type of types) host.removeEventListener(type, stop, { capture: true });
+  };
+}
+
 /** A short text that changes whenever the reader changes the canvas. */
 export function sceneSignature(scene: SceneData): string {
   const parts = (scene.elements as Element[]).map((e) => `${e.id}:${e.version}:${e.isDeleted ? 1 : 0}`);
