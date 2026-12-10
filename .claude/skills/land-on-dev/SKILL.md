@@ -39,7 +39,7 @@ A green feature branch does not prove the merge is green. If anything fails, fix
 ## 4. Afterwards
 
 - Do not push unless the user asks. Pushing `dev` starts CI on GitHub. Never push `documentation` or `plans-*`.
-- Update the plan's gates: in `worktrees/plans-<topic>/plan.md`, tick the merge gate and commit `docs(plan): tick merge gate` there. If there is no plan branch (for example in a fresh clone), say so and skip this.
+- Update the plan's gates: in `worktrees/plans-<topic>/plan.md`, tick the merge gate and commit `docs(plan): tick merge gate` there. If every item and gate is now ticked, the plan is completed: merge `plans-<topic>` into `documentation` from `worktrees/documentation` (`git merge --no-ff plans-<topic>`). Never merge it into `dev`. If there is no plan branch (for example in a fresh clone), say so and skip this.
 - Offer to remove merged worktrees (`git worktree remove worktrees/feat-<topic>`, then `git branch -d <branch>`). Ask first; never remove one another agent is using or that has uncommitted work.
 - Never rewrite pushed history: no rebase, reset or force-push of `dev` or any pushed branch. Undo with `git revert -m 1 <merge>` instead.
 

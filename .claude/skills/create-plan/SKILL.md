@@ -10,7 +10,7 @@ Rules on branches, plans and commits are in `AGENTS.md` at the repository root. 
 ## 1. Set up the plan branch
 
 - Pick a short kebab-case topic, such as `mcp-server`.
-- From the repository root (the main checkout, not another worktree): `git worktree add --orphan -b plans-<topic> worktrees/plans-<topic>`
+- From the repository root (the main checkout, not another worktree): `git worktree add -b plans-<topic> worktrees/plans-<topic> documentation` (a plan branch starts from `documentation`; if that branch is missing, say so and use `--orphan` instead)
 - Write the plan to `worktrees/plans-<topic>/plan.md`, starting from [template.md](template.md). Extra notes go in more `.md` files. Nothing else goes on the branch.
 - Commit it there with the `semantic-commit` skill, for example `docs(plan): draft mcp server plan`. Never push a `plans-*` or `documentation` branch.
 
