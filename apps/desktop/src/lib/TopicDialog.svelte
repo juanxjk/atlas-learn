@@ -78,13 +78,13 @@
       <p>This topic is empty.</p>
     {:else}
       {#if mode === "delete"}
-        <p class="muted">Nothing is destroyed. {items} items and {topic.children.length} subtopics will be moved.</p>
+        <p class="text-muted">Nothing is destroyed. {items} items and {topic.children.length} subtopics will be moved.</p>
       {:else if mode === "merge"}
-        <p class="muted">{items} items and their history join the other topic.</p>
+        <p class="text-muted">{items} items and their history join the other topic.</p>
       {/if}
       <label>
         {mode === "move" ? "Move under" : mode === "merge" ? "Merge into" : "Move content to"}
-        <select bind:value={target}>
+        <select class="select-field" bind:value={target}>
           <option value="" disabled>Choose…</option>
           {#if canGoTop}<option value={0}>Top level</option>{/if}
           {#each targets as entry (entry.id)}
@@ -92,17 +92,17 @@
           {/each}
         </select>
       </label>
-      {#if !targets.length && !canGoTop}<p class="muted">There is no other topic to choose yet.</p>{/if}
+      {#if !targets.length && !canGoTop}<p class="text-muted">There is no other topic to choose yet.</p>{/if}
     {/if}
     {#if mode !== "move" && ready}
-      <p class="bad">
+      <p class="text-bad">
         {targetPath && !(mode === "delete" && empty) ? `Everything goes to “${targetPath}”. ` : ""}This cannot be undone.
       </p>
     {/if}
-    {#if error}<p class="bad" role="alert">{error}</p>{/if}
+    {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
     <div class="actions">
-      <button type="button" onclick={() => dialog.close()}>Cancel</button>
-      <button class="primary" disabled={busy || !ready}>{titles[mode]}</button>
+      <button class="btn" type="button" onclick={() => dialog.close()}>Cancel</button>
+      <button class="btn-primary" disabled={busy || !ready}>{titles[mode]}</button>
     </div>
   </form>
 </dialog>

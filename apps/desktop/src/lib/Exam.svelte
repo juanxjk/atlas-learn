@@ -43,17 +43,17 @@
   }
 </script>
 
-{#if error}<p class="bad">{error}</p>{/if}
+{#if error}<p class="text-bad">{error}</p>{/if}
 
 {#if result}
   <article class="panel">
     <h3>{result.percent}%</h3>
     <p>{result.correct} of {result.total} correct</p>
-    <div class="actions"><button onclick={() => { exam = null; result = null; }}>New exam</button></div>
+    <div class="actions"><button class="btn" onclick={() => { exam = null; result = null; }}>New exam</button></div>
   </article>
   {#each result.review as q, i}
     <article class="panel">
-      <small class={q.correct ? "good" : "bad"}>
+      <small class={q.correct ? "text-good" : "text-bad"}>
         {i + 1}. {q.correct ? "Correct" : q.chosen === null ? "Not answered" : "Wrong"}
       </small>
       <Markdown source={q.prompt} />
@@ -61,7 +61,7 @@
         <div class="option" class:right={option.correct} class:wrong={j === q.chosen && !option.correct}>
           <Markdown source={option.text} />
           {#if option.explanation && (j === q.chosen || option.correct)}
-            <div class="why"><Markdown source={option.explanation} /></div>
+            <div class="text-muted"><Markdown source={option.explanation} /></div>
           {/if}
         </div>
       {/each}
@@ -69,7 +69,7 @@
   {/each}
 {:else if exam}
   {#if exam.questions.length < exam.requested}
-    <p class="muted">Only {exam.questions.length} questions are available.</p>
+    <p class="text-muted">Only {exam.questions.length} questions are available.</p>
   {/if}
   {#each exam.questions as q, i}
     <article class="panel">
@@ -83,8 +83,8 @@
     </article>
   {/each}
   <div class="actions">
-    {#if unanswered}<span class="muted">{unanswered} unanswered</span>{/if}
-    <button class="primary" onclick={submit} disabled={busy}>Submit exam</button>
+    {#if unanswered}<span class="text-muted">{unanswered} unanswered</span>{/if}
+    <button class="btn-primary" onclick={submit} disabled={busy}>Submit exam</button>
   </div>
 {:else}
   <article class="panel">
@@ -92,10 +92,10 @@
     {#each flatten(topics) as { topic, depth } (topic.id)}
       <label style:padding-left="{depth}rem">
         <input type="checkbox" value={topic.id} bind:group={picked} />
-        {topic.name} <span class="muted">({topic.questions})</span>
+        {topic.name} <span class="text-muted">({topic.questions})</span>
       </label>
     {/each}
-    <label>Number of questions <input type="number" min="1" bind:value={count} /></label>
-    <div class="actions"><button class="primary" onclick={begin} disabled={!picked.length}>Start</button></div>
+    <label>Number of questions <input class="w-20 rounded-md border border-line bg-bg px-2 py-1 text-ink" type="number" min="1" bind:value={count} /></label>
+    <div class="actions"><button class="btn-primary" onclick={begin} disabled={!picked.length}>Start</button></div>
   </article>
 {/if}

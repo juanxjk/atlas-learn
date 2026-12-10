@@ -33,7 +33,7 @@
 {#snippet address(link: LinkName, label: string)}
   <span class="address">
     <code>{LINKS[link]}</code>
-    <button class="with-icon" aria-label={label} disabled={busy} onclick={() => openLink(link)}>
+    <button class="btn" aria-label={label} disabled={busy} onclick={() => openLink(link)}>
       <ExternalLink size={14} /> Open
     </button>
   </span>
@@ -44,7 +44,7 @@
   <article class="panel">
     <h3>Atlas Learn</h3>
     <p>An open-source desktop app for studying with notes, quick cards and multiple-choice questions.</p>
-    <p class="muted">Version {version}</p>
+    <p class="text-muted">Version {version}</p>
   </article>
 
   <article class="panel">
@@ -67,6 +67,6 @@
       <dt>License</dt>
       <dd>No license has been chosen yet.</dd>
     </dl>
-    {#if error}<p class="bad" role="alert">{error}</p>{/if}
+    {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
   </article>
 </div>

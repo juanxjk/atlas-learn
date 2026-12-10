@@ -40,13 +40,13 @@
       : null;
 </script>
 
-{#if error}<p class="bad">{error}</p>{/if}
+{#if error}<p class="text-bad">{error}</p>{/if}
 {#if editing && editing !== "new" && (editing.content.type === "card" || editing.content.type === "multiple_choice")}
   <ItemEditor item={{ ...editing, content: editing.content }} {close} />
 {:else if editing}
   <NoteEditor {topic} note={draft(editing)} {close} />
 {:else}
-<div class="actions"><button class="with-icon" onclick={() => (editing = "new")}><FilePlus size={16} /> New note</button></div>
+<div class="actions"><button class="btn" onclick={() => (editing = "new")}><FilePlus size={16} /> New note</button></div>
 {#each items ?? [] as item (item.id)}
   {@const content = item.content}
   <article class="panel">
@@ -54,17 +54,17 @@
       <small>Note</small>
       <h3>{content.title}</h3>
       <Markdown source={content.body} />
-      <div class="actions"><button class="with-icon" onclick={() => (editing = item)}><Pencil size={15} /> Edit</button></div>
+      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> Edit</button></div>
     {:else if content.type === "card"}
       <small>Card</small>
       <Markdown source={content.front} />
       <details><summary>Answer</summary><Markdown source={content.back} /></details>
-      <div class="actions"><button class="with-icon" onclick={() => (editing = item)}><Pencil size={15} /> Edit</button></div>
+      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> Edit</button></div>
     {:else if content.type === "challenge"}
       <small>Challenge ({content.difficulty})</small>
       <h3>{content.title}</h3>
       <Markdown source={content.prompt} />
-      <div class="actions"><button onclick={() => openChallenge(item.id)}>Open challenge</button></div>
+      <div class="actions"><button class="btn" onclick={() => openChallenge(item.id)}>Open challenge</button></div>
     {:else}
       <small>Question</small>
       <Markdown source={content.prompt} />
@@ -73,11 +73,11 @@
         {#each content.options as option}
           <div class="option" class:right={option.correct}>
             <Markdown source={option.text} />
-            {#if option.explanation}<div class="why"><Markdown source={option.explanation} /></div>{/if}
+            {#if option.explanation}<div class="text-muted"><Markdown source={option.explanation} /></div>{/if}
           </div>
         {/each}
       </details>
-      <div class="actions"><button class="with-icon" onclick={() => (editing = item)}><Pencil size={15} /> Edit</button></div>
+      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> Edit</button></div>
     {/if}
   </article>
 {/each}

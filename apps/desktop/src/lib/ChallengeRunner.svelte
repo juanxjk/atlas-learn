@@ -83,11 +83,11 @@
 
 <div class="challenge-page">
   <header>
-    <button class="with-icon" onclick={back}><ArrowLeft size={16} /> All challenges</button>
+    <button class="btn" onclick={back}><ArrowLeft size={16} /> All challenges</button>
     {#if challenge}
       <h2>{challenge.title}</h2>
       <span class="level {challenge.difficulty}">{challenge.difficulty}</span>
-      {#if challenge.solved}<span class="good with-icon"><Check size={16} /> Solved</span>{/if}
+      {#if challenge.solved}<span class="text-good inline-flex items-center gap-1.5"><Check size={16} /> Solved</span>{/if}
     {/if}
   </header>
   {#if challenge && !challenge.shipped}
@@ -103,13 +103,13 @@
       </label>
     </div>
   {/if}
-  {#if !challenge && error}<p class="bad">{error}</p>{/if}
+  {#if !challenge && error}<p class="text-bad">{error}</p>{/if}
 
   {#if challenge}
     <div class="workbench">
       <section class="panel description" aria-label="Description">
         <Markdown source={challenge.prompt} />
-        {#if challenge.any_order}<p class="muted">The order of the returned list does not matter.</p>{/if}
+        {#if challenge.any_order}<p class="text-muted">The order of the returned list does not matter.</p>{/if}
         <h3>Examples</h3>
         {#each challenge.examples as example}
           <dl class="example">
@@ -119,14 +119,14 @@
             <dd><code>{example.expected}</code></dd>
           </dl>
         {/each}
-        <p class="muted">
+        <p class="text-muted">
           {challenge.hidden
             ? `Submit also tries ${challenge.hidden} hidden ${challenge.hidden === 1 ? "test" : "tests"}.`
             : "There are no hidden tests."}
         </p>
         <details>
           <summary>How values are written</summary>
-          <p class="muted">
+          <p class="text-muted">
             Values are shown as JSON. <code>[…]</code> is a list (a table counted from 1 in Lua),
             <code>{"{…}"}</code> an object (a table with text keys), and <code>null</code> is
             <code>nil</code> in Lua. Positions that a challenge asks for count from 0 in both languages.
@@ -138,19 +138,19 @@
         <div class="runbar">
           <label>
             Language
-            <select value={language} onchange={(e) => choose(e.currentTarget.value as Language)} disabled={running !== null}>
+            <select class="select-field" value={language} onchange={(e) => choose(e.currentTarget.value as Language)} disabled={running !== null}>
               {#each offered as l}<option value={l}>{names[l]}</option>{/each}
             </select>
           </label>
           <div class="actions">
-            <button onclick={reset} onblur={() => (resetting = false)} disabled={running !== null || source === starter}>
+            <button class="btn" onclick={reset} onblur={() => (resetting = false)} disabled={running !== null || source === starter}>
               {resetting ? "Discard my code?" : "Reset"}
             </button>
-            <button class="with-icon" onclick={() => runnerApi.stop()} disabled={!running}><Square size={15} /> Stop</button>
-            <button class="with-icon" onclick={() => run(false)} disabled={running !== null || !allowed} title="Run examples (Cmd or Ctrl + Enter)">
+            <button class="btn" onclick={() => runnerApi.stop()} disabled={!running}><Square size={15} /> Stop</button>
+            <button class="btn" onclick={() => run(false)} disabled={running !== null || !allowed} title="Run examples (Cmd or Ctrl + Enter)">
               <Play size={15} /> {running === "run" ? "Running…" : "Run examples"}
             </button>
-            <button class="primary with-icon" onclick={() => run(true)} disabled={running !== null || !allowed}>
+            <button class="btn-primary" onclick={() => run(true)} disabled={running !== null || !allowed}>
               <Send size={15} /> {running === "submit" ? "Running…" : "Submit all tests"}
             </button>
           </div>
@@ -163,19 +163,19 @@
             run={() => run(false)}
           />
         {/key}
-        <p class="muted small">Your code is kept until you close the app. It is not saved to disk.</p>
+        <p class="text-muted text-[.8rem]">Your code is kept until you close the app. It is not saved to disk.</p>
       </section>
 
       <section class="panel results" aria-label="Results" aria-live="polite">
-        {#if error}<p class="bad">{error}</p>{/if}
+        {#if error}<p class="text-bad">{error}</p>{/if}
         {#if running}
-          <p class="muted">Running…</p>
+          <p class="text-muted">Running…</p>
         {:else if result && headline}
-          <h3 class={headline.good ? "good" : "bad"}>{headline.text}</h3>
-          <p class="muted">Time inside your function: {formatTime(result.run.total_ms)}</p>
-          {#if result.run.error && result.run.error !== "stopped"}<pre class="output bad">{result.run.error}</pre>{/if}
-          {#if result.run.unsaved}<p class="bad">The attempt was not saved: {result.run.unsaved}</p>{/if}
-          {#if result.run.truncated}<p class="muted">Printed text was cut at its limit.</p>{/if}
+          <h3 class={headline.good ? "text-good" : "text-bad"}>{headline.text}</h3>
+          <p class="text-muted">Time inside your function: {formatTime(result.run.total_ms)}</p>
+          {#if result.run.error && result.run.error !== "stopped"}<pre class="output text-bad">{result.run.error}</pre>{/if}
+          {#if result.run.unsaved}<p class="text-bad">The attempt was not saved: {result.run.unsaved}</p>{/if}
+          {#if result.run.truncated}<p class="text-muted">Printed text was cut at its limit.</p>{/if}
           <ol class="tests">
             {#each result.run.tests as test, i}
               <li class={test.status}>
@@ -183,7 +183,7 @@
                   <summary>
                     <span>{test.hidden ? "Hidden test" : "Example"} {i + 1}</span>
                     <span class="verdict">{statusText[test.status]}</span>
-                    <span class="muted">{test.ms === null ? "" : formatTime(test.ms)}</span>
+                    <span class="text-muted">{test.ms === null ? "" : formatTime(test.ms)}</span>
                   </summary>
                   {#if test.args}
                     <dl class="example">
@@ -201,15 +201,15 @@
                       {/if}
                     </dl>
                   {:else}
-                    <p class="muted">The values of hidden tests are not shown.</p>
+                    <p class="text-muted">The values of hidden tests are not shown.</p>
                   {/if}
-                  {#if test.error}<pre class="output bad">{test.error}</pre>{/if}
+                  {#if test.error}<pre class="output text-bad">{test.error}</pre>{/if}
                 </details>
               </li>
             {/each}
           </ol>
         {:else if !error}
-          <p class="muted">
+          <p class="text-muted">
             Run examples tries the tests shown. Submit all tests also tries the hidden ones and records
             whether you solved it. Each test may take 2 seconds, a whole run 10.
           </p>

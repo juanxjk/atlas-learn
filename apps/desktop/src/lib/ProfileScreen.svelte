@@ -50,11 +50,11 @@
 
 <div class="profiles-page">
   <header><h2>Profiles</h2></header>
-  <p class="muted">
+  <p class="text-muted">
     Each profile has its own topics and progress. Profiles have no password: anyone using this computer account can
     open them.
   </p>
-  {#if error}<p class="bad" role="alert">{error}</p>{/if}
+  {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
 
   <ul class="profile-grid">
     {#each profiles.list?.profiles ?? [] as profile (profile.id)}
@@ -86,18 +86,18 @@
               </div>
             {/each}
           </dl>
-          <p class="muted small">{lastStudied(figures.last_studied)}</p>
+          <p class="text-muted text-[.8rem]">{lastStudied(figures.last_studied)}</p>
         {:else if stats === null}
-          <p class="muted small">Counting…</p>
+          <p class="text-muted text-[.8rem]">Counting…</p>
         {:else if !error}
-          <p class="bad small">Could not read this profile's data.</p>
+          <p class="text-bad text-[.8rem]">Could not read this profile's data.</p>
         {/if}
 
         <div class="profile-foot">
           {#if open}
             <span class="open-now"><Check size={16} /> Open now</span>
           {:else}
-            <button class="with-icon" aria-label="Switch to {profile.name}" onclick={() => switchProfile(profile.id)}>
+            <button class="btn" aria-label="Switch to {profile.name}" onclick={() => switchProfile(profile.id)}>
               <ArrowRightLeft size={15} /> Switch
             </button>
           {/if}
@@ -109,10 +109,10 @@
       {#if editing === "new"}
         <div class="panel profile-card">
           <NameInput label="New profile name" save={create} cancel={close} />
-          <p class="muted small">It starts empty and opens right away.</p>
+          <p class="text-muted text-[.8rem]">It starts empty and opens right away.</p>
         </div>
       {:else}
-        <button {@attach focusIf("new")} onclick={() => (editing = "new")}><UserPlus size={22} /> New profile</button>
+        <button class="btn" {@attach focusIf("new")} onclick={() => (editing = "new")}><UserPlus size={22} /> New profile</button>
       {/if}
     </li>
   </ul>

@@ -33,3 +33,44 @@
 @utility menu-box {
   @apply flex flex-col rounded-lg border border-line bg-panel p-1;
 }
+
+/* Shared pieces of the screens. Flat: thin line borders, solid fills, no shadows. */
+@utility btn {
+  @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-1.5 text-ink transition-colors hover:not-disabled:border-accent hover:not-disabled:text-accent disabled:cursor-default disabled:opacity-60;
+  &.active,
+  &.picked {
+    @apply border-accent text-accent;
+  }
+}
+@utility btn-primary {
+  @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-primary bg-primary px-3 py-1.5 text-on-primary transition-[filter] hover:not-disabled:brightness-110 disabled:cursor-default disabled:opacity-60;
+}
+@utility tool-btn {
+  @apply inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-line bg-panel p-0 text-ink transition-colors hover:not-disabled:border-accent hover:not-disabled:text-accent disabled:cursor-default disabled:opacity-60;
+}
+@utility field {
+  @apply block w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-ink placeholder:text-muted;
+}
+@utility select-field {
+  @apply rounded-md border border-line bg-panel px-2 py-0.5 text-[.85rem] text-ink;
+}
+@utility panel {
+  @apply my-4 min-w-0 rounded-xl border border-line bg-panel px-5 py-4;
+}
+@utility actions {
+  @apply mt-4 flex items-center justify-end gap-2;
+}
+
+/* An answer in a drill, exam or the browser: right and wrong get a thicker colored border. */
+@utility option {
+  @apply my-2 block w-full cursor-pointer rounded-lg border border-line bg-panel px-3 text-left text-ink disabled:cursor-default disabled:opacity-100;
+  &.picked {
+    @apply border-accent text-accent;
+  }
+  &.right {
+    @apply border-2 border-good;
+  }
+  &.wrong {
+    @apply border-2 border-bad;
+  }
+}

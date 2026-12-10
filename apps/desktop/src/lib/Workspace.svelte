@@ -136,15 +136,15 @@
       <div class="panel confirm" role="alertdialog" aria-label="Unsaved changes">
         <span>Discard unsaved changes?</span>
         <div class="actions">
-          <button onclick={() => (unsaved.pending = null)}>Keep editing</button>
-          <button class="primary" onclick={discard}>Discard</button>
+          <button class="btn" onclick={() => (unsaved.pending = null)}>Keep editing</button>
+          <button class="btn-primary" onclick={discard}>Discard</button>
         </div>
       </div>
     {/if}
-    {#if profiles.list?.warning}<p class="bad" role="alert">{profiles.list.warning}</p>{/if}
-    {#if profiles.error}<p class="bad" role="alert">{profiles.error}</p>{/if}
-    {#if error}<p class="bad">{error}</p>{/if}
-    {#if notice}<p class="good" role="status">{notice}</p>{/if}
+    {#if profiles.list?.warning}<p class="text-bad" role="alert">{profiles.list.warning}</p>{/if}
+    {#if profiles.error}<p class="text-bad" role="alert">{profiles.error}</p>{/if}
+    {#if error}<p class="text-bad">{error}</p>{/if}
+    {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
     {#if view === "import"}
       <Import done={refresh} />
     {:else if view === "run"}
@@ -165,9 +165,9 @@
       <header>
         <h2>{current.name}</h2>
         <nav>
-          <button class="with-icon" class:active={view === "browse"} onclick={() => open("browse")}><BookOpen size={16} /> Browse</button>
-          <button class="with-icon" class:active={view === "drill"} onclick={() => open("drill")}><Repeat size={16} /> Drill ({current.due})</button>
-          <button class="with-icon" class:active={view === "exam"} onclick={() => open("exam")}><GraduationCap size={16} /> Exam</button>
+          <button class="btn" class:active={view === "browse"} onclick={() => open("browse")}><BookOpen size={16} /> Browse</button>
+          <button class="btn" class:active={view === "drill"} onclick={() => open("drill")}><Repeat size={16} /> Drill ({current.due})</button>
+          <button class="btn" class:active={view === "exam"} onclick={() => open("exam")}><GraduationCap size={16} /> Exam</button>
         </nav>
       </header>
       {#key `${view}:${current.id}`}

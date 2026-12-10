@@ -45,17 +45,17 @@
 <div class="challenge-list">
   <header>
     <h2>Challenges</h2>
-    <button class="with-icon" onclick={addExamples} disabled={busy}><Plus size={16} /> Add example challenges</button>
+    <button class="btn" onclick={addExamples} disabled={busy}><Plus size={16} /> Add example challenges</button>
   </header>
-  <p class="muted">Write a function in Lua or JavaScript. It runs on your computer and is checked against tests.</p>
-  {#if error}<p class="bad">{error}</p>{/if}
-  {#if notice}<p class="good" role="status">{notice}</p>{/if}
+  <p class="text-muted">Write a function in Lua or JavaScript. It runs on your computer and is checked against tests.</p>
+  {#if error}<p class="text-bad">{error}</p>{/if}
+  {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
   {#if list?.length}
     <div class="filters">
       <span>{solved} of {list.length} solved</span>
       <label>
         Difficulty
-        <select bind:value={drafts.filter.difficulty}>
+        <select class="select-field" bind:value={drafts.filter.difficulty}>
           <option value="all">All</option>
           <option value="easy">Easy</option>
           <option value="medium">Medium</option>
@@ -81,7 +81,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="muted">No challenge matches the filter.</p>
+      <p class="text-muted">No challenge matches the filter.</p>
     {/each}
   {:else if list}
     <p>No challenges yet. Add the examples, or import your own from the Import screen.</p>
