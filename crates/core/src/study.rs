@@ -6,7 +6,7 @@ use fsrs::{FSRS, MemoryState};
 use rand::seq::SliceRandom;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::format::Item;
 use crate::{Db, Error, Result};
@@ -217,35 +217,73 @@ impl Db {
             .collect()
     }
 
-    /// The items of [`Db::items`] for the screen. A challenge keeps only what is
-    /// listed there, so its tests and their answers are not sent along.
+    /// The items of [`Db::items`] for the screen, as [`listed`] shows them.
+    ///
+    /// A drawing's scene is fetched when it is opened, not with the list: SQLite takes it out
+    /// before the row reaches Rust, so a topic full of large drawings lists as fast as one of notes.
     pub fn listed_items(&self, topic: i64) -> Result<Vec<ListedItem>> {
-        self.items(topic)?
-            .into_iter()
-            .map(|item| {
-                let content = match &item.content {
-                    Item::Challenge {
-                        title,
-                        prompt,
-                        difficulty,
-                        ..
-                    } => json!({
-                        "type": item.content.kind(),
-                        "title": title,
-                        "prompt": prompt,
-                        "difficulty": difficulty,
-                    }),
-                    other => serde_json::to_value(other)?,
+        /// A drawing as listed, without its scene.
+        #[derive(serde::Deserialize)]
+        struct ListedDrawing {
+            key: Option<String>,
+            #[serde(default)]
+            tags: Vec<String>,
+            title: String,
+        }
+        let mut stmt = self.conn.prepare(&format!(
+            "{SUBTREE} SELECT id, kind = 'drawing',
+               CASE WHEN kind = 'drawing' THEN json_remove(content, '$.scene') ELSE content END,
+               revision
+             FROM items WHERE topic_id IN sub ORDER BY topic_id, id"
+        ))?;
+        let rows = stmt
+            .query_map(params![topic], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, bool>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, i64>(3)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        rows.into_iter()
+            .map(|(id, is_drawing, content, revision)| {
+                let content = if is_drawing {
+                    let d: ListedDrawing = serde_json::from_str(&content)?;
+                    json!({ "type": "drawing", "key": d.key, "tags": d.tags, "title": d.title })
+                } else {
+                    listed(serde_json::from_str(&content)?)?
                 };
                 Ok(ListedItem {
-                    id: item.id,
-                    revision: item.revision,
+                    id,
+                    revision,
                     content,
                 })
             })
             .collect()
     }
+}
 
+/// What the list shows of an item that is not a drawing. A challenge keeps only what is listed
+/// there, so its tests and their answers are not sent along.
+fn listed(item: Item) -> Result<Value> {
+    Ok(match &item {
+        Item::Challenge {
+            title,
+            prompt,
+            difficulty,
+            ..
+        } => json!({
+            "type": item.kind(),
+            "title": title,
+            "prompt": prompt,
+            "difficulty": difficulty,
+        }),
+        other => serde_json::to_value(other)?,
+    })
+}
+
+impl Db {
     /// Due items, then new items up to today's remaining allowance.
     fn queue_ids(&self, topic: i64, now: i64) -> Result<Vec<i64>> {
         let ids = |sql: &str, extra: i64| -> Result<Vec<i64>> {
@@ -295,9 +333,9 @@ impl Db {
                         options: shown,
                     })
                 }
-                Item::Note { .. } | Item::Challenge { .. } => Err(Error::Rejected(
-                    "only cards and questions are drilled".into(),
-                )),
+                Item::Note { .. } | Item::Challenge { .. } | Item::Drawing { .. } => Err(
+                    Error::Rejected("only cards and questions are drilled".into()),
+                ),
             })
             .collect()
     }

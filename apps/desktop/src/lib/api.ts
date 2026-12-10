@@ -21,7 +21,11 @@ export type Content =
   | { type: "note"; title: string; body: string; tags: string[] }
   | { type: "card"; front: string; back: string; tags: string[] }
   | { type: "multiple_choice"; prompt: string; options: Choice[]; tags: string[] }
-  | { type: "challenge"; title: string; prompt: string; difficulty: Difficulty };
+  | { type: "challenge"; title: string; prompt: string; difficulty: Difficulty }
+  /** The scene is left out of lists: `drawing` fetches it when the drawing opens. */
+  | { type: "drawing"; title: string; tags: string[] };
+
+export type Drawing = { id: number; revision: number; title: string; scene: string };
 
 /** What `updateItem` saves. Notes have their own call. */
 export type Editable = Extract<Content, { type: "card" | "multiple_choice" }>;
@@ -123,6 +127,13 @@ export const apiFor = (profile: string) => ({
     invoke<number>("create_note", { profile, topic, title, body, tags }),
   updateNote: (id: number, revision: number, title: string, body: string, tags: string[]) =>
     invoke<number>("update_note", { profile, id, revision, title, body, tags }),
+  createDrawing: (topic: number, title: string, scene: string) =>
+    invoke<number>("create_drawing", { profile, topic, title, scene }),
+  importExcalidraw: (topic: number, title: string, file: string) =>
+    invoke<number>("import_excalidraw", { profile, topic, title, file }),
+  drawing: (id: number) => invoke<Drawing>("drawing", { profile, id }),
+  updateDrawing: (id: number, revision: number, title: string, scene: string) =>
+    invoke<number>("update_drawing", { profile, id, revision, title, scene }),
   updateItem: (id: number, revision: number, item: Editable) =>
     invoke<number>("update_item", { profile, id, revision, item }),
   challenges: () => invoke<ChallengeSummary[]>("challenges", { profile }),

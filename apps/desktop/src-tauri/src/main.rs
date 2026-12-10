@@ -256,6 +256,51 @@ fn update_note(
 }
 
 #[tauri::command(async)]
+fn create_drawing(
+    app: State<App>,
+    profile: String,
+    topic: i64,
+    title: String,
+    scene: String,
+) -> Reply<i64> {
+    app.with(&profile, |db| {
+        db.create_drawing(topic, &title, &scene, now())
+    })
+}
+
+#[tauri::command(async)]
+fn import_excalidraw(
+    app: State<App>,
+    profile: String,
+    topic: i64,
+    title: String,
+    file: String,
+) -> Reply<i64> {
+    app.with(&profile, |db| {
+        db.import_excalidraw(topic, &title, &file, now())
+    })
+}
+
+#[tauri::command(async)]
+fn drawing(app: State<App>, profile: String, id: i64) -> Reply<atlas_core::notes::StoredDrawing> {
+    app.with(&profile, |db| db.drawing(id))
+}
+
+#[tauri::command(async)]
+fn update_drawing(
+    app: State<App>,
+    profile: String,
+    id: i64,
+    revision: i64,
+    title: String,
+    scene: String,
+) -> Reply<i64> {
+    app.with(&profile, |db| {
+        db.update_drawing(id, revision, &title, &scene, now())
+    })
+}
+
+#[tauri::command(async)]
 fn update_item(app: State<App>, profile: String, id: i64, revision: i64, item: Item) -> Reply<i64> {
     app.with(&profile, |db| db.update_item(id, revision, item, now()))
 }
@@ -413,6 +458,10 @@ fn main() {
             import_content,
             create_note,
             update_note,
+            create_drawing,
+            import_excalidraw,
+            drawing,
+            update_drawing,
             update_item,
             run_script,
             stop_script,

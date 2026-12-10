@@ -19,6 +19,7 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 - Organize topics your way: create, rename, move, merge or delete them without losing what you studied.
 - Write and edit notes in Markdown, with a live preview and colored code in many programming languages.
 - Fix or improve your cards and questions as you go, without losing your review progress.
+- Draw diagrams and sketches inside a topic with the Excalidraw editor, offline, or import a `.excalidraw` file.
 - Drill cards and multiple-choice questions, from the keyboard if you like, with an explanation when you get one wrong.
 - Take an exam and see your score and answers at the end.
 - Practise programming with 31 short coding challenges in Lua or JavaScript. Your code is checked against examples and hidden tests, and you see how long it took. The app remembers which ones you solved, but not your code once you close it.

@@ -2,6 +2,7 @@
 
 pub mod challenges;
 pub mod db;
+pub mod drawing;
 pub mod exam;
 pub mod format;
 pub mod notes;

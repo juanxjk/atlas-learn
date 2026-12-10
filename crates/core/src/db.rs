@@ -261,6 +261,30 @@ fn add_revision(
 
 /// Same content apart from the key.
 fn is_duplicate(conn: &Connection, topic_id: i64, item: &Item, content: &str) -> Result<bool> {
+    // Drawings can be large, so SQLite compares them without bringing any scene into Rust. A
+    // stored item is serialized as `{"type":…,"key":"…",…}`, so `"key":` plus the quoted key
+    // plus a comma (7 bytes and the quoted key) is all that sets two same-content drawings apart
+    // in length. Rows of another length are skipped before any JSON is parsed. `octet_length`
+    // (SQLite 3.43+) reads a text's size from the row header, where `length(CAST(… AS BLOB))`
+    // would read every scene in full.
+    if matches!(item, Item::Drawing { .. }) {
+        let key_bytes =
+            |key: &str| -> Result<i64> { Ok(serde_json::to_string(key)?.len() as i64 + 7) };
+        let bare = content.len() as i64 - item.key().map(key_bytes).transpose()?.unwrap_or(0);
+        let found = conn
+            .query_row(
+                "SELECT 1 FROM items WHERE topic_id = ?1 AND kind = 'drawing'
+                   AND octet_length(content)
+                       - CASE WHEN key IS NULL THEN 0
+                              ELSE octet_length(json_quote(key)) + 7 END = ?2
+                   AND json_remove(content, '$.key') = json_remove(?3, '$.key')
+                 LIMIT 1",
+                params![topic_id, bare, content],
+                |_| Ok(()),
+            )
+            .optional()?;
+        return Ok(found.is_some());
+    }
     let strip = |json: &str| -> Result<serde_json::Value> {
         let mut value: serde_json::Value = serde_json::from_str(json)?;
         if let Some(object) = value.as_object_mut() {
@@ -299,4 +323,19 @@ fn similar_paths(conn: &Connection, wanted: &[String]) -> Result<Vec<String>> {
     }
     out.truncate(5);
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_bundled_sqlite_counts_text_bytes_with_octet_length() {
+        let db = Db::in_memory().unwrap();
+        let bytes: i64 = db
+            .conn
+            .query_row("SELECT octet_length('é\"')", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(bytes, 3);
+    }
 }

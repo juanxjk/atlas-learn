@@ -18,6 +18,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Topics inside topics, which you can create, rename, move, merge and delete from the sidebar.
 - Markdown note editor with live preview, formatting buttons and code highlighting.
 - Edit your cards and multiple-choice questions, with a preview. Review progress is kept.
+- Drawings in a topic, made offline with the Excalidraw editor, with a preview and `.excalidraw` file import.
 - Separate profiles, each with its own topics and progress (no passwords).
 - Profiles screen to create, rename and switch profiles, showing what each holds and when it was last studied.
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
