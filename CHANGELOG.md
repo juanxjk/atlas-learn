@@ -19,6 +19,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Markdown note editor with live preview, formatting buttons and code highlighting.
 - Edit your cards and multiple-choice questions, with a preview. Review progress is kept.
 - Drawings in a topic, made offline with the Excalidraw editor, with a preview and `.excalidraw` file import.
+- The About page lists the licenses of the packages, libraries and fonts the app uses.
 - Separate profiles, each with its own topics and progress (no passwords).
 - Profiles screen to create, rename and switch profiles, showing what each holds and when it was last studied.
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
