@@ -1,6 +1,7 @@
 // A read-only picture of a saved drawing. The scene is untrusted, so the SVG that comes out of
 // the exporter is sanitized before it is shown.
 import DOMPurify from "dompurify";
+import { loadExcalidraw } from "./load";
 
 /** Scenes bigger than this are shown as a note instead of a picture. */
 export const MAX_PREVIEW_BYTES = 1_000_000;
@@ -39,7 +40,7 @@ export function sanitizeSvg(svg: string): string {
 export async function previewSvg(scene: string): Promise<string> {
   if (scene.length > MAX_PREVIEW_BYTES) throw new Error("too large to show");
   const parsed = JSON.parse(scene);
-  const { exportToSvg } = await import("@excalidraw/excalidraw");
+  const { exportToSvg } = await loadExcalidraw();
   const svg = await exportToSvg({
     elements: parsed.elements,
     appState: {

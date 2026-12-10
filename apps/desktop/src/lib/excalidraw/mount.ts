@@ -1,5 +1,6 @@
 // Mounts the Excalidraw editor, written in React, into a plain element. Everything is loaded
 // on demand so the rest of the app does not pay for it.
+import { loadExcalidraw } from "./load";
 import { pasteAllowed, withoutForeign } from "./scene";
 
 export type SceneData = {
@@ -28,11 +29,10 @@ type Api = {
 };
 
 export async function mountEditor(host: HTMLElement, options: EditorOptions): Promise<EditorHandle> {
-  (window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = "/excalidraw/";
   const [React, { createRoot }, ex] = await Promise.all([
     import("react"),
     import("react-dom/client"),
-    import("@excalidraw/excalidraw"),
+    loadExcalidraw(),
     import("@excalidraw/excalidraw/index.css"),
   ]);
   let api: Api | null = null;
