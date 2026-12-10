@@ -3,12 +3,12 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 /** The names are ours; the colors are in themes.css. `scheme` is what the window itself should look like. */
 export const THEMES = [
-  { id: "system", name: "System", scheme: null },
-  { id: "light", name: "Light", scheme: "light" },
-  { id: "dark", name: "Dark", scheme: "dark" },
-  { id: "mono", name: "Black and white", scheme: "dark" },
-  { id: "developer", name: "Developer", scheme: "light" },
-  { id: "colorful", name: "Colorful", scheme: "light" },
+  { id: "system", scheme: null },
+  { id: "light", scheme: "light" },
+  { id: "dark", scheme: "dark" },
+  { id: "mono", scheme: "dark" },
+  { id: "developer", scheme: "light" },
+  { id: "colorful", scheme: "light" },
 ] as const;
 
 export type Theme = (typeof THEMES)[number]["id"];

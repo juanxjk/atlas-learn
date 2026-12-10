@@ -2,6 +2,7 @@
   import Check from "@lucide/svelte/icons/check";
   import X from "@lucide/svelte/icons/x";
   import { failure } from "./api";
+  import { t } from "./i18n.svelte";
 
   let {
     label,
@@ -45,7 +46,7 @@
     use:focus
     onkeydown={(e) => e.key === "Escape" && cancel()}
   />
-  <button class="icon-btn" aria-label="Save" title="Save (Enter)" disabled={busy || !name.trim()}><Check size={16} /></button>
-  <button class="icon-btn" type="button" aria-label="Cancel" title="Cancel (Esc)" onclick={cancel}><X size={16} /></button>
+  <button class="icon-btn" aria-label={t("common.save")} title={t("common.saveEnter")} disabled={busy || !name.trim()}><Check size={16} /></button>
+  <button class="icon-btn" type="button" aria-label={t("common.cancel")} title={t("common.cancelEsc")} onclick={cancel}><X size={16} /></button>
 </form>
 {#if error}<p class="my-1 text-[.8rem] text-bad" role="alert">{error}</p>{/if}

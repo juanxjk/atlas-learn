@@ -9,6 +9,7 @@
   import Trash from "@lucide/svelte/icons/trash-2";
   import { type Topic } from "./api";
   import { useApi } from "./context";
+  import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
   import Tree from "./TopicTree.svelte";
   import { closeTreeUi, treeUi } from "./tree-ui.svelte";
@@ -53,7 +54,7 @@
   {#each topics as topic (topic.id)}
     <li>
       {#if treeUi.input?.id === topic.id && treeUi.input.kind === "rename"}
-        <NameInput label="Topic name" value={topic.name} save={(name) => rename(topic.id, name)} cancel={closeTreeUi} />
+        <NameInput label={t("tree.topicName")} value={topic.name} save={(name) => rename(topic.id, name)} cancel={closeTreeUi} />
       {:else}
         {@const shown = topic.id === selected || treeUi.menu === topic.id}
         <div class={["group flex items-center rounded-lg pr-1 hover:bg-accent/10", topic.id === selected && "bg-accent/15"]}>
@@ -65,18 +66,18 @@
             {#if topic.id === selected}<FolderOpen size={16} class="flex-none" />{:else}<Folder size={16} class="flex-none text-muted" />{/if}
             <span class="overflow-hidden text-ellipsis whitespace-nowrap">{topic.name}</span>
           </button>
-          {#if topic.due}<small class={["px-1.5 text-xs font-medium text-accent", shown ? "hidden" : "group-focus-within:hidden group-hover:hidden"]} title="ready to drill">{topic.due}</small>{/if}
+          {#if topic.due}<small class={["px-1.5 text-xs font-medium text-accent", shown ? "hidden" : "group-focus-within:hidden group-hover:hidden"]} title={t("tree.readyToDrill")}>{topic.due}</small>{/if}
           <span class={["items-center", shown ? "flex" : "hidden group-focus-within:flex group-hover:flex"]}>
-            <button class="icon-btn" aria-label="Add subtopic to {topic.name}" title="Add subtopic" onclick={() => start(topic.id, "add")}>
+            <button class="icon-btn" aria-label={t("tree.addSubtopicTo", { name: topic.name })} title={t("tree.addSubtopic")} onclick={() => start(topic.id, "add")}>
               <Plus size={15} />
             </button>
-            <button class="icon-btn" aria-label="Rename {topic.name}" title="Rename" onclick={() => start(topic.id, "rename")}>
+            <button class="icon-btn" aria-label={t("common.renameTarget", { name: topic.name })} title={t("common.rename")} onclick={() => start(topic.id, "rename")}>
               <Pencil size={15} />
             </button>
             <button
               class="icon-btn"
-              aria-label="More actions for {topic.name}"
-              title="Move, merge or delete"
+              aria-label={t("tree.more", { name: topic.name })}
+              title={t("tree.moreTitle")}
               aria-expanded={treeUi.menu === topic.id}
               onclick={() => (treeUi.menu = treeUi.menu === topic.id ? null : topic.id)}
             >
@@ -86,15 +87,15 @@
         </div>
         {#if treeUi.menu === topic.id}
           <div class="menu menu-box my-1 ml-6">
-            <button class="menu-item" onclick={() => choose("move", topic)}><FolderInput size={15} /> Move…</button>
-            <button class="menu-item" onclick={() => choose("merge", topic)}><Merge size={15} /> Merge…</button>
-            <button class="menu-item text-bad!" onclick={() => choose("delete", topic)}><Trash size={15} /> Delete…</button>
+            <button class="menu-item" onclick={() => choose("move", topic)}><FolderInput size={15} /> {t("tree.move")}</button>
+            <button class="menu-item" onclick={() => choose("merge", topic)}><Merge size={15} /> {t("tree.merge")}</button>
+            <button class="menu-item text-bad!" onclick={() => choose("delete", topic)}><Trash size={15} /> {t("tree.delete")}</button>
           </div>
         {/if}
       {/if}
       {#if treeUi.input?.id === topic.id && treeUi.input.kind === "add"}
         <div class="ml-4">
-          <NameInput label="New subtopic" save={(name) => addChild(topic.id, name)} cancel={closeTreeUi} />
+          <NameInput label={t("tree.newSubtopic")} save={(name) => addChild(topic.id, name)} cancel={closeTreeUi} />
         </div>
       {/if}
       {#if topic.children.length}<Tree topics={topic.children} {selected} {select} {changed} {act} nested />{/if}

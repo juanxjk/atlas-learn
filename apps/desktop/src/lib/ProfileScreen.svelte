@@ -6,6 +6,7 @@
   import UserRound from "@lucide/svelte/icons/user-round";
   import { onMount } from "svelte";
   import { failure, profilesApi, type ProfileStats } from "./api";
+  import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
   import { counts, lastStudied } from "./profile-figures";
   import { createProfile, profiles, renameProfile, switchProfile } from "./profiles.svelte";
@@ -49,10 +50,9 @@
 </script>
 
 <div class="profiles-page">
-  <header class="flex flex-wrap items-center justify-between gap-4"><h2>Profiles</h2></header>
+  <header class="flex flex-wrap items-center justify-between gap-4"><h2>{t("profile.title")}</h2></header>
   <p class="-mt-2 text-muted">
-    Each profile has its own topics and progress. Profiles have no password: anyone using this computer account can
-    open them.
+    {t("profile.intro")}
   </p>
   {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
 
@@ -62,15 +62,15 @@
       {@const figures = stats?.find((s) => s.id === profile.id)?.figures}
       <li class={["panel m-0 flex flex-col gap-3", open && "border-accent"]}>
         {#if editing === profile.id}
-          <NameInput label="Profile name" value={profile.name} save={(name) => rename(profile.id, name)} cancel={close} />
+          <NameInput label={t("profile.name")} value={profile.name} save={(name) => rename(profile.id, name)} cancel={close} />
         {:else}
           <div class="flex items-center gap-2">
             <UserRound size={20} class="flex-none text-muted" />
             <h3 class="m-0 min-w-0 text-[1.1rem] [overflow-wrap:anywhere]">{profile.name}</h3>
             <button
               class="tool-btn"
-              aria-label="Rename {profile.name}"
-              title="Rename"
+              aria-label={t("common.renameTarget", { name: profile.name })}
+              title={t("common.rename")}
               {@attach focusIf(profile.id)}
               onclick={() => (editing = profile.id)}><Pencil size={15} /></button
             >
@@ -88,17 +88,17 @@
           </dl>
           <p class="m-0 text-muted text-[.8rem]">{lastStudied(figures.last_studied)}</p>
         {:else if stats === null}
-          <p class="m-0 text-muted text-[.8rem]">Counting…</p>
+          <p class="m-0 text-muted text-[.8rem]">{t("profile.counting")}</p>
         {:else if !error}
-          <p class="m-0 text-bad text-[.8rem]">Could not read this profile's data.</p>
+          <p class="m-0 text-bad text-[.8rem]">{t("profile.unreadable")}</p>
         {/if}
 
         <div class="mt-auto flex min-h-[2.2rem] items-center justify-end">
           {#if open}
-            <span class="inline-flex items-center gap-1.5 font-semibold text-accent"><Check size={16} /> Open now</span>
+            <span class="inline-flex items-center gap-1.5 font-semibold text-accent"><Check size={16} /> {t("profile.openNow")}</span>
           {:else}
-            <button class="btn" aria-label="Switch to {profile.name}" onclick={() => switchProfile(profile.id)}>
-              <ArrowRightLeft size={15} /> Switch
+            <button class="btn" aria-label={t("profile.switchTo", { name: profile.name })} onclick={() => switchProfile(profile.id)}>
+              <ArrowRightLeft size={15} /> {t("profile.switch")}
             </button>
           {/if}
         </div>
@@ -108,13 +108,13 @@
     <li class="flex flex-col *:flex-1">
       {#if editing === "new"}
         <div class="panel m-0 flex flex-col gap-3">
-          <NameInput label="New profile name" save={create} cancel={close} />
-          <p class="m-0 text-muted text-[.8rem]">It starts empty and opens right away.</p>
+          <NameInput label={t("profile.newName")} save={create} cancel={close} />
+          <p class="m-0 text-muted text-[.8rem]">{t("profile.startsEmpty")}</p>
         </div>
       {:else}
         <button
           class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
-          {@attach focusIf("new")} onclick={() => (editing = "new")}><UserPlus size={22} /> New profile</button>
+          {@attach focusIf("new")} onclick={() => (editing = "new")}><UserPlus size={22} /> {t("profile.new")}</button>
       {/if}
     </li>
   </ul>

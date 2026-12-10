@@ -2,6 +2,8 @@
   import { onMount } from "svelte";
   import { failure, type MergeReport, type Topic } from "./api";
   import { useApi } from "./context";
+  import { t } from "./i18n.svelte";
+  import type { Key } from "./i18n/en";
   import { destinations, flatten } from "./tree";
 
   const api = useApi();
@@ -40,13 +42,14 @@
 
   onMount(() => dialog.showModal());
 
-  const titles = { move: "Move", merge: "Merge", delete: "Delete" };
+  const heading = () => t(`dialog.${mode}.heading` as Key, { name: topic.name });
+  const verb = () => t(`dialog.${mode}` as Key);
   let targetPath = $derived(targets.find((e) => e.id === target)?.path ?? "");
   let ready = $derived((mode === "delete" && empty) || target !== "");
 
   const summary = (report: MergeReport) =>
-    `Moved ${report.items_moved} items.` +
-    (report.renamed_keys.length ? ` Keys renamed: ${report.renamed_keys.join(", ")}.` : "");
+    t("dialog.movedItems", { count: report.items_moved }) +
+    (report.renamed_keys.length ? ` ${t("dialog.renamedKeys", { keys: report.renamed_keys.join(", ") })}` : "");
 
   async function confirm(event: Event) {
     event.preventDefault();
@@ -55,14 +58,14 @@
     try {
       if (mode === "move") {
         await api.moveTopic(topic.id, target === 0 ? null : Number(target));
-        done(topic.id, `Moved “${topic.name}”.`);
+        done(topic.id, t("dialog.movedTopic", { name: topic.name }));
       } else if (mode === "merge") {
         const report = await api.mergeTopic(topic.id, Number(target));
         done(Number(target), summary(report));
       } else {
         const destination = empty ? null : Number(target);
         const report = await api.deleteTopic(topic.id, destination);
-        done(destination ?? parent, empty ? "Topic deleted." : `Topic deleted. ${summary(report)}`);
+        done(destination ?? parent, empty ? t("dialog.deleted") : `${t("dialog.deleted")} ${summary(report)}`);
       }
     } catch (e) {
       error = failure(e).message;
@@ -75,36 +78,36 @@
   class="w-[min(26rem,90vw)] rounded-xl border border-line bg-panel px-6 py-5 text-ink backdrop:bg-black/45"
   bind:this={dialog} onclose={close} aria-labelledby="topic-dialog-title">
   <form onsubmit={confirm}>
-    <h3 class="mt-0" id="topic-dialog-title">{titles[mode]} “{topic.name}”</h3>
+    <h3 class="mt-0" id="topic-dialog-title">{heading()}</h3>
     {#if mode === "delete" && empty}
-      <p>This topic is empty.</p>
+      <p>{t("dialog.empty")}</p>
     {:else}
       {#if mode === "delete"}
-        <p class="text-muted">Nothing is destroyed. {items} items and {topic.children.length} subtopics will be moved.</p>
+        <p class="text-muted">{t("dialog.deleteNote", { items: t("count.items", { count: items }), subtopics: t("count.subtopics", { count: topic.children.length }) })}</p>
       {:else if mode === "merge"}
-        <p class="text-muted">{items} items and their history join the other topic.</p>
+        <p class="text-muted">{t("dialog.mergeNote", { items: t("count.items", { count: items }) })}</p>
       {/if}
       <label>
-        {mode === "move" ? "Move under" : mode === "merge" ? "Merge into" : "Move content to"}
+        {t(`dialog.${mode}.target` as Key)}
         <select class="select-field mt-1 block w-full" bind:value={target}>
-          <option value="" disabled>Choose…</option>
-          {#if canGoTop}<option value={0}>Top level</option>{/if}
+          <option value="" disabled>{t("dialog.choose")}</option>
+          {#if canGoTop}<option value={0}>{t("dialog.topLevel")}</option>{/if}
           {#each targets as entry (entry.id)}
             <option value={entry.id}>{entry.path}</option>
           {/each}
         </select>
       </label>
-      {#if !targets.length && !canGoTop}<p class="text-muted">There is no other topic to choose yet.</p>{/if}
+      {#if !targets.length && !canGoTop}<p class="text-muted">{t("dialog.noOther")}</p>{/if}
     {/if}
     {#if mode !== "move" && ready}
       <p class="text-bad">
-        {targetPath && !(mode === "delete" && empty) ? `Everything goes to “${targetPath}”. ` : ""}This cannot be undone.
+        {targetPath && !(mode === "delete" && empty) ? `${t("dialog.goesTo", { path: targetPath })} ` : ""}{t("dialog.irreversible")}
       </p>
     {/if}
     {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
     <div class="actions">
-      <button class="btn" type="button" onclick={() => dialog.close()}>Cancel</button>
-      <button class="btn-primary" disabled={busy || !ready}>{titles[mode]}</button>
+      <button class="btn" type="button" onclick={() => dialog.close()}>{t("common.cancel")}</button>
+      <button class="btn-primary" disabled={busy || !ready}>{verb()}</button>
     </div>
   </form>
 </dialog>

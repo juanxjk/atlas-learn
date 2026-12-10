@@ -1,5 +1,5 @@
 // Interface texts. Study content is never translated: only the app's own words go through `t`.
-import { en, type Key } from "./i18n/en";
+import { en, type Entry, type Key } from "./i18n/en";
 import { es } from "./i18n/es";
 import { ptBR } from "./i18n/pt-BR";
 
@@ -7,7 +7,7 @@ import { detectLocale, rememberLocale, storedLocale, type Locale } from "./local
 
 export { LOCALES, type Locale } from "./locale";
 
-const dictionaries: Record<Locale, Record<Key, string>> = { en, "pt-BR": ptBR, es };
+const dictionaries: Record<Locale, Record<Entry, string>> = { en, "pt-BR": ptBR, es };
 
 /** `choice` is null while the interface follows the system. */
 export const i18n = $state<{ locale: Locale; choice: Locale | null }>({ locale: "en", choice: null });
