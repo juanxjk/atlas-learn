@@ -264,7 +264,9 @@ fn is_duplicate(conn: &Connection, topic_id: i64, item: &Item, content: &str) ->
     // Drawings can be large, so SQLite compares them without bringing any scene into Rust. A
     // stored item is serialized as `{"type":…,"key":"…",…}`, so `"key":` plus the quoted key
     // plus a comma (7 bytes and the quoted key) is all that sets two same-content drawings apart
-    // in length. Rows of another length are skipped before any JSON is parsed.
+    // in length. Rows of another length are skipped before any JSON is parsed. `octet_length`
+    // (SQLite 3.43+) reads a text's size from the row header, where `length(CAST(… AS BLOB))`
+    // would read every scene in full.
     if matches!(item, Item::Drawing { .. }) {
         let key_bytes =
             |key: &str| -> Result<i64> { Ok(serde_json::to_string(key)?.len() as i64 + 7) };
@@ -272,9 +274,9 @@ fn is_duplicate(conn: &Connection, topic_id: i64, item: &Item, content: &str) ->
         let found = conn
             .query_row(
                 "SELECT 1 FROM items WHERE topic_id = ?1 AND kind = 'drawing'
-                   AND length(CAST(content AS BLOB))
+                   AND octet_length(content)
                        - CASE WHEN key IS NULL THEN 0
-                              ELSE length(CAST(json_quote(key) AS BLOB)) + 7 END = ?2
+                              ELSE octet_length(json_quote(key)) + 7 END = ?2
                    AND json_remove(content, '$.key') = json_remove(?3, '$.key')
                  LIMIT 1",
                 params![topic_id, bare, content],
@@ -321,4 +323,19 @@ fn similar_paths(conn: &Connection, wanted: &[String]) -> Result<Vec<String>> {
     }
     out.truncate(5);
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_bundled_sqlite_counts_text_bytes_with_octet_length() {
+        let db = Db::in_memory().unwrap();
+        let bytes: i64 = db
+            .conn
+            .query_row("SELECT octet_length('é\"')", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(bytes, 3);
+    }
 }
