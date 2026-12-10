@@ -9,6 +9,7 @@
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
+    "licenses:gen": "node scripts/licenses.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

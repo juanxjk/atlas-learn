@@ -1,0 +1,10 @@
+[
+  { "name": "Excalifont", "version": "bundled with Excalidraw 0.18.1", "license": "OFL-1.1", "verified": false, "note": "Font files copied from @excalidraw/excalidraw. The package ships no license file; the license is not yet confirmed from the font's own project." },
+  { "name": "Virgil", "version": "bundled with Excalidraw 0.18.1", "license": "OFL-1.1", "verified": false, "note": "Same as Excalifont." },
+  { "name": "Nunito", "version": "bundled with Excalidraw 0.18.1", "license": "OFL-1.1", "verified": false, "note": "Same as Excalifont." },
+  { "name": "Lilita One", "version": "bundled with Excalidraw 0.18.1", "license": "OFL-1.1", "verified": false, "note": "Same as Excalifont." },
+  { "name": "Cascadia Code", "version": "bundled with Excalidraw 0.18.1", "license": "OFL-1.1", "verified": false, "note": "Same as Excalifont." },
+  { "name": "Comic Shanns", "version": "bundled with Excalidraw 0.18.1", "license": "MIT", "verified": false, "note": "Same as Excalifont." },
+  { "name": "Liberation Sans", "version": "bundled with Excalidraw 0.18.1", "license": "OFL-1.1", "verified": false, "note": "Same as Excalifont." },
+  { "name": "Assistant", "version": "bundled with Excalidraw 0.18.1", "license": "OFL-1.1", "verified": false, "note": "Same as Excalifont." }
+]
