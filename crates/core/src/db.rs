@@ -261,6 +261,10 @@ fn add_revision(
 
 /// Same content apart from the key.
 fn is_duplicate(conn: &Connection, topic_id: i64, item: &Item, content: &str) -> Result<bool> {
+    // Drawings can be large, so they are not compared against each other.
+    if matches!(item, Item::Drawing { .. }) {
+        return Ok(false);
+    }
     let strip = |json: &str| -> Result<serde_json::Value> {
         let mut value: serde_json::Value = serde_json::from_str(json)?;
         if let Some(object) = value.as_object_mut() {

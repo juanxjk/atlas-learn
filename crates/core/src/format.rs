@@ -12,6 +12,8 @@ pub const MAX_ITEMS: usize = 500;
 pub const MAX_DEPTH: usize = 16;
 /// Problems listed for one payload; the rest are only counted.
 pub const MAX_ERRORS: usize = 100;
+/// Bytes of a whole payload, refused before it is parsed.
+pub const MAX_PAYLOAD_BYTES: usize = 5_000_000;
 
 // Coding challenges.
 pub const MAX_TITLE: usize = 120;
@@ -96,6 +98,15 @@ pub enum Item {
         compare: Compare,
         tests: Vec<TestCase>,
     },
+    /// An Excalidraw drawing. `scene` is JSON text, checked and rewritten by [`crate::drawing`].
+    Drawing {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
+        #[serde(default)]
+        tags: Vec<String>,
+        title: String,
+        scene: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -150,6 +161,7 @@ impl Item {
             Item::Card { .. } => "card",
             Item::MultipleChoice { .. } => "multiple_choice",
             Item::Challenge { .. } => "challenge",
+            Item::Drawing { .. } => "drawing",
         }
     }
 
@@ -158,13 +170,19 @@ impl Item {
             Item::Note { key, .. }
             | Item::Card { key, .. }
             | Item::MultipleChoice { key, .. }
-            | Item::Challenge { key, .. } => key.as_deref(),
+            | Item::Challenge { key, .. }
+            | Item::Drawing { key, .. } => key.as_deref(),
         }
     }
 }
 
 /// Parses and validates a payload, reporting every problem found.
 pub fn parse(json: &str) -> crate::Result<Payload> {
+    if json.len() > MAX_PAYLOAD_BYTES {
+        return Err(crate::Error::Invalid(vec![format!(
+            "the payload is over {MAX_PAYLOAD_BYTES} bytes"
+        )]));
+    }
     let mut payload: Payload =
         serde_json::from_str(json).map_err(|e| crate::Error::Invalid(vec![e.to_string()]))?;
     let mut check = Check::default();
@@ -254,6 +272,19 @@ pub fn parse(json: &str) -> crate::Result<Payload> {
                 check.tests(&format!("{at}.tests"), tests);
                 (key, tags)
             }
+            Item::Drawing {
+                key,
+                tags,
+                title,
+                scene,
+            } => {
+                check.text(&format!("{at}.title"), title);
+                if title.chars().count() > MAX_TITLE {
+                    check.fail(&format!("{at}.title"), "is too long");
+                }
+                check.scene(&format!("{at}.scene"), scene);
+                (key, tags)
+            }
         };
         for (j, tag) in tags.iter_mut().enumerate() {
             check.text(&format!("{at}.tags[{j}]"), tag);
@@ -329,6 +360,18 @@ impl Check {
                 at,
                 "contains a control character (double each backslash in formulas)",
             );
+        }
+    }
+
+    /// Replaces the scene with its cleaned form, or reports what is wrong with it.
+    fn scene(&mut self, at: &str, scene: &mut String) {
+        match crate::drawing::clean(scene) {
+            Ok(clean) => *scene = clean,
+            Err(problems) => {
+                for why in problems {
+                    self.fail(at, &why);
+                }
+            }
         }
     }
 

@@ -235,6 +235,15 @@ impl Db {
                         "prompt": prompt,
                         "difficulty": difficulty,
                     }),
+                    // A drawing's scene is fetched when it is opened, not with the list.
+                    Item::Drawing {
+                        key, tags, title, ..
+                    } => json!({
+                        "type": item.content.kind(),
+                        "key": key,
+                        "tags": tags,
+                        "title": title,
+                    }),
                     other => serde_json::to_value(other)?,
                 };
                 Ok(ListedItem {
@@ -295,9 +304,9 @@ impl Db {
                         options: shown,
                     })
                 }
-                Item::Note { .. } | Item::Challenge { .. } => Err(Error::Rejected(
-                    "only cards and questions are drilled".into(),
-                )),
+                Item::Note { .. } | Item::Challenge { .. } | Item::Drawing { .. } => Err(
+                    Error::Rejected("only cards and questions are drilled".into()),
+                ),
             })
             .collect()
     }
