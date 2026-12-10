@@ -1,5 +1,7 @@
-/* Theme and utilities only. Preflight (the reset) is added when screens move over. */
+/* Layers, lowest first. `legacy` is app.css: rules still to be replaced by utilities, which win over it. */
+@layer theme, base, legacy, utilities;
 @import "tailwindcss/theme.css" layer(theme);
+@import "./app.css" layer(legacy);
 @import "tailwindcss/utilities.css" layer(utilities);
 
 /* Tailwind colors point at the theme tokens in themes.css, so every theme and light/dark keep working.
