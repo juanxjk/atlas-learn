@@ -1,0 +1,36 @@
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import type { Plugin } from "vite";
+
+// Excalidraw loads its fonts from EXCALIDRAW_ASSET_PATH. Serve them from the app itself so the
+// content security policy needs no remote font source. The 12 MB Chinese font is left out.
+const SKIP = new Set(["Xiaolai"]);
+
+function fontsDir(): string {
+  const require = createRequire(import.meta.url);
+  return join(dirname(require.resolve("@excalidraw/excalidraw")), "fonts");
+}
+
+export function excalidrawAssets(): Plugin {
+  const dir = fontsDir();
+  const folders = readdirSync(dir).filter((n) => !SKIP.has(n) && statSync(join(dir, n)).isDirectory());
+  return {
+    name: "excalidraw-assets",
+    configureServer(server) {
+      server.middlewares.use("/excalidraw/fonts/", (req, res, next) => {
+        const rel = decodeURIComponent((req.url ?? "").split("?")[0]).replace(/^\/+/, "");
+        const folder = rel.split("/")[0];
+        const file = join(dir, rel);
+        if (rel.includes("..") || !folders.includes(folder) || !existsSync(file) || !statSync(file).isFile()) return next();
+        res.setHeader("Content-Type", "font/woff2");
+        res.end(readFileSync(file));
+      });
+    },
+    closeBundle() {
+      const out = join(process.cwd(), "dist", "excalidraw", "fonts");
+      mkdirSync(out, { recursive: true });
+      for (const f of folders) cpSync(join(dir, f), join(out, f), { recursive: true });
+    },
+  };
+}
