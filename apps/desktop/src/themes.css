@@ -1,20 +1,20 @@
 /* Color tokens of every theme. Components use only these. theme.test.ts checks their contrast. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f7f6f2, #16181c);
-  --panel: light-dark(#ffffff, #1f2228);
+  --bg: light-dark(#f8f9fb, #0f1117);
+  --panel: light-dark(#ffffff, #181b24);
   --side: var(--bg);
-  --line: light-dark(#dcd9d0, #33373f);
-  --text: light-dark(#1d1f23, #e8e6e1);
-  --muted: light-dark(#66686e, #9a9da5);
-  --accent: light-dark(#2457a6, #7aa7ee);
+  --line: light-dark(#e3e6ec, #272b36);
+  --text: light-dark(#14171f, #eceef4);
+  --muted: light-dark(#5b6272, #9aa1b2);
+  --accent: light-dark(#4f46e5, #818cf8);
   --primary: var(--accent);
-  --on-primary: var(--bg);
-  --good: light-dark(#1d7a46, #5fc98d);
-  --bad: light-dark(#b3372f, #f0877f);
-  --tok-keyword: light-dark(#8a2da5, #d8a1e8);
-  --tok-string: light-dark(#1d6b3a, #8fd0a4);
-  --tok-number: light-dark(#a1530a, #f0b274);
+  --on-primary: light-dark(#ffffff, #0f1117);
+  --good: light-dark(#15803d, #4ade80);
+  --bad: light-dark(#dc2626, #f87171);
+  --tok-keyword: light-dark(#7e22ce, #c4b5fd);
+  --tok-string: light-dark(#15803d, #86efac);
+  --tok-number: light-dark(#b45309, #fdba74);
 }
 /* Without data-theme the system setting decides. */
 :root[data-theme="light"] {
