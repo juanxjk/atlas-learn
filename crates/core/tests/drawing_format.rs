@@ -1,7 +1,7 @@
 //! The `drawing` item: what the import accepts, how a scene is cleaned, and where it never shows.
 
 use atlas_core::drawing::{
-    MAX_ELEMENTS, MAX_FILL_COST, MAX_POINTS, MAX_SCENE_BYTES, MAX_TOTAL_POINTS,
+    MAX_ELEMENTS, MAX_FILL_LINES, MAX_POINTS, MAX_SCENE_BYTES, MAX_TOTAL_POINTS,
 };
 use atlas_core::format::{self, Item, MAX_PAYLOAD_BYTES, MAX_TITLE};
 use atlas_core::{Db, Error, ImportOptions};
@@ -265,9 +265,10 @@ fn patterned_fills_are_bounded_across_the_scene() {
     let why = errors(&scene(vec![filled("a", 1e6, "dots", 0.001)]));
     assert!(why.contains("fillStyle"), "{why}");
     // Each shape alone is fine; together they are over the limit.
-    // One 1000 x 1000 shape at 0.5 costs 1e6 / 2 = 500_000, so 400 of them reach the limit.
-    let unit = 1000.0 * 1000.0 / (4.0 * 0.5);
-    let count = (MAX_FILL_COST / unit) as usize;
+    // Changed with the measure: the limit counts hatch lines, not area. One 1000 x 1000 shape at
+    // 0.5 draws (1000 + 1000) / 2 = 1000 lines, so 500 of them reach the limit.
+    let unit = (1000.0 + 1000.0) / (4.0 * 0.5);
+    let count = (MAX_FILL_LINES / unit) as usize;
     let many = |n: usize, style: &str| {
         scene(
             (0..n)
@@ -297,6 +298,44 @@ fn patterned_fills_are_bounded_across_the_scene() {
     stored(&scene(vec![frame]));
     // A thick stroke makes the pattern sparse enough.
     stored(&scene(vec![filled("d", 10_000.0, "hachure", 32.0)]));
+}
+
+#[test]
+fn thin_shapes_and_point_loops_pay_for_their_hatch_lines() {
+    let rect = |id: String, width: f64, height: f64, stroke: f64| {
+        json!({ "id": id, "type": "rectangle", "x": 0, "y": 0, "width": width, "height": height,
+                "fillStyle": "hachure", "strokeWidth": stroke, "backgroundColor": "#ffc9c9" })
+    };
+    // Almost no area, but one hatch line every 2 pixels along a million pixels each.
+    let thin = (0..MAX_ELEMENTS)
+        .map(|i| rect(format!("t{i}"), 1e6, 0.001, 0.5))
+        .collect();
+    assert!(errors(&scene(thin)).contains("too large to draw"));
+    // The same count of ordinary shapes, at the editor's default stroke, is far below the limit.
+    let normal = (0..MAX_ELEMENTS)
+        .map(|i| rect(format!("n{i}"), 200.0, 100.0, 2.0))
+        .collect();
+    stored(&scene(normal));
+
+    // A closed line fills the loop its points make, whatever size it declares.
+    let lines = |id: &str, kind: &str, points: Value| {
+        json!({ "id": id, "type": kind, "x": 0, "y": 0, "points": points,
+                "backgroundColor": "#ffc9c9", "fillStyle": "hachure", "strokeWidth": 0.5 })
+    };
+    let wide = json!([[0, 0], [1e6, 0], [1e6, 1e6], [0, 1e6], [0, 0]]);
+    let why = errors(&scene(vec![lines("l", "line", wide.clone())]));
+    assert!(why.contains("too large to draw"), "{why}");
+    let why = errors(&scene(vec![lines("f", "freedraw", wide)]));
+    assert!(why.contains("too large to draw"), "{why}");
+    // A zigzag outline inside a small box is cut by every hatch line many times.
+    let zigzag: Vec<Value> = (0..MAX_POINTS)
+        .map(|i| json!([i as f64 * 0.1, if i % 2 == 0 { 0.0 } else { 1e4 }]))
+        .collect();
+    let why = errors(&scene(vec![lines("z", "freedraw", json!(zigzag))]));
+    assert!(why.contains("too large to draw"), "{why}");
+    // An ordinary filled loop is fine.
+    let blob = json!([[0, 0], [200, 10], [180, 150], [20, 120], [0, 0]]);
+    stored(&scene(vec![lines("b", "line", blob)]));
 }
 
 #[test]

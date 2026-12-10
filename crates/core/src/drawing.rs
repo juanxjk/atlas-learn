@@ -25,15 +25,23 @@ pub const FONT_SIZE: (f64, f64) = (1.0, 1000.0);
 pub const ROUGHNESS: (f64, f64) = (0.0, 2.0);
 /// Range of `opacity`, in percent.
 pub const OPACITY: (f64, f64) = (0.0, 100.0);
-/// Most work all patterned fills of a scene may take together.
+/// Most hatch lines all patterned fills of a scene may draw together.
 ///
-/// A hatched fill draws a line about every `4 * strokeWidth` pixels, so its work grows with
-/// `width * height / (4 * strokeWidth)`. Cross-hatch and zigzag draw about twice as much and
-/// count double. A `solid` fill is one path and a `transparent` (or missing) background draws no
-/// fill, so neither counts. A missing `fillStyle` counts as hachure and a missing `strokeWidth`
-/// as the smallest allowed, so nothing left out costs less than it could. The limit leaves room
-/// for several hundred filled shapes of 1000 by 1000 at the thinnest stroke.
-pub const MAX_FILL_COST: f64 = 200_000_000.0;
+/// The editor fills a shape with one line every `4 * strokeWidth` pixels (its `hachureGap`)
+/// across the whole shape, and each line costs about the same however short it is. So a shape
+/// draws about `(width + height) / (4 * strokeWidth)` lines, whatever its area: a long, thin
+/// shape costs as much as a square. Cross-hatch and zigzag draw twice as many and count double.
+/// A `solid` fill is one path and a `transparent` (or missing) background draws no fill, so
+/// neither counts. A missing `fillStyle` counts as hachure and a missing `strokeWidth` as the
+/// smallest allowed, so nothing left out costs less than it could.
+///
+/// A `line` or `freedraw` fills the loop its `points` make, so its size is the larger of the
+/// declared one and the box around its points, and the length of its outline is added: each
+/// hatch line is cut by every edge of the outline it crosses, so a zigzag outline costs more.
+///
+/// For scale: a 200 by 100 shape at the default stroke of 2 draws under 40 lines, so 5,000 of
+/// them stay under 200,000. A 1000 by 1000 shape at the thinnest stroke draws 1,000 lines.
+pub const MAX_FILL_LINES: f64 = 500_000.0;
 
 const FILL_STYLES: [&str; 4] = ["solid", "hachure", "cross-hatch", "zigzag"];
 const STROKE_STYLES: [&str; 3] = ["solid", "dashed", "dotted"];
@@ -314,14 +322,6 @@ fn element_clean(element: Value, totals: &mut Totals) -> Result<Map<String, Valu
             }
         }
     }
-    let fill = fill_cost(&kind, &map);
-    totals.fill += fill;
-    if totals.fill > MAX_FILL_COST {
-        return Err(format!(
-            "the scene's patterned fills are too large to draw (limit {MAX_FILL_COST}); \
-             use a solid fill, a thicker stroke or smaller shapes"
-        ));
-    }
     if let Some(points) = map.get("points") {
         let Value::Array(points) = points else {
             return Err("points must be a list".into());
@@ -344,6 +344,14 @@ fn element_clean(element: Value, totals: &mut Totals) -> Result<Map<String, Valu
                 return Err("a point must be two numbers within range".into());
             }
         }
+    }
+    let shape = Outline::of(&map);
+    totals.fill += fill_lines(&kind, &map, &shape);
+    if totals.fill > MAX_FILL_LINES {
+        return Err(format!(
+            "the scene's patterned fills are too large to draw (limit {MAX_FILL_LINES} lines); \
+             use a solid fill, a thicker stroke or smaller shapes"
+        ));
     }
     // Text the reader typed or pasted loses stray control characters rather than the whole
     // scene being refused. Anywhere else (ids, names of fields, colors, references) they still
@@ -404,9 +412,50 @@ fn strings_clean(value: &mut Value, depth: usize) -> Result<(), String> {
     Ok(())
 }
 
-/// The work of drawing one element's fill pattern, as described at [`MAX_FILL_COST`].
-/// Called after the fields it reads have been checked.
-fn fill_cost(kind: &str, map: &Map<String, Value>) -> f64 {
+/// How far an element reaches, read from fields that have already been checked.
+struct Outline {
+    /// The larger of the declared size and the box around the points.
+    width: f64,
+    height: f64,
+    /// Length of the path through the points, closed back to the first, counted as `|dx| + |dy|`
+    /// per step so it is never less than the true length. Zero without points.
+    path: f64,
+}
+
+impl Outline {
+    fn of(map: &Map<String, Value>) -> Self {
+        let size = |key| map.get(key).and_then(Value::as_f64).unwrap_or(0.0).abs();
+        let mut outline = Outline {
+            width: size("width"),
+            height: size("height"),
+            path: 0.0,
+        };
+        let points: Vec<(f64, f64)> = match map.get("points") {
+            Some(Value::Array(points)) => points
+                .iter()
+                .filter_map(|p| Some((p.get(0)?.as_f64()?, p.get(1)?.as_f64()?)))
+                .collect(),
+            _ => Vec::new(),
+        };
+        if let Some(&first) = points.first() {
+            let (mut low, mut high) = (first, first);
+            let mut last = first;
+            for &(x, y) in &points {
+                low = (low.0.min(x), low.1.min(y));
+                high = (high.0.max(x), high.1.max(y));
+                outline.path += (x - last.0).abs() + (y - last.1).abs();
+                last = (x, y);
+            }
+            outline.path += (first.0 - last.0).abs() + (first.1 - last.1).abs();
+            outline.width = outline.width.max(high.0 - low.0);
+            outline.height = outline.height.max(high.1 - low.1);
+        }
+        outline
+    }
+}
+
+/// The hatch lines one element's fill draws, as described at [`MAX_FILL_LINES`].
+fn fill_lines(kind: &str, map: &Map<String, Value>, shape: &Outline) -> f64 {
     if !FILLED.contains(&kind) {
         return 0.0;
     }
@@ -419,12 +468,11 @@ fn fill_cost(kind: &str, map: &Map<String, Value>) -> f64 {
         Some("cross-hatch" | "zigzag") => 2.0,
         _ => 1.0,
     };
-    let size = |key| map.get(key).and_then(Value::as_f64).unwrap_or(0.0).abs();
     let stroke = map
         .get("strokeWidth")
         .and_then(Value::as_f64)
         .unwrap_or(STROKE_WIDTH.0);
-    weight * size("width") * size("height") / (4.0 * stroke)
+    weight * (shape.width + shape.height + shape.path) / (4.0 * stroke)
 }
 
 fn color_ok(color: &str) -> bool {
