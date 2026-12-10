@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" alt="Atlas Learn logo" width="128"></p>
+
 # Atlas Learn
 
 **Organize what you study, then drill it until it sticks.**
