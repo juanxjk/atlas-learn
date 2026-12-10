@@ -30,6 +30,11 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Note editor shortcuts: Cmd or Ctrl + S saves, Esc cancels when you are not typing in a field.
 - Color themes: light, dark, black and white, developer and colorful, or follow your system (default).
 
+### Changed
+
+- A cleaner, flat look with vivid colors in light and dark. The light/dark and theme choices still work.
+- The interface is now styled with Tailwind CSS instead of one hand-written stylesheet.
+
 ### Security
 
 - Content is shown without raw HTML, remote images or clickable links.

@@ -4,7 +4,6 @@
 }
 body { margin: 0; background: var(--bg); color: var(--text); }
 ::placeholder { color: var(--muted); }
-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .actions { margin-top: 1rem; }
 .panel { margin: 1rem 0; }
 label { display: block; margin: .35rem 0; }
