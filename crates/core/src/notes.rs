@@ -52,14 +52,64 @@ impl Db {
         tags: Vec<String>,
         now: i64,
     ) -> Result<i64> {
-        let content = serde_json::to_string(&validate(&note(title, body, tags), None)?)?;
+        self.create(topic, &note(title, body, tags), now)
+    }
+
+    /// Adds a drawing to a topic. The scene goes through the same checks as an import.
+    pub fn create_drawing(
+        &mut self,
+        topic: i64,
+        title: &str,
+        scene: &str,
+        now: i64,
+    ) -> Result<i64> {
+        self.create(topic, &drawing(title, scene, Vec::new()), now)
+    }
+
+    /// The scene of a drawing, which the item lists leave out.
+    pub fn drawing(&self, id: i64) -> Result<StoredDrawing> {
+        let (item, revision) = self.item(id).map_err(|e| match e {
+            Error::Sql(rusqlite::Error::QueryReturnedNoRows) => {
+                Error::Rejected("this drawing no longer exists".into())
+            }
+            other => other,
+        })?;
+        match item {
+            Item::Drawing { title, scene, .. } => Ok(StoredDrawing {
+                id,
+                revision,
+                title,
+                scene,
+            }),
+            _ => Err(Error::Rejected("this item is not a drawing".into())),
+        }
+    }
+
+    /// Saves a drawing over `revision`, under the same terms as a note. Its tags stay.
+    pub fn update_drawing(
+        &mut self,
+        id: i64,
+        revision: i64,
+        title: &str,
+        scene: &str,
+        now: i64,
+    ) -> Result<i64> {
+        let tags = match self.item(id) {
+            Ok((Item::Drawing { tags, .. }, _)) => tags,
+            _ => Vec::new(),
+        };
+        self.replace(id, revision, &drawing(title, scene, tags), now)
+    }
+
+    fn create(&mut self, topic: i64, item: &Item, now: i64) -> Result<i64> {
+        let content = serde_json::to_string(&validate(item, None)?)?;
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let batch = edit_batch(&tx, now)?;
         tx.execute(
-            "INSERT INTO items (topic_id, kind, content, revision) VALUES (?1, 'note', ?2, 1)",
-            params![topic, content],
+            "INSERT INTO items (topic_id, kind, content, revision) VALUES (?1, ?2, ?3, 1)",
+            params![topic, item.kind(), content],
         )?;
         let id = tx.last_insert_rowid();
         tx.execute(
@@ -132,6 +182,24 @@ impl Db {
         )?;
         tx.commit()?;
         Ok(next)
+    }
+}
+
+/// A drawing as the app shows it for editing.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct StoredDrawing {
+    pub id: i64,
+    pub revision: i64,
+    pub title: String,
+    pub scene: String,
+}
+
+fn drawing(title: &str, scene: &str, tags: Vec<String>) -> Item {
+    Item::Drawing {
+        key: None,
+        tags,
+        title: title.into(),
+        scene: scene.into(),
     }
 }
 

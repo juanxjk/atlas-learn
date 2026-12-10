@@ -50,6 +50,8 @@ export async function mountEditor(host: HTMLElement, options: EditorOptions): Pr
     langCode: options.langCode ?? "en",
     onChange: () => options.onChange(),
     validateEmbeddable: false,
+    // Pasted pictures would become image elements, which cannot be saved.
+    onPaste: (data: { files?: unknown }) => !data.files || Object.keys(data.files as object).length === 0,
     aiEnabled: false,
     onLinkOpen: (_el: unknown, ev: { preventDefault(): void }) => ev.preventDefault(),
     UIOptions: {
