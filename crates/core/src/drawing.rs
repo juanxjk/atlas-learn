@@ -56,6 +56,87 @@ const TYPES: [&str; 8] = [
 /// Keys of an element that are never kept.
 const DROPPED: [&str; 2] = ["customData", "link"];
 
+/// Keys every element of Excalidraw 0.18.1 has (`_ExcalidrawElementBase` in its types), less
+/// `link` and `customData`. Any key not listed here or in [`own_keys`] is dropped, so a scene
+/// carries only what the editor itself writes. Legacy keys that the editor would migrate
+/// (`strokeSharpness`, `boundElementIds`, `font`) are dropped too: `font` would set a size
+/// without the `fontSize` check.
+const BASE_KEYS: [&str; 25] = [
+    "id",
+    "type",
+    "x",
+    "y",
+    "width",
+    "height",
+    "angle",
+    "strokeColor",
+    "backgroundColor",
+    "fillStyle",
+    "strokeWidth",
+    "strokeStyle",
+    "roughness",
+    "opacity",
+    "roundness",
+    "seed",
+    "version",
+    "versionNonce",
+    "index",
+    "isDeleted",
+    "groupIds",
+    "frameId",
+    "boundElements",
+    "updated",
+    "locked",
+];
+
+/// Keys only one type of element has, from the same types.
+fn own_keys(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "text" => &[
+            "fontSize",
+            "fontFamily",
+            "text",
+            "textAlign",
+            "verticalAlign",
+            "containerId",
+            "originalText",
+            "autoResize",
+            "lineHeight",
+        ],
+        "line" => &[
+            "points",
+            "lastCommittedPoint",
+            "startBinding",
+            "endBinding",
+            "startArrowhead",
+            "endArrowhead",
+        ],
+        "arrow" => &[
+            "points",
+            "lastCommittedPoint",
+            "startBinding",
+            "endBinding",
+            "startArrowhead",
+            "endArrowhead",
+            "elbowed",
+            "fixedSegments",
+            "startIsSpecial",
+            "endIsSpecial",
+        ],
+        "freedraw" => &[
+            "points",
+            "pressures",
+            "simulatePressure",
+            "lastCommittedPoint",
+        ],
+        "frame" => &["name"],
+        _ => &[],
+    }
+}
+
+/// Characters of a key at any depth of an element.
+const MAX_KEY: usize = 100;
+
 /// The scene as stored: only `elements` and the two page settings that are kept.
 pub fn clean(scene: &str) -> Result<String, Vec<String>> {
     if scene.len() > MAX_SCENE_BYTES {
@@ -220,6 +301,8 @@ fn element_clean(element: Value, totals: &mut Totals) -> Result<Map<String, Valu
     for key in DROPPED {
         map.remove(key);
     }
+    let own = own_keys(&kind);
+    map.retain(|key, _| BASE_KEYS.contains(&key.as_str()) || own.contains(&key.as_str()));
     for key in ["x", "y", "width", "height"] {
         if let Some(value) = map.get(key) {
             match value.as_f64() {
@@ -288,9 +371,21 @@ fn strings_clean(value: &mut Value, depth: usize) -> Result<(), String> {
         Value::Array(list) => list
             .iter_mut()
             .try_for_each(|v| strings_clean(v, depth + 1))?,
+        // Keys follow the same rules as values, and are rebuilt so two keys that become the same
+        // once normalized are caught.
         Value::Object(map) => {
-            for (_, v) in map.iter_mut() {
-                strings_clean(v, depth + 1)?;
+            for (key, mut v) in std::mem::take(map) {
+                if key.chars().any(char::is_control) {
+                    return Err("has a control character in a field name".into());
+                }
+                let key: String = key.nfc().collect();
+                if key.chars().count() > MAX_KEY {
+                    return Err("has a field name that is too long".into());
+                }
+                strings_clean(&mut v, depth + 1)?;
+                if map.insert(key, v).is_some() {
+                    return Err("has two fields with the same name".into());
+                }
             }
         }
         Value::Null | Value::Bool(_) | Value::Number(_) => {}

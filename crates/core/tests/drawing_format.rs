@@ -334,3 +334,138 @@ fn importing_the_same_drawing_again_changes_nothing() {
     let again = db.import(&json, "t", CREATE, NOW).unwrap();
     assert_eq!((again.added, again.unchanged), (0, 1));
 }
+
+/// Fields every element of the real editor (Excalidraw 0.18.1) carries.
+fn real(id: &str, kind: &str, extra: Value) -> Value {
+    let mut e = json!({
+        "id": id, "type": kind, "x": 120.5, "y": -40.25, "width": 180, "height": 90, "angle": 0,
+        "strokeColor": "#1e1e1e", "backgroundColor": "#a5d8ff", "fillStyle": "hachure",
+        "strokeWidth": 2, "strokeStyle": "solid", "roughness": 1, "opacity": 100,
+        "groupIds": ["g1_Ab-3"], "frameId": null, "index": "a0",
+        "roundness": { "type": 3 }, "seed": 1_968_410_350, "version": 14,
+        "versionNonce": 361_174_001, "isDeleted": false,
+        "boundElements": [{ "id": "arrow_1", "type": "arrow" }],
+        "updated": 1_733_000_000_000u64, "link": null, "locked": false
+    });
+    for (key, value) in extra.as_object().unwrap() {
+        e[key] = value.clone();
+    }
+    e
+}
+
+#[test]
+fn elements_from_the_real_editor_come_back_unchanged() {
+    let elements = vec![
+        real("rect_1", "rectangle", json!({})),
+        real(
+            "diamond_1",
+            "diamond",
+            json!({ "fillStyle": "cross-hatch" }),
+        ),
+        real(
+            "ellipse_1",
+            "ellipse",
+            json!({ "fillStyle": "zigzag", "roundness": null }),
+        ),
+        real(
+            "arrow_1",
+            "arrow",
+            json!({
+                "points": [[0, 0], [90.5, 10], [180, 90]], "lastCommittedPoint": null,
+                "startBinding": { "elementId": "rect_1", "focus": 0.12, "gap": 4 },
+                "endBinding": { "elementId": "ellipse_1", "focus": -0.3, "gap": 1, "fixedPoint": [0.5, 1] },
+                "startArrowhead": null, "endArrowhead": "triangle", "elbowed": false,
+                "fixedSegments": [{ "start": [0, 0], "end": [90.5, 0], "index": 1 }],
+                "startIsSpecial": null, "endIsSpecial": null, "backgroundColor": "transparent",
+                "roundness": { "type": 2 }, "boundElements": null
+            }),
+        ),
+        real(
+            "line_1",
+            "line",
+            json!({
+                "points": [[0, 0], [60, 30], [0, 90], [0, 0]], "lastCommittedPoint": [0, 0],
+                "startBinding": null, "endBinding": null, "startArrowhead": null,
+                "endArrowhead": null
+            }),
+        ),
+        real(
+            "pen_1",
+            "freedraw",
+            json!({
+                "points": [[0, 0], [1.5, 2], [3, 5.25]], "pressures": [0.5, 0.6, 0.4],
+                "simulatePressure": false, "lastCommittedPoint": null, "backgroundColor": "transparent"
+            }),
+        ),
+        real(
+            "text_1",
+            "text",
+            json!({
+                "fontSize": 20, "fontFamily": 5, "text": "Mitose\nfase 1",
+                "textAlign": "center", "verticalAlign": "middle", "containerId": "rect_1",
+                "originalText": "Mitose fase 1", "autoResize": true, "lineHeight": 1.25,
+                "backgroundColor": "transparent", "roundness": null
+            }),
+        ),
+        real(
+            "frame_1",
+            "frame",
+            json!({ "name": "Célula", "backgroundColor": "transparent", "roundness": null }),
+        ),
+    ];
+    let kept = stored(&scene(elements.clone()));
+    let kept = kept["elements"].as_array().unwrap();
+    assert_eq!(kept.len(), elements.len());
+    for (mut wanted, got) in elements.into_iter().zip(kept) {
+        // `link: null` is the only field left out.
+        wanted.as_object_mut().unwrap().remove("link");
+        assert_eq!(&wanted, got);
+    }
+}
+
+#[test]
+fn keeps_only_the_fields_the_editor_uses() {
+    let mut e = real("a", "rectangle", json!({}));
+    e["onclick"] = json!("alert(1)");
+    e["__proto__"] = json!({ "polluted": true });
+    e["font"] = json!("99999px Virgil");
+    e["fileId"] = json!("abc");
+    // Fields of another type are dropped too: a rectangle has no text.
+    e["text"] = json!("hidden");
+    e["points"] = json!([[0, 0], [1, 1]]);
+    let kept = stored(&scene(vec![e]));
+    let fields = kept["elements"][0].as_object().unwrap();
+    for gone in [
+        "onclick",
+        "__proto__",
+        "font",
+        "fileId",
+        "text",
+        "points",
+        "link",
+    ] {
+        assert!(!fields.contains_key(gone), "{gone}");
+    }
+    assert_eq!(fields["strokeColor"], "#1e1e1e");
+}
+
+#[test]
+fn field_names_are_normalized_and_checked_at_every_depth() {
+    // Inside a kept field, names are normalized like text.
+    let mut e = real("a", "rectangle", json!({}));
+    e["roundness"] = json!({ "type": 3, "valu\u{65}\u{301}": 1 });
+    let kept = stored(&scene(vec![e]));
+    assert_eq!(kept["elements"][0]["roundness"]["valu\u{e9}"], 1);
+
+    let mut control = real("a", "rectangle", json!({}));
+    control["roundness"] = json!({ "type\u{7}": 3 });
+    assert!(errors(&scene(vec![control])).contains("field name"));
+
+    let mut twins = real("a", "rectangle", json!({}));
+    twins["roundness"] = json!({ "\u{e9}": 1, "e\u{301}": 2 });
+    assert!(errors(&scene(vec![twins])).contains("same name"));
+
+    let mut long = real("a", "rectangle", json!({}));
+    long["roundness"] = json!({ "k".repeat(101): 1 });
+    assert!(errors(&scene(vec![long])).contains("field name"));
+}
