@@ -42,6 +42,15 @@ pub const OPACITY: (f64, f64) = (0.0, 100.0);
 /// For scale: a 200 by 100 shape at the default stroke of 2 draws under 40 lines, so 5,000 of
 /// them stay under 200,000. A 1000 by 1000 shape at the thinnest stroke draws 1,000 lines.
 pub const MAX_FILL_LINES: f64 = 500_000.0;
+/// Most dashes and dots all dashed and dotted outlines of a scene may draw together.
+///
+/// The editor repeats a dash every `16 + strokeWidth` pixels and a dot every `7.5 + strokeWidth`,
+/// so an outline draws its length divided by that. A rectangle, diamond or ellipse is counted as
+/// `2 * (width + height)` long, a line or arrow as the path through its points; a freehand
+/// stroke is never dashed. For scale: a 200 by 100 dashed shape at the default stroke draws
+/// about 33 dashes. The steps of an ellipse's outline grow with the square root of its size and
+/// are already bounded by [`MAX_COORDINATE`], so they need no limit of their own.
+pub const MAX_DASHES: f64 = 1_000_000.0;
 
 const FILL_STYLES: [&str; 4] = ["solid", "hachure", "cross-hatch", "zigzag"];
 const STROKE_STYLES: [&str; 3] = ["solid", "dashed", "dotted"];
@@ -247,6 +256,7 @@ pub fn clean(scene: &str) -> Result<String, Vec<String>> {
 struct Totals {
     points: usize,
     fill: f64,
+    dashes: f64,
 }
 
 fn id_ok(id: &str) -> bool {
@@ -351,6 +361,13 @@ fn element_clean(element: Value, totals: &mut Totals) -> Result<Map<String, Valu
         return Err(format!(
             "the scene's patterned fills are too large to draw (limit {MAX_FILL_LINES} lines); \
              use a solid fill, a thicker stroke or smaller shapes"
+        ));
+    }
+    totals.dashes += dashes(&kind, &map, &shape);
+    if totals.dashes > MAX_DASHES {
+        return Err(format!(
+            "the scene's dashed and dotted outlines are too long to draw (limit {MAX_DASHES} \
+             dashes); use solid outlines or smaller shapes"
         ));
     }
     // Text the reader typed or pasted loses stray control characters rather than the whole
@@ -473,6 +490,25 @@ fn fill_lines(kind: &str, map: &Map<String, Value>, shape: &Outline) -> f64 {
         .and_then(Value::as_f64)
         .unwrap_or(STROKE_WIDTH.0);
     weight * (shape.width + shape.height + shape.path) / (4.0 * stroke)
+}
+
+/// The dashes or dots one element's outline draws, as described at [`MAX_DASHES`].
+fn dashes(kind: &str, map: &Map<String, Value>, shape: &Outline) -> f64 {
+    let stroke = map
+        .get("strokeWidth")
+        .and_then(Value::as_f64)
+        .unwrap_or(STROKE_WIDTH.0);
+    let period = match map.get("strokeStyle").and_then(Value::as_str) {
+        Some("dashed") => 16.0 + stroke,
+        Some("dotted") => 7.5 + stroke,
+        _ => return 0.0,
+    };
+    let length = match kind {
+        "rectangle" | "diamond" | "ellipse" => 2.0 * (shape.width + shape.height),
+        "line" | "arrow" => shape.path,
+        _ => 0.0,
+    };
+    length / period
 }
 
 fn color_ok(color: &str) -> bool {

@@ -339,6 +339,41 @@ fn thin_shapes_and_point_loops_pay_for_their_hatch_lines() {
 }
 
 #[test]
+fn dashed_and_dotted_outlines_are_bounded_across_the_scene() {
+    let rect = |id: String, width: f64, style: &str, stroke: f64| {
+        json!({ "id": id, "type": "rectangle", "x": 0, "y": 0, "width": width, "height": 0.001,
+                "strokeStyle": style, "strokeWidth": stroke })
+    };
+    let many = |count: usize, width: f64, style: &str, stroke: f64| {
+        scene(
+            (0..count)
+                .map(|i| rect(format!("r{i}"), width, style, stroke))
+                .collect(),
+        )
+    };
+    for style in ["dashed", "dotted"] {
+        assert!(errors(&many(MAX_ELEMENTS, 1e6, style, 0.5)).contains("too long to draw"));
+        stored(&many(MAX_ELEMENTS, 200.0, style, 2.0));
+    }
+    // Solid outlines and a missing style draw no dashes.
+    stored(&many(MAX_ELEMENTS, 1e6, "solid", 0.5));
+    let mut bare = many(MAX_ELEMENTS, 1e6, "solid", 0.5);
+    for e in bare["elements"].as_array_mut().unwrap() {
+        e.as_object_mut().unwrap().remove("strokeStyle");
+    }
+    stored(&bare);
+
+    // A line or arrow counts the path through its points, whatever size it declares.
+    let arrows = (0..MAX_ELEMENTS)
+        .map(|i| {
+            json!({ "id": format!("a{i}"), "type": "arrow", "strokeStyle": "dotted",
+                    "points": [[0, 0], [1e6, 0]] })
+        })
+        .collect();
+    assert!(errors(&scene(arrows)).contains("too long to draw"));
+}
+
+#[test]
 fn size_and_title_limits() {
     let mut big = element("a");
     big["type"] = json!("text");
