@@ -66,6 +66,20 @@ impl Db {
         self.create(topic, &drawing(title, scene, Vec::new()), now)
     }
 
+    /// Adds a drawing made from the text of a `.excalidraw` file.
+    pub fn import_excalidraw(
+        &mut self,
+        topic: i64,
+        title: &str,
+        file: &str,
+        now: i64,
+    ) -> Result<i64> {
+        let scene = crate::drawing::from_excalidraw_file(file).map_err(|list| {
+            Error::Invalid(list.into_iter().map(|why| format!("file: {why}")).collect())
+        })?;
+        self.create_drawing(topic, title, &scene, now)
+    }
+
     /// The scene of a drawing, which the item lists leave out.
     pub fn drawing(&self, id: i64) -> Result<StoredDrawing> {
         let (item, revision) = self.item(id).map_err(|e| match e {

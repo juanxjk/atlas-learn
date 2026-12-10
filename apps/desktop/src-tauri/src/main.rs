@@ -269,6 +269,19 @@ fn create_drawing(
 }
 
 #[tauri::command(async)]
+fn import_excalidraw(
+    app: State<App>,
+    profile: String,
+    topic: i64,
+    title: String,
+    file: String,
+) -> Reply<i64> {
+    app.with(&profile, |db| {
+        db.import_excalidraw(topic, &title, &file, now())
+    })
+}
+
+#[tauri::command(async)]
 fn drawing(app: State<App>, profile: String, id: i64) -> Reply<atlas_core::notes::StoredDrawing> {
     app.with(&profile, |db| db.drawing(id))
 }
@@ -446,6 +459,7 @@ fn main() {
             create_note,
             update_note,
             create_drawing,
+            import_excalidraw,
             drawing,
             update_drawing,
             update_item,

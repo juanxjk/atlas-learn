@@ -231,3 +231,25 @@ fn color_ok(color: &str) -> bool {
 fn clip(text: &str) -> String {
     text.chars().filter(|c| !c.is_control()).take(40).collect()
 }
+
+/// The scene inside the text of a `.excalidraw` file: only the elements and the page settings are
+/// kept. A file that carries pictures is refused like any other scene.
+pub fn from_excalidraw_file(text: &str) -> Result<String, Vec<String>> {
+    if text.len() > MAX_SCENE_BYTES * 2 {
+        return Err(vec!["the file is too large".into()]);
+    }
+    let value: Value = serde_json::from_str(text).map_err(|e| vec![format!("is not JSON: {e}")])?;
+    let Value::Object(mut root) = value else {
+        return Err(vec!["must be an object".into()]);
+    };
+    if root.get("type").and_then(Value::as_str) != Some("excalidraw") {
+        return Err(vec!["this is not an Excalidraw file".into()]);
+    }
+    let mut scene = Map::new();
+    for key in ["elements", "appState", "files"] {
+        if let Some(value) = root.remove(key) {
+            scene.insert(key.into(), value);
+        }
+    }
+    clean(&Value::Object(scene).to_string())
+}

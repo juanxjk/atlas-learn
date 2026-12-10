@@ -98,3 +98,53 @@ fn saving_keeps_tags_and_key_of_an_imported_drawing() {
     assert_eq!(listed["tags"], json!(["bio"]));
     assert_eq!(listed["title"], "Cell 2");
 }
+
+fn file(extra: Value) -> String {
+    let mut file = json!({
+        "type": "excalidraw",
+        "version": 2,
+        "source": "https://excalidraw.com",
+        "elements": [{ "id": "a", "type": "rectangle", "x": 0, "y": 0, "width": 10, "height": 10, "link": null, "isDeleted": false }],
+        "appState": { "viewBackgroundColor": "#ffffff", "gridSize": null, "collaborators": [], "zoom": { "value": 1 } },
+        "files": {}
+    });
+    for (name, value) in extra.as_object().unwrap() {
+        file[name] = value.clone();
+    }
+    file.to_string()
+}
+
+#[test]
+fn imports_an_excalidraw_file_keeping_only_the_scene() {
+    let (mut db, topic) = setup();
+    let id = db
+        .import_excalidraw(topic, "From file", &file(json!({})), NOW)
+        .unwrap();
+    let scene: Value = serde_json::from_str(&db.drawing(id).unwrap().scene).unwrap();
+    assert_eq!(scene["elements"].as_array().unwrap().len(), 1);
+    assert!(scene["appState"].get("zoom").is_none());
+    assert!(scene.get("source").is_none());
+}
+
+#[test]
+fn refuses_hostile_or_wrong_files_and_stores_nothing() {
+    let (mut db, topic) = setup();
+    let image = json!({ "elements": [{ "id": "i", "type": "image", "x": 0, "y": 0 }] });
+    let pictures = json!({ "files": { "f": { "dataURL": "data:image/png;base64,AAAA" } } });
+    let link = json!({ "elements": [{ "id": "l", "type": "rectangle", "x": 0, "y": 0, "link": "javascript:alert(1)" }] });
+    for attack in [image, pictures, link] {
+        let result = db.import_excalidraw(topic, "x", &file(attack.clone()), NOW);
+        assert!(matches!(result, Err(Error::Invalid(_))), "{attack}");
+    }
+    let library = json!({ "type": "excalidrawlib" }).to_string();
+    for text in ["nope", "[]", "{}", library.as_str()] {
+        assert!(
+            db.import_excalidraw(topic, "x", text, NOW).is_err(),
+            "{text}"
+        );
+    }
+    let pad = "x".repeat(2_100_000);
+    let huge = format!("{{\"type\":\"excalidraw\",\"elements\":[],\"pad\":\"{pad}\"}}");
+    assert!(db.import_excalidraw(topic, "x", &huge, NOW).is_err());
+    assert_eq!(db.listed_items(topic).unwrap().len(), 0);
+}

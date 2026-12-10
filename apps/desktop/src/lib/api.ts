@@ -129,6 +129,8 @@ export const apiFor = (profile: string) => ({
     invoke<number>("update_note", { profile, id, revision, title, body, tags }),
   createDrawing: (topic: number, title: string, scene: string) =>
     invoke<number>("create_drawing", { profile, topic, title, scene }),
+  importExcalidraw: (topic: number, title: string, file: string) =>
+    invoke<number>("import_excalidraw", { profile, topic, title, file }),
   drawing: (id: number) => invoke<Drawing>("drawing", { profile, id }),
   updateDrawing: (id: number, revision: number, title: string, scene: string) =>
     invoke<number>("update_drawing", { profile, id, revision, title, scene }),

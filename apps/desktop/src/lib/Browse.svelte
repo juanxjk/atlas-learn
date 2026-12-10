@@ -1,5 +1,6 @@
 <script lang="ts">
   import FilePlus from "@lucide/svelte/icons/file-plus";
+  import FileUp from "@lucide/svelte/icons/file-up";
   import PenLine from "@lucide/svelte/icons/pen-line";
   import Pencil from "@lucide/svelte/icons/pencil";
   import { onMount } from "svelte";
@@ -31,6 +32,30 @@
       drawing = await api.drawing(id);
     } catch (e) {
       error = failure(e).message;
+    }
+  }
+
+  /** The most a `.excalidraw` file may weigh before it is even read. */
+  const MAX_FILE = 2_000_000;
+
+  async function importFile(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    error = "";
+    if (file.size > MAX_FILE) {
+      error = "This file is too large to import.";
+      return;
+    }
+    try {
+      const title = file.name.replace(/\.excalidraw$/i, "").trim().slice(0, 120) || "Drawing";
+      await api.importExcalidraw(topic, title, await file.text());
+      await load();
+      done();
+    } catch (e) {
+      const f = failure(e);
+      error = [f.message, ...f.details].join(" ");
     }
   }
 
@@ -66,6 +91,10 @@
 <div class="actions">
   <button class="btn" onclick={() => (editing = "new")}><FilePlus size={16} /> New note</button>
   <button class="btn" onclick={() => (drawing = "new")}><PenLine size={16} /> New drawing</button>
+  <label class="btn cursor-pointer">
+    <FileUp size={16} /> Import .excalidraw
+    <input class="sr-only" type="file" accept=".excalidraw,application/json" onchange={importFile} />
+  </label>
 </div>
 {#each items ?? [] as item (item.id)}
   {@const content = item.content}
