@@ -19,6 +19,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Markdown note editor with live preview, formatting buttons and code highlighting.
 - Edit your cards and multiple-choice questions, with a preview. Review progress is kept.
 - Drawings in a topic, made offline with the Excalidraw editor, with a preview and `.excalidraw` file import.
+- Turn Mermaid flowcharts and sequence diagrams into editable shapes from the drawing editor's More tools menu.
 - Separate profiles, each with its own topics and progress (no passwords).
 - Profiles screen to create, rename and switch profiles, showing what each holds and when it was last studied.
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
