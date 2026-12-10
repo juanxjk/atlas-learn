@@ -187,9 +187,12 @@ impl Db {
             return Err(Error::Rejected(format!("this item is not a {noun}")));
         }
         if current != revision {
-            return Err(Error::Rejected(format!(
-                "this {noun} changed since you opened it; copy your text and open it again"
-            )));
+            // A drawing has no text to copy out: it has to be opened again as it is now.
+            return Err(Error::Rejected(if matches!(item, Item::Drawing { .. }) {
+                "this drawing changed since you opened it; close it and open it again".into()
+            } else {
+                format!("this {noun} changed since you opened it; copy your text and open it again")
+            }));
         }
         let tags = match tags {
             Some(tags) if keep_tags => Some(serde_json::from_str(&tags)?),

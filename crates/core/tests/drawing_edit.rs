@@ -52,7 +52,9 @@ fn a_stale_save_is_refused_and_changes_nothing() {
     let Err(Error::Rejected(why)) = db.update_drawing(id, 1, "Cell", &scene(30), NOW) else {
         panic!("expected a refusal")
     };
-    assert!(why.contains("changed since"));
+    assert!(why.contains("drawing changed since"), "{why}");
+    assert!(why.contains("open it again"), "{why}");
+    assert!(!why.contains("copy your text"), "{why}");
     assert!(db.drawing(id).unwrap().scene.contains("20"));
 }
 
