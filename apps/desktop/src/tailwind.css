@@ -94,3 +94,18 @@
     outline-offset: 2px;
   }
 }
+
+/* A call/expected/got list, as in the challenge description and the test results. */
+@utility example-list {
+  @apply my-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 rounded-md border border-line bg-bg px-2.5 py-1.5;
+  & dt {
+    @apply text-[.85rem] text-muted;
+  }
+  & dd {
+    @apply m-0 max-h-32 min-w-0 overflow-auto text-[.85rem] [overflow-wrap:anywhere];
+  }
+}
+
+@utility btn-sm {
+  @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1 text-[.85rem] text-ink transition-colors hover:not-disabled:border-accent hover:not-disabled:text-accent disabled:cursor-default disabled:opacity-60;
+}

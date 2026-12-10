@@ -74,9 +74,9 @@
       <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Question preview"><Markdown source={draft.prompt} /></section>
     </div>
     {#each draft.options as option, i (option.id)}
-      <fieldset class:right={option.correct}>
+      <fieldset class={["my-3 min-w-0 rounded-md px-3 pb-2.5 pt-1", option.correct ? "border-2 border-good" : "border border-line"]}>
         <legend>Option {i + 1}</legend>
-        <div class="option-bar">
+        <div class="flex items-center justify-between gap-2">
           <label>
             <input type="radio" name="correct" checked={option.correct} onchange={() => markCorrect(option.id)} />
             Correct answer

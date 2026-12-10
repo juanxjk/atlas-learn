@@ -44,7 +44,7 @@
 </script>
 
 <div class="challenge-list">
-  <header>
+  <header class="flex flex-wrap items-center justify-between gap-4">
     <h2>Challenges</h2>
     <button class="btn" onclick={addExamples} disabled={busy}><Plus size={16} /> Add example challenges</button>
   </header>

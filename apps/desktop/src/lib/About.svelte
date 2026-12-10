@@ -31,9 +31,9 @@
 </script>
 
 {#snippet address(link: LinkName, label: string)}
-  <span class="address">
-    <code>{LINKS[link]}</code>
-    <button class="btn" aria-label={label} disabled={busy} onclick={() => openLink(link)}>
+  <span class="mt-1 flex flex-wrap items-center gap-2">
+    <code class="select-all [overflow-wrap:anywhere]">{LINKS[link]}</code>
+    <button class="btn-sm" aria-label={label} disabled={busy} onclick={() => openLink(link)}>
       <ExternalLink size={14} /> Open
     </button>
   </span>
@@ -59,7 +59,7 @@
   </article>
 
   <article class="panel">
-    <dl class="facts">
+    <dl class="[&_dd]:mx-0 [&_dd]:mb-3.5 [&_dd]:mt-0.5 [&_dt]:text-xs [&_dt]:uppercase [&_dt]:tracking-wider [&_dt]:text-muted">
       <dt>Author</dt>
       <dd>Juan Carlos {@render address("author", "Open the author's GitHub page")}</dd>
       <dt>Source code</dt>
