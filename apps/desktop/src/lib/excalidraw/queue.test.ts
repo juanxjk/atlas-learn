@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { Cancelled, createQueue } from "./queue";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Cancelled, createQueue, JOB_TIMEOUT_MS, TimedOut } from "./queue";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -43,5 +43,39 @@ describe("createQueue", () => {
     const good = enqueue(async () => "fine");
     await expect(bad.done).rejects.toThrow("broken scene");
     await expect(good.done).resolves.toBe("fine");
+  });
+
+  describe("with a stuck job", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("gives up on it after the timeout and runs the next one", async () => {
+      vi.useFakeTimers();
+      const enqueue = createQueue();
+      const stuck = enqueue(() => new Promise<string>(() => {}));
+      const stuckFailed = expect(stuck.done).rejects.toBeInstanceOf(TimedOut);
+      let started = false;
+      const next = enqueue(async () => {
+        started = true;
+        return "drawn";
+      });
+      await vi.advanceTimersByTimeAsync(JOB_TIMEOUT_MS - 1);
+      expect(started).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await stuckFailed;
+      await expect(next.done).resolves.toBe("drawn");
+    });
+
+    it("counts time from when a job starts, not from when it was queued", async () => {
+      vi.useFakeTimers();
+      const enqueue = createQueue();
+      const slow = enqueue(() => new Promise<string>((r) => setTimeout(() => r("slow"), JOB_TIMEOUT_MS - 1000)));
+      const second = enqueue(() => new Promise<string>((r) => setTimeout(() => r("second"), JOB_TIMEOUT_MS - 1000)));
+      await vi.advanceTimersByTimeAsync(2 * (JOB_TIMEOUT_MS - 1000));
+      await expect(slow.done).resolves.toBe("slow");
+      await expect(second.done).resolves.toBe("second");
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

@@ -302,6 +302,18 @@ fn element_clean(element: Value, totals: &mut Totals) -> Result<Map<String, Valu
         Some(Value::String(id)) if id_ok(id) => {}
         _ => return Err("needs an id of 1 to 200 letters, digits, _ or -".into()),
     }
+    // A link is refused rather than dropped, so the reader learns it was not kept.
+    match map.get("link") {
+        None | Some(Value::Null) => {}
+        Some(_) => return Err("links are not supported".into()),
+    }
+    // Fields the editor does not use for this type go first, so one that would be dropped
+    // anyway never refuses the scene.
+    for key in DROPPED {
+        map.remove(key);
+    }
+    let own = own_keys(&kind);
+    map.retain(|key, _| BASE_KEYS.contains(&key.as_str()) || own.contains(&key.as_str()));
     one_of(&map, "fillStyle", &FILL_STYLES)?;
     one_of(&map, "strokeStyle", &STROKE_STYLES)?;
     in_range(&map, "strokeWidth", STROKE_WIDTH)?;
@@ -315,15 +327,6 @@ fn element_clean(element: Value, totals: &mut Totals) -> Result<Map<String, Valu
             Some(_) => return Err(format!("{key} needs #rgb, #rrggbb or transparent")),
         }
     }
-    match map.get("link") {
-        None | Some(Value::Null) => {}
-        Some(_) => return Err("links are not supported".into()),
-    }
-    for key in DROPPED {
-        map.remove(key);
-    }
-    let own = own_keys(&kind);
-    map.retain(|key, _| BASE_KEYS.contains(&key.as_str()) || own.contains(&key.as_str()));
     for key in ["x", "y", "width", "height"] {
         if let Some(value) = map.get(key) {
             match value.as_f64() {

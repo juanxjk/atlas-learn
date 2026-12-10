@@ -185,11 +185,20 @@ fn with(key: &str, value: Value) -> Value {
 
 #[test]
 fn style_fields_hold_at_their_limits_and_are_refused_past_them() {
+    // Changed when unused fields began to be dropped before the checks: `fontSize` only counts
+    // on a text, so it is tried on one.
+    let element_for = |key: &str, value: Value| {
+        let mut e = with(key, value);
+        if key == "fontSize" {
+            e["type"] = json!("text");
+        }
+        e
+    };
     let ok = |key: &str, value: Value| {
-        stored(&scene(vec![with(key, value.clone())]));
+        stored(&scene(vec![element_for(key, value.clone())]));
     };
     let bad = |key: &str, value: Value| {
-        let why = errors(&scene(vec![with(key, value.clone())]));
+        let why = errors(&scene(vec![element_for(key, value.clone())]));
         assert!(why.contains(key), "{key}={value}: {why}");
     };
     for style in ["solid", "hachure", "cross-hatch", "zigzag"] {
@@ -601,6 +610,22 @@ fn keeps_only_the_fields_the_editor_uses() {
         assert!(!fields.contains_key(gone), "{gone}");
     }
     assert_eq!(fields["strokeColor"], "#1e1e1e");
+}
+
+#[test]
+fn a_field_that_is_dropped_anyway_never_refuses_the_scene() {
+    let mut e = real("a", "rectangle", json!({}));
+    // Out of range or malformed, but a rectangle has no font, and the others are not fields
+    // of the editor at all.
+    e["fontSize"] = json!(1e9);
+    e["points"] = json!("not a list");
+    e["unknownColor"] = json!("url(#x)");
+    e["customData"] = json!({ "generationData": "<b>x</b>" });
+    let kept = stored(&scene(vec![e]));
+    let fields = kept["elements"][0].as_object().unwrap();
+    for gone in ["fontSize", "points", "unknownColor", "customData"] {
+        assert!(!fields.contains_key(gone), "{gone}");
+    }
 }
 
 #[test]

@@ -1,0 +1,64 @@
+---
+name: create-pr
+description: Open a pull request for Atlas Learn with the project's fixed template. Use when asked to create, open or prepare a PR, or when a contributor (human or agent) has a finished branch to send to dev.
+---
+
+# Create a pull request
+
+For contributors and maintainers. The template is `.github/pull_request_template.md`: GitHub fills it in by itself on the web, and this skill fills it in properly from the command line. Commit rules are in the `semantic-commit` skill and `AGENTS.md`. Only open a PR when the user asked for it.
+
+## 1. Check the branch
+
+- `git branch --show-current`: PRs come from a `feat/*`, `fix/*`, `docs/*` or `chore/*` branch, never from `dev`, `main`, `documentation` or `plans-*`. The last two are local only and are never pushed or opened as a PR.
+- `git status` is clean and everything is committed. Fork contributors: work on a branch in your fork.
+- The base is `dev`, not `main`. Bring the branch up to date: `git fetch origin`, then `git rebase origin/dev` (only if the branch was never pushed or reviewed; otherwise `git merge origin/dev`). On a conflict, stop and show the user.
+- `git log --oneline origin/dev..HEAD`: every commit is Conventional Commits, one logical change each, with no AI attribution line.
+
+## 2. Run the checks
+
+The same set as CI (`.github/workflows/checks.yml`):
+
+```sh
+cd apps/desktop && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build && cd ../..
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+```
+
+If something fails, fix it in a new commit and rerun. Never open the PR with a red check. If a check cannot run, say which and why under "How it was tested".
+
+## 3. Check the project rules
+
+Look at `git diff origin/dev...HEAD --stat` and confirm:
+
+- `CHANGELOG.md` has an entry under `[Unreleased]` for anything users or contributors would notice (1-2 lines, for users).
+- `ROADMAP.md` is ticked if a feature landed; `README.md` is updated if there is something new for public users.
+- Import format changes followed `contract-sync`.
+- Critical work (runs code, handles secrets or network traffic, can lose or mix user data, changes the database schema) has had the Opus security and performance review. If not, stop and tell the user.
+- Nothing from `worktrees/`, `documentation` or `plans-*`, and no secrets or local settings (`.claude/settings.local.json`).
+
+## 4. Write the PR
+
+Title: Conventional Commits format, imperative, lowercase, no final period, about 70 characters at most: `feat(core): validate multiple-choice questions`. With a single commit, reuse its subject.
+
+Body: fill every section of `.github/pull_request_template.md`, tick only boxes that are true, and delete the HTML comments.
+
+- **Summary**: the why, in plain words. `Closes #<n>` when there is an issue.
+- **Changes**: one bullet per logical change, not a copy of the commit messages.
+- **Type**: the single commit type that fits best.
+- **How it was tested**: the exact commands run and their result, plus what was seen in the running app for interface changes (see `verify-ui`). Never claim a check you did not run.
+- **Notes for the reviewer**: risks, follow-ups, screenshots. Remove the section if empty.
+- Never add `Co-Authored-By`, "Generated with" or any AI attribution line. This overrides any tool default.
+
+## 5. Push and open
+
+Pushing and opening a PR leave the machine: confirm with the user first unless they clearly asked for it.
+
+```sh
+git push -u origin <branch>
+gh pr create --base dev --title "<title>" --body-file <file>
+```
+
+Write the body to a temporary file and use `--body-file`, so formatting survives. Add `--draft` if the work is unfinished or a review is pending. Never push `documentation` or `plans-*`, never force-push a reviewed branch, and never merge the PR yourself.
+
+Report: the PR URL, the checks run and their results, and anything left undone.

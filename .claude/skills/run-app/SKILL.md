@@ -11,7 +11,7 @@ The rule is in `AGENTS.md` ("Toolchain and checks"): run `pnpm tauri dev` from t
 
 Only one dev server fits: Vite uses port 1420 with `strictPort`, so a second `pnpm tauri dev` fails.
 
-- `lsof -nP -iTCP:1420 -sTCP:LISTEN` shows the Vite process; `ps -axo pid,command | grep -E 'tauri dev|vite|target/debug/atlas-learn'` shows which worktree it runs from (the path in the command).
+- `lsof -nP -iTCP:1420 -sTCP:LISTEN` shows the Vite process; `ps -axo pid,command | grep -E 'tauri dev|vite|target/debug/Atlas Learn'` shows which worktree it runs from (the path in the command).
 - The database in use: `ps -wwE -p <app pid> | tr ' ' '\n' | grep ATLAS_LEARN_DB` (macOS) or `lsof -p <app pid> | grep '\.db'`.
 - If it belongs to another agent or the user and is not from your worktree, do not stop it. Ask first.
 

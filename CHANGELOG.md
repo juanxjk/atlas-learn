@@ -19,21 +19,27 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Markdown note editor with live preview, formatting buttons and code highlighting.
 - Edit your cards and multiple-choice questions, with a preview. Review progress is kept.
 - Drawings in a topic, made offline with the Excalidraw editor, with a preview and `.excalidraw` file import.
+- The About page lists the licenses of the packages, libraries and fonts the app uses.
+- Turn Mermaid flowcharts and sequence diagrams into editable shapes from the drawing editor's More tools menu.
 - Separate profiles, each with its own topics and progress (no passwords).
 - Profiles screen to create, rename and switch profiles, showing what each holds and when it was last studied.
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
 - Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
 - About page with the version, author and project links.
+- Pull request template and a `create-pr` skill, so every contributor opens PRs the same way.
 - Coding challenges in Lua or JavaScript, with 31 examples, hidden tests, timing and solved marks.
 - A second agent prompt on the import screen, to ask for new coding challenges.
 - Manual workflow to build installers for Linux, Windows and macOS (not yet tried).
 - Keyboard shortcuts for drilling, shown under each card and question.
 - Note editor shortcuts: Cmd or Ctrl + S saves, Esc cancels when you are not typing in a field.
 - Color themes: light, dark, black and white, developer and colorful, or follow your system (default).
+- New app icon: a white card with an "A" over a stack of study cards.
+- The logo now shows next to the app name at the top of the sidebar.
 
 ### Changed
 
 - The version number now shows next to About in the sidebar.
+- The app now shows its name as "Atlas Learn" instead of "atlas-learn" in the menu bar and Dock.
 - A cleaner, flat look with vivid colors in light and dark. The light/dark and theme choices still work.
 - The interface is now styled with Tailwind CSS instead of one hand-written stylesheet.
 

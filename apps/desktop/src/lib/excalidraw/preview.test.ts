@@ -42,12 +42,52 @@ describe("sanitizeSvg", () => {
        <path id="p" d="M0 0"/></defs><g mask="url(#mask-a)"><path d="M0 0"/></g><g clip-path="url(#frame)"><rect width="1" height="1"/></g>
        <text name="location">x</text></svg>`,
     );
-    expect(box.querySelector("mask")?.id).toBe("user-content-mask-a");
-    expect(box.querySelector("clipPath")?.id).toBe("user-content-frame");
-    expect(box.querySelector("[mask]")?.getAttribute("mask")).toBe("url(#user-content-mask-a)");
-    expect(box.querySelector("[clip-path]")?.getAttribute("clip-path")).toBe("url(#user-content-frame)");
-    expect(box.querySelector("path")?.id).toBe("user-content-p");
+    // Changed with per-preview prefixes: ids are `user-content-<n>-…` with `n` new for each
+    // preview, so the test checks that each reference finds its target rather than exact names.
+    const mask = box.querySelector("mask")!;
+    const clip = box.querySelector("clipPath")!;
+    expect(mask.id).toMatch(/^user-content-\d+-mask-a$/);
+    expect(clip.id).toMatch(/^user-content-\d+-frame$/);
+    expect(box.querySelector("[mask]")?.getAttribute("mask")).toBe(`url(#${mask.id})`);
+    expect(box.querySelector("[clip-path]")?.getAttribute("clip-path")).toBe(`url(#${clip.id})`);
+    expect(box.querySelector("path")?.id).toMatch(/^user-content-\d+-p$/);
     expect(box.querySelector("#mask-a, #frame, #p, [name=location]")).toBeNull();
+  });
+
+  it("keeps two previews of the same scene apart", () => {
+    const scene = `<svg><defs><mask id="m"><rect width="1" height="1"/></mask></defs>
+       <g mask="url(#m)"><path d="M0 0"/></g></svg>`;
+    const page = document.createElement("div");
+    const first = show(scene);
+    const second = show(scene);
+    page.append(first, second);
+    const [a, b] = [first.querySelector("mask")!.id, second.querySelector("mask")!.id];
+    expect(a).not.toBe(b);
+    expect(page.querySelectorAll(`[id="${a}"]`)).toHaveLength(1);
+    expect(second.querySelector("[mask]")?.getAttribute("mask")).toBe(`url(#${b})`);
+  });
+
+  it("does not let a crafted id or reference reach another preview", () => {
+    const first = show('<svg><defs><mask id="m"><rect width="1" height="1"/></mask></defs></svg>');
+    const target = first.querySelector("mask")!.id;
+    // The second picture names the first one's mask directly, and also tries to take its id.
+    const second = show(
+      `<svg><mask id="${target}"><rect width="1" height="1"/></mask><g mask="url(#${target})"/>
+       <g clip-path="url('#${target}')"/><g fill="url(http://x/#a)"/></svg>`,
+    );
+    const page = document.createElement("div");
+    page.append(first, second);
+    expect(page.querySelectorAll(`[id="${target}"]`)).toHaveLength(1);
+    expect(first.querySelector(`[id="${target}"]`)).not.toBeNull();
+    for (const [selector, name] of [
+      ["[mask]", "mask"],
+      ["[clip-path]", "clip-path"],
+    ]) {
+      const value = second.querySelector(selector)?.getAttribute(name) ?? "";
+      expect(value, selector).toMatch(/^url\(#user-content-\d+-/);
+      expect(value, selector).not.toContain(`#${target})`);
+    }
+    expect(second.innerHTML).not.toContain("http:");
   });
 
   it("removes embedded images", () => {
