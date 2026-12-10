@@ -7,8 +7,9 @@
   import Repeat from "@lucide/svelte/icons/repeat";
   import Terminal from "@lucide/svelte/icons/terminal";
   import Upload from "@lucide/svelte/icons/upload";
+  import { onMount } from "svelte";
   import About from "./About.svelte";
-  import { failure, type Topic } from "./api";
+  import { appVersion, failure, type Topic } from "./api";
   import { provideApi } from "./context";
   import NameInput from "./NameInput.svelte";
   import ProfileScreen from "./ProfileScreen.svelte";
@@ -25,6 +26,15 @@
   import TopicDialog from "./TopicDialog.svelte";
   import TopicTree from "./TopicTree.svelte";
   import { discard, leave, unsaved } from "./unsaved.svelte";
+
+  let version = $state("");
+  onMount(async () => {
+    try {
+      version = await appVersion();
+    } catch {
+      // The About screen says when the version is unavailable.
+    }
+  });
 
   type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "about" | "profiles";
   /** Screens that belong to no topic. */
@@ -126,7 +136,10 @@
     <button class="nav-item" aria-current={view === "run"} onclick={() => open("run")}><Terminal size={16} /> Scratchpad</button>
     <button class="nav-item" aria-current={view === "import"} onclick={() => open("import")}><Upload size={16} /> Import</button>
     <div class="flex flex-wrap items-center justify-between gap-1">
-      <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "about"} onclick={() => open("about")}><Info size={14} /> About</button>
+      <div class="flex items-center gap-1.5">
+        <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "about"} onclick={() => open("about")}><Info size={14} /> About</button>
+        {#if version}<span class="text-xs text-muted" title="Version {version}">v{version}</span>{/if}
+      </div>
       <ThemePicker />
     </div>
   </aside>
