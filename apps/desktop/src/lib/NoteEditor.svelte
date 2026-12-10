@@ -9,6 +9,8 @@
   import X from "@lucide/svelte/icons/x";
   import { failure, type Failure } from "./api";
   import { useApi } from "./context";
+  import { t } from "./i18n.svelte";
+  import type { Key } from "./i18n/en";
   import CodeEditor from "./CodeEditor.svelte";
   import Markdown from "./Markdown.svelte";
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
@@ -85,7 +87,7 @@
     if (busy) return;
     busy = true;
     problem = null;
-    const list = tags.split(",").map((t) => t.trim()).filter(Boolean);
+    const list = tags.split(",").map((tag) => tag.trim()).filter(Boolean);
     try {
       if (start) await api.updateNote(start.id, start.revision, title, body, list);
       else await api.createNote(topic, title, body, list);
@@ -101,36 +103,37 @@
 <svelte:window onkeydowncapture={onkey} />
 
 <article class="panel" bind:this={root}>
-  <h3>{start ? "Edit note" : "New note"}</h3>
-  <label>Title <input class="field" type="text" bind:value={title} /></label>
-  <div class="mb-2 mt-3 flex flex-wrap gap-1.5" role="toolbar" aria-label="Formatting">
-    {#each formats as { id, label }}
+  <h3>{start ? t("note.edit") : t("note.new")}</h3>
+  <label>{t("note.title")} <input class="field" type="text" bind:value={title} /></label>
+  <div class="mb-2 mt-3 flex flex-wrap gap-1.5" role="toolbar" aria-label={t("note.formatting")}>
+    {#each formats as { id }}
       {@const Icon = icons[id]}
+      {@const label = t(`toolbar.${id}` as Key)}
       <button class="tool-btn" aria-label={label} title={label} onclick={() => apply(id)}>
         {#if Icon}<Icon size={16} />{:else}<strong>B</strong>{/if}
       </button>
     {/each}
-    <select class="select-field" aria-label="Insert code block in a language" onchange={insertBlock}>
-      <option value="" disabled selected>Code block…</option>
+    <select class="select-field" aria-label={t("note.insertCode")} onchange={insertBlock}>
+      <option value="" disabled selected>{t("note.codeBlock")}</option>
       {#each codeLanguages as { name, tag }}
         <option value={tag}>{name}</option>
       {/each}
     </select>
   </div>
   <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
-    <CodeEditor bind:value={body} bind:view={editor} label="Note body" />
-    <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Preview"><Markdown source={body} /></section>
+    <CodeEditor bind:value={body} bind:view={editor} label={t("note.body")} />
+    <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("note.preview")}><Markdown source={body} /></section>
   </div>
-  <label>Tags, separated by commas <input class="field" type="text" bind:value={tags} /></label>
+  <label>{t("editor.tags")} <input class="field" type="text" bind:value={tags} /></label>
   {#if problem}
     <p class="text-bad">{problem.message}</p>
     <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
   {/if}
   <div class="actions">
-    <button class="btn" onclick={cancel} aria-keyshortcuts="Escape"><X size={16} /> Cancel</button>
+    <button class="btn" onclick={cancel} aria-keyshortcuts="Escape"><X size={16} /> {t("common.cancel")}</button>
     <button class="btn-primary" onclick={save} disabled={busy} aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}>
-      <Save size={16} /> Save
+      <Save size={16} /> {t("common.save")}
     </button>
   </div>
-  <p class="text-muted text-[.8rem]">Keys: {saveKeys} saves. Esc cancels when you are not typing in a field.</p>
+  <p class="text-muted text-[.8rem]">{t("note.keys", { keys: saveKeys })}</p>
 </article>

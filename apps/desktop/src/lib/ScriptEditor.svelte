@@ -6,6 +6,7 @@
   import { classHighlighter } from "@lezer/highlight";
   import { minimalSetup } from "codemirror";
   import { onMount } from "svelte";
+  import { t } from "./i18n.svelte";
 
   let {
     initial,
@@ -32,7 +33,7 @@
           lineNumbers(),
           support ?? [],
           syntaxHighlighting(classHighlighter),
-          EditorView.contentAttributes.of({ "aria-label": "Script" }),
+          EditorView.contentAttributes.of({ "aria-label": t("script.label") }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) change(update.state.doc.toString());
           }),

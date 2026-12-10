@@ -1,6 +1,8 @@
 <script lang="ts">
   import { failure, type Failure, type ImportReport } from "./api";
   import { useApi } from "./context";
+  import { t } from "./i18n.svelte";
+  import type { Key } from "./i18n/en";
 
   const api = useApi();
 
@@ -12,8 +14,8 @@
   let report = $state<ImportReport | null>(null);
   let problem = $state<Failure | null>(null);
   let prompts = $state([
-    { title: "Prompt for your AI agent", text: "", copied: false },
-    { title: "Prompt for coding challenges", text: "", copied: false },
+    { title: "import.agentPrompt" as Key, text: "", copied: false },
+    { title: "import.challengePrompt" as Key, text: "", copied: false },
   ]);
 
   api.agentPrompt().then((v) => (prompts[0].text = v));
@@ -41,17 +43,17 @@
   }
 </script>
 
-<header class="flex flex-wrap items-center justify-between gap-4"><h2>Import</h2></header>
+<header class="flex flex-wrap items-center justify-between gap-4"><h2>{t("workspace.import")}</h2></header>
 <article class="panel">
-  <label>File <input type="file" accept=".json,application/json" onchange={load} /></label>
-  <textarea class="field font-mono text-[.85rem]" bind:value={json} rows="14" spellcheck="false" placeholder="…or paste JSON here"></textarea>
-  <label><input type="checkbox" bind:checked={createTopics} /> Create missing topics</label>
-  <label><input type="checkbox" bind:checked={updateExisting} /> Update items that have the same key</label>
-  <div class="actions"><button class="btn-primary" onclick={submit} disabled={!json.trim()}>Import</button></div>
+  <label>{t("import.file")} <input type="file" accept=".json,application/json" onchange={load} /></label>
+  <textarea class="field font-mono text-[.85rem]" bind:value={json} rows="14" spellcheck="false" placeholder={t("import.paste")}></textarea>
+  <label><input type="checkbox" bind:checked={createTopics} /> {t("import.createTopics")}</label>
+  <label><input type="checkbox" bind:checked={updateExisting} /> {t("import.update")}</label>
+  <div class="actions"><button class="btn-primary" onclick={submit} disabled={!json.trim()}>{t("import.submit")}</button></div>
   {#if report}
     <p class="text-good">
-      Added {report.added}, updated {report.updated}, unchanged {report.unchanged}.
-      {#if report.duplicates}{report.duplicates} added items repeat existing content.{/if}
+      {t("import.report", { added: report.added, updated: report.updated, unchanged: report.unchanged })}
+      {#if report.duplicates}{t("import.duplicates", { count: report.duplicates })}{/if}
     </p>
   {/if}
   {#if problem}
@@ -63,11 +65,11 @@
 {#each prompts as prompt (prompt.title)}
   <article class="panel">
     <details>
-      <summary>{prompt.title}</summary>
+      <summary>{t(prompt.title)}</summary>
       <pre>{prompt.text}</pre>
     </details>
     <div class="actions">
-      <button class="btn" aria-label="Copy: {prompt.title}" onclick={() => copy(prompt)}>{prompt.copied ? "Copied" : "Copy"}</button>
+      <button class="btn" aria-label={t("import.copyLabel", { title: t(prompt.title) })} onclick={() => copy(prompt)}>{prompt.copied ? t("import.copied") : t("import.copy")}</button>
     </div>
   </article>
 {/each}
