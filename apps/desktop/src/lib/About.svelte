@@ -80,12 +80,11 @@
   </article>
 
   <article class="panel">
-    <h3>Open-source licenses</h3>
+    <h3>{t("about.licensesTitle")}</h3>
     <p class="text-muted">
-      Atlas Learn is built on {total} packages, crates and fonts by other people, grouped here by license. Fonts marked
-      "not verified" still need their license confirmed from the font's own project.
+      {t("about.licensesIntro", { count: total })}
     </p>
-    <label>Search by name or license <input class="field" type="search" bind:value={search} /></label>
+    <label>{t("about.licensesSearch")} <input class="field" type="search" bind:value={search} /></label>
     {#each shown as group (group.license)}
       <details
         ontoggle={(e) => (open[group.license] = (e.currentTarget as HTMLDetailsElement).open)}
@@ -97,14 +96,14 @@
             {#each group.entries as entry (entry.kind + entry.name + entry.version)}
               <li class="[overflow-wrap:anywhere]">
                 {entry.name} <span class="text-muted">{entry.version}</span>
-                {#if !entry.verified}<em class="text-bad" title={entry.note}> not verified</em>{/if}
+                {#if !entry.verified}<em class="text-bad" title={entry.note}> {t("about.notVerified")}</em>{/if}
               </li>
             {/each}
           </ul>
         {/if}
       </details>
     {:else}
-      <p>No match.</p>
+      <p>{t("about.noMatch")}</p>
     {/each}
   </article>
 </div>
