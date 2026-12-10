@@ -3,20 +3,32 @@ import { en, type Key } from "./i18n/en";
 import { es } from "./i18n/es";
 import { ptBR } from "./i18n/pt-BR";
 
-/** The names are written in their own language, so a reader can always find theirs. */
-export const LOCALES = [
-  { id: "en", name: "English", tag: "en" },
-  { id: "pt-BR", name: "Português (Brasil)", tag: "pt-BR" },
-  { id: "es", name: "Español", tag: "es" },
-] as const;
+import { detectLocale, rememberLocale, storedLocale, type Locale } from "./locale";
 
-export type Locale = (typeof LOCALES)[number]["id"];
+export { LOCALES, type Locale } from "./locale";
 
 const dictionaries: Record<Locale, Record<Key, string>> = { en, "pt-BR": ptBR, es };
 
-export const state = $state<{ locale: Locale }>({ locale: "en" });
+/** `choice` is null while the interface follows the system. */
+export const state = $state<{ locale: Locale; choice: Locale | null }>({ locale: "en", choice: null });
 
-export const setLocale = (locale: Locale) => void (state.locale = locale);
+export function setLocale(locale: Locale) {
+  state.locale = locale;
+  if (typeof document !== "undefined") document.documentElement.lang = locale;
+}
+
+/** Picks the stored choice or the system language. Run once, before the app is drawn. */
+export function initLocale() {
+  state.choice = storedLocale();
+  setLocale(state.choice ?? detectLocale(navigator.languages ?? [navigator.language]));
+}
+
+/** Shows a language and remembers it. `null` follows the system again. */
+export function chooseLocale(choice: Locale | null) {
+  state.choice = choice;
+  rememberLocale(choice);
+  setLocale(choice ?? detectLocale(navigator.languages ?? [navigator.language]));
+}
 
 export type Params = Record<string, string | number>;
 
