@@ -21,6 +21,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Drawings in a topic, made offline with the Excalidraw editor, with a preview and `.excalidraw` file import.
 - The About page lists the licenses of the packages, libraries and fonts the app uses.
 - Turn Mermaid flowcharts and sequence diagrams into editable shapes from the drawing editor's More tools menu.
+- The interface is available in English, Brazilian Portuguese and Spanish. It follows your system language, and you can change it in the sidebar.
 - Separate profiles, each with its own topics and progress (no passwords).
 - Profiles screen to create, rename and switch profiles, showing what each holds and when it was last studied.
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
