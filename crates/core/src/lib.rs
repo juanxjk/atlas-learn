@@ -34,6 +34,33 @@ pub enum Error {
 }
 
 impl Error {
+    /// A stable name for the kind of error, so the interface can show it in its own language.
+    /// The English message stays as a fallback for any code the interface does not know.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Error::Invalid(_) => "invalid_format",
+            Error::MissingTopic { .. } => "missing_topic",
+            Error::ExistingKeys(_) => "existing_keys",
+            Error::Rejected(_) => "rejected",
+            Error::Io(_) => "file",
+            Error::Sql(_) => "database",
+            Error::Json(_) => "unreadable_data",
+            Error::Scheduling(_) => "scheduling",
+        }
+    }
+
+    /// The values a translated message puts into its text. Technical details stay as the core wrote them.
+    pub fn params(&self) -> Vec<(&'static str, String)> {
+        match self {
+            Error::MissingTopic { path, .. } => vec![("path", path.clone())],
+            Error::Io(e) => vec![("detail", e.to_string())],
+            Error::Sql(e) => vec![("detail", e.to_string())],
+            Error::Json(e) => vec![("detail", e.to_string())],
+            Error::Scheduling(detail) => vec![("detail", detail.clone())],
+            Error::Invalid(_) | Error::ExistingKeys(_) | Error::Rejected(_) => Vec::new(),
+        }
+    }
+
     /// Lines that explain the error, for display under the message.
     pub fn details(&self) -> Vec<String> {
         match self {
@@ -45,3 +72,49 @@ impl Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_code_is_stable_and_unique_for_every_variant() {
+        let errors = [
+            Error::Invalid(vec![]),
+            Error::MissingTopic {
+                path: "a/b".into(),
+                similar: vec![],
+            },
+            Error::ExistingKeys(vec![]),
+            Error::Rejected("x".into()),
+            Error::Io(std::io::Error::other("x")),
+            Error::Sql(rusqlite::Error::InvalidQuery),
+            Error::Json(serde_json::from_str::<u8>("x").unwrap_err()),
+            Error::Scheduling("x".into()),
+        ];
+        let codes: Vec<_> = errors.iter().map(Error::code).collect();
+        let mut unique = codes.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(
+            unique.len(),
+            codes.len(),
+            "two errors share a code: {codes:?}"
+        );
+        assert!(
+            codes
+                .iter()
+                .all(|c| c.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_'))
+        );
+    }
+
+    #[test]
+    fn error_code_params_carry_what_the_message_needs() {
+        let missing = Error::MissingTopic {
+            path: "math/algebra".into(),
+            similar: vec![],
+        };
+        assert_eq!(missing.params(), vec![("path", "math/algebra".to_string())]);
+        assert!(Error::Invalid(vec![]).params().is_empty());
+    }
+}
