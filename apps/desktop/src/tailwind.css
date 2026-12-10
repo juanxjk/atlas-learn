@@ -1,0 +1,3 @@
+/* Theme and utilities only. Preflight (the reset) is added when screens move over. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);

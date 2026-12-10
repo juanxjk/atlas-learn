@@ -3,6 +3,7 @@ import { mount } from "svelte";
 import App from "./App.svelte";
 import { currentTheme, matchWindow } from "./lib/theme";
 import "./themes.css";
+import "./tailwind.css";
 import "./app.css";
 
 void matchWindow(currentTheme());
