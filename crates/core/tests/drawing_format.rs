@@ -327,6 +327,33 @@ fn drawings_are_stored_listed_without_scene_and_never_drilled() {
 }
 
 #[test]
+fn the_list_shows_a_drawing_without_its_scene_next_to_other_items() {
+    let mut db = Db::in_memory().unwrap();
+    let mut tagged = drawing(&scene(vec![element("a")]));
+    tagged["tags"] = json!(["cells"]);
+    let unkeyed =
+        json!({ "type": "drawing", "title": "Loose", "scene": scene(vec![]).to_string() });
+    let note = json!({ "type": "note", "key": "n", "title": "Note", "body": "Body" });
+    let json = json!({ "version": 1, "topic": ["Biology"], "items": [tagged, unkeyed, note] });
+    db.import(&json.to_string(), "t", CREATE, NOW).unwrap();
+    let topic = db.topics(NOW).unwrap()[0].id;
+    let listed: Vec<Value> = db
+        .listed_items(topic)
+        .unwrap()
+        .into_iter()
+        .map(|i| i.content)
+        .collect();
+    assert_eq!(
+        listed,
+        vec![
+            json!({ "type": "drawing", "key": "cell", "tags": ["cells"], "title": "A cell" }),
+            json!({ "type": "drawing", "key": null, "tags": [], "title": "Loose" }),
+            json!({ "type": "note", "key": "n", "tags": [], "title": "Note", "body": "Body" }),
+        ]
+    );
+}
+
+#[test]
 fn importing_the_same_drawing_again_changes_nothing() {
     let mut db = Db::in_memory().unwrap();
     let json = payload(&drawing(&scene(vec![element("a")])));
