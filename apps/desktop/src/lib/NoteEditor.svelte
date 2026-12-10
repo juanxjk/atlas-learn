@@ -103,10 +103,10 @@
 <article class="panel" bind:this={root}>
   <h3>{start ? "Edit note" : "New note"}</h3>
   <label>Title <input class="field" type="text" bind:value={title} /></label>
-  <div class="toolbar" role="toolbar" aria-label="Formatting">
+  <div class="mb-2 mt-3 flex flex-wrap gap-1.5" role="toolbar" aria-label="Formatting">
     {#each formats as { id, label }}
       {@const Icon = icons[id]}
-      <button class="icon" aria-label={label} title={label} onclick={() => apply(id)}>
+      <button class="tool-btn" aria-label={label} title={label} onclick={() => apply(id)}>
         {#if Icon}<Icon size={16} />{:else}<strong>B</strong>{/if}
       </button>
     {/each}
@@ -117,9 +117,9 @@
       {/each}
     </select>
   </div>
-  <div class="split">
+  <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
     <CodeEditor bind:value={body} bind:view={editor} label="Note body" />
-    <section class="preview" aria-label="Preview"><Markdown source={body} /></section>
+    <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Preview"><Markdown source={body} /></section>
   </div>
   <label>Tags, separated by commas <input class="field" type="text" bind:value={tags} /></label>
   {#if problem}

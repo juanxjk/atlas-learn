@@ -55,10 +55,10 @@
   @apply rounded-md border border-line bg-panel px-2 py-0.5 text-[.85rem] text-ink;
 }
 @utility panel {
-  @apply my-4 min-w-0 rounded-xl border border-line bg-panel px-5 py-4;
+  @apply min-w-0 rounded-xl border border-line bg-panel px-5 py-4;
 }
 @utility actions {
-  @apply mt-4 flex items-center justify-end gap-2;
+  @apply flex items-center justify-end gap-2;
 }
 
 /* An answer in a drill, exam or the browser: right and wrong get a thicker colored border. */
@@ -72,5 +72,25 @@
   }
   &.wrong {
     @apply border-2 border-bad;
+  }
+}
+
+/* The few rules every element needs. Not the full Tailwind reset: the screens that still use app.css rely on browser defaults. */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }

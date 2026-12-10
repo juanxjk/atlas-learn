@@ -131,11 +131,11 @@
     </div>
   </aside>
 
-  <main>
+  <main class="min-w-0 overflow-auto px-4 pb-8 pt-3 min-[820px]:px-8 min-[820px]:pb-12 min-[820px]:pt-4">
     {#if unsaved.pending}
-      <div class="panel confirm" role="alertdialog" aria-label="Unsaved changes">
+      <div class="panel confirm sticky top-0 z-10 flex items-center justify-between border-bad" role="alertdialog" aria-label="Unsaved changes">
         <span>Discard unsaved changes?</span>
-        <div class="actions">
+        <div class="flex items-center gap-2">
           <button class="btn" onclick={() => (unsaved.pending = null)}>Keep editing</button>
           <button class="btn-primary" onclick={discard}>Discard</button>
         </div>
@@ -162,9 +162,9 @@
     {:else if view === "profiles"}
       <ProfileScreen />
     {:else if current}
-      <header>
+      <header class="flex flex-wrap items-center justify-between gap-4">
         <h2>{current.name}</h2>
-        <nav>
+        <nav class="flex items-center gap-2">
           <button class="btn" class:active={view === "browse"} onclick={() => open("browse")}><BookOpen size={16} /> Browse</button>
           <button class="btn" class:active={view === "drill"} onclick={() => open("drill")}><Repeat size={16} /> Drill ({current.due})</button>
           <button class="btn" class:active={view === "exam"} onclick={() => open("exam")}><GraduationCap size={16} /> Exam</button>

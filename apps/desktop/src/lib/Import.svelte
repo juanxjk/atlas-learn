@@ -41,7 +41,7 @@
   }
 </script>
 
-<header><h2>Import</h2></header>
+<header class="flex flex-wrap items-center justify-between gap-4"><h2>Import</h2></header>
 <article class="panel">
   <label>File <input type="file" accept=".json,application/json" onchange={load} /></label>
   <textarea class="field font-mono text-[.85rem]" bind:value={json} rows="14" spellcheck="false" placeholder="…or paste JSON here"></textarea>

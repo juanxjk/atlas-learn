@@ -71,9 +71,11 @@
   }
 </script>
 
-<dialog bind:this={dialog} onclose={close} aria-labelledby="topic-dialog-title">
+<dialog
+  class="w-[min(26rem,90vw)] rounded-xl border border-line bg-panel px-6 py-5 text-ink backdrop:bg-black/45"
+  bind:this={dialog} onclose={close} aria-labelledby="topic-dialog-title">
   <form onsubmit={confirm}>
-    <h3 id="topic-dialog-title">{titles[mode]} “{topic.name}”</h3>
+    <h3 class="mt-0" id="topic-dialog-title">{titles[mode]} “{topic.name}”</h3>
     {#if mode === "delete" && empty}
       <p>This topic is empty.</p>
     {:else}
@@ -84,7 +86,7 @@
       {/if}
       <label>
         {mode === "move" ? "Move under" : mode === "merge" ? "Merge into" : "Move content to"}
-        <select class="select-field" bind:value={target}>
+        <select class="select-field mt-1 block w-full" bind:value={target}>
           <option value="" disabled>Choose…</option>
           {#if canGoTop}<option value={0}>Top level</option>{/if}
           {#each targets as entry (entry.id)}

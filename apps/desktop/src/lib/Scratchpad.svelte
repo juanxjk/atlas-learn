@@ -32,7 +32,7 @@
 </script>
 
 <div class="scratch-page">
-<header><h2>Scratchpad</h2></header>
+<header class="flex flex-wrap items-center justify-between gap-4"><h2>Scratchpad</h2></header>
 <p class="text-muted">
   Runs on your computer with no access to files or the network, and stops after 5 seconds. This is not
   a full sandbox: only run code you understand.

@@ -60,18 +60,18 @@
   <h3>{card ? "Edit card" : "Edit question"}</h3>
   <p class="text-muted text-[.8rem]">Markdown, with formulas between $ signs. Your review progress is kept.</p>
   {#if card}
-    <div class="split">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
       <label>Front <textarea class="field font-mono text-[.85rem]" rows="5" bind:value={draft.front}></textarea></label>
-      <section class="preview" aria-label="Front preview"><Markdown source={draft.front} /></section>
+      <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Front preview"><Markdown source={draft.front} /></section>
     </div>
-    <div class="split">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
       <label>Back <textarea class="field font-mono text-[.85rem]" rows="5" bind:value={draft.back}></textarea></label>
-      <section class="preview" aria-label="Back preview"><Markdown source={draft.back} /></section>
+      <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Back preview"><Markdown source={draft.back} /></section>
     </div>
   {:else}
-    <div class="split">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
       <label>Question <textarea class="field font-mono text-[.85rem]" rows="5" bind:value={draft.prompt}></textarea></label>
-      <section class="preview" aria-label="Question preview"><Markdown source={draft.prompt} /></section>
+      <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Question preview"><Markdown source={draft.prompt} /></section>
     </div>
     {#each draft.options as option, i (option.id)}
       <fieldset class:right={option.correct}>
@@ -82,13 +82,13 @@
             Correct answer
           </label>
           <button
-            class="icon"
+            class="tool-btn"
             aria-label="Remove option {i + 1}"
             title="Remove option"
             disabled={draft.options.length <= MIN_OPTIONS}
             onclick={() => draft.options.splice(i, 1)}><Trash size={15} /></button>
         </div>
-        <div class="split">
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
           <div>
             <label>Answer text <textarea class="field font-mono text-[.85rem]" rows="2" bind:value={option.text}></textarea></label>
             <label>
@@ -96,7 +96,7 @@
               <textarea class="field font-mono text-[.85rem]" rows="2" bind:value={option.explanation}></textarea>
             </label>
           </div>
-          <section class="preview" aria-label="Option {i + 1} preview">
+          <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Option {i + 1} preview">
             <Markdown source={option.text} />
             <div class="text-muted"><Markdown source={option.explanation} /></div>
           </section>

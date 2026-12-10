@@ -40,7 +40,7 @@
 {/snippet}
 
 <div>
-  <header><h2>About</h2></header>
+  <header class="flex flex-wrap items-center justify-between gap-4"><h2>About</h2></header>
   <article class="panel">
     <h3>Atlas Learn</h3>
     <p>An open-source desktop app for studying with notes, quick cards and multiple-choice questions.</p>
