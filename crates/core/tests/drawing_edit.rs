@@ -72,6 +72,23 @@ fn a_bad_scene_is_refused_like_in_an_import() {
 }
 
 #[test]
+fn a_bad_scene_is_reported_before_the_stored_drawing_is_looked_at() {
+    // The scene is checked before the write lock is taken, so its problem wins over a stale
+    // revision or a missing drawing.
+    let (mut db, topic) = setup();
+    let image = json!({ "elements": [{ "id": "a", "type": "image" }] }).to_string();
+    let id = db.create_drawing(topic, "Cell", &scene(10), NOW).unwrap();
+    for (target, revision) in [(id, 7), (9999, 1)] {
+        let Err(Error::Invalid(list)) = db.update_drawing(target, revision, "Cell", &image, NOW)
+        else {
+            panic!("expected invalid")
+        };
+        assert!(list[0].starts_with("scene: elements[0]"), "{list:?}");
+    }
+    assert_eq!(db.drawing(id).unwrap().revision, 1);
+}
+
+#[test]
 fn other_items_are_not_drawings() {
     let (mut db, topic) = setup();
     let note = db.create_note(topic, "N", "body", vec![], NOW).unwrap();

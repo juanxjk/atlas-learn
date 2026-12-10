@@ -100,6 +100,9 @@ impl Db {
     }
 
     /// Saves a drawing over `revision`, under the same terms as a note. Its tags stay.
+    ///
+    /// Every save that changes something keeps the whole scene as a new revision, as for any
+    /// item. The editor has no autosave: only the reader's Save writes, so revisions stay few.
     pub fn update_drawing(
         &mut self,
         id: i64,
@@ -108,11 +111,7 @@ impl Db {
         scene: &str,
         now: i64,
     ) -> Result<i64> {
-        let tags = match self.item(id) {
-            Ok((Item::Drawing { tags, .. }, _)) => tags,
-            _ => Vec::new(),
-        };
-        self.replace(id, revision, &drawing(title, scene, tags), now)
+        self.replace(id, revision, &drawing(title, scene, Vec::new()), true, now)
     }
 
     fn create(&mut self, topic: i64, item: &Item, now: i64) -> Result<i64> {
@@ -144,7 +143,7 @@ impl Db {
         tags: Vec<String>,
         now: i64,
     ) -> Result<i64> {
-        self.replace(id, revision, &note(title, body, tags), now)
+        self.replace(id, revision, &note(title, body, tags), false, now)
     }
 
     /// Saves a card or question over `revision`, under the same terms as a note.
@@ -154,21 +153,33 @@ impl Db {
                 "only cards and questions can be saved here".into(),
             ));
         }
-        self.replace(id, revision, &item, now)
+        self.replace(id, revision, &item, false, now)
     }
 
     /// Adds a revision of an item and returns its number. The key and the kind stay,
-    /// and so do the schedule and the review history.
-    fn replace(&mut self, id: i64, revision: i64, item: &Item, now: i64) -> Result<i64> {
+    /// and so do the schedule and the review history. With `keep_tags`, so do the stored tags.
+    fn replace(
+        &mut self,
+        id: i64,
+        revision: i64,
+        item: &Item,
+        keep_tags: bool,
+        now: i64,
+    ) -> Result<i64> {
         let noun = noun(item.kind());
+        // Checked before the write lock is taken, so a large scene does not hold it up. The
+        // stored key and tags are put back inside the transaction, so a change made meanwhile is
+        // not lost; they passed the same checks when they were stored.
+        let mut checked = validate(item, None)?;
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let (kind, key, old, current): (String, Option<String>, String, i64) = tx
-            .query_row(
-                "SELECT kind, key, content, revision FROM items WHERE id = ?1",
+        let (kind, key, old, current, tags): (String, Option<String>, String, i64, Option<String>) =
+            tx.query_row(
+                "SELECT kind, key, content, revision, json_extract(content, '$.tags')
+                 FROM items WHERE id = ?1",
                 params![id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )
             .optional()?
             .ok_or_else(|| Error::Rejected(format!("this {noun} no longer exists")))?;
@@ -180,7 +191,13 @@ impl Db {
                 "this {noun} changed since you opened it; copy your text and open it again"
             )));
         }
-        let content = serde_json::to_string(&validate(item, key)?)?;
+        let tags = match tags {
+            Some(tags) if keep_tags => Some(serde_json::from_str(&tags)?),
+            _ if keep_tags => Some(Vec::new()),
+            _ => None,
+        };
+        restore(&mut checked, key, tags);
+        let content = serde_json::to_string(&checked)?;
         if content == old {
             return Ok(current);
         }
@@ -206,6 +223,21 @@ pub struct StoredDrawing {
     pub revision: i64,
     pub title: String,
     pub scene: String,
+}
+
+/// Puts the stored key, and the stored tags when given, on an item that has been checked.
+fn restore(item: &mut Item, stored_key: Option<String>, stored_tags: Option<Vec<String>>) {
+    let (key, tags) = match item {
+        Item::Note { key, tags, .. }
+        | Item::Card { key, tags, .. }
+        | Item::MultipleChoice { key, tags, .. }
+        | Item::Challenge { key, tags, .. }
+        | Item::Drawing { key, tags, .. } => (key, tags),
+    };
+    *key = stored_key;
+    if let Some(stored) = stored_tags {
+        *tags = stored;
+    }
 }
 
 fn drawing(title: &str, scene: &str, tags: Vec<String>) -> Item {
