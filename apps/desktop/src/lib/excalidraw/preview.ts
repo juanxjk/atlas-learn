@@ -9,22 +9,36 @@ export const MAX_PREVIEW_BYTES = 1_000_000;
 /** What DOMPurify puts before every `id` and `name`, so none can shadow a page global. */
 const PREFIX = "user-content-";
 
+/** Previews sanitized so far: each one gets its own number in its ids. */
+let previews = 0;
+
 /** The SVG with scripts, embedded pages, styles, event handlers and outside references removed. */
 export function sanitizeSvg(svg: string): string {
   const purify = DOMPurify();
-  // Only references inside the picture (`#id`) are kept: no `data:`, `http:` or `javascript:`.
-  // Ids get a prefix, so the references to them (masks under arrow labels, frame clips) follow.
+  // Every id of this picture, and every reference to one, gets `user-content-<n>-`, with `n`
+  // new for each preview. The masks under arrow labels and frame clips of two previews of the
+  // same scene then stay apart, and a crafted id or reference cannot reach another preview's
+  // elements: an id that already starts with `user-content-` loses that part first, then gets
+  // this preview's prefix like any other.
+  const scope = `${PREFIX}${++previews}-`;
+  const scoped = (id: string) => scope + (id.startsWith(PREFIX) ? id.slice(PREFIX.length) : id);
   purify.addHook("afterSanitizeAttributes", (node) => {
+    const id = node.getAttribute("id");
+    if (id !== null) node.setAttribute("id", scoped(id));
+    // Only references inside the picture (`#id`) are kept: no `data:`, `http:` or `javascript:`.
     for (const name of ["href", "xlink:href"]) {
       const value = node.getAttribute(name);
       if (value === null) continue;
       if (!value.startsWith("#")) node.removeAttribute(name);
-      else if (!value.startsWith(`#${PREFIX}`)) node.setAttribute(name, `#${PREFIX}${value.slice(1)}`);
+      else node.setAttribute(name, `#${scoped(value.slice(1))}`);
     }
     for (const attr of Array.from(node.attributes ?? [])) {
-      if (attr.value.includes("url(#")) {
-        node.setAttribute(attr.name, attr.value.replace(/url\(#(?!user-content-)/g, `url(#${PREFIX}`));
-      }
+      if (attr.name === "id" || !/url\(/i.test(attr.value)) continue;
+      const value = attr.value.replace(/url\(([^)]*)\)/gi, (_, inner: string) => {
+        const target = inner.trim().replace(/^(['"])(.*)\1$/, "$2");
+        return target.startsWith("#") ? `url(#${scoped(target.slice(1))})` : "none";
+      });
+      node.setAttribute(attr.name, value);
     }
   });
   return purify.sanitize(svg, {
