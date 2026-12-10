@@ -22,6 +22,7 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 - Practise programming with 31 short coding challenges in Lua or JavaScript. Your code is checked against examples and hidden tests, and you see how long it took. The app remembers which ones you solved, but not your code once you close it.
 - Import your own content, with a ready-made prompt to give your AI agent.
 - Try out Lua and JavaScript in a scratchpad that runs on your computer. Scripts can't reach your files or the network and stop after 5 seconds, but this isn't a full sandbox, so only run code you understand.
+- Pick a color theme (light, dark, black and white, developer or colorful), or follow your system.
 - Keep separate profiles, each with its own topics, progress and exams. They are for keeping things tidy, not private: there are no passwords.
 
 See the [roadmap](ROADMAP.md) for what is done and what comes next, and the [changelog](CHANGELOG.md) for what changed.

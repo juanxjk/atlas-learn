@@ -21,6 +21,7 @@
   import Drill from "./Drill.svelte";
   import Exam from "./Exam.svelte";
   import Import from "./Import.svelte";
+  import ThemePicker from "./ThemePicker.svelte";
   import TopicDialog from "./TopicDialog.svelte";
   import TopicTree from "./TopicTree.svelte";
   import { discard, leave, unsaved } from "./unsaved.svelte";
@@ -109,38 +110,41 @@
   }
 </script>
 
-<div class="layout">
-  <aside>
-    <h1>Atlas Learn</h1>
+<div class="layout grid h-screen grid-cols-[clamp(200px,26vw,280px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
+  <aside class="flex min-h-0 flex-col gap-2 overflow-hidden border-r border-line bg-side px-2.5 py-3 min-[820px]:p-4 [&>:not(.tree)]:flex-none">
+    <h1 class="m-0 text-[1.05rem] font-bold">Atlas Learn</h1>
     <ProfileSwitcher manage={() => open("profiles")} managing={view === "profiles"} />
-    <div class="section">
-      <h2>Topics</h2>
-      <button class="icon" aria-label="New topic" title="New topic" onclick={() => (addingTop = true)}><Plus size={16} /></button>
+    <div class="mt-2 flex items-center justify-between">
+      <h2 class="m-0 text-xs font-semibold uppercase tracking-wider text-muted">Topics</h2>
+      <button class="icon-btn" aria-label="New topic" title="New topic" onclick={() => (addingTop = true)}><Plus size={16} /></button>
     </div>
     {#if addingTop}
       <NameInput label="New topic" save={addTopic} cancel={() => (addingTop = false)} />
     {/if}
     <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} />
-    <button class="with-icon" class:active={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> Challenges</button>
-    <button class="with-icon" class:active={view === "run"} onclick={() => open("run")}><Terminal size={16} /> Scratchpad</button>
-    <button class="with-icon" class:active={view === "import"} onclick={() => open("import")}><Upload size={16} /> Import</button>
-    <button class="with-icon quiet" class:active={view === "about"} onclick={() => open("about")}><Info size={14} /> About</button>
+    <button class="nav-item" aria-current={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> Challenges</button>
+    <button class="nav-item" aria-current={view === "run"} onclick={() => open("run")}><Terminal size={16} /> Scratchpad</button>
+    <button class="nav-item" aria-current={view === "import"} onclick={() => open("import")}><Upload size={16} /> Import</button>
+    <div class="flex flex-wrap items-center justify-between gap-1">
+      <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "about"} onclick={() => open("about")}><Info size={14} /> About</button>
+      <ThemePicker />
+    </div>
   </aside>
 
-  <main>
+  <main class="min-w-0 overflow-auto px-4 pb-8 pt-3 min-[820px]:px-8 min-[820px]:pb-12 min-[820px]:pt-4">
     {#if unsaved.pending}
-      <div class="panel confirm" role="alertdialog" aria-label="Unsaved changes">
+      <div class="panel confirm sticky top-0 z-10 flex items-center justify-between border-bad" role="alertdialog" aria-label="Unsaved changes">
         <span>Discard unsaved changes?</span>
-        <div class="actions">
-          <button onclick={() => (unsaved.pending = null)}>Keep editing</button>
-          <button class="primary" onclick={discard}>Discard</button>
+        <div class="flex items-center gap-2">
+          <button class="btn" onclick={() => (unsaved.pending = null)}>Keep editing</button>
+          <button class="btn-primary" onclick={discard}>Discard</button>
         </div>
       </div>
     {/if}
-    {#if profiles.list?.warning}<p class="bad" role="alert">{profiles.list.warning}</p>{/if}
-    {#if profiles.error}<p class="bad" role="alert">{profiles.error}</p>{/if}
-    {#if error}<p class="bad">{error}</p>{/if}
-    {#if notice}<p class="good" role="status">{notice}</p>{/if}
+    {#if profiles.list?.warning}<p class="text-bad" role="alert">{profiles.list.warning}</p>{/if}
+    {#if profiles.error}<p class="text-bad" role="alert">{profiles.error}</p>{/if}
+    {#if error}<p class="text-bad">{error}</p>{/if}
+    {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
     {#if view === "import"}
       <Import done={refresh} />
     {:else if view === "run"}
@@ -158,12 +162,12 @@
     {:else if view === "profiles"}
       <ProfileScreen />
     {:else if current}
-      <header>
+      <header class="flex flex-wrap items-center justify-between gap-4">
         <h2>{current.name}</h2>
-        <nav>
-          <button class="with-icon" class:active={view === "browse"} onclick={() => open("browse")}><BookOpen size={16} /> Browse</button>
-          <button class="with-icon" class:active={view === "drill"} onclick={() => open("drill")}><Repeat size={16} /> Drill ({current.due})</button>
-          <button class="with-icon" class:active={view === "exam"} onclick={() => open("exam")}><GraduationCap size={16} /> Exam</button>
+        <nav class="flex items-center gap-2">
+          <button class="btn" class:active={view === "browse"} onclick={() => open("browse")}><BookOpen size={16} /> Browse</button>
+          <button class="btn" class:active={view === "drill"} onclick={() => open("drill")}><Repeat size={16} /> Drill ({current.due})</button>
+          <button class="btn" class:active={view === "exam"} onclick={() => open("exam")}><GraduationCap size={16} /> Exam</button>
         </nav>
       </header>
       {#key `${view}:${current.id}`}

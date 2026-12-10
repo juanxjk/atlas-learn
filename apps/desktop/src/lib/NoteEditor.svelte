@@ -102,35 +102,35 @@
 
 <article class="panel" bind:this={root}>
   <h3>{start ? "Edit note" : "New note"}</h3>
-  <label>Title <input type="text" bind:value={title} /></label>
-  <div class="toolbar" role="toolbar" aria-label="Formatting">
+  <label>Title <input class="field" type="text" bind:value={title} /></label>
+  <div class="mb-2 mt-3 flex flex-wrap gap-1.5" role="toolbar" aria-label="Formatting">
     {#each formats as { id, label }}
       {@const Icon = icons[id]}
-      <button class="icon" aria-label={label} title={label} onclick={() => apply(id)}>
+      <button class="tool-btn" aria-label={label} title={label} onclick={() => apply(id)}>
         {#if Icon}<Icon size={16} />{:else}<strong>B</strong>{/if}
       </button>
     {/each}
-    <select aria-label="Insert code block in a language" onchange={insertBlock}>
+    <select class="select-field" aria-label="Insert code block in a language" onchange={insertBlock}>
       <option value="" disabled selected>Code block…</option>
       {#each codeLanguages as { name, tag }}
         <option value={tag}>{name}</option>
       {/each}
     </select>
   </div>
-  <div class="split">
+  <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
     <CodeEditor bind:value={body} bind:view={editor} label="Note body" />
-    <section class="preview" aria-label="Preview"><Markdown source={body} /></section>
+    <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Preview"><Markdown source={body} /></section>
   </div>
-  <label>Tags, separated by commas <input type="text" bind:value={tags} /></label>
+  <label>Tags, separated by commas <input class="field" type="text" bind:value={tags} /></label>
   {#if problem}
-    <p class="bad">{problem.message}</p>
+    <p class="text-bad">{problem.message}</p>
     <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
   {/if}
   <div class="actions">
-    <button class="with-icon" onclick={cancel} aria-keyshortcuts="Escape"><X size={16} /> Cancel</button>
-    <button class="primary with-icon" onclick={save} disabled={busy} aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}>
+    <button class="btn" onclick={cancel} aria-keyshortcuts="Escape"><X size={16} /> Cancel</button>
+    <button class="btn-primary" onclick={save} disabled={busy} aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}>
       <Save size={16} /> Save
     </button>
   </div>
-  <p class="muted small">Keys: {saveKeys} saves. Esc cancels when you are not typing in a field.</p>
+  <p class="text-muted text-[.8rem]">Keys: {saveKeys} saves. Esc cancels when you are not typing in a field.</p>
 </article>

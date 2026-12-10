@@ -35,8 +35,9 @@
   };
 </script>
 
-<form class="name-input" onsubmit={submit}>
+<form class="my-0.5 flex items-center gap-1" onsubmit={submit}>
   <input
+    class="min-w-0 flex-1 rounded-md border border-line bg-bg px-2 py-1"
     type="text"
     aria-label={label}
     placeholder={label}
@@ -44,7 +45,7 @@
     use:focus
     onkeydown={(e) => e.key === "Escape" && cancel()}
   />
-  <button class="icon" aria-label="Save" title="Save (Enter)" disabled={busy || !name.trim()}><Check size={16} /></button>
-  <button class="icon" type="button" aria-label="Cancel" title="Cancel (Esc)" onclick={cancel}><X size={16} /></button>
+  <button class="icon-btn" aria-label="Save" title="Save (Enter)" disabled={busy || !name.trim()}><Check size={16} /></button>
+  <button class="icon-btn" type="button" aria-label="Cancel" title="Cancel (Esc)" onclick={cancel}><X size={16} /></button>
 </form>
-{#if error}<p class="bad small" role="alert">{error}</p>{/if}
+{#if error}<p class="my-1 text-[.8rem] text-bad" role="alert">{error}</p>{/if}

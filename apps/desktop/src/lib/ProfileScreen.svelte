@@ -49,26 +49,26 @@
 </script>
 
 <div class="profiles-page">
-  <header><h2>Profiles</h2></header>
-  <p class="muted">
+  <header class="flex flex-wrap items-center justify-between gap-4"><h2>Profiles</h2></header>
+  <p class="-mt-2 text-muted">
     Each profile has its own topics and progress. Profiles have no password: anyone using this computer account can
     open them.
   </p>
-  {#if error}<p class="bad" role="alert">{error}</p>{/if}
+  {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
 
-  <ul class="profile-grid">
+  <ul class="my-4 grid list-none grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-4 p-0">
     {#each profiles.list?.profiles ?? [] as profile (profile.id)}
       {@const open = profile.id === profiles.list?.active}
       {@const figures = stats?.find((s) => s.id === profile.id)?.figures}
-      <li class="panel profile-card" class:current={open}>
+      <li class={["panel m-0 flex flex-col gap-3", open && "border-accent"]}>
         {#if editing === profile.id}
           <NameInput label="Profile name" value={profile.name} save={(name) => rename(profile.id, name)} cancel={close} />
         {:else}
-          <div class="profile-name">
-            <UserRound size={20} />
-            <h3>{profile.name}</h3>
+          <div class="flex items-center gap-2">
+            <UserRound size={20} class="flex-none text-muted" />
+            <h3 class="m-0 min-w-0 text-[1.1rem] [overflow-wrap:anywhere]">{profile.name}</h3>
             <button
-              class="icon"
+              class="tool-btn"
               aria-label="Rename {profile.name}"
               title="Rename"
               {@attach focusIf(profile.id)}
@@ -78,26 +78,26 @@
         {/if}
 
         {#if figures}
-          <dl class="figures">
+          <dl class="m-0 flex flex-wrap justify-between gap-x-3 gap-y-2">
             {#each counts(figures) as count (count.label)}
-              <div>
-                <dt>{count.label}</dt>
-                <dd>{count.value}</dd>
+              <div class="flex flex-col-reverse">
+                <dt class="text-xs text-muted">{count.label}</dt>
+                <dd class="m-0 text-[1.35rem] tabular-nums">{count.value}</dd>
               </div>
             {/each}
           </dl>
-          <p class="muted small">{lastStudied(figures.last_studied)}</p>
+          <p class="m-0 text-muted text-[.8rem]">{lastStudied(figures.last_studied)}</p>
         {:else if stats === null}
-          <p class="muted small">Counting…</p>
+          <p class="m-0 text-muted text-[.8rem]">Counting…</p>
         {:else if !error}
-          <p class="bad small">Could not read this profile's data.</p>
+          <p class="m-0 text-bad text-[.8rem]">Could not read this profile's data.</p>
         {/if}
 
-        <div class="profile-foot">
+        <div class="mt-auto flex min-h-[2.2rem] items-center justify-end">
           {#if open}
-            <span class="open-now"><Check size={16} /> Open now</span>
+            <span class="inline-flex items-center gap-1.5 font-semibold text-accent"><Check size={16} /> Open now</span>
           {:else}
-            <button class="with-icon" aria-label="Switch to {profile.name}" onclick={() => switchProfile(profile.id)}>
+            <button class="btn" aria-label="Switch to {profile.name}" onclick={() => switchProfile(profile.id)}>
               <ArrowRightLeft size={15} /> Switch
             </button>
           {/if}
@@ -105,14 +105,16 @@
       </li>
     {/each}
 
-    <li class="new-profile">
+    <li class="flex flex-col *:flex-1">
       {#if editing === "new"}
-        <div class="panel profile-card">
+        <div class="panel m-0 flex flex-col gap-3">
           <NameInput label="New profile name" save={create} cancel={close} />
-          <p class="muted small">It starts empty and opens right away.</p>
+          <p class="m-0 text-muted text-[.8rem]">It starts empty and opens right away.</p>
         </div>
       {:else}
-        <button {@attach focusIf("new")} onclick={() => (editing = "new")}><UserPlus size={22} /> New profile</button>
+        <button
+          class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
+          {@attach focusIf("new")} onclick={() => (editing = "new")}><UserPlus size={22} /> New profile</button>
       {/if}
     </li>
   </ul>

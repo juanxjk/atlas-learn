@@ -58,65 +58,65 @@
 
 <article class="panel" bind:this={form}>
   <h3>{card ? "Edit card" : "Edit question"}</h3>
-  <p class="muted small">Markdown, with formulas between $ signs. Your review progress is kept.</p>
+  <p class="text-muted text-[.8rem]">Markdown, with formulas between $ signs. Your review progress is kept.</p>
   {#if card}
-    <div class="split">
-      <label>Front <textarea rows="5" bind:value={draft.front}></textarea></label>
-      <section class="preview" aria-label="Front preview"><Markdown source={draft.front} /></section>
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
+      <label>Front <textarea class="field font-mono text-[.85rem]" rows="5" bind:value={draft.front}></textarea></label>
+      <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Front preview"><Markdown source={draft.front} /></section>
     </div>
-    <div class="split">
-      <label>Back <textarea rows="5" bind:value={draft.back}></textarea></label>
-      <section class="preview" aria-label="Back preview"><Markdown source={draft.back} /></section>
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
+      <label>Back <textarea class="field font-mono text-[.85rem]" rows="5" bind:value={draft.back}></textarea></label>
+      <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Back preview"><Markdown source={draft.back} /></section>
     </div>
   {:else}
-    <div class="split">
-      <label>Question <textarea rows="5" bind:value={draft.prompt}></textarea></label>
-      <section class="preview" aria-label="Question preview"><Markdown source={draft.prompt} /></section>
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
+      <label>Question <textarea class="field font-mono text-[.85rem]" rows="5" bind:value={draft.prompt}></textarea></label>
+      <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Question preview"><Markdown source={draft.prompt} /></section>
     </div>
     {#each draft.options as option, i (option.id)}
-      <fieldset class:right={option.correct}>
+      <fieldset class={["my-3 min-w-0 rounded-md px-3 pb-2.5 pt-1", option.correct ? "border-2 border-good" : "border border-line"]}>
         <legend>Option {i + 1}</legend>
-        <div class="option-bar">
+        <div class="flex items-center justify-between gap-2">
           <label>
             <input type="radio" name="correct" checked={option.correct} onchange={() => markCorrect(option.id)} />
             Correct answer
           </label>
           <button
-            class="icon"
+            class="tool-btn"
             aria-label="Remove option {i + 1}"
             title="Remove option"
             disabled={draft.options.length <= MIN_OPTIONS}
             onclick={() => draft.options.splice(i, 1)}><Trash size={15} /></button>
         </div>
-        <div class="split">
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
           <div>
-            <label>Answer text <textarea rows="2" bind:value={option.text}></textarea></label>
+            <label>Answer text <textarea class="field font-mono text-[.85rem]" rows="2" bind:value={option.text}></textarea></label>
             <label>
               {option.correct ? "Explanation (optional)" : "Why it is wrong"}
-              <textarea rows="2" bind:value={option.explanation}></textarea>
+              <textarea class="field font-mono text-[.85rem]" rows="2" bind:value={option.explanation}></textarea>
             </label>
           </div>
-          <section class="preview" aria-label="Option {i + 1} preview">
+          <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Option {i + 1} preview">
             <Markdown source={option.text} />
-            <div class="why"><Markdown source={option.explanation} /></div>
+            <div class="text-muted"><Markdown source={option.explanation} /></div>
           </section>
         </div>
       </fieldset>
     {/each}
     <button
-      class="with-icon"
+      class="btn"
       disabled={draft.options.length >= MAX_OPTIONS}
       onclick={() => draft.options.push(emptyOption(draft.options))}><Plus size={15} /> Add option</button>
   {/if}
-  <label>Tags, separated by commas <input type="text" bind:value={draft.tags} /></label>
+  <label>Tags, separated by commas <input class="field" type="text" bind:value={draft.tags} /></label>
   {#if problem}
     <div role="alert">
-      <p class="bad">{problem.message}</p>
+      <p class="text-bad">{problem.message}</p>
       <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
     </div>
   {/if}
   <div class="actions">
-    <button class="with-icon" onclick={() => leave(() => close(false))}><X size={16} /> Cancel</button>
-    <button class="primary with-icon" onclick={save} disabled={busy}><Save size={16} /> Save</button>
+    <button class="btn" onclick={() => leave(() => close(false))}><X size={16} /> Cancel</button>
+    <button class="btn-primary" onclick={save} disabled={busy}><Save size={16} /> Save</button>
   </div>
 </article>
