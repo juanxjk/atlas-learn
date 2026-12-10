@@ -48,7 +48,7 @@ If you already use Atlas Learn, open Challenges and press **Add example challeng
 
 ## Languages
 
-Your study content can be in any language. The interface is in English today; Brazilian Portuguese and Spanish are planned.
+Your study content can be in any language. The interface is in English, Brazilian Portuguese or Spanish: it follows your system language, and you can change it in the sidebar. Your notes and cards are never translated.
 
 ## Where it will run
 
