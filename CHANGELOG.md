@@ -31,6 +31,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Note editor shortcuts: Cmd or Ctrl + S saves, Esc cancels when you are not typing in a field.
 - Color themes: light, dark, black and white, developer and colorful, or follow your system (default).
 - New app icon: a white card with an "A" over a stack of study cards.
+- The logo now shows next to the app name at the top of the sidebar.
 
 ### Changed
 

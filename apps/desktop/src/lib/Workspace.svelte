@@ -122,7 +122,10 @@
 
 <div class="layout grid h-screen grid-cols-[clamp(200px,26vw,280px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
   <aside class="flex min-h-0 flex-col gap-2 overflow-hidden border-r border-line bg-side px-2.5 py-3 min-[820px]:p-4 [&>:not(.tree)]:flex-none">
-    <h1 class="m-0 text-[1.05rem] font-bold">Atlas Learn</h1>
+    <div class="flex items-center gap-2">
+      <img src="/logo.svg" alt="" width="28" height="28" class="size-7 flex-none" />
+      <h1 class="m-0 text-[1.05rem] font-bold">Atlas Learn</h1>
+    </div>
     <ProfileSwitcher manage={() => open("profiles")} managing={view === "profiles"} />
     <div class="mt-2 flex items-center justify-between">
       <h2 class="m-0 text-xs font-semibold uppercase tracking-wider text-muted">Topics</h2>
