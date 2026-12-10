@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { en } from "./i18n/en";
 import { es } from "./i18n/es";
 import { ptBR } from "./i18n/pt-BR";
-import { render, setLocale, t } from "./i18n.svelte";
+import { codeSpans, render, setLocale, t } from "./i18n.svelte";
 
 const holes = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
@@ -56,5 +56,20 @@ describe("render", () => {
     const name = '<img src=x onerror="alert(1)">';
     expect(render(english, english, "en", "hello", { name })).toBe(`Hello, ${name}`);
     expect(render(english, english, "en", "hello", {})).toBe("Hello, {name}");
+  });
+});
+
+describe("codeSpans", () => {
+  it("marks the parts between backticks as code", () => {
+    expect(codeSpans("A `[…]` is a list, `null` is `nil`.")).toEqual([
+      { text: "A ", code: false },
+      { text: "[…]", code: true },
+      { text: " is a list, ", code: false },
+      { text: "null", code: true },
+      { text: " is ", code: false },
+      { text: "nil", code: true },
+      { text: ".", code: false },
+    ]);
+    expect(codeSpans("plain")).toEqual([{ text: "plain", code: false }]);
   });
 });

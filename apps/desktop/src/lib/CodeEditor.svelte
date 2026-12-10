@@ -6,6 +6,7 @@
   import { classHighlighter } from "@lezer/highlight";
   import { minimalSetup } from "codemirror";
   import { onMount } from "svelte";
+  import { t } from "./i18n.svelte";
 
   let {
     value = $bindable(),
@@ -25,7 +26,7 @@
         markdown({ codeLanguages: languages }),
         syntaxHighlighting(classHighlighter),
         EditorView.lineWrapping,
-        placeholder("Write in Markdown. Formulas go between $ signs."),
+        placeholder(t("note.placeholder")),
         EditorView.contentAttributes.of({ "aria-label": label }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) value = update.state.doc.toString();

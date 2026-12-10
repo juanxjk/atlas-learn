@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { failure, type Drawing, type Failure } from "./api";
   import { useApi } from "./context";
+  import { t } from "./i18n.svelte";
   import { type EditorHandle, mountEditor } from "./excalidraw/mount";
   import { isDark, sceneProblem, sceneSignature, sceneText } from "./excalidraw/scene";
   import { isSaveChord } from "./shortcuts";
@@ -48,7 +49,7 @@
           gridSize: parsed.appState?.gridSize,
         };
       } catch {
-        problem = { message: "This drawing could not be read.", details: [] };
+        problem = { message: t("drawing.unreadable"), details: [] };
       }
     }
     mountEditor(host, {
@@ -71,7 +72,7 @@
       },
       (e) => {
         loading = false;
-        problem = { message: "The drawing editor could not start.", details: [String(e)] };
+        problem = { message: t("drawing.startFailed"), details: [String(e)] };
       },
     );
     return () => {
@@ -116,25 +117,25 @@
 <svelte:window onkeydowncapture={onkey} />
 
 <article class="panel">
-  <h3>{start ? "Edit drawing" : "New drawing"}</h3>
-  <label>Title <input class="field" type="text" bind:value={title} /></label>
+  <h3>{start ? t("drawing.edit") : t("browse.newDrawing")}</h3>
+  <label>{t("note.title")} <input class="field" type="text" bind:value={title} /></label>
   <div
     class="drawing-host mt-3 h-[70vh] min-h-96 overflow-hidden rounded-md border border-line"
     bind:this={host}
-    aria-label="Drawing canvas"
+    aria-label={t("drawing.canvas")}
   ></div>
-  {#if loading}<p class="text-muted">Loading the editor…</p>{/if}
+  {#if loading}<p class="text-muted">{t("drawing.loading")}</p>{/if}
   {#if problem}
     <p class="text-bad" role="alert">{problem.message}</p>
     <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
   {/if}
   <div class="actions">
-    <button class="btn" onclick={cancel}><X size={16} /> Cancel</button>
+    <button class="btn" onclick={cancel}><X size={16} /> {t("common.cancel")}</button>
     <button class="btn-primary" onclick={save} disabled={busy || loading} aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}>
-      <Save size={16} /> Save
+      <Save size={16} /> {t("common.save")}
     </button>
   </div>
   <p class="text-muted text-[.8rem]">
-    {mac ? "Cmd+S" : "Ctrl+S"} saves. Images, embedded pages and links are not supported.
+    {t("drawing.keys", { keys: mac ? "Cmd+S" : "Ctrl+S" })}
   </p>
 </article>

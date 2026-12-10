@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { useApi } from "./context";
+  import { t } from "./i18n.svelte";
   import { previewSvg } from "./excalidraw/preview";
   import { previewQueue, type Ticket } from "./excalidraw/queue";
 
@@ -53,14 +54,14 @@
     <div
       class="drawing-preview max-h-[28rem] overflow-auto rounded-md border border-dashed border-line bg-white p-1 [&_svg]:h-auto [&_svg]:max-w-full"
       role="img"
-      aria-label={`Drawing: ${title}`}
+      aria-label={t("drawing.preview", { title })}
     >
       <!-- Sanitized by `sanitizeSvg`: scripts, handlers, styles and outside references are gone. -->
       {@html svg}
     </div>
   {:else if failed}
-    <p class="text-muted">This drawing cannot be shown. Open it with Edit.</p>
+    <p class="text-muted">{t("drawing.cannotShow")}</p>
   {:else}
-    <p class="text-muted">Loading the drawing…</p>
+    <p class="text-muted">{t("drawing.loadingPreview")}</p>
   {/if}
 </div>

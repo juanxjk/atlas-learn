@@ -8,7 +8,8 @@
   import { failure, runnerApi, type Challenge, type ChallengeRun, type Language } from "./api";
   import { useApi } from "./context";
   import { draftKey, drafts } from "./drafts.svelte";
-  import { formatTime, statusText, summary } from "./judging";
+  import { codeSpans, t } from "./i18n.svelte";
+  import { difficultyText, formatTime, statusText, summary } from "./judging";
   import Markdown from "./Markdown.svelte";
   import ScriptEditor from "./ScriptEditor.svelte";
 
@@ -91,23 +92,21 @@
 
 <div class="challenge-page min-[900px]:flex min-[900px]:h-[max(32rem,calc(100vh-4rem))] min-[900px]:flex-col">
   <header class="flex items-center justify-start gap-4">
-    <button class="btn flex-none" onclick={back}><ArrowLeft size={16} /> All challenges</button>
+    <button class="btn flex-none" onclick={back}><ArrowLeft size={16} /> {t("runner.all")}</button>
     {#if challenge}
       <h2 class="my-2 min-w-0 leading-[1.3] [overflow-wrap:anywhere]">{challenge.title}</h2>
-      <span class={["flex-none rounded-full border border-current px-2 text-xs capitalize", LEVEL[challenge.difficulty]]}>{challenge.difficulty}</span>
-      {#if challenge.solved}<span class="inline-flex flex-none items-center gap-1.5 text-good"><Check size={16} /> Solved</span>{/if}
+      <span class={["flex-none rounded-full border border-current px-2 text-xs", LEVEL[challenge.difficulty]]}>{difficultyText(challenge.difficulty)}</span>
+      {#if challenge.solved}<span class="inline-flex flex-none items-center gap-1.5 text-good"><Check size={16} /> {t("challenges.solved")}</span>{/if}
     {/if}
   </header>
   {#if challenge && !challenge.shipped}
     <div class="mb-3 rounded-xl border-2 border-bad px-4 py-2 [&_p]:my-1" role="note">
       <p>
-        <strong>This challenge did not come with Atlas Learn.</strong> Its starter code was written by
-        someone else. Scripts get no file or network functions, but there is no operating-system sandbox
-        yet. Read the code before you run it.
+        <strong>{t("runner.foreign")}</strong> {t("runner.foreignBody")}
       </p>
       <label>
         <input type="checkbox" bind:checked={() => drafts.accepted[key] === true, (v) => (drafts.accepted[key] = v)} />
-        I have read the {names[language]} code and want to run it
+        {t("runner.accept", { language: names[language] })}
       </label>
     </div>
   {/if}
@@ -115,51 +114,47 @@
 
   {#if challenge}
     <div class="grid grid-cols-[minmax(0,1fr)] gap-3 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] min-[900px]:grid-rows-[minmax(0,3fr)_minmax(8rem,2fr)] min-[900px]:[grid-template-areas:'description_solution'_'description_results'] min-[1500px]:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_minmax(0,4fr)] min-[1500px]:grid-rows-[minmax(0,1fr)] min-[1500px]:[grid-template-areas:'description_solution_results']">
-      <section class="panel m-0 min-[900px]:min-h-0 min-[900px]:overflow-auto min-[900px]:[grid-area:description]" aria-label="Description">
+      <section class="panel m-0 min-[900px]:min-h-0 min-[900px]:overflow-auto min-[900px]:[grid-area:description]" aria-label={t("runner.description")}>
         <Markdown source={challenge.prompt} />
-        {#if challenge.any_order}<p class="text-muted">The order of the returned list does not matter.</p>{/if}
-        <h3>Examples</h3>
+        {#if challenge.any_order}<p class="text-muted">{t("runner.anyOrder")}</p>{/if}
+        <h3>{t("runner.examples")}</h3>
         {#each challenge.examples as example}
           <dl class="example-list">
-            <dt>Call</dt>
+            <dt>{t("runner.call")}</dt>
             <dd><code>{call(example.args)}</code></dd>
-            <dt>Returns</dt>
+            <dt>{t("runner.returns")}</dt>
             <dd><code>{example.expected}</code></dd>
           </dl>
         {/each}
         <p class="text-muted">
-          {challenge.hidden
-            ? `Submit also tries ${challenge.hidden} hidden ${challenge.hidden === 1 ? "test" : "tests"}.`
-            : "There are no hidden tests."}
+          {challenge.hidden ? t("runner.hidden", { count: challenge.hidden }) : t("runner.noHidden")}
         </p>
         <details>
-          <summary>How values are written</summary>
+          <summary>{t("runner.valuesTitle")}</summary>
           <p class="text-muted">
-            Values are shown as JSON. <code>[…]</code> is a list (a table counted from 1 in Lua),
-            <code>{"{…}"}</code> an object (a table with text keys), and <code>null</code> is
-            <code>nil</code> in Lua. Positions that a challenge asks for count from 0 in both languages.
+            {#each codeSpans(t("runner.values")) as part}{#if part.code}<code>{part.text}</code>{:else}{part.text}{/if}{/each}
           </p>
         </details>
       </section>
 
-      <section class="panel solution m-0 min-[900px]:flex min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:overflow-auto min-[900px]:[grid-area:solution]" aria-label="Your solution">
+      <section class="panel solution m-0 min-[900px]:flex min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:overflow-auto min-[900px]:[grid-area:solution]" aria-label={t("runner.solution")}>
         <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <label>
-            Language
+            {t("scratch.language")}
             <select class="select-field ml-1.5" value={language} onchange={(e) => choose(e.currentTarget.value as Language)} disabled={running !== null}>
               {#each offered as l}<option value={l}>{names[l]}</option>{/each}
             </select>
           </label>
           <div class="flex flex-wrap items-center justify-end gap-1.5">
             <button class="btn-sm" onclick={reset} onblur={() => (resetting = false)} disabled={running !== null || source === starter}>
-              {resetting ? "Discard my code?" : "Reset"}
+              {resetting ? t("runner.discard") : t("runner.reset")}
             </button>
-            <button class="btn-sm" onclick={() => runnerApi.stop()} disabled={!running}><Square size={15} /> Stop</button>
-            <button class="btn-sm" onclick={() => run(false)} disabled={running !== null || !allowed} title="Run examples (Cmd or Ctrl + Enter)">
-              <Play size={15} /> {running === "run" ? "Running…" : "Run examples"}
+            <button class="btn-sm" onclick={() => runnerApi.stop()} disabled={!running}><Square size={15} /> {t("scratch.stop")}</button>
+            <button class="btn-sm" onclick={() => run(false)} disabled={running !== null || !allowed} title={t("runner.runTitle")}>
+              <Play size={15} /> {running === "run" ? t("scratch.running") : t("runner.runExamples")}
             </button>
             <button class="btn-primary" onclick={() => run(true)} disabled={running !== null || !allowed}>
-              <Send size={15} /> {running === "submit" ? "Running…" : "Submit all tests"}
+              <Send size={15} /> {running === "submit" ? t("scratch.running") : t("runner.submit")}
             </button>
           </div>
         </div>
@@ -171,45 +166,45 @@
             run={() => run(false)}
           />
         {/key}
-        <p class="mb-0 mt-1.5 text-muted text-[.8rem]">Your code is kept until you close the app. It is not saved to disk.</p>
+        <p class="mb-0 mt-1.5 text-muted text-[.8rem]">{t("runner.kept")}</p>
       </section>
 
-      <section class="panel m-0 min-[900px]:min-h-0 min-[900px]:overflow-auto min-[900px]:[grid-area:results] [&>p:first-child]:mt-0" aria-label="Results" aria-live="polite">
+      <section class="panel m-0 min-[900px]:min-h-0 min-[900px]:overflow-auto min-[900px]:[grid-area:results] [&>p:first-child]:mt-0" aria-label={t("runner.results")} aria-live="polite">
         {#if error}<p class="text-bad">{error}</p>{/if}
         {#if running}
-          <p class="text-muted">Running…</p>
+          <p class="text-muted">{t("scratch.running")}</p>
         {:else if result && headline}
           <h3 class={["m-0", headline.good ? "text-good" : "text-bad"]}>{headline.text}</h3>
-          <p class="text-muted">Time inside your function: {formatTime(result.run.total_ms)}</p>
+          <p class="text-muted">{t("runner.time", { time: formatTime(result.run.total_ms) })}</p>
           {#if result.run.error && result.run.error !== "stopped"}<pre class="my-2 max-h-[40vh] overflow-auto whitespace-pre-wrap font-mono text-[.85rem] text-bad">{result.run.error}</pre>{/if}
-          {#if result.run.unsaved}<p class="text-bad">The attempt was not saved: {result.run.unsaved}</p>{/if}
-          {#if result.run.truncated}<p class="text-muted">Printed text was cut at its limit.</p>{/if}
+          {#if result.run.unsaved}<p class="text-bad">{t("runner.unsaved", { reason: result.run.unsaved })}</p>{/if}
+          {#if result.run.truncated}<p class="text-muted">{t("runner.cut")}</p>{/if}
           <ol class="m-0 mt-2 list-none p-0">
             {#each result.run.tests as test, i}
               <li class="border-t border-line py-1.5">
                 <details open={!test.hidden && test.status !== "passed" && test.status !== "not_run"}>
                   <summary class="flex cursor-pointer flex-wrap gap-x-3 gap-y-1">
-                    <span>{test.hidden ? "Hidden test" : "Example"} {i + 1}</span>
-                    <span class={["flex-1 font-semibold", VERDICT[test.status]]}>{statusText[test.status]}</span>
+                    <span>{test.hidden ? t("runner.hiddenTest", { n: i + 1 }) : t("runner.example", { n: i + 1 })}</span>
+                    <span class={["flex-1 font-semibold", VERDICT[test.status]]}>{statusText(test.status)}</span>
                     <span class="text-muted">{test.ms === null ? "" : formatTime(test.ms)}</span>
                   </summary>
                   {#if test.args}
                     <dl class="example-list">
-                      <dt>Call</dt>
+                      <dt>{t("runner.call")}</dt>
                       <dd><code>{call(test.args)}</code></dd>
-                      <dt>Expected</dt>
+                      <dt>{t("runner.expected")}</dt>
                       <dd><code>{test.expected}</code></dd>
                       {#if test.got !== null}
-                        <dt>Got</dt>
+                        <dt>{t("runner.got")}</dt>
                         <dd><code>{test.got}</code></dd>
                       {/if}
                       {#if test.output}
-                        <dt>Printed</dt>
+                        <dt>{t("runner.printed")}</dt>
                         <dd><pre class="m-0 max-h-[40vh] overflow-auto whitespace-pre-wrap font-mono text-[.85rem]">{test.output}</pre></dd>
                       {/if}
                     </dl>
                   {:else}
-                    <p class="text-muted">The values of hidden tests are not shown.</p>
+                    <p class="text-muted">{t("runner.hiddenValues")}</p>
                   {/if}
                   {#if test.error}<pre class="my-2 max-h-[40vh] overflow-auto whitespace-pre-wrap font-mono text-[.85rem] text-bad">{test.error}</pre>{/if}
                 </details>
@@ -218,8 +213,7 @@
           </ol>
         {:else if !error}
           <p class="text-muted">
-            Run examples tries the tests shown. Submit all tests also tries the hidden ones and records
-            whether you solved it. Each test may take 2 seconds, a whole run 10.
+            {t("runner.help")}
           </p>
         {/if}
       </section>

@@ -10,6 +10,7 @@
   import DrawingEditor from "./DrawingEditor.svelte";
   import DrawingPreview from "./DrawingPreview.svelte";
   import ItemEditor from "./ItemEditor.svelte";
+  import { difficultyText } from "./judging";
   import Markdown from "./Markdown.svelte";
   import NoteEditor from "./NoteEditor.svelte";
 
@@ -116,7 +117,7 @@
       <DrawingPreview id={item.id} title={content.title} />
       <div class="actions"><button class="btn" onclick={() => openDrawing(item.id)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "challenge"}
-      <small>{t("browse.challenge", { difficulty: content.difficulty })}</small>
+      <small>{t("browse.challenge", { difficulty: difficultyText(content.difficulty) })}</small>
       <h3>{content.title}</h3>
       <Markdown source={content.prompt} />
       <div class="actions"><button class="btn" onclick={() => openChallenge(item.id)}>{t("browse.openChallenge")}</button></div>
