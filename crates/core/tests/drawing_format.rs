@@ -381,6 +381,40 @@ fn importing_the_same_drawing_again_changes_nothing() {
     assert_eq!((again.added, again.unchanged), (0, 1));
 }
 
+#[test]
+fn the_same_drawing_under_another_key_or_none_counts_as_a_duplicate() {
+    let mut db = Db::in_memory().unwrap();
+    let cell = scene(vec![element("a")]);
+    let import = |db: &mut Db, key: Option<&str>, s: &Value| {
+        let mut item = drawing(s);
+        match key {
+            Some(key) => item["key"] = json!(key),
+            None => {
+                item.as_object_mut().unwrap().remove("key");
+            }
+        }
+        db.import(&payload(&item), "t", CREATE, NOW).unwrap()
+    };
+    let first = import(&mut db, Some("cell"), &cell);
+    assert_eq!((first.added, first.duplicates), (1, 0));
+
+    // Keys with quotes, accents and tabs take more bytes once quoted; the count must still match.
+    for key in [None, Some("other"), Some("cél\"ula\t\\/2")] {
+        let again = import(&mut db, key, &cell);
+        assert_eq!((again.added, again.duplicates), (1, 1), "{key:?}");
+    }
+    let other = import(&mut db, Some("new"), &scene(vec![element("b")]));
+    assert_eq!((other.added, other.duplicates), (1, 0));
+
+    // A drawing made in the app has no key, and an import of the same drawing matches it.
+    let topic = db.create_topic(None, "Art").unwrap();
+    db.create_drawing(topic, "A cell", &cell.to_string(), NOW)
+        .unwrap();
+    let json = json!({ "version": 1, "topic": ["Art"], "items": [drawing(&cell)] });
+    let report = db.import(&json.to_string(), "t", CREATE, NOW).unwrap();
+    assert_eq!((report.added, report.duplicates), (1, 1));
+}
+
 /// Fields every element of the real editor (Excalidraw 0.18.1) carries.
 fn real(id: &str, kind: &str, extra: Value) -> Value {
     let mut e = json!({

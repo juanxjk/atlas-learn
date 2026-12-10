@@ -261,9 +261,27 @@ fn add_revision(
 
 /// Same content apart from the key.
 fn is_duplicate(conn: &Connection, topic_id: i64, item: &Item, content: &str) -> Result<bool> {
-    // Drawings can be large, so they are not compared against each other.
+    // Drawings can be large, so SQLite compares them without bringing any scene into Rust. A
+    // stored item is serialized as `{"type":…,"key":"…",…}`, so `"key":` plus the quoted key
+    // plus a comma (7 bytes and the quoted key) is all that sets two same-content drawings apart
+    // in length. Rows of another length are skipped before any JSON is parsed.
     if matches!(item, Item::Drawing { .. }) {
-        return Ok(false);
+        let key_bytes =
+            |key: &str| -> Result<i64> { Ok(serde_json::to_string(key)?.len() as i64 + 7) };
+        let bare = content.len() as i64 - item.key().map(key_bytes).transpose()?.unwrap_or(0);
+        let found = conn
+            .query_row(
+                "SELECT 1 FROM items WHERE topic_id = ?1 AND kind = 'drawing'
+                   AND length(CAST(content AS BLOB))
+                       - CASE WHEN key IS NULL THEN 0
+                              ELSE length(CAST(json_quote(key) AS BLOB)) + 7 END = ?2
+                   AND json_remove(content, '$.key') = json_remove(?3, '$.key')
+                 LIMIT 1",
+                params![topic_id, bare, content],
+                |_| Ok(()),
+            )
+            .optional()?;
+        return Ok(found.is_some());
     }
     let strip = |json: &str| -> Result<serde_json::Value> {
         let mut value: serde_json::Value = serde_json::from_str(json)?;
