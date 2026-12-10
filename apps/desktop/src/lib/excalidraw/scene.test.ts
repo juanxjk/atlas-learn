@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SceneData } from "./mount";
-import { sceneProblem, sceneSignature, sceneText } from "./scene";
+import { pasteAllowed, sceneProblem, sceneSignature, sceneText, withoutForeign } from "./scene";
 
 const scene = (elements: object[]): SceneData => ({ elements, viewBackgroundColor: "#ffffff", gridSize: null });
 const box = { id: "a", type: "rectangle", version: 1 };
@@ -16,6 +16,44 @@ describe("sceneProblem", () => {
       expect(sceneProblem(scene([{ id: "x", type }])), type).toMatch(/not supported/);
     }
     expect(sceneProblem(scene([{ ...box, link: "javascript:alert(1)" }]))).toMatch(/Links/);
+  });
+});
+
+describe("pasteAllowed", () => {
+  it("lets plain shapes, text and empty pastes through", () => {
+    expect(pasteAllowed({})).toBe(true);
+    expect(pasteAllowed({ elements: [box, { id: "t", type: "text", link: null }], files: {} })).toBe(true);
+  });
+
+  it("refuses pictures, foreign elements, custom data and links", () => {
+    expect(pasteAllowed({ files: { f: { dataURL: "data:image/png;base64,AAAA" } } })).toBe(false);
+    for (const type of ["image", "embeddable", "iframe", "magicframe"]) {
+      expect(pasteAllowed({ elements: [box, { id: "x", type }] }), type).toBe(false);
+    }
+    const html = { generationData: { status: "done", html: "<script>alert(1)</script>" } };
+    expect(pasteAllowed({ elements: [{ ...box, customData: html }] })).toBe(false);
+    expect(pasteAllowed({ elements: [{ ...box, link: "https://example.com" }] })).toBe(false);
+    expect(pasteAllowed({ elements: [null] })).toBe(false);
+  });
+});
+
+describe("withoutForeign", () => {
+  it("returns null, not a copy, when nothing has to go", () => {
+    expect(withoutForeign([box, { id: "t", type: "text", link: "https://example.com" }])).toBeNull();
+    expect(withoutForeign([])).toBeNull();
+  });
+
+  it("removes foreign types and custom data, deleted or not, and keeps the rest in order", () => {
+    const text = { id: "t", type: "text" };
+    const kept = withoutForeign([
+      box,
+      { id: "f", type: "iframe", customData: { generationData: { status: "done", html: "<b>x</b>" } } },
+      { id: "i", type: "image", isDeleted: true },
+      { ...box, id: "c", customData: {} },
+      text,
+    ]);
+    expect(kept).toEqual([box, text]);
+    expect(withoutForeign(kept!)).toBeNull();
   });
 });
 

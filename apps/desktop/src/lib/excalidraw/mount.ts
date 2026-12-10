@@ -1,5 +1,6 @@
 // Mounts the Excalidraw editor, written in React, into a plain element. Everything is loaded
 // on demand so the rest of the app does not pay for it.
+import { pasteAllowed, withoutForeign } from "./scene";
 
 export type SceneData = {
   elements: readonly unknown[];
@@ -22,6 +23,8 @@ export type EditorHandle = {
 type Api = {
   getAppState(): { viewBackgroundColor: string; gridSize: number | null };
   getSceneElements(): readonly unknown[];
+  getSceneElementsIncludingDeleted(): readonly unknown[];
+  updateScene(scene: { elements: readonly unknown[]; captureUpdate: unknown }): void;
 };
 
 export async function mountEditor(host: HTMLElement, options: EditorOptions): Promise<EditorHandle> {
@@ -48,10 +51,22 @@ export async function mountEditor(host: HTMLElement, options: EditorOptions): Pr
     },
     theme: options.theme,
     langCode: options.langCode ?? "en",
-    onChange: () => options.onChange(),
+    onChange: (elements: readonly unknown[]) => {
+      // A dropped `.excalidraw` file skips `onPaste`, so foreign elements are taken out here,
+      // before they render. Removing them changes the scene again, but then nothing is left.
+      if (api && withoutForeign(elements)) {
+        const current = api;
+        queueMicrotask(() => {
+          const kept = withoutForeign(current.getSceneElementsIncludingDeleted());
+          // Not recorded in the history, so undo cannot bring them back.
+          if (kept) current.updateScene({ elements: kept, captureUpdate: ex.CaptureUpdateAction.NEVER });
+        });
+      }
+      options.onChange();
+    },
     validateEmbeddable: false,
-    // Pasted pictures would become image elements, which cannot be saved.
-    onPaste: (data: { files?: unknown }) => !data.files || Object.keys(data.files as object).length === 0,
+    // Pictures, embedded pages, custom data and links from the clipboard are not let in at all.
+    onPaste: (data: { elements?: readonly unknown[]; files?: unknown }) => pasteAllowed(data),
     aiEnabled: false,
     onLinkOpen: (_el: unknown, ev: { preventDefault(): void }) => ev.preventDefault(),
     UIOptions: {

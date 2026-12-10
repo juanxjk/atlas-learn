@@ -1,10 +1,43 @@
 // Small helpers between the editor and the saved scene. The real checks are in `core`.
 import type { SceneData } from "./mount";
 
-type Element = { id?: string; type?: string; version?: number; isDeleted?: boolean; link?: unknown };
+type Element = {
+  id?: string;
+  type?: string;
+  version?: number;
+  isDeleted?: boolean;
+  link?: unknown;
+  customData?: unknown;
+};
 
 /** Element types that load content from elsewhere. The core refuses them too. */
 const UNSUPPORTED = new Set(["image", "embeddable", "iframe", "magicframe"]);
+
+/**
+ * Whether an element must not even sit in the editor: an `iframe` shows HTML from its
+ * `customData`, and the other types load pictures or pages. Links are not foreign: the reader can
+ * add one in the editor, and saving refuses it with a message instead of the shape disappearing.
+ */
+function isForeign(e: unknown): boolean {
+  if (typeof e !== "object" || e === null) return true;
+  const el = e as Element;
+  return (typeof el.type === "string" && UNSUPPORTED.has(el.type)) || el.customData != null;
+}
+
+/** Whether a paste may go ahead: no pictures, no foreign elements and no links. */
+export function pasteAllowed(data: { elements?: readonly unknown[] | null; files?: unknown }): boolean {
+  if (data.files && typeof data.files === "object" && Object.keys(data.files).length > 0) return false;
+  return !(data.elements ?? []).some((e) => isForeign(e) || !!(e as Element | null)?.link);
+}
+
+/**
+ * The elements without foreign ones, or `null` when there is nothing to remove, so a caller that
+ * updates the scene on every change does not loop or copy the list each time.
+ */
+export function withoutForeign<T>(elements: readonly T[]): T[] | null {
+  if (!elements.some(isForeign)) return null;
+  return elements.filter((e) => !isForeign(e));
+}
 
 /** A short text that changes whenever the reader changes the canvas. */
 export function sceneSignature(scene: SceneData): string {
