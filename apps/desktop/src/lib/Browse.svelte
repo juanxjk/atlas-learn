@@ -6,6 +6,7 @@
   import { failure, type Drawing, type Item } from "./api";
   import { useApi } from "./context";
   import DrawingEditor from "./DrawingEditor.svelte";
+  import DrawingPreview from "./DrawingPreview.svelte";
   import ItemEditor from "./ItemEditor.svelte";
   import Markdown from "./Markdown.svelte";
   import NoteEditor from "./NoteEditor.svelte";
@@ -82,6 +83,7 @@
     {:else if content.type === "drawing"}
       <small>Drawing</small>
       <h3>{content.title}</h3>
+      <DrawingPreview id={item.id} title={content.title} />
       <div class="actions"><button class="btn" onclick={() => openDrawing(item.id)}><Pencil size={15} /> Edit</button></div>
     {:else if content.type === "challenge"}
       <small>Challenge ({content.difficulty})</small>
