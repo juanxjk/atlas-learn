@@ -36,6 +36,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 ### Changed
 
 - The version number now shows next to About in the sidebar.
+- The app now shows its name as "Atlas Learn" instead of "atlas-learn" in the menu bar and Dock.
 - A cleaner, flat look with vivid colors in light and dark. The light/dark and theme choices still work.
 - The interface is now styled with Tailwind CSS instead of one hand-written stylesheet.
 
