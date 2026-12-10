@@ -30,21 +30,21 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && (menu = false)} />
 
 {#if active}
-  <button class="profile" class:active={managing} title="Switch or manage profiles" aria-expanded={menu} onclick={toggle}>
-    <UserRound size={16} />
-    <span><span class="sr-only">Profile: </span>{active.name}</span>
-    <ChevronsUpDown size={15} />
+  <button class={["flex w-full cursor-pointer items-center gap-2 rounded-lg border bg-panel px-2.5 py-1.5 text-left", managing ? "border-accent text-accent" : "border-line text-ink"]} title="Switch or manage profiles" aria-expanded={menu} onclick={toggle}>
+    <UserRound size={16} class="flex-none" />
+    <span class="min-w-0 flex-1 truncate"><span class="sr-only">Profile: </span>{active.name}</span>
+    <ChevronsUpDown size={15} class="flex-none" />
   </button>
   {#if menu}
-    <div class="menu profile-menu">
+    <div class="menu menu-box max-h-[50vh] flex-none overflow-auto">
       {#each profiles.list!.profiles as profile (profile.id)}
-        <button aria-current={profile.id === active.id} onclick={() => choose(profile.id)}>
-          {#if profile.id === active.id}<Check size={15} />{:else}<i class="no-icon"></i>{/if}
-          <span>{profile.name}</span>
+        <button class="menu-item" aria-current={profile.id === active.id} onclick={() => choose(profile.id)}>
+          {#if profile.id === active.id}<Check size={15} class="flex-none" />{:else}<i class="w-[15px] flex-none"></i>{/if}
+          <span class="min-w-0 flex-1 truncate">{profile.name}</span>
         </button>
       {/each}
-      <hr />
-      <button onclick={openScreen}><UsersRound size={15} /> Manage profiles</button>
+      <hr class="my-1 w-full border-0 border-t border-line" />
+      <button class="menu-item" onclick={openScreen}><UsersRound size={15} /> Manage profiles</button>
     </div>
   {/if}
 {/if}

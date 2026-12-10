@@ -110,23 +110,23 @@
   }
 </script>
 
-<div class="layout">
-  <aside>
-    <h1>Atlas Learn</h1>
+<div class="layout grid h-screen grid-cols-[clamp(200px,26vw,280px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
+  <aside class="flex min-h-0 flex-col gap-2 overflow-hidden border-r border-line bg-side px-2.5 py-3 min-[820px]:p-4 [&>:not(.tree)]:flex-none">
+    <h1 class="m-0 text-[1.05rem] font-bold">Atlas Learn</h1>
     <ProfileSwitcher manage={() => open("profiles")} managing={view === "profiles"} />
-    <div class="section">
-      <h2>Topics</h2>
-      <button class="icon" aria-label="New topic" title="New topic" onclick={() => (addingTop = true)}><Plus size={16} /></button>
+    <div class="mt-2 flex items-center justify-between">
+      <h2 class="m-0 text-xs font-semibold uppercase tracking-wider text-muted">Topics</h2>
+      <button class="icon-btn" aria-label="New topic" title="New topic" onclick={() => (addingTop = true)}><Plus size={16} /></button>
     </div>
     {#if addingTop}
       <NameInput label="New topic" save={addTopic} cancel={() => (addingTop = false)} />
     {/if}
     <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} />
-    <button class="with-icon" class:active={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> Challenges</button>
-    <button class="with-icon" class:active={view === "run"} onclick={() => open("run")}><Terminal size={16} /> Scratchpad</button>
-    <button class="with-icon" class:active={view === "import"} onclick={() => open("import")}><Upload size={16} /> Import</button>
-    <div class="foot">
-      <button class="with-icon quiet" class:active={view === "about"} onclick={() => open("about")}><Info size={14} /> About</button>
+    <button class="nav-item" aria-current={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> Challenges</button>
+    <button class="nav-item" aria-current={view === "run"} onclick={() => open("run")}><Terminal size={16} /> Scratchpad</button>
+    <button class="nav-item" aria-current={view === "import"} onclick={() => open("import")}><Upload size={16} /> Import</button>
+    <div class="flex flex-wrap items-center justify-between gap-1">
+      <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "about"} onclick={() => open("about")}><Info size={14} /> About</button>
       <ThemePicker />
     </div>
   </aside>

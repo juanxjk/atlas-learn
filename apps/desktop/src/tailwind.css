@@ -19,3 +19,17 @@
   --color-good: var(--good);
   --color-bad: var(--bad);
 }
+
+/* Shared pieces of the sidebar. Flat: no shadows, a tint on hover and on the current item. */
+@utility nav-item {
+  @apply flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2.5 py-1.5 text-left text-ink transition-colors hover:bg-accent/10 aria-[current=true]:bg-accent/15 aria-[current=true]:font-medium aria-[current=true]:text-accent;
+}
+@utility icon-btn {
+  @apply inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted transition-colors hover:bg-accent/10 hover:text-accent disabled:cursor-default disabled:opacity-50 aria-expanded:bg-accent/10 aria-expanded:text-accent;
+}
+@utility menu-item {
+  @apply flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-ink hover:bg-accent/10;
+}
+@utility menu-box {
+  @apply flex flex-col rounded-lg border border-line bg-panel p-1;
+}
