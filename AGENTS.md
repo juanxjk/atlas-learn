@@ -37,7 +37,8 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - Use the `create-plan` skill.
 - A plan has a checklist, and every checklist item is one commit.
 - Write a plan and get it approved before starting implementation work.
-- Every plan has its own orphan branch named `plans-<topic>`, checked out in `worktrees/plans-<topic>`: `git worktree add --orphan -b plans-<topic> worktrees/plans-<topic>`
+- Every plan has its own branch named `plans-<topic>`, started from the `documentation` branch and checked out in `worktrees/plans-<topic>`: `git worktree add -b plans-<topic> worktrees/plans-<topic> documentation`
+- When the plan is completed, merge `plans-<topic>` into `documentation` (in `worktrees/documentation`). Never merge a plan branch into `dev`.
 - Plan branches contain only `.md` files.
 - Plan branches are local only. Never push them.
 
