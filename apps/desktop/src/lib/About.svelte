@@ -4,6 +4,15 @@
   import { appApi, appVersion, failure } from "./api";
   import { LINKS, type LinkName } from "./links";
 
+  import { filter, groups } from "./licenses";
+
+  const all = groups();
+  const total = all.reduce((n, g) => n + g.entries.length, 0);
+  let search = $state("");
+  const shown = $derived(filter(all, search));
+  /** Groups the reader opened. Their entries are only drawn while open. */
+  let open = $state<Record<string, boolean>>({});
+
   let version = $state("");
   let busy = $state(false);
   let error = $state("");
@@ -68,5 +77,34 @@
       <dd>No license has been chosen yet.</dd>
     </dl>
     {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
+  </article>
+
+  <article class="panel">
+    <h3>Open-source licenses</h3>
+    <p class="text-muted">
+      Atlas Learn is built on {total} packages, crates and fonts by other people, grouped here by license. Fonts marked
+      "not verified" still need their license confirmed from the font's own project.
+    </p>
+    <label>Search by name or license <input class="field" type="search" bind:value={search} /></label>
+    {#each shown as group (group.license)}
+      <details
+        ontoggle={(e) => (open[group.license] = (e.currentTarget as HTMLDetailsElement).open)}
+        open={open[group.license] || (search.trim() !== "" && shown.length <= 5)}
+      >
+        <summary><strong>{group.license}</strong> <span class="text-muted">({group.entries.length})</span></summary>
+        {#if open[group.license] || (search.trim() !== "" && shown.length <= 5)}
+          <ul class="m-0 columns-[16rem] list-none p-0 text-[.85rem]">
+            {#each group.entries as entry (entry.kind + entry.name + entry.version)}
+              <li class="[overflow-wrap:anywhere]">
+                {entry.name} <span class="text-muted">{entry.version}</span>
+                {#if !entry.verified}<em class="text-bad" title={entry.note}> not verified</em>{/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </details>
+    {:else}
+      <p>No match.</p>
+    {/each}
   </article>
 </div>
