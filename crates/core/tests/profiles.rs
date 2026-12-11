@@ -27,6 +27,26 @@ impl Folder {
         self.0.join("atlas.db.profiles.json")
     }
 
+    /// Where a profile's database is in the data root.
+    fn profile_db(&self, id: &str) -> PathBuf {
+        self.0.join("atlas.profiles").join(id).join("profile.db")
+    }
+
+    /// The profile databases that exist, as `<id>/profile.db`.
+    fn databases(&self) -> Vec<String> {
+        let mut found = Vec::new();
+        if let Ok(entries) = fs::read_dir(self.0.join("atlas.profiles")) {
+            for entry in entries {
+                let id = entry.unwrap().file_name().into_string().unwrap();
+                if self.profile_db(&id).is_file() {
+                    found.push(format!("{id}/profile.db"));
+                }
+            }
+        }
+        found.sort();
+        found
+    }
+
     fn files(&self) -> Vec<String> {
         let mut names: Vec<String> = fs::read_dir(&self.0)
             .unwrap()
@@ -73,7 +93,12 @@ fn an_existing_database_becomes_the_default_profile_untouched() {
     let registry = store.load().unwrap();
     assert_eq!(registry.current, DEFAULT_ID);
     assert_eq!(names(&store), ["Default"]);
-    assert_eq!(folder.files(), ["atlas.db"], "reading writes nothing");
+    // Copied into its own folder; the old file stays where it was, untouched.
+    assert_eq!(folder.databases(), ["default/profile.db"]);
+    assert_eq!(
+        topic_names(&Db::open(&folder.0.join("atlas.db")).unwrap()),
+        ["Mine"]
+    );
 
     store.create("Ana").unwrap();
     let db = store.open(DEFAULT_ID, NOW).unwrap();
@@ -136,9 +161,11 @@ fn refuses_bad_names() {
     ));
     assert_eq!(names(&store), ["Default", "Ana"]);
     assert_eq!(
-        folder.files().len(),
-        3,
-        "one database, the registry and its lock"
+        fs::read_dir(folder.0.join("atlas.profiles"))
+            .unwrap()
+            .count(),
+        1,
+        "one folder, for Ana"
     );
 
     store.create(&"é".repeat(MAX_NAME)).unwrap();
@@ -159,40 +186,112 @@ fn names_never_become_file_names() {
     let profile = folder.store().create("../../evil/name").unwrap();
     assert_eq!(profile.id.len(), 16);
     assert!(profile.id.bytes().all(|b| b.is_ascii_hexdigit()));
-    assert_eq!(
-        folder.files(),
-        [
-            format!("atlas.db.profile-{}.db", profile.id),
-            "atlas.db.profiles.json".into(),
-            "atlas.db.profiles.lock".into()
-        ]
-    );
+    let root: Vec<String> = folder
+        .files()
+        .into_iter()
+        .filter(|n| !n.ends_with("-wal") && !n.ends_with("-shm"))
+        .collect();
+    assert_eq!(root, ["atlas.app.db", "atlas.profiles"]);
+    assert_eq!(folder.databases(), [format!("{}/profile.db", profile.id)]);
+}
+
+/// An old layout: the default database, one more profile, and a registry that may be spoiled.
+fn old_layout(registry: Option<&str>) -> (Folder, String) {
+    let folder = Folder::new();
+    add(&mut Db::open(&folder.0.join("atlas.db")).unwrap());
+    let id = "0123456789abcdef".to_string();
+    add(&mut Db::open(&folder.0.join(format!("atlas.db.profile-{id}.db"))).unwrap());
+    if let Some(text) = registry {
+        fs::write(folder.registry(), text).unwrap();
+    }
+    (folder, id)
 }
 
 #[test]
-fn rebuilds_a_missing_or_damaged_registry_from_the_files() {
-    let folder = Folder::new();
-    let store = folder.store();
-    let ana = store.create("Ana").unwrap();
-    add(&mut store.open(&ana.id, NOW).unwrap());
-    store.set_current(&ana.id).unwrap();
-
-    fs::remove_file(folder.registry()).unwrap();
-    assert_eq!(names(&store), ["Default", "Recovered profile 1"]);
-    assert_eq!(topic_names(&store.open(&ana.id, NOW).unwrap()), ["Mine"]);
-
-    for damaged in ["", "{\"version\":1,", "[1,2]", "{\"version\":1}"] {
-        fs::write(folder.registry(), damaged).unwrap();
+fn migration_rebuilds_a_missing_or_damaged_registry_from_the_files() {
+    for damaged in [
+        None,
+        Some(""),
+        Some("{\"version\":1,"),
+        Some("[1,2]"),
+        Some("{\"version\":1}"),
+    ] {
+        let (folder, id) = old_layout(damaged);
+        let store = folder.store();
         assert_eq!(
             names(&store),
             ["Default", "Recovered profile 1"],
-            "{damaged}"
+            "{damaged:?}"
         );
+        assert_eq!(topic_names(&store.open(&id, NOW).unwrap()), ["Mine"]);
+        // The old registry, spoiled or not, is left as it was.
+        if let Some(text) = damaged {
+            assert_eq!(fs::read_to_string(folder.registry()).unwrap(), text);
+        }
     }
-    store.rename(&ana.id, "Ana").unwrap();
-    let aside = folder.0.join("atlas.db.profiles.damaged-1.json");
-    assert_eq!(fs::read_to_string(aside).unwrap(), "{\"version\":1}");
-    assert_eq!(names(&store), ["Default", "Ana"]);
+}
+
+#[test]
+fn migration_copies_every_profile_and_leaves_the_old_files_alone() {
+    let (folder, id) = old_layout(Some(
+        r#"{"version":1,"current":"0123456789abcdef","profiles":[
+            {"id":"default","name":"Me"},{"id":"0123456789abcdef","name":"Ana"}]}"#,
+    ));
+    let store = folder.store();
+    assert_eq!(names(&store), ["Me", "Ana"]);
+    assert_eq!(store.load().unwrap().current, id);
+    assert_eq!(folder.databases().len(), 2);
+    assert!(folder.0.join("atlas.db.profiles.json.migrated").is_file());
+    assert!(folder.registry().is_file(), "the old registry stays");
+    // Each folder has its manifest and files folder.
+    for p in ["default", id.as_str()] {
+        let dir = folder.0.join("atlas.profiles").join(p);
+        assert!(dir.join("profile.json").is_file() && dir.join("files").is_dir());
+    }
+    assert_eq!(
+        topic_names(&Db::open(&folder.0.join("atlas.db")).unwrap()),
+        ["Mine"]
+    );
+    // Run again: nothing is migrated twice.
+    let before = folder.databases();
+    assert_eq!(names(&folder.store()), ["Me", "Ana"]);
+    assert_eq!(folder.databases(), before);
+}
+
+#[test]
+fn migration_runs_once_even_when_two_copies_start_together() {
+    let (folder, _) = old_layout(None);
+    let opens: Vec<_> = (0..4)
+        .map(|_| {
+            let main = folder.0.join("atlas.db");
+            std::thread::spawn(move || Profiles::new(main).unwrap().load().unwrap().profiles.len())
+        })
+        .collect();
+    for open in opens {
+        assert_eq!(open.join().unwrap(), 2);
+    }
+    assert_eq!(folder.databases().len(), 2);
+}
+
+#[test]
+fn a_profile_that_cannot_be_copied_is_reported_and_the_others_still_move() {
+    let folder = Folder::new();
+    add(&mut Db::open(&folder.0.join("atlas.db")).unwrap());
+    fs::write(
+        folder.0.join("atlas.db.profile-0123456789abcdef.db"),
+        b"junk",
+    )
+    .unwrap();
+    let mut session = Session::start(folder.store(), NOW).unwrap();
+    let list = session.list().unwrap();
+    assert_eq!(list.profiles.len(), 1);
+    assert!(list.warning.unwrap().contains("could not be moved"));
+    assert_eq!(topic_names(session.db(DEFAULT_ID).unwrap()), ["Mine"]);
+    assert_eq!(
+        fs::read(folder.0.join("atlas.db.profile-0123456789abcdef.db")).unwrap(),
+        b"junk",
+        "its file is where it was"
+    );
 }
 
 #[test]
@@ -233,20 +332,23 @@ fn ignores_tampered_ids_and_repairs_names() {
 }
 
 #[test]
-fn does_not_replace_a_missing_database_or_a_newer_registry() {
+fn does_not_replace_a_missing_database_or_a_newer_list() {
     let folder = Folder::new();
     let store = folder.store();
     let ana = store.create("Ana").unwrap();
-    let file = folder.0.join(format!("atlas.db.profile-{}.db", ana.id));
+    let file = folder.profile_db(&ana.id);
     fs::remove_file(&file).unwrap();
     assert!(matches!(store.open(&ana.id, NOW), Err(Error::Rejected(_))));
     assert!(!file.exists());
 
-    let newer = r#"{"version":2,"people":[]}"#;
-    fs::write(folder.registry(), newer).unwrap();
+    let app = folder.0.join("atlas.app.db");
+    let conn = rusqlite::Connection::open(&app).unwrap();
+    conn.pragma_update(None, "user_version", 9).unwrap();
+    drop(conn);
+    let size = fs::metadata(&app).unwrap().len();
     assert!(matches!(store.load(), Err(Error::Rejected(_))));
     assert!(matches!(store.create("Bia"), Err(Error::Rejected(_))));
-    assert_eq!(fs::read_to_string(folder.registry()).unwrap(), newer);
+    assert_eq!(fs::metadata(&app).unwrap().len(), size);
 }
 
 #[test]
@@ -257,7 +359,14 @@ fn keeps_everything_beside_the_file_it_was_given() {
     let two = Profiles::new(folder.0.join("two.db")).unwrap();
     one.create("Ana").unwrap();
     assert_eq!(names(&two), ["Default"]);
-    assert!(folder.files().iter().all(|f| f.starts_with("one.db.")));
+    let files = folder.files();
+    assert!(files.iter().any(|f| f.starts_with("one.")));
+    assert!(
+        files
+            .iter()
+            .all(|f| f.starts_with("one.") || f.starts_with("two.")),
+        "{files:?}"
+    );
 
     for bad in ["", ":memory:", "folder/.."] {
         assert!(Profiles::new(bad.into()).is_err(), "{bad:?}");
@@ -309,7 +418,7 @@ fn opens_the_last_used_profile_and_falls_back_when_it_cannot() {
     assert_eq!(again.list().unwrap().active, ana);
     drop(again);
 
-    fs::remove_file(folder.0.join(format!("atlas.db.profile-{ana}.db"))).unwrap();
+    fs::remove_file(folder.profile_db(&ana)).unwrap();
     let mut session = Session::start(folder.store(), NOW).unwrap();
     let list = session.list().unwrap();
     assert_eq!(list.active, DEFAULT_ID);
@@ -334,7 +443,7 @@ fn a_first_start_creates_the_data_folder_and_seeds_the_default_profile() {
     let list = session.list().unwrap();
     assert_eq!((list.active.as_str(), list.warning), (DEFAULT_ID, None));
     assert!(!session.db(DEFAULT_ID).unwrap().is_empty().unwrap());
-    assert!(data.join("atlas.db").is_file());
+    assert!(data.join("atlas.profiles/default/profile.db").is_file());
 }
 
 #[test]
@@ -357,7 +466,7 @@ fn figures_describe_each_profile_without_changing_it() {
     session.switch(DEFAULT_ID, NOW).unwrap();
     let bo = session.create("Bo").unwrap();
 
-    let files = folder.files();
+    let files = folder.databases();
     let counted = stats(session.files().unwrap());
     let of = |id: &str| {
         counted
@@ -378,13 +487,8 @@ fn figures_describe_each_profile_without_changing_it() {
     );
     assert_eq!(of(&bo), Some(&Figures::default()));
     assert!(of(DEFAULT_ID).unwrap().questions > 0);
-    // SQLite may keep its own -wal and -shm files; no database appears or goes.
-    let databases = |names: Vec<String>| {
-        let mut names = names;
-        names.retain(|n| !n.ends_with("-wal") && !n.ends_with("-shm"));
-        names
-    };
-    assert_eq!(databases(folder.files()), databases(files));
+    // No database appears or goes.
+    assert_eq!(folder.databases(), files);
 }
 
 #[test]
@@ -395,7 +499,7 @@ fn a_missing_damaged_or_empty_profile_has_no_figures_and_is_left_alone() {
         .iter()
         .map(|name| session.create(name).unwrap())
         .collect();
-    let path = |id: &str| folder.0.join(format!("atlas.db.profile-{id}.db"));
+    let path = |id: &str| folder.profile_db(id);
     fs::remove_file(path(&ids[0])).unwrap();
     fs::write(path(&ids[1]), b"not a database").unwrap();
     // An empty file has schema version 0: it must not be given tables.

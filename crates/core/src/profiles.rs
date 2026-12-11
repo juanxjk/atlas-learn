@@ -1,27 +1,32 @@
-//! Profiles: one database file each, listed in a small registry beside them.
+//! Profiles: each one a folder (see [`crate::profile_folder`]), listed in the app's own
+//! database (see [`crate::app_db`]).
 //!
 //! Profiles organise study data. They are not a security boundary.
 //!
-//! Everything is named after the main database file, which is the default
-//! profile: `<main>.profiles.json` and `<main>.profile-<id>.db`. No file name
-//! comes from text the user typed.
+//! Everything is named after the file given to [`Profiles::new`], the old default
+//! database: `<stem>.app.db` is the list, `<stem>.profiles/<id>/` holds a profile that
+//! has no folder of its own, and the old `<name>.profiles.json` and `<name>.profile-<id>.db`
+//! are read once, to migrate. No file name comes from text the user typed.
 
 use std::collections::HashSet;
 use std::ffi::OsStr;
-use std::fs::{self, OpenOptions};
-use std::io::{ErrorKind, Write};
+use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
+use crate::app_db::{self, AppDb, Row};
 use crate::db::SCHEMA_VERSION;
+use crate::profile_folder::{self, Manifest};
 use crate::{Db, Error, Result, format};
 
 pub const DEFAULT_ID: &str = "default";
 pub const MAX_NAME: usize = 40;
 const DEFAULT_NAME: &str = "Default";
+/// The version of the old JSON registry.
 const VERSION: u64 = 1;
 const ID_LENGTH: usize = 16;
 
@@ -29,6 +34,9 @@ const ID_LENGTH: usize = 16;
 pub struct Profile {
     pub id: String,
     pub name: String,
+    /// The profile's own folder, or `None` for its place in the data root.
+    #[serde(default)]
+    pub folder: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,8 +48,11 @@ pub struct Registry {
 }
 
 pub struct Profiles {
+    /// The old default database, which names everything else.
     main: PathBuf,
     name: String,
+    app_path: PathBuf,
+    root: PathBuf,
 }
 
 /// What the interface needs to show the profiles.
@@ -50,7 +61,7 @@ pub struct ProfileList {
     /// The profile that is open.
     pub active: String,
     pub profiles: Vec<Profile>,
-    /// Why the profile used last is not the one open.
+    /// Why the profile used last is not the one open, or what the first start could not move.
     pub warning: Option<String>,
 }
 
@@ -70,14 +81,25 @@ pub struct ProfileStats {
     pub id: String,
     /// `None` when the profile's file is missing or cannot be read.
     pub figures: Option<Figures>,
+    /// The profile's database is there. A profile on a drive that is not connected is not.
+    pub available: bool,
+}
+
+fn unix_now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
 /// The one profile that is open. Data is only reached by naming it, so a call
-/// made before a switch cannot act on another profile's data.
+/// made before a switch cannot act on another profile's data. It also owns the
+/// profile's folder (a lock file), so no other copy of the app writes to it.
 pub struct Session {
     store: Profiles,
     active: String,
     db: Db,
+    /// Held for as long as the profile is open.
+    _owner: fs::File,
     warning: Option<String>,
 }
 
@@ -86,14 +108,14 @@ impl Session {
     pub fn start(store: Profiles, now: i64) -> Result<Self> {
         let registry = store.load()?;
         let mut active = registry.current.clone();
-        let mut warning = None;
-        let db = match store.open(&active, now) {
-            Ok(db) => db,
+        let mut warning = store.take_notice()?;
+        let (db, owner) = match store.open_owned(&active, now) {
+            Ok(opened) => opened,
             Err(error) if active != DEFAULT_ID => {
                 let name = &find(&registry, &active)?.name;
                 warning = Some(format!("Could not open the profile \"{name}\": {error}"));
                 active = DEFAULT_ID.into();
-                store.open(&active, now)?
+                store.open_owned(&active, now)?
             }
             Err(error) => return Err(error),
         };
@@ -101,6 +123,7 @@ impl Session {
             store,
             active,
             db,
+            _owner: owner,
             warning,
         })
     }
@@ -130,7 +153,7 @@ impl Session {
         Ok(profiles
             .into_iter()
             .map(|p| {
-                let path = self.store.path(&p.id);
+                let path = profile_folder::db_path(&self.store.folder_of(&p));
                 (p.id, path)
             })
             .collect())
@@ -147,9 +170,10 @@ impl Session {
     /// Opens another profile. On failure the current one stays open.
     pub fn switch(&mut self, id: &str, now: i64) -> Result<()> {
         if id != self.active {
-            let db = self.store.open(id, now)?;
+            let (db, owner) = self.store.open_owned(id, now)?;
             self.store.set_current(id)?;
             self.db = db;
+            self._owner = owner;
             self.active = id.into();
         }
         self.warning = None;
@@ -158,7 +182,8 @@ impl Session {
 }
 
 impl Profiles {
-    /// `main` is the database of the default profile, normally `db::default_path()`.
+    /// `main` is the old default database, normally `db::default_path()`. It names the files
+    /// beside it; nothing is read or written until the profiles are first used.
     pub fn new(main: PathBuf) -> Result<Self> {
         let name = main
             .file_name()
@@ -166,12 +191,303 @@ impl Profiles {
             .filter(|name| *name != ":memory:")
             .ok_or_else(|| Error::Rejected("the database path must name a file".into()))?
             .to_string();
-        Ok(Self { main, name })
+        let stem = Path::new(&name)
+            .file_stem()
+            .and_then(OsStr::to_str)
+            .unwrap_or(&name)
+            .to_string();
+        Ok(Self {
+            app_path: main.with_file_name(format!("{stem}.app.db")),
+            root: main.with_file_name(format!("{stem}.profiles")),
+            main,
+            name,
+        })
     }
 
-    /// The registry as it should be, even if its file is missing or damaged.
-    /// Reading never writes.
+    /// The profiles, from the app database. The first time, the old layout is migrated.
     pub fn load(&self) -> Result<Registry> {
+        let db = self.app()?;
+        let rows = db.list()?;
+        let current = db
+            .meta("current")?
+            .filter(|c| rows.iter().any(|r| &r.id == c))
+            .unwrap_or_else(|| DEFAULT_ID.into());
+        Ok(Registry {
+            version: VERSION,
+            current,
+            profiles: rows
+                .into_iter()
+                .map(|r| Profile {
+                    id: r.id,
+                    name: r.name,
+                    folder: r.folder,
+                })
+                .collect(),
+        })
+    }
+
+    fn app(&self) -> Result<AppDb> {
+        let mut db = AppDb::open(&self.app_path)?;
+        self.migrate(&mut db)?;
+        Ok(db)
+    }
+
+    /// The folder of a profile: its own, or its place in the data root.
+    pub(crate) fn folder_of(&self, profile: &Profile) -> PathBuf {
+        profile
+            .folder
+            .as_ref()
+            .map_or_else(|| self.root.join(&profile.id), PathBuf::from)
+    }
+
+    /// Takes what the first start could not move, to tell the user once.
+    fn take_notice(&self) -> Result<Option<String>> {
+        self.app()?.immediate(|tx| {
+            let notice = app_db::meta(tx, "migration_notice")?;
+            if notice.is_some() {
+                app_db::delete_meta(tx, "migration_notice")?;
+            }
+            Ok(notice)
+        })
+    }
+
+    /// Imports the old layout, once: a single `<name>` database, `<name>.profile-<id>.db` files and
+    /// `<name>.profiles.json`. Each profile is copied into its own folder and checked before it is
+    /// listed. The old files are never changed.
+    fn migrate(&self, db: &mut AppDb) -> Result<()> {
+        if db.meta("migrated_legacy")?.is_some() {
+            return Ok(());
+        }
+        let done = db.immediate(|tx| {
+            if app_db::meta(tx, "migrated_legacy")?.is_some() {
+                return Ok(false);
+            }
+            let legacy = self.legacy_load()?;
+            let mut skipped: Vec<String> = Vec::new();
+            for profile in &legacy.profiles {
+                let source = self.legacy_path(&profile.id);
+                if source.is_file()
+                    && let Err(error) = self.copy_legacy(&source, profile)
+                {
+                    skipped.push(format!("\"{}\" ({error})", profile.name));
+                    continue;
+                }
+                app_db::insert(
+                    tx,
+                    &Row {
+                        id: profile.id.clone(),
+                        name: profile.name.clone(),
+                        folder: None,
+                        created_at: unix_now(),
+                        last_opened_at: None,
+                    },
+                )?;
+            }
+            app_db::set_meta(tx, "current", &legacy.current)?;
+            if !skipped.is_empty() {
+                app_db::set_meta(
+                    tx,
+                    "migration_notice",
+                    &format!(
+                        "These profiles could not be moved into their own folders and are not listed: {}. Their files are where they were.",
+                        skipped.join(", ")
+                    ),
+                )?;
+            }
+            app_db::set_meta(tx, "migrated_legacy", "1")?;
+            Ok(true)
+        })?;
+        let json = self.legacy_registry_path();
+        if done && json.is_file() {
+            let kept = self.beside(".profiles.json.migrated");
+            if !kept.exists() {
+                let _ = fs::copy(&json, kept);
+            }
+        }
+        Ok(())
+    }
+
+    /// One old database into its folder in the data root.
+    fn copy_legacy(&self, source: &Path, profile: &Profile) -> Result<()> {
+        let folder = self.root.join(&profile.id);
+        // What an earlier, interrupted migration left of its own copy is ours to redo.
+        if profile_folder::holds_profile(&folder) {
+            for name in [
+                profile_folder::DB_FILE,
+                "profile.db-wal",
+                "profile.db-shm",
+                profile_folder::MANIFEST_FILE,
+            ] {
+                let _ = fs::remove_file(folder.join(name));
+            }
+        }
+        let conn = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let manifest = Manifest {
+            format: profile_folder::FORMAT,
+            id: profile.id.clone(),
+            name: profile.name.clone(),
+        };
+        profile_folder::copy_into(&conn, None, &folder, &manifest)?;
+        Ok(())
+    }
+
+    /// Where the database is and whether this profile may be created there.
+    fn locate(&self, id: &str) -> Result<(Profile, PathBuf)> {
+        let registry = self.load()?;
+        let profile = find(&registry, id)?.clone();
+        let folder = self.folder_of(&profile);
+        Ok((profile, folder))
+    }
+
+    /// Opens a listed profile. Only the default one gets the example studies.
+    pub fn open(&self, id: &str, now: i64) -> Result<Db> {
+        let (profile, folder) = self.locate(id)?;
+        self.open_in(&profile, &folder, now)
+    }
+
+    fn open_in(&self, profile: &Profile, folder: &Path, now: i64) -> Result<Db> {
+        let file = profile_folder::db_path(folder);
+        if !file.is_file() {
+            // Only the default profile, in its own place, is ever made from nothing. Opening a
+            // missing file elsewhere would create an empty one and hide the loss.
+            if !(profile.id == DEFAULT_ID && profile.folder.is_none()) {
+                return Err(Error::Rejected(
+                    "the file of this profile is missing".into(),
+                ));
+            }
+            if profile_folder::read_manifest(folder)?.is_none() {
+                profile_folder::create_layout(
+                    folder,
+                    &Manifest {
+                        format: profile_folder::FORMAT,
+                        id: profile.id.clone(),
+                        name: profile.name.clone(),
+                    },
+                )?;
+            }
+        }
+        let mut db = Db::open(&file)?;
+        if profile.id == DEFAULT_ID {
+            db.seed_if_empty(now)?;
+        }
+        self.app()?
+            .immediate(|tx| app_db::mark_opened(tx, &profile.id, now))?;
+        Ok(db)
+    }
+
+    /// Opens a profile and takes ownership of its folder, so no other copy of the app writes to it.
+    fn open_owned(&self, id: &str, now: i64) -> Result<(Db, fs::File)> {
+        let (profile, folder) = self.locate(id)?;
+        let in_place = profile.id == DEFAULT_ID && profile.folder.is_none();
+        if !folder.is_dir() && !in_place {
+            return Err(Error::Rejected(
+                "the file of this profile is missing".into(),
+            ));
+        }
+        let owner = profile_folder::lock(&folder)?.ok_or_else(|| {
+            Error::Rejected("this profile is open in another copy of the app".into())
+        })?;
+        let db = self.open_in(&profile, &folder, now)?;
+        Ok((db, owner))
+    }
+
+    /// Adds an empty profile and returns it. It does not become current.
+    pub fn create(&self, name: &str) -> Result<Profile> {
+        let name = valid_name(name)?;
+        let mut app = self.app()?;
+        let id = loop {
+            let id = format!("{:016x}", rand::random::<u64>());
+            if !self.root.join(&id).exists() {
+                break id;
+            }
+        };
+        let folder = self.root.join(&id);
+        let stored = app.immediate(|tx| {
+            check_free(&app_db::list(tx)?, &name, None)?;
+            profile_folder::create_layout(
+                &folder,
+                &Manifest {
+                    format: profile_folder::FORMAT,
+                    id: id.clone(),
+                    name: name.clone(),
+                },
+            )?;
+            Db::open(&profile_folder::db_path(&folder))?;
+            app_db::insert(
+                tx,
+                &Row {
+                    id: id.clone(),
+                    name: name.clone(),
+                    folder: None,
+                    created_at: unix_now(),
+                    last_opened_at: None,
+                },
+            )
+        });
+        if let Err(error) = stored {
+            // The folder was made just now, under an id nobody had, and holds nothing.
+            let _ = fs::remove_dir_all(&folder);
+            return Err(error);
+        }
+        Ok(Profile {
+            id,
+            name,
+            folder: None,
+        })
+    }
+
+    pub fn rename(&self, id: &str, name: &str) -> Result<()> {
+        let name = valid_name(name)?;
+        let mut app = self.app()?;
+        let folder = app.immediate(|tx| {
+            let rows = app_db::list(tx)?;
+            let row = rows
+                .iter()
+                .find(|r| r.id == id)
+                .ok_or_else(|| Error::Rejected("this profile does not exist".into()))?;
+            check_free(&rows, &name, Some(id))?;
+            app_db::rename(tx, id, &name)?;
+            Ok(row
+                .folder
+                .clone()
+                .map_or_else(|| self.root.join(id), PathBuf::from))
+        })?;
+        // The manifest repeats the name, for a folder that is moved or exported. Best effort.
+        if let Ok(Some(mut manifest)) = profile_folder::read_manifest(&folder) {
+            manifest.name = name;
+            let _ = profile_folder::write_manifest(&folder, &manifest);
+        }
+        Ok(())
+    }
+
+    pub fn set_current(&self, id: &str) -> Result<()> {
+        self.app()?.immediate(|tx| {
+            if !app_db::list(tx)?.iter().any(|r| r.id == id) {
+                return Err(Error::Rejected("this profile does not exist".into()));
+            }
+            app_db::set_meta(tx, "current", id)
+        })
+    }
+
+    /// Where a profile's old database was, before it was migrated.
+    fn legacy_path(&self, id: &str) -> PathBuf {
+        if id == DEFAULT_ID {
+            self.main.clone()
+        } else {
+            self.beside(&format!(".profile-{id}.db"))
+        }
+    }
+
+    fn legacy_registry_path(&self) -> PathBuf {
+        self.beside(".profiles.json")
+    }
+
+    fn beside(&self, suffix: &str) -> PathBuf {
+        self.main.with_file_name(format!("{}{suffix}", self.name))
+    }
+
+    /// The old registry as it should be, even if its file is missing or damaged. Reading never writes.
+    fn legacy_load(&self) -> Result<Registry> {
         let stored = self.read()?.unwrap_or_else(|| Registry {
             version: VERSION,
             current: DEFAULT_ID.into(),
@@ -190,6 +506,7 @@ impl Profiles {
                 Profile {
                     id: DEFAULT_ID.into(),
                     name: DEFAULT_NAME.into(),
+                    folder: None,
                 },
             );
         }
@@ -199,6 +516,7 @@ impl Profiles {
                 entries.push(Profile {
                     id,
                     name: String::new(),
+                    folder: None,
                 });
             }
         }
@@ -233,102 +551,9 @@ impl Profiles {
         })
     }
 
-    /// Opens a listed profile. Only the default one gets the example studies.
-    pub fn open(&self, id: &str, now: i64) -> Result<Db> {
-        find(&self.load()?, id)?;
-        let path = self.path(id);
-        if id == DEFAULT_ID {
-            if let Some(folder) = path.parent() {
-                fs::create_dir_all(folder)?;
-            }
-            let mut db = Db::open(&path)?;
-            db.seed_if_empty(now)?;
-            return Ok(db);
-        }
-        // Opening a missing file would create an empty one and hide the loss.
-        if !path.is_file() {
-            return Err(Error::Rejected(
-                "the file of this profile is missing".into(),
-            ));
-        }
-        Db::open(&path)
-    }
-
-    /// Adds an empty profile and returns it. It does not become current.
-    pub fn create(&self, name: &str) -> Result<Profile> {
-        let name = valid_name(name)?;
-        let _lock = self.lock()?;
-        let mut registry = self.load()?;
-        check_free(&registry, &name, None)?;
-        let (id, path) = self.reserve()?;
-        let profile = Profile { id, name };
-        registry.profiles.push(profile.clone());
-        let stored = Db::open(&path)
-            .map(drop)
-            .and_then(|()| self.save(&registry));
-        if let Err(error) = stored {
-            // The file was made just now and holds nothing.
-            let _ = fs::remove_file(&path);
-            return Err(error);
-        }
-        Ok(profile)
-    }
-
-    pub fn rename(&self, id: &str, name: &str) -> Result<()> {
-        let name = valid_name(name)?;
-        let _lock = self.lock()?;
-        let mut registry = self.load()?;
-        find(&registry, id)?;
-        check_free(&registry, &name, Some(id))?;
-        for profile in registry.profiles.iter_mut().filter(|p| p.id == id) {
-            profile.name.clone_from(&name);
-        }
-        self.save(&registry)
-    }
-
-    pub fn set_current(&self, id: &str) -> Result<()> {
-        let _lock = self.lock()?;
-        let mut registry = self.load()?;
-        find(&registry, id)?;
-        registry.current = id.into();
-        self.save(&registry)
-    }
-
-    /// Where a profile's database is. `id` must be listed or freshly made.
-    pub(crate) fn path(&self, id: &str) -> PathBuf {
-        if id == DEFAULT_ID {
-            self.main.clone()
-        } else {
-            self.beside(&format!(".profile-{id}.db"))
-        }
-    }
-
-    pub(crate) fn registry_path(&self) -> PathBuf {
-        self.beside(".profiles.json")
-    }
-
-    fn beside(&self, suffix: &str) -> PathBuf {
-        self.main.with_file_name(format!("{}{suffix}", self.name))
-    }
-
-    /// Held while the registry is read, changed and written, so two running copies
-    /// of the app take turns. Released when the returned file is dropped.
-    fn lock(&self) -> Result<fs::File> {
-        if let Some(folder) = self.main.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        let file = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(self.beside(".profiles.lock"))?;
-        file.lock()?;
-        Ok(file)
-    }
-
     /// `None` when there is no registry or it cannot be understood.
     fn read(&self) -> Result<Option<Registry>> {
-        let bytes = match fs::read(self.registry_path()) {
+        let bytes = match fs::read(self.legacy_registry_path()) {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(e.into()),
@@ -344,28 +569,8 @@ impl Profiles {
         Ok(serde_json::from_value(value).ok())
     }
 
-    /// Replaces the registry in one step, keeping a damaged one aside.
-    fn save(&self, registry: &Registry) -> Result<()> {
-        let path = self.registry_path();
-        if path.exists() && self.read()?.is_none() {
-            let aside = (1..)
-                .map(|n| self.beside(&format!(".profiles.damaged-{n}.json")))
-                .find(|p| !p.exists())
-                .expect("the range does not end");
-            fs::rename(&path, aside)?;
-        }
-        // A name of its own, so no other writer can truncate or move it.
-        let temporary = self.beside(&format!(".profiles.{:016x}.tmp", rand::random::<u64>()));
-        let written = write_new(&temporary, &serde_json::to_vec_pretty(registry)?)
-            .and_then(|()| fs::rename(&temporary, path));
-        if written.is_err() {
-            let _ = fs::remove_file(&temporary);
-        }
-        Ok(written?)
-    }
-
     /// Ids of the profile databases present, in a stable order.
-    pub(crate) fn files(&self) -> Result<Vec<String>> {
+    fn files(&self) -> Result<Vec<String>> {
         let folder = match self.main.parent() {
             Some(folder) if !folder.as_os_str().is_empty() => folder,
             _ => Path::new("."),
@@ -390,22 +595,6 @@ impl Profiles {
         ids.sort();
         Ok(ids)
     }
-
-    /// Makes an empty file under a new random id.
-    fn reserve(&self) -> Result<(String, PathBuf)> {
-        if let Some(folder) = self.main.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        loop {
-            let id = format!("{:016x}", rand::random::<u64>());
-            let path = self.path(&id);
-            match OpenOptions::new().write(true).create_new(true).open(&path) {
-                Ok(_) => return Ok((id, path)),
-                Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
-                Err(e) => return Err(e.into()),
-            }
-        }
-    }
 }
 
 /// Figures for each of [`Session::files`]. Reading them changes no data.
@@ -414,6 +603,7 @@ pub fn stats(files: Vec<(String, PathBuf)>) -> Vec<ProfileStats> {
         .into_iter()
         .map(|(id, path)| ProfileStats {
             figures: figures(&path).ok().flatten(),
+            available: path.is_file(),
             id,
         })
         .collect()
@@ -460,12 +650,6 @@ fn figures(path: &Path) -> Result<Option<Figures>> {
     Ok(Some(figures))
 }
 
-fn write_new(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
-}
-
 fn is_generated(id: &str) -> bool {
     id.len() == ID_LENGTH && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
@@ -500,10 +684,9 @@ fn find<'a>(registry: &'a Registry, id: &str) -> Result<&'a Profile> {
 }
 
 /// Profile names are unique, ignoring case.
-fn check_free(registry: &Registry, name: &str, except: Option<&str>) -> Result<()> {
+fn check_free(rows: &[Row], name: &str, except: Option<&str>) -> Result<()> {
     let fold = name.to_lowercase();
-    if registry
-        .profiles
+    if rows
         .iter()
         .any(|p| Some(p.id.as_str()) != except && p.name.to_lowercase() == fold)
     {

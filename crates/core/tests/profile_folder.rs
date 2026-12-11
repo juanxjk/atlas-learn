@@ -111,7 +111,7 @@ fn copying_keeps_the_database_the_manifest_and_the_files() {
     fs::write(from.join("files/pics/b.png"), b"png").unwrap();
     let to = folder.dir("to");
 
-    let made = pf::copy_into(&ro(&pf::db_path(&from)), &from, &to, &m).unwrap();
+    let made = pf::copy_into(&ro(&pf::db_path(&from)), Some(&from), &to, &m).unwrap();
     assert_eq!(made.len(), 4);
     assert_eq!(topics(&pf::db_path(&to)), ["Mine"]);
     assert_eq!(pf::read_manifest(&to).unwrap(), Some(m));
@@ -132,7 +132,7 @@ fn a_symbolic_link_in_files_is_skipped_and_never_followed() {
     std::os::unix::fs::symlink(folder.0.join("from"), from.join("files/loop")).unwrap();
     let to = folder.dir("to");
 
-    pf::copy_into(&ro(&pf::db_path(&from)), &from, &to, &m).unwrap();
+    pf::copy_into(&ro(&pf::db_path(&from)), Some(&from), &to, &m).unwrap();
     assert!(!to.join("files/link.txt").exists());
     assert!(!to.join("files/loop").exists());
 }
@@ -150,7 +150,7 @@ fn a_too_deep_or_too_large_tree_is_refused_and_leaves_nothing() {
     fs::write(deep.join("x"), b"x").unwrap();
     let to = folder.dir("to");
     rejected(
-        pf::copy_into(&ro(&pf::db_path(&from)), &from, &to, &m),
+        pf::copy_into(&ro(&pf::db_path(&from)), Some(&from), &to, &m),
         "nested too deeply",
     );
     assert!(!pf::db_path(&to).exists() && !to.join("profile.json").exists());
@@ -162,7 +162,7 @@ fn a_too_deep_or_too_large_tree_is_refused_and_leaves_nothing() {
     }
     let to = folder.dir("to2");
     rejected(
-        pf::copy_into(&ro(&pf::db_path(&from)), &from, &to, &m),
+        pf::copy_into(&ro(&pf::db_path(&from)), Some(&from), &to, &m),
         "too many files",
     );
     assert!(!pf::db_path(&to).exists());
@@ -175,7 +175,7 @@ fn a_file_already_in_the_target_is_never_replaced() {
     let m = profile(&from);
     let to = folder.dir("to");
     fs::write(pf::db_path(&to), b"someone else's").unwrap();
-    assert!(pf::copy_into(&ro(&pf::db_path(&from)), &from, &to, &m).is_err());
+    assert!(pf::copy_into(&ro(&pf::db_path(&from)), Some(&from), &to, &m).is_err());
     assert_eq!(fs::read(pf::db_path(&to)).unwrap(), b"someone else's");
 }
 

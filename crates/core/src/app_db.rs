@@ -115,7 +115,7 @@ impl AppDb {
 pub fn list(conn: &Connection) -> Result<Vec<Row>> {
     let mut statement = conn.prepare(
         "SELECT id, name, folder, created_at, last_opened_at FROM profile
-         ORDER BY id <> 'default', created_at, id",
+         ORDER BY id <> 'default', created_at, rowid",
     )?;
     let rows = statement.query_map([], |r| {
         Ok(Row {

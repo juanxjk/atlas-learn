@@ -78,12 +78,12 @@ pub fn create_layout(folder: &Path, manifest: &Manifest) -> Result<()> {
 }
 
 /// Copies a profile into `to`: the database from `source` (a consistent copy, WAL content
-/// included), the manifest, and the regular files under `files/`. Every file goes through a
+/// included), the manifest, and, when `from` is a profile folder, the regular files under its `files/`. Every file goes through a
 /// temporary name, and none that is already there is replaced. Returns the files placed, so a
 /// caller can remove them if a later step fails; on failure here they are already removed.
 pub fn copy_into(
     source: &Connection,
-    from: &Path,
+    from: Option<&Path>,
     to: &Path,
     manifest: &Manifest,
 ) -> Result<Vec<PathBuf>> {
@@ -105,7 +105,10 @@ pub fn copy_into(
             Ok(file.write_all(&serde_json::to_vec_pretty(manifest)?)?)
         })?;
         made.push(manifest_path);
-        copy_files(&from.join(FILES_DIR), &to.join(FILES_DIR), &mut made)
+        match from {
+            Some(from) => copy_files(&from.join(FILES_DIR), &to.join(FILES_DIR), &mut made),
+            None => Ok(()),
+        }
     })();
     if result.is_err() {
         for file in &made {
