@@ -22,6 +22,7 @@ export const ptBR: Record<Entry, string> = {
   "workspace.version": "Versão {version}",
   "workspace.browse": "Explorar",
   "workspace.drill": "Praticar ({due})",
+  "workspace.learned": "{learned} de {total} aprendidos",
   "workspace.exam": "Prova",
   "workspace.empty": "Nenhum tópico ainda. Importe algum conteúdo para começar.",
   "unsaved.label": "Alterações não salvas",

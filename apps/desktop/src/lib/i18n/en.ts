@@ -22,6 +22,7 @@ export const en = {
   "workspace.version": "Version {version}",
   "workspace.browse": "Browse",
   "workspace.drill": "Drill ({due})",
+  "workspace.learned": "{learned} of {total} learned",
   "workspace.exam": "Exam",
   "workspace.empty": "No topics yet. Import some content to begin.",
   "unsaved.label": "Unsaved changes",

@@ -22,6 +22,7 @@ export const es: Record<Entry, string> = {
   "workspace.version": "Versión {version}",
   "workspace.browse": "Explorar",
   "workspace.drill": "Practicar ({due})",
+  "workspace.learned": "{learned} de {total} aprendidos",
   "workspace.exam": "Examen",
   "workspace.empty": "Aún no hay temas. Importa algo de contenido para empezar.",
   "unsaved.label": "Cambios sin guardar",
