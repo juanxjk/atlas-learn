@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import main from "../../src-tauri/src/main.rs?raw";
-import { apiFor, appApi, profilesApi, runnerApi } from "./api";
+import { apiFor, appApi, dataFolderApi, profilesApi, runnerApi } from "./api";
 
 const calls = vi.hoisted(() => [] as [string, Record<string, unknown>][]);
 vi.mock("@tauri-apps/api/core", () => ({
@@ -17,14 +17,14 @@ const commands = new Map(
   [...main.matchAll(/#\[tauri::command(?:\(async\))?\]\s*(?:async )?fn (\w+)\(([^)]*)\)/g)].map(([, name, list]) => [
     name,
     [...list.matchAll(/(\w+):(?!:)\s*([\w:<>]+)/g)]
-      .filter(([, , type]) => !type.startsWith("State<"))
+      .filter(([, , type]) => !type.startsWith("State<") && type !== "AppHandle")
       .map(([, argument]) => camel(argument))
       .sort(),
   ]),
 );
 
 function callEverything(profile: string) {
-  for (const group of [apiFor(profile), appApi, profilesApi, runnerApi]) {
+  for (const group of [apiFor(profile), appApi, dataFolderApi, profilesApi, runnerApi]) {
     for (const call of Object.values(group)) (call as (...args: string[]) => unknown)("a", "b", "c", "d", "e");
   }
 }
@@ -48,7 +48,7 @@ describe("api", () => {
 
   it("names its profile in every data call", () => {
     callEverything("ana");
-    const unbound = ["agent_prompt", "challenge_prompt", "profiles", "profile_stats", "create_profile", "rename_profile", "switch_profile", "run_script", "stop_script", "open_link"];
+    const unbound = ["agent_prompt", "challenge_prompt", "profiles", "profile_stats", "create_profile", "rename_profile", "switch_profile", "run_script", "stop_script", "open_link", "data_folder", "pick_data_folder", "check_data_folder", "set_data_folder", "use_default_data_folder", "restart_app"];
     for (const [command, args] of calls.filter(([command]) => !unbound.includes(command))) {
       expect(args.profile, command).toBe("ana");
     }

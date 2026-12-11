@@ -164,6 +164,25 @@ export const profilesApi = {
   switch: (id: string) => invoke<void>("switch_profile", { id }),
 };
 
+export type DataFolder = {
+  folder: string;
+  default_folder: string;
+  custom: boolean;
+  /** `ATLAS_LEARN_DB` decides, so a choice has no effect. */
+  env: boolean;
+  warning: string | null;
+};
+
+export const dataFolderApi = {
+  get: () => invoke<DataFolder>("data_folder"),
+  /** The system folder dialog. `null` when it is cancelled. */
+  pick: (title: string) => invoke<string | null>("pick_data_folder", { title }),
+  check: (folder: string) => invoke<{ has_data: boolean }>("check_data_folder", { folder }),
+  set: (folder: string, moveData: boolean) => invoke<void>("set_data_folder", { folder, moveData }),
+  useDefault: () => invoke<void>("use_default_data_folder"),
+  restart: () => invoke<void>("restart_app"),
+};
+
 /** The version the app was built with. */
 export const appVersion = () => getVersion();
 
