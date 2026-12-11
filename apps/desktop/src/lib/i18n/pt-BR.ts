@@ -61,6 +61,7 @@ export const ptBR: Record<Entry, string> = {
   "dialog.movedTopic": "“{name}” movido.",
   "dialog.deleted": "Tópico excluído.",
   "profile.current": "Perfil:",
+  "profile.switchTitle": "Trocar ou gerenciar perfis",
   "profile.manage": "Gerenciar perfis",
   "profile.title": "Perfis",
   "profile.intro": "Cada perfil tem seus próprios tópicos e progresso. Perfis não têm senha: qualquer pessoa que use esta conta do computador pode abri-los.",

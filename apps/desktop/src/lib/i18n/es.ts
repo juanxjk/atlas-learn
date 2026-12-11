@@ -61,6 +61,7 @@ export const es: Record<Entry, string> = {
   "dialog.movedTopic": "Se movió “{name}”.",
   "dialog.deleted": "Tema eliminado.",
   "profile.current": "Perfil:",
+  "profile.switchTitle": "Cambiar o gestionar perfiles",
   "profile.manage": "Gestionar perfiles",
   "profile.title": "Perfiles",
   "profile.intro": "Cada perfil tiene sus propios temas y progreso. Los perfiles no tienen contraseña: cualquiera que use esta cuenta del equipo puede abrirlos.",

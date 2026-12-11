@@ -16,6 +16,7 @@
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
   import ProfileScreen from "./ProfileScreen.svelte";
+  import ProfileSwitcher from "./ProfileSwitcher.svelte";
   import { profiles } from "./profiles.svelte";
   import Scratchpad from "./Scratchpad.svelte";
   import Settings from "./Settings.svelte";
@@ -128,6 +129,7 @@
       <img src="/logo.svg" alt="" width="28" height="28" class="size-7 flex-none" />
       <h1 class="m-0 text-[1.05rem] font-bold">Atlas Learn</h1>
     </div>
+    <ProfileSwitcher manage={() => open("profiles")} managing={view === "profiles"} />
     <div class="mt-2 flex items-center justify-between">
       <h2 class="m-0 text-xs font-semibold uppercase tracking-wider text-muted">{t("workspace.topics")}</h2>
       <button class="icon-btn" aria-label={t("workspace.newTopic")} title={t("workspace.newTopic")} onclick={() => (addingTop = true)}><Plus size={16} /></button>

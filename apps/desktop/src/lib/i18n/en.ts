@@ -61,6 +61,7 @@ export const en = {
   "dialog.movedTopic": "Moved “{name}”.",
   "dialog.deleted": "Topic deleted.",
   "profile.current": "Profile:",
+  "profile.switchTitle": "Switch or manage profiles",
   "profile.manage": "Manage profiles",
   "profile.title": "Profiles",
   "profile.intro": "Each profile has its own topics and progress. Profiles have no password: anyone using this computer account can open them.",
