@@ -1,0 +1,118 @@
+//! Folder checks and the safe copy, shared by everything that moves data between folders.
+//!
+//! Nothing here deletes or overwrites a user's file.
+
+use std::fs::{self, OpenOptions};
+use std::io::ErrorKind;
+use std::path::{Component, Path, PathBuf};
+
+use rusqlite::{Connection, OpenFlags};
+
+use crate::{Error, Result};
+
+const MAX_PATH: usize = 1024;
+
+/// Checks a folder and returns it in its canonical form.
+pub fn validate_folder(path: &Path) -> Result<PathBuf> {
+    let text = path
+        .to_str()
+        .ok_or_else(|| Error::Rejected("the folder path is not valid text".into()))?;
+    if text.is_empty() || text.chars().count() > MAX_PATH {
+        return Err(Error::Rejected(format!(
+            "the folder path must be 1 to {MAX_PATH} characters"
+        )));
+    }
+    if text.chars().any(char::is_control) {
+        return Err(Error::Rejected(
+            "the folder path has control characters".into(),
+        ));
+    }
+    if !path.is_absolute() {
+        return Err(Error::Rejected("the folder path must be absolute".into()));
+    }
+    if path.components().any(|c| c == Component::ParentDir) {
+        return Err(Error::Rejected(
+            "the folder path must not contain \"..\"".into(),
+        ));
+    }
+    refuse_network(path)?;
+    let folder = fs::canonicalize(path).map_err(|e| match e.kind() {
+        ErrorKind::NotFound => Error::Rejected("the folder does not exist".into()),
+        _ => e.into(),
+    })?;
+    refuse_network(&folder)?;
+    if !folder.is_dir() {
+        return Err(Error::Rejected("that is not a folder".into()));
+    }
+    if let Some(program) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+        && folder.starts_with(&program)
+    {
+        return Err(Error::Rejected(
+            "the folder is inside the program's own folder".into(),
+        ));
+    }
+    // Writable: a file that nothing else can already have, removed straight away.
+    let probe = folder.join(format!(".atlas-write-test-{:016x}", rand::random::<u64>()));
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+        .map_err(|_| Error::Rejected("the folder is not writable".into()))?;
+    let _ = fs::remove_file(&probe);
+    Ok(folder)
+}
+
+/// SQLite's write-ahead log is not safe on network shares.
+pub(crate) fn refuse_network(path: &Path) -> Result<()> {
+    use std::path::Prefix;
+    if let Some(Component::Prefix(prefix)) = path.components().next()
+        && matches!(prefix.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..))
+    {
+        return Err(Error::Rejected(
+            "the folder is on a network share, which is not safe for a database".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Fills a file of our own under a temporary name (which is not a database name, so a copy cut
+/// short is never taken for data), makes it durable, then gives it its real name. A file that
+/// is already there is never replaced.
+pub(crate) fn write_then_place(
+    dst: &Path,
+    fill: impl FnOnce(&Path, &mut fs::File) -> Result<()>,
+) -> Result<()> {
+    let temporary = dst.with_file_name(format!(".atlas-copy-{:016x}.tmp", rand::random::<u64>()));
+    let placed = (|| -> Result<()> {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        fill(&temporary, &mut file)?;
+        file.sync_all()?;
+        if dst.exists() {
+            return Err(Error::Rejected(
+                "that folder already holds Atlas Learn data, so nothing was moved".into(),
+            ));
+        }
+        Ok(fs::rename(&temporary, dst)?)
+    })();
+    if placed.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    placed
+}
+
+/// A consistent copy, WAL content included. `VACUUM INTO` accepts the empty file made for it.
+pub(crate) fn copy_database_into(from: &Path, to: &Path) -> Result<()> {
+    write_then_place(to, |temporary, _| {
+        let conn = Connection::open_with_flags(from, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let target = temporary
+            .to_str()
+            .ok_or_else(|| Error::Rejected("the folder path is not valid text".into()))?;
+        conn.execute("VACUUM INTO ?1", [target])?;
+        Ok(())
+    })
+}
