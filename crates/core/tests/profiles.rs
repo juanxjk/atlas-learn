@@ -526,3 +526,46 @@ fn a_missing_damaged_or_empty_profile_has_no_figures_and_is_left_alone() {
     assert_eq!(fs::read(path(&ids[1])).unwrap(), b"not a database");
     assert_eq!(fs::read(path(&ids[2])).unwrap(), b"");
 }
+
+#[test]
+fn losing_the_app_database_keeps_what_was_done_since_the_migration() {
+    let (folder, old_id) = old_layout(None);
+    let mut session = Session::start(folder.store(), NOW).unwrap();
+    // Work done after the migration: in the default profile, and a profile made since.
+    let options = ImportOptions {
+        create_topics: true,
+        update_existing: false,
+    };
+    session
+        .db(DEFAULT_ID)
+        .unwrap()
+        .import(
+            r#"{"version":1,"topic":["Newer"],"items":[{"type":"card","front":"q","back":"a"}]}"#,
+            "test",
+            options,
+            NOW,
+        )
+        .unwrap();
+    let bia = session.create("Bia").unwrap();
+    session.switch(&bia, NOW).unwrap();
+    add(session.db(&bia).unwrap());
+    drop(session);
+
+    // The app database is lost (a developer deleting it, a bad restore).
+    for name in ["atlas.app.db", "atlas.app.db-wal", "atlas.app.db-shm"] {
+        let _ = fs::remove_file(folder.0.join(name));
+    }
+    let store = folder.store();
+    assert_eq!(names(&store), ["Default", "Recovered profile 1", "Bia"]);
+    let default = topic_names(&store.open(DEFAULT_ID, NOW).unwrap());
+    assert!(default.contains(&"Newer".to_string()), "{default:?}");
+    assert_eq!(topic_names(&store.open(&bia, NOW).unwrap()), ["Mine"]);
+    assert_eq!(topic_names(&store.open(&old_id, NOW).unwrap()), ["Mine"]);
+    // Nothing was deleted or set aside.
+    let strays: Vec<_> = fs::read_dir(folder.0.join("atlas.profiles").join("default"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|n| n.contains(".moved-"))
+        .collect();
+    assert!(strays.is_empty(), "{strays:?}");
+}

@@ -468,12 +468,14 @@ struct FolderCheck {
 #[tauri::command(async)]
 fn profile_folder_check(folder: String) -> Reply<FolderCheck> {
     let folder = folders::validate_folder(Path::new(&folder))?;
-    let name = atlas_core::profile_folder::read_manifest(&folder)
-        .ok()
-        .flatten()
-        .map(|m| m.name);
+    // A manifest that cannot be read as this build's means it is a profile, which *Use* will explain.
+    let (holds_profile, name) = match atlas_core::profile_folder::read_manifest(&folder) {
+        Ok(Some(manifest)) => (true, Some(manifest.name)),
+        Ok(None) => (false, None),
+        Err(_) => (true, None),
+    };
     Ok(FolderCheck {
-        holds_profile: atlas_core::profile_folder::holds_profile(&folder),
+        holds_profile,
         folder: folder.to_string_lossy().into_owned(),
         name,
     })
@@ -481,13 +483,14 @@ fn profile_folder_check(folder: String) -> Reply<FolderCheck> {
 
 /// Gives a profile its own folder (`Some`) or its place in the data root (`None`). With `move_data` the
 /// profile is copied there; without, the folder must already hold a profile and is used as it is.
+/// Returns a warning when the move stands but the old copy could not be renamed.
 #[tauri::command(async)]
 fn set_profile_folder(
     app: State<App>,
     id: String,
     folder: Option<String>,
     move_data: bool,
-) -> Reply<()> {
+) -> Reply<Option<String>> {
     let mode = if move_data {
         FolderMode::Move
     } else {

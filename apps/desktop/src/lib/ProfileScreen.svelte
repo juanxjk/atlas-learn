@@ -6,6 +6,7 @@
   import UserRound from "@lucide/svelte/icons/user-round";
   import { onMount } from "svelte";
   import { failure, foldersApi, type FolderCheck, profilesApi, type ProfileStats } from "./api";
+  import { messageOf } from "./errors";
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
   import { counts, lastStudied } from "./profile-figures";
@@ -33,6 +34,8 @@
   /** What is being asked for a profile's folder: a folder just picked, or moving back. */
   let folderFlow = $state<{ id: string; check: FolderCheck | null } | null>(null);
   let busy = $state(false);
+  /** A move that stood but left something to say, in the active language. */
+  let notice = $state("");
 
   async function reload() {
     await loadProfiles();
@@ -43,6 +46,7 @@
     if (busy) return;
     busy = true;
     error = "";
+    notice = "";
     try {
       await work();
     } catch (e) {
@@ -60,14 +64,16 @@
   const applyFolder = (moveData: boolean) =>
     guarded(async () => {
       if (!folderFlow?.check) return;
-      await foldersApi.setProfileFolder(folderFlow.id, folderFlow.check.folder, moveData);
+      const warning = await foldersApi.setProfileFolder(folderFlow.id, folderFlow.check.folder, moveData);
+      if (warning) notice = messageOf({ message: warning, code: "rejected" });
       folderFlow = null;
       await reload();
     });
 
   const moveBack = (id: string) =>
     guarded(async () => {
-      await foldersApi.setProfileFolder(id, null, true);
+      const warning = await foldersApi.setProfileFolder(id, null, true);
+      if (warning) notice = messageOf({ message: warning, code: "rejected" });
       folderFlow = null;
       await reload();
     });
@@ -101,6 +107,7 @@
   </p>
   {#if oldFolder}<p class="panel text-muted" role="status">{t("profile.oldFolder", { folder: oldFolder })}</p>{/if}
   {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
+  {#if notice}<p class="text-bad" role="status">{notice}</p>{/if}
 
   <ul class="my-4 grid list-none grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-4 p-0">
     {#each profiles.list?.profiles ?? [] as profile (profile.id)}
@@ -178,7 +185,7 @@
           </div>
         {:else}
           <div class="flex flex-wrap gap-2">
-            <button class="btn" disabled={busy} aria-label={t("profile.chooseFolder") + " " + profile.name} onclick={() => chooseFolder(profile.id)}>{t("profile.chooseFolder")}</button>
+            <button class="btn" disabled={busy} aria-label={t("profile.chooseFolderFor", { name: profile.name })} onclick={() => chooseFolder(profile.id)}>{t("profile.chooseFolder")}</button>
             {#if profile.folder}
               <button class="btn" disabled={busy} onclick={() => (folderFlow = { id: profile.id, check: null })}>{t("profile.useDefaultPlace")}</button>
             {/if}
@@ -189,7 +196,7 @@
           {#if open}
             <span class="inline-flex items-center gap-1.5 font-semibold text-accent"><Check size={16} /> {t("profile.openNow")}</span>
           {:else if available}
-            <button class="btn" aria-label={t("profile.switchTo", { name: profile.name })} onclick={() => switchProfile(profile.id)}>
+            <button class="btn" disabled={busy} aria-label={t("profile.switchTo", { name: profile.name })} onclick={() => switchProfile(profile.id)}>
               <ArrowRightLeft size={15} /> {t("profile.switch")}
             </button>
           {/if}

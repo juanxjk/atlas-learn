@@ -66,7 +66,8 @@ impl AppDb {
             std::fs::create_dir_all(folder)?;
         }
         let mut conn = Connection::open(path)?;
-        conn.busy_timeout(Duration::from_secs(5))?;
+        // Long, because another copy may be migrating a large profile into its folder at the same moment.
+        conn.busy_timeout(Duration::from_secs(60))?;
         // Switching to WAL ignores the busy timeout when another copy is doing it at the same moment.
         retry_busy(|| conn.pragma_update(None, "journal_mode", "WAL"))?;
         // Two copies of the app may both find a new file: one creates the tables, the other waits.

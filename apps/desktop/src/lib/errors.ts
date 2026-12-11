@@ -34,6 +34,8 @@ const REJECTED: [RegExp, Key][] = [
   [/^this item is not a question$/, "rejected.notQuestion"],
   [/^another profile is open now, so nothing was changed$/, "rejected.profileOtherOpen"],
   [/^no profile is open, so nothing was changed$/, "rejected.noProfileOpen"],
+  [/^that folder holds a copy of a profile that is already listed$/, "rejected.folderCopy"],
+  [/^the old copy could not be renamed \((?<detail>.*)\), so it still looks like a profile$/s, "rejected.asideFailed"],
   [/^this profile is open in another copy of the app$/, "rejected.profileBusy"],
   [/^that profile already uses that folder$/, "rejected.sameFolder"],
   [/^that folder already holds a profile$/, "rejected.folderHoldsProfile"],
@@ -96,4 +98,19 @@ export function messageOf(raw: Raw): string {
     for (const [name, value] of Object.entries(raw.params)) if (typeof value === "string") params[name] = value;
   }
   return t(key, params);
+}
+
+/** The start-up warning of the profile list: one line for each thing that went wrong. */
+export function warningText(raw: string): string {
+  return raw
+    .split("\n")
+    .map((line) => {
+      const open = /^Could not open the profile "(?<name>.*)": (?<reason>.*)$/s.exec(line);
+      if (open?.groups) {
+        return t("profile.warnOpen", { name: open.groups.name, reason: messageOf({ message: open.groups.reason, code: "rejected" }) });
+      }
+      const migrate = /^These profiles could not be moved into their own folders and are not listed: (?<list>.*)\. Their files are where they were\.$/s.exec(line);
+      return migrate?.groups ? t("profile.warnMigrate", { list: migrate.groups.list }) : line;
+    })
+    .join(" ");
 }

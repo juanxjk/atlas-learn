@@ -210,7 +210,8 @@ fn setting_aside_renames_the_database_and_manifest_and_nothing_else() {
     assert!(!pf::holds_profile(&p));
     assert!(p.join("profile.db.moved-77").exists());
     assert!(p.join("profile.json.moved-77").exists());
-    assert!(p.join("files/keep.txt").exists());
+    assert!(p.join("files.moved-77/keep.txt").exists());
+    assert!(!p.join("files").exists());
     // Again later: a name that is taken gets a counter, nothing is overwritten.
     profile(&p);
     pf::set_aside(&p, 77).unwrap();

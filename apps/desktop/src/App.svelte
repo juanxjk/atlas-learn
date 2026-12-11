@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { warningText } from "./lib/errors";
   import { t } from "./lib/i18n.svelte";
   import { loadProfiles, profiles } from "./lib/profiles.svelte";
   import ProfileScreen from "./lib/ProfileScreen.svelte";
@@ -18,7 +19,7 @@
     <!-- Nothing could be opened, for example a profile on a drive that is not connected. -->
     <main class="mx-auto max-w-4xl px-4 pb-12 pt-6">
       <h1 class="m-0 text-[1.2rem]">{t("profile.noneOpen")}</h1>
-      {#if profiles.list.warning}<p class="text-bad" role="alert">{profiles.list.warning}</p>{/if}
+      {#if profiles.list.warning}<p class="text-bad" role="alert">{warningText(profiles.list.warning)}</p>{/if}
       <p class="text-muted">{t("profile.noneOpenHint")}</p>
       <ProfileScreen />
     </main>

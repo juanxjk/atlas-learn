@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import rust from "../../../../crates/core/src/lib.rs?raw";
 import { failure } from "./api";
-import { TRANSLATED } from "./errors";
+import { TRANSLATED, warningText } from "./errors";
 import { setLocale } from "./i18n.svelte";
 
 afterEach(() => setLocale("en"));
@@ -41,5 +41,16 @@ describe("translated errors", () => {
     expect(sent.length).toBeGreaterThanOrEqual(8);
     // `rejected` carries free English text, so it is shown as it comes.
     expect(sent.filter((code) => code !== "rejected" && !(code in TRANSLATED))).toEqual([]);
+  });
+
+  it("writes the start-up warning of the profile list in the active language", () => {
+    setLocale("pt-BR");
+    const open = warningText('Could not open the profile "Ana": the file of this profile is missing');
+    expect(open).toContain("Ana");
+    expect(open).not.toContain("Could not open");
+    expect(open).not.toContain("the file of this profile");
+    expect(warningText("something unknown")).toBe("something unknown");
+    setLocale("es");
+    expect(warningText("These profiles could not be moved into their own folders and are not listed: \"Bo\" (x). Their files are where they were.")).toContain("Bo");
   });
 });

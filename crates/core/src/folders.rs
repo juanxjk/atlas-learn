@@ -92,17 +92,30 @@ pub fn write_then_place(
             .open(&temporary)?;
         fill(&temporary, &mut file)?;
         file.sync_all()?;
-        if dst.exists() {
-            return Err(Error::Rejected(
-                "that folder already holds Atlas Learn data, so nothing was moved".into(),
-            ));
-        }
-        Ok(fs::rename(&temporary, dst)?)
+        place_new(&temporary, dst)
     })();
     if placed.is_err() {
         let _ = fs::remove_file(&temporary);
     }
     placed
+}
+
+/// Gives `temporary` the name `dst` only if nothing has that name. A hard link fails if the name is
+/// taken, in one step, so a copy of the app or a sync tool cannot be overwritten in between. Where
+/// hard links are not available (some removable drives), the best check left is made first.
+fn place_new(temporary: &Path, dst: &Path) -> Result<()> {
+    let taken = || {
+        Error::Rejected("that folder already holds Atlas Learn data, so nothing was moved".into())
+    };
+    match fs::hard_link(temporary, dst) {
+        Ok(()) => {
+            let _ = fs::remove_file(temporary);
+            Ok(())
+        }
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(taken()),
+        Err(_) if dst.exists() => Err(taken()),
+        Err(_) => Ok(fs::rename(temporary, dst)?),
+    }
 }
 
 /// A consistent copy, WAL content included. `VACUUM INTO` accepts the empty file made for it.
@@ -120,6 +133,10 @@ pub fn copy_database_into(from: &Path, to: &Path) -> Result<()> {
 /// The folder an earlier, unreleased build of the app had been set to use (its `location.json`), once.
 /// The file is renamed afterwards, so the notice is not repeated. `None` when there is none.
 pub fn take_old_vault_folder() -> Option<String> {
+    // Development runs on its own files and leaves the real configuration alone.
+    if std::env::var_os("ATLAS_LEARN_DB").is_some() {
+        return None;
+    }
     let file = dirs::config_dir()?
         .join("atlas-learn")
         .join("location.json");

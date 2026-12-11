@@ -125,6 +125,7 @@ fn the_open_profile_moves_with_every_write_and_keeps_working() {
 fn another_profile_moves_while_it_is_not_open_and_a_profile_moves_back() {
     let folder = Folder::new();
     let (mut session, ana) = with_ana(&folder);
+    fs::write(folder.own_place(&ana).join("files/note.txt"), b"keep me").unwrap();
     session.switch(DEFAULT_ID, NOW).unwrap();
     let there = folder.dir("drive");
 
@@ -440,4 +441,25 @@ fn another_profile_opens_when_the_default_one_cannot() {
     let list = session.list().unwrap();
     assert_eq!(list.active.as_deref(), Some(ana.as_str()));
     assert!(list.warning.unwrap().contains("Default"));
+}
+
+#[test]
+fn a_folder_holding_a_copy_of_a_listed_profile_is_refused() {
+    let folder = Folder::new();
+    let (mut session, ana) = with_ana(&folder);
+    let bia = session.create("Bia").unwrap();
+    // A copy of Ana's folder, as a file copied by hand would be.
+    let copy = folder.dir("copy-of-ana");
+    fs::copy(
+        folder.own_place(&ana).join("profile.json"),
+        copy.join("profile.json"),
+    )
+    .unwrap();
+    let conn = Connection::open(pf::db_path(&folder.own_place(&ana))).unwrap();
+    conn.execute("VACUUM INTO ?1", [pf::db_path(&copy).to_str().unwrap()])
+        .unwrap();
+    rejected(
+        session.set_folder(&bia, Some(&copy), FolderMode::Use, NOW),
+        "copy of a profile",
+    );
 }

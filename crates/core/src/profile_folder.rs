@@ -192,6 +192,8 @@ pub fn check_foreign(folder: &Path) -> Result<Manifest> {
         .map_err(|_| unreadable())?;
     conn.execute_batch("PRAGMA trusted_schema = OFF;")
         .map_err(|_| unreadable())?;
+    conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+        .map_err(|_| unreadable())?;
     let version: i64 = conn
         .pragma_query_value(None, "user_version", |r| r.get(0))
         .map_err(|_| unreadable())?;
@@ -212,10 +214,16 @@ pub fn check_foreign(folder: &Path) -> Result<Manifest> {
     Ok(manifest)
 }
 
-/// Gives the database and manifest an inert name, so the folder no longer looks like a profile.
-/// Nothing is deleted. `files/` is left where it is.
+/// Gives the database, manifest and `files/` an inert name, so the folder no longer looks like a
+/// profile and can hold one again. Nothing is deleted.
 pub fn set_aside(folder: &Path, stamp: i64) -> Result<()> {
-    for name in [DB_FILE, "profile.db-wal", "profile.db-shm", MANIFEST_FILE] {
+    for name in [
+        DB_FILE,
+        "profile.db-wal",
+        "profile.db-shm",
+        MANIFEST_FILE,
+        FILES_DIR,
+    ] {
         let from = folder.join(name);
         if !from.exists() {
             continue;

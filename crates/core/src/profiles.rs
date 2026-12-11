@@ -98,7 +98,7 @@ pub struct ProfileStats {
 /// The first start's notice and what could not be opened, as one text, or nothing.
 fn join(notice: Option<String>, problems: Vec<String>) -> Option<String> {
     let all: Vec<String> = notice.into_iter().chain(problems).collect();
-    (!all.is_empty()).then(|| all.join(" "))
+    (!all.is_empty()).then(|| all.join("\n"))
 }
 
 fn unix_now() -> i64 {
@@ -217,7 +217,7 @@ impl Session {
         folder: Option<&Path>,
         mode: FolderMode,
         now: i64,
-    ) -> Result<()> {
+    ) -> Result<Option<String>> {
         let registry = self.store.load()?;
         let profile = find(&registry, id)?.clone();
         let current = self.store.folder_of(&profile);
@@ -248,6 +248,7 @@ impl Session {
             name: profile.name.clone(),
         };
         let mut made: Vec<PathBuf> = Vec::new();
+        let mut lock_new = false;
         let stored = if mode == FolderMode::Move {
             if profile_folder::holds_profile(&target) {
                 return Err(Error::Rejected(
@@ -266,11 +267,20 @@ impl Session {
             made = profile_folder::copy_into(source, Some(&current), &target, &manifest)?;
             Ok(())
         } else {
-            profile_folder::check_foreign(&target).map(|_| ())
+            profile_folder::check_foreign(&target).and_then(|found| {
+                // A copy of a profile that is already listed would be two profiles over one set of data.
+                if found.id != profile.id && registry.profiles.iter().any(|p| p.id == found.id) {
+                    return Err(Error::Rejected(
+                        "that folder holds a copy of a profile that is already listed".into(),
+                    ));
+                }
+                Ok(())
+            })
         };
         let outcome = stored.and_then(|()| {
             // The new place is opened and owned before anything is committed.
             let opened = if active {
+                lock_new = !target.join(profile_folder::LOCK_FILE).exists();
                 let owner = profile_folder::lock(&target)?.ok_or_else(|| {
                     Error::Rejected("this profile is open in another copy of the app".into())
                 })?;
@@ -291,6 +301,9 @@ impl Session {
                 for file in made {
                     let _ = fs::remove_file(file);
                 }
+                if lock_new {
+                    let _ = fs::remove_file(target.join(profile_folder::LOCK_FILE));
+                }
                 Err(error)
             }
             Ok(opened) => {
@@ -299,12 +312,18 @@ impl Session {
                     self.db = Some(db);
                     self._owner = Some(owner);
                 }
-                if mode == FolderMode::Move {
-                    // So the old place no longer looks like the profile, and it can move back.
-                    let _ = profile_folder::set_aside(&current, now);
-                }
+                // So the old place no longer looks like the profile, and it can move back. If that cannot
+                // be done (a file in use), the move still stands and the user is told.
+                let warning = (mode == FolderMode::Move)
+                    .then(|| profile_folder::set_aside(&current, now).err())
+                    .flatten()
+                    .map(|e| {
+                        format!(
+                            "the old copy could not be renamed ({e}), so it still looks like a profile"
+                        )
+                    });
                 drop(held);
-                Ok(())
+                Ok(warning)
             }
         }
     }
@@ -408,7 +427,11 @@ impl Profiles {
             let mut skipped: Vec<String> = Vec::new();
             for profile in &legacy.profiles {
                 let source = self.legacy_path(&profile.id);
-                if source.is_file()
+                // A folder of ours that already holds this profile means the list was lost, not the
+                // data: it is adopted as it is, never overwritten with the older copy.
+                let adopt = self.adoptable(&self.root.join(&profile.id), &profile.id);
+                if !adopt
+                    && source.is_file()
                     && let Err(error) = self.copy_legacy(&source, profile)
                 {
                     skipped.push(format!("\"{}\" ({error})", profile.name));
@@ -425,6 +448,7 @@ impl Profiles {
                     },
                 )?;
             }
+            self.recover_listed_folders(tx)?;
             app_db::set_meta(tx, "current", &legacy.current)?;
             if !skipped.is_empty() {
                 app_db::set_meta(
@@ -452,16 +476,10 @@ impl Profiles {
     /// One old database into its folder in the data root.
     fn copy_legacy(&self, source: &Path, profile: &Profile) -> Result<()> {
         let folder = self.root.join(&profile.id);
-        // What an earlier, interrupted migration left of its own copy is ours to redo.
+        // Something already in the way (an interrupted earlier copy, or a profile that is not this
+        // one) is set aside under an inert name, never deleted.
         if profile_folder::holds_profile(&folder) {
-            for name in [
-                profile_folder::DB_FILE,
-                "profile.db-wal",
-                "profile.db-shm",
-                profile_folder::MANIFEST_FILE,
-            ] {
-                let _ = fs::remove_file(folder.join(name));
-            }
+            profile_folder::set_aside(&folder, unix_now())?;
         }
         let conn = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let manifest = Manifest {
@@ -470,6 +488,55 @@ impl Profiles {
             name: profile.name.clone(),
         };
         profile_folder::copy_into(&conn, None, &folder, &manifest)?;
+        Ok(())
+    }
+
+    /// The folder holds this very profile, whole enough to open.
+    fn adoptable(&self, folder: &Path, id: &str) -> bool {
+        matches!(profile_folder::read_manifest(folder), Ok(Some(m)) if m.id == id)
+            && profile_folder::check_foreign(folder).is_ok()
+    }
+
+    /// Profile folders in the data root that the list does not know, for example profiles made after
+    /// an earlier migration when the app database was lost, are listed again.
+    fn recover_listed_folders(&self, tx: &rusqlite::Transaction) -> Result<()> {
+        let Ok(entries) = fs::read_dir(&self.root) else {
+            return Ok(());
+        };
+        let mut folders: Vec<(String, PathBuf)> = entries
+            .filter_map(|e| e.ok())
+            .filter_map(|e| Some((e.file_name().into_string().ok()?, e.path())))
+            .filter(|(id, _)| is_id(id))
+            .collect();
+        folders.sort();
+        for (id, folder) in folders {
+            let rows = app_db::list(tx)?;
+            if rows.iter().any(|r| r.id == id) || !self.adoptable(&folder, &id) {
+                continue;
+            }
+            let wanted = profile_folder::read_manifest(&folder)
+                .ok()
+                .flatten()
+                .map(|m| m.name)
+                .and_then(|n| valid_name(&n).ok())
+                .filter(|n| check_free(&rows, n, None).is_ok());
+            let name = wanted.unwrap_or_else(|| {
+                (1..)
+                    .map(|n| format!("Recovered profile {n}"))
+                    .find(|n| check_free(&rows, n, None).is_ok())
+                    .expect("the range does not end")
+            });
+            app_db::insert(
+                tx,
+                &Row {
+                    id,
+                    name,
+                    folder: None,
+                    created_at: unix_now(),
+                    last_opened_at: None,
+                },
+            )?;
+        }
         Ok(())
     }
 

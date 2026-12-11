@@ -174,9 +174,9 @@ export const foldersApi = {
   /** The folder an earlier build was set to use, shown once. */
   oldDataFolder: () => invoke<string | null>("old_data_folder"),
   check: (folder: string) => invoke<FolderCheck>("profile_folder_check", { folder }),
-  /** `folder` of `null` puts the profile back in its place in the data root. */
+  /** `folder` of `null` puts the profile back in its place in the data root. Resolves to a warning, if any. */
   setProfileFolder: (id: string, folder: string | null, moveData: boolean) =>
-    invoke<void>("set_profile_folder", { id, folder, moveData }),
+    invoke<string | null>("set_profile_folder", { id, folder, moveData }),
 };
 
 /** The version the app was built with. */

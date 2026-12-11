@@ -12,6 +12,7 @@
   import About from "./About.svelte";
   import { appVersion, failure, type Topic } from "./api";
   import { provideApi } from "./context";
+  import { warningText } from "./errors";
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
   import ProfileScreen from "./ProfileScreen.svelte";
@@ -157,7 +158,7 @@
         </div>
       </div>
     {/if}
-    {#if profiles.list?.warning}<p class="text-bad" role="alert">{profiles.list.warning}</p>{/if}
+    {#if profiles.list?.warning}<p class="text-bad" role="alert">{warningText(profiles.list.warning)}</p>{/if}
     {#if profiles.error}<p class="text-bad" role="alert">{profiles.error}</p>{/if}
     {#if error}<p class="text-bad">{error}</p>{/if}
     {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
