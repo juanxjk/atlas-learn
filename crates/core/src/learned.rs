@@ -14,6 +14,14 @@ pub const MAX_IDS: usize = 500;
 const LEARNABLE: &str = "('note', 'card', 'multiple_choice')";
 
 impl Db {
+    pub(crate) fn is_learned(&self, id: i64) -> Result<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM learned WHERE item_id = ?1)",
+            params![id],
+            |r| r.get(0),
+        )?)
+    }
+
     /// Marks the items as learned (keeping the time of an earlier mark), or makes them active.
     /// All or nothing: an id that does not exist, or whose kind cannot be learned, changes nothing.
     pub fn set_learned(&mut self, ids: &[i64], learned: bool, now: i64) -> Result<()> {
@@ -273,6 +281,13 @@ mod tests {
         );
         let pool = db.drill_pool(topic, NOW).unwrap();
         assert_eq!((pool.available, pool.learned_excluded), (1, 1));
+
+        // A card served because learned items are included says it is learned.
+        let served = db.drill_with(topic, true, NOW).unwrap();
+        assert!(served.iter().any(
+            |p| matches!(p, crate::study::Prompt::Card { id, learned: true, .. } if *id == c)
+        ));
+        assert!(served.iter().any(|p| matches!(p, crate::study::Prompt::MultipleChoice { id, learned: false, .. } if *id == q)));
 
         // A learned card is served and answered when included; it stays learned.
         db.answer_card(c, true, 100, NOW).unwrap();

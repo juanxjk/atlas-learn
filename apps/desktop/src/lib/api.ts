@@ -39,8 +39,8 @@ export type Pool = { available: number; learned_excluded: number };
 export type ShownOption = { index: number; text: string };
 
 export type Prompt =
-  | { kind: "card"; id: number; front: string; back: string }
-  | { kind: "multiple_choice"; id: number; prompt: string; options: ShownOption[] };
+  | { kind: "card"; id: number; front: string; back: string; learned: boolean }
+  | { kind: "multiple_choice"; id: number; prompt: string; options: ShownOption[]; learned: boolean };
 
 export type Feedback = { correct: boolean; correct_index: number; explanation: string | null };
 export type Exam = { id: number; requested: number; questions: { prompt: string; options: ShownOption[] }[] };

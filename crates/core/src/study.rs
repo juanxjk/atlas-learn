@@ -117,11 +117,13 @@ pub enum Prompt {
         id: i64,
         front: String,
         back: String,
+        learned: bool,
     },
     MultipleChoice {
         id: i64,
         prompt: String,
         options: Vec<ShownOption>,
+        learned: bool,
     },
 }
 
@@ -366,7 +368,12 @@ impl Db {
         ids.shuffle(&mut rng);
         ids.into_iter()
             .map(|id| match self.item(id)?.0 {
-                Item::Card { front, back, .. } => Ok(Prompt::Card { id, front, back }),
+                Item::Card { front, back, .. } => Ok(Prompt::Card {
+                    id,
+                    front,
+                    back,
+                    learned: self.is_learned(id)?,
+                }),
                 Item::MultipleChoice {
                     prompt, options, ..
                 } => {
@@ -383,6 +390,7 @@ impl Db {
                         id,
                         prompt,
                         options: shown,
+                        learned: self.is_learned(id)?,
                     })
                 }
                 Item::Note { .. } | Item::Challenge { .. } | Item::Drawing { .. } => Err(

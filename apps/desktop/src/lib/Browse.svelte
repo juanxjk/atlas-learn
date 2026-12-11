@@ -1,6 +1,4 @@
 <script lang="ts">
-  import Check from "@lucide/svelte/icons/check";
-  import Circle from "@lucide/svelte/icons/circle";
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import FileUp from "@lucide/svelte/icons/file-up";
   import PenLine from "@lucide/svelte/icons/pen-line";
@@ -13,6 +11,7 @@
   import DrawingEditor from "./DrawingEditor.svelte";
   import DrawingPreview from "./DrawingPreview.svelte";
   import ItemEditor from "./ItemEditor.svelte";
+  import LearnedButton from "./LearnedButton.svelte";
   import { difficultyText } from "./judging";
   import Markdown from "./Markdown.svelte";
   import NoteEditor from "./NoteEditor.svelte";
@@ -117,24 +116,6 @@
       : null;
 </script>
 
-{#snippet learnButton(item: Item)}
-  {@const label = isLearned(item) ? t("browse.unlearn") : t("browse.learn")}
-  <button
-    class="btn group absolute top-2 right-2 !p-1.5"
-    class:text-good={isLearned(item)}
-    aria-label={label}
-    aria-pressed={isLearned(item)}
-    onclick={() => toggleLearned(item)}
-  >
-    {#if isLearned(item)}<Check size={16} />{:else}<Circle size={16} />{/if}
-    <span
-      role="tooltip"
-      class="pointer-events-none absolute top-full right-0 z-10 mt-1.5 rounded-md bg-ink px-2.5 py-1 text-xs font-medium whitespace-nowrap text-bg opacity-0 shadow-lg transition-opacity delay-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-    >
-      {label}
-    </span>
-  </button>
-{/snippet}
 {#if error}<p class="text-bad">{error}</p>{/if}
 {#if askReset && !editing && !drawing}
   <div class="panel" role="alert">
@@ -169,7 +150,7 @@
   {@const content = item.content}
   <article class="panel relative pr-12">
     {#if content.type === "note" || content.type === "card" || content.type === "multiple_choice"}
-      {@render learnButton(item)}
+      <LearnedButton learned={isLearned(item)} toggle={() => toggleLearned(item)} />
     {/if}
     <div class:opacity-60={isLearned(item)}>
     {#if content.type === "note"}
