@@ -25,6 +25,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 - After a branch is merged into `dev`, remove its worktree (only if clean and unused) and delete the branch with `git branch -d`. Leave unmerged branches, `documentation` and `plans-*` alone. A new branch with no commits of its own also looks merged: do not delete one that is still in use.
 - All worktrees live in `worktrees/` at the repository root, which is gitignored. Never create one elsewhere or commit that folder. Do not run `git clean -x` with `-ff`, which would delete them.
+- `main` is the production version of the app. Everything else (`dev`, feature branches) counts as the development version. Changes not yet published on `main` need no backfills, no migrations for earlier unpublished shapes and no internal API or format version bumps: change the schema, formats and APIs in place. Only what has shipped on `main` must stay compatible.
 - `dev` holds the code.
 - Pull requests target `dev`, from a `feat/*`, `fix/*`, `docs/*` or `chore/*` branch, using the `create-pr` skill and `.github/pull_request_template.md`. Never open a PR from `documentation` or `plans-*`.
 - `documentation` is a separate (orphan) branch for technical plans and notes, checked out as a worktree in `worktrees/documentation`. Read it before designing or building anything.
