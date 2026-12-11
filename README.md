@@ -58,10 +58,39 @@ Linux, Windows and macOS. So far it has only been tried on macOS, and there are 
 
 You need Rust and Node.js (versions are listed in `.tool-versions`), pnpm and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
+### Run
+
 ```sh
 cd apps/desktop
 pnpm install
 pnpm tauri dev
+```
+
+The first run compiles the Rust side and takes a few minutes. After that the interface reloads as you edit it, and Rust changes rebuild and restart the app. To keep your own data out of it, point `ATLAS_LEARN_DB` at a temporary file:
+
+```sh
+ATLAS_LEARN_DB=/tmp/atlas-learn.db pnpm tauri dev
+```
+
+### Build
+
+To build the app yourself:
+
+```sh
+cd apps/desktop
+pnpm install
+pnpm tauri build
+```
+
+This builds the interface and the Rust code, then packages an installer for the system you are on. You'll find it under `target/release/bundle/` at the repository root. Installers are unsigned.
+
+Installers for Linux, Windows and macOS can also be built on GitHub: open Actions, choose **build**, then **Run workflow**.
+
+### Check your changes
+
+```sh
+cd apps/desktop && pnpm check && pnpm test   # interface
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # Rust, from the repository root
 ```
 
 No license has been chosen yet.
