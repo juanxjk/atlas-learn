@@ -5,6 +5,7 @@ pub mod db;
 pub mod drawing;
 pub mod exam;
 pub mod format;
+pub mod location;
 pub mod notes;
 pub mod profiles;
 pub mod seed;

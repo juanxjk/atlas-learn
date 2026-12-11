@@ -295,7 +295,7 @@ impl Profiles {
     }
 
     /// Where a profile's database is. `id` must be listed or freshly made.
-    fn path(&self, id: &str) -> PathBuf {
+    pub(crate) fn path(&self, id: &str) -> PathBuf {
         if id == DEFAULT_ID {
             self.main.clone()
         } else {
@@ -303,7 +303,7 @@ impl Profiles {
         }
     }
 
-    fn registry_path(&self) -> PathBuf {
+    pub(crate) fn registry_path(&self) -> PathBuf {
         self.beside(".profiles.json")
     }
 
@@ -365,7 +365,7 @@ impl Profiles {
     }
 
     /// Ids of the profile databases present, in a stable order.
-    fn files(&self) -> Result<Vec<String>> {
+    pub(crate) fn files(&self) -> Result<Vec<String>> {
         let folder = match self.main.parent() {
             Some(folder) if !folder.as_os_str().is_empty() => folder,
             _ => Path::new("."),

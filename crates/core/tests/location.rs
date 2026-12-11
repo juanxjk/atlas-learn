@@ -1,0 +1,271 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use atlas_core::location::{self, DB_NAME, Mode};
+use atlas_core::profiles::{DEFAULT_ID, Profiles};
+use atlas_core::{Db, ImportOptions};
+
+const NOW: i64 = 1_800_000_000;
+const MINE: &str =
+    r#"{"version":1,"topic":["Mine"],"items":[{"type":"card","front":"q","back":"a"}]}"#;
+
+/// A temporary folder, removed afterwards.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("atlas-loc-{:x}", rand::random::<u64>()));
+        fs::create_dir_all(&path).unwrap();
+        Folder(fs::canonicalize(path).unwrap())
+    }
+
+    fn dir(&self, name: &str) -> PathBuf {
+        let path = self.0.join(name);
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    fn config(&self) -> PathBuf {
+        self.0.join("config").join("location.json")
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn topics(db: &Db) -> Vec<String> {
+    db.topics(NOW)
+        .unwrap()
+        .into_iter()
+        .map(|t| t.name)
+        .collect()
+}
+
+fn add(db: &mut Db) {
+    let options = ImportOptions {
+        create_topics: true,
+        update_existing: false,
+    };
+    db.import(MINE, "test", options, NOW).unwrap();
+}
+
+fn rejected(result: atlas_core::Result<impl std::fmt::Debug>, part: &str) {
+    let message = result.unwrap_err().to_string();
+    assert!(
+        message.contains(part),
+        "{message:?} should mention {part:?}"
+    );
+}
+
+/// The environment variable decides before the saved folder, so these tests need it unset.
+fn env_free() -> bool {
+    std::env::var_os("ATLAS_LEARN_DB").is_none()
+}
+
+#[test]
+fn validation_refuses_bad_paths() {
+    let folder = Folder::new();
+    let file = folder.0.join("a-file");
+    fs::write(&file, b"x").unwrap();
+
+    rejected(location::validate_folder(Path::new("")), "1 to");
+    rejected(
+        location::validate_folder(Path::new("relative/dir")),
+        "absolute",
+    );
+    rejected(
+        location::validate_folder(&folder.0.join("..").join("x")),
+        "..",
+    );
+    rejected(
+        location::validate_folder(&folder.0.join("bad\nname")),
+        "control",
+    );
+    rejected(
+        location::validate_folder(&folder.0.join("missing")),
+        "does not exist",
+    );
+    rejected(location::validate_folder(&file), "not a folder");
+    // At and over the length limit.
+    let long = PathBuf::from(format!("/{}", "a".repeat(1024)));
+    rejected(location::validate_folder(&long), "1 to");
+    assert_eq!(location::validate_folder(&folder.0).unwrap(), folder.0);
+}
+
+#[cfg(unix)]
+#[test]
+fn validation_refuses_a_folder_that_cannot_be_written() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = Folder::new();
+    let locked = folder.dir("locked");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+    let result = location::validate_folder(&locked);
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    // A user who can write anywhere (root) cannot be refused.
+    if result.is_err() {
+        rejected(result, "not writable");
+    }
+}
+
+#[test]
+fn a_chosen_folder_is_saved_and_used_and_the_default_comes_back() {
+    if !env_free() {
+        return;
+    }
+    let folder = Folder::new();
+    let chosen = folder.dir("mine");
+    let current = folder.dir("old").join(DB_NAME);
+
+    location::choose(&folder.config(), &chosen, &current, Mode::Use).unwrap();
+    let resolved = location::resolve(Some(&folder.config())).unwrap();
+    assert!(resolved.custom && !resolved.env && resolved.warning.is_none());
+    assert_eq!(resolved.main, chosen.join(DB_NAME));
+
+    location::use_default(&folder.config()).unwrap();
+    location::use_default(&folder.config()).unwrap();
+    let resolved = location::resolve(Some(&folder.config())).unwrap();
+    assert!(!resolved.custom && resolved.warning.is_none());
+    assert_ne!(resolved.main, chosen.join(DB_NAME));
+}
+
+#[test]
+fn a_saved_folder_that_is_gone_falls_back_and_says_why() {
+    if !env_free() {
+        return;
+    }
+    let folder = Folder::new();
+    let chosen = folder.dir("gone");
+    let current = folder.dir("old").join(DB_NAME);
+    location::choose(&folder.config(), &chosen, &current, Mode::Use).unwrap();
+    fs::remove_dir(&chosen).unwrap();
+
+    let resolved = location::resolve(Some(&folder.config())).unwrap();
+    assert!(!resolved.custom);
+    assert!(resolved.warning.unwrap().contains("could not be used"));
+    // An unreadable file is reported too, and kept.
+    fs::write(folder.config(), b"not json").unwrap();
+    let resolved = location::resolve(Some(&folder.config())).unwrap();
+    assert!(resolved.warning.unwrap().contains("could not be read"));
+    assert_eq!(fs::read(folder.config()).unwrap(), b"not json");
+}
+
+#[test]
+fn a_database_from_a_newer_version_or_a_plain_file_is_refused() {
+    let folder = Folder::new();
+    let current = folder.dir("old").join(DB_NAME);
+
+    let newer = folder.dir("newer");
+    let db = rusqlite::Connection::open(newer.join(DB_NAME)).unwrap();
+    db.pragma_update(None, "user_version", 99).unwrap();
+    drop(db);
+    rejected(
+        location::choose(&folder.config(), &newer, &current, Mode::Use),
+        "newer version",
+    );
+
+    let plain = folder.dir("plain");
+    fs::write(plain.join(DB_NAME), b"this is not a database at all").unwrap();
+    rejected(
+        location::choose(&folder.config(), &plain, &current, Mode::Use),
+        "not a readable",
+    );
+    assert!(!folder.config().exists(), "nothing was saved");
+}
+
+#[test]
+fn the_folder_in_use_cannot_be_chosen_again() {
+    let folder = Folder::new();
+    let here = folder.dir("here");
+    rejected(
+        location::choose(&folder.config(), &here, &here.join(DB_NAME), Mode::Use),
+        "already in use",
+    );
+}
+
+#[test]
+fn moving_copies_every_profile_and_leaves_the_source_alone() {
+    let folder = Folder::new();
+    let old = folder.dir("old");
+    let store = Profiles::new(old.join(DB_NAME)).unwrap();
+    let mut default = store.open(DEFAULT_ID, NOW).unwrap();
+    add(&mut default);
+    drop(default);
+    let ana = store.create("Ana").unwrap();
+    add(&mut store.open(&ana.id, NOW).unwrap());
+    let before: Vec<_> = {
+        let mut names: Vec<_> = fs::read_dir(&old)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        names.sort();
+        names
+    };
+
+    let new = folder.dir("new");
+    location::choose(&folder.config(), &new, &old.join(DB_NAME), Mode::Move).unwrap();
+
+    let moved = Profiles::new(new.join(DB_NAME)).unwrap();
+    let registry = moved.load().unwrap();
+    let names: Vec<_> = registry.profiles.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["Default", "Ana"]);
+    assert!(topics(&moved.open(DEFAULT_ID, NOW).unwrap()).contains(&"Mine".to_string()));
+    assert_eq!(topics(&moved.open(&ana.id, NOW).unwrap()), ["Mine"]);
+
+    let after: Vec<_> = {
+        let mut names: Vec<_> = fs::read_dir(&old)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        names.sort();
+        names
+    };
+    // The source keeps its files (SQLite may add or drop -wal and -shm ones).
+    for name in before
+        .iter()
+        .filter(|n| !n.to_string_lossy().contains("-wal") && !n.to_string_lossy().contains("-shm"))
+    {
+        assert!(after.contains(name), "{name:?} is gone from the old folder");
+    }
+}
+
+#[test]
+fn moving_never_replaces_data_already_in_the_folder() {
+    let folder = Folder::new();
+    let old = folder.dir("old");
+    add(&mut Db::open(&old.join(DB_NAME)).unwrap());
+    let new = folder.dir("new");
+    add(&mut Db::open(&new.join(DB_NAME)).unwrap());
+    let size = fs::metadata(new.join(DB_NAME)).unwrap().len();
+
+    rejected(
+        location::choose(&folder.config(), &new, &old.join(DB_NAME), Mode::Move),
+        "already holds",
+    );
+    assert_eq!(fs::metadata(new.join(DB_NAME)).unwrap().len(), size);
+    assert!(!folder.config().exists());
+
+    // Using it as it is works, and keeps what it holds.
+    location::choose(&folder.config(), &new, &old.join(DB_NAME), Mode::Use).unwrap();
+    assert_eq!(topics(&Db::open(&new.join(DB_NAME)).unwrap()), ["Mine"]);
+}
+
+#[test]
+fn a_failed_move_leaves_no_partial_files() {
+    let folder = Folder::new();
+    let old = folder.dir("old");
+    add(&mut Db::open(&old.join(DB_NAME)).unwrap());
+    // A profile file that is not a database makes the copy fail halfway.
+    fs::write(old.join("atlas.db.profile-0123456789abcdef.db"), b"junk").unwrap();
+    let new = folder.dir("new");
+
+    assert!(location::choose(&folder.config(), &new, &old.join(DB_NAME), Mode::Move).is_err());
+    assert_eq!(
+        fs::read_dir(&new).unwrap().count(),
+        0,
+        "partial copy removed"
+    );
+    assert!(!folder.config().exists());
+}
