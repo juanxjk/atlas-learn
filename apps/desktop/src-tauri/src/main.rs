@@ -12,7 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use atlas_core::challenges::{ChallengeSummary, ChallengeTests, ChallengeView};
 use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::format::Item;
-use atlas_core::location::{self, Mode, Resolved, Target, Warning};
+use atlas_core::location::{self, Listed, Mode, Resolved, Target, Warning};
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::MergeReport;
@@ -517,6 +517,31 @@ fn set_data_folder(place: State<Where>, folder: String, move_data: bool) -> Repl
     )?)
 }
 
+/// The folders the app knows, most recent first. The default folder is not in the list.
+#[tauri::command(async)]
+fn data_folders() -> Reply<Vec<Listed>> {
+    let config =
+        location::config_file().ok_or_else(|| fail("other", "no config folder on this system"))?;
+    Ok(location::list(&config)?)
+}
+
+/// Makes a listed folder the one that opens next.
+#[tauri::command(async)]
+fn open_data_folder(place: State<Where>, id: String) -> Reply<()> {
+    refuse_env(&place.0)?;
+    let config =
+        location::config_file().ok_or_else(|| fail("other", "no config folder on this system"))?;
+    Ok(location::open_vault(&config, &id)?)
+}
+
+/// Takes a folder off the list. Nothing in it is touched.
+#[tauri::command(async)]
+fn forget_data_folder(id: String) -> Reply<()> {
+    let config =
+        location::config_file().ok_or_else(|| fail("other", "no config folder on this system"))?;
+    Ok(location::forget(&config, &id)?)
+}
+
 #[tauri::command(async)]
 fn use_default_data_folder(place: State<Where>) -> Reply<()> {
     refuse_env(&place.0)?;
@@ -558,6 +583,9 @@ fn main() {
         .manage(Runner::default())
         .invoke_handler(tauri::generate_handler![
             data_folder,
+            data_folders,
+            open_data_folder,
+            forget_data_folder,
             pick_data_folder,
             check_data_folder,
             set_data_folder,

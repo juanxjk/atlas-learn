@@ -174,7 +174,12 @@ export type DataFolder = {
   warning: { reason: "unreadable" | "unusable" | "move_failed"; message: string } | null;
 };
 
+export type KnownFolder = { id: string; path: string; name: string; current: boolean; available: boolean };
+
 export const dataFolderApi = {
+  list: () => invoke<KnownFolder[]>("data_folders"),
+  open: (id: string) => invoke<void>("open_data_folder", { id }),
+  forget: (id: string) => invoke<void>("forget_data_folder", { id }),
   get: () => invoke<DataFolder>("data_folder"),
   /** The system folder dialog. `null` when it is cancelled. */
   pick: (title: string) => invoke<string | null>("pick_data_folder", { title }),

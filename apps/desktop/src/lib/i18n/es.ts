@@ -308,6 +308,8 @@ export const es: Record<Entry, string> = {
   "rejected.folderHasData": "Esa carpeta ya tiene datos de Atlas Learn, así que no se movió nada.",
   "rejected.folderNoDb": "La carpeta no tiene una base de datos de Atlas Learn.",
   "rejected.folderEnv": "La variable {name} decide la carpeta de datos, así que no se puede cambiar aquí.",
+  "rejected.vaultUnknown": "Esa carpeta no está en la lista.",
+  "rejected.vaultCurrent": "La carpeta que se abre a continuación no se puede quitar de la lista.",
   "rejected.drawingGone": "Este dibujo ya no existe.",
   "rejected.notDrawing": "Este elemento no es un dibujo.",
   "rejected.saveKinds": "Aquí solo se pueden guardar tarjetas y preguntas.",

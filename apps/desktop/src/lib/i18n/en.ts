@@ -308,6 +308,8 @@ export const en = {
   "rejected.folderHasData": "That folder already holds Atlas Learn data, so nothing was moved.",
   "rejected.folderNoDb": "The folder has no Atlas Learn database.",
   "rejected.folderEnv": "The {name} variable decides the data folder, so it cannot be changed here.",
+  "rejected.vaultUnknown": "That folder is not in the list.",
+  "rejected.vaultCurrent": "The folder that opens next cannot be removed from the list.",
   "rejected.drawingGone": "This drawing no longer exists.",
   "rejected.notDrawing": "This item is not a drawing.",
   "rejected.saveKinds": "Only cards and questions can be saved here.",

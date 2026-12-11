@@ -308,6 +308,8 @@ export const ptBR: Record<Entry, string> = {
   "rejected.folderHasData": "Essa pasta já tem dados do Atlas Learn, então nada foi movido.",
   "rejected.folderNoDb": "A pasta não tem um banco de dados do Atlas Learn.",
   "rejected.folderEnv": "A variável {name} define a pasta de dados, então ela não pode ser alterada aqui.",
+  "rejected.vaultUnknown": "Essa pasta não está na lista.",
+  "rejected.vaultCurrent": "A pasta que abre a seguir não pode ser removida da lista.",
   "rejected.drawingGone": "Este desenho não existe mais.",
   "rejected.notDrawing": "Este item não é um desenho.",
   "rejected.saveKinds": "Só cartões e questões podem ser salvos aqui.",

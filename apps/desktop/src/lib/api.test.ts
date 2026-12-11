@@ -48,7 +48,7 @@ describe("api", () => {
 
   it("names its profile in every data call", () => {
     callEverything("ana");
-    const unbound = ["agent_prompt", "challenge_prompt", "profiles", "profile_stats", "create_profile", "rename_profile", "switch_profile", "run_script", "stop_script", "open_link", "data_folder", "pick_data_folder", "check_data_folder", "set_data_folder", "use_default_data_folder", "restart_app"];
+    const unbound = ["agent_prompt", "challenge_prompt", "profiles", "profile_stats", "create_profile", "rename_profile", "switch_profile", "run_script", "stop_script", "open_link", "data_folder", "data_folders", "open_data_folder", "forget_data_folder", "pick_data_folder", "check_data_folder", "set_data_folder", "use_default_data_folder", "restart_app"];
     for (const [command, args] of calls.filter(([command]) => !unbound.includes(command))) {
       expect(args.profile, command).toBe("ana");
     }

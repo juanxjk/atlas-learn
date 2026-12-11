@@ -55,6 +55,8 @@ const REJECTED: [RegExp, Key][] = [
   [/^that folder already holds Atlas Learn data, so nothing was moved$/, "rejected.folderHasData"],
   [/^the folder has no Atlas Learn database$/, "rejected.folderNoDb"],
   [/^the (?<name>\w+) variable decides the data folder, so it cannot be changed here$/, "rejected.folderEnv"],
+  [/^that folder is not in the list$/, "rejected.vaultUnknown"],
+  [/^the folder that opens next cannot be removed from the list$/, "rejected.vaultCurrent"],
   [/^this drawing no longer exists$/, "rejected.drawingGone"],
   [/^this item is not a drawing$/, "rejected.notDrawing"],
   [/^only cards and questions can be saved here$/, "rejected.saveKinds"],
