@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { failure, type Feedback, type Prompt } from "./api";
+  import { failure, type Feedback, type Pool, type Prompt } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
@@ -20,10 +20,26 @@
   let shownAt = Date.now();
   let current = $derived(queue?.[position]);
 
+  /** What a session would serve. With learned items to leave out, the user chooses first. */
+  let pool = $state<Pool | null>(null);
+  let includeLearned = $state(false);
+  let started = $state(false);
+
+  function begin() {
+    started = true;
+    api.drill(topic, includeLearned).then(
+      (v) => { queue = v; shownAt = Date.now(); },
+      (e) => (error = failure(e).message),
+    );
+  }
+
   // Once per session: an $effect would reload, and skip items, each time the topic counts refresh.
   onMount(() => {
-    api.drill(topic).then(
-      (v) => { queue = v; shownAt = Date.now(); },
+    api.drillPool(topic).then(
+      (p) => {
+        pool = p;
+        if (!p.learned_excluded) begin();
+      },
       (e) => (error = failure(e).message),
     );
   });
@@ -85,7 +101,20 @@
 <svelte:window onkeydowncapture={onkey} />
 
 {#if error}<p class="text-bad">{error}</p>{/if}
-{#if current}
+{#if !started && pool}
+  <article class="panel">
+    <p>
+      {includeLearned
+        ? t("review.poolIncluded", { count: pool.available + pool.learned_excluded })
+        : t("review.pool", { count: pool.available, learned: pool.learned_excluded })}
+    </p>
+    {#if !pool.available && !includeLearned}<p class="text-muted">{t("review.allLearned")}</p>{/if}
+    <label><input type="checkbox" bind:checked={includeLearned} /> {t("review.include")}</label>
+    <div class="actions">
+      <button class="btn-primary" onclick={begin} disabled={!pool.available && !includeLearned}>{t("drill.start")}</button>
+    </div>
+  </article>
+{:else if current}
   <p class="text-muted">{t("drill.progress", { position: position + 1, total: queue!.length })}</p>
   <article class="panel">
     {#if current.kind === "card"}

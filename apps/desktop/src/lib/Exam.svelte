@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { failure, type Exam, type ExamResult, type Topic } from "./api";
+  import { failure, type Exam, type ExamResult, type Pool, type Topic } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
@@ -20,10 +20,26 @@
   let busy = $state(false);
   let error = $state("");
   let unanswered = $derived(answers.filter((a) => a === null).length);
+  /** The questions the chosen topics offer, and the learned ones left out unless included. */
+  let pool = $state<Pool | null>(null);
+  let includeLearned = $state(false);
+  let drawable = $derived(pool ? pool.available + (includeLearned ? pool.learned_excluded : 0) : 0);
+
+  $effect(() => {
+    const chosen = $state.snapshot(picked);
+    if (!chosen.length) {
+      pool = null;
+      return;
+    }
+    api.examPool(chosen).then(
+      (p) => (pool = p),
+      (e) => (error = failure(e).message),
+    );
+  });
 
   async function begin() {
     try {
-      exam = await api.startExam(picked, Math.max(1, Math.floor(count || 1)));
+      exam = await api.startExam(picked, Math.max(1, Math.floor(count || 1)), includeLearned);
       answers = exam.questions.map(() => null);
       error = "";
     } catch (e) {
@@ -97,6 +113,15 @@
       </label>
     {/each}
     <label>{t("exam.count")} <input class="w-20 rounded-md border border-line bg-bg px-2 py-1 text-ink" type="number" min="1" bind:value={count} /></label>
-    <div class="actions"><button class="btn-primary" onclick={begin} disabled={!picked.length}>{t("exam.start")}</button></div>
+    {#if pool}
+      <p>
+        {includeLearned
+          ? t("review.poolIncluded", { count: drawable })
+          : t("review.pool", { count: pool.available, learned: pool.learned_excluded })}
+      </p>
+      {#if !pool.available && pool.learned_excluded && !includeLearned}<p class="text-muted">{t("review.allLearned")}</p>{/if}
+      <label><input type="checkbox" bind:checked={includeLearned} /> {t("review.include")}</label>
+    {/if}
+    <div class="actions"><button class="btn-primary" onclick={begin} disabled={!picked.length || (pool !== null && !drawable)}>{t("exam.start")}</button></div>
   </article>
 {/if}
