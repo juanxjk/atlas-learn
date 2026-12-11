@@ -1,0 +1,210 @@
+//! The learned flag: the user's own progress on a note, a card or a question.
+//!
+//! It lives in its own table, so setting it creates no revision, is never exported, and does not
+//! touch the schedule or the review log. A row means learned; no row means active.
+
+use rusqlite::params;
+
+use crate::{Db, Error, Result};
+
+/// Most items one call can change, so a request stays small.
+pub const MAX_IDS: usize = 500;
+
+/// Kinds that can be learned. Drawings and challenges are left out for now.
+const LEARNABLE: &str = "('note', 'card', 'multiple_choice')";
+
+impl Db {
+    /// Marks the items as learned (keeping the time of an earlier mark), or makes them active.
+    /// All or nothing: an id that does not exist, or whose kind cannot be learned, changes nothing.
+    pub fn set_learned(&mut self, ids: &[i64], learned: bool, now: i64) -> Result<()> {
+        if ids.len() > MAX_IDS {
+            return Err(Error::Rejected(format!(
+                "at most {MAX_IDS} items can be changed at once"
+            )));
+        }
+        let tx = self.conn.transaction()?;
+        for id in ids {
+            let found: i64 = tx.query_row(
+                &format!("SELECT count(*) FROM items WHERE id = ?1 AND kind IN {LEARNABLE}"),
+                params![id],
+                |r| r.get(0),
+            )?;
+            if found == 0 {
+                return Err(Error::Rejected(format!(
+                    "item {id} does not exist or cannot be marked as learned"
+                )));
+            }
+            if learned {
+                tx.execute(
+                    "INSERT INTO learned (item_id, at) VALUES (?1, ?2)
+                     ON CONFLICT (item_id) DO NOTHING",
+                    params![id, now],
+                )?;
+            } else {
+                tx.execute("DELETE FROM learned WHERE item_id = ?1", params![id])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ImportOptions;
+
+    const NOW: i64 = 1_800_000_000;
+
+    /// A database with a note (key `n`), a card (`c`) and a question (`q`); returns their ids.
+    fn library() -> (Db, i64, i64, i64) {
+        let mut db = Db::in_memory().unwrap();
+        db.import(&payload("Note body", "Front"), "test", create(), NOW)
+            .unwrap();
+        let id = |key: &str| -> i64 {
+            db.conn
+                .query_row("SELECT id FROM items WHERE key = ?1", params![key], |r| {
+                    r.get(0)
+                })
+                .unwrap()
+        };
+        let (n, c, q) = (id("n"), id("c"), id("q"));
+        (db, n, c, q)
+    }
+
+    fn create() -> ImportOptions {
+        ImportOptions {
+            create_topics: true,
+            update_existing: true,
+        }
+    }
+
+    fn payload(body: &str, front: &str) -> String {
+        format!(
+            r#"{{"version":1,"topic":["Rust"],"items":[
+            {{"type":"note","key":"n","title":"T","body":"{body}"}},
+            {{"type":"card","key":"c","front":"{front}","back":"B"}},
+            {{"type":"multiple_choice","key":"q","prompt":"P?",
+              "options":[{{"text":"a","correct":true}},{{"text":"b","correct":false,"explanation":"no"}}]}}]}}"#
+        )
+    }
+
+    fn learned_ids(db: &Db) -> Vec<i64> {
+        let mut stmt = db
+            .conn
+            .prepare("SELECT item_id FROM learned ORDER BY item_id")
+            .unwrap();
+        stmt.query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn items_can_be_marked_and_made_active_again() {
+        let (mut db, n, c, q) = library();
+        db.set_learned(&[n, c], true, NOW).unwrap();
+        assert_eq!(learned_ids(&db), vec![n, c]);
+        db.set_learned(&[c], false, NOW).unwrap();
+        assert_eq!(learned_ids(&db), vec![n]);
+        db.set_learned(&[q, q], true, NOW).unwrap();
+        assert_eq!(learned_ids(&db), vec![n, q]);
+    }
+
+    #[test]
+    fn marking_again_keeps_the_first_time() {
+        let (mut db, n, ..) = library();
+        db.set_learned(&[n], true, 100).unwrap();
+        db.set_learned(&[n], true, 200).unwrap();
+        let at: i64 = db
+            .conn
+            .query_row("SELECT at FROM learned WHERE item_id = ?1", [n], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(at, 100);
+    }
+
+    #[test]
+    fn a_bad_id_changes_nothing() {
+        let (mut db, n, ..) = library();
+        assert!(db.set_learned(&[n, 9_999], true, NOW).is_err());
+        assert!(learned_ids(&db).is_empty());
+    }
+
+    #[test]
+    fn challenges_and_drawings_cannot_be_marked() {
+        let (mut db, n, ..) = library();
+        let topic: i64 = db
+            .conn
+            .query_row("SELECT topic_id FROM items WHERE id = ?1", [n], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        for (id, kind) in [(1001, "challenge"), (1002, "drawing")] {
+            db.conn
+                .execute(
+                    "INSERT INTO items (id, topic_id, kind, content, revision) VALUES (?1, ?2, ?3, '{}', 1)",
+                    params![id, topic, kind],
+                )
+                .unwrap();
+            assert!(db.set_learned(&[id], true, NOW).is_err(), "{kind}");
+        }
+        assert!(learned_ids(&db).is_empty());
+    }
+
+    #[test]
+    fn the_number_of_ids_is_limited() {
+        let (mut db, n, ..) = library();
+        let at_limit = vec![n; MAX_IDS];
+        db.set_learned(&at_limit, true, NOW).unwrap();
+        let over = vec![n; MAX_IDS + 1];
+        assert!(db.set_learned(&over, false, NOW).is_err());
+        assert_eq!(
+            learned_ids(&db),
+            vec![n],
+            "the rejected call changed nothing"
+        );
+    }
+
+    #[test]
+    fn learning_does_not_touch_revisions_schedule_or_the_log() {
+        let (mut db, _, c, _) = library();
+        db.answer_card(c, true, 500, NOW).unwrap();
+        let state = |db: &Db| -> (i64, i64, i64, String) {
+            let counts = |table: &str| -> i64 {
+                db.conn
+                    .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+                    .unwrap()
+            };
+            let schedule: String = db
+                .conn
+                .query_row(
+                    "SELECT stability || '/' || due || '/' || last_review FROM schedule WHERE item_id = ?1",
+                    [c],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            (
+                counts("item_revisions"),
+                counts("review_log"),
+                counts("schedule"),
+                schedule,
+            )
+        };
+        let before = state(&db);
+        db.set_learned(&[c], true, NOW).unwrap();
+        db.set_learned(&[c], false, NOW).unwrap();
+        assert_eq!(before, state(&db));
+    }
+
+    #[test]
+    fn the_flag_survives_an_edit_and_a_reimport_by_key() {
+        let (mut db, n, c, _) = library();
+        db.set_learned(&[n, c], true, NOW).unwrap();
+        db.update_note(n, 1, "T2", "edited", vec![], NOW).unwrap();
+        db.import(&payload("changed body", "New front"), "test", create(), NOW)
+            .unwrap();
+        assert_eq!(learned_ids(&db), vec![n, c]);
+    }
+}

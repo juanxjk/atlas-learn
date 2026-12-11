@@ -7,6 +7,7 @@ pub mod drawing;
 pub mod exam;
 pub mod folders;
 pub mod format;
+pub mod learned;
 pub mod notes;
 pub mod profile_folder;
 pub mod profiles;
