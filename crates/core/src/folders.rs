@@ -65,7 +65,7 @@ pub fn validate_folder(path: &Path) -> Result<PathBuf> {
 }
 
 /// SQLite's write-ahead log is not safe on network shares.
-pub(crate) fn refuse_network(path: &Path) -> Result<()> {
+pub fn refuse_network(path: &Path) -> Result<()> {
     use std::path::Prefix;
     if let Some(Component::Prefix(prefix)) = path.components().next()
         && matches!(prefix.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..))
@@ -80,7 +80,7 @@ pub(crate) fn refuse_network(path: &Path) -> Result<()> {
 /// Fills a file of our own under a temporary name (which is not a database name, so a copy cut
 /// short is never taken for data), makes it durable, then gives it its real name. A file that
 /// is already there is never replaced.
-pub(crate) fn write_then_place(
+pub fn write_then_place(
     dst: &Path,
     fill: impl FnOnce(&Path, &mut fs::File) -> Result<()>,
 ) -> Result<()> {
@@ -106,7 +106,7 @@ pub(crate) fn write_then_place(
 }
 
 /// A consistent copy, WAL content included. `VACUUM INTO` accepts the empty file made for it.
-pub(crate) fn copy_database_into(from: &Path, to: &Path) -> Result<()> {
+pub fn copy_database_into(from: &Path, to: &Path) -> Result<()> {
     write_then_place(to, |temporary, _| {
         let conn = Connection::open_with_flags(from, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let target = temporary
@@ -115,4 +115,23 @@ pub(crate) fn copy_database_into(from: &Path, to: &Path) -> Result<()> {
         conn.execute("VACUUM INTO ?1", [target])?;
         Ok(())
     })
+}
+
+/// The folder an earlier, unreleased build of the app had been set to use (its `location.json`), once.
+/// The file is renamed afterwards, so the notice is not repeated. `None` when there is none.
+pub fn take_old_vault_folder() -> Option<String> {
+    let file = dirs::config_dir()?
+        .join("atlas-learn")
+        .join("location.json");
+    let value: serde_json::Value = serde_json::from_slice(&fs::read(&file).ok()?).ok()?;
+    let folder = value["folder"].as_str().map(String::from).or_else(|| {
+        let current = value["current"].as_str()?;
+        value["vaults"]
+            .as_array()?
+            .iter()
+            .find(|v| v["id"].as_str() == Some(current))
+            .and_then(|v| v["path"].as_str().map(String::from))
+    });
+    let _ = fs::rename(&file, file.with_extension("json.seen"));
+    folder
 }

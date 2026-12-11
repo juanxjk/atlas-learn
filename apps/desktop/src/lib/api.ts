@@ -164,29 +164,11 @@ export const profilesApi = {
   switch: (id: string) => invoke<void>("switch_profile", { id }),
 };
 
-export type DataFolder = {
-  folder: string;
-  default_folder: string;
-  custom: boolean;
-  /** `ATLAS_LEARN_DB` decides, so a choice has no effect. */
-  env: boolean;
-  /** Why a saved folder was not used; `message` is the English refusal behind it. */
-  warning: { reason: "unreadable" | "unusable" | "move_failed"; message: string } | null;
-};
-
-export type KnownFolder = { id: string; path: string; name: string; current: boolean; available: boolean };
-
-export const dataFolderApi = {
-  list: () => invoke<KnownFolder[]>("data_folders"),
-  open: (id: string) => invoke<void>("open_data_folder", { id }),
-  forget: (id: string) => invoke<void>("forget_data_folder", { id }),
-  get: () => invoke<DataFolder>("data_folder"),
+export const foldersApi = {
   /** The system folder dialog. `null` when it is cancelled. */
-  pick: (title: string) => invoke<string | null>("pick_data_folder", { title }),
-  check: (folder: string) => invoke<{ has_data: boolean }>("check_data_folder", { folder }),
-  set: (folder: string, moveData: boolean) => invoke<void>("set_data_folder", { folder, moveData }),
-  useDefault: () => invoke<void>("use_default_data_folder"),
-  restart: () => invoke<void>("restart_app"),
+  pick: (title: string) => invoke<string | null>("pick_folder", { title }),
+  /** The folder an earlier build was set to use, shown once. */
+  oldDataFolder: () => invoke<string | null>("old_data_folder"),
 };
 
 /** The version the app was built with. */

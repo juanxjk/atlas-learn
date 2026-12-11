@@ -5,7 +5,7 @@
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import UserRound from "@lucide/svelte/icons/user-round";
   import { onMount } from "svelte";
-  import { failure, profilesApi, type ProfileStats } from "./api";
+  import { failure, foldersApi, profilesApi, type ProfileStats } from "./api";
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
   import { counts, lastStudied } from "./profile-figures";
@@ -13,12 +13,15 @@
 
   let stats = $state<ProfileStats[] | null>(null);
   let error = $state("");
+  /** The folder an earlier build was set to use, told once. */
+  let oldFolder = $state<string | null>(null);
   /** The id being renamed, or "new" while naming a new profile. */
   let editing = $state<string | null>(null);
   /** The button to focus again when its name input closes. */
   let refocus = "";
 
   onMount(async () => {
+    oldFolder = await foldersApi.oldDataFolder().catch(() => null);
     try {
       stats = await profilesApi.stats();
     } catch (e) {
@@ -54,6 +57,7 @@
   <p class="-mt-2 text-muted">
     {t("profile.intro")}
   </p>
+  {#if oldFolder}<p class="panel text-muted" role="status">{t("profile.oldFolder", { folder: oldFolder })}</p>{/if}
   {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
 
   <ul class="my-4 grid list-none grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-4 p-0">
