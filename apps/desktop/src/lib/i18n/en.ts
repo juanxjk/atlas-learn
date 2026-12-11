@@ -272,6 +272,8 @@ export const en = {
   "error.scheduling": "Scheduling error: {detail}",
   "error.open_data": "Atlas Learn could not open your data: {reason}",
   "error.browser": "Could not open the browser. Copy the address instead.",
+  "error.script_busy": "A script is already running.",
+  "error.runner_failed": "The script runner failed.",
   "about.licensesTitle": "Open-source licenses",
   "about.licensesIntro": "Atlas Learn is built on {count} packages, crates and fonts by other people, grouped here by license. Fonts marked “not verified” still need their license confirmed from the font's own project.",
   "about.licensesSearch": "Search by name or license",

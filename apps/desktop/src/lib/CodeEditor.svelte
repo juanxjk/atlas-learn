@@ -2,6 +2,7 @@
   import { markdown } from "@codemirror/lang-markdown";
   import { syntaxHighlighting } from "@codemirror/language";
   import { languages } from "@codemirror/language-data";
+  import { Compartment } from "@codemirror/state";
   import { EditorView, placeholder } from "@codemirror/view";
   import { classHighlighter } from "@lezer/highlight";
   import { minimalSetup } from "codemirror";
@@ -15,6 +16,14 @@
   }: { value: string; view?: EditorView; label: string } = $props();
 
   let host: HTMLDivElement;
+  // The texts are read again when the language or label changes, so an open editor follows the picker.
+  const words = new Compartment();
+  const wording = () => [placeholder(t("note.placeholder")), EditorView.contentAttributes.of({ "aria-label": label })];
+
+  $effect(() => {
+    const next = wording();
+    view?.dispatch({ effects: words.reconfigure(next) });
+  });
 
   onMount(() => {
     view = new EditorView({
@@ -26,8 +35,7 @@
         markdown({ codeLanguages: languages }),
         syntaxHighlighting(classHighlighter),
         EditorView.lineWrapping,
-        placeholder(t("note.placeholder")),
-        EditorView.contentAttributes.of({ "aria-label": label }),
+        words.of(wording()),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) value = update.state.doc.toString();
         }),

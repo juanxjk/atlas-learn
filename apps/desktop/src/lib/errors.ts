@@ -14,6 +14,8 @@ export const TRANSLATED: Record<string, Key> = {
   scheduling: "error.scheduling",
   open_data: "error.open_data",
   browser: "error.browser",
+  script_busy: "error.script_busy",
+  runner_failed: "error.runner_failed",
 };
 
 type Raw = { message: string; details?: string[]; code?: unknown; params?: unknown };

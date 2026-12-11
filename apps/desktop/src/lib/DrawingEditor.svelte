@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
   import { failure, type Drawing, type Failure } from "./api";
   import { useApi } from "./context";
-  import { t } from "./i18n.svelte";
+  import { i18n, t } from "./i18n.svelte";
   import { type EditorHandle, mountEditor } from "./excalidraw/mount";
   import { isDark, sceneProblem, sceneSignature, sceneText } from "./excalidraw/scene";
   import { isSaveChord } from "./shortcuts";
@@ -55,6 +55,7 @@
     mountEditor(host, {
       initial,
       theme: isDark() ? "dark" : "light",
+      langCode: i18n.locale === "en" ? "en" : i18n.locale === "pt-BR" ? "pt-BR" : "es-ES",
       onChange: () => {
         if (!handle) return;
         const now = sceneSignature(handle.scene());

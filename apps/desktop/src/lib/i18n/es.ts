@@ -272,6 +272,8 @@ export const es: Record<Entry, string> = {
   "error.scheduling": "Error de programación: {detail}",
   "error.open_data": "Atlas Learn no pudo abrir tus datos: {reason}",
   "error.browser": "No se pudo abrir el navegador. Copia la dirección en su lugar.",
+  "error.script_busy": "Ya hay un script en ejecución.",
+  "error.runner_failed": "El ejecutor de scripts falló.",
   "about.licensesTitle": "Licencias de código abierto",
   "about.licensesIntro": "Atlas Learn se basa en {count} paquetes, crates y fuentes de otras personas, agrupados aquí por licencia. Las fuentes marcadas como “sin verificar” todavía necesitan que su licencia se confirme en el proyecto original de la fuente.",
   "about.licensesSearch": "Buscar por nombre o licencia",

@@ -51,7 +51,7 @@
       return;
     }
     try {
-      const title = file.name.replace(/\.excalidraw$/i, "").trim().slice(0, 120) || t("browse.drawing");
+      const title = file.name.replace(/\.excalidraw$/i, "").trim().slice(0, 120) || "Drawing";
       await api.importExcalidraw(topic, title, await file.text());
       await load();
       done();

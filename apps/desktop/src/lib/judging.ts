@@ -1,14 +1,14 @@
 // Wording and filtering for the challenges screens.
-import { t } from "./i18n.svelte";
+import { formatNumber, t } from "./i18n.svelte";
 import type { Key } from "./i18n/en";
 import type { ChallengeRun, ChallengeSummary, Difficulty, TestStatus } from "./api";
 
 /** A measured time, in a unit that keeps it readable. */
 export function formatTime(ms: number): string {
-  if (ms >= 1000) return `${(ms / 1000).toFixed(2)} s`;
-  if (ms >= 10) return `${ms.toFixed(1)} ms`;
+  if (ms >= 1000) return `${formatNumber(ms / 1000, 2)} s`;
+  if (ms >= 10) return `${formatNumber(ms, 1)} ms`;
   // Anything quicker than a microsecond is below what is worth showing.
-  return ms < 0.001 ? "< 0.001 ms" : `${ms.toFixed(3)} ms`;
+  return ms < 0.001 ? `< ${formatNumber(0.001, 3)} ms` : `${formatNumber(ms, 3)} ms`;
 }
 
 export const statusText = (status: TestStatus): string => t(`judging.${status}` as Key);

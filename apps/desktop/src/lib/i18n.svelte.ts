@@ -52,7 +52,11 @@ export const t = (key: Key, params?: Params): string => render(dictionaries[i18n
 /** Dates and numbers follow the language too. */
 export const formatDate = (when: Date | number, options?: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(i18n.locale, options).format(when);
-export const formatNumber = (value: number) => new Intl.NumberFormat(i18n.locale).format(value);
+export const formatNumber = (value: number, digits?: number) =>
+  new Intl.NumberFormat(
+    i18n.locale,
+    digits === undefined ? undefined : { minimumFractionDigits: digits, maximumFractionDigits: digits },
+  ).format(value);
 
 /** Splits a text at its `backtick` pairs, so a component can draw the odd parts as code without any HTML. */
 export function codeSpans(text: string): { text: string; code: boolean }[] {

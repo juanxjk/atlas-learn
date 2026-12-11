@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { ChallengeRun, ChallengeSummary } from "./api";
+import { setLocale } from "./i18n.svelte";
 import { formatTime, grouped, summary } from "./judging";
 
 describe("formatTime", () => {
+  it("uses the decimal separator of the language", () => {
+    setLocale("pt-BR");
+    try {
+      expect(formatTime(2345)).toBe("2,35 s");
+      expect(formatTime(0)).toBe("< 0,001 ms");
+    } finally {
+      setLocale("en");
+    }
+  });
+
+
   it("picks a readable unit", () => {
     for (const [ms, text] of [
       [0, "< 0.001 ms"],

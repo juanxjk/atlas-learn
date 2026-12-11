@@ -272,6 +272,8 @@ export const ptBR: Record<Entry, string> = {
   "error.scheduling": "Erro de agendamento: {detail}",
   "error.open_data": "O Atlas Learn não conseguiu abrir seus dados: {reason}",
   "error.browser": "Não foi possível abrir o navegador. Copie o endereço em vez disso.",
+  "error.script_busy": "Já há um script em execução.",
+  "error.runner_failed": "O executor de scripts falhou.",
   "about.licensesTitle": "Licenças de código aberto",
   "about.licensesIntro": "O Atlas Learn é feito com {count} pacotes, crates e fontes de outras pessoas, agrupados aqui por licença. Fontes marcadas como “não verificada” ainda precisam ter a licença confirmada pelo projeto próprio da fonte.",
   "about.licensesSearch": "Buscar por nome ou licença",

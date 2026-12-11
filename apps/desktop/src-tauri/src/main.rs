@@ -67,26 +67,26 @@ impl Runner {
         &self,
         work: impl FnOnce(&Path, &AtomicBool) -> T + Send + 'static,
     ) -> Reply<T> {
-        let program = std::env::current_exe().map_err(|e| fail(&e.to_string()))?;
+        let program = std::env::current_exe().map_err(|e| fail("other", &e.to_string()))?;
         let stop = Arc::new(AtomicBool::new(false));
         {
             let mut current = self.current();
             if current.is_some() {
-                return Err(fail("a script is already running"));
+                return Err(fail("script_busy", "a script is already running"));
             }
             *current = Some(stop.clone());
         }
         let result = tauri::async_runtime::spawn_blocking(move || work(&program, &stop)).await;
         *self.current() = None;
-        result.map_err(|_| fail("the script runner failed"))
+        result.map_err(|_| fail("runner_failed", "the script runner failed"))
     }
 }
 
-fn fail(message: &str) -> Failure {
+fn fail(code: &'static str, message: &str) -> Failure {
     Failure {
         message: message.into(),
         details: Vec::new(),
-        code: "other",
+        code,
         params: BTreeMap::new(),
     }
 }
