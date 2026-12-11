@@ -20,7 +20,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Separate profiles
 - [x] Better profile editor
 - [x] A Settings screen for theme, language and profiles
-- [x] A folder for each profile, so a profile can live anywhere, such as another disk
+- [x] A profile is a folder that can live anywhere, such as another disk, with a choice of which profile opens at start
 - [x] Edit cards and questions
 - [x] Drawings with the Excalidraw editor, saved under a topic
 - [x] Turn Mermaid text into editable drawings
