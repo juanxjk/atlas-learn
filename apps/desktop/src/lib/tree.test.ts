@@ -3,7 +3,7 @@ import type { Topic } from "./api";
 import { destinations, flatten } from "./tree";
 
 const topic = (id: number, name: string, children: Topic[] = []): Topic => ({
-  id, name, notes: 0, cards: 0, questions: 0, challenges: 0, due: 0, children,
+  id, name, notes: 0, cards: 0, questions: 0, challenges: 0, due: 0, learned: 0, children,
 });
 const deep = topic(3, "C");
 const middle = topic(2, "B", [deep]);

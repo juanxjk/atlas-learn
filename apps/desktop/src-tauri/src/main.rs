@@ -14,6 +14,7 @@ use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::folders;
 use atlas_core::format::Item;
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
+use atlas_core::study::Pool;
 use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
@@ -213,8 +214,23 @@ fn items(app: State<App>, profile: String, topic: i64) -> Reply<Vec<ListedItem>>
 }
 
 #[tauri::command(async)]
-fn drill(app: State<App>, profile: String, topic: i64) -> Reply<Vec<Prompt>> {
-    app.with(&profile, |db| db.drill(topic, now()))
+fn drill(
+    app: State<App>,
+    profile: String,
+    topic: i64,
+    include_learned: bool,
+) -> Reply<Vec<Prompt>> {
+    app.with(&profile, |db| db.drill_with(topic, include_learned, now()))
+}
+
+#[tauri::command(async)]
+fn drill_pool(app: State<App>, profile: String, topic: i64) -> Reply<Pool> {
+    app.with(&profile, |db| db.drill_pool(topic, now()))
+}
+
+#[tauri::command(async)]
+fn set_learned(app: State<App>, profile: String, ids: Vec<i64>, learned: bool) -> Reply<()> {
+    app.with(&profile, |db| db.set_learned(&ids, learned, now()))
 }
 
 #[tauri::command(async)]
@@ -237,8 +253,21 @@ fn answer_choice(
 }
 
 #[tauri::command(async)]
-fn start_exam(app: State<App>, profile: String, topics: Vec<i64>, count: usize) -> Reply<Exam> {
-    app.with(&profile, |db| db.start_exam(&topics, count, now()))
+fn start_exam(
+    app: State<App>,
+    profile: String,
+    topics: Vec<i64>,
+    count: usize,
+    include_learned: bool,
+) -> Reply<Exam> {
+    app.with(&profile, |db| {
+        db.start_exam_with(&topics, count, include_learned, now())
+    })
+}
+
+#[tauri::command(async)]
+fn exam_pool(app: State<App>, profile: String, topics: Vec<i64>) -> Reply<Pool> {
+    app.with(&profile, |db| db.exam_pool(&topics))
 }
 
 #[tauri::command(async)]
@@ -517,9 +546,12 @@ fn main() {
             delete_topic,
             items,
             drill,
+            drill_pool,
+            set_learned,
             answer_card,
             answer_choice,
             start_exam,
+            exam_pool,
             submit_exam,
             import_content,
             create_note,
