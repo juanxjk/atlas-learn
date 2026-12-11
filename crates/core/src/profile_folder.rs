@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 
-use crate::db::SCHEMA_VERSION;
+use crate::db::{OLDEST_SCHEMA_VERSION, SCHEMA_VERSION};
 use crate::folders::{replace_file, write_then_place};
 use crate::{Error, Result};
 
@@ -208,7 +208,7 @@ pub fn check_foreign(folder: &Path) -> Result<Manifest> {
             "this profile was written by a newer version of the app".into(),
         ));
     }
-    if version != SCHEMA_VERSION {
+    if version < OLDEST_SCHEMA_VERSION {
         return Err(unreadable());
     }
     let answer: String = conn

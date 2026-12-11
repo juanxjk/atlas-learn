@@ -19,7 +19,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::app_db::{self, AppDb, Row};
-use crate::db::SCHEMA_VERSION;
+use crate::db::{OLDEST_SCHEMA_VERSION, SCHEMA_VERSION};
 use crate::profile_folder::{self, Manifest};
 use crate::{Db, Error, Result, format};
 
@@ -1107,7 +1107,8 @@ fn figures(path: &Path) -> Result<Option<Figures>> {
     // One transaction, so the figures agree with each other.
     let tx = conn.transaction()?;
     let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
-    if version != SCHEMA_VERSION {
+    // An older schema is read as it is: opening the profile is what migrates it.
+    if !(OLDEST_SCHEMA_VERSION..=SCHEMA_VERSION).contains(&version) {
         return Ok(None);
     }
     let mut figures = Figures {
@@ -1183,4 +1184,44 @@ fn check_free(rows: &[Row], name: &str, except: Option<&str>) -> Result<()> {
         )));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod older_schema {
+    use super::*;
+
+    #[test]
+    fn a_profile_still_at_schema_1_is_read_as_it_is_and_not_migrated() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("atlas-older-{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("profile.db");
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE topics (id INTEGER PRIMARY KEY, parent_id INTEGER, name TEXT, name_fold TEXT);
+             CREATE TABLE items (id INTEGER PRIMARY KEY, topic_id INTEGER, kind TEXT, key TEXT,
+               content TEXT, revision INTEGER);
+             CREATE TABLE review_log (id INTEGER PRIMARY KEY, at INTEGER);
+             CREATE TABLE exams (id INTEGER PRIMARY KEY, finished_at INTEGER);
+             INSERT INTO topics (id, name, name_fold) VALUES (1, 'Rust', 'rust');
+             INSERT INTO items (topic_id, kind, content, revision) VALUES (1, 'note', '{}', 1);
+             PRAGMA user_version = 1;",
+        )
+        .unwrap();
+        drop(conn);
+
+        let found = figures(&path).unwrap().expect("schema 1 is listed");
+        assert_eq!((found.topics, found.notes), (1, 1));
+        // Reading never migrates: still version 1, and no snapshot was made.
+        let conn = Connection::open(&path).unwrap();
+        let v: i64 = conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(v, 1);
+        assert!(!dir.join("backups").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }
