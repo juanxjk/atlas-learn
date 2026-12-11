@@ -33,8 +33,10 @@ pub struct Topic {
     pub cards: i64,
     pub questions: i64,
     pub challenges: i64,
-    /// Items a drill session would serve now.
+    /// Items a drill session would serve now, learned ones left out.
     pub due: usize,
+    /// Notes, cards and questions marked as learned, subtopics included.
+    pub learned: i64,
     pub children: Vec<Topic>,
 }
 
@@ -51,6 +53,8 @@ pub struct ListedItem {
     pub id: i64,
     pub revision: i64,
     pub content: serde_json::Value,
+    /// When it was marked as learned, if it is.
+    pub learned_at: Option<i64>,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -61,6 +65,7 @@ struct Counts {
     challenges: i64,
     due: i64,
     new: i64,
+    learned: i64,
 }
 
 /// Builds the children of `parent` and returns them with their summed counts.
@@ -81,12 +86,14 @@ fn build(
         counts.challenges += mine.challenges;
         counts.due += mine.due;
         counts.new += mine.new;
+        counts.learned += mine.learned;
         total.notes += counts.notes;
         total.cards += counts.cards;
         total.questions += counts.questions;
         total.challenges += counts.challenges;
         total.due += counts.due;
         total.new += counts.new;
+        total.learned += counts.learned;
         list.push(Topic {
             id: *id,
             name: name.clone(),
@@ -95,6 +102,7 @@ fn build(
             questions: counts.questions,
             challenges: counts.challenges,
             due: (counts.due + counts.new.min(allowance)) as usize,
+            learned: counts.learned,
             children: below,
         });
     }
@@ -141,10 +149,12 @@ impl Db {
                     sum(i.kind = 'note'),
                     sum(i.kind = 'card'),
                     sum(i.kind = 'multiple_choice'),
-                    sum(i.kind IN ('card', 'multiple_choice') AND s.due <= ?1),
-                    sum(i.kind IN ('card', 'multiple_choice') AND s.item_id IS NULL),
-                    sum(i.kind = 'challenge')
+                    sum(i.kind IN ('card', 'multiple_choice') AND s.due <= ?1 AND l.item_id IS NULL),
+                    sum(i.kind IN ('card', 'multiple_choice') AND s.item_id IS NULL AND l.item_id IS NULL),
+                    sum(i.kind = 'challenge'),
+                    sum(l.item_id IS NOT NULL)
              FROM items i LEFT JOIN schedule s ON s.item_id = i.id
+                          LEFT JOIN learned l ON l.item_id = i.id
              GROUP BY i.topic_id",
         )?;
         let rows = stmt.query_map(params![now], |r| {
@@ -156,6 +166,7 @@ impl Db {
                 due: count(4)?,
                 new: count(5)?,
                 challenges: count(6)?,
+                learned: count(7)?,
             };
             Ok((r.get::<_, i64>(0)?, counts))
         })?;
@@ -231,10 +242,11 @@ impl Db {
             title: String,
         }
         let mut stmt = self.conn.prepare(&format!(
-            "{SUBTREE} SELECT id, kind = 'drawing',
-               CASE WHEN kind = 'drawing' THEN json_remove(content, '$.scene') ELSE content END,
-               revision
-             FROM items WHERE topic_id IN sub ORDER BY topic_id, id"
+            "{SUBTREE} SELECT i.id, i.kind = 'drawing',
+               CASE WHEN i.kind = 'drawing' THEN json_remove(i.content, '$.scene') ELSE i.content END,
+               revision, l.at
+             FROM items i LEFT JOIN learned l ON l.item_id = i.id
+             WHERE i.topic_id IN sub ORDER BY i.topic_id, i.id"
         ))?;
         let rows = stmt
             .query_map(params![topic], |r| {
@@ -243,11 +255,12 @@ impl Db {
                     r.get::<_, bool>(1)?,
                     r.get::<_, String>(2)?,
                     r.get::<_, i64>(3)?,
+                    r.get::<_, Option<i64>>(4)?,
                 ))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         rows.into_iter()
-            .map(|(id, is_drawing, content, revision)| {
+            .map(|(id, is_drawing, content, revision, learned_at)| {
                 let content = if is_drawing {
                     let d: ListedDrawing = serde_json::from_str(&content)?;
                     json!({ "type": "drawing", "key": d.key, "tags": d.tags, "title": d.title })
@@ -258,6 +271,7 @@ impl Db {
                     id,
                     revision,
                     content,
+                    learned_at,
                 })
             })
             .collect()

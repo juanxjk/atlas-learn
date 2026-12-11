@@ -207,4 +207,39 @@ mod tests {
             .unwrap();
         assert_eq!(learned_ids(&db), vec![n, c]);
     }
+
+    #[test]
+    fn topics_count_learned_items_with_their_subtopics_and_due_leaves_them_out() {
+        let (mut db, n, c, q) = library();
+        db.import(
+            r#"{"version":1,"topic":["Rust","Deep"],"items":[
+               {"type":"card","key":"d","front":"F","back":"B"}]}"#,
+            "test",
+            create(),
+            NOW,
+        )
+        .unwrap();
+        let before = db.topics(NOW).unwrap();
+        assert_eq!(before[0].learned, 0);
+        assert_eq!(before[0].due, 3);
+
+        db.set_learned(&[n, c], true, NOW).unwrap();
+        let after = db.topics(NOW).unwrap();
+        assert_eq!(after[0].learned, 2);
+        // The card and the note are learned, so the question and the deep card remain.
+        assert_eq!(after[0].due, 2);
+        assert_eq!(after[0].children[0].learned, 0);
+        db.set_learned(&[q], true, NOW).unwrap();
+        assert_eq!(db.topics(NOW).unwrap()[0].learned, 3);
+    }
+
+    #[test]
+    fn the_list_reports_when_an_item_was_marked() {
+        let (mut db, n, c, _) = library();
+        db.set_learned(&[n], true, 123).unwrap();
+        let topic = db.topics(NOW).unwrap()[0].id;
+        let listed = db.listed_items(topic).unwrap();
+        let at = |id: i64| listed.iter().find(|i| i.id == id).unwrap().learned_at;
+        assert_eq!((at(n), at(c)), (Some(123), None));
+    }
 }
