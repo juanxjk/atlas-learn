@@ -166,11 +166,17 @@ export const profilesApi = {
   switch: (id: string) => invoke<void>("switch_profile", { id }),
 };
 
+export type FolderCheck = { folder: string; holds_profile: boolean; name: string | null };
+
 export const foldersApi = {
   /** The system folder dialog. `null` when it is cancelled. */
   pick: (title: string) => invoke<string | null>("pick_folder", { title }),
   /** The folder an earlier build was set to use, shown once. */
   oldDataFolder: () => invoke<string | null>("old_data_folder"),
+  check: (folder: string) => invoke<FolderCheck>("profile_folder_check", { folder }),
+  /** `folder` of `null` puts the profile back in its place in the data root. */
+  setProfileFolder: (id: string, folder: string | null, moveData: boolean) =>
+    invoke<void>("set_profile_folder", { id, folder, moveData }),
 };
 
 /** The version the app was built with. */
