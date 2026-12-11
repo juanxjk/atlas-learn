@@ -28,6 +28,10 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Delete items, with a trash, and undo an import
 - [ ] Save code with several files under a topic
 - [ ] Backup and export
+- [ ] Export and import a whole profile as a single zip file
+- [ ] Delete a profile, with a safeguard against doing it by mistake
+- [ ] A progress bar and a cancel button when a large profile is copied to another folder
+- [ ] Remember which version of the app last saved each profile, and warn before opening data from a newer or older one
 
 ## Code practice
 
