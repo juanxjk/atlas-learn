@@ -1,0 +1,49 @@
+# Contributing to Atlas Learn
+
+Thanks for your interest. Atlas Learn is an early prototype, so things change fast. Please be kind: see the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Reporting bugs and suggesting ideas
+
+Open an issue and pick a template. Search first, and check the [roadmap](ROADMAP.md). Do not post private study material or secrets.
+
+## Setting up
+
+Rust and Node versions are pinned in `.tool-versions` (use [asdf](https://asdf-vm.com)). You also need [pnpm](https://pnpm.io) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
+
+```sh
+cd apps/desktop
+pnpm install
+ATLAS_LEARN_DB=/tmp/atlas-dev.db pnpm tauri dev
+```
+
+Setting `ATLAS_LEARN_DB` to a temporary file keeps your own data out of development.
+
+## Project layout
+
+- `crates/core`: import format, storage, scheduling, exams and seeds
+- `crates/runner`: restricted Lua and JavaScript, run in a child process
+- `apps/desktop`: Svelte interface and the Tauri app in `src-tauri`
+- `prompts/`: system prompts for AI agents, kept in step with the import format
+
+## Making a change
+
+1. Branch from `dev`, named `feat/*`, `fix/*`, `docs/*` or `chore/*`.
+2. Keep each commit to one logical change, in [Conventional Commits](https://www.conventionalcommits.org) format, for example `feat(core): validate multiple-choice questions`. Write the description in the imperative, lowercase, with no final period.
+3. Run the checks before opening a pull request:
+   - In `apps/desktop`: `pnpm check`, `pnpm test`, `pnpm build`
+   - At the root: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
+4. Open a pull request **against `dev`** and fill in the template.
+
+## Things to keep in mind
+
+- **Changelog:** add a 1 to 2 line entry under `[Unreleased]` in `CHANGELOG.md` for anything users or contributors would notice.
+- **Interface text:** every label or message needs a key in all three dictionaries (`en.ts`, `pt-BR.ts`, `es.ts` in `apps/desktop/src/lib/i18n/`) and is shown through `t(...)`. Study content stays in the language the user wrote.
+- **Import format:** if you change it, update `prompts/agent-system-prompt.txt` and the docs together.
+- **Privacy:** user data stays on the user's machine. No accounts, no remote servers, and the app calls no AI provider.
+- **Scripts:** code only runs when the user asks, through `crates/runner`, with no file, network, process or database access.
+- **Sensitive changes** (anything that runs code, handles secrets or network traffic, can lose or mix user data, or changes the database schema) need a careful security and performance review before merging.
+- **No secrets, personal data or AI attribution lines** in commits or pull request descriptions.
+
+## Licensing
+
+By contributing, you agree that your contribution is shared under the license the project adopts.

@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in Atlas Learn does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Atlas Learn is an early prototype, so bugs are expected.
+        Please do not paste private study material or secrets (such as API tokens) into this form.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Say what you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version or commit
+      description: The installer you used, or the commit if you run it from source.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Interface language
+      options:
+        - English
+        - Português (Brasil)
+        - Español
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, error messages or logs
+      description: Drag images here, or paste text. Remove anything private first.
