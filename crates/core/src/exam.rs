@@ -39,19 +39,60 @@ pub struct Reviewed {
 }
 
 impl Db {
-    pub fn start_exam(&mut self, topics: &[i64], count: usize, now: i64) -> Result<Exam> {
-        let mut ids = Vec::new();
+    /// The questions under the topics, a topic and its parent counted once. Each comes with
+    /// whether it is learned.
+    fn exam_candidates(&self, topics: &[i64]) -> Result<Vec<(i64, bool)>> {
+        let mut found = Vec::new();
         for topic in topics {
             let mut stmt = self.conn.prepare(&format!(
-                "{SUBTREE} SELECT id FROM items WHERE kind = 'multiple_choice' AND topic_id IN sub"
+                "{SUBTREE} SELECT i.id, l.item_id IS NOT NULL FROM items i
+                 LEFT JOIN learned l ON l.item_id = i.id
+                 WHERE i.kind = 'multiple_choice' AND i.topic_id IN sub"
             ))?;
-            for id in stmt.query_map(params![topic], |r| r.get::<_, i64>(0))? {
-                ids.push(id?);
+            for row in stmt.query_map(params![topic], |r| Ok((r.get(0)?, r.get(1)?)))? {
+                found.push(row?);
             }
         }
-        // A topic and its parent may both be selected.
-        ids.sort_unstable();
-        ids.dedup();
+        found.sort_unstable();
+        found.dedup();
+        Ok(found)
+    }
+
+    /// How many questions an exam over the topics can draw on, and how many learned ones it
+    /// leaves out.
+    pub fn exam_pool(&self, topics: &[i64]) -> Result<crate::study::Pool> {
+        let found = self.exam_candidates(topics)?;
+        let learned = found.iter().filter(|(_, learned)| *learned).count();
+        Ok(crate::study::Pool {
+            available: found.len() - learned,
+            learned_excluded: learned,
+        })
+    }
+
+    /// An exam over the topics. Learned questions are left out.
+    pub fn start_exam(&mut self, topics: &[i64], count: usize, now: i64) -> Result<Exam> {
+        self.start_exam_with(topics, count, false, now)
+    }
+
+    /// [`Db::start_exam`], asking learned questions too when `include_learned`.
+    pub fn start_exam_with(
+        &mut self,
+        topics: &[i64],
+        count: usize,
+        include_learned: bool,
+        now: i64,
+    ) -> Result<Exam> {
+        let found = self.exam_candidates(topics)?;
+        let mut ids: Vec<i64> = found
+            .iter()
+            .filter(|(_, learned)| include_learned || !learned)
+            .map(|(id, _)| *id)
+            .collect();
+        if ids.is_empty() && !found.is_empty() && count > 0 {
+            return Err(Error::Rejected(
+                "all the questions are marked as learned".into(),
+            ));
+        }
         if ids.is_empty() || count == 0 {
             return Err(Error::Rejected("there are no questions to ask".into()));
         }

@@ -289,4 +289,36 @@ mod tests {
         let later = NOW + 400 * 86_400;
         assert_eq!(db.drill_pool(topic, later).unwrap().learned_excluded, 1);
     }
+
+    #[test]
+    fn an_exam_skips_learned_questions_unless_asked() {
+        let (mut db, _, _, q) = library();
+        db.import(
+            r#"{"version":1,"topic":["Rust"],"items":[
+               {"type":"multiple_choice","key":"q2","prompt":"Two?",
+                "options":[{"text":"a","correct":true},{"text":"b","correct":false,"explanation":"no"}]}]}"#,
+            "test",
+            create(),
+            NOW,
+        )
+        .unwrap();
+        let topic = db.topics(NOW).unwrap()[0].id;
+        db.set_learned(&[q], true, NOW).unwrap();
+
+        let pool = db.exam_pool(&[topic, topic]).unwrap();
+        assert_eq!((pool.available, pool.learned_excluded), (1, 1));
+        assert_eq!(db.start_exam(&[topic], 10, NOW).unwrap().questions.len(), 1);
+        let all = db.start_exam_with(&[topic], 10, true, NOW).unwrap();
+        assert_eq!(all.questions.len(), 2);
+    }
+
+    #[test]
+    fn an_exam_over_only_learned_questions_says_so_instead_of_being_empty() {
+        let (mut db, _, _, q) = library();
+        let topic = db.topics(NOW).unwrap()[0].id;
+        db.set_learned(&[q], true, NOW).unwrap();
+        let error = db.start_exam(&[topic], 5, NOW).unwrap_err().to_string();
+        assert!(error.contains("learned"), "{error}");
+        assert!(db.start_exam_with(&[topic], 5, true, NOW).is_ok());
+    }
 }
