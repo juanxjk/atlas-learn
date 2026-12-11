@@ -14,6 +14,7 @@ Seeds are ordinary import payloads, loaded through the same `Db::import` as any 
 - Put the correct option **first** (stored index 0). `drilling_schedules_and_caps_new_items` in `crates/core/tests/prototype.rs` relies on it.
 - Give every item a stable `key`, so later fixes update instead of duplicating.
 - Content stays in the language it was written in; the current seeds are English.
+- Write it in your own words. Do not copy or closely paraphrase text, exercises or code from books, courses, docs or repositories, even open ones: their licenses (often CC-BY-SA or GPL) could bind the app. If you must reuse something, check its license first and ask the user unless it is permissive, and keep the attribution.
 
 ## 2. Check the facts
 
