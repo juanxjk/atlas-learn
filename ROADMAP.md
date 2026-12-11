@@ -28,6 +28,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Delete items, with a trash, and undo an import
 - [ ] Save code with several files under a topic
 - [ ] Backup and export
+- [ ] Remember which version of the app last saved each profile, and warn before opening data from a newer or older one
 
 ## Code practice
 
