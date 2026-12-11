@@ -614,9 +614,27 @@ fn a_profile_can_be_made_in_a_folder_of_the_users_choice() {
 
     // A folder that already holds a profile, or is used by another, is refused and left alone.
     let store = folder.store();
+    rejected_text(store.create_in("Again", &there).map(|_| ()), "already used");
+    assert!(there.join("profile.db").is_file() && there.join("profile.json").is_file());
+    // A profile nobody lists, or the folder that holds the data root, is refused as well.
+    let stray = folder.0.join("stray");
+    atlas_core::profile_folder::create_layout(
+        &stray,
+        &atlas_core::profile_folder::Manifest {
+            version: atlas_core::profile_folder::VERSION,
+            id: "dddddddddddddddd".into(),
+            name: "Stray".into(),
+        },
+    )
+    .unwrap();
     rejected_text(
-        store.create_in("Again", &there).map(|_| ()),
+        store.create_in("Next", &stray).map(|_| ()),
         "already holds a profile",
+    );
+    assert!(stray.join("profile.json").is_file(), "left alone");
+    rejected_text(
+        store.create_in("Wide", &folder.0).map(|_| ()),
+        "already used",
     );
     let plain = folder.0.join("plain");
     fs::create_dir_all(&plain).unwrap();
@@ -653,7 +671,7 @@ fn a_folder_that_holds_a_profile_is_added_with_its_name_and_a_taken_id_is_replac
     // A profile made elsewhere, as another computer would have.
     let theirs = folder.0.join("theirs");
     let m = atlas_core::profile_folder::Manifest {
-        format: atlas_core::profile_folder::FORMAT,
+        version: atlas_core::profile_folder::VERSION,
         id: "eeeeeeeeeeeeeeee".into(),
         name: "Brought".into(),
     };
@@ -719,4 +737,25 @@ fn rejected_text(result: atlas_core::Result<()>, part: &str) {
         message.contains(part),
         "{message:?} should mention {part:?}"
     );
+}
+
+#[test]
+fn a_profile_removed_from_the_list_in_the_apps_own_place_can_be_opened_again() {
+    let folder = Folder::new();
+    let mut session = Session::start(folder.store(), NOW).unwrap();
+    let ana = session.create("Ana").unwrap();
+    session.switch(&ana, NOW).unwrap();
+    add(session.db(&ana).unwrap());
+    session.switch(DEFAULT_ID, NOW).unwrap();
+    session.forget(&ana).unwrap();
+    let place = folder.0.join("atlas.profiles").join(&ana);
+    assert!(place.join("profile.db").is_file(), "the files stay");
+
+    let again = session.add_folder(&place).unwrap();
+    assert_eq!(again, ana, "the same profile, in the same place");
+    let listed = folder.store().load().unwrap();
+    let p = listed.profiles.iter().find(|p| p.id == ana).unwrap();
+    assert_eq!(p.folder, None);
+    session.switch(&ana, NOW).unwrap();
+    assert_eq!(topic_names(session.db(&ana).unwrap()), ["Mine"]);
 }

@@ -276,7 +276,7 @@ impl Session {
             })?)
         };
         let manifest = Manifest {
-            format: profile_folder::FORMAT,
+            version: profile_folder::VERSION,
             id: profile.id.clone(),
             name: profile.name.clone(),
         };
@@ -526,7 +526,7 @@ impl Profiles {
         }
         let conn = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let manifest = Manifest {
-            format: profile_folder::FORMAT,
+            version: profile_folder::VERSION,
             id: profile.id.clone(),
             name: profile.name.clone(),
         };
@@ -601,7 +601,7 @@ impl Profiles {
     ) -> Result<()> {
         let taken = || Error::Rejected("that folder is already used by another profile".into());
         let root = fs::canonicalize(&self.root).unwrap_or_else(|_| self.root.clone());
-        if target.starts_with(&root) {
+        if target.starts_with(&root) || root.starts_with(target) {
             return Err(taken());
         }
         for (_, there) in profiles
@@ -671,7 +671,7 @@ impl Profiles {
                 profile_folder::create_layout(
                     folder,
                     &Manifest {
-                        format: profile_folder::FORMAT,
+                        version: profile_folder::VERSION,
                         id: profile.id.clone(),
                         name: profile.name.clone(),
                     },
@@ -719,7 +719,7 @@ impl Profiles {
             profile_folder::create_layout(
                 &folder,
                 &Manifest {
-                    format: profile_folder::FORMAT,
+                    version: profile_folder::VERSION,
                     id: id.clone(),
                     name: name.clone(),
                 },
@@ -754,22 +754,27 @@ impl Profiles {
     pub fn create_in(&self, name: &str, folder: &Path) -> Result<Profile> {
         let name = valid_name(name)?;
         let target = crate::folders::validate_folder(folder)?;
-        if profile_folder::holds_profile(&target) {
-            return Err(Error::Rejected(
-                "that folder already holds a profile".into(),
-            ));
-        }
         let mut app = self.app()?;
         let id = self.fresh_id(&app.list()?);
         let own = target.to_string_lossy().into_owned();
+        let files_existed = target.join(profile_folder::FILES_DIR).exists();
+        // Set once this call starts writing into the folder, so a refusal before that, or another copy of
+        // the app that got there first, never has its files removed by our cleanup.
+        let started = std::cell::Cell::new(false);
         let stored = app.immediate(|tx| {
             let rows = app_db::list(tx)?;
             check_free(&rows, &name, None)?;
             self.check_unshared(&self.folders_of(&rows), None, &target)?;
+            if profile_folder::holds_profile(&target) {
+                return Err(Error::Rejected(
+                    "that folder already holds a profile".into(),
+                ));
+            }
+            started.set(true);
             profile_folder::create_layout(
                 &target,
                 &Manifest {
-                    format: profile_folder::FORMAT,
+                    version: profile_folder::VERSION,
                     id: id.clone(),
                     name: name.clone(),
                 },
@@ -787,17 +792,20 @@ impl Profiles {
             )
         });
         if let Err(error) = stored {
-            // Only what was made just now, in a folder that held no profile. Anything else there stays.
-            for file in [
-                profile_folder::DB_FILE,
-                "profile.db-wal",
-                "profile.db-shm",
-                profile_folder::MANIFEST_FILE,
-                profile_folder::LOCK_FILE,
-            ] {
-                let _ = fs::remove_file(target.join(file));
+            if started.get() {
+                // Only what was made just now, in a folder that held no profile. Anything else stays.
+                for file in [
+                    profile_folder::DB_FILE,
+                    "profile.db-wal",
+                    "profile.db-shm",
+                    profile_folder::MANIFEST_FILE,
+                ] {
+                    let _ = fs::remove_file(target.join(file));
+                }
+                if !files_existed {
+                    let _ = fs::remove_dir(target.join(profile_folder::FILES_DIR));
+                }
             }
-            let _ = fs::remove_dir(target.join(profile_folder::FILES_DIR));
             return Err(error);
         }
         Ok(Profile {
@@ -810,19 +818,30 @@ impl Profiles {
 
     /// Adds a folder that already holds a profile, which is checked first. Its name comes from its
     /// manifest. An id that is not usable or is taken by another listed profile (a copy made by
-    /// hand) gets a new one, written into the manifest, so the two never share an identity.
+    /// hand) gets a new one, written into the manifest after the profile is listed, so the two never
+    /// share an identity. A profile that was kept in the app's own place and then removed from the
+    /// list is listed there again.
     pub fn add_folder(&self, folder: &Path) -> Result<Profile> {
         let target = crate::folders::validate_folder(folder)?;
         let found = profile_folder::check_foreign(&target)?;
         let mut app = self.app()?;
         let own = target.to_string_lossy().into_owned();
-        let added = app.immediate(|tx| {
+        let root = fs::canonicalize(&self.root).unwrap_or_else(|_| self.root.clone());
+        let own_place = target.parent() == Some(root.as_path())
+            && target.file_name().and_then(|n| n.to_str()) == Some(found.id.as_str())
+            && is_id(&found.id);
+        let (added, rewrite) = app.immediate(|tx| {
             let rows = app_db::list(tx)?;
-            self.check_unshared(&self.folders_of(&rows), None, &target)?;
             let mut manifest = found.clone();
-            if !is_id(&manifest.id) || rows.iter().any(|r| r.id == manifest.id) {
-                manifest.id = self.fresh_id(&rows);
-                profile_folder::write_manifest(&target, &manifest)?;
+            let mut rewrite = false;
+            if own_place && !rows.iter().any(|r| r.id == found.id) {
+                // Its own place in the data root, kept as it was: the folder is not a choice.
+            } else {
+                self.check_unshared(&self.folders_of(&rows), None, &target)?;
+                if !is_id(&manifest.id) || rows.iter().any(|r| r.id == manifest.id) {
+                    manifest.id = self.fresh_id(&rows);
+                    rewrite = true;
+                }
             }
             let name = valid_name(&manifest.name)
                 .ok()
@@ -833,23 +852,32 @@ impl Profiles {
                         .find(|n| check_free(&rows, n, None).is_ok())
                         .expect("the range does not end")
                 });
+            let kept = own_place && !rewrite;
+            let folder = (!kept).then(|| own.clone());
             app_db::insert(
                 tx,
                 &Row {
                     id: manifest.id.clone(),
                     name: name.clone(),
-                    folder: Some(own.clone()),
+                    folder: folder.clone(),
                     created_at: unix_now(),
                     last_opened_at: None,
                 },
             )?;
-            Ok(Profile {
-                id: manifest.id,
-                name,
-                folder: Some(own.clone()),
-                location: own.clone(),
-            })
+            Ok((
+                Profile {
+                    id: manifest.id.clone(),
+                    name,
+                    folder,
+                    location: own.clone(),
+                },
+                rewrite.then_some(manifest),
+            ))
         })?;
+        // Only now that the profile is listed, and only for the new id.
+        if let Some(manifest) = rewrite {
+            let _ = profile_folder::write_manifest(&target, &manifest);
+        }
         Ok(added)
     }
 

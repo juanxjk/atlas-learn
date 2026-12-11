@@ -20,6 +20,8 @@
   let oldFolder = $state<string | null>(null);
   /** The id being renamed. */
   let editing = $state<string | null>(null);
+  /** The profile being asked about before it is taken off the list. */
+  let removing = $state<string | null>(null);
   /** The dialog for a new profile is open. */
   let creating = $state(false);
   /** The button to focus again when its name input closes. */
@@ -70,6 +72,7 @@
   const remove = (id: string) =>
     guarded(async () => {
       await profilesApi.forget(id);
+      removing = null;
       await reload();
     });
 
@@ -167,9 +170,19 @@
           {/if}
         </div>
         {#if !open}
-          <button class="btn self-start text-[.8rem]" disabled={busy} title={t("profile.removeHint")} aria-label={t("profile.removeFor", { name: profile.name })} onclick={() => remove(profile.id)}>
-            {t("profile.remove")}
-          </button>
+          {#if removing === profile.id}
+            <div class="flex flex-col gap-2" role="group" aria-label={t("profile.removeFor", { name: profile.name })}>
+              <p class="m-0 text-[.85rem] [overflow-wrap:anywhere]">{t("profile.removeConfirm", { name: profile.name, folder: profile.location })}</p>
+              <div class="flex flex-wrap gap-2">
+                <button class="btn-primary" disabled={busy} onclick={() => remove(profile.id)}>{t("profile.remove")}</button>
+                <button class="btn" disabled={busy} onclick={() => (removing = null)}>{t("common.cancel")}</button>
+              </div>
+            </div>
+          {:else}
+            <button class="btn self-start text-[.8rem]" disabled={busy} title={t("profile.removeHint")} aria-label={t("profile.removeFor", { name: profile.name })} onclick={() => (removing = profile.id)}>
+              {t("profile.remove")}
+            </button>
+          {/if}
         {/if}
       </li>
     {/each}
@@ -189,5 +202,5 @@
 </div>
 
 {#if creating}
-  <NewProfileDialog close={() => (creating = false)} />
+  <NewProfileDialog close={() => (creating = false)} created={reload} />
 {/if}

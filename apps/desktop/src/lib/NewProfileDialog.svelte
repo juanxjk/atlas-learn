@@ -4,7 +4,7 @@
   import { t } from "./i18n.svelte";
   import { createProfile } from "./profiles.svelte";
 
-  let { close }: { close: () => void } = $props();
+  let { close, created }: { close: () => void; created: () => void } = $props();
 
   let name = $state("");
   /** Where the profile will live; `null` is the app's own place. */
@@ -39,6 +39,7 @@
     error = "";
     try {
       await createProfile(name, folder);
+      created();
       dialog.close();
     } catch (e) {
       error = failure(e).message;
@@ -49,7 +50,7 @@
 
 <dialog
   class="w-[min(28rem,90vw)] rounded-xl border border-line bg-panel px-6 py-5 text-ink backdrop:bg-black/45"
-  bind:this={dialog} onclose={close} aria-labelledby="new-profile-title">
+  bind:this={dialog} onclose={close} oncancel={(e) => busy && e.preventDefault()} aria-labelledby="new-profile-title">
   <form onsubmit={create}>
     <h3 class="mt-0" id="new-profile-title">{t("profile.new")}</h3>
     <label>
@@ -70,7 +71,7 @@
     <p class="text-muted text-[.85rem]">{t("profile.startsEmpty")}</p>
     {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
     <div class="actions">
-      <button class="btn" type="button" onclick={() => dialog.close()}>{t("common.cancel")}</button>
+      <button class="btn" type="button" disabled={busy} onclick={() => dialog.close()}>{t("common.cancel")}</button>
       <button class="btn-primary" disabled={busy || !name.trim()}>{t("profile.create")}</button>
     </div>
   </form>

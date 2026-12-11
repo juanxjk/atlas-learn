@@ -32,7 +32,7 @@ impl Drop for Folder {
 
 fn manifest(id: &str) -> Manifest {
     Manifest {
-        format: pf::FORMAT,
+        version: pf::VERSION,
         id: id.into(),
         name: "Ana".into(),
     }
@@ -93,7 +93,7 @@ fn the_layout_and_manifest_round_trip_and_a_newer_format_is_refused() {
 
     fs::write(
         p.join("profile.json"),
-        br#"{"format":99,"id":"x","name":"y"}"#,
+        br#"{"version":99,"id":"x","name":"y"}"#,
     )
     .unwrap();
     rejected(pf::read_manifest(&p), "newer version");
@@ -227,4 +227,22 @@ fn only_one_process_owns_a_profile_folder() {
     assert!(pf::lock(&p).unwrap().is_none(), "held elsewhere");
     drop(first);
     assert!(pf::lock(&p).unwrap().is_some());
+}
+
+#[test]
+fn a_manifest_written_with_the_old_field_name_is_still_read() {
+    let folder = Folder::new();
+    let p = folder.dir("p");
+    fs::write(
+        p.join("profile.json"),
+        br#"{"format":1,"id":"x","name":"y"}"#,
+    )
+    .unwrap();
+    assert_eq!(pf::read_manifest(&p).unwrap().unwrap().version, 1);
+    fs::write(
+        p.join("profile.json"),
+        br#"{"format":99,"id":"x","name":"y"}"#,
+    )
+    .unwrap();
+    rejected(pf::read_manifest(&p), "newer version");
 }

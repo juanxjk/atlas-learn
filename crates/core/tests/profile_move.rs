@@ -218,7 +218,7 @@ fn a_folder_that_holds_a_profile_is_never_overwritten_by_a_move() {
     pf::create_layout(
         &stray,
         &Manifest {
-            format: pf::FORMAT,
+            version: pf::VERSION,
             id: "ffffffffffffffff".into(),
             name: "Stray".into(),
         },
@@ -265,7 +265,7 @@ fn using_a_folder_that_already_holds_a_profile_opens_what_it_holds() {
     // A profile made elsewhere, as a copy brought from another computer would be.
     let foreign = folder.dir("foreign");
     let m = Manifest {
-        format: pf::FORMAT,
+        version: pf::VERSION,
         id: "eeeeeeeeeeeeeeee".into(),
         name: "Elsewhere".into(),
     };
@@ -308,7 +308,7 @@ fn using_a_folder_that_is_not_a_good_profile_is_refused() {
     pf::create_layout(
         &newer,
         &Manifest {
-            format: pf::FORMAT,
+            version: pf::VERSION,
             id: "dddddddddddddddd".into(),
             name: "N".into(),
         },
@@ -324,7 +324,7 @@ fn using_a_folder_that_is_not_a_good_profile_is_refused() {
     let format = folder.dir("format");
     fs::write(
         format.join("profile.json"),
-        br#"{"format":9,"id":"x","name":"y"}"#,
+        br#"{"version":9,"id":"x","name":"y"}"#,
     )
     .unwrap();
     rejected(

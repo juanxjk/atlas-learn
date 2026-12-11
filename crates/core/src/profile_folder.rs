@@ -2,13 +2,13 @@
 //!
 //! ```text
 //! <profile folder>/
-//!   profile.json   manifest: { "format": 1, "id": "...", "name": "..." }
+//!   profile.json   manifest: { "version": 1, "id": "...", "name": "..." }
 //!   profile.db     the profile's SQLite database (and -wal, -shm while open)
 //!   files/         files that belong to the profile (empty today)
 //! ```
 //!
 //! Every name here is fixed; none comes from user text. A folder is easy to export
-//! as a zip, and the manifest's `format` is what an import can rely on.
+//! as a zip, and the manifest's `version` is what an import can rely on.
 
 use std::fs::{self, OpenOptions};
 use std::io::ErrorKind;
@@ -25,14 +25,16 @@ pub const DB_FILE: &str = "profile.db";
 pub const MANIFEST_FILE: &str = "profile.json";
 pub const FILES_DIR: &str = "files";
 pub const LOCK_FILE: &str = "profile.lock";
-/// The layout version this build writes and understands.
-pub const FORMAT: u64 = 1;
+/// The folder layout version this build writes and understands.
+pub const VERSION: u64 = 1;
 const MAX_DEPTH: usize = 8;
 const MAX_FILES: usize = 10_000;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
-    pub format: u64,
+    /// Called `format` in manifests written while this was being built; both are read.
+    #[serde(alias = "format")]
+    pub version: u64,
     pub id: String,
     pub name: String,
 }
@@ -55,7 +57,11 @@ pub fn read_manifest(folder: &Path) -> Result<Option<Manifest>> {
     };
     let not_a_profile = || Error::Rejected("that folder does not hold a profile".into());
     let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| not_a_profile())?;
-    if value["format"].as_u64().is_some_and(|f| f > FORMAT) {
+    let version = value.get("version").or_else(|| value.get("format"));
+    if version
+        .and_then(|v| v.as_u64())
+        .is_some_and(|v| v > VERSION)
+    {
         return Err(Error::Rejected(
             "this profile was written by a newer version of the app".into(),
         ));
