@@ -87,8 +87,11 @@ export type ChallengeRun = {
   truncated: boolean;
   unsaved: string | null;
 };
-export type Profile = { id: string; name: string };
-export type ProfileList = { active: string; profiles: Profile[]; warning: string | null };
+/** `folder` is the profile's own folder; `null` means its place in the data root. */
+export type Profile = { id: string; name: string; folder: string | null; location: string };
+/** `active` is `null` when no profile could be opened. */
+/** `root` is where a new profile is kept unless another folder is chosen. */
+export type ProfileList = { active: string | null; default: string; root: string; profiles: Profile[]; warning: string | null };
 export type Figures = {
   topics: number;
   notes: number;
@@ -96,7 +99,7 @@ export type Figures = {
   questions: number;
   last_studied: number | null;
 };
-export type ProfileStats = { id: string; figures: Figures | null };
+export type ProfileStats = { id: string; figures: Figures | null; available: boolean };
 export type Failure = { message: string; details: string[] };
 
 /** Data calls for one profile. The backend refuses them once another is open. */
@@ -159,34 +162,23 @@ export const runnerApi = {
 export const profilesApi = {
   list: () => invoke<ProfileList>("profiles"),
   stats: () => invoke<ProfileStats[]>("profile_stats"),
-  create: (name: string) => invoke<string>("create_profile", { name }),
+  /** `folder` of `null` keeps the profile in the app's own place; otherwise it lives in that folder. */
+  create: (name: string, folder: string | null = null) => invoke<string>("create_profile", { name, folder }),
+  /** Lists a folder that already holds a profile. */
+  addFolder: (folder: string) => invoke<string>("add_profile_folder", { folder }),
+  /** The profile that opens at start. */
+  setDefault: (id: string) => invoke<void>("set_default_profile", { id }),
+  /** Takes a profile off the list; its files stay. */
+  forget: (id: string) => invoke<void>("forget_profile", { id }),
   rename: (id: string, name: string) => invoke<void>("rename_profile", { id, name }),
   switch: (id: string) => invoke<void>("switch_profile", { id }),
 };
 
-export type DataFolder = {
-  folder: string;
-  default_folder: string;
-  custom: boolean;
-  /** `ATLAS_LEARN_DB` decides, so a choice has no effect. */
-  env: boolean;
-  /** Why a saved folder was not used; `message` is the English refusal behind it. */
-  warning: { reason: "unreadable" | "unusable" | "move_failed"; message: string } | null;
-};
-
-export type KnownFolder = { id: string; path: string; name: string; current: boolean; available: boolean };
-
-export const dataFolderApi = {
-  list: () => invoke<KnownFolder[]>("data_folders"),
-  open: (id: string) => invoke<void>("open_data_folder", { id }),
-  forget: (id: string) => invoke<void>("forget_data_folder", { id }),
-  get: () => invoke<DataFolder>("data_folder"),
+export const foldersApi = {
   /** The system folder dialog. `null` when it is cancelled. */
-  pick: (title: string) => invoke<string | null>("pick_data_folder", { title }),
-  check: (folder: string) => invoke<{ has_data: boolean }>("check_data_folder", { folder }),
-  set: (folder: string, moveData: boolean) => invoke<void>("set_data_folder", { folder, moveData }),
-  useDefault: () => invoke<void>("use_default_data_folder"),
-  restart: () => invoke<void>("restart_app"),
+  pick: (title: string) => invoke<string | null>("pick_folder", { title }),
+  /** The folder an earlier build was set to use, shown once. */
+  oldDataFolder: () => invoke<string | null>("old_data_folder"),
 };
 
 /** The version the app was built with. */

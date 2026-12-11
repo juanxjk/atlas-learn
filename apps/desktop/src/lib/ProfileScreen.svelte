@@ -1,24 +1,35 @@
 <script lang="ts">
   import ArrowRightLeft from "@lucide/svelte/icons/arrow-right-left";
   import Check from "@lucide/svelte/icons/check";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Star from "@lucide/svelte/icons/star";
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import UserRound from "@lucide/svelte/icons/user-round";
   import { onMount } from "svelte";
-  import { failure, profilesApi, type ProfileStats } from "./api";
+  import { failure, foldersApi, profilesApi, type ProfileStats } from "./api";
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
+  import NewProfileDialog from "./NewProfileDialog.svelte";
   import { counts, lastStudied } from "./profile-figures";
-  import { createProfile, profiles, renameProfile, switchProfile } from "./profiles.svelte";
+  import { loadProfiles, profiles, renameProfile, switchProfile } from "./profiles.svelte";
 
   let stats = $state<ProfileStats[] | null>(null);
   let error = $state("");
-  /** The id being renamed, or "new" while naming a new profile. */
+  /** The folder an earlier build was set to use, told once. */
+  let oldFolder = $state<string | null>(null);
+  /** The id being renamed. */
   let editing = $state<string | null>(null);
+  /** The profile being asked about before it is taken off the list. */
+  let removing = $state<string | null>(null);
+  /** The dialog for a new profile is open. */
+  let creating = $state(false);
   /** The button to focus again when its name input closes. */
   let refocus = "";
+  let busy = $state(false);
 
   onMount(async () => {
+    oldFolder = await foldersApi.oldDataFolder().catch(() => null);
     try {
       stats = await profilesApi.stats();
     } catch (e) {
@@ -26,6 +37,44 @@
       error = failure(e).message;
     }
   });
+
+  async function reload() {
+    await loadProfiles();
+    stats = await profilesApi.stats().catch(() => stats);
+  }
+
+  async function guarded(work: () => Promise<void>) {
+    if (busy) return;
+    busy = true;
+    error = "";
+    try {
+      await work();
+    } catch (e) {
+      error = failure(e).message;
+    }
+    busy = false;
+  }
+
+  const openFolder = () =>
+    guarded(async () => {
+      const folder = await foldersApi.pick(t("profile.pickOpenTitle"));
+      if (!folder) return;
+      await profilesApi.addFolder(folder);
+      await reload();
+    });
+
+  const makeDefault = (id: string) =>
+    guarded(async () => {
+      await profilesApi.setDefault(id);
+      await reload();
+    });
+
+  const remove = (id: string) =>
+    guarded(async () => {
+      await profilesApi.forget(id);
+      removing = null;
+      await reload();
+    });
 
   const focusIf = (id: string) => (node: HTMLButtonElement) => {
     if (refocus !== id) return;
@@ -42,11 +91,6 @@
     await renameProfile(id, name);
     close();
   }
-
-  async function create(name: string) {
-    await createProfile(name);
-    close();
-  }
 </script>
 
 <div class="profiles-page">
@@ -54,12 +98,15 @@
   <p class="-mt-2 text-muted">
     {t("profile.intro")}
   </p>
+  {#if oldFolder}<p class="panel text-muted" role="status">{t("profile.oldFolder", { folder: oldFolder })}</p>{/if}
   {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
 
   <ul class="my-4 grid list-none grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-4 p-0">
     {#each profiles.list?.profiles ?? [] as profile (profile.id)}
       {@const open = profile.id === profiles.list?.active}
+      {@const isDefault = profile.id === profiles.list?.default}
       {@const figures = stats?.find((s) => s.id === profile.id)?.figures}
+      {@const available = stats?.find((s) => s.id === profile.id)?.available ?? true}
       <li class={["panel m-0 flex flex-col gap-3", open && "border-accent"]}>
         {#if editing === profile.id}
           <NameInput label={t("profile.name")} value={profile.name} save={(name) => rename(profile.id, name)} cancel={close} />
@@ -74,6 +121,20 @@
               {@attach focusIf(profile.id)}
               onclick={() => (editing = profile.id)}><Pencil size={15} /></button
             >
+            <!-- Which profile opens at start: a filled star for it, a button on the others. -->
+            {#if isDefault}
+              <span class="ml-auto inline-flex flex-none text-accent" role="img" title={t("profile.opensAtStart")} aria-label={t("profile.opensAtStart")}>
+                <Star size={18} fill="currentColor" />
+              </span>
+            {:else}
+              <button
+                class="tool-btn ml-auto"
+                disabled={busy}
+                title={t("profile.setDefault")}
+                aria-label={t("profile.setDefaultFor", { name: profile.name })}
+                onclick={() => makeDefault(profile.id)}><Star size={18} /></button
+              >
+            {/if}
           </div>
         {/if}
 
@@ -89,33 +150,57 @@
           <p class="m-0 text-muted text-[.8rem]">{lastStudied(figures.last_studied)}</p>
         {:else if stats === null}
           <p class="m-0 text-muted text-[.8rem]">{t("profile.counting")}</p>
-        {:else if !error}
+        {:else if available && !error}
           <p class="m-0 text-bad text-[.8rem]">{t("profile.unreadable")}</p>
         {/if}
+
+        <div class="flex flex-col gap-0.5">
+          <span class="text-xs text-muted">{t("profile.folder")}</span>
+          <code class="text-[.8rem] [overflow-wrap:anywhere]">{profile.location}</code>
+          {#if !available}<p class="m-0 text-bad text-[.8rem]" role="alert">{t("profile.unavailable")}</p>{/if}
+        </div>
 
         <div class="mt-auto flex min-h-[2.2rem] items-center justify-end">
           {#if open}
             <span class="inline-flex items-center gap-1.5 font-semibold text-accent"><Check size={16} /> {t("profile.openNow")}</span>
-          {:else}
-            <button class="btn" aria-label={t("profile.switchTo", { name: profile.name })} onclick={() => switchProfile(profile.id)}>
+          {:else if available}
+            <button class="btn" disabled={busy} aria-label={t("profile.switchTo", { name: profile.name })} onclick={() => switchProfile(profile.id)}>
               <ArrowRightLeft size={15} /> {t("profile.switch")}
             </button>
           {/if}
         </div>
+        {#if !open}
+          {#if removing === profile.id}
+            <div class="flex flex-col gap-2" role="group" aria-label={t("profile.removeFor", { name: profile.name })}>
+              <p class="m-0 text-[.85rem] [overflow-wrap:anywhere]">{t("profile.removeConfirm", { name: profile.name, folder: profile.location })}</p>
+              <div class="flex flex-wrap gap-2">
+                <button class="btn-primary" disabled={busy} onclick={() => remove(profile.id)}>{t("profile.remove")}</button>
+                <button class="btn" disabled={busy} onclick={() => (removing = null)}>{t("common.cancel")}</button>
+              </div>
+            </div>
+          {:else}
+            <button class="btn self-start text-[.8rem]" disabled={busy} title={t("profile.removeHint")} aria-label={t("profile.removeFor", { name: profile.name })} onclick={() => (removing = profile.id)}>
+              {t("profile.remove")}
+            </button>
+          {/if}
+        {/if}
       </li>
     {/each}
 
     <li class="flex flex-col *:flex-1">
-      {#if editing === "new"}
-        <div class="panel m-0 flex flex-col gap-3">
-          <NameInput label={t("profile.newName")} save={create} cancel={close} />
-          <p class="m-0 text-muted text-[.8rem]">{t("profile.startsEmpty")}</p>
-        </div>
-      {:else}
-        <button
-          class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
-          {@attach focusIf("new")} onclick={() => (editing = "new")}><UserPlus size={22} /> {t("profile.new")}</button>
-      {/if}
+      <button
+        class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
+        disabled={busy} onclick={() => (creating = true)}><UserPlus size={22} /> {t("profile.new")}</button>
+    </li>
+
+    <li class="flex flex-col *:flex-1">
+      <button
+        class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
+        disabled={busy} onclick={openFolder}><FolderOpen size={22} /> {t("profile.openFolder")}</button>
     </li>
   </ul>
 </div>
+
+{#if creating}
+  <NewProfileDialog close={() => (creating = false)} created={reload} />
+{/if}

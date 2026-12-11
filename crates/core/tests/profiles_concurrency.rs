@@ -17,7 +17,7 @@ fn two_writers_do_not_damage_the_list() {
                 let store = Profiles::new(main).unwrap();
                 for n in 0..25 {
                     let profile = store.create(&format!("{writer}{n}")).unwrap();
-                    store.set_current(&profile.id).unwrap();
+                    store.set_default(&profile.id).unwrap();
                 }
             });
         }

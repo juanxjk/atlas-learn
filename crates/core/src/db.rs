@@ -118,6 +118,10 @@ impl Db {
 
     fn init(conn: Connection) -> Result<Self> {
         conn.busy_timeout(Duration::from_secs(5))?;
+        // A profile folder can come from elsewhere. Its schema is never trusted to run functions, and
+        // defensive mode blocks the ways a crafted file could damage itself or the process.
+        conn.pragma_update(None, "trusted_schema", false)?;
+        conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
@@ -337,5 +341,25 @@ mod tests {
             .query_row("SELECT octet_length('é\"')", [], |r| r.get(0))
             .unwrap();
         assert_eq!(bytes, 3);
+    }
+}
+
+#[cfg(test)]
+mod hardening {
+    use super::*;
+
+    #[test]
+    fn a_profile_connection_never_trusts_its_schema_and_is_defensive() {
+        let db = Db::in_memory().unwrap();
+        let trusted: i64 = db
+            .conn
+            .pragma_query_value(None, "trusted_schema", |r| r.get(0))
+            .unwrap();
+        assert_eq!(trusted, 0);
+        let defensive = db
+            .conn
+            .db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE)
+            .unwrap();
+        assert!(defensive);
     }
 }

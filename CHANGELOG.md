@@ -23,7 +23,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Turn Mermaid flowcharts and sequence diagrams into editable shapes from the drawing editor's More tools menu.
 - The interface is available in English, Brazilian Portuguese and Spanish. It follows your system language, and you can change it in Settings.
 - Separate profiles, each with its own topics and progress (no passwords).
-- Settings can keep your data in any folder, like a vault: it remembers the folders you used, switches between them and can move your profiles into a new one. No folder is ever deleted.
+- Each profile is a folder with its database and files, kept wherever you choose. Create a profile in a folder you pick, open a folder that already holds one, choose which profile opens at start, and remove a profile from the list without deleting anything. Your existing profiles are copied into this layout on first start, and the old files stay where they were.
 - Profiles screen to create, rename and switch profiles, showing what each holds and when it was last studied.
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
 - Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
@@ -45,6 +45,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - A cleaner, flat look with vivid colors in light and dark. The light/dark and theme choices still work.
 - The interface is now styled with Tailwind CSS instead of one hand-written stylesheet.
 - A new Settings screen, opened from the sidebar, holds the color theme, language and profile switcher, which used to sit in the sidebar.
+- The app starts even if no profile can be opened, for example when a profile is on a drive that is not connected, and shows the Profiles screen.
 
 ### Security
 

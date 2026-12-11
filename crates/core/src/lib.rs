@@ -1,12 +1,14 @@
 //! Atlas Learn core: import contract, storage, scheduling and exams.
 
+pub mod app_db;
 pub mod challenges;
 pub mod db;
 pub mod drawing;
 pub mod exam;
+pub mod folders;
 pub mod format;
-pub mod location;
 pub mod notes;
+pub mod profile_folder;
 pub mod profiles;
 pub mod seed;
 pub mod study;

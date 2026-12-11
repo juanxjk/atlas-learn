@@ -33,6 +33,19 @@ const REJECTED: [RegExp, Key][] = [
   [/^this item is not a card$/, "rejected.notCard"],
   [/^this item is not a question$/, "rejected.notQuestion"],
   [/^another profile is open now, so nothing was changed$/, "rejected.profileOtherOpen"],
+  [/^no profile is open, so nothing was changed$/, "rejected.noProfileOpen"],
+  [/^this profile is open, so it cannot be removed from the list$/, "rejected.forgetOpen"],
+  [/^the last profile cannot be removed from the list$/, "rejected.forgetLast"],
+  [/^this profile is open in another copy of the app$/, "rejected.profileBusy"],
+  [/^that profile already uses that folder$/, "rejected.sameFolder"],
+  [/^that folder already holds a profile$/, "rejected.folderHoldsProfile"],
+  [/^that folder is already used by another profile$/, "rejected.folderUsed"],
+  [/^that folder does not hold a profile$/, "rejected.folderNoProfile"],
+  [/^that folder does not hold a readable profile$/, "rejected.folderUnreadable"],
+  [/^this profile was written by a newer version of the app$/, "rejected.profileNewer"],
+  [/^this profile has folders nested too deeply to copy$/, "rejected.copyDepth"],
+  [/^this profile has too many files to copy$/, "rejected.copyCount"],
+  [/^the copy of the database did not pass its integrity check$/, "rejected.copyIntegrity"],
   [/^the file of this profile is missing$/, "rejected.profileFileMissing"],
   [/^the list of profiles was written by a newer version of the app$/, "rejected.profileListNewer"],
   [/^this profile does not exist$/, "rejected.profileMissing"],
@@ -51,12 +64,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^the folder is not writable$/, "rejected.folderNotWritable"],
   [/^(?<name>.+) is not a readable Atlas Learn database$/, "rejected.dbUnreadable"],
   [/^(?<name>.+) was written by a newer version of the app$/, "rejected.dbNewer"],
-  [/^that folder is already in use$/, "rejected.folderInUse"],
   [/^that folder already holds Atlas Learn data, so nothing was moved$/, "rejected.folderHasData"],
-  [/^the folder has no Atlas Learn database$/, "rejected.folderNoDb"],
-  [/^the (?<name>\w+) variable decides the data folder, so it cannot be changed here$/, "rejected.folderEnv"],
-  [/^that folder is not in the list$/, "rejected.vaultUnknown"],
-  [/^the folder that opens next cannot be removed from the list$/, "rejected.vaultCurrent"],
   [/^this drawing no longer exists$/, "rejected.drawingGone"],
   [/^this item is not a drawing$/, "rejected.notDrawing"],
   [/^only cards and questions can be saved here$/, "rejected.saveKinds"],
@@ -90,4 +98,19 @@ export function messageOf(raw: Raw): string {
     for (const [name, value] of Object.entries(raw.params)) if (typeof value === "string") params[name] = value;
   }
   return t(key, params);
+}
+
+/** The start-up warning of the profile list: one line for each thing that went wrong. */
+export function warningText(raw: string): string {
+  return raw
+    .split("\n")
+    .map((line) => {
+      const open = /^Could not open the profile "(?<name>.*)": (?<reason>.*)$/s.exec(line);
+      if (open?.groups) {
+        return t("profile.warnOpen", { name: open.groups.name, reason: messageOf({ message: open.groups.reason, code: "rejected" }) });
+      }
+      const migrate = /^These profiles could not be moved into their own folders and are not listed: (?<list>.*)\. Their files are where they were\.$/s.exec(line);
+      return migrate?.groups ? t("profile.warnMigrate", { list: migrate.groups.list }) : line;
+    })
+    .join(" ");
 }
