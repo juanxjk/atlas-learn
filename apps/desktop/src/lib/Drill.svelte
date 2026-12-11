@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { failure, type Feedback, type Prompt } from "./api";
   import { useApi } from "./context";
+  import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
   import { drillKey, surroundings } from "./shortcuts";
 
@@ -85,7 +86,7 @@
 
 {#if error}<p class="text-bad">{error}</p>{/if}
 {#if current}
-  <p class="text-muted">{position + 1} of {queue!.length}</p>
+  <p class="text-muted">{t("drill.progress", { position: position + 1, total: queue!.length })}</p>
   <article class="panel">
     {#if current.kind === "card"}
       <Markdown source={current.front} />
@@ -93,11 +94,11 @@
         <hr />
         <Markdown source={current.back} />
         <div class="actions">
-          <button class="btn" onclick={() => rate(false)} disabled={busy} aria-keyshortcuts="1">Again</button>
-          <button class="btn-primary" onclick={() => rate(true)} disabled={busy} aria-keyshortcuts="2">Good</button>
+          <button class="btn" onclick={() => rate(false)} disabled={busy} aria-keyshortcuts="1">{t("drill.again")}</button>
+          <button class="btn-primary" onclick={() => rate(true)} disabled={busy} aria-keyshortcuts="2">{t("drill.good")}</button>
         </div>
       {:else}
-        <div class="actions"><button class="btn-primary" onclick={() => (revealed = true)} aria-keyshortcuts="Space Enter">Show answer</button></div>
+        <div class="actions"><button class="btn-primary" onclick={() => (revealed = true)} aria-keyshortcuts="Space Enter">{t("drill.show")}</button></div>
       {/if}
     {:else}
       <Markdown source={current.prompt} />
@@ -114,26 +115,26 @@
         </button>
       {/each}
       {#if feedback}
-        <p class={feedback.correct ? "text-good" : "text-bad"}>{feedback.correct ? "Correct" : "Not quite"}</p>
+        <p class={feedback.correct ? "text-good" : "text-bad"}>{feedback.correct ? t("drill.correct") : t("drill.notQuite")}</p>
         {#if feedback.explanation}<Markdown source={feedback.explanation} />{/if}
-        <div class="actions"><button class="btn-primary" onclick={next} aria-keyshortcuts="Enter">Next</button></div>
+        <div class="actions"><button class="btn-primary" onclick={next} aria-keyshortcuts="Enter">{t("drill.next")}</button></div>
       {:else}
         <div class="actions">
-          <button class="btn" onclick={() => answer(true)} disabled={chosen === null || busy} aria-keyshortcuts="G">I guessed</button>
-          <button class="btn-primary" onclick={() => answer(false)} disabled={chosen === null || busy} aria-keyshortcuts="Enter">Answer</button>
+          <button class="btn" onclick={() => answer(true)} disabled={chosen === null || busy} aria-keyshortcuts="G">{t("drill.guessed")}</button>
+          <button class="btn-primary" onclick={() => answer(false)} disabled={chosen === null || busy} aria-keyshortcuts="Enter">{t("drill.answer")}</button>
         </div>
       {/if}
     {/if}
   </article>
   <p class="text-muted text-[.8rem]">
     {#if current.kind === "card"}
-      {revealed ? "Keys: 1 Again, 2 Good." : "Keys: Space or Enter shows the answer."}
+      {revealed ? t("drill.keys.rate") : t("drill.keys.reveal")}
     {:else if feedback}
-      Keys: Enter for the next one.
+      {t("drill.keys.next")}
     {:else}
-      Keys: 1 to {current.options.length} picks an option from the top, Enter answers, G if you guessed.
+      {t("drill.keys.choice", { count: current.options.length })}
     {/if}
   </p>
 {:else if queue}
-  <p>{queue.length ? "Session finished." : "Nothing to drill right now."}</p>
+  <p>{queue.length ? t("drill.finished") : t("drill.nothing")}</p>
 {/if}

@@ -3,6 +3,7 @@
   import ChevronsUpDown from "@lucide/svelte/icons/chevrons-up-down";
   import UserRound from "@lucide/svelte/icons/user-round";
   import UsersRound from "@lucide/svelte/icons/users-round";
+  import { t } from "./i18n.svelte";
   import { profiles, switchProfile } from "./profiles.svelte";
   import { closeTreeUi } from "./tree-ui.svelte";
 
@@ -30,9 +31,9 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && (menu = false)} />
 
 {#if active}
-  <button class={["flex w-full cursor-pointer items-center gap-2 rounded-lg border bg-panel px-2.5 py-1.5 text-left", managing ? "border-accent text-accent" : "border-line text-ink"]} title="Switch or manage profiles" aria-expanded={menu} onclick={toggle}>
+  <button class={["flex w-full cursor-pointer items-center gap-2 rounded-lg border bg-panel px-2.5 py-1.5 text-left", managing ? "border-accent text-accent" : "border-line text-ink"]} title={t("profile.switchTitle")} aria-expanded={menu} onclick={toggle}>
     <UserRound size={16} class="flex-none" />
-    <span class="min-w-0 flex-1 truncate"><span class="sr-only">Profile: </span>{active.name}</span>
+    <span class="min-w-0 flex-1 truncate"><span class="sr-only">{t("profile.current")} </span>{active.name}</span>
     <ChevronsUpDown size={15} class="flex-none" />
   </button>
   {#if menu}
@@ -44,7 +45,7 @@
         </button>
       {/each}
       <hr class="my-1 w-full border-0 border-t border-line" />
-      <button class="menu-item" onclick={openScreen}><UsersRound size={15} /> Manage profiles</button>
+      <button class="menu-item" onclick={openScreen}><UsersRound size={15} /> {t("profile.manage")}</button>
     </div>
   {/if}
 {/if}

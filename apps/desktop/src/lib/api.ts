@@ -1,5 +1,6 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
+import { messageOf } from "./errors";
 import type { LinkName } from "./links";
 
 export type Topic = {
@@ -172,5 +173,5 @@ export const appApi = {
 
 export const failure = (e: unknown): Failure =>
   typeof e === "object" && e !== null && "message" in e
-    ? { details: [], ...(e as { message: string; details?: string[] }) }
+    ? { details: [], ...(e as { message: string; details?: string[] }), message: messageOf(e as { message: string }) }
     : { message: String(e), details: [] };

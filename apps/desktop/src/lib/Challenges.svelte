@@ -6,7 +6,8 @@
   import { failure, type ChallengeSummary } from "./api";
   import { useApi } from "./context";
   import { drafts } from "./drafts.svelte";
-  import { grouped } from "./judging";
+  import { t } from "./i18n.svelte";
+  import { difficultyText, grouped } from "./judging";
 
   const api = useApi();
 
@@ -32,7 +33,7 @@
     error = "";
     try {
       const count = await api.addExampleChallenges();
-      notice = count ? `Added ${count} example challenges.` : "You already have all the example challenges.";
+      notice = count ? t("challenges.added", { count }) : t("challenges.haveAll");
       await load();
       added();
     } catch (e) {
@@ -45,25 +46,25 @@
 
 <div class="challenge-list">
   <header class="flex flex-wrap items-center justify-between gap-4">
-    <h2>Challenges</h2>
-    <button class="btn" onclick={addExamples} disabled={busy}><Plus size={16} /> Add example challenges</button>
+    <h2>{t("workspace.challenges")}</h2>
+    <button class="btn" onclick={addExamples} disabled={busy}><Plus size={16} /> {t("challenges.addExamples")}</button>
   </header>
-  <p class="text-muted">Write a function in Lua or JavaScript. It runs on your computer and is checked against tests.</p>
+  <p class="text-muted">{t("challenges.intro")}</p>
   {#if error}<p class="text-bad">{error}</p>{/if}
   {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
   {#if list?.length}
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
-      <span>{solved} of {list.length} solved</span>
+      <span>{t("challenges.solvedCount", { solved, total: list.length })}</span>
       <label>
-        Difficulty
+        {t("challenges.difficulty")}
         <select class="select-field ml-1.5" bind:value={drafts.filter.difficulty}>
-          <option value="all">All</option>
-          <option value="easy">Easy</option>
-          <option value="medium">Medium</option>
-          <option value="hard">Hard</option>
+          <option value="all">{difficultyText("all")}</option>
+          <option value="easy">{difficultyText("easy")}</option>
+          <option value="medium">{difficultyText("medium")}</option>
+          <option value="hard">{difficultyText("hard")}</option>
         </select>
       </label>
-      <label><input type="checkbox" bind:checked={drafts.filter.unsolved} /> Unsolved only</label>
+      <label><input type="checkbox" bind:checked={drafts.filter.unsolved} /> {t("challenges.unsolvedOnly")}</label>
     </div>
     {#each groups as [topic, entries] (topic)}
       <h3 class="mb-2 mt-5 text-[.95rem]">{topic}</h3>
@@ -75,19 +76,19 @@
               onclick={() => open(c.id)}
             >
               <span class={["inline-flex", c.solved ? "text-good" : "text-muted"]}>
-                {#if c.solved}<Check size={16} aria-label="Solved" />{:else}<Circle size={16} aria-label="Not solved" />{/if}
+                {#if c.solved}<Check size={16} aria-label={t("challenges.solved")} />{:else}<Circle size={16} aria-label={t("challenges.notSolved")} />{/if}
               </span>
               <span class="font-semibold [overflow-wrap:anywhere]">{c.title}</span>
-              <span class={["rounded-full border border-current px-2 text-xs capitalize", LEVEL[c.difficulty]]}>{c.difficulty}</span>
-              <small class="col-start-2 -col-end-1 text-muted">{c.tags.join(", ")}{c.shipped ? "" : " · imported"}</small>
+              <span class={["rounded-full border border-current px-2 text-xs", LEVEL[c.difficulty]]}>{difficultyText(c.difficulty)}</span>
+              <small class="col-start-2 -col-end-1 text-muted">{c.tags.join(", ")}{c.shipped ? "" : ` · ${t("challenges.imported")}`}</small>
             </button>
           </li>
         {/each}
       </ul>
     {:else}
-      <p class="text-muted">No challenge matches the filter.</p>
+      <p class="text-muted">{t("challenges.noMatch")}</p>
     {/each}
   {:else if list}
-    <p>No challenges yet. Add the examples, or import your own from the Import screen.</p>
+    <p>{t("challenges.none")}</p>
   {/if}
 </div>

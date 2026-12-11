@@ -25,7 +25,7 @@ fn rename_topic(app: State<App>, topic: i64, name: String) -> Reply<()> {
 }
 ```
 
-- Return `Reply<T>` (`Result<T, Failure>`). The `?` turns `atlas_core::Error` into `Failure { message, details }`, which the interface reads with `failure(e)`. Never `unwrap` or `expect` inside a command.
+- Return `Reply<T>` (`Result<T, Failure>`). The `?` turns `atlas_core::Error` into `Failure { message, details }`, which the interface reads with `failure(e)`. Never `unwrap` or `expect` inside a command. A new `Error` variant also needs a stable code in `Error::code()` (and `params()` for variable parts) in `lib.rs`, and an entry in `errors.ts` with an `errors.<code>` text in all three dictionaries; `errors.test.ts` fails if one is missing. The English `message` stays as the fallback.
 - Return types must be `Serialize`; arguments `Deserialize`.
 - Add the function name to `tauri::generate_handler![...]` in `main()`. Without it the interface call fails at runtime, so do not rely on the build to catch it.
 

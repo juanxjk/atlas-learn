@@ -11,6 +11,7 @@
   import About from "./About.svelte";
   import { appVersion, failure, type Topic } from "./api";
   import { provideApi } from "./context";
+  import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
   import ProfileScreen from "./ProfileScreen.svelte";
   import { profiles } from "./profiles.svelte";
@@ -22,6 +23,7 @@
   import Drill from "./Drill.svelte";
   import Exam from "./Exam.svelte";
   import Import from "./Import.svelte";
+  import LanguagePicker from "./LanguagePicker.svelte";
   import ThemePicker from "./ThemePicker.svelte";
   import TopicDialog from "./TopicDialog.svelte";
   import TopicTree from "./TopicTree.svelte";
@@ -128,32 +130,35 @@
     </div>
     <ProfileSwitcher manage={() => open("profiles")} managing={view === "profiles"} />
     <div class="mt-2 flex items-center justify-between">
-      <h2 class="m-0 text-xs font-semibold uppercase tracking-wider text-muted">Topics</h2>
-      <button class="icon-btn" aria-label="New topic" title="New topic" onclick={() => (addingTop = true)}><Plus size={16} /></button>
+      <h2 class="m-0 text-xs font-semibold uppercase tracking-wider text-muted">{t("workspace.topics")}</h2>
+      <button class="icon-btn" aria-label={t("workspace.newTopic")} title={t("workspace.newTopic")} onclick={() => (addingTop = true)}><Plus size={16} /></button>
     </div>
     {#if addingTop}
-      <NameInput label="New topic" save={addTopic} cancel={() => (addingTop = false)} />
+      <NameInput label={t("workspace.newTopic")} save={addTopic} cancel={() => (addingTop = false)} />
     {/if}
     <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} />
-    <button class="nav-item" aria-current={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> Challenges</button>
-    <button class="nav-item" aria-current={view === "run"} onclick={() => open("run")}><Terminal size={16} /> Scratchpad</button>
-    <button class="nav-item" aria-current={view === "import"} onclick={() => open("import")}><Upload size={16} /> Import</button>
+    <button class="nav-item" aria-current={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> {t("workspace.challenges")}</button>
+    <button class="nav-item" aria-current={view === "run"} onclick={() => open("run")}><Terminal size={16} /> {t("workspace.scratchpad")}</button>
+    <button class="nav-item" aria-current={view === "import"} onclick={() => open("import")}><Upload size={16} /> {t("workspace.import")}</button>
     <div class="flex flex-wrap items-center justify-between gap-1">
       <div class="flex items-center gap-1.5">
-        <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "about"} onclick={() => open("about")}><Info size={14} /> About</button>
-        {#if version}<span class="text-xs text-muted" title="Version {version}">v{version}</span>{/if}
+        <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "about"} onclick={() => open("about")}><Info size={14} /> {t("workspace.about")}</button>
+        {#if version}<span class="text-xs text-muted" title={t("workspace.version", { version })}>v{version}</span>{/if}
       </div>
-      <ThemePicker />
+      <div class="flex flex-col items-end gap-1">
+        <LanguagePicker />
+        <ThemePicker />
+      </div>
     </div>
   </aside>
 
   <main class="min-w-0 overflow-auto px-4 pb-8 pt-3 min-[820px]:px-8 min-[820px]:pb-12 min-[820px]:pt-4">
     {#if unsaved.pending}
-      <div class="panel confirm sticky top-0 z-10 flex items-center justify-between border-bad" role="alertdialog" aria-label="Unsaved changes">
-        <span>Discard unsaved changes?</span>
+      <div class="panel confirm sticky top-0 z-10 flex items-center justify-between border-bad" role="alertdialog" aria-label={t("unsaved.label")}>
+        <span>{t("unsaved.question")}</span>
         <div class="flex items-center gap-2">
-          <button class="btn" onclick={() => (unsaved.pending = null)}>Keep editing</button>
-          <button class="btn-primary" onclick={discard}>Discard</button>
+          <button class="btn" onclick={() => (unsaved.pending = null)}>{t("unsaved.keep")}</button>
+          <button class="btn-primary" onclick={discard}>{t("unsaved.discard")}</button>
         </div>
       </div>
     {/if}
@@ -181,9 +186,9 @@
       <header class="flex flex-wrap items-center justify-between gap-4">
         <h2>{current.name}</h2>
         <nav class="flex items-center gap-2">
-          <button class="btn" class:active={view === "browse"} onclick={() => open("browse")}><BookOpen size={16} /> Browse</button>
-          <button class="btn" class:active={view === "drill"} onclick={() => open("drill")}><Repeat size={16} /> Drill ({current.due})</button>
-          <button class="btn" class:active={view === "exam"} onclick={() => open("exam")}><GraduationCap size={16} /> Exam</button>
+          <button class="btn" class:active={view === "browse"} onclick={() => open("browse")}><BookOpen size={16} /> {t("workspace.browse")}</button>
+          <button class="btn" class:active={view === "drill"} onclick={() => open("drill")}><Repeat size={16} /> {t("workspace.drill", { due: current.due })}</button>
+          <button class="btn" class:active={view === "exam"} onclick={() => open("exam")}><GraduationCap size={16} /> {t("workspace.exam")}</button>
         </nav>
       </header>
       {#key `${view}:${current.id}`}
@@ -196,7 +201,7 @@
         {/if}
       {/key}
     {:else}
-      <p>No topics yet. Import some content to begin.</p>
+      <p>{t("workspace.empty")}</p>
     {/if}
   </main>
 </div>

@@ -3,6 +3,7 @@
 
 mod links;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -36,6 +37,8 @@ impl App {
             Err(reason) => Err(Failure {
                 message: format!("Atlas Learn could not open your data: {reason}"),
                 details: Vec::new(),
+                code: "open_data",
+                params: BTreeMap::from([("reason", reason.clone())]),
             }),
         }
     }
@@ -64,32 +67,38 @@ impl Runner {
         &self,
         work: impl FnOnce(&Path, &AtomicBool) -> T + Send + 'static,
     ) -> Reply<T> {
-        let program = std::env::current_exe().map_err(|e| fail(&e.to_string()))?;
+        let program = std::env::current_exe().map_err(|e| fail("other", &e.to_string()))?;
         let stop = Arc::new(AtomicBool::new(false));
         {
             let mut current = self.current();
             if current.is_some() {
-                return Err(fail("a script is already running"));
+                return Err(fail("script_busy", "a script is already running"));
             }
             *current = Some(stop.clone());
         }
         let result = tauri::async_runtime::spawn_blocking(move || work(&program, &stop)).await;
         *self.current() = None;
-        result.map_err(|_| fail("the script runner failed"))
+        result.map_err(|_| fail("runner_failed", "the script runner failed"))
     }
 }
 
-fn fail(message: &str) -> Failure {
+fn fail(code: &'static str, message: &str) -> Failure {
     Failure {
         message: message.into(),
         details: Vec::new(),
+        code,
+        params: BTreeMap::new(),
     }
 }
 
+/// What the interface receives for a refused action. `code` and `params` let it write the message in the
+/// reader's language; `message` is the English text, shown when the code is unknown to it.
 #[derive(Serialize)]
 struct Failure {
     message: String,
     details: Vec<String>,
+    code: &'static str,
+    params: BTreeMap<&'static str, String>,
 }
 
 impl From<atlas_core::Error> for Failure {
@@ -97,6 +106,8 @@ impl From<atlas_core::Error> for Failure {
         Failure {
             message: e.to_string(),
             details: e.details(),
+            code: e.code(),
+            params: e.params().into_iter().collect(),
         }
     }
 }
@@ -409,6 +420,8 @@ fn open_link(link: Link) -> Reply<()> {
     open::that_detached(link.url()).map_err(|_| Failure {
         message: "Could not open the browser. Copy the address instead.".into(),
         details: Vec::new(),
+        code: "browser",
+        params: BTreeMap::new(),
     })
 }
 

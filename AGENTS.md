@@ -53,7 +53,8 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - Every shipped challenge needs reference solutions in Lua and JavaScript in `crates/runner/tests/seed_challenges.rs`, never in the shipped files, and original wording.
 - Critical work always gets a security and performance review by an Opus agent before it is merged: anything that runs code, handles secrets or network traffic, can lose or mix user data, or changes the database schema. Fix serious findings first.
 - When the project has something new and useful to show public users, update `README.md` in the same piece of work.
-- The interface will support English, Brazilian Portuguese and Spanish. Study content stays in the language the user wrote.
+- The interface is available in English, Brazilian Portuguese (`pt-BR`) and Spanish (`es`). Study content stays in the language the user wrote.
+- Every new or changed label, title, placeholder, `aria-label`, message or error text in the interface gets a key in all three dictionaries (`apps/desktop/src/lib/i18n/en.ts`, `pt-BR.ts`, `es.ts`) in the same piece of work, and is shown through `t(...)`. Never write literal interface text in a component. `pnpm check` and `pnpm test` fail otherwise. Translation of plain labels may go to a small agent (Haiku) using the glossary in the existing dictionaries; keep the same wording for the same term. Update `CHANGELOG.md` only for new screens or languages, and the `documentation` branch (`i18n.md`) when the mechanism changes.
 - User data stays on the user's machine. Require no account or remote server.
 - The app calls no AI provider. Agents connect to it.
 - All content, from any source, passes the same validation.

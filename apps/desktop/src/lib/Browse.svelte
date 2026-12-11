@@ -6,9 +6,11 @@
   import { onMount } from "svelte";
   import { failure, type Drawing, type Item } from "./api";
   import { useApi } from "./context";
+  import { t } from "./i18n.svelte";
   import DrawingEditor from "./DrawingEditor.svelte";
   import DrawingPreview from "./DrawingPreview.svelte";
   import ItemEditor from "./ItemEditor.svelte";
+  import { difficultyText } from "./judging";
   import Markdown from "./Markdown.svelte";
   import NoteEditor from "./NoteEditor.svelte";
 
@@ -45,7 +47,7 @@
     if (!file) return;
     error = "";
     if (file.size > MAX_FILE) {
-      error = "This file is too large to import.";
+      error = t("browse.tooLarge");
       return;
     }
     try {
@@ -89,10 +91,10 @@
   <NoteEditor {topic} note={draft(editing)} {close} />
 {:else}
 <div class="actions">
-  <button class="btn" onclick={() => (editing = "new")}><FilePlus size={16} /> New note</button>
-  <button class="btn" onclick={() => (drawing = "new")}><PenLine size={16} /> New drawing</button>
+  <button class="btn" onclick={() => (editing = "new")}><FilePlus size={16} /> {t("browse.newNote")}</button>
+  <button class="btn" onclick={() => (drawing = "new")}><PenLine size={16} /> {t("browse.newDrawing")}</button>
   <label class="btn cursor-pointer">
-    <FileUp size={16} /> Import .excalidraw
+    <FileUp size={16} /> {t("browse.importDrawing")}
     <input class="sr-only" type="file" accept=".excalidraw,application/json" onchange={importFile} />
   </label>
 </div>
@@ -100,30 +102,30 @@
   {@const content = item.content}
   <article class="panel">
     {#if content.type === "note"}
-      <small>Note</small>
+      <small>{t("browse.note")}</small>
       <h3>{content.title}</h3>
       <Markdown source={content.body} />
-      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> Edit</button></div>
+      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}
-      <small>Card</small>
+      <small>{t("browse.card")}</small>
       <Markdown source={content.front} />
-      <details><summary>Answer</summary><Markdown source={content.back} /></details>
-      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> Edit</button></div>
+      <details><summary>{t("browse.answer")}</summary><Markdown source={content.back} /></details>
+      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "drawing"}
-      <small>Drawing</small>
+      <small>{t("browse.drawing")}</small>
       <h3>{content.title}</h3>
       <DrawingPreview id={item.id} title={content.title} />
-      <div class="actions"><button class="btn" onclick={() => openDrawing(item.id)}><Pencil size={15} /> Edit</button></div>
+      <div class="actions"><button class="btn" onclick={() => openDrawing(item.id)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "challenge"}
-      <small>Challenge ({content.difficulty})</small>
+      <small>{t("browse.challenge", { difficulty: difficultyText(content.difficulty) })}</small>
       <h3>{content.title}</h3>
       <Markdown source={content.prompt} />
-      <div class="actions"><button class="btn" onclick={() => openChallenge(item.id)}>Open challenge</button></div>
+      <div class="actions"><button class="btn" onclick={() => openChallenge(item.id)}>{t("browse.openChallenge")}</button></div>
     {:else}
-      <small>Question</small>
+      <small>{t("browse.question")}</small>
       <Markdown source={content.prompt} />
       <details>
-        <summary>Options and answer</summary>
+        <summary>{t("browse.optionsAnswer")}</summary>
         {#each content.options as option}
           <div class="option" class:right={option.correct}>
             <Markdown source={option.text} />
@@ -131,9 +133,9 @@
           </div>
         {/each}
       </details>
-      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> Edit</button></div>
+      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {/if}
   </article>
 {/each}
-{#if items && !items.length}<p>This topic has no content yet.</p>{/if}
+{#if items && !items.length}<p>{t("browse.empty")}</p>{/if}
 {/if}

@@ -1,11 +1,12 @@
 <script lang="ts">
   import { LanguageDescription, syntaxHighlighting } from "@codemirror/language";
   import { languages } from "@codemirror/language-data";
-  import { Prec } from "@codemirror/state";
+  import { Compartment, Prec } from "@codemirror/state";
   import { EditorView, keymap, lineNumbers } from "@codemirror/view";
   import { classHighlighter } from "@lezer/highlight";
   import { minimalSetup } from "codemirror";
   import { onMount } from "svelte";
+  import { t } from "./i18n.svelte";
 
   let {
     initial,
@@ -16,9 +17,16 @@
 
   let host: HTMLDivElement;
 
-  // Re-created for each language by the parent, so the props are read once.
+  // Re-created for each language by the parent, so the props are read once. The label follows the picker.
+  const words = new Compartment();
+  let view: EditorView | undefined;
+
+  $effect(() => {
+    const next = EditorView.contentAttributes.of({ "aria-label": t("script.label") });
+    view?.dispatch({ effects: words.reconfigure(next) });
+  });
+
   onMount(() => {
-    let view: EditorView | undefined;
     let closed = false;
     const description = LanguageDescription.matchLanguageName(languages, language, false);
     Promise.resolve(description?.load()).then((support) => {
@@ -32,7 +40,7 @@
           lineNumbers(),
           support ?? [],
           syntaxHighlighting(classHighlighter),
-          EditorView.contentAttributes.of({ "aria-label": "Script" }),
+          words.of(EditorView.contentAttributes.of({ "aria-label": t("script.label") })),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) change(update.state.doc.toString());
           }),

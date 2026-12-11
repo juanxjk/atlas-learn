@@ -24,6 +24,7 @@ Tests go in the same commit as the code they cover (`create-plan`). Run them wit
 - Table tests: a list of `(input, expected)` pairs in one loop, with the input in the assert message (`rejects_each_broken_rule`, `keeps_the_key_and_refuses_bad_saves`).
 - Exact values over loose ones: `assert_eq!(queue.len(), NEW_PER_DAY as usize)`, not `> 0`.
 - Name tests as sentences of behavior: `import_is_all_or_nothing_and_guards_topics_and_keys`.
+- Interface text is tested by `no-literal-text.test.ts` and `i18n.test.ts`; do not assert on English strings in component tests where a key will do. A new language or plural rule needs a case in `i18n.test.ts`.
 - Vitest: `describe` and `it` with a sentence, a small `dom(source)` helper that renders into a detached `div`.
 
 ## A test must be able to fail

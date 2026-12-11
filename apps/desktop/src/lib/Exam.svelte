@@ -1,6 +1,7 @@
 <script lang="ts">
   import { failure, type Exam, type ExamResult, type Topic } from "./api";
   import { useApi } from "./context";
+  import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
 
   const api = useApi();
@@ -48,13 +49,13 @@
 {#if result}
   <article class="panel">
     <h3>{result.percent}%</h3>
-    <p>{result.correct} of {result.total} correct</p>
-    <div class="actions"><button class="btn" onclick={() => { exam = null; result = null; }}>New exam</button></div>
+    <p>{t("exam.score", { correct: result.correct, total: result.total })}</p>
+    <div class="actions"><button class="btn" onclick={() => { exam = null; result = null; }}>{t("exam.new")}</button></div>
   </article>
   {#each result.review as q, i}
     <article class="panel">
       <small class={q.correct ? "text-good" : "text-bad"}>
-        {i + 1}. {q.correct ? "Correct" : q.chosen === null ? "Not answered" : "Wrong"}
+        {i + 1}. {q.correct ? t("exam.correct") : q.chosen === null ? t("exam.notAnswered") : t("exam.wrong")}
       </small>
       <Markdown source={q.prompt} />
       {#each q.options as option, j}
@@ -69,11 +70,11 @@
   {/each}
 {:else if exam}
   {#if exam.questions.length < exam.requested}
-    <p class="text-muted">Only {exam.questions.length} questions are available.</p>
+    <p class="text-muted">{t("exam.few", { count: exam.questions.length })}</p>
   {/if}
   {#each exam.questions as q, i}
     <article class="panel">
-      <small>Question {i + 1}</small>
+      <small>{t("exam.question", { n: i + 1 })}</small>
       <Markdown source={q.prompt} />
       {#each q.options as option (option.index)}
         <button class="option" class:picked={answers[i] === option.index} onclick={() => (answers[i] = option.index)}>
@@ -83,19 +84,19 @@
     </article>
   {/each}
   <div class="actions">
-    {#if unanswered}<span class="text-muted">{unanswered} unanswered</span>{/if}
-    <button class="btn-primary" onclick={submit} disabled={busy}>Submit exam</button>
+    {#if unanswered}<span class="text-muted">{t("exam.unanswered", { count: unanswered })}</span>{/if}
+    <button class="btn-primary" onclick={submit} disabled={busy}>{t("exam.submit")}</button>
   </div>
 {:else}
   <article class="panel">
-    <h3>New exam</h3>
+    <h3>{t("exam.new")}</h3>
     {#each flatten(topics) as { topic, depth } (topic.id)}
       <label style:padding-left="{depth}rem">
         <input type="checkbox" value={topic.id} bind:group={picked} />
         {topic.name} <span class="text-muted">({topic.questions})</span>
       </label>
     {/each}
-    <label>Number of questions <input class="w-20 rounded-md border border-line bg-bg px-2 py-1 text-ink" type="number" min="1" bind:value={count} /></label>
-    <div class="actions"><button class="btn-primary" onclick={begin} disabled={!picked.length}>Start</button></div>
+    <label>{t("exam.count")} <input class="w-20 rounded-md border border-line bg-bg px-2 py-1 text-ink" type="number" min="1" bind:value={count} /></label>
+    <div class="actions"><button class="btn-primary" onclick={begin} disabled={!picked.length}>{t("exam.start")}</button></div>
   </article>
 {/if}

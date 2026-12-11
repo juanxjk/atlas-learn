@@ -3,14 +3,8 @@ export type Format = "bold" | "italic" | "heading" | "list" | "code" | "formula"
 
 export type Change = { from: number; to: number; insert: string; anchor: number; head: number };
 
-export const formats: { id: Format; label: string }[] = [
-  { id: "bold", label: "Bold" },
-  { id: "italic", label: "Italic" },
-  { id: "heading", label: "Heading" },
-  { id: "list", label: "List" },
-  { id: "code", label: "Code" },
-  { id: "formula", label: "Formula" },
-];
+/** The button labels are in the dictionaries, as `toolbar.<id>`. */
+export const formats: { id: Format }[] = (["bold", "italic", "heading", "list", "code", "formula"] as const).map((id) => ({ id }));
 
 /** Puts marks around the selection and keeps the inner text selected. */
 function wrap(doc: string, from: number, to: number, open: string, close = open): Change {

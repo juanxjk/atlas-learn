@@ -1,4 +1,5 @@
 // Small helpers between the editor and the saved scene. The real checks are in `core`.
+import { t } from "../i18n.svelte";
 import type { SceneData } from "./mount";
 
 type Element = {
@@ -68,9 +69,9 @@ export function sceneSignature(scene: SceneData): string {
 export function sceneProblem(scene: SceneData): string | null {
   const live = (scene.elements as Element[]).filter((e) => !e.isDeleted);
   if (live.some((e) => e.type && UNSUPPORTED.has(e.type))) {
-    return "Images and embedded pages are not supported. Delete them to save.";
+    return t("drawing.noImages");
   }
-  if (live.some((e) => e.link)) return "Links are not supported. Remove them to save.";
+  if (live.some((e) => e.link)) return t("drawing.noLinks");
   return null;
 }
 
