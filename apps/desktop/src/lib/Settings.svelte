@@ -1,11 +1,63 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { type DataFolder, dataFolderApi, failure } from "./api";
   import { chooseLocale, i18n, t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
   import { LOCALES, parseLocale } from "./locale";
   import { profiles, switchProfile } from "./profiles.svelte";
+  import { leave } from "./unsaved.svelte";
   import { chooseTheme, currentTheme, parseTheme, THEMES } from "./theme";
 
   let { manage }: { manage: () => void } = $props();
+
+  let place = $state<DataFolder | null>(null);
+  /** A folder just picked, and whether it already holds data. */
+  let picked = $state<{ folder: string; hasData: boolean } | null>(null);
+  /** The choice is saved; it opens after a restart. */
+  let saved = $state(false);
+  let busy = $state(false);
+  let folderError = $state("");
+
+  onMount(async () => {
+    try {
+      place = await dataFolderApi.get();
+    } catch (e) {
+      folderError = failure(e).message;
+    }
+  });
+
+  async function run(action: () => Promise<void>) {
+    busy = true;
+    folderError = "";
+    try {
+      await action();
+    } catch (e) {
+      folderError = failure(e).message;
+    }
+    busy = false;
+  }
+
+  const choose = () =>
+    run(async () => {
+      const folder = await dataFolderApi.pick(t("dataFolder.dialogTitle"));
+      if (!folder) return;
+      picked = { folder, hasData: (await dataFolderApi.check(folder)).has_data };
+    });
+
+  const apply = (moveData: boolean) =>
+    run(async () => {
+      if (!picked) return;
+      await dataFolderApi.set(picked.folder, moveData);
+      picked = null;
+      saved = true;
+    });
+
+  const useDefault = () =>
+    run(async () => {
+      await dataFolderApi.useDefault();
+      picked = null;
+      saved = true;
+    });
 
   let theme = $state(currentTheme());
   // "" is the system choice.
@@ -38,6 +90,51 @@
         {/each}
       </select>
     </label>
+  </article>
+
+  <article class="panel flex flex-col gap-3">
+    <h3 class="m-0">{t("dataFolder.title")}</h3>
+    <p class="m-0 text-muted">{t("dataFolder.intro")}</p>
+    {#if place}
+      <p class="m-0">
+        <span class="text-muted">{t("dataFolder.inUse")}</span>
+        <code class="[overflow-wrap:anywhere]">{place.folder}</code>
+        <span class="text-muted">({place.custom ? t("dataFolder.isCustom") : t("dataFolder.isDefault")})</span>
+      </p>
+      {#if place.warning}<p class="m-0 text-bad" role="alert">{place.warning}</p>{/if}
+      {#if place.env}<p class="m-0 text-muted">{t("dataFolder.env", { name: "ATLAS_LEARN_DB" })}</p>{/if}
+    {/if}
+    {#if folderError}<p class="m-0 text-bad" role="alert">{folderError}</p>{/if}
+
+    {#if saved}
+      <div class="flex flex-col gap-2" role="status">
+        <p class="m-0">{t("dataFolder.restartNeeded")}</p>
+        <div class="flex gap-2">
+          <button class="btn-primary" disabled={busy} onclick={() => leave(() => void run(dataFolderApi.restart))}>{t("dataFolder.restart")}</button>
+          <button class="btn" onclick={() => (saved = false)}>{t("dataFolder.later")}</button>
+        </div>
+      </div>
+    {:else if picked}
+      <div class="flex flex-col gap-2">
+        <p class="m-0 [overflow-wrap:anywhere]">{t("dataFolder.picked", { folder: picked.folder })}</p>
+        <p class="m-0 text-muted">{picked.hasData ? t("dataFolder.hasData") : t("dataFolder.empty")}</p>
+        <div class="flex flex-wrap gap-2">
+          {#if picked.hasData}
+            <button class="btn-primary" disabled={busy} onclick={() => apply(false)}>{t("dataFolder.useIt")}</button>
+          {:else}
+            <button class="btn-primary" disabled={busy} onclick={() => apply(true)}>{t("dataFolder.move")}</button>
+            <button class="btn" disabled={busy} onclick={() => apply(false)}>{t("dataFolder.startEmpty")}</button>
+          {/if}
+          <button class="btn" disabled={busy} onclick={() => (picked = null)}>{t("common.cancel")}</button>
+        </div>
+        {#if !picked.hasData}<p class="m-0 text-muted text-[.8rem]">{t("dataFolder.moveHint")}</p>{/if}
+      </div>
+    {:else}
+      <div class="flex flex-wrap gap-2">
+        <button class="btn" disabled={busy} onclick={choose}>{t("dataFolder.choose")}</button>
+        {#if place?.custom}<button class="btn" disabled={busy} onclick={useDefault}>{t("dataFolder.useDefault")}</button>{/if}
+      </div>
+    {/if}
   </article>
 
   {#if profiles.list}
