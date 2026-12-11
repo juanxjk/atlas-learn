@@ -19,6 +19,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Markdown note editor with live preview and code highlighting
 - [x] Separate profiles
 - [x] Better profile editor
+- [x] A Settings screen for theme, language and profiles
+- [x] Keep your data in any folder, switching between folders like vaults
 - [x] Edit cards and questions
 - [x] Drawings with the Excalidraw editor, saved under a topic
 - [x] Turn Mermaid text into editable drawings
@@ -50,7 +52,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] About page
 - [x] Color themes built in: light, dark, black-and-white (Vercel style), GitHub style and colorful
 - [ ] Color themes from an external provider
-- [ ] Settings page, including your OpenRouter key
+- [ ] Your OpenRouter key in Settings
 - [x] English, Brazilian Portuguese and Spanish
 - [ ] Full keyboard access and clearer feedback for colour-blind users
 
