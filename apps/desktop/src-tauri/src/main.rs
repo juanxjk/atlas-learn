@@ -536,7 +536,8 @@ fn open_data_folder(place: State<Where>, id: String) -> Reply<()> {
 
 /// Takes a folder off the list. Nothing in it is touched.
 #[tauri::command(async)]
-fn forget_data_folder(id: String) -> Reply<()> {
+fn forget_data_folder(place: State<Where>, id: String) -> Reply<()> {
+    refuse_env(&place.0)?;
     let config =
         location::config_file().ok_or_else(|| fail("other", "no config folder on this system"))?;
     Ok(location::forget(&config, &id)?)

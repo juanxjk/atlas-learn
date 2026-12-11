@@ -367,6 +367,7 @@ export const en = {
   "dataFolder.moveLater": "Your data is copied when Atlas Learn starts again, including what you add until then.",
   "dataFolder.known": "Known folders",
   "dataFolder.opensNext": "Opens next",
+  "dataFolder.running": "In use now",
   "dataFolder.missing": "Missing",
   "dataFolder.open": "Open",
   "dataFolder.openTarget": "Open {name}",

@@ -367,6 +367,7 @@ export const ptBR: Record<Entry, string> = {
   "dataFolder.moveLater": "Seus dados são copiados quando o Atlas Learn iniciar de novo, incluindo o que você adicionar até lá.",
   "dataFolder.known": "Pastas conhecidas",
   "dataFolder.opensNext": "Abre a seguir",
+  "dataFolder.running": "Em uso agora",
   "dataFolder.missing": "Não encontrada",
   "dataFolder.open": "Abrir",
   "dataFolder.openTarget": "Abrir {name}",

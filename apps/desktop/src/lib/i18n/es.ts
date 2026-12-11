@@ -367,6 +367,7 @@ export const es: Record<Entry, string> = {
   "dataFolder.moveLater": "Tus datos se copian cuando Atlas Learn vuelva a iniciarse, incluido lo que añadas hasta entonces.",
   "dataFolder.known": "Carpetas conocidas",
   "dataFolder.opensNext": "Se abre a continuación",
+  "dataFolder.running": "En uso ahora",
   "dataFolder.missing": "No encontrada",
   "dataFolder.open": "Abrir",
   "dataFolder.openTarget": "Abrir {name}",

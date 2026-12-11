@@ -32,6 +32,7 @@
   });
 
   async function run(action: () => Promise<void>) {
+    if (busy) return;
     busy = true;
     folderError = "";
     try {
@@ -141,11 +142,11 @@
             <li class="flex flex-wrap items-center gap-2 rounded-md border border-line px-2 py-1.5">
               <span class="min-w-0 flex-1">
                 <strong class="[overflow-wrap:anywhere]">{folder.name}</strong>
-                {#if folder.current}<span class="text-xs text-accent">{t("dataFolder.opensNext")}</span>{/if}
+                {#if folder.path === place?.folder}<span class="text-xs text-accent">{t("dataFolder.running")}</span>{:else if folder.current}<span class="text-xs text-accent">{t("dataFolder.opensNext")}</span>{/if}
                 {#if !folder.available}<span class="text-xs text-bad">{t("dataFolder.missing")}</span>{/if}
                 <span class="block text-[.8rem] text-muted [overflow-wrap:anywhere]">{folder.path}</span>
               </span>
-              {#if !folder.current}
+              {#if !folder.current && folder.path !== place?.folder}
                 {#if folder.available}
                   <button class="btn" disabled={busy} aria-label={t("dataFolder.openTarget", { name: folder.name })} onclick={() => openKnown(folder.id)}>{t("dataFolder.open")}</button>
                 {/if}
@@ -162,7 +163,7 @@
         <p class="m-0">{t("dataFolder.restartNeeded")}</p>
         <div class="flex gap-2">
           <button class="btn-primary" disabled={busy} onclick={() => leave(() => void run(dataFolderApi.restart))}>{t("dataFolder.restart")}</button>
-          <button class="btn" onclick={() => (saved = false)}>{t("dataFolder.later")}</button>
+          <button class="btn" disabled={busy} onclick={() => (saved = false)}>{t("dataFolder.later")}</button>
         </div>
       </div>
     {:else if place?.env}
@@ -193,7 +194,7 @@
     {:else}
       <div class="flex flex-wrap gap-2">
         <button class="btn" disabled={busy} onclick={choose}>{t("dataFolder.choose")}</button>
-        {#if place?.custom}<button class="btn" disabled={busy} onclick={() => (confirmDefault = true)}>{t("dataFolder.useDefault")}</button>{/if}
+        {#if place?.custom || known.some((k) => k.current)}<button class="btn" disabled={busy} onclick={() => (confirmDefault = true)}>{t("dataFolder.useDefault")}</button>{/if}
       </div>
     {/if}
   </article>
