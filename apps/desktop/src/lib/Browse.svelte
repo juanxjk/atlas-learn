@@ -1,8 +1,10 @@
 <script lang="ts">
+  import Check from "@lucide/svelte/icons/check";
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import FileUp from "@lucide/svelte/icons/file-up";
   import PenLine from "@lucide/svelte/icons/pen-line";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import { onMount } from "svelte";
   import { failure, type Drawing, type Item } from "./api";
   import { useApi } from "./context";
@@ -61,6 +63,27 @@
     }
   }
 
+  /** Learned items stay in the list, dimmed and below the others, unless hidden. */
+  let showLearned = $state(true);
+  const isLearned = (item: Item) => item.learned_at !== null;
+  const learnedCount = $derived((items ?? []).filter(isLearned).length);
+  const shown = $derived.by(() => {
+    const all = items ?? [];
+    const active = all.filter((i) => !isLearned(i));
+    return showLearned ? [...active, ...all.filter(isLearned)] : active;
+  });
+
+  async function toggleLearned(item: Item) {
+    error = "";
+    try {
+      await api.setLearned([item.id], !isLearned(item));
+      await load();
+      done();
+    } catch (e) {
+      error = failure(e).message;
+    }
+  }
+
   const load = () =>
     api.items(topic).then((v) => (items = v), (e) => (error = failure(e).message));
   onMount(() => {
@@ -82,6 +105,11 @@
       : null;
 </script>
 
+{#snippet learnButton(item: Item)}
+  <button class="btn" onclick={() => toggleLearned(item)}>
+    {#if isLearned(item)}<RotateCcw size={15} /> {t("browse.unlearn")}{:else}<Check size={15} /> {t("browse.learn")}{/if}
+  </button>
+{/snippet}
 {#if error}<p class="text-bad">{error}</p>{/if}
 {#if drawing}
   <DrawingEditor {topic} drawing={drawing === "new" ? null : drawing} {close} />
@@ -97,20 +125,25 @@
     <FileUp size={16} /> {t("browse.importDrawing")}
     <input class="sr-only" type="file" accept=".excalidraw,application/json" onchange={importFile} />
   </label>
+  {#if learnedCount}
+    <label class="inline-flex items-center gap-2">
+      <input type="checkbox" bind:checked={showLearned} /> {t("browse.showLearned", { count: learnedCount })}
+    </label>
+  {/if}
 </div>
-{#each items ?? [] as item (item.id)}
+{#each shown as item (item.id)}
   {@const content = item.content}
-  <article class="panel">
+  <article class="panel" class:opacity-60={isLearned(item)}>
     {#if content.type === "note"}
-      <small>{t("browse.note")}</small>
+      <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <h3>{content.title}</h3>
       <Markdown source={content.body} />
-      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
+      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button> {@render learnButton(item)}</div>
     {:else if content.type === "card"}
-      <small>{t("browse.card")}</small>
+      <small>{t("browse.card")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <Markdown source={content.front} />
       <details><summary>{t("browse.answer")}</summary><Markdown source={content.back} /></details>
-      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
+      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button> {@render learnButton(item)}</div>
     {:else if content.type === "drawing"}
       <small>{t("browse.drawing")}</small>
       <h3>{content.title}</h3>
@@ -122,7 +155,7 @@
       <Markdown source={content.prompt} />
       <div class="actions"><button class="btn" onclick={() => openChallenge(item.id)}>{t("browse.openChallenge")}</button></div>
     {:else}
-      <small>{t("browse.question")}</small>
+      <small>{t("browse.question")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <Markdown source={content.prompt} />
       <details>
         <summary>{t("browse.optionsAnswer")}</summary>
@@ -133,7 +166,7 @@
           </div>
         {/each}
       </details>
-      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
+      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button> {@render learnButton(item)}</div>
     {/if}
   </article>
 {/each}
