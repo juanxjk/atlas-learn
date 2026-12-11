@@ -51,7 +51,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Color themes built in: light, dark, black-and-white (Vercel style), GitHub style and colorful
 - [ ] Color themes from an external provider
 - [ ] Settings page, including your OpenRouter key
-- [ ] English, Brazilian Portuguese and Spanish (English only today)
+- [x] English, Brazilian Portuguese and Spanish
 - [ ] Full keyboard access and clearer feedback for colour-blind users
 
 ## Releases and project
