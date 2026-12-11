@@ -25,15 +25,25 @@
   let includeLearned = $state(false);
   let drawable = $derived(pool ? pool.available + (includeLearned ? pool.learned_excluded : 0) : 0);
 
+  /** Counts requests, so an older answer never replaces a newer one. */
+  let asked = 0;
+
   $effect(() => {
     const chosen = $state.snapshot(picked);
+    const mine = ++asked;
     if (!chosen.length) {
       pool = null;
       return;
     }
     api.examPool(chosen).then(
-      (p) => (pool = p),
-      (e) => (error = failure(e).message),
+      (p) => {
+        if (mine !== asked) return;
+        pool = p;
+        error = "";
+      },
+      (e) => {
+        if (mine === asked) error = failure(e).message;
+      },
     );
   });
 

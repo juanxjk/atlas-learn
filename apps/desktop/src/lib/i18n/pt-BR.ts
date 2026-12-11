@@ -155,6 +155,7 @@ export const ptBR: Record<Entry, string> = {
   "browse.unlearn": "Voltar a estudar",
   "browse.learned": "Aprendido",
   "browse.showLearned": "Mostrar aprendidos ({count})",
+  "browse.allHidden": "Tudo aqui já foi aprendido e está oculto.",
   "browse.resetAsk": "Você alterou um item aprendido. Estudar de novo?",
   "browse.keepLearned": "Manter como aprendido",
   "editor.tags": "Tags, separadas por vírgulas",

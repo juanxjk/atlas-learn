@@ -155,6 +155,7 @@ export const es: Record<Entry, string> = {
   "browse.unlearn": "Volver a estudiar",
   "browse.learned": "Aprendido",
   "browse.showLearned": "Mostrar aprendidos ({count})",
+  "browse.allHidden": "Todo aquí está aprendido y oculto.",
   "browse.resetAsk": "Cambiaste un elemento aprendido. ¿Volver a estudiarlo?",
   "browse.keepLearned": "Mantener como aprendido",
   "editor.tags": "Etiquetas, separadas por comas",

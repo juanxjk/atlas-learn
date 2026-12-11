@@ -190,5 +190,5 @@
     </div>
   </article>
 {/each}
-{#if items && !items.length}<p>{t("browse.empty")}</p>{/if}
+{#if items && !items.length}<p>{t("browse.empty")}</p>{:else if items && !shown.length}<p>{t("browse.allHidden")}</p>{/if}
 {/if}
