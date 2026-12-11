@@ -18,10 +18,52 @@ export const TRANSLATED: Record<string, Key> = {
   runner_failed: "error.runner_failed",
 };
 
+/** The reasons the core gives for a refused action. They are English sentences, so they are matched by shape. */
+const REJECTED: [RegExp, Key][] = [
+  [/^this item is not a challenge$/, "rejected.notChallenge"],
+  [/^this challenge no longer exists$/, "rejected.challengeGone"],
+  [/^this challenge changed since you opened it; open it again$/, "rejected.challengeChanged"],
+  [/^there are no questions to ask$/, "rejected.noQuestions"],
+  [/^no such exam$/, "rejected.noExam"],
+  [/^this exam was already submitted$/, "rejected.examSubmitted"],
+  [/^one answer slot is needed per question$/, "rejected.answerSlots"],
+  [/^exam holds a non-question$/, "rejected.examNotQuestion"],
+  [/^no such option$/, "rejected.noOption"],
+  [/^only cards and questions are drilled$/, "rejected.drillKinds"],
+  [/^this item is not a card$/, "rejected.notCard"],
+  [/^this item is not a question$/, "rejected.notQuestion"],
+  [/^another profile is open now, so nothing was changed$/, "rejected.profileOtherOpen"],
+  [/^the file of this profile is missing$/, "rejected.profileFileMissing"],
+  [/^the list of profiles was written by a newer version of the app$/, "rejected.profileListNewer"],
+  [/^this profile does not exist$/, "rejected.profileMissing"],
+  [/^a profile named "(?<name>.*)" already exists$/s, "rejected.profileExists"],
+  [/^the database path must name a file$/, "rejected.profilePath"],
+  [/^this drawing no longer exists$/, "rejected.drawingGone"],
+  [/^this item is not a drawing$/, "rejected.notDrawing"],
+  [/^only cards and questions can be saved here$/, "rejected.saveKinds"],
+  [/^this (?:card|question|note|script|drawing) no longer exists$/, "rejected.itemGone"],
+  [/^this drawing changed since you opened it; close it and open it again$/, "rejected.drawingChanged"],
+  [/^this (?:card|question|note|script) changed since you opened it; copy your text and open it again$/, "rejected.itemChanged"],
+  [/^a topic cannot move into itself$/, "rejected.topicIntoItself"],
+  [/^a topic cannot be merged into itself or its own subtopics$/, "rejected.mergeIntoItself"],
+  [/^choose where this topic's content should go$/, "rejected.chooseDestination"],
+  [/^topics can be (?<depth>\d+) levels deep at most$/, "rejected.topicDepth"],
+  [/^a topic named "(?<name>.*)" is already there; merge them instead$/s, "rejected.topicExists"],
+  [/^this topic no longer exists$/, "rejected.topicGone"],
+  [/^the database has schema version (?<version>\S+), which this app cannot open$/, "rejected.schemaVersion"],
+];
+
 type Raw = { message: string; details?: string[]; code?: unknown; params?: unknown };
 
 /** The message in the active language, or the English one if the code is unknown. */
 export function messageOf(raw: Raw): string {
+  if (raw.code === "rejected") {
+    for (const [pattern, key] of REJECTED) {
+      const found = pattern.exec(raw.message);
+      if (found) return t(key, { ...found.groups });
+    }
+    return raw.message;
+  }
   const key = typeof raw.code === "string" ? Object.hasOwn(TRANSLATED, raw.code) && TRANSLATED[raw.code] : false;
   if (!key) return raw.message;
   const params: Record<string, string> = {};

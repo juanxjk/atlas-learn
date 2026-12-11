@@ -16,10 +16,20 @@ describe("translated errors", () => {
 
   it("shows the English message for a code it does not know, or none", () => {
     setLocale("es");
-    expect(failure({ message: "no such exam", code: "rejected", params: {} }).message).toBe("no such exam");
+    expect(failure({ message: "something new went wrong", code: "rejected", params: {} }).message).toBe("something new went wrong");
     expect(failure({ message: "boom", code: "invented" }).message).toBe("boom");
     expect(failure({ message: "plain" }).message).toBe("plain");
     expect(failure({ message: "toString", code: "toString" }).message).toBe("toString");
+  });
+
+  it("writes a refused action in the active language, with its values", () => {
+    const e = { message: 'a topic named "Math" is already there; merge them instead', code: "rejected", params: {} };
+    expect(failure(e).message).toBe('A topic named "Math" is already there. Merge them instead.');
+    setLocale("pt-BR");
+    expect(failure(e).message).toContain("Math");
+    expect(failure(e).message).not.toBe('A topic named "Math" is already there. Merge them instead.');
+    setLocale("es");
+    expect(failure({ message: "no such exam", code: "rejected" }).message).not.toBe("no such exam");
   });
 
   it("ignores a parameter that is not text", () => {
