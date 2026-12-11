@@ -23,7 +23,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Turn Mermaid flowcharts and sequence diagrams into editable shapes from the drawing editor's More tools menu.
 - The interface is available in English, Brazilian Portuguese and Spanish. It follows your system language, and you can change it in Settings.
 - Separate profiles, each with its own topics and progress (no passwords).
-- Settings can keep your data in a folder you choose, moving your profiles there if you like. The old files are left in place.
+- Settings can keep your data in any folder, like a vault: it remembers the folders you used, switches between them and can move your profiles into a new one. No folder is ever deleted.
 - Profiles screen to create, rename and switch profiles, showing what each holds and when it was last studied.
 - Lua and JavaScript scratchpad that runs scripts with time and memory limits.
 - Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
