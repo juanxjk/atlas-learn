@@ -12,7 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use atlas_core::challenges::{ChallengeSummary, ChallengeTests, ChallengeView};
 use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::format::Item;
-use atlas_core::location::{self, Mode, Resolved, Target};
+use atlas_core::location::{self, Mode, Resolved, Target, Warning};
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::MergeReport;
@@ -448,7 +448,7 @@ struct DataFolder {
     custom: bool,
     /// `ATLAS_LEARN_DB` decides, so a choice has no effect.
     env: bool,
-    warning: Option<String>,
+    warning: Option<Warning>,
 }
 
 fn folder_of(main: &Path) -> String {
@@ -490,9 +490,22 @@ fn check_data_folder(folder: String) -> Reply<Target> {
     Ok(location::check_target(&folder)?)
 }
 
-/// Saves the choice, copying the data first when asked. It applies at the next start.
+/// While `ATLAS_LEARN_DB` decides, a choice would only be saved and then ignored.
+fn refuse_env(place: &Resolved) -> Reply<()> {
+    if place.env {
+        return Err(atlas_core::Error::Rejected(
+            "the ATLAS_LEARN_DB variable decides the data folder, so it cannot be changed here"
+                .into(),
+        )
+        .into());
+    }
+    Ok(())
+}
+
+/// Saves the choice. The data is copied at the next start, so nothing written until then is lost.
 #[tauri::command(async)]
 fn set_data_folder(place: State<Where>, folder: String, move_data: bool) -> Reply<()> {
+    refuse_env(&place.0)?;
     let config =
         location::config_file().ok_or_else(|| fail("other", "no config folder on this system"))?;
     let mode = if move_data { Mode::Move } else { Mode::Use };
@@ -505,7 +518,8 @@ fn set_data_folder(place: State<Where>, folder: String, move_data: bool) -> Repl
 }
 
 #[tauri::command(async)]
-fn use_default_data_folder() -> Reply<()> {
+fn use_default_data_folder(place: State<Where>) -> Reply<()> {
+    refuse_env(&place.0)?;
     let config =
         location::config_file().ok_or_else(|| fail("other", "no config folder on this system"))?;
     Ok(location::use_default(&config)?)
@@ -531,7 +545,10 @@ fn main() {
         main: PathBuf::new(),
         custom: false,
         env: false,
-        warning: Some(e.to_string()),
+        warning: Some(Warning {
+            reason: "unusable",
+            message: e.to_string(),
+        }),
     });
     let session = open(&place).map(Mutex::new).map_err(|e| e.to_string());
     tauri::Builder::default()

@@ -170,7 +170,8 @@ export type DataFolder = {
   custom: boolean;
   /** `ATLAS_LEARN_DB` decides, so a choice has no effect. */
   env: boolean;
-  warning: string | null;
+  /** Why a saved folder was not used; `message` is the English refusal behind it. */
+  warning: { reason: "unreadable" | "unusable" | "move_failed"; message: string } | null;
 };
 
 export const dataFolderApi = {

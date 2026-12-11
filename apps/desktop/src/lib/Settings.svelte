@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { type DataFolder, dataFolderApi, failure } from "./api";
+  import { messageOf } from "./errors";
   import { chooseLocale, i18n, t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
   import { LOCALES, parseLocale } from "./locale";
@@ -15,6 +16,8 @@
   let picked = $state<{ folder: string; hasData: boolean } | null>(null);
   /** The choice is saved; it opens after a restart. */
   let saved = $state(false);
+  /** Asked to confirm going back to the default folder. */
+  let confirmDefault = $state(false);
   let busy = $state(false);
   let folderError = $state("");
 
@@ -55,9 +58,16 @@
   const useDefault = () =>
     run(async () => {
       await dataFolderApi.useDefault();
-      picked = null;
+      confirmDefault = false;
       saved = true;
     });
+
+  /** The warning in the active language: the situation, then the refusal behind it. */
+  const warning = $derived(
+    place?.warning
+      ? t(`dataFolder.warn.${place.warning.reason}` as Key, { reason: messageOf({ message: place.warning.message, code: "rejected" }) })
+      : "",
+  );
 
   let theme = $state(currentTheme());
   // "" is the system choice.
@@ -101,7 +111,7 @@
         <code class="[overflow-wrap:anywhere]">{place.folder}</code>
         <span class="text-muted">({place.custom ? t("dataFolder.isCustom") : t("dataFolder.isDefault")})</span>
       </p>
-      {#if place.warning}<p class="m-0 text-bad" role="alert">{place.warning}</p>{/if}
+      {#if warning}<p class="m-0 text-bad" role="alert">{warning}</p>{/if}
       {#if place.env}<p class="m-0 text-muted">{t("dataFolder.env", { name: "ATLAS_LEARN_DB" })}</p>{/if}
     {/if}
     {#if folderError}<p class="m-0 text-bad" role="alert">{folderError}</p>{/if}
@@ -112,6 +122,16 @@
         <div class="flex gap-2">
           <button class="btn-primary" disabled={busy} onclick={() => leave(() => void run(dataFolderApi.restart))}>{t("dataFolder.restart")}</button>
           <button class="btn" onclick={() => (saved = false)}>{t("dataFolder.later")}</button>
+        </div>
+      </div>
+    {:else if place?.env}
+      <!-- The variable decides, so there is nothing to choose. -->
+    {:else if confirmDefault}
+      <div class="flex flex-col gap-2">
+        <p class="m-0 text-muted">{t("dataFolder.defaultNote")}</p>
+        <div class="flex gap-2">
+          <button class="btn-primary" disabled={busy} onclick={useDefault}>{t("dataFolder.useDefault")}</button>
+          <button class="btn" disabled={busy} onclick={() => (confirmDefault = false)}>{t("common.cancel")}</button>
         </div>
       </div>
     {:else if picked}
@@ -127,12 +147,12 @@
           {/if}
           <button class="btn" disabled={busy} onclick={() => (picked = null)}>{t("common.cancel")}</button>
         </div>
-        {#if !picked.hasData}<p class="m-0 text-muted text-[.8rem]">{t("dataFolder.moveHint")}</p>{/if}
+        {#if !picked.hasData}<p class="m-0 text-muted text-[.8rem]">{t("dataFolder.moveHint")} {t("dataFolder.moveLater")}</p>{/if}
       </div>
     {:else}
       <div class="flex flex-wrap gap-2">
         <button class="btn" disabled={busy} onclick={choose}>{t("dataFolder.choose")}</button>
-        {#if place?.custom}<button class="btn" disabled={busy} onclick={useDefault}>{t("dataFolder.useDefault")}</button>{/if}
+        {#if place?.custom}<button class="btn" disabled={busy} onclick={() => (confirmDefault = true)}>{t("dataFolder.useDefault")}</button>{/if}
       </div>
     {/if}
   </article>
