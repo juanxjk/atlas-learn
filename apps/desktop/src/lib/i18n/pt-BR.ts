@@ -319,4 +319,8 @@ export const ptBR: Record<Entry, string> = {
   "theme.mono": "Preto e branco",
   "theme.developer": "Desenvolvedor",
   "theme.colorful": "Colorido",
+  "workspace.settings": "Configurações",
+  "settings.title": "Configurações",
+  "settings.appearance": "Aparência",
+  "settings.language": "Idioma",
 };

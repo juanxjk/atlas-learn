@@ -5,6 +5,7 @@
   import Info from "@lucide/svelte/icons/info";
   import Plus from "@lucide/svelte/icons/plus";
   import Repeat from "@lucide/svelte/icons/repeat";
+  import SettingsIcon from "@lucide/svelte/icons/settings";
   import Terminal from "@lucide/svelte/icons/terminal";
   import Upload from "@lucide/svelte/icons/upload";
   import { onMount } from "svelte";
@@ -17,6 +18,7 @@
   import { profiles } from "./profiles.svelte";
   import ProfileSwitcher from "./ProfileSwitcher.svelte";
   import Scratchpad from "./Scratchpad.svelte";
+  import Settings from "./Settings.svelte";
   import Browse from "./Browse.svelte";
   import ChallengeRunner from "./ChallengeRunner.svelte";
   import Challenges from "./Challenges.svelte";
@@ -38,9 +40,9 @@
     }
   });
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "about" | "profiles";
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "about" | "profiles" | "settings";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "about" || v === "profiles";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "about" || v === "profiles" || v === "settings";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -145,10 +147,7 @@
         <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "about"} onclick={() => open("about")}><Info size={14} /> {t("workspace.about")}</button>
         {#if version}<span class="text-xs text-muted" title={t("workspace.version", { version })}>v{version}</span>{/if}
       </div>
-      <div class="flex flex-col items-end gap-1">
-        <LanguagePicker />
-        <ThemePicker />
-      </div>
+      <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "settings"} onclick={() => open("settings")}><SettingsIcon size={14} /> {t("workspace.settings")}</button>
     </div>
   </aside>
 
@@ -182,6 +181,8 @@
       <About />
     {:else if view === "profiles"}
       <ProfileScreen />
+    {:else if view === "settings"}
+      <Settings />
     {:else if current}
       <header class="flex flex-wrap items-center justify-between gap-4">
         <h2>{current.name}</h2>

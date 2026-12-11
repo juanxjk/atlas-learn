@@ -319,6 +319,10 @@ export const en = {
   "theme.mono": "Black and white",
   "theme.developer": "Developer",
   "theme.colorful": "Colorful",
+  "workspace.settings": "Settings",
+  "settings.title": "Settings",
+  "settings.appearance": "Appearance",
+  "settings.language": "Language",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

@@ -319,4 +319,8 @@ export const es: Record<Entry, string> = {
   "theme.mono": "Blanco y negro",
   "theme.developer": "Desarrollador",
   "theme.colorful": "Colorido",
+  "workspace.settings": "Ajustes",
+  "settings.title": "Ajustes",
+  "settings.appearance": "Apariencia",
+  "settings.language": "Idioma",
 };
