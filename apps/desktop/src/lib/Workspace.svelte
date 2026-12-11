@@ -184,7 +184,12 @@
       <Settings manage={() => open("profiles")} />
     {:else if current}
       <header class="flex flex-wrap items-center justify-between gap-4">
-        <h2>{current.name}</h2>
+        <div>
+          <h2>{current.name}</h2>
+          {#if current.notes + current.cards + current.questions}
+            <small class="text-muted">{t("workspace.learned", { learned: current.learned, total: current.notes + current.cards + current.questions })}</small>
+          {/if}
+        </div>
         <nav class="flex items-center gap-2">
           <button class="btn" class:active={view === "browse"} onclick={() => open("browse")}><BookOpen size={16} /> {t("workspace.browse")}</button>
           <button class="btn" class:active={view === "drill"} onclick={() => open("drill")}><Repeat size={16} /> {t("workspace.drill", { due: current.due })}</button>

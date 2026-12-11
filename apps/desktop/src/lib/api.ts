@@ -11,6 +11,8 @@ export type Topic = {
   questions: number;
   challenges: number;
   due: number;
+  /** Notes, cards and questions marked as learned, subtopics included. */
+  learned: number;
   children: Topic[];
 };
 
@@ -31,12 +33,14 @@ export type Drawing = { id: number; revision: number; title: string; scene: stri
 /** What `updateItem` saves. Notes have their own call. */
 export type Editable = Extract<Content, { type: "card" | "multiple_choice" }>;
 
-export type Item = { id: number; revision: number; content: Content };
+export type Item = { id: number; revision: number; content: Content; learned_at: number | null };
+/** What a review would serve now, and the learned items it leaves out. */
+export type Pool = { available: number; learned_excluded: number };
 export type ShownOption = { index: number; text: string };
 
 export type Prompt =
-  | { kind: "card"; id: number; front: string; back: string }
-  | { kind: "multiple_choice"; id: number; prompt: string; options: ShownOption[] };
+  | { kind: "card"; id: number; front: string; back: string; learned: boolean }
+  | { kind: "multiple_choice"; id: number; prompt: string; options: ShownOption[]; learned: boolean };
 
 export type Feedback = { correct: boolean; correct_index: number; explanation: string | null };
 export type Exam = { id: number; requested: number; questions: { prompt: string; options: ShownOption[] }[] };
@@ -113,12 +117,17 @@ export const apiFor = (profile: string) => ({
   deleteTopic: (id: number, destination: number | null) =>
     invoke<MergeReport>("delete_topic", { profile, id, destination }),
   items: (topic: number) => invoke<Item[]>("items", { profile, topic }),
-  drill: (topic: number) => invoke<Prompt[]>("drill", { profile, topic }),
+  drill: (topic: number, includeLearned = false) =>
+    invoke<Prompt[]>("drill", { profile, topic, includeLearned }),
+  drillPool: (topic: number) => invoke<Pool>("drill_pool", { profile, topic }),
+  setLearned: (ids: number[], learned: boolean) => invoke<void>("set_learned", { profile, ids, learned }),
   answerCard: (id: number, remembered: boolean, ms: number) =>
     invoke<void>("answer_card", { profile, id, remembered, ms }),
   answerChoice: (id: number, chosen: number, guessed: boolean, ms: number) =>
     invoke<Feedback>("answer_choice", { profile, id, chosen, guessed, ms }),
-  startExam: (topics: number[], count: number) => invoke<Exam>("start_exam", { profile, topics, count }),
+  startExam: (topics: number[], count: number, includeLearned = false) =>
+    invoke<Exam>("start_exam", { profile, topics, count, includeLearned }),
+  examPool: (topics: number[]) => invoke<Pool>("exam_pool", { profile, topics }),
   submitExam: (exam: number, answers: (number | null)[]) =>
     invoke<ExamResult>("submit_exam", { profile, exam, answers }),
   importContent: (json: string, createTopics: boolean, updateExisting: boolean) =>

@@ -19,6 +19,7 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 - Organize topics your way: create, rename, move, merge or delete them without losing what you studied.
 - Write and edit notes in Markdown, with a live preview and colored code in many programming languages.
 - Fix or improve your cards and questions as you go, without losing your review progress.
+- Mark what you already know as learned, to tuck it out of the way and leave it out of drills and exams. You can bring it back at any time.
 - Draw diagrams and sketches inside a topic with the Excalidraw editor, offline, or import a `.excalidraw` file. Paste Mermaid text to get an editable flowchart or sequence diagram.
 - Drill cards and multiple-choice questions, from the keyboard if you like, with an explanation when you get one wrong.
 - Take an exam and see your score and answers at the end.

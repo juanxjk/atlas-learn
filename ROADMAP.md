@@ -22,6 +22,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] A Settings screen for theme, language and profiles
 - [x] A profile is a folder that can live anywhere, such as another disk, with a choice of which profile opens at start
 - [x] Edit cards and questions
+- [x] Mark notes, cards and questions as learned, to hide them or leave them out of drills and exams
 - [x] Drawings with the Excalidraw editor, saved under a topic
 - [x] Turn Mermaid text into editable drawings
 - [x] List the licenses of everything the app uses in the About page

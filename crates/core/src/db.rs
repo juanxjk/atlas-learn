@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 use crate::format::{self, Item};
 use crate::{Error, Result};
 
-pub(crate) const SCHEMA_VERSION: i64 = 1;
+pub(crate) const SCHEMA_VERSION: i64 = 2;
+/// The oldest schema this build still migrates (and the oldest it will list or add as a profile).
+pub(crate) const OLDEST_SCHEMA_VERSION: i64 = 1;
 
 const SCHEMA: &str = "
 CREATE TABLE topics (
@@ -75,7 +77,93 @@ CREATE TABLE exam_questions (
   chosen INTEGER,
   PRIMARY KEY (exam_id, position)
 );
+CREATE TABLE learned (
+  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL
+);
 ";
+
+/// What schema 1 lacked. Run in one transaction with the version bump. Safe to run twice, for
+/// when another connection migrated between this one reading the version and taking the lock.
+const MIGRATE_1_TO_2: &str = "
+CREATE TABLE IF NOT EXISTS learned (
+  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  at INTEGER NOT NULL
+);
+";
+
+/// Snapshots kept per database, the new one included; older ones are removed after it is made.
+const KEEP_SNAPSHOTS: usize = 3;
+
+/// The time in the name of a snapshot of the database called `stem`, or `None` for any other file.
+/// Names are `<stem>-v<schema version>-<time, 20 digits>.db`.
+fn snapshot_time(name: &str, stem: &str) -> Option<u128> {
+    let rest = name
+        .strip_prefix(stem)?
+        .strip_prefix("-v")?
+        .strip_suffix(".db")?;
+    let (version, time) = rest.split_once('-')?;
+    let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+    if !digits(version) || time.len() != 20 || !digits(time) {
+        return None;
+    }
+    time.parse().ok()
+}
+
+/// Copies the open database to `backups/` beside its file, so a migration can be undone by hand.
+///
+/// The copy is a consistent `VACUUM INTO` of what the connection sees (so it must be made outside
+/// a transaction). An existing file is never overwritten, and a copy that fails is removed, so
+/// every file kept is whole. Afterwards only the newest [`KEEP_SNAPSHOTS`] of this database are
+/// kept, and the one just made always is. Fails, and so must stop the migration, if the copy
+/// cannot be made.
+pub(crate) fn snapshot(conn: &Connection, path: &Path, version: i64, now: i64) -> Result<PathBuf> {
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| Error::Rejected("the database file has no usable name".into()))?;
+    let dir = path.parent().unwrap_or(Path::new(".")).join("backups");
+    std::fs::create_dir_all(&dir)?;
+    // A link here could send a copy of the user's data somewhere else, and pruning into it.
+    if !std::fs::symlink_metadata(&dir)?.file_type().is_dir() {
+        return Err(Error::Rejected("the backups folder is not a folder".into()));
+    }
+    // Zero-padded, so names sort by time.
+    let name = format!("{stem}-v{version}-{now:020}.db");
+    let target = dir.join(&name);
+    if std::fs::symlink_metadata(&target).is_ok() {
+        return Err(Error::Rejected("this backup already exists".into()));
+    }
+    let target_text = target
+        .to_str()
+        .ok_or_else(|| Error::Rejected("the backup path is not valid text".into()))?;
+    if let Err(e) = conn.execute("VACUUM INTO ?1", params![target_text]) {
+        // SQLite leaves what it wrote (a full disk, for one). It did not exist before this call.
+        let _ = std::fs::remove_file(&target);
+        return Err(e.into());
+    }
+
+    // Best effort: failing to tidy old copies must not stop a migration that has its snapshot.
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        let mut others: Vec<(u128, PathBuf)> = entries
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+            .filter_map(|e| {
+                let file = e.file_name().into_string().ok()?;
+                if file == name {
+                    return None;
+                }
+                Some((snapshot_time(&file, stem)?, e.path()))
+            })
+            .collect();
+        others.sort();
+        let extra = others.len().saturating_sub(KEEP_SNAPSHOTS - 1);
+        for (_, old) in others.into_iter().take(extra) {
+            let _ = std::fs::remove_file(old);
+        }
+    }
+    Ok(target)
+}
 
 #[derive(Debug, Default, Clone, Copy, Deserialize)]
 #[serde(default)]
@@ -109,14 +197,15 @@ pub struct Db {
 
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
-        Self::init(Connection::open(path)?)
+        Self::init(Connection::open(path)?, Some(path))
     }
 
     pub fn in_memory() -> Result<Self> {
-        Self::init(Connection::open_in_memory()?)
+        Self::init(Connection::open_in_memory()?, None)
     }
 
-    fn init(conn: Connection) -> Result<Self> {
+    /// `path` is where the database file is, so a migration can copy it first. `None` for memory.
+    fn init(conn: Connection, path: Option<&Path>) -> Result<Self> {
         conn.busy_timeout(Duration::from_secs(5))?;
         // A profile folder can come from elsewhere. Its schema is never trusted to run functions, and
         // defensive mode blocks the ways a crafted file could damage itself or the process.
@@ -130,6 +219,28 @@ impl Db {
                 "BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
             ))?,
             SCHEMA_VERSION => {}
+            1 => {
+                // Copy first, outside the transaction (a copy cannot run inside one). If the
+                // copy fails nothing is changed. A database in memory has nothing to copy.
+                if let Some(path) = path {
+                    let now = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(0, |d| d.as_secs() as i64);
+                    if let Err(e) = snapshot(&conn, path, 1, now) {
+                        // Another connection may have migrated in the meantime: then there is
+                        // nothing left to copy or change.
+                        let now_at: i64 =
+                            conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+                        if now_at == 1 {
+                            return Err(e);
+                        }
+                        return Ok(Self { conn });
+                    }
+                }
+                conn.execute_batch(&format!(
+                    "BEGIN IMMEDIATE; {MIGRATE_1_TO_2} PRAGMA user_version = 2; COMMIT;"
+                ))?;
+            }
             other => {
                 return Err(Error::Rejected(format!(
                     "the database has schema version {other}, which this app cannot open"
@@ -361,5 +472,339 @@ mod hardening {
             .db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE)
             .unwrap();
         assert!(defensive);
+    }
+}
+
+#[cfg(test)]
+mod snapshot_tests {
+    use super::*;
+
+    /// A folder under the system's temporary one, removed when dropped.
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(label: &str) -> Self {
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let dir = std::env::temp_dir().join(format!(
+                "atlas-snapshot-{label}-{}-{nanos}",
+                std::process::id()
+            ));
+            std::fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn names(dir: &Path) -> Vec<String> {
+        let mut found: Vec<String> = std::fs::read_dir(dir.join("backups"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        found.sort();
+        found
+    }
+
+    #[test]
+    fn a_snapshot_opens_with_the_same_data_and_version() {
+        let scratch = Scratch::new("opens");
+        let path = scratch.0.join("profile.db");
+        let db = Db::open(&path).unwrap();
+        db.conn
+            .execute(
+                "INSERT INTO topics (name, name_fold) VALUES ('Rust', 'rust')",
+                [],
+            )
+            .unwrap();
+
+        let copy = snapshot(&db.conn, &path, SCHEMA_VERSION, 1_000).unwrap();
+
+        let opened = Connection::open(&copy).unwrap();
+        let topics: i64 = opened
+            .query_row("SELECT count(*) FROM topics", [], |r| r.get(0))
+            .unwrap();
+        let version: i64 = opened
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!((topics, version), (1, SCHEMA_VERSION));
+    }
+
+    #[test]
+    fn only_the_three_newest_snapshots_are_kept() {
+        let scratch = Scratch::new("keeps");
+        let path = scratch.0.join("profile.db");
+        let db = Db::open(&path).unwrap();
+        for now in [100, 200, 300, 400, 500] {
+            snapshot(&db.conn, &path, 1, now).unwrap();
+        }
+        let kept = names(&scratch.0);
+        assert_eq!(kept.len(), KEEP_SNAPSHOTS);
+        assert!(kept[0].ends_with("00000000000000000300.db"));
+        assert!(kept[2].ends_with("00000000000000000500.db"));
+    }
+
+    #[test]
+    fn another_database_in_the_folder_keeps_its_own_snapshots() {
+        let scratch = Scratch::new("others");
+        let first = scratch.0.join("one.db");
+        let second = scratch.0.join("two.db");
+        let one = Db::open(&first).unwrap();
+        let two = Db::open(&second).unwrap();
+        for now in [1, 2, 3, 4] {
+            snapshot(&one.conn, &first, 1, now).unwrap();
+        }
+        snapshot(&two.conn, &second, 1, 5).unwrap();
+        let all = names(&scratch.0);
+        assert_eq!(all.iter().filter(|n| n.starts_with("one-")).count(), 3);
+        assert_eq!(all.iter().filter(|n| n.starts_with("two-")).count(), 1);
+    }
+
+    #[test]
+    fn a_snapshot_never_overwrites_an_existing_file() {
+        let scratch = Scratch::new("overwrite");
+        let path = scratch.0.join("profile.db");
+        let db = Db::open(&path).unwrap();
+        snapshot(&db.conn, &path, 1, 7).unwrap();
+        assert!(snapshot(&db.conn, &path, 1, 7).is_err());
+    }
+
+    #[test]
+    fn a_snapshot_that_cannot_be_made_is_an_error() {
+        let scratch = Scratch::new("fails");
+        let path = scratch.0.join("profile.db");
+        let db = Db::open(&path).unwrap();
+        // A file where the backups folder should be.
+        std::fs::write(scratch.0.join("backups"), b"x").unwrap();
+        assert!(snapshot(&db.conn, &path, 1, 1).is_err());
+    }
+
+    #[test]
+    fn the_new_snapshot_is_kept_even_when_the_clock_went_back() {
+        let scratch = Scratch::new("clock");
+        let path = scratch.0.join("profile.db");
+        let db = Db::open(&path).unwrap();
+        for now in [500, 600, 700] {
+            snapshot(&db.conn, &path, 1, now).unwrap();
+        }
+        let copy = snapshot(&db.conn, &path, 1, 10).unwrap();
+        assert!(copy.exists());
+        let kept = names(&scratch.0);
+        assert_eq!(kept.len(), KEEP_SNAPSHOTS);
+        assert!(kept.iter().any(|n| n.ends_with("00000000000000000010.db")));
+        assert!(kept.iter().any(|n| n.ends_with("00000000000000000700.db")));
+    }
+
+    #[test]
+    fn files_that_are_not_snapshots_of_this_database_are_left_alone() {
+        let scratch = Scratch::new("strict");
+        let path = scratch.0.join("a.db");
+        let db = Db::open(&path).unwrap();
+        let backups = scratch.0.join("backups");
+        std::fs::create_dir_all(&backups).unwrap();
+        let stray = [
+            "a-vault.db",
+            "a-vacation.db",
+            "a-v1-1.db",
+            "a-v1-00000000000000000001.db.bak",
+            "a-v-00000000000000000001.db",
+            "ab-v1-00000000000000000001.db",
+            "notes.txt",
+        ];
+        for name in stray {
+            std::fs::write(backups.join(name), b"x").unwrap();
+        }
+        for now in [1, 2, 3, 4, 5] {
+            snapshot(&db.conn, &path, 1, now).unwrap();
+        }
+        let all = names(&scratch.0);
+        for name in stray {
+            assert!(all.iter().any(|n| n == name), "{name} was removed");
+        }
+        let mine = all.iter().filter(|n| snapshot_time(n, "a").is_some());
+        assert_eq!(mine.count(), KEEP_SNAPSHOTS);
+    }
+
+    #[test]
+    fn snapshots_of_older_and_newer_schemas_are_pruned_by_time() {
+        let scratch = Scratch::new("versions");
+        let path = scratch.0.join("profile.db");
+        let db = Db::open(&path).unwrap();
+        snapshot(&db.conn, &path, 1, 100).unwrap();
+        snapshot(&db.conn, &path, 2, 200).unwrap();
+        snapshot(&db.conn, &path, 1, 300).unwrap();
+        snapshot(&db.conn, &path, 2, 400).unwrap();
+        let kept = names(&scratch.0);
+        assert_eq!(kept.len(), KEEP_SNAPSHOTS);
+        assert!(kept.iter().all(|n| !n.ends_with("00000000000000000100.db")));
+    }
+
+    #[test]
+    fn a_copy_that_fails_leaves_no_file_behind() {
+        let scratch = Scratch::new("partial");
+        let path = scratch.0.join("profile.db");
+        let db = Db::open(&path).unwrap();
+        // VACUUM INTO cannot run inside a transaction, so it fails after the path checks pass.
+        db.conn.execute_batch("BEGIN").unwrap();
+        assert!(snapshot(&db.conn, &path, 1, 1).is_err());
+        db.conn.execute_batch("ROLLBACK").unwrap();
+        assert!(names(&scratch.0).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_backups_folder_that_is_a_link_is_refused() {
+        let scratch = Scratch::new("link");
+        let path = scratch.0.join("profile.db");
+        let db = Db::open(&path).unwrap();
+        let elsewhere = scratch.0.join("elsewhere");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, scratch.0.join("backups")).unwrap();
+        assert!(snapshot(&db.conn, &path, 1, 1).is_err());
+        assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0);
+    }
+}
+
+#[cfg(test)]
+mod migrate_tests {
+    use super::*;
+
+    /// Writes a database as schema 1 built it, with one topic and one item.
+    fn version_one(path: &Path) {
+        let v1 = SCHEMA.split("CREATE TABLE learned").next().unwrap();
+        let conn = Connection::open(path).unwrap();
+        conn.execute_batch(&format!(
+            "BEGIN; {v1} PRAGMA user_version = 1;
+             INSERT INTO topics (id, name, name_fold) VALUES (1, 'Rust', 'rust');
+             INSERT INTO items (id, topic_id, kind, content, revision)
+               VALUES (7, 1, 'note', '{{}}', 1);
+             COMMIT;"
+        ))
+        .unwrap();
+    }
+
+    fn scratch(label: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("atlas-migrate-{label}-{nanos}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("profile.db")
+    }
+
+    fn version(db: &Db) -> i64 {
+        db.conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn a_version_1_database_keeps_its_rows_gains_the_table_and_leaves_a_snapshot() {
+        let path = scratch("v1");
+        version_one(&path);
+
+        let db = Db::open(&path).unwrap();
+
+        assert_eq!(version(&db), 2);
+        let items: i64 = db
+            .conn
+            .query_row("SELECT count(*) FROM items WHERE id = 7", [], |r| r.get(0))
+            .unwrap();
+        let learned: i64 = db
+            .conn
+            .query_row("SELECT count(*) FROM learned", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!((items, learned), (1, 0));
+
+        let backups: Vec<_> = std::fs::read_dir(path.parent().unwrap().join("backups"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        assert_eq!(backups.len(), 1);
+        let copy = Connection::open(&backups[0]).unwrap();
+        let old: i64 = copy
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        let has_table: i64 = copy
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE name = 'learned'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!((old, has_table), (1, 0));
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn migrating_twice_is_harmless_and_makes_no_second_snapshot() {
+        let path = scratch("twice");
+        version_one(&path);
+        drop(Db::open(&path).unwrap());
+        let db = Db::open(&path).unwrap();
+        assert_eq!(version(&db), 2);
+        let count = std::fs::read_dir(path.parent().unwrap().join("backups"))
+            .unwrap()
+            .count();
+        assert_eq!(count, 1);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_failed_snapshot_leaves_the_database_at_version_1() {
+        let path = scratch("fails");
+        version_one(&path);
+        // A file where the backups folder should be, so the copy cannot be made.
+        std::fs::write(path.parent().unwrap().join("backups"), b"x").unwrap();
+        assert!(Db::open(&path).is_err());
+        let conn = Connection::open(&path).unwrap();
+        let v: i64 = conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(v, 1);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn the_migration_can_run_twice_when_two_connections_race() {
+        let path = scratch("race");
+        version_one(&path);
+        let db = Db::open(&path).unwrap();
+        // A second connection that read version 1 before the first finished runs it again.
+        db.conn
+            .execute_batch(&format!(
+                "BEGIN IMMEDIATE; {MIGRATE_1_TO_2} PRAGMA user_version = 2; COMMIT;"
+            ))
+            .unwrap();
+        assert_eq!(version(&db), 2);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_newer_schema_is_still_refused() {
+        let path = scratch("newer");
+        Connection::open(&path)
+            .unwrap()
+            .pragma_update(None, "user_version", 3)
+            .unwrap();
+        assert!(Db::open(&path).is_err());
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_new_database_has_the_learned_table_and_no_snapshot() {
+        let path = scratch("fresh");
+        let db = Db::open(&path).unwrap();
+        assert_eq!(version(&db), 2);
+        assert!(db.conn.prepare("SELECT item_id, at FROM learned").is_ok());
+        assert!(!path.parent().unwrap().join("backups").exists());
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 }

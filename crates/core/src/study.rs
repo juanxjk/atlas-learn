@@ -33,8 +33,10 @@ pub struct Topic {
     pub cards: i64,
     pub questions: i64,
     pub challenges: i64,
-    /// Items a drill session would serve now.
+    /// Items a drill session would serve now, learned ones left out.
     pub due: usize,
+    /// Notes, cards and questions marked as learned, subtopics included.
+    pub learned: i64,
     pub children: Vec<Topic>,
 }
 
@@ -51,6 +53,8 @@ pub struct ListedItem {
     pub id: i64,
     pub revision: i64,
     pub content: serde_json::Value,
+    /// When it was marked as learned, if it is.
+    pub learned_at: Option<i64>,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -61,6 +65,7 @@ struct Counts {
     challenges: i64,
     due: i64,
     new: i64,
+    learned: i64,
 }
 
 /// Builds the children of `parent` and returns them with their summed counts.
@@ -81,12 +86,14 @@ fn build(
         counts.challenges += mine.challenges;
         counts.due += mine.due;
         counts.new += mine.new;
+        counts.learned += mine.learned;
         total.notes += counts.notes;
         total.cards += counts.cards;
         total.questions += counts.questions;
         total.challenges += counts.challenges;
         total.due += counts.due;
         total.new += counts.new;
+        total.learned += counts.learned;
         list.push(Topic {
             id: *id,
             name: name.clone(),
@@ -95,6 +102,7 @@ fn build(
             questions: counts.questions,
             challenges: counts.challenges,
             due: (counts.due + counts.new.min(allowance)) as usize,
+            learned: counts.learned,
             children: below,
         });
     }
@@ -109,12 +117,22 @@ pub enum Prompt {
         id: i64,
         front: String,
         back: String,
+        learned: bool,
     },
     MultipleChoice {
         id: i64,
         prompt: String,
         options: Vec<ShownOption>,
+        learned: bool,
     },
+}
+
+/// What a review would serve, shown before it starts.
+#[derive(Debug, Serialize)]
+pub struct Pool {
+    pub available: usize,
+    /// Learned items that a review leaves out and "include learned" would add.
+    pub learned_excluded: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -141,10 +159,12 @@ impl Db {
                     sum(i.kind = 'note'),
                     sum(i.kind = 'card'),
                     sum(i.kind = 'multiple_choice'),
-                    sum(i.kind IN ('card', 'multiple_choice') AND s.due <= ?1),
-                    sum(i.kind IN ('card', 'multiple_choice') AND s.item_id IS NULL),
-                    sum(i.kind = 'challenge')
+                    sum(i.kind IN ('card', 'multiple_choice') AND s.due <= ?1 AND l.item_id IS NULL),
+                    sum(i.kind IN ('card', 'multiple_choice') AND s.item_id IS NULL AND l.item_id IS NULL),
+                    sum(i.kind = 'challenge'),
+                    sum(l.item_id IS NOT NULL)
              FROM items i LEFT JOIN schedule s ON s.item_id = i.id
+                          LEFT JOIN learned l ON l.item_id = i.id
              GROUP BY i.topic_id",
         )?;
         let rows = stmt.query_map(params![now], |r| {
@@ -156,6 +176,7 @@ impl Db {
                 due: count(4)?,
                 new: count(5)?,
                 challenges: count(6)?,
+                learned: count(7)?,
             };
             Ok((r.get::<_, i64>(0)?, counts))
         })?;
@@ -231,10 +252,11 @@ impl Db {
             title: String,
         }
         let mut stmt = self.conn.prepare(&format!(
-            "{SUBTREE} SELECT id, kind = 'drawing',
-               CASE WHEN kind = 'drawing' THEN json_remove(content, '$.scene') ELSE content END,
-               revision
-             FROM items WHERE topic_id IN sub ORDER BY topic_id, id"
+            "{SUBTREE} SELECT i.id, i.kind = 'drawing',
+               CASE WHEN i.kind = 'drawing' THEN json_remove(i.content, '$.scene') ELSE i.content END,
+               revision, l.at
+             FROM items i LEFT JOIN learned l ON l.item_id = i.id
+             WHERE i.topic_id IN sub ORDER BY i.topic_id, i.id"
         ))?;
         let rows = stmt
             .query_map(params![topic], |r| {
@@ -243,11 +265,12 @@ impl Db {
                     r.get::<_, bool>(1)?,
                     r.get::<_, String>(2)?,
                     r.get::<_, i64>(3)?,
+                    r.get::<_, Option<i64>>(4)?,
                 ))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         rows.into_iter()
-            .map(|(id, is_drawing, content, revision)| {
+            .map(|(id, is_drawing, content, revision, learned_at)| {
                 let content = if is_drawing {
                     let d: ListedDrawing = serde_json::from_str(&content)?;
                     json!({ "type": "drawing", "key": d.key, "tags": d.tags, "title": d.title })
@@ -258,6 +281,7 @@ impl Db {
                     id,
                     revision,
                     content,
+                    learned_at,
                 })
             })
             .collect()
@@ -284,37 +308,79 @@ fn listed(item: Item) -> Result<Value> {
 }
 
 impl Db {
-    /// Due items, then new items up to today's remaining allowance.
-    fn queue_ids(&self, topic: i64, now: i64) -> Result<Vec<i64>> {
+    /// Due items, then new items up to today's remaining allowance. Learned items are left out
+    /// unless `include_learned`.
+    fn queue_ids(&self, topic: i64, include_learned: bool, now: i64) -> Result<Vec<i64>> {
         let ids = |sql: &str, extra: i64| -> Result<Vec<i64>> {
             let mut stmt = self.conn.prepare(&format!("{SUBTREE} {sql}"))?;
-            let rows = stmt.query_map(params![topic, extra], |r| r.get(0))?;
+            let rows = stmt.query_map(params![topic, extra, include_learned], |r| r.get(0))?;
             Ok(rows.collect::<rusqlite::Result<Vec<i64>>>()?)
         };
         let mut queue = ids(
             "SELECT i.id FROM items i JOIN schedule s ON s.item_id = i.id
-             WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice') AND s.due <= ?2",
+             LEFT JOIN learned l ON l.item_id = i.id
+             WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice') AND s.due <= ?2
+               AND (?3 OR l.item_id IS NULL)",
             now,
         )?;
         let introduced = self.introduced_today(now)?;
         queue.extend(ids(
             "SELECT i.id FROM items i LEFT JOIN schedule s ON s.item_id = i.id
+             LEFT JOIN learned l ON l.item_id = i.id
              WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice')
-               AND s.item_id IS NULL
+               AND s.item_id IS NULL AND (?3 OR l.item_id IS NULL)
              ORDER BY random() LIMIT ?2",
             (NEW_PER_DAY - introduced).max(0),
         )?);
         Ok(queue)
     }
 
-    /// A drill session over a topic and its subtopics, mixed together.
+    /// How many items a drill would serve, and how many more learned ones "include learned"
+    /// would add. Both follow the daily limit on new items, so the two figures add up to what
+    /// the longer session serves.
+    pub fn drill_pool(&self, topic: i64, now: i64) -> Result<Pool> {
+        let available = self.queue_ids(topic, false, now)?.len();
+        // Due, learned or not; new and not learned; new and learned.
+        let (due_learned, new_active, new_learned): (i64, i64, i64) = self.conn.query_row(
+            &format!(
+                "{SUBTREE} SELECT
+                   coalesce(sum(s.item_id IS NOT NULL AND s.due <= ?2 AND l.item_id IS NOT NULL), 0),
+                   coalesce(sum(s.item_id IS NULL AND l.item_id IS NULL), 0),
+                   coalesce(sum(s.item_id IS NULL AND l.item_id IS NOT NULL), 0)
+                 FROM items i
+                 LEFT JOIN schedule s ON s.item_id = i.id
+                 LEFT JOIN learned l ON l.item_id = i.id
+                 WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice')"
+            ),
+            params![topic, now],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )?;
+        let allowance = (NEW_PER_DAY - self.introduced_today(now)?).max(0);
+        let extra_new = (new_active + new_learned).min(allowance) - new_active.min(allowance);
+        Ok(Pool {
+            available,
+            learned_excluded: (due_learned + extra_new) as usize,
+        })
+    }
+
+    /// A drill session over a topic and its subtopics, mixed together. Learned items are left out.
     pub fn drill(&self, topic: i64, now: i64) -> Result<Vec<Prompt>> {
-        let mut ids = self.queue_ids(topic, now)?;
+        self.drill_with(topic, false, now)
+    }
+
+    /// [`Db::drill`], with learned items served too when `include_learned`.
+    pub fn drill_with(&self, topic: i64, include_learned: bool, now: i64) -> Result<Vec<Prompt>> {
+        let mut ids = self.queue_ids(topic, include_learned, now)?;
         let mut rng = rand::rng();
         ids.shuffle(&mut rng);
         ids.into_iter()
             .map(|id| match self.item(id)?.0 {
-                Item::Card { front, back, .. } => Ok(Prompt::Card { id, front, back }),
+                Item::Card { front, back, .. } => Ok(Prompt::Card {
+                    id,
+                    front,
+                    back,
+                    learned: self.is_learned(id)?,
+                }),
                 Item::MultipleChoice {
                     prompt, options, ..
                 } => {
@@ -331,6 +397,7 @@ impl Db {
                         id,
                         prompt,
                         options: shown,
+                        learned: self.is_learned(id)?,
                     })
                 }
                 Item::Note { .. } | Item::Challenge { .. } | Item::Drawing { .. } => Err(

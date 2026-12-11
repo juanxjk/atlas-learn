@@ -3,6 +3,7 @@
   import FileUp from "@lucide/svelte/icons/file-up";
   import PenLine from "@lucide/svelte/icons/pen-line";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import { onMount } from "svelte";
   import { failure, type Drawing, type Item } from "./api";
   import { useApi } from "./context";
@@ -10,6 +11,7 @@
   import DrawingEditor from "./DrawingEditor.svelte";
   import DrawingPreview from "./DrawingPreview.svelte";
   import ItemEditor from "./ItemEditor.svelte";
+  import LearnedButton from "./LearnedButton.svelte";
   import { difficultyText } from "./judging";
   import Markdown from "./Markdown.svelte";
   import NoteEditor from "./NoteEditor.svelte";
@@ -61,19 +63,51 @@
     }
   }
 
+  /** Learned items stay in the list, dimmed and below the others, unless hidden. */
+  let showLearned = $state(true);
+  const isLearned = (item: Item) => item.learned_at !== null;
+  const learnedCount = $derived((items ?? []).filter(isLearned).length);
+  const shown = $derived.by(() => {
+    const all = items ?? [];
+    const active = all.filter((i) => !isLearned(i));
+    return showLearned ? [...active, ...all.filter(isLearned)] : active;
+  });
+
+  async function toggleLearned(item: Item) {
+    error = "";
+    try {
+      await api.setLearned([item.id], !isLearned(item));
+      await load();
+      done();
+    } catch (e) {
+      error = failure(e).message;
+    }
+  }
+
   const load = () =>
     api.items(topic).then((v) => (items = v), (e) => (error = failure(e).message));
   onMount(() => {
     load();
   });
 
+  /** A learned item that was just saved: the user chooses whether it goes back to active. */
+  let askReset = $state<Item | null>(null);
+
   function close(saved: boolean) {
+    const edited = editing !== "new" ? editing : null;
     editing = null;
     drawing = null;
     if (saved) {
+      askReset = edited && isLearned(edited) ? edited : null;
       load();
       done();
     }
+  }
+
+  async function answerReset(reset: boolean) {
+    const item = askReset;
+    askReset = null;
+    if (item && reset) await toggleLearned(item);
   }
 
   const draft = (item: Item | "new") =>
@@ -83,6 +117,15 @@
 </script>
 
 {#if error}<p class="text-bad">{error}</p>{/if}
+{#if askReset && !editing && !drawing}
+  <div class="panel" role="alert">
+    <p>{t("browse.resetAsk")}</p>
+    <div class="actions">
+      <button class="btn" onclick={() => answerReset(true)}><RotateCcw size={15} /> {t("browse.unlearn")}</button>
+      <button class="btn" onclick={() => answerReset(false)}>{t("browse.keepLearned")}</button>
+    </div>
+  </div>
+{/if}
 {#if drawing}
   <DrawingEditor {topic} drawing={drawing === "new" ? null : drawing} {close} />
 {:else if editing && editing !== "new" && (editing.content.type === "card" || editing.content.type === "multiple_choice")}
@@ -97,17 +140,26 @@
     <FileUp size={16} /> {t("browse.importDrawing")}
     <input class="sr-only" type="file" accept=".excalidraw,application/json" onchange={importFile} />
   </label>
+  {#if learnedCount}
+    <label class="inline-flex items-center gap-2">
+      <input type="checkbox" bind:checked={showLearned} /> {t("browse.showLearned", { count: learnedCount })}
+    </label>
+  {/if}
 </div>
-{#each items ?? [] as item (item.id)}
+{#each shown as item (item.id)}
   {@const content = item.content}
-  <article class="panel">
+  <article class="panel relative pr-12">
+    {#if content.type === "note" || content.type === "card" || content.type === "multiple_choice"}
+      <LearnedButton learned={isLearned(item)} toggle={() => toggleLearned(item)} />
+    {/if}
+    <div class:opacity-60={isLearned(item)}>
     {#if content.type === "note"}
-      <small>{t("browse.note")}</small>
+      <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <h3>{content.title}</h3>
       <Markdown source={content.body} />
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}
-      <small>{t("browse.card")}</small>
+      <small>{t("browse.card")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <Markdown source={content.front} />
       <details><summary>{t("browse.answer")}</summary><Markdown source={content.back} /></details>
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
@@ -122,7 +174,7 @@
       <Markdown source={content.prompt} />
       <div class="actions"><button class="btn" onclick={() => openChallenge(item.id)}>{t("browse.openChallenge")}</button></div>
     {:else}
-      <small>{t("browse.question")}</small>
+      <small>{t("browse.question")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <Markdown source={content.prompt} />
       <details>
         <summary>{t("browse.optionsAnswer")}</summary>
@@ -135,7 +187,8 @@
       </details>
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {/if}
+    </div>
   </article>
 {/each}
-{#if items && !items.length}<p>{t("browse.empty")}</p>{/if}
+{#if items && !items.length}<p>{t("browse.empty")}</p>{:else if items && !shown.length}<p>{t("browse.allHidden")}</p>{/if}
 {/if}
