@@ -18,7 +18,7 @@ Rules on branches, plans and commits are in `AGENTS.md` at the repository root. 
 
 - Read the code that will change. Name files, crates (`core`, `desktop`, and `mcp`, which is planned and does not exist yet) and Tauri commands precisely.
 - Check the toolchain without installing anything: Rust and Node are pinned in `.tool-versions` and managed with asdf (`asdf current`). A version change is a checklist item and needs approval. Do not use `rustup override` or a `rust-toolchain.toml` that bypasses asdf.
-- For every new dependency, check the current version and license from its source, not from memory. Record name, version and license.
+- For every new dependency, check the current version and license from its source, not from memory. Record name, version and license. If it is not permissive (see the license rule in `AGENTS.md`), or the license cannot be verified, list it as an open question for the user instead of choosing it. The same goes for bundled fonts, icons, images and copied text or code.
 - Mark anything still unverified as an assumption or open question.
 
 ## 3. Write the checklist
