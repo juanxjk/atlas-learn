@@ -1,0 +1,377 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use atlas_core::profile_folder::{self as pf, Manifest};
+use atlas_core::profiles::{DEFAULT_ID, FolderMode, Profiles, Session, stats};
+use atlas_core::{Db, ImportOptions};
+use rusqlite::Connection;
+
+const NOW: i64 = 1_800_000_000;
+
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("atlas-mv-{:x}", rand::random::<u64>()));
+        fs::create_dir_all(&path).unwrap();
+        Folder(fs::canonicalize(path).unwrap())
+    }
+
+    fn store(&self) -> Profiles {
+        Profiles::new(self.0.join("atlas.db")).unwrap()
+    }
+
+    fn session(&self) -> Session {
+        Session::start(self.store(), NOW).unwrap()
+    }
+
+    fn dir(&self, name: &str) -> PathBuf {
+        let path = self.0.join(name);
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    fn own_place(&self, id: &str) -> PathBuf {
+        self.0.join("atlas.profiles").join(id)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn add(db: &mut Db, topic: &str) {
+    let text = format!(
+        r#"{{"version":1,"topic":["{topic}"],"items":[{{"type":"card","front":"q","back":"a"}}]}}"#
+    );
+    let options = ImportOptions {
+        create_topics: true,
+        update_existing: false,
+    };
+    db.import(&text, "test", options, NOW).unwrap();
+}
+
+fn topics(path: &Path) -> Vec<String> {
+    let mut found: Vec<String> = Db::open(path)
+        .unwrap()
+        .topics(NOW)
+        .unwrap()
+        .into_iter()
+        .map(|t| t.name)
+        .collect();
+    found.sort();
+    found
+}
+
+fn rejected(result: atlas_core::Result<impl std::fmt::Debug>, part: &str) {
+    let message = result.unwrap_err().to_string();
+    assert!(
+        message.contains(part),
+        "{message:?} should mention {part:?}"
+    );
+}
+
+/// A session that has an extra profile with one topic in it.
+fn with_ana(folder: &Folder) -> (Session, String) {
+    let mut session = folder.session();
+    let ana = session.create("Ana").unwrap();
+    session.switch(&ana, NOW).unwrap();
+    add(session.db(&ana).unwrap(), "Ana's topic");
+    (session, ana)
+}
+
+#[test]
+fn the_open_profile_moves_with_every_write_and_keeps_working() {
+    let folder = Folder::new();
+    let (mut session, ana) = with_ana(&folder);
+    let there = folder.dir("elsewhere");
+
+    session
+        .set_folder(&ana, Some(&there), FolderMode::Move, NOW)
+        .unwrap();
+    // Written before and after the move, and both are in the new place.
+    add(session.db(&ana).unwrap(), "After");
+    drop(session);
+    assert_eq!(topics(&pf::db_path(&there)), ["After", "Ana's topic"]);
+    assert!(there.join("files").is_dir());
+    assert_eq!(
+        pf::read_manifest(&there).unwrap().unwrap().id,
+        ana,
+        "the manifest says whose it is"
+    );
+    // The old place no longer looks like a profile, and nothing was deleted.
+    let old = folder.own_place(&ana);
+    assert!(!pf::holds_profile(&old));
+    let kept: Vec<String> = fs::read_dir(&old)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|n| n.contains(".moved-"))
+        .collect();
+    assert!(
+        kept.iter().any(|n| n.starts_with("profile.db.moved-")),
+        "{kept:?}"
+    );
+    // It opens from there at the next start, and is listed with its folder.
+    let again = Session::start(folder.store(), NOW).unwrap();
+    let list = again.list().unwrap();
+    assert_eq!(list.active, ana);
+    let listed = list.profiles.iter().find(|p| p.id == ana).unwrap();
+    assert_eq!(listed.folder.as_deref(), there.to_str());
+}
+
+#[test]
+fn another_profile_moves_while_it_is_not_open_and_a_profile_moves_back() {
+    let folder = Folder::new();
+    let (mut session, ana) = with_ana(&folder);
+    session.switch(DEFAULT_ID, NOW).unwrap();
+    let there = folder.dir("drive");
+
+    session
+        .set_folder(&ana, Some(&there), FolderMode::Move, NOW)
+        .unwrap();
+    assert_eq!(topics(&pf::db_path(&there)), ["Ana's topic"]);
+    session.switch(&ana, NOW).unwrap();
+    add(session.db(&ana).unwrap(), "Second");
+
+    // Back to its own place in the data root: the old files there were set aside, so it works.
+    session
+        .set_folder(&ana, None, FolderMode::Move, NOW)
+        .unwrap();
+    add(session.db(&ana).unwrap(), "Third");
+    drop(session);
+    assert_eq!(
+        topics(&pf::db_path(&folder.own_place(&ana))),
+        ["Ana's topic", "Second", "Third"]
+    );
+    assert!(
+        !pf::holds_profile(&there),
+        "the folder it left is set aside too"
+    );
+    let registry = folder.store().load().unwrap();
+    assert_eq!(
+        registry
+            .profiles
+            .iter()
+            .find(|p| p.id == ana)
+            .unwrap()
+            .folder,
+        None
+    );
+    // And away again.
+    let mut session = Session::start(folder.store(), NOW).unwrap();
+    session
+        .set_folder(&ana, Some(&there), FolderMode::Move, NOW)
+        .unwrap();
+    assert_eq!(topics(&pf::db_path(&there)).len(), 3);
+}
+
+#[test]
+fn a_move_that_fails_leaves_the_profile_working_where_it_was() {
+    let folder = Folder::new();
+    let (mut session, ana) = with_ana(&folder);
+    // A tree too deep to copy fails after the database was already placed.
+    let mut deep = folder.own_place(&ana).join("files");
+    for n in 0..10 {
+        deep = deep.join(format!("d{n}"));
+    }
+    fs::create_dir_all(&deep).unwrap();
+    let there = folder.dir("target");
+
+    rejected(
+        session.set_folder(&ana, Some(&there), FolderMode::Move, NOW),
+        "nested too deeply",
+    );
+    assert!(!pf::holds_profile(&there), "nothing is left behind");
+    add(session.db(&ana).unwrap(), "Still here");
+    assert_eq!(session.list().unwrap().active, ana);
+    drop(session);
+    assert_eq!(
+        topics(&pf::db_path(&folder.own_place(&ana))),
+        ["Ana's topic", "Still here"]
+    );
+}
+
+#[test]
+fn a_folder_that_holds_a_profile_is_never_overwritten_by_a_move() {
+    let folder = Folder::new();
+    let (mut session, ana) = with_ana(&folder);
+    let bia = session.create("Bia").unwrap();
+    let there = folder.dir("busy");
+    session
+        .set_folder(&bia, Some(&there), FolderMode::Move, NOW)
+        .unwrap();
+    let before = fs::read(pf::db_path(&there)).unwrap();
+    rejected(
+        session.set_folder(&ana, Some(&there), FolderMode::Move, NOW),
+        "already used",
+    );
+    assert_eq!(fs::read(pf::db_path(&there)).unwrap(), before);
+    // A folder with a profile that nobody lists is refused too, for a move.
+    let stray = folder.dir("stray");
+    pf::create_layout(
+        &stray,
+        &Manifest {
+            format: pf::FORMAT,
+            id: "ffffffffffffffff".into(),
+            name: "Stray".into(),
+        },
+    )
+    .unwrap();
+    rejected(
+        session.set_folder(&ana, Some(&stray), FolderMode::Move, NOW),
+        "already holds a profile",
+    );
+}
+
+#[test]
+fn two_profiles_cannot_share_a_folder_or_nest_folders_or_use_the_data_root() {
+    let folder = Folder::new();
+    let (mut session, ana) = with_ana(&folder);
+    let bia = session.create("Bia").unwrap();
+    let there = folder.dir("shared");
+    session
+        .set_folder(&ana, Some(&there), FolderMode::Move, NOW)
+        .unwrap();
+    let inside = there.join("inner");
+    fs::create_dir_all(&inside).unwrap();
+    for target in [&there, &inside, &folder.0] {
+        rejected(
+            session.set_folder(&bia, Some(target), FolderMode::Use, NOW),
+            "already used",
+        );
+    }
+    rejected(
+        session.set_folder(
+            &bia,
+            Some(&folder.own_place(DEFAULT_ID)),
+            FolderMode::Move,
+            NOW,
+        ),
+        "already used",
+    );
+}
+
+#[test]
+fn using_a_folder_that_already_holds_a_profile_opens_what_it_holds() {
+    let folder = Folder::new();
+    let (mut session, ana) = with_ana(&folder);
+    // A profile made elsewhere, as a copy brought from another computer would be.
+    let foreign = folder.dir("foreign");
+    let m = Manifest {
+        format: pf::FORMAT,
+        id: "eeeeeeeeeeeeeeee".into(),
+        name: "Elsewhere".into(),
+    };
+    pf::create_layout(&foreign, &m).unwrap();
+    add(
+        &mut Db::open(&pf::db_path(&foreign)).unwrap(),
+        "From elsewhere",
+    );
+
+    session
+        .set_folder(&ana, Some(&foreign), FolderMode::Use, NOW)
+        .unwrap();
+    assert_eq!(topics(&pf::db_path(&foreign)), ["From elsewhere"]);
+    let names: Vec<String> = session
+        .db(&ana)
+        .unwrap()
+        .topics(NOW)
+        .unwrap()
+        .into_iter()
+        .map(|t| t.name)
+        .collect();
+    assert_eq!(names, ["From elsewhere"], "the open profile switched to it");
+    // Ana's old data was not touched.
+    assert_eq!(
+        topics(&pf::db_path(&folder.own_place(&ana))),
+        ["Ana's topic"]
+    );
+}
+
+#[test]
+fn using_a_folder_that_is_not_a_good_profile_is_refused() {
+    let folder = Folder::new();
+    let (mut session, ana) = with_ana(&folder);
+    let empty = folder.dir("empty");
+    rejected(
+        session.set_folder(&ana, Some(&empty), FolderMode::Use, NOW),
+        "does not hold a profile",
+    );
+    let newer = folder.dir("newer");
+    pf::create_layout(
+        &newer,
+        &Manifest {
+            format: pf::FORMAT,
+            id: "dddddddddddddddd".into(),
+            name: "N".into(),
+        },
+    )
+    .unwrap();
+    let conn = Connection::open(pf::db_path(&newer)).unwrap();
+    conn.pragma_update(None, "user_version", 99).unwrap();
+    drop(conn);
+    rejected(
+        session.set_folder(&ana, Some(&newer), FolderMode::Use, NOW),
+        "newer version",
+    );
+    let format = folder.dir("format");
+    fs::write(
+        format.join("profile.json"),
+        br#"{"format":9,"id":"x","name":"y"}"#,
+    )
+    .unwrap();
+    rejected(
+        session.set_folder(&ana, Some(&format), FolderMode::Use, NOW),
+        "newer version",
+    );
+    assert_eq!(session.list().unwrap().active, ana);
+}
+
+#[test]
+fn a_profile_open_in_another_copy_of_the_app_cannot_be_moved_or_opened() {
+    let folder = Folder::new();
+    let (first, ana) = with_ana(&folder);
+    // A second copy of the app on the same data: it starts on the default profile.
+    let mut second = Session::start(folder.store(), NOW).unwrap();
+    let there = folder.dir("away");
+    rejected(
+        second.set_folder(&ana, Some(&there), FolderMode::Move, NOW),
+        "another copy",
+    );
+    rejected(second.switch(&ana, NOW), "another copy");
+    assert!(!pf::holds_profile(&there));
+    drop(first);
+    second.switch(&ana, NOW).unwrap();
+}
+
+#[test]
+fn a_profile_whose_folder_is_gone_is_unavailable_and_never_recreated() {
+    let folder = Folder::new();
+    let (mut session, ana) = with_ana(&folder);
+    let drive = folder.dir("drive");
+    let there = drive.join("ana");
+    fs::create_dir_all(&there).unwrap();
+    session
+        .set_folder(&ana, Some(&there), FolderMode::Move, NOW)
+        .unwrap();
+    session.switch(DEFAULT_ID, NOW).unwrap();
+    fs::remove_dir_all(&drive).unwrap();
+
+    let counted = stats(session.files().unwrap());
+    let of = |id: &str| counted.iter().find(|s| s.id == id).unwrap();
+    assert!(!of(&ana).available && of(&ana).figures.is_none());
+    assert!(of(DEFAULT_ID).available);
+    rejected(session.switch(&ana, NOW), "is missing");
+    assert!(!drive.exists(), "the missing folder was not made again");
+    // A start that finds it as the last used one falls back, with a reason.
+    drop(session);
+    let store = folder.store();
+    store.set_current(&ana).unwrap();
+    let again = Session::start(store, NOW).unwrap();
+    let list = again.list().unwrap();
+    assert_eq!(list.active, DEFAULT_ID);
+    assert!(list.warning.unwrap().contains("Ana"));
+    assert!(!drive.exists());
+}

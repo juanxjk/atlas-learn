@@ -47,6 +47,15 @@ pub struct Registry {
     pub profiles: Vec<Profile>,
 }
 
+/// What to do with a profile's data when it gets a folder of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FolderMode {
+    /// Copy the profile there. The old database and manifest are set aside, not deleted.
+    Move,
+    /// The folder already holds the profile: use what it holds.
+    Use,
+}
+
 pub struct Profiles {
     /// The old default database, which names everything else.
     main: PathBuf,
@@ -165,6 +174,108 @@ impl Session {
 
     pub fn rename(&self, id: &str, name: &str) -> Result<()> {
         self.store.rename(id, name)
+    }
+
+    /// Gives a profile a folder of its own (`Some`), or brings it back to its place in the data
+    /// root (`None`). The open profile may be moved: the copy is taken from the live connection while
+    /// nothing else can write, and the new connection takes over before the old one is dropped.
+    /// Whatever goes wrong, the profile keeps working where it was. Nothing is deleted.
+    pub fn set_folder(
+        &mut self,
+        id: &str,
+        folder: Option<&Path>,
+        mode: FolderMode,
+        now: i64,
+    ) -> Result<()> {
+        let registry = self.store.load()?;
+        let profile = find(&registry, id)?.clone();
+        let current = self.store.folder_of(&profile);
+        let target = self.store.target_folder(&registry, &profile, folder)?;
+        // Compared in canonical form: a data root may sit behind a symbolic link.
+        if fs::canonicalize(&current).is_ok_and(|c| c == target) {
+            return Err(Error::Rejected(
+                "that profile already uses that folder".into(),
+            ));
+        }
+        let active = id == self.active;
+        // No other copy of the app may be using it, and the moving one is the open one.
+        let held = if active {
+            None
+        } else {
+            if !current.is_dir() {
+                return Err(Error::Rejected(
+                    "the file of this profile is missing".into(),
+                ));
+            }
+            Some(profile_folder::lock(&current)?.ok_or_else(|| {
+                Error::Rejected("this profile is open in another copy of the app".into())
+            })?)
+        };
+        let manifest = Manifest {
+            format: profile_folder::FORMAT,
+            id: profile.id.clone(),
+            name: profile.name.clone(),
+        };
+        let mut made: Vec<PathBuf> = Vec::new();
+        let stored = if mode == FolderMode::Move {
+            if profile_folder::holds_profile(&target) {
+                return Err(Error::Rejected(
+                    "that folder already holds a profile".into(),
+                ));
+            }
+            let from = profile_folder::db_path(&current);
+            let separate;
+            let source = if active {
+                &self.db.conn
+            } else {
+                separate = Connection::open_with_flags(&from, OpenFlags::SQLITE_OPEN_READ_ONLY)
+                    .map_err(|_| Error::Rejected("the file of this profile is missing".into()))?;
+                &separate
+            };
+            made = profile_folder::copy_into(source, Some(&current), &target, &manifest)?;
+            Ok(())
+        } else {
+            profile_folder::check_foreign(&target).map(|_| ())
+        };
+        let outcome = stored.and_then(|()| {
+            // The new place is opened and owned before anything is committed.
+            let opened = if active {
+                let owner = profile_folder::lock(&target)?.ok_or_else(|| {
+                    Error::Rejected("this profile is open in another copy of the app".into())
+                })?;
+                let db = Db::open(&profile_folder::db_path(&target))?;
+                Some((db, owner))
+            } else {
+                None
+            };
+            // A folder of its own is stored as chosen; the place in the data root as nothing.
+            let own = folder.map(|_| target.to_string_lossy().into_owned());
+            self.store
+                .app()?
+                .immediate(|tx| app_db::set_folder(tx, id, own.as_deref()))?;
+            Ok(opened)
+        });
+        match outcome {
+            Err(error) => {
+                for file in made {
+                    let _ = fs::remove_file(file);
+                }
+                Err(error)
+            }
+            Ok(opened) => {
+                if let Some((db, owner)) = opened {
+                    // The old connection and lock are let go here.
+                    self.db = db;
+                    self._owner = owner;
+                }
+                if mode == FolderMode::Move {
+                    // So the old place no longer looks like the profile, and it can move back.
+                    let _ = profile_folder::set_aside(&current, now);
+                }
+                drop(held);
+                Ok(())
+            }
+        }
     }
 
     /// Opens another profile. On failure the current one stays open.
@@ -337,6 +448,36 @@ impl Profiles {
         let profile = find(&registry, id)?.clone();
         let folder = self.folder_of(&profile);
         Ok((profile, folder))
+    }
+
+    /// Where a profile's folder would be: the chosen one, checked, or its own place in the data root.
+    /// A folder may belong to one profile only, and may not lie inside another profile's folder
+    /// or in the data root's own place for profiles.
+    fn target_folder(
+        &self,
+        registry: &Registry,
+        profile: &Profile,
+        chosen: Option<&Path>,
+    ) -> Result<PathBuf> {
+        let taken = || Error::Rejected("that folder is already used by another profile".into());
+        let Some(chosen) = chosen else {
+            let own = self.root.join(&profile.id);
+            fs::create_dir_all(&own)?;
+            return fs::canonicalize(own).map_err(Error::from);
+        };
+        let target = crate::folders::validate_folder(chosen)?;
+        let root = fs::canonicalize(&self.root).unwrap_or_else(|_| self.root.clone());
+        if target.starts_with(&root) {
+            return Err(taken());
+        }
+        for other in registry.profiles.iter().filter(|p| p.id != profile.id) {
+            let there = self.folder_of(other);
+            let there = fs::canonicalize(&there).unwrap_or(there);
+            if target.starts_with(&there) || there.starts_with(&target) {
+                return Err(taken());
+            }
+        }
+        Ok(target)
     }
 
     /// Opens a listed profile. Only the default one gets the example studies.
