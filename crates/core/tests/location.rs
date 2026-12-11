@@ -140,15 +140,15 @@ fn a_saved_folder_that_is_gone_falls_back_and_says_why() {
     let chosen = folder.dir("gone");
     let current = folder.dir("old").join(DB_NAME);
     location::choose(&folder.config(), &chosen, &current, Mode::Use).unwrap();
-    fs::remove_dir(&chosen).unwrap();
+    fs::remove_dir_all(&chosen).unwrap();
 
     let resolved = location::resolve(Some(&folder.config())).unwrap();
     assert!(!resolved.custom);
-    assert!(resolved.warning.unwrap().contains("could not be used"));
+    assert_eq!(resolved.warning.unwrap().reason, "unusable");
     // An unreadable file is reported too, and kept.
     fs::write(folder.config(), b"not json").unwrap();
     let resolved = location::resolve(Some(&folder.config())).unwrap();
-    assert!(resolved.warning.unwrap().contains("could not be read"));
+    assert_eq!(resolved.warning.unwrap().reason, "unreadable");
     assert_eq!(fs::read(folder.config()).unwrap(), b"not json");
 }
 
@@ -186,7 +186,10 @@ fn the_folder_in_use_cannot_be_chosen_again() {
 }
 
 #[test]
-fn moving_copies_every_profile_and_leaves_the_source_alone() {
+fn moving_happens_at_the_next_start_and_takes_what_was_written_meanwhile() {
+    if !env_free() {
+        return;
+    }
     let folder = Folder::new();
     let old = folder.dir("old");
     let store = Profiles::new(old.join(DB_NAME)).unwrap();
@@ -195,40 +198,52 @@ fn moving_copies_every_profile_and_leaves_the_source_alone() {
     drop(default);
     let ana = store.create("Ana").unwrap();
     add(&mut store.open(&ana.id, NOW).unwrap());
-    let before: Vec<_> = {
-        let mut names: Vec<_> = fs::read_dir(&old)
-            .unwrap()
-            .map(|e| e.unwrap().file_name())
-            .collect();
-        names.sort();
-        names
-    };
 
     let new = folder.dir("new");
     location::choose(&folder.config(), &new, &old.join(DB_NAME), Mode::Move).unwrap();
+    assert_eq!(
+        fs::read_dir(&new).unwrap().count(),
+        0,
+        "nothing is copied yet"
+    );
+
+    // The app keeps running on the old folder until it restarts.
+    let more =
+        r#"{"version":1,"topic":["Later"],"items":[{"type":"card","front":"q","back":"a"}]}"#;
+    let options = ImportOptions {
+        create_topics: true,
+        update_existing: false,
+    };
+    store
+        .open(DEFAULT_ID, NOW)
+        .unwrap()
+        .import(more, "test", options, NOW)
+        .unwrap();
+    let before = fs::read_dir(&old).unwrap().count();
+
+    let resolved = location::resolve(Some(&folder.config())).unwrap();
+    assert!(resolved.custom && resolved.warning.is_none());
+    assert_eq!(resolved.main, new.join(DB_NAME));
 
     let moved = Profiles::new(new.join(DB_NAME)).unwrap();
     let registry = moved.load().unwrap();
     let names: Vec<_> = registry.profiles.iter().map(|p| p.name.as_str()).collect();
     assert_eq!(names, ["Default", "Ana"]);
-    assert!(topics(&moved.open(DEFAULT_ID, NOW).unwrap()).contains(&"Mine".to_string()));
+    let default_topics = topics(&moved.open(DEFAULT_ID, NOW).unwrap());
+    assert!(
+        default_topics.contains(&"Mine".to_string())
+            && default_topics.contains(&"Later".to_string())
+    );
     assert_eq!(topics(&moved.open(&ana.id, NOW).unwrap()), ["Mine"]);
+    assert!(
+        fs::read_dir(&old).unwrap().count() >= before,
+        "the old folder keeps its files"
+    );
 
-    let after: Vec<_> = {
-        let mut names: Vec<_> = fs::read_dir(&old)
-            .unwrap()
-            .map(|e| e.unwrap().file_name())
-            .collect();
-        names.sort();
-        names
-    };
-    // The source keeps its files (SQLite may add or drop -wal and -shm ones).
-    for name in before
-        .iter()
-        .filter(|n| !n.to_string_lossy().contains("-wal") && !n.to_string_lossy().contains("-shm"))
-    {
-        assert!(after.contains(name), "{name:?} is gone from the old folder");
-    }
+    // Used once: the next start only opens the folder.
+    let saved = fs::read_to_string(folder.config()).unwrap();
+    assert!(!saved.contains("move_from"));
+    assert!(location::resolve(Some(&folder.config())).unwrap().custom);
 }
 
 #[test]
@@ -253,19 +268,75 @@ fn moving_never_replaces_data_already_in_the_folder() {
 }
 
 #[test]
-fn a_failed_move_leaves_no_partial_files() {
+fn a_failed_move_opens_the_default_folder_and_leaves_no_partial_files() {
+    if !env_free() {
+        return;
+    }
     let folder = Folder::new();
     let old = folder.dir("old");
     add(&mut Db::open(&old.join(DB_NAME)).unwrap());
     // A profile file that is not a database makes the copy fail halfway.
     fs::write(old.join("atlas.db.profile-0123456789abcdef.db"), b"junk").unwrap();
     let new = folder.dir("new");
+    location::choose(&folder.config(), &new, &old.join(DB_NAME), Mode::Move).unwrap();
 
-    assert!(location::choose(&folder.config(), &new, &old.join(DB_NAME), Mode::Move).is_err());
+    let resolved = location::resolve(Some(&folder.config())).unwrap();
+    assert!(!resolved.custom);
+    assert_eq!(resolved.warning.unwrap().reason, "move_failed");
     assert_eq!(
         fs::read_dir(&new).unwrap().count(),
         0,
         "partial copy removed"
     );
-    assert!(!folder.config().exists());
+    assert!(
+        !fs::read_to_string(folder.config())
+            .unwrap()
+            .contains("move_from")
+    );
+}
+
+#[test]
+fn a_file_that_appears_in_the_target_is_never_removed_by_the_cleanup() {
+    if !env_free() {
+        return;
+    }
+    let folder = Folder::new();
+    let old = folder.dir("old");
+    add(&mut Db::open(&old.join(DB_NAME)).unwrap());
+    let new = folder.dir("new");
+    location::choose(&folder.config(), &new, &old.join(DB_NAME), Mode::Move).unwrap();
+    // Somebody puts a database there after the choice was made.
+    add(&mut Db::open(&new.join(DB_NAME)).unwrap());
+
+    let resolved = location::resolve(Some(&folder.config())).unwrap();
+    assert!(!resolved.custom && resolved.warning.is_some());
+    assert_eq!(topics(&Db::open(&new.join(DB_NAME)).unwrap()), ["Mine"]);
+}
+
+#[test]
+fn using_an_empty_folder_makes_its_database_and_a_missing_one_is_noticed() {
+    if !env_free() {
+        return;
+    }
+    let folder = Folder::new();
+    let chosen = folder.dir("drive");
+    let current = folder.dir("old").join(DB_NAME);
+    location::choose(&folder.config(), &chosen, &current, Mode::Use).unwrap();
+    assert!(chosen.join(DB_NAME).exists());
+
+    // Like a drive that is not mounted: the folder is there but its database is not.
+    fs::remove_file(chosen.join(DB_NAME)).unwrap();
+    let resolved = location::resolve(Some(&folder.config())).unwrap();
+    assert!(!resolved.custom, "no fresh database is made in its place");
+    assert_eq!(resolved.warning.unwrap().reason, "unusable");
+    assert!(!chosen.join(DB_NAME).exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn network_shares_are_refused() {
+    rejected(
+        location::validate_folder(Path::new(r"\\server\share\atlas")),
+        "network share",
+    );
 }

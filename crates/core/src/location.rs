@@ -29,6 +29,18 @@ const MAX_PATH: usize = 1024;
 struct Saved {
     version: u64,
     folder: String,
+    /// The database to copy into the folder at the next start (the "move my data" choice).
+    /// Doing it at start means nothing written before the restart is left behind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    move_from: Option<String>,
+}
+
+/// Why a saved folder was not used. `reason` names the situation and `message` is the English
+/// text of the refusal behind it, which the interface translates.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Warning {
+    pub reason: &'static str,
+    pub message: String,
 }
 
 /// The data folder in use.
@@ -41,7 +53,7 @@ pub struct Resolved {
     /// `ATLAS_LEARN_DB` is set, so it decides and the choice is ignored.
     pub env: bool,
     /// Why a saved folder was not used.
-    pub warning: Option<String>,
+    pub warning: Option<Warning>,
 }
 
 /// What a candidate folder already holds.
@@ -84,38 +96,76 @@ pub fn resolve(config: Option<&Path>) -> Result<Resolved> {
     let default = default_folder()
         .ok_or_else(|| Error::Rejected("no data folder on this system".into()))?
         .join(DB_NAME);
-    let fallback = |warning: Option<String>| Resolved {
+    let fallback = |warning: Option<Warning>| Resolved {
         main: default.clone(),
         custom: false,
         env: false,
         warning,
     };
+    let warn = |reason, e: Error| {
+        Some(Warning {
+            reason,
+            message: e.to_string(),
+        })
+    };
     let Some(config) = config else {
         return Ok(fallback(None));
     };
-    match read(config) {
-        Ok(None) => Ok(fallback(None)),
-        Ok(Some(folder)) => {
-            match validate_folder(&folder).and_then(|f| check_target(&f).map(|_| f)) {
-                Ok(folder) => Ok(Resolved {
-                    main: folder.join(DB_NAME),
-                    custom: true,
-                    env: false,
-                    warning: None,
-                }),
-                Err(e) => Ok(fallback(Some(format!(
-                    "The chosen data folder could not be used ({e}). The default folder is open instead."
-                )))),
-            }
+    let saved = match read(config) {
+        Ok(None) => return Ok(fallback(None)),
+        Ok(Some(saved)) => saved,
+        Err(e) => return Ok(fallback(warn("unreadable", e))),
+    };
+    let folder =
+        match validate_folder(Path::new(&saved.folder)).and_then(|f| check_target(&f).map(|_| f)) {
+            Ok(folder) => folder,
+            Err(e) => return Ok(fallback(warn("unusable", e))),
+        };
+    let main = folder.join(DB_NAME);
+    if let Some(from) = saved.move_from {
+        // The choice is used once, whatever happens, so a failure cannot repeat at every start.
+        let moved = move_now(Path::new(&from), &main);
+        let _ = save(config, &folder, None);
+        if let Err(e) = moved {
+            return Ok(fallback(warn("move_failed", e)));
         }
-        Err(e) => Ok(fallback(Some(format!(
-            "The saved data folder could not be read ({e}). The default folder is open instead."
-        )))),
+    } else if !main.exists() {
+        return Ok(fallback(warn(
+            "unusable",
+            Error::Rejected("the folder has no Atlas Learn database".into()),
+        )));
     }
+    Ok(Resolved {
+        main,
+        custom: true,
+        env: false,
+        warning: None,
+    })
 }
 
-/// The saved folder, or `None` if none was chosen.
-fn read(config: &Path) -> Result<Option<PathBuf>> {
+/// The pending move, at start: into a folder that still holds no data.
+fn move_now(from: &Path, main: &Path) -> Result<()> {
+    let folder = main.parent().unwrap_or(main);
+    if check_target(folder)?.has_data {
+        return Err(Error::Rejected(
+            "that folder already holds Atlas Learn data, so nothing was moved".into(),
+        ));
+    }
+    copy_all(from, main)?;
+    ensure_main(main)
+}
+
+/// A folder chosen for use needs its default database, so that a folder which is
+/// empty only because a drive is not mounted is noticed at start.
+fn ensure_main(main: &Path) -> Result<()> {
+    if !main.exists() {
+        crate::Db::open(main)?;
+    }
+    Ok(())
+}
+
+/// The saved choice, or `None` if none was made.
+fn read(config: &Path) -> Result<Option<Saved>> {
     let bytes = match fs::read(config) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
@@ -127,7 +177,7 @@ fn read(config: &Path) -> Result<Option<PathBuf>> {
             "it was saved by a newer version of the app".into(),
         ));
     }
-    Ok(Some(saved.folder.into()))
+    Ok(Some(saved))
 }
 
 /// Checks a folder and returns it in its canonical form.
@@ -153,10 +203,12 @@ pub fn validate_folder(path: &Path) -> Result<PathBuf> {
             "the folder path must not contain \"..\"".into(),
         ));
     }
+    refuse_network(path)?;
     let folder = fs::canonicalize(path).map_err(|e| match e.kind() {
         ErrorKind::NotFound => Error::Rejected("the folder does not exist".into()),
         _ => e.into(),
     })?;
+    refuse_network(&folder)?;
     if !folder.is_dir() {
         return Err(Error::Rejected("that is not a folder".into()));
     }
@@ -178,6 +230,19 @@ pub fn validate_folder(path: &Path) -> Result<PathBuf> {
         .map_err(|_| Error::Rejected("the folder is not writable".into()))?;
     let _ = fs::remove_file(&probe);
     Ok(folder)
+}
+
+/// SQLite's write-ahead log is not safe on network shares.
+fn refuse_network(path: &Path) -> Result<()> {
+    use std::path::Prefix;
+    if let Some(Component::Prefix(prefix)) = path.components().next()
+        && matches!(prefix.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..))
+    {
+        return Err(Error::Rejected(
+            "the folder is on a network share, which is not safe for a database".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// Every database file a folder holds: the default profile's, then the others.
@@ -229,9 +294,9 @@ fn name(file: &Path) -> String {
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
 }
 
-/// Saves the chosen folder. With `Mode::Move`, the data of `current` is copied
-/// into the (empty) folder first. Neither folder is changed otherwise.
-/// The new folder takes effect when the app starts again.
+/// Saves the chosen folder; it takes effect when the app starts again.
+/// With `Mode::Move`, the data of `current` is copied into the (empty) folder at that start,
+/// so what is written until then is not left behind. Neither folder is deleted or overwritten.
 pub fn choose(config: &Path, folder: &Path, current: &Path, mode: Mode) -> Result<()> {
     let folder = validate_folder(folder)?;
     let target = check_target(&folder)?;
@@ -242,15 +307,23 @@ pub fn choose(config: &Path, folder: &Path, current: &Path, mode: Mode) -> Resul
     if same {
         return Err(Error::Rejected("that folder is already in use".into()));
     }
-    if mode == Mode::Move {
-        if target.has_data {
-            return Err(Error::Rejected(
-                "that folder already holds Atlas Learn data, so nothing was moved".into(),
-            ));
+    match mode {
+        Mode::Move => {
+            if target.has_data {
+                return Err(Error::Rejected(
+                    "that folder already holds Atlas Learn data, so nothing was moved".into(),
+                ));
+            }
+            let from = current
+                .to_str()
+                .ok_or_else(|| Error::Rejected("the folder path is not valid text".into()))?;
+            save(config, &folder, Some(from.into()))
         }
-        copy_all(current, &folder.join(DB_NAME))?;
+        Mode::Use => {
+            ensure_main(&folder.join(DB_NAME))?;
+            save(config, &folder, None)
+        }
     }
-    save(config, &folder)
 }
 
 /// Goes back to the default folder. No data is touched.
@@ -261,13 +334,14 @@ pub fn use_default(config: &Path) -> Result<()> {
     }
 }
 
-fn save(config: &Path, folder: &Path) -> Result<()> {
+fn save(config: &Path, folder: &Path, move_from: Option<String>) -> Result<()> {
     let text = folder
         .to_str()
         .ok_or_else(|| Error::Rejected("the folder path is not valid text".into()))?;
     let saved = Saved {
         version: VERSION,
         folder: text.into(),
+        move_from,
     };
     if let Some(parent) = config.parent() {
         fs::create_dir_all(parent)?;
@@ -303,6 +377,9 @@ fn copy_all(from: &Path, to: &Path) -> Result<()> {
     let mut made: Vec<PathBuf> = Vec::new();
     let result = (|| -> Result<()> {
         for (src, dst) in &jobs {
+            // An empty file of our own first: `VACUUM INTO` accepts it, and a file that
+            // appeared meanwhile is refused here and never removed by the cleanup.
+            OpenOptions::new().write(true).create_new(true).open(dst)?;
             made.push(dst.clone());
             copy_database(src, dst)?;
         }
