@@ -335,24 +335,31 @@ impl Db {
         Ok(queue)
     }
 
-    /// How many items a drill would serve, and how many learned ones it leaves out.
-    /// The second figure ignores the daily limit on new items.
+    /// How many items a drill would serve, and how many more learned ones "include learned"
+    /// would add. Both follow the daily limit on new items, so the two figures add up to what
+    /// the longer session serves.
     pub fn drill_pool(&self, topic: i64, now: i64) -> Result<Pool> {
         let available = self.queue_ids(topic, false, now)?.len();
-        let learned_excluded: i64 = self.conn.query_row(
+        // Due, learned or not; new and not learned; new and learned.
+        let (due_learned, new_active, new_learned): (i64, i64, i64) = self.conn.query_row(
             &format!(
-                "{SUBTREE} SELECT count(*) FROM items i
-                 JOIN learned l ON l.item_id = i.id
+                "{SUBTREE} SELECT
+                   coalesce(sum(s.item_id IS NOT NULL AND s.due <= ?2 AND l.item_id IS NOT NULL), 0),
+                   coalesce(sum(s.item_id IS NULL AND l.item_id IS NULL), 0),
+                   coalesce(sum(s.item_id IS NULL AND l.item_id IS NOT NULL), 0)
+                 FROM items i
                  LEFT JOIN schedule s ON s.item_id = i.id
-                 WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice')
-                   AND (s.item_id IS NULL OR s.due <= ?2)"
+                 LEFT JOIN learned l ON l.item_id = i.id
+                 WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice')"
             ),
             params![topic, now],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )?;
+        let allowance = (NEW_PER_DAY - self.introduced_today(now)?).max(0);
+        let extra_new = (new_active + new_learned).min(allowance) - new_active.min(allowance);
         Ok(Pool {
             available,
-            learned_excluded: learned_excluded as usize,
+            learned_excluded: (due_learned + extra_new) as usize,
         })
     }
 

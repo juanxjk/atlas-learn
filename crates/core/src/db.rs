@@ -83,9 +83,10 @@ CREATE TABLE learned (
 );
 ";
 
-/// What schema 1 lacked. Run in one transaction with the version bump.
+/// What schema 1 lacked. Run in one transaction with the version bump. Safe to run twice, for
+/// when another connection migrated between this one reading the version and taking the lock.
 const MIGRATE_1_TO_2: &str = "
-CREATE TABLE learned (
+CREATE TABLE IF NOT EXISTS learned (
   item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
   at INTEGER NOT NULL
 );
@@ -225,7 +226,16 @@ impl Db {
                     let now = std::time::SystemTime::now()
                         .duration_since(std::time::UNIX_EPOCH)
                         .map_or(0, |d| d.as_secs() as i64);
-                    snapshot(&conn, path, 1, now)?;
+                    if let Err(e) = snapshot(&conn, path, 1, now) {
+                        // Another connection may have migrated in the meantime: then there is
+                        // nothing left to copy or change.
+                        let now_at: i64 =
+                            conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+                        if now_at == 1 {
+                            return Err(e);
+                        }
+                        return Ok(Self { conn });
+                    }
                 }
                 conn.execute_batch(&format!(
                     "BEGIN IMMEDIATE; {MIGRATE_1_TO_2} PRAGMA user_version = 2; COMMIT;"
@@ -759,6 +769,21 @@ mod migrate_tests {
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
         assert_eq!(v, 1);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn the_migration_can_run_twice_when_two_connections_race() {
+        let path = scratch("race");
+        version_one(&path);
+        let db = Db::open(&path).unwrap();
+        // A second connection that read version 1 before the first finished runs it again.
+        db.conn
+            .execute_batch(&format!(
+                "BEGIN IMMEDIATE; {MIGRATE_1_TO_2} PRAGMA user_version = 2; COMMIT;"
+            ))
+            .unwrap();
+        assert_eq!(version(&db), 2);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 

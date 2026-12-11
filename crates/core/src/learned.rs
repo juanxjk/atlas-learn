@@ -336,4 +336,35 @@ mod tests {
         assert!(error.contains("learned"), "{error}");
         assert!(db.start_exam_with(&[topic], 5, true, NOW).is_ok());
     }
+
+    #[test]
+    fn the_pool_follows_the_daily_limit_on_new_items() {
+        let mut db = Db::in_memory().unwrap();
+        let cards: Vec<String> = (0..30)
+            .map(|n| format!(r#"{{"type":"card","key":"k{n}","front":"F{n}","back":"B"}}"#))
+            .collect();
+        let json = format!(
+            r#"{{"version":1,"topic":["Rust"],"items":[{}]}}"#,
+            cards.join(",")
+        );
+        db.import(&json, "test", create(), NOW).unwrap();
+        let topic = db.topics(NOW).unwrap()[0].id;
+        let ids: Vec<i64> = (0..10)
+            .map(|n| {
+                db.conn
+                    .query_row(
+                        "SELECT id FROM items WHERE key = ?1",
+                        [format!("k{n}")],
+                        |r| r.get(0),
+                    )
+                    .unwrap()
+            })
+            .collect();
+        db.set_learned(&ids, true, NOW).unwrap();
+        // 20 active new cards fill the allowance of 20, so learned ones add nothing.
+        let pool = db.drill_pool(topic, NOW).unwrap();
+        assert_eq!((pool.available, pool.learned_excluded), (20, 0));
+        let longer = db.drill_with(topic, true, NOW).unwrap().len();
+        assert_eq!(longer, pool.available + pool.learned_excluded);
+    }
 }
