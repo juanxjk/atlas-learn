@@ -76,6 +76,8 @@ pub struct ProfileList {
     pub active: Option<String>,
     /// The profile that opens at start.
     pub default: String,
+    /// The folder where a new profile is kept when the user picks none. A folder for the profile is made inside.
+    pub root: String,
     pub profiles: Vec<Profile>,
     /// Why the profile used last is not the one open, or what the first start could not move.
     pub warning: Option<String>,
@@ -189,6 +191,7 @@ impl Session {
         Ok(ProfileList {
             active: self.active.clone(),
             default: registry.default,
+            root: self.store.root.to_string_lossy().into_owned(),
             profiles: registry.profiles,
             warning: self.warning.clone(),
         })

@@ -90,7 +90,8 @@ export type ChallengeRun = {
 /** `folder` is the profile's own folder; `null` means its place in the data root. */
 export type Profile = { id: string; name: string; folder: string | null; location: string };
 /** `active` is `null` when no profile could be opened. */
-export type ProfileList = { active: string | null; default: string; profiles: Profile[]; warning: string | null };
+/** `root` is where a new profile is kept unless another folder is chosen. */
+export type ProfileList = { active: string | null; default: string; root: string; profiles: Profile[]; warning: string | null };
 export type Figures = {
   topics: number;
   notes: number;

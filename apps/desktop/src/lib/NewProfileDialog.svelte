@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { failure, foldersApi } from "./api";
   import { t } from "./i18n.svelte";
-  import { createProfile } from "./profiles.svelte";
+  import { createProfile, profiles } from "./profiles.svelte";
 
   let { close, created }: { close: () => void; created: () => void } = $props();
 
@@ -60,7 +60,8 @@
 
     <div class="mt-3 flex flex-col gap-1">
       <span class="text-xs text-muted">{t("profile.newLocation")}</span>
-      <code class="text-[.8rem] [overflow-wrap:anywhere]">{folder ?? t("profile.defaultPlace")}</code>
+      <code class="text-[.8rem] [overflow-wrap:anywhere]">{folder ?? profiles.list?.root ?? ""}</code>
+      <p class="m-0 text-muted text-[.8rem]">{folder ? t("profile.savedHere") : t("profile.savedInside")}</p>
       <div class="flex flex-wrap gap-2">
         <button class="btn" type="button" disabled={busy} onclick={pick}>{t("profile.chooseWhere")}</button>
         {#if folder}<button class="btn" type="button" disabled={busy} onclick={() => (folder = null)}>{t("profile.useDefaultPlace")}</button>{/if}
