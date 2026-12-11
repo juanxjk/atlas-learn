@@ -182,7 +182,7 @@
     {:else if view === "profiles"}
       <ProfileScreen />
     {:else if view === "settings"}
-      <Settings />
+      <Settings manage={() => open("profiles")} />
     {:else if current}
       <header class="flex flex-wrap items-center justify-between gap-4">
         <h2>{current.name}</h2>
