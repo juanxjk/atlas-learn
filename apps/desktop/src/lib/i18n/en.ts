@@ -149,6 +149,8 @@ export const en = {
   "browse.unlearn": "Study again",
   "browse.learned": "Learned",
   "browse.showLearned": "Show learned ({count})",
+  "browse.resetAsk": "You changed a learned item. Study it again?",
+  "browse.keepLearned": "Keep as learned",
   "editor.tags": "Tags, separated by commas",
   "item.editCard": "Edit card",
   "item.editQuestion": "Edit question",

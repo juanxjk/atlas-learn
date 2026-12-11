@@ -90,13 +90,24 @@
     load();
   });
 
+  /** A learned item that was just saved: the user chooses whether it goes back to active. */
+  let askReset = $state<Item | null>(null);
+
   function close(saved: boolean) {
+    const edited = editing !== "new" ? editing : null;
     editing = null;
     drawing = null;
     if (saved) {
+      askReset = edited && isLearned(edited) ? edited : null;
       load();
       done();
     }
+  }
+
+  async function answerReset(reset: boolean) {
+    const item = askReset;
+    askReset = null;
+    if (item && reset) await toggleLearned(item);
   }
 
   const draft = (item: Item | "new") =>
@@ -111,6 +122,15 @@
   </button>
 {/snippet}
 {#if error}<p class="text-bad">{error}</p>{/if}
+{#if askReset && !editing && !drawing}
+  <div class="panel" role="alert">
+    <p>{t("browse.resetAsk")}</p>
+    <div class="actions">
+      <button class="btn" onclick={() => answerReset(true)}><RotateCcw size={15} /> {t("browse.unlearn")}</button>
+      <button class="btn" onclick={() => answerReset(false)}>{t("browse.keepLearned")}</button>
+    </div>
+  </div>
+{/if}
 {#if drawing}
   <DrawingEditor {topic} drawing={drawing === "new" ? null : drawing} {close} />
 {:else if editing && editing !== "new" && (editing.content.type === "card" || editing.content.type === "multiple_choice")}
