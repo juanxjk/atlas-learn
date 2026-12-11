@@ -135,3 +135,22 @@ pub fn take_old_vault_folder() -> Option<String> {
     let _ = fs::rename(&file, file.with_extension("json.seen"));
     folder
 }
+
+/// Writes `bytes` to `dst` through a temporary name and replaces what was there, in one step.
+pub fn replace_file(dst: &Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
+    let temporary = dst.with_file_name(format!(".atlas-copy-{:016x}.tmp", rand::random::<u64>()));
+    let written = (|| -> std::io::Result<()> {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        fs::rename(&temporary, dst)
+    })();
+    if written.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    Ok(written?)
+}
