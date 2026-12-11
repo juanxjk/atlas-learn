@@ -138,6 +138,10 @@ pub fn resolve(config: Option<&Path>) -> Result<Resolved> {
     let Some(config) = config else {
         return Ok(fallback(None));
     };
+    let _lock = match lock(config) {
+        Ok(lock) => lock,
+        Err(e) => return Ok(fallback(warn("unreadable", e))),
+    };
     let mut saved = match load(config) {
         Ok(saved) => saved,
         Err(e) => return Ok(fallback(warn("unreadable", e))),
@@ -159,9 +163,15 @@ pub fn resolve(config: Option<&Path>) -> Result<Resolved> {
         Err(e) => return Ok(fallback(warn("unusable", e))),
     };
     let main = folder.join(DB_NAME);
-    let outcome = match saved.move_from.take() {
-        // The choice is used once, whatever happens, so a failure cannot repeat at every start.
-        Some(from) => move_now(Path::new(&from), &main).map_err(|e| ("move_failed", e)),
+    let moving = saved.move_from.take();
+    let outcome = match &moving {
+        Some(from) => {
+            // The choice is used once. It is cleared before copying, so a copy that is cut short
+            // is not tried again, and a failure to clear it stops the move.
+            store(config, &saved)
+                .and_then(|()| move_now(Path::new(from), &main))
+                .map_err(|e| ("move_failed", e))
+        }
         None if !main.exists() => Err((
             "unusable",
             Error::Rejected("the folder has no Atlas Learn database".into()),
@@ -181,12 +191,35 @@ pub fn resolve(config: Option<&Path>) -> Result<Resolved> {
                 warning: None,
             })
         }
-        Err((reason, e)) => {
-            // The default folder opens, and the list keeps the folder for another try.
+        // The data the user was working on stays open, so nothing seems to vanish.
+        Err(("move_failed", e)) => {
+            let source = PathBuf::from(moving.unwrap_or_default());
+            if source.is_file() {
+                saved.current = source
+                    .parent()
+                    .and_then(|p| fs::canonicalize(p).ok())
+                    .and_then(|p| {
+                        saved
+                            .vaults
+                            .iter()
+                            .find(|v| fs::canonicalize(&v.path).is_ok_and(|q| q == p))
+                    })
+                    .map(|v| v.id.clone());
+                let _ = store(config, &saved);
+                let custom = saved.current.is_some();
+                return Ok(Resolved {
+                    main: source,
+                    custom,
+                    env: false,
+                    warning: warn("move_failed", e),
+                });
+            }
             saved.current = None;
             let _ = store(config, &saved);
-            Ok(fallback(warn(reason, e)))
+            Ok(fallback(warn("move_failed", e)))
         }
+        // The folder may be back later (a drive that is not mounted), so the choice is kept.
+        Err((reason, e)) => Ok(fallback(warn(reason, e))),
     }
 }
 
@@ -231,7 +264,7 @@ fn load(config: &Path) -> Result<Config> {
         )),
         Some(1) => {
             let folder = value["folder"].as_str().unwrap_or_default().to_string();
-            let id = new_id();
+            let id = stable_id(&folder);
             Ok(Config {
                 version: VERSION,
                 current: Some(id.clone()),
@@ -245,6 +278,29 @@ fn load(config: &Path) -> Result<Config> {
         }
         _ => Ok(serde_json::from_value(value)?),
     }
+}
+
+/// Held while the list is read, changed and written, so two running copies of the app, or two
+/// commands, take turns. Released when the returned file is dropped.
+fn lock(config: &Path) -> Result<fs::File> {
+    if let Some(parent) = config.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(config.with_extension("lock"))?;
+    file.lock()?;
+    Ok(file)
+}
+
+/// The same text always gives the same id, so a version 1 file converts the same way every time.
+fn stable_id(text: &str) -> String {
+    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!("{hash:016x}")
 }
 
 fn new_id() -> String {
@@ -399,6 +455,7 @@ pub fn choose(config: &Path, folder: &Path, current: &Path, mode: Mode) -> Resul
     if same {
         return Err(Error::Rejected("that folder is already in use".into()));
     }
+    let _lock = lock(config)?;
     let mut saved = load(config)?;
     let move_from = match mode {
         Mode::Move => {
@@ -443,6 +500,7 @@ pub fn list(config: &Path) -> Result<Vec<Listed>> {
 
 /// Makes a listed folder current, after checking it again. It opens at the next start.
 pub fn open_vault(config: &Path, id: &str) -> Result<()> {
+    let _lock = lock(config)?;
     let mut saved = load(config)?;
     let path = saved
         .vaults
@@ -452,7 +510,13 @@ pub fn open_vault(config: &Path, id: &str) -> Result<()> {
         .ok_or_else(|| Error::Rejected("that folder is not in the list".into()))?;
     let folder = validate_folder(Path::new(&path))?;
     check_target(&folder)?;
-    ensure_main(&folder.join(DB_NAME))?;
+    // Only choosing a folder makes a database, so one that is only empty because a drive is
+    // not mounted is not mistaken for data.
+    if !folder.join(DB_NAME).exists() {
+        return Err(Error::Rejected(
+            "the folder has no Atlas Learn database".into(),
+        ));
+    }
     saved.current = Some(id.into());
     saved.move_from = None;
     store(config, &saved)
@@ -460,6 +524,7 @@ pub fn open_vault(config: &Path, id: &str) -> Result<()> {
 
 /// Takes a folder off the list. Its files are not touched, and the current one stays.
 pub fn forget(config: &Path, id: &str) -> Result<()> {
+    let _lock = lock(config)?;
     let mut saved = load(config)?;
     if saved.current.as_deref() == Some(id) {
         return Err(Error::Rejected(
@@ -476,6 +541,7 @@ pub fn forget(config: &Path, id: &str) -> Result<()> {
 
 /// Goes back to the default folder. No data is touched and the list is kept.
 pub fn use_default(config: &Path) -> Result<()> {
+    let _lock = lock(config)?;
     let mut saved = load(config)?;
     saved.current = None;
     saved.move_from = None;
@@ -521,21 +587,14 @@ fn copy_all(from: &Path, to: &Path) -> Result<()> {
     let mut made: Vec<PathBuf> = Vec::new();
     let result = (|| -> Result<()> {
         for (src, dst) in &jobs {
-            // An empty file of our own first: `VACUUM INTO` accepts it, and a file that
-            // appeared meanwhile is refused here and never removed by the cleanup.
-            OpenOptions::new().write(true).create_new(true).open(dst)?;
-            made.push(dst.clone());
             copy_database(src, dst)?;
+            made.push(dst.clone());
         }
         match fs::read(source.registry_path()) {
             Ok(bytes) => {
                 let dst = target.registry_path();
-                made.push(dst.clone());
-                OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(dst)?
-                    .write_all(&bytes)?;
+                write_then_place(&dst, |_, file| Ok(file.write_all(&bytes)?))?;
+                made.push(dst);
             }
             Err(e) if e.kind() == ErrorKind::NotFound => {}
             Err(e) => return Err(e.into()),
@@ -550,12 +609,42 @@ fn copy_all(from: &Path, to: &Path) -> Result<()> {
     result
 }
 
-/// A consistent copy, WAL content included. SQLite refuses an existing target.
+/// Fills a file of our own under a temporary name (which is not a database name, so a copy cut
+/// short is never taken for data), makes it durable, then gives it its real name. A file that
+/// is already there is never replaced.
+fn write_then_place(
+    dst: &Path,
+    fill: impl FnOnce(&Path, &mut fs::File) -> Result<()>,
+) -> Result<()> {
+    let temporary = dst.with_file_name(format!(".atlas-copy-{:016x}.tmp", rand::random::<u64>()));
+    let placed = (|| -> Result<()> {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        fill(&temporary, &mut file)?;
+        file.sync_all()?;
+        if dst.exists() {
+            return Err(Error::Rejected(
+                "that folder already holds Atlas Learn data, so nothing was moved".into(),
+            ));
+        }
+        Ok(fs::rename(&temporary, dst)?)
+    })();
+    if placed.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    placed
+}
+
+/// A consistent copy, WAL content included. `VACUUM INTO` accepts the empty file made for it.
 fn copy_database(from: &Path, to: &Path) -> Result<()> {
-    let conn = Connection::open_with_flags(from, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    let target = to
-        .to_str()
-        .ok_or_else(|| Error::Rejected("the folder path is not valid text".into()))?;
-    conn.execute("VACUUM INTO ?1", [target])?;
-    Ok(())
+    write_then_place(to, |temporary, _| {
+        let conn = Connection::open_with_flags(from, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let target = temporary
+            .to_str()
+            .ok_or_else(|| Error::Rejected("the folder path is not valid text".into()))?;
+        conn.execute("VACUUM INTO ?1", [target])?;
+        Ok(())
+    })
 }

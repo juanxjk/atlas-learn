@@ -282,6 +282,11 @@ fn a_failed_move_opens_the_default_folder_and_leaves_no_partial_files() {
 
     let resolved = location::resolve(Some(&folder.config())).unwrap();
     assert!(!resolved.custom);
+    assert_eq!(
+        resolved.main,
+        old.join(DB_NAME),
+        "keeps the data it was working on"
+    );
     assert_eq!(resolved.warning.unwrap().reason, "move_failed");
     assert_eq!(
         fs::read_dir(&new).unwrap().count(),
@@ -474,4 +479,92 @@ fn a_list_from_a_newer_version_is_refused_and_kept() {
         fs::read(folder.config()).unwrap(),
         br#"{"version":9,"vaults":[]}"#
     );
+}
+
+#[test]
+fn a_copy_cut_short_is_not_taken_for_data() {
+    if !env_free() {
+        return;
+    }
+    let folder = Folder::new();
+    let old = folder.dir("old");
+    add(&mut Db::open(&old.join(DB_NAME)).unwrap());
+    let new = folder.dir("new");
+    // What a killed copy leaves behind: a temporary name, never a database name.
+    fs::write(new.join(".atlas-copy-0123456789abcdef.tmp"), b"half").unwrap();
+    location::choose(&folder.config(), &new, &old.join(DB_NAME), Mode::Move).unwrap();
+    let resolved = location::resolve(Some(&folder.config())).unwrap();
+    assert!(resolved.custom && resolved.warning.is_none());
+    assert_eq!(topics(&Db::open(&new.join(DB_NAME)).unwrap()), ["Mine"]);
+}
+
+#[test]
+fn opening_a_listed_folder_without_its_database_is_refused() {
+    if !env_free() {
+        return;
+    }
+    let folder = Folder::new();
+    let drive = folder.dir("drive");
+    let current = folder.dir("old").join(DB_NAME);
+    location::choose(&folder.config(), &drive, &current, Mode::Use).unwrap();
+    location::use_default(&folder.config()).unwrap();
+    fs::remove_file(drive.join(DB_NAME)).unwrap();
+    let id = location::list(&folder.config()).unwrap()[0].id.clone();
+    rejected(
+        location::open_vault(&folder.config(), &id),
+        "no Atlas Learn database",
+    );
+    assert!(
+        !drive.join(DB_NAME).exists(),
+        "no database made in its place"
+    );
+}
+
+#[test]
+fn two_starts_at_once_agree_on_the_move() {
+    if !env_free() {
+        return;
+    }
+    let folder = Folder::new();
+    let old = folder.dir("old");
+    add(&mut Db::open(&old.join(DB_NAME)).unwrap());
+    let new = folder.dir("new");
+    location::choose(&folder.config(), &new, &old.join(DB_NAME), Mode::Move).unwrap();
+
+    let config = folder.config();
+    let starts: Vec<_> = (0..4)
+        .map(|_| {
+            let config = config.clone();
+            std::thread::spawn(move || location::resolve(Some(&config)).unwrap())
+        })
+        .collect();
+    for start in starts {
+        let resolved = start.join().unwrap();
+        assert!(
+            resolved.custom && resolved.warning.is_none(),
+            "{resolved:?}"
+        );
+        assert_eq!(resolved.main, new.join(DB_NAME));
+    }
+    assert_eq!(topics(&Db::open(&new.join(DB_NAME)).unwrap()), ["Mine"]);
+}
+
+#[test]
+fn a_version_one_file_converts_to_the_same_id_every_time() {
+    if !env_free() {
+        return;
+    }
+    let folder = Folder::new();
+    let chosen = folder.dir("mine");
+    fs::create_dir_all(folder.config().parent().unwrap()).unwrap();
+    fs::write(
+        folder.config(),
+        format!(
+            r#"{{"version":1,"folder":{}}}"#,
+            serde_json::to_string(chosen.to_str().unwrap()).unwrap()
+        ),
+    )
+    .unwrap();
+    let first = location::list(&folder.config()).unwrap();
+    assert_eq!(first, location::list(&folder.config()).unwrap());
 }
