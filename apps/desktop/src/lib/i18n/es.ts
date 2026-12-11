@@ -60,7 +60,6 @@ export const es: Record<Entry, string> = {
   "dialog.renamedKeys": "Claves renombradas: {keys}.",
   "dialog.movedTopic": "Se movió “{name}”.",
   "dialog.deleted": "Tema eliminado.",
-  "profile.switchTitle": "Cambiar o gestionar perfiles",
   "profile.current": "Perfil:",
   "profile.manage": "Gestionar perfiles",
   "profile.title": "Perfiles",

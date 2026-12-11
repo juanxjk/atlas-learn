@@ -60,7 +60,6 @@ export const en = {
   "dialog.renamedKeys": "Keys renamed: {keys}.",
   "dialog.movedTopic": "Moved “{name}”.",
   "dialog.deleted": "Topic deleted.",
-  "profile.switchTitle": "Switch or manage profiles",
   "profile.current": "Profile:",
   "profile.manage": "Manage profiles",
   "profile.title": "Profiles",

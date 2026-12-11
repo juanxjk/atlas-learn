@@ -60,7 +60,6 @@ export const ptBR: Record<Entry, string> = {
   "dialog.renamedKeys": "Chaves renomeadas: {keys}.",
   "dialog.movedTopic": "“{name}” movido.",
   "dialog.deleted": "Tópico excluído.",
-  "profile.switchTitle": "Trocar ou gerenciar perfis",
   "profile.current": "Perfil:",
   "profile.manage": "Gerenciar perfis",
   "profile.title": "Perfis",
