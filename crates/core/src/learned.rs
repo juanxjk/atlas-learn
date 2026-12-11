@@ -242,4 +242,51 @@ mod tests {
         let at = |id: i64| listed.iter().find(|i| i.id == id).unwrap().learned_at;
         assert_eq!((at(n), at(c)), (Some(123), None));
     }
+
+    #[test]
+    fn a_drill_skips_learned_items_unless_asked_and_they_do_not_use_the_new_item_allowance() {
+        let (mut db, _, c, q) = library();
+        let ids = |db: &Db, include: bool| -> Vec<i64> {
+            let topic = db.topics(NOW).unwrap()[0].id;
+            let mut ids: Vec<i64> = db
+                .drill_with(topic, include, NOW)
+                .unwrap()
+                .into_iter()
+                .map(|p| match p {
+                    crate::study::Prompt::Card { id, .. }
+                    | crate::study::Prompt::MultipleChoice { id, .. } => id,
+                })
+                .collect();
+            ids.sort_unstable();
+            ids
+        };
+        assert_eq!(ids(&db, false), vec![c, q]);
+
+        db.set_learned(&[c], true, NOW).unwrap();
+        assert_eq!(ids(&db, false), vec![q]);
+        assert_eq!(ids(&db, true), vec![c, q]);
+        let topic = db.topics(NOW).unwrap()[0].id;
+        assert_eq!(
+            db.drill(topic, NOW).unwrap().len(),
+            1,
+            "skipping is the default"
+        );
+        let pool = db.drill_pool(topic, NOW).unwrap();
+        assert_eq!((pool.available, pool.learned_excluded), (1, 1));
+
+        // A learned card is served and answered when included; it stays learned.
+        db.answer_card(c, true, 100, NOW).unwrap();
+        assert_eq!(learned_ids(&db), vec![c]);
+    }
+
+    #[test]
+    fn a_learned_item_that_is_not_due_is_not_counted_as_excluded() {
+        let (mut db, _, c, _) = library();
+        db.answer_card(c, true, 100, NOW).unwrap();
+        db.set_learned(&[c], true, NOW).unwrap();
+        let topic = db.topics(NOW).unwrap()[0].id;
+        assert_eq!(db.drill_pool(topic, NOW).unwrap().learned_excluded, 0);
+        let later = NOW + 400 * 86_400;
+        assert_eq!(db.drill_pool(topic, later).unwrap().learned_excluded, 1);
+    }
 }

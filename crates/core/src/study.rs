@@ -125,6 +125,14 @@ pub enum Prompt {
     },
 }
 
+/// What a review would serve, shown before it starts.
+#[derive(Debug, Serialize)]
+pub struct Pool {
+    pub available: usize,
+    /// Learned items that a review leaves out and "include learned" would add.
+    pub learned_excluded: usize,
+}
+
 #[derive(Debug, Serialize)]
 pub struct ShownOption {
     /// Position in the stored question.
@@ -298,32 +306,62 @@ fn listed(item: Item) -> Result<Value> {
 }
 
 impl Db {
-    /// Due items, then new items up to today's remaining allowance.
-    fn queue_ids(&self, topic: i64, now: i64) -> Result<Vec<i64>> {
+    /// Due items, then new items up to today's remaining allowance. Learned items are left out
+    /// unless `include_learned`.
+    fn queue_ids(&self, topic: i64, include_learned: bool, now: i64) -> Result<Vec<i64>> {
         let ids = |sql: &str, extra: i64| -> Result<Vec<i64>> {
             let mut stmt = self.conn.prepare(&format!("{SUBTREE} {sql}"))?;
-            let rows = stmt.query_map(params![topic, extra], |r| r.get(0))?;
+            let rows = stmt.query_map(params![topic, extra, include_learned], |r| r.get(0))?;
             Ok(rows.collect::<rusqlite::Result<Vec<i64>>>()?)
         };
         let mut queue = ids(
             "SELECT i.id FROM items i JOIN schedule s ON s.item_id = i.id
-             WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice') AND s.due <= ?2",
+             LEFT JOIN learned l ON l.item_id = i.id
+             WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice') AND s.due <= ?2
+               AND (?3 OR l.item_id IS NULL)",
             now,
         )?;
         let introduced = self.introduced_today(now)?;
         queue.extend(ids(
             "SELECT i.id FROM items i LEFT JOIN schedule s ON s.item_id = i.id
+             LEFT JOIN learned l ON l.item_id = i.id
              WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice')
-               AND s.item_id IS NULL
+               AND s.item_id IS NULL AND (?3 OR l.item_id IS NULL)
              ORDER BY random() LIMIT ?2",
             (NEW_PER_DAY - introduced).max(0),
         )?);
         Ok(queue)
     }
 
-    /// A drill session over a topic and its subtopics, mixed together.
+    /// How many items a drill would serve, and how many learned ones it leaves out.
+    /// The second figure ignores the daily limit on new items.
+    pub fn drill_pool(&self, topic: i64, now: i64) -> Result<Pool> {
+        let available = self.queue_ids(topic, false, now)?.len();
+        let learned_excluded: i64 = self.conn.query_row(
+            &format!(
+                "{SUBTREE} SELECT count(*) FROM items i
+                 JOIN learned l ON l.item_id = i.id
+                 LEFT JOIN schedule s ON s.item_id = i.id
+                 WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice')
+                   AND (s.item_id IS NULL OR s.due <= ?2)"
+            ),
+            params![topic, now],
+            |r| r.get(0),
+        )?;
+        Ok(Pool {
+            available,
+            learned_excluded: learned_excluded as usize,
+        })
+    }
+
+    /// A drill session over a topic and its subtopics, mixed together. Learned items are left out.
     pub fn drill(&self, topic: i64, now: i64) -> Result<Vec<Prompt>> {
-        let mut ids = self.queue_ids(topic, now)?;
+        self.drill_with(topic, false, now)
+    }
+
+    /// [`Db::drill`], with learned items served too when `include_learned`.
+    pub fn drill_with(&self, topic: i64, include_learned: bool, now: i64) -> Result<Vec<Prompt>> {
+        let mut ids = self.queue_ids(topic, include_learned, now)?;
         let mut rng = rand::rng();
         ids.shuffle(&mut rng);
         ids.into_iter()
