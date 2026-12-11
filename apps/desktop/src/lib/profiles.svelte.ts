@@ -1,4 +1,4 @@
-// The profiles, shared by the app and the switcher in the sidebar.
+// The profiles, shared by the app and the settings screen.
 import { failure, profilesApi, type ProfileList } from "./api";
 import { closeTreeUi } from "./tree-ui.svelte";
 import { leave } from "./unsaved.svelte";

@@ -2788,6 +2788,11 @@
    "license": "Zlib OR Apache-2.0 OR MIT"
   },
   {
+   "name": "objc2-uniform-type-identifiers",
+   "version": "0.3.2",
+   "license": "Zlib OR Apache-2.0 OR MIT"
+  },
+  {
    "name": "objc2-user-notifications",
    "version": "0.3.2",
    "license": "Zlib OR Apache-2.0 OR MIT"
@@ -3041,6 +3046,11 @@
    "name": "reqwest",
    "version": "0.13.5",
    "license": "MIT OR Apache-2.0"
+  },
+  {
+   "name": "rfd",
+   "version": "0.18.0",
+   "license": "MIT"
   },
   {
    "name": "rquickjs",
@@ -3339,6 +3349,21 @@
   },
   {
    "name": "tauri-macros",
+   "version": "2.8.0",
+   "license": "Apache-2.0 OR MIT"
+  },
+  {
+   "name": "tauri-plugin",
+   "version": "2.8.0",
+   "license": "Apache-2.0 OR MIT"
+  },
+  {
+   "name": "tauri-plugin-dialog",
+   "version": "2.9.0",
+   "license": "Apache-2.0 OR MIT"
+  },
+  {
+   "name": "tauri-plugin-fs",
    "version": "2.8.0",
    "license": "Apache-2.0 OR MIT"
   },

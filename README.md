@@ -27,6 +27,7 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 - Try out Lua and JavaScript in a scratchpad that runs on your computer. Scripts can't reach your files or the network and stop after 5 seconds, but this isn't a full sandbox, so only run code you understand.
 - Pick a color theme (light, dark, black and white, developer or colorful), or follow your system.
 - Keep separate profiles, each with its own topics, progress and exams. They are for keeping things tidy, not private: there are no passwords.
+- Keep your data in any folder, like a vault: Settings remembers the folders you have used, lets you switch between them, and can move your data into a new one. Nothing is ever deleted from a folder.
 
 See the [roadmap](ROADMAP.md) for what is done and what comes next, and the [changelog](CHANGELOG.md) for what changed.
 
@@ -48,7 +49,7 @@ If you already use Atlas Learn, open Challenges and press **Add example challeng
 
 ## Languages
 
-Your study content can be in any language. The interface is in English, Brazilian Portuguese or Spanish: it follows your system language, and you can change it in the sidebar. Your notes and cards are never translated.
+Your study content can be in any language. The interface is in English, Brazilian Portuguese or Spanish: it follows your system language, and you can change it in Settings. Your notes and cards are never translated.
 
 ## Where it will run
 

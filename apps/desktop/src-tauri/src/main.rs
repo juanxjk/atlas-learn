@@ -4,7 +4,7 @@
 mod links;
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -12,6 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use atlas_core::challenges::{ChallengeSummary, ChallengeTests, ChallengeView};
 use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::format::Item;
+use atlas_core::location::{self, Listed, Mode, Resolved, Target, Warning};
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::MergeReport;
@@ -20,7 +21,8 @@ use atlas_runner::judge::{self, Case, Limits, Report, Task};
 use atlas_runner::{Language, Outcome, process};
 use links::Link;
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
 
 const AGENT_PROMPT: &str = include_str!("../../../../prompts/agent-system-prompt.txt");
 const CHALLENGE_PROMPT: &str = include_str!("../../../../prompts/challenge-system-prompt.txt");
@@ -435,9 +437,127 @@ fn challenge_prompt() -> &'static str {
     CHALLENGE_PROMPT
 }
 
-fn open() -> Result<Session, Box<dyn std::error::Error>> {
-    let path = atlas_core::db::default_path().ok_or("no data folder on this system")?;
-    Ok(Session::start(Profiles::new(path)?, now())?)
+/// Where the data was opened from, and where the choice is saved.
+struct Where(Resolved);
+
+/// What the settings screen shows about the data folder.
+#[derive(Serialize)]
+struct DataFolder {
+    folder: String,
+    default_folder: String,
+    custom: bool,
+    /// `ATLAS_LEARN_DB` decides, so a choice has no effect.
+    env: bool,
+    warning: Option<Warning>,
+}
+
+fn folder_of(main: &Path) -> String {
+    main.parent().unwrap_or(main).to_string_lossy().into_owned()
+}
+
+#[tauri::command]
+fn data_folder(place: State<Where>) -> DataFolder {
+    DataFolder {
+        folder: folder_of(&place.0.main),
+        default_folder: location::default_folder()
+            .map_or_else(String::new, |p| p.to_string_lossy().into_owned()),
+        custom: place.0.custom,
+        env: place.0.env,
+        warning: place.0.warning.clone(),
+    }
+}
+
+/// Asks the system for a folder. `title` is the dialog's title, in the interface language.
+#[tauri::command]
+async fn pick_data_folder(app: AppHandle, title: String) -> Option<String> {
+    let title: String = title
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(100)
+        .collect();
+    app.dialog()
+        .file()
+        .set_title(title)
+        .blocking_pick_folder()
+        .and_then(|p| p.into_path().ok())
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+/// What the folder holds, so the interface can offer to move the data. Refuses one that cannot be used.
+#[tauri::command(async)]
+fn check_data_folder(folder: String) -> Reply<Target> {
+    let folder = location::validate_folder(Path::new(&folder))?;
+    Ok(location::check_target(&folder)?)
+}
+
+/// While `ATLAS_LEARN_DB` decides, a choice would only be saved and then ignored.
+fn refuse_env(place: &Resolved) -> Reply<()> {
+    if place.env {
+        return Err(atlas_core::Error::Rejected(
+            "the ATLAS_LEARN_DB variable decides the data folder, so it cannot be changed here"
+                .into(),
+        )
+        .into());
+    }
+    Ok(())
+}
+
+/// Saves the choice. The data is copied at the next start, so nothing written until then is lost.
+#[tauri::command(async)]
+fn set_data_folder(place: State<Where>, folder: String, move_data: bool) -> Reply<()> {
+    refuse_env(&place.0)?;
+    let config =
+        location::config_file().ok_or_else(|| fail("other", "no config folder on this system"))?;
+    let mode = if move_data { Mode::Move } else { Mode::Use };
+    Ok(location::choose(
+        &config,
+        Path::new(&folder),
+        &place.0.main,
+        mode,
+    )?)
+}
+
+/// The folders the app knows, most recent first. The default folder is not in the list.
+#[tauri::command(async)]
+fn data_folders() -> Reply<Vec<Listed>> {
+    let config =
+        location::config_file().ok_or_else(|| fail("other", "no config folder on this system"))?;
+    Ok(location::list(&config)?)
+}
+
+/// Makes a listed folder the one that opens next.
+#[tauri::command(async)]
+fn open_data_folder(place: State<Where>, id: String) -> Reply<()> {
+    refuse_env(&place.0)?;
+    let config =
+        location::config_file().ok_or_else(|| fail("other", "no config folder on this system"))?;
+    Ok(location::open_vault(&config, &id)?)
+}
+
+/// Takes a folder off the list. Nothing in it is touched.
+#[tauri::command(async)]
+fn forget_data_folder(place: State<Where>, id: String) -> Reply<()> {
+    refuse_env(&place.0)?;
+    let config =
+        location::config_file().ok_or_else(|| fail("other", "no config folder on this system"))?;
+    Ok(location::forget(&config, &id)?)
+}
+
+#[tauri::command(async)]
+fn use_default_data_folder(place: State<Where>) -> Reply<()> {
+    refuse_env(&place.0)?;
+    let config =
+        location::config_file().ok_or_else(|| fail("other", "no config folder on this system"))?;
+    Ok(location::use_default(&config)?)
+}
+
+#[tauri::command]
+fn restart_app(app: AppHandle) {
+    app.restart();
+}
+
+fn open(place: &Resolved) -> Result<Session, Box<dyn std::error::Error>> {
+    Ok(Session::start(Profiles::new(place.main.clone())?, now())?)
 }
 
 fn main() {
@@ -446,11 +566,32 @@ fn main() {
         process::child_main();
         return;
     }
-    let session = open().map(Mutex::new).map_err(|e| e.to_string());
+    let config = location::config_file();
+    let place = location::resolve(config.as_deref()).unwrap_or_else(|e| Resolved {
+        main: PathBuf::new(),
+        custom: false,
+        env: false,
+        warning: Some(Warning {
+            reason: "unusable",
+            message: e.to_string(),
+        }),
+    });
+    let session = open(&place).map(Mutex::new).map_err(|e| e.to_string());
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Where(place))
         .manage(App(session))
         .manage(Runner::default())
         .invoke_handler(tauri::generate_handler![
+            data_folder,
+            data_folders,
+            open_data_folder,
+            forget_data_folder,
+            pick_data_folder,
+            check_data_folder,
+            set_data_folder,
+            use_default_data_folder,
+            restart_app,
             profiles,
             profile_stats,
             create_profile,
