@@ -1,9 +1,10 @@
 //! Where the data folder lives.
 //!
-//! The default is the system data folder. The user can pick another folder, and
-//! the choice is a small file in the system config folder, never in a database
-//! (it says where the databases are). `ATLAS_LEARN_DB` overrides both, for
-//! development. A saved folder that cannot be used is reported and the default
+//! The default is the system data folder. Like an Obsidian vault, any other folder
+//! can be opened as a data folder: the app keeps a list of the ones it has seen and
+//! which of them is current, in a small file in the system config folder, never in
+//! a database (it says where the databases are). Taking a folder off the list never
+//! touches its files. `ATLAS_LEARN_DB` overrides everything, for development. A saved folder that cannot be used is reported and the default
 //! one opens instead; it never replaces data with an empty database.
 //!
 //! Nothing here deletes or overwrites a user's file. Moving copies each
@@ -22,17 +23,43 @@ use crate::{Error, Result};
 
 /// The default profile's file in every data folder.
 pub const DB_NAME: &str = "atlas.db";
-const VERSION: u64 = 1;
+const VERSION: u64 = 2;
 const MAX_PATH: usize = 1024;
 
-#[derive(Serialize, Deserialize)]
-struct Saved {
+/// The saved choices (version 2). Version 1 held a single `folder`.
+#[derive(Serialize, Deserialize, Default, Clone)]
+struct Config {
     version: u64,
-    folder: String,
-    /// The database to copy into the folder at the next start (the "move my data" choice).
+    /// The id of the vault that opens next; none means the default folder.
+    #[serde(default)]
+    current: Option<String>,
+    #[serde(default)]
+    vaults: Vec<Vault>,
+    /// The database to copy into the current vault at the next start (the "move my data" choice).
     /// Doing it at start means nothing written before the restart is left behind.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     move_from: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Vault {
+    id: String,
+    path: String,
+    #[serde(default)]
+    last_opened: u64,
+}
+
+/// A known folder, for the list in Settings.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Listed {
+    pub id: String,
+    pub path: String,
+    /// The last part of the path.
+    pub name: String,
+    /// It opens at the next start.
+    pub current: bool,
+    /// The folder exists now.
+    pub available: bool,
 }
 
 /// Why a saved folder was not used. `reason` names the situation and `message` is the English
@@ -111,36 +138,62 @@ pub fn resolve(config: Option<&Path>) -> Result<Resolved> {
     let Some(config) = config else {
         return Ok(fallback(None));
     };
-    let saved = match read(config) {
-        Ok(None) => return Ok(fallback(None)),
-        Ok(Some(saved)) => saved,
+    let mut saved = match load(config) {
+        Ok(saved) => saved,
         Err(e) => return Ok(fallback(warn("unreadable", e))),
     };
-    let folder =
-        match validate_folder(Path::new(&saved.folder)).and_then(|f| check_target(&f).map(|_| f)) {
-            Ok(folder) => folder,
-            Err(e) => return Ok(fallback(warn("unusable", e))),
-        };
+    let Some(id) = saved.current.clone() else {
+        return Ok(fallback(None));
+    };
+    let path = saved
+        .vaults
+        .iter()
+        .find(|v| v.id == id)
+        .map(|v| v.path.clone());
+    let folder = match path
+        .ok_or_else(|| Error::Rejected("that folder is not in the list".into()))
+        .and_then(|p| validate_folder(Path::new(&p)))
+        .and_then(|f| check_target(&f).map(|_| f))
+    {
+        Ok(folder) => folder,
+        Err(e) => return Ok(fallback(warn("unusable", e))),
+    };
     let main = folder.join(DB_NAME);
-    if let Some(from) = saved.move_from {
+    let outcome = match saved.move_from.take() {
         // The choice is used once, whatever happens, so a failure cannot repeat at every start.
-        let moved = move_now(Path::new(&from), &main);
-        let _ = save(config, &folder, None);
-        if let Err(e) = moved {
-            return Ok(fallback(warn("move_failed", e)));
-        }
-    } else if !main.exists() {
-        return Ok(fallback(warn(
+        Some(from) => move_now(Path::new(&from), &main).map_err(|e| ("move_failed", e)),
+        None if !main.exists() => Err((
             "unusable",
             Error::Rejected("the folder has no Atlas Learn database".into()),
-        )));
+        )),
+        None => Ok(()),
+    };
+    match outcome {
+        Ok(()) => {
+            if let Some(v) = saved.vaults.iter_mut().find(|v| v.id == id) {
+                v.last_opened = unix_now();
+            }
+            let _ = store(config, &saved);
+            Ok(Resolved {
+                main,
+                custom: true,
+                env: false,
+                warning: None,
+            })
+        }
+        Err((reason, e)) => {
+            // The default folder opens, and the list keeps the folder for another try.
+            saved.current = None;
+            let _ = store(config, &saved);
+            Ok(fallback(warn(reason, e)))
+        }
     }
-    Ok(Resolved {
-        main,
-        custom: true,
-        env: false,
-        warning: None,
-    })
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 /// The pending move, at start: into a folder that still holds no data.
@@ -164,20 +217,38 @@ fn ensure_main(main: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The saved choice, or `None` if none was made.
-fn read(config: &Path) -> Result<Option<Saved>> {
+/// The saved choices. A missing file is an empty list; a version 1 file is converted.
+fn load(config: &Path) -> Result<Config> {
     let bytes = match fs::read(config) {
         Ok(bytes) => bytes,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Config::default()),
         Err(e) => return Err(e.into()),
     };
-    let saved: Saved = serde_json::from_slice(&bytes)?;
-    if saved.version > VERSION {
-        return Err(Error::Rejected(
+    let value: serde_json::Value = serde_json::from_slice(&bytes)?;
+    match value["version"].as_u64() {
+        Some(v) if v > VERSION => Err(Error::Rejected(
             "it was saved by a newer version of the app".into(),
-        ));
+        )),
+        Some(1) => {
+            let folder = value["folder"].as_str().unwrap_or_default().to_string();
+            let id = new_id();
+            Ok(Config {
+                version: VERSION,
+                current: Some(id.clone()),
+                vaults: vec![Vault {
+                    id,
+                    path: folder,
+                    last_opened: 0,
+                }],
+                move_from: value["move_from"].as_str().map(String::from),
+            })
+        }
+        _ => Ok(serde_json::from_value(value)?),
     }
-    Ok(Some(saved))
+}
+
+fn new_id() -> String {
+    format!("{:016x}", rand::random::<u64>())
 }
 
 /// Checks a folder and returns it in its canonical form.
@@ -294,7 +365,28 @@ fn name(file: &Path) -> String {
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
 }
 
-/// Saves the chosen folder; it takes effect when the app starts again.
+/// The id of `folder` in the list, adding it when it is new. Paths are compared in canonical form.
+fn enlist(saved: &mut Config, folder: &Path) -> Result<String> {
+    let text = folder
+        .to_str()
+        .ok_or_else(|| Error::Rejected("the folder path is not valid text".into()))?;
+    let known = saved
+        .vaults
+        .iter()
+        .find(|v| v.path == text || fs::canonicalize(&v.path).is_ok_and(|p| p == folder));
+    if let Some(vault) = known {
+        return Ok(vault.id.clone());
+    }
+    let id = new_id();
+    saved.vaults.push(Vault {
+        id: id.clone(),
+        path: text.into(),
+        last_opened: 0,
+    });
+    Ok(id)
+}
+
+/// Saves the chosen folder in the list and makes it current; it opens when the app starts again.
 /// With `Mode::Move`, the data of `current` is copied into the (empty) folder at that start,
 /// so what is written until then is not left behind. Neither folder is deleted or overwritten.
 pub fn choose(config: &Path, folder: &Path, current: &Path, mode: Mode) -> Result<()> {
@@ -307,7 +399,8 @@ pub fn choose(config: &Path, folder: &Path, current: &Path, mode: Mode) -> Resul
     if same {
         return Err(Error::Rejected("that folder is already in use".into()));
     }
-    match mode {
+    let mut saved = load(config)?;
+    let move_from = match mode {
         Mode::Move => {
             if target.has_data {
                 return Err(Error::Rejected(
@@ -317,31 +410,82 @@ pub fn choose(config: &Path, folder: &Path, current: &Path, mode: Mode) -> Resul
             let from = current
                 .to_str()
                 .ok_or_else(|| Error::Rejected("the folder path is not valid text".into()))?;
-            save(config, &folder, Some(from.into()))
+            Some(String::from(from))
         }
         Mode::Use => {
             ensure_main(&folder.join(DB_NAME))?;
-            save(config, &folder, None)
+            None
         }
-    }
+    };
+    saved.current = Some(enlist(&mut saved, &folder)?);
+    saved.move_from = move_from;
+    store(config, &saved)
 }
 
-/// Goes back to the default folder. No data is touched.
+/// The folders the app knows, most recently opened first.
+pub fn list(config: &Path) -> Result<Vec<Listed>> {
+    let saved = load(config)?;
+    let mut vaults = saved.vaults.clone();
+    vaults.sort_by_key(|v| std::cmp::Reverse(v.last_opened));
+    Ok(vaults
+        .into_iter()
+        .map(|v| Listed {
+            current: saved.current.as_deref() == Some(v.id.as_str()),
+            available: Path::new(&v.path).is_dir(),
+            name: Path::new(&v.path)
+                .file_name()
+                .map_or_else(|| v.path.clone(), |n| n.to_string_lossy().into_owned()),
+            id: v.id,
+            path: v.path,
+        })
+        .collect())
+}
+
+/// Makes a listed folder current, after checking it again. It opens at the next start.
+pub fn open_vault(config: &Path, id: &str) -> Result<()> {
+    let mut saved = load(config)?;
+    let path = saved
+        .vaults
+        .iter()
+        .find(|v| v.id == id)
+        .map(|v| v.path.clone())
+        .ok_or_else(|| Error::Rejected("that folder is not in the list".into()))?;
+    let folder = validate_folder(Path::new(&path))?;
+    check_target(&folder)?;
+    ensure_main(&folder.join(DB_NAME))?;
+    saved.current = Some(id.into());
+    saved.move_from = None;
+    store(config, &saved)
+}
+
+/// Takes a folder off the list. Its files are not touched, and the current one stays.
+pub fn forget(config: &Path, id: &str) -> Result<()> {
+    let mut saved = load(config)?;
+    if saved.current.as_deref() == Some(id) {
+        return Err(Error::Rejected(
+            "the folder that opens next cannot be removed from the list".into(),
+        ));
+    }
+    let before = saved.vaults.len();
+    saved.vaults.retain(|v| v.id != id);
+    if saved.vaults.len() == before {
+        return Err(Error::Rejected("that folder is not in the list".into()));
+    }
+    store(config, &saved)
+}
+
+/// Goes back to the default folder. No data is touched and the list is kept.
 pub fn use_default(config: &Path) -> Result<()> {
-    match fs::remove_file(config) {
-        Err(e) if e.kind() != ErrorKind::NotFound => Err(e.into()),
-        _ => Ok(()),
-    }
+    let mut saved = load(config)?;
+    saved.current = None;
+    saved.move_from = None;
+    store(config, &saved)
 }
 
-fn save(config: &Path, folder: &Path, move_from: Option<String>) -> Result<()> {
-    let text = folder
-        .to_str()
-        .ok_or_else(|| Error::Rejected("the folder path is not valid text".into()))?;
-    let saved = Saved {
+fn store(config: &Path, saved: &Config) -> Result<()> {
+    let saved = Config {
         version: VERSION,
-        folder: text.into(),
-        move_from,
+        ..saved.clone()
     };
     if let Some(parent) = config.parent() {
         fs::create_dir_all(parent)?;

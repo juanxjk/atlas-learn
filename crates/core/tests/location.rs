@@ -340,3 +340,138 @@ fn network_shares_are_refused() {
         "network share",
     );
 }
+
+fn ids(config: &Path) -> Vec<(String, String, bool, bool)> {
+    let mut list: Vec<_> = location::list(config)
+        .unwrap()
+        .into_iter()
+        .map(|v| (v.id, v.name, v.current, v.available))
+        .collect();
+    list.sort_by(|a, b| a.1.cmp(&b.1));
+    list
+}
+
+#[test]
+fn folders_are_listed_once_and_switched_without_touching_their_files() {
+    if !env_free() {
+        return;
+    }
+    let folder = Folder::new();
+    let a = folder.dir("a");
+    let b = folder.dir("b");
+    let current = folder.dir("old").join(DB_NAME);
+
+    location::choose(&folder.config(), &a, &current, Mode::Use).unwrap();
+    location::choose(&folder.config(), &b, &current, Mode::Use).unwrap();
+    // The same folder again, spelled another way, is not listed twice.
+    location::choose(
+        &folder.config(),
+        &a.join(".").join("."),
+        &current,
+        Mode::Use,
+    )
+    .unwrap();
+    let list = ids(&folder.config());
+    assert_eq!(list.len(), 2, "{list:?}");
+    assert!(list[0].2 && !list[1].2, "a is current again");
+    let (a_id, b_id) = (list[0].0.clone(), list[1].0.clone());
+
+    // Open b, and the choice survives a start.
+    location::open_vault(&folder.config(), &b_id).unwrap();
+    assert_eq!(
+        location::resolve(Some(&folder.config())).unwrap().main,
+        b.join(DB_NAME)
+    );
+    // The current one cannot be removed, another can, and no file changes.
+    rejected(
+        location::forget(&folder.config(), &b_id),
+        "cannot be removed",
+    );
+    rejected(
+        location::forget(&folder.config(), "nope"),
+        "not in the list",
+    );
+    let before = fs::read_dir(&a).unwrap().count();
+    location::forget(&folder.config(), &a_id).unwrap();
+    assert_eq!(fs::read_dir(&a).unwrap().count(), before);
+    assert!(a.join(DB_NAME).exists());
+    assert_eq!(ids(&folder.config()).len(), 1);
+
+    // The default again keeps the list.
+    location::use_default(&folder.config()).unwrap();
+    assert_eq!(ids(&folder.config()).len(), 1);
+    assert!(!location::resolve(Some(&folder.config())).unwrap().custom);
+}
+
+#[test]
+fn a_listed_folder_that_is_gone_is_shown_as_missing_and_can_be_removed() {
+    if !env_free() {
+        return;
+    }
+    let folder = Folder::new();
+    let a = folder.dir("a");
+    let b = folder.dir("b");
+    let current = folder.dir("old").join(DB_NAME);
+    location::choose(&folder.config(), &a, &current, Mode::Use).unwrap();
+    location::choose(&folder.config(), &b, &current, Mode::Use).unwrap();
+    fs::remove_dir_all(&a).unwrap();
+
+    let list = ids(&folder.config());
+    assert!(!list[0].3 && list[1].3, "{list:?}");
+    rejected(
+        location::open_vault(&folder.config(), &list[0].0),
+        "does not exist",
+    );
+    location::forget(&folder.config(), &list[0].0).unwrap();
+    assert_eq!(ids(&folder.config()).len(), 1);
+}
+
+#[test]
+fn a_version_one_file_becomes_a_list_of_one() {
+    if !env_free() {
+        return;
+    }
+    let folder = Folder::new();
+    let chosen = folder.dir("mine");
+    Db::open(&chosen.join(DB_NAME)).unwrap();
+    fs::create_dir_all(folder.config().parent().unwrap()).unwrap();
+    fs::write(
+        folder.config(),
+        format!(
+            r#"{{"version":1,"folder":{}}}"#,
+            serde_json::to_string(chosen.to_str().unwrap()).unwrap()
+        ),
+    )
+    .unwrap();
+
+    let list = ids(&folder.config());
+    assert_eq!(list.len(), 1);
+    assert!(list[0].2 && list[0].3);
+    let resolved = location::resolve(Some(&folder.config())).unwrap();
+    assert!(resolved.custom);
+    assert_eq!(resolved.main, chosen.join(DB_NAME));
+    // The next change writes version 2.
+    location::use_default(&folder.config()).unwrap();
+    assert!(
+        fs::read_to_string(folder.config())
+            .unwrap()
+            .contains("\"version\": 2")
+    );
+}
+
+#[test]
+fn a_list_from_a_newer_version_is_refused_and_kept() {
+    if !env_free() {
+        return;
+    }
+    let folder = Folder::new();
+    fs::create_dir_all(folder.config().parent().unwrap()).unwrap();
+    fs::write(folder.config(), br#"{"version":9,"vaults":[]}"#).unwrap();
+    rejected(location::list(&folder.config()), "newer version");
+    let resolved = location::resolve(Some(&folder.config())).unwrap();
+    assert_eq!(resolved.warning.unwrap().reason, "unreadable");
+    assert_eq!(
+        fs::read(folder.config()).unwrap(),
+        br#"{"version":9,"vaults":[]}"#
+    );
+}
