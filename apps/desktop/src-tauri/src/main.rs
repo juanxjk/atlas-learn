@@ -13,7 +13,7 @@ use atlas_core::challenges::{ChallengeSummary, ChallengeTests, ChallengeView};
 use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::folders;
 use atlas_core::format::Item;
-use atlas_core::profiles::{self, FolderMode, ProfileList, ProfileStats, Profiles, Session};
+use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::MergeReport;
 use atlas_core::{Db, ImportOptions, ImportReport};
@@ -136,8 +136,30 @@ fn profile_stats(app: State<App>) -> Reply<Vec<ProfileStats>> {
 }
 
 #[tauri::command(async)]
-fn create_profile(app: State<App>, name: String) -> Reply<String> {
-    Ok(app.session()?.create(&name)?)
+fn create_profile(app: State<App>, name: String, folder: Option<String>) -> Reply<String> {
+    let session = app.session()?;
+    Ok(match folder {
+        Some(folder) => session.create_in(&name, Path::new(&folder))?,
+        None => session.create(&name)?,
+    })
+}
+
+/// Lists a folder that already holds a profile.
+#[tauri::command(async)]
+fn add_profile_folder(app: State<App>, folder: String) -> Reply<String> {
+    Ok(app.session()?.add_folder(Path::new(&folder))?)
+}
+
+/// The profile that opens at start.
+#[tauri::command(async)]
+fn set_default_profile(app: State<App>, id: String) -> Reply<()> {
+    Ok(app.session()?.set_default(&id)?)
+}
+
+/// Takes a profile off the list. Its files are never touched.
+#[tauri::command(async)]
+fn forget_profile(app: State<App>, id: String) -> Reply<()> {
+    Ok(app.session()?.forget(&id)?)
 }
 
 #[tauri::command(async)]
@@ -453,54 +475,6 @@ async fn pick_folder(app: AppHandle, title: String) -> Option<String> {
         .map(|p| p.to_string_lossy().into_owned())
 }
 
-/// What a folder the user picked already holds, so the interface can offer to move a profile there
-/// or to use what is in it.
-#[derive(Serialize)]
-struct FolderCheck {
-    /// The folder in canonical form.
-    folder: String,
-    holds_profile: bool,
-    /// The name in its manifest, if it has a readable one.
-    name: Option<String>,
-}
-
-/// Refuses a folder that cannot be used at all (relative, a network share, not writable...).
-#[tauri::command(async)]
-fn profile_folder_check(folder: String) -> Reply<FolderCheck> {
-    let folder = folders::validate_folder(Path::new(&folder))?;
-    // A manifest that cannot be read as this build's means it is a profile, which *Use* will explain.
-    let (holds_profile, name) = match atlas_core::profile_folder::read_manifest(&folder) {
-        Ok(Some(manifest)) => (true, Some(manifest.name)),
-        Ok(None) => (false, None),
-        Err(_) => (true, None),
-    };
-    Ok(FolderCheck {
-        holds_profile,
-        folder: folder.to_string_lossy().into_owned(),
-        name,
-    })
-}
-
-/// Gives a profile its own folder (`Some`) or its place in the data root (`None`). With `move_data` the
-/// profile is copied there; without, the folder must already hold a profile and is used as it is.
-/// Returns a warning when the move stands but the old copy could not be renamed.
-#[tauri::command(async)]
-fn set_profile_folder(
-    app: State<App>,
-    id: String,
-    folder: Option<String>,
-    move_data: bool,
-) -> Reply<Option<String>> {
-    let mode = if move_data {
-        FolderMode::Move
-    } else {
-        FolderMode::Use
-    };
-    Ok(app
-        .session()?
-        .set_folder(&id, folder.as_deref().map(Path::new), mode, now())?)
-}
-
 /// The folder an earlier build of the app was set to use, once. The file is set aside so the notice
 /// is shown a single time.
 #[tauri::command(async)]
@@ -527,8 +501,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             pick_folder,
             old_data_folder,
-            profile_folder_check,
-            set_profile_folder,
+            add_profile_folder,
+            set_default_profile,
+            forget_profile,
             profiles,
             profile_stats,
             create_profile,

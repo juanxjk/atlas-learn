@@ -210,6 +210,12 @@ pub fn set_folder(conn: &Connection, id: &str, folder: Option<&str>) -> Result<(
     Ok(())
 }
 
+/// Takes the row off the list. Nothing on disk is touched.
+pub fn delete(conn: &Connection, id: &str) -> Result<()> {
+    conn.execute("DELETE FROM profile WHERE id = ?1", [id])?;
+    Ok(())
+}
+
 pub fn mark_opened(conn: &Connection, id: &str, now: i64) -> Result<()> {
     conn.execute(
         "UPDATE profile SET last_opened_at = ?2 WHERE id = ?1",

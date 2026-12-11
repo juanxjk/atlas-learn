@@ -88,9 +88,9 @@ export type ChallengeRun = {
   unsaved: string | null;
 };
 /** `folder` is the profile's own folder; `null` means its place in the data root. */
-export type Profile = { id: string; name: string; folder: string | null };
+export type Profile = { id: string; name: string; folder: string | null; location: string };
 /** `active` is `null` when no profile could be opened. */
-export type ProfileList = { active: string | null; profiles: Profile[]; warning: string | null };
+export type ProfileList = { active: string | null; default: string; profiles: Profile[]; warning: string | null };
 export type Figures = {
   topics: number;
   notes: number;
@@ -161,22 +161,23 @@ export const runnerApi = {
 export const profilesApi = {
   list: () => invoke<ProfileList>("profiles"),
   stats: () => invoke<ProfileStats[]>("profile_stats"),
-  create: (name: string) => invoke<string>("create_profile", { name }),
+  /** `folder` of `null` keeps the profile in the app's own place; otherwise it lives in that folder. */
+  create: (name: string, folder: string | null = null) => invoke<string>("create_profile", { name, folder }),
+  /** Lists a folder that already holds a profile. */
+  addFolder: (folder: string) => invoke<string>("add_profile_folder", { folder }),
+  /** The profile that opens at start. */
+  setDefault: (id: string) => invoke<void>("set_default_profile", { id }),
+  /** Takes a profile off the list; its files stay. */
+  forget: (id: string) => invoke<void>("forget_profile", { id }),
   rename: (id: string, name: string) => invoke<void>("rename_profile", { id, name }),
   switch: (id: string) => invoke<void>("switch_profile", { id }),
 };
-
-export type FolderCheck = { folder: string; holds_profile: boolean; name: string | null };
 
 export const foldersApi = {
   /** The system folder dialog. `null` when it is cancelled. */
   pick: (title: string) => invoke<string | null>("pick_folder", { title }),
   /** The folder an earlier build was set to use, shown once. */
   oldDataFolder: () => invoke<string | null>("old_data_folder"),
-  check: (folder: string) => invoke<FolderCheck>("profile_folder_check", { folder }),
-  /** `folder` of `null` puts the profile back in its place in the data root. Resolves to a warning, if any. */
-  setProfileFolder: (id: string, folder: string | null, moveData: boolean) =>
-    invoke<string | null>("set_profile_folder", { id, folder, moveData }),
 };
 
 /** The version the app was built with. */

@@ -34,6 +34,8 @@ const REJECTED: [RegExp, Key][] = [
   [/^this item is not a question$/, "rejected.notQuestion"],
   [/^another profile is open now, so nothing was changed$/, "rejected.profileOtherOpen"],
   [/^no profile is open, so nothing was changed$/, "rejected.noProfileOpen"],
+  [/^this profile is open, so it cannot be removed from the list$/, "rejected.forgetOpen"],
+  [/^the last profile cannot be removed from the list$/, "rejected.forgetLast"],
   [/^that folder holds a copy of a profile that is already listed$/, "rejected.folderCopy"],
   [/^the old copy could not be renamed \((?<detail>.*)\), so it still looks like a profile$/s, "rejected.asideFailed"],
   [/^this profile is open in another copy of the app$/, "rejected.profileBusy"],

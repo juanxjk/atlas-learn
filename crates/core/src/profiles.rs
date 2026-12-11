@@ -37,13 +37,17 @@ pub struct Profile {
     /// The profile's own folder, or `None` for its place in the data root.
     #[serde(default)]
     pub folder: Option<String>,
+    /// Where the profile's folder is, in full. Filled in when the list is read.
+    #[serde(default)]
+    pub location: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Registry {
     version: u64,
-    /// The profile used last.
-    pub current: String,
+    /// The profile that opens at start. The old registry called it the one used last.
+    #[serde(alias = "current")]
+    pub default: String,
     pub profiles: Vec<Profile>,
 }
 
@@ -70,6 +74,8 @@ pub struct ProfileList {
     /// The profile that is open. `None` when none could be opened, for example because every
     /// profile is on a drive that is not connected.
     pub active: Option<String>,
+    /// The profile that opens at start.
+    pub default: String,
     pub profiles: Vec<Profile>,
     /// Why the profile used last is not the one open, or what the first start could not move.
     pub warning: Option<String>,
@@ -126,7 +132,7 @@ impl Session {
         let registry = store.load()?;
         let notice = store.take_notice()?;
         let mut order: Vec<&Profile> = Vec::new();
-        for id in [registry.current.as_str(), DEFAULT_ID] {
+        for id in [registry.default.as_str(), DEFAULT_ID] {
             if let Some(p) = registry.profiles.iter().find(|p| p.id == id)
                 && !order.iter().any(|o| o.id == p.id)
             {
@@ -179,9 +185,11 @@ impl Session {
     }
 
     pub fn list(&self) -> Result<ProfileList> {
+        let registry = self.store.load()?;
         Ok(ProfileList {
             active: self.active.clone(),
-            profiles: self.store.load()?.profiles,
+            default: registry.default,
+            profiles: registry.profiles,
             warning: self.warning.clone(),
         })
     }
@@ -205,6 +213,31 @@ impl Session {
 
     pub fn rename(&self, id: &str, name: &str) -> Result<()> {
         self.store.rename(id, name)
+    }
+
+    /// Makes a profile in a folder the user chose.
+    pub fn create_in(&self, name: &str, folder: &Path) -> Result<String> {
+        Ok(self.store.create_in(name, folder)?.id)
+    }
+
+    /// Lists a folder that already holds a profile.
+    pub fn add_folder(&self, folder: &Path) -> Result<String> {
+        Ok(self.store.add_folder(folder)?.id)
+    }
+
+    /// The profile that opens at start.
+    pub fn set_default(&self, id: &str) -> Result<()> {
+        self.store.set_default(id)
+    }
+
+    /// Takes a profile off the list, never touching its files. The open profile stays.
+    pub fn forget(&self, id: &str) -> Result<()> {
+        if self.active.as_deref() == Some(id) {
+            return Err(Error::Rejected(
+                "this profile is open, so it cannot be removed from the list".into(),
+            ));
+        }
+        self.store.forget(id)
     }
 
     /// Gives a profile a folder of its own (`Some`), or brings it back to its place in the data
@@ -332,7 +365,6 @@ impl Session {
     pub fn switch(&mut self, id: &str, now: i64) -> Result<()> {
         if self.active.as_deref() != Some(id) {
             let (db, owner) = self.store.open_owned(id, now)?;
-            self.store.set_current(id)?;
             self.db = Some(db);
             self._owner = Some(owner);
             self.active = Some(id.into());
@@ -369,19 +401,30 @@ impl Profiles {
     pub fn load(&self) -> Result<Registry> {
         let db = self.app()?;
         let rows = db.list()?;
-        let current = db
-            .meta("current")?
+        let default = db
+            .meta("default")?
             .filter(|c| rows.iter().any(|r| &r.id == c))
+            .or_else(|| {
+                rows.iter()
+                    .find(|r| r.id == DEFAULT_ID)
+                    .map(|r| r.id.clone())
+            })
+            .or_else(|| rows.first().map(|r| r.id.clone()))
             .unwrap_or_else(|| DEFAULT_ID.into());
         Ok(Registry {
             version: VERSION,
-            current,
+            default,
             profiles: rows
                 .into_iter()
-                .map(|r| Profile {
-                    id: r.id,
-                    name: r.name,
-                    folder: r.folder,
+                .map(|r| {
+                    let mut profile = Profile {
+                        id: r.id,
+                        name: r.name,
+                        folder: r.folder,
+                        location: String::new(),
+                    };
+                    profile.location = self.folder_of(&profile).to_string_lossy().into_owned();
+                    profile
                 })
                 .collect(),
         })
@@ -449,7 +492,7 @@ impl Profiles {
                 )?;
             }
             self.recover_listed_folders(tx)?;
-            app_db::set_meta(tx, "current", &legacy.current)?;
+            app_db::set_meta(tx, "default", &legacy.default)?;
             if !skipped.is_empty() {
                 app_db::set_meta(
                     tx,
@@ -548,33 +591,63 @@ impl Profiles {
         Ok((profile, folder))
     }
 
+    /// A folder may belong to one profile only, and may not lie inside another profile's folder (or
+    /// contain it) or inside the data root's own place for profiles.
+    fn check_unshared(
+        &self,
+        profiles: &[(String, PathBuf)],
+        except: Option<&str>,
+        target: &Path,
+    ) -> Result<()> {
+        let taken = || Error::Rejected("that folder is already used by another profile".into());
+        let root = fs::canonicalize(&self.root).unwrap_or_else(|_| self.root.clone());
+        if target.starts_with(&root) {
+            return Err(taken());
+        }
+        for (_, there) in profiles
+            .iter()
+            .filter(|(id, _)| Some(id.as_str()) != except)
+        {
+            let there = fs::canonicalize(there).unwrap_or_else(|_| there.clone());
+            if target.starts_with(&there) || there.starts_with(target) {
+                return Err(taken());
+            }
+        }
+        Ok(())
+    }
+
+    /// Each row's id and folder, the data root's place for the ones with no folder of their own.
+    fn folders_of(&self, rows: &[Row]) -> Vec<(String, PathBuf)> {
+        rows.iter()
+            .map(|r| {
+                let folder = r
+                    .folder
+                    .as_ref()
+                    .map_or_else(|| self.root.join(&r.id), PathBuf::from);
+                (r.id.clone(), folder)
+            })
+            .collect()
+    }
+
     /// Where a profile's folder would be: the chosen one, checked, or its own place in the data root.
-    /// A folder may belong to one profile only, and may not lie inside another profile's folder
-    /// or in the data root's own place for profiles.
     fn target_folder(
         &self,
         registry: &Registry,
         profile: &Profile,
         chosen: Option<&Path>,
     ) -> Result<PathBuf> {
-        let taken = || Error::Rejected("that folder is already used by another profile".into());
         let Some(chosen) = chosen else {
             let own = self.root.join(&profile.id);
             fs::create_dir_all(&own)?;
             return fs::canonicalize(own).map_err(Error::from);
         };
         let target = crate::folders::validate_folder(chosen)?;
-        let root = fs::canonicalize(&self.root).unwrap_or_else(|_| self.root.clone());
-        if target.starts_with(&root) {
-            return Err(taken());
-        }
-        for other in registry.profiles.iter().filter(|p| p.id != profile.id) {
-            let there = self.folder_of(other);
-            let there = fs::canonicalize(&there).unwrap_or(there);
-            if target.starts_with(&there) || there.starts_with(&target) {
-                return Err(taken());
-            }
-        }
+        let listed: Vec<(String, PathBuf)> = registry
+            .profiles
+            .iter()
+            .map(|p| (p.id.clone(), self.folder_of(p)))
+            .collect();
+        self.check_unshared(&listed, Some(&profile.id), &target)?;
         Ok(target)
     }
 
@@ -669,10 +742,125 @@ impl Profiles {
             return Err(error);
         }
         Ok(Profile {
+            location: folder.to_string_lossy().into_owned(),
             id,
             name,
             folder: None,
         })
+    }
+
+    /// Adds an empty profile that lives in a folder the user chose. The folder must not hold a
+    /// profile already; anything else in it is left alone.
+    pub fn create_in(&self, name: &str, folder: &Path) -> Result<Profile> {
+        let name = valid_name(name)?;
+        let target = crate::folders::validate_folder(folder)?;
+        if profile_folder::holds_profile(&target) {
+            return Err(Error::Rejected(
+                "that folder already holds a profile".into(),
+            ));
+        }
+        let mut app = self.app()?;
+        let id = self.fresh_id(&app.list()?);
+        let own = target.to_string_lossy().into_owned();
+        let stored = app.immediate(|tx| {
+            let rows = app_db::list(tx)?;
+            check_free(&rows, &name, None)?;
+            self.check_unshared(&self.folders_of(&rows), None, &target)?;
+            profile_folder::create_layout(
+                &target,
+                &Manifest {
+                    format: profile_folder::FORMAT,
+                    id: id.clone(),
+                    name: name.clone(),
+                },
+            )?;
+            Db::open(&profile_folder::db_path(&target))?;
+            app_db::insert(
+                tx,
+                &Row {
+                    id: id.clone(),
+                    name: name.clone(),
+                    folder: Some(own.clone()),
+                    created_at: unix_now(),
+                    last_opened_at: None,
+                },
+            )
+        });
+        if let Err(error) = stored {
+            // Only what was made just now, in a folder that held no profile. Anything else there stays.
+            for file in [
+                profile_folder::DB_FILE,
+                "profile.db-wal",
+                "profile.db-shm",
+                profile_folder::MANIFEST_FILE,
+                profile_folder::LOCK_FILE,
+            ] {
+                let _ = fs::remove_file(target.join(file));
+            }
+            let _ = fs::remove_dir(target.join(profile_folder::FILES_DIR));
+            return Err(error);
+        }
+        Ok(Profile {
+            id,
+            name,
+            folder: Some(own.clone()),
+            location: own,
+        })
+    }
+
+    /// Adds a folder that already holds a profile, which is checked first. Its name comes from its
+    /// manifest. An id that is not usable or is taken by another listed profile (a copy made by
+    /// hand) gets a new one, written into the manifest, so the two never share an identity.
+    pub fn add_folder(&self, folder: &Path) -> Result<Profile> {
+        let target = crate::folders::validate_folder(folder)?;
+        let found = profile_folder::check_foreign(&target)?;
+        let mut app = self.app()?;
+        let own = target.to_string_lossy().into_owned();
+        let added = app.immediate(|tx| {
+            let rows = app_db::list(tx)?;
+            self.check_unshared(&self.folders_of(&rows), None, &target)?;
+            let mut manifest = found.clone();
+            if !is_id(&manifest.id) || rows.iter().any(|r| r.id == manifest.id) {
+                manifest.id = self.fresh_id(&rows);
+                profile_folder::write_manifest(&target, &manifest)?;
+            }
+            let name = valid_name(&manifest.name)
+                .ok()
+                .filter(|n| check_free(&rows, n, None).is_ok())
+                .unwrap_or_else(|| {
+                    (1..)
+                        .map(|n| format!("Recovered profile {n}"))
+                        .find(|n| check_free(&rows, n, None).is_ok())
+                        .expect("the range does not end")
+                });
+            app_db::insert(
+                tx,
+                &Row {
+                    id: manifest.id.clone(),
+                    name: name.clone(),
+                    folder: Some(own.clone()),
+                    created_at: unix_now(),
+                    last_opened_at: None,
+                },
+            )?;
+            Ok(Profile {
+                id: manifest.id,
+                name,
+                folder: Some(own.clone()),
+                location: own.clone(),
+            })
+        })?;
+        Ok(added)
+    }
+
+    /// An id nobody has, as a profile id and as a folder name in the data root.
+    fn fresh_id(&self, rows: &[Row]) -> String {
+        loop {
+            let id = format!("{:016x}", rand::random::<u64>());
+            if !rows.iter().any(|r| r.id == id) && !self.root.join(&id).exists() {
+                return id;
+            }
+        }
     }
 
     pub fn rename(&self, id: &str, name: &str) -> Result<()> {
@@ -699,12 +887,40 @@ impl Profiles {
         Ok(())
     }
 
-    pub fn set_current(&self, id: &str) -> Result<()> {
+    /// The profile that opens at start.
+    pub fn set_default(&self, id: &str) -> Result<()> {
         self.app()?.immediate(|tx| {
             if !app_db::list(tx)?.iter().any(|r| r.id == id) {
                 return Err(Error::Rejected("this profile does not exist".into()));
             }
-            app_db::set_meta(tx, "current", id)
+            app_db::set_meta(tx, "default", id)
+        })
+    }
+
+    /// Takes a profile off the list. Its files are never touched. The last profile stays, and if the
+    /// removed one was the default, the default profile (or the first) becomes it.
+    pub fn forget(&self, id: &str) -> Result<()> {
+        self.app()?.immediate(|tx| {
+            let rows = app_db::list(tx)?;
+            if !rows.iter().any(|r| r.id == id) {
+                return Err(Error::Rejected("this profile does not exist".into()));
+            }
+            if rows.len() <= 1 {
+                return Err(Error::Rejected(
+                    "the last profile cannot be removed from the list".into(),
+                ));
+            }
+            app_db::delete(tx, id)?;
+            if app_db::meta(tx, "default")?.as_deref() == Some(id) {
+                let next = rows
+                    .iter()
+                    .find(|r| r.id != id && r.id == DEFAULT_ID)
+                    .or_else(|| rows.iter().find(|r| r.id != id))
+                    .map(|r| r.id.clone())
+                    .unwrap_or_else(|| DEFAULT_ID.into());
+                app_db::set_meta(tx, "default", &next)?;
+            }
+            Ok(())
         })
     }
 
@@ -729,7 +945,7 @@ impl Profiles {
     fn legacy_load(&self) -> Result<Registry> {
         let stored = self.read()?.unwrap_or_else(|| Registry {
             version: VERSION,
-            current: DEFAULT_ID.into(),
+            default: DEFAULT_ID.into(),
             profiles: Vec::new(),
         });
 
@@ -746,6 +962,7 @@ impl Profiles {
                     id: DEFAULT_ID.into(),
                     name: DEFAULT_NAME.into(),
                     folder: None,
+                    location: String::new(),
                 },
             );
         }
@@ -756,6 +973,7 @@ impl Profiles {
                     id,
                     name: String::new(),
                     folder: None,
+                    location: String::new(),
                 });
             }
         }
@@ -778,14 +996,14 @@ impl Profiles {
             };
         }
 
-        let current = if ids.contains(&stored.current) {
-            stored.current
+        let current = if ids.contains(&stored.default) {
+            stored.default
         } else {
             DEFAULT_ID.into()
         };
         Ok(Registry {
             version: VERSION,
-            current,
+            default: current,
             profiles: entries,
         })
     }

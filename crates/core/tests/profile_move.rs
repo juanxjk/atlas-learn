@@ -113,7 +113,8 @@ fn the_open_profile_moves_with_every_write_and_keeps_working() {
         kept.iter().any(|n| n.starts_with("profile.db.moved-")),
         "{kept:?}"
     );
-    // It opens from there at the next start, and is listed with its folder.
+    // It opens from there at the next start, when it is the default, and is listed with its folder.
+    folder.store().set_default(&ana).unwrap();
     let again = Session::start(folder.store(), NOW).unwrap();
     let list = again.list().unwrap();
     assert_eq!(list.active.as_deref(), Some(ana.as_str()));
@@ -375,7 +376,7 @@ fn a_profile_whose_folder_is_gone_is_unavailable_and_never_recreated() {
     // A start that finds it as the last used one falls back, with a reason.
     drop(session);
     let store = folder.store();
-    store.set_current(&ana).unwrap();
+    store.set_default(&ana).unwrap();
     let again = Session::start(store, NOW).unwrap();
     let list = again.list().unwrap();
     assert_eq!(list.active.as_deref(), Some(DEFAULT_ID));

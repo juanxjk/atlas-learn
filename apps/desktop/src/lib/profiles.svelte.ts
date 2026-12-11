@@ -39,8 +39,8 @@ async function open(id: string) {
 }
 
 /** Rejects with the reason if the name is refused. */
-export async function createProfile(name: string) {
-  const id = await profilesApi.create(name);
+export async function createProfile(name: string, folder: string | null = null) {
+  const id = await profilesApi.create(name, folder);
   await loadProfiles();
   switchProfile(id);
 }

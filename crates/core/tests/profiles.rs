@@ -91,7 +91,7 @@ fn an_existing_database_becomes_the_default_profile_untouched() {
     let store = folder.store();
 
     let registry = store.load().unwrap();
-    assert_eq!(registry.current, DEFAULT_ID);
+    assert_eq!(registry.default, DEFAULT_ID);
     assert_eq!(names(&store), ["Default"]);
     // Copied into its own folder; the old file stays where it was, untouched.
     assert_eq!(folder.databases(), ["default/profile.db"]);
@@ -114,7 +114,7 @@ fn profiles_do_not_share_data_and_only_the_default_is_seeded() {
 
     let ana = store.create("  Ana  ").unwrap();
     assert_eq!(ana.name, "Ana");
-    assert_eq!(store.load().unwrap().current, DEFAULT_ID);
+    assert_eq!(store.load().unwrap().default, DEFAULT_ID);
     let mut db = store.open(&ana.id, NOW).unwrap();
     assert!(db.is_empty().unwrap(), "a new profile starts empty");
     add(&mut db);
@@ -239,7 +239,7 @@ fn migration_copies_every_profile_and_leaves_the_old_files_alone() {
     ));
     let store = folder.store();
     assert_eq!(names(&store), ["Me", "Ana"]);
-    assert_eq!(store.load().unwrap().current, id);
+    assert_eq!(store.load().unwrap().default, id);
     assert_eq!(folder.databases().len(), 2);
     assert!(folder.0.join("atlas.db.profiles.json.migrated").is_file());
     assert!(folder.registry().is_file(), "the old registry stays");
@@ -320,13 +320,13 @@ fn ignores_tampered_ids_and_repairs_names() {
             ("0123456789abcdef", "Recovered profile 1")
         ]
     );
-    assert_eq!(registry.current, DEFAULT_ID);
+    assert_eq!(registry.default, DEFAULT_ID);
     assert!(matches!(
         store.open("../outside", NOW),
         Err(Error::Rejected(_))
     ));
     assert!(matches!(
-        store.set_current("../outside"),
+        store.set_default("../outside"),
         Err(Error::Rejected(_))
     ));
 }
@@ -405,7 +405,7 @@ fn refuses_calls_made_for_a_profile_that_is_no_longer_open() {
 }
 
 #[test]
-fn opens_the_last_used_profile_and_falls_back_when_it_cannot() {
+fn opens_the_default_profile_and_falls_back_when_it_cannot() {
     let folder = Folder::new();
     let mut session = Session::start(folder.store(), NOW).unwrap();
     let ana = session.create("Ana").unwrap();
@@ -415,7 +415,10 @@ fn opens_the_last_used_profile_and_falls_back_when_it_cannot() {
         session.list().unwrap().active.as_deref(),
         Some(ana.as_str())
     );
+    // Switching during a session does not change which profile opens at start.
+    assert_eq!(session.list().unwrap().default, DEFAULT_ID);
     drop(session);
+    folder.store().set_default(&ana).unwrap();
 
     let again = Session::start(folder.store(), NOW).unwrap();
     assert_eq!(again.list().unwrap().active.as_deref(), Some(ana.as_str()));
@@ -431,7 +434,7 @@ fn opens_the_last_used_profile_and_falls_back_when_it_cannot() {
     session.switch(DEFAULT_ID, NOW).unwrap();
     assert_eq!(session.list().unwrap().warning, None);
     assert_eq!(
-        folder.store().load().unwrap().current,
+        folder.store().load().unwrap().default,
         ana,
         "tried again next time"
     );
@@ -568,4 +571,152 @@ fn losing_the_app_database_keeps_what_was_done_since_the_migration() {
         .filter(|n| n.contains(".moved-"))
         .collect();
     assert!(strays.is_empty(), "{strays:?}");
+}
+
+#[test]
+fn the_default_profile_is_chosen_and_never_changed_by_switching() {
+    let folder = Folder::new();
+    let mut session = Session::start(folder.store(), NOW).unwrap();
+    let ana = session.create("Ana").unwrap();
+    session.switch(&ana, NOW).unwrap();
+    assert_eq!(session.list().unwrap().default, DEFAULT_ID);
+    session.set_default(&ana).unwrap();
+    assert_eq!(session.list().unwrap().default, ana);
+    rejected_text(session.set_default("0000000000000000"), "does not exist");
+    drop(session);
+    let session = Session::start(folder.store(), NOW).unwrap();
+    assert_eq!(
+        session.list().unwrap().active.as_deref(),
+        Some(ana.as_str())
+    );
+}
+
+#[test]
+fn a_profile_can_be_made_in_a_folder_of_the_users_choice() {
+    let folder = Folder::new();
+    let mut session = Session::start(folder.store(), NOW).unwrap();
+    let there = folder.0.join("my-profile");
+    fs::create_dir_all(&there).unwrap();
+    fs::write(there.join("notes.txt"), b"mine").unwrap();
+    let id = session.create_in("Elsewhere", &there).unwrap();
+    session.switch(&id, NOW).unwrap();
+    add(session.db(&id).unwrap());
+    drop(session);
+    assert_eq!(
+        topic_names(&Db::open(&there.join("profile.db")).unwrap()),
+        ["Mine"]
+    );
+    assert_eq!(fs::read(there.join("notes.txt")).unwrap(), b"mine");
+    let listed = folder.store().load().unwrap();
+    let p = listed.profiles.iter().find(|p| p.id == id).unwrap();
+    assert_eq!(p.folder.as_deref(), there.canonicalize().unwrap().to_str());
+    assert_eq!(p.location, p.folder.clone().unwrap());
+
+    // A folder that already holds a profile, or is used by another, is refused and left alone.
+    let store = folder.store();
+    rejected_text(
+        store.create_in("Again", &there).map(|_| ()),
+        "already holds a profile",
+    );
+    let plain = folder.0.join("plain");
+    fs::create_dir_all(&plain).unwrap();
+    assert!(store.create_in("Ana", &plain).is_ok());
+    let plain2 = folder.0.join("plain2");
+    fs::create_dir_all(&plain2).unwrap();
+    rejected_text(
+        store.create_in("ana", &plain2).map(|_| ()),
+        "already exists",
+    );
+    assert!(!plain.join("files").read_dir().unwrap().any(|_| true));
+}
+
+#[test]
+fn a_failed_create_in_a_folder_leaves_what_was_there() {
+    let folder = Folder::new();
+    let store = folder.store();
+    let there = folder.0.join("busy");
+    fs::create_dir_all(there.join("files")).unwrap();
+    fs::write(there.join("files/keep.txt"), b"k").unwrap();
+    store.create("Taken").unwrap();
+    rejected_text(
+        store.create_in("taken", &there).map(|_| ()),
+        "already exists",
+    );
+    assert_eq!(fs::read(there.join("files/keep.txt")).unwrap(), b"k");
+    assert!(!there.join("profile.db").exists() && !there.join("profile.json").exists());
+}
+
+#[test]
+fn a_folder_that_holds_a_profile_is_added_with_its_name_and_a_taken_id_is_replaced() {
+    let folder = Folder::new();
+    let session = Session::start(folder.store(), NOW).unwrap();
+    // A profile made elsewhere, as another computer would have.
+    let theirs = folder.0.join("theirs");
+    let m = atlas_core::profile_folder::Manifest {
+        format: atlas_core::profile_folder::FORMAT,
+        id: "eeeeeeeeeeeeeeee".into(),
+        name: "Brought".into(),
+    };
+    atlas_core::profile_folder::create_layout(&theirs, &m).unwrap();
+    add(&mut Db::open(&theirs.join("profile.db")).unwrap());
+
+    let id = session.add_folder(&theirs).unwrap();
+    assert_eq!(id, "eeeeeeeeeeeeeeee");
+    let store = folder.store();
+    assert!(names(&store).contains(&"Brought".to_string()));
+    rejected_text(session.add_folder(&theirs).map(|_| ()), "already used");
+
+    // A copy by hand carries a taken id: it becomes a profile of its own with a new id.
+    let copy = folder.0.join("copy");
+    fs::create_dir_all(&copy).unwrap();
+    for name in ["profile.json", "profile.db"] {
+        fs::copy(theirs.join(name), copy.join(name)).unwrap();
+    }
+    let copied = session.add_folder(&copy).unwrap();
+    assert_ne!(copied, id);
+    let manifest = atlas_core::profile_folder::read_manifest(&copy)
+        .unwrap()
+        .unwrap();
+    assert_eq!(manifest.id, copied);
+    assert!(names(&store).contains(&"Recovered profile 1".to_string()));
+    // Not a profile at all.
+    let empty = folder.0.join("empty");
+    fs::create_dir_all(&empty).unwrap();
+    rejected_text(
+        session.add_folder(&empty).map(|_| ()),
+        "does not hold a profile",
+    );
+}
+
+#[test]
+fn a_profile_is_taken_off_the_list_without_touching_its_files() {
+    let folder = Folder::new();
+    let mut session = Session::start(folder.store(), NOW).unwrap();
+    let ana = session.create("Ana").unwrap();
+    let bia = session.create("Bia").unwrap();
+    session.set_default(&bia).unwrap();
+    session.switch(&ana, NOW).unwrap();
+    rejected_text(session.forget(&ana), "is open");
+    let db = folder.profile_db(&bia);
+    assert!(db.is_file());
+    session.forget(&bia).unwrap();
+    assert!(db.is_file(), "its files stay");
+    let list = session.list().unwrap();
+    assert!(list.profiles.iter().all(|p| p.id != bia));
+    assert_eq!(
+        list.default, DEFAULT_ID,
+        "the default moved to a profile that is left"
+    );
+    // The last one stays.
+    session.switch(DEFAULT_ID, NOW).unwrap();
+    session.forget(&ana).unwrap();
+    rejected_text(session.forget(DEFAULT_ID), "is open");
+}
+
+fn rejected_text(result: atlas_core::Result<()>, part: &str) {
+    let message = result.unwrap_err().to_string();
+    assert!(
+        message.contains(part),
+        "{message:?} should mention {part:?}"
+    );
 }
