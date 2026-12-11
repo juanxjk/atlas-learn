@@ -118,6 +118,20 @@
               {@attach focusIf(profile.id)}
               onclick={() => (editing = profile.id)}><Pencil size={15} /></button
             >
+            <!-- Which profile opens at start: a filled star for it, a button on the others. -->
+            {#if isDefault}
+              <span class="ml-auto inline-flex flex-none text-accent" role="img" title={t("profile.opensAtStart")} aria-label={t("profile.opensAtStart")}>
+                <Star size={18} fill="currentColor" />
+              </span>
+            {:else}
+              <button
+                class="tool-btn ml-auto"
+                disabled={busy}
+                title={t("profile.setDefault")}
+                aria-label={t("profile.setDefaultFor", { name: profile.name })}
+                onclick={() => makeDefault(profile.id)}><Star size={18} /></button
+              >
+            {/if}
           </div>
         {/if}
 
@@ -143,14 +157,7 @@
           {#if !available}<p class="m-0 text-bad text-[.8rem]" role="alert">{t("profile.unavailable")}</p>{/if}
         </div>
 
-        <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
-          {#if isDefault}
-            <span class="inline-flex items-center gap-1.5 text-[.85rem] text-muted"><Star size={14} /> {t("profile.opensAtStart")}</span>
-          {:else}
-            <button class="btn" disabled={busy} aria-label={t("profile.setDefaultFor", { name: profile.name })} onclick={() => makeDefault(profile.id)}>
-              <Star size={15} /> {t("profile.setDefault")}
-            </button>
-          {/if}
+        <div class="mt-auto flex min-h-[2.2rem] items-center justify-end">
           {#if open}
             <span class="inline-flex items-center gap-1.5 font-semibold text-accent"><Check size={16} /> {t("profile.openNow")}</span>
           {:else if available}
