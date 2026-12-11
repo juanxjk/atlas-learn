@@ -1,5 +1,6 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
+  import Circle from "@lucide/svelte/icons/circle";
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import FileUp from "@lucide/svelte/icons/file-up";
   import PenLine from "@lucide/svelte/icons/pen-line";
@@ -117,8 +118,21 @@
 </script>
 
 {#snippet learnButton(item: Item)}
-  <button class="btn" onclick={() => toggleLearned(item)}>
-    {#if isLearned(item)}<RotateCcw size={15} /> {t("browse.unlearn")}{:else}<Check size={15} /> {t("browse.learn")}{/if}
+  {@const label = isLearned(item) ? t("browse.unlearn") : t("browse.learn")}
+  <button
+    class="btn group absolute top-2 right-2 !p-1.5"
+    class:text-good={isLearned(item)}
+    aria-label={label}
+    aria-pressed={isLearned(item)}
+    onclick={() => toggleLearned(item)}
+  >
+    {#if isLearned(item)}<Check size={16} />{:else}<Circle size={16} />{/if}
+    <span
+      role="tooltip"
+      class="pointer-events-none absolute top-full right-0 z-10 mt-1.5 rounded-md bg-ink px-2.5 py-1 text-xs font-medium whitespace-nowrap text-bg opacity-0 shadow-lg transition-opacity delay-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+    >
+      {label}
+    </span>
   </button>
 {/snippet}
 {#if error}<p class="text-bad">{error}</p>{/if}
@@ -153,17 +167,21 @@
 </div>
 {#each shown as item (item.id)}
   {@const content = item.content}
-  <article class="panel" class:opacity-60={isLearned(item)}>
+  <article class="panel relative pr-12">
+    {#if content.type === "note" || content.type === "card" || content.type === "multiple_choice"}
+      {@render learnButton(item)}
+    {/if}
+    <div class:opacity-60={isLearned(item)}>
     {#if content.type === "note"}
       <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <h3>{content.title}</h3>
       <Markdown source={content.body} />
-      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button> {@render learnButton(item)}</div>
+      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}
       <small>{t("browse.card")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <Markdown source={content.front} />
       <details><summary>{t("browse.answer")}</summary><Markdown source={content.back} /></details>
-      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button> {@render learnButton(item)}</div>
+      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "drawing"}
       <small>{t("browse.drawing")}</small>
       <h3>{content.title}</h3>
@@ -186,8 +204,9 @@
           </div>
         {/each}
       </details>
-      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button> {@render learnButton(item)}</div>
+      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {/if}
+    </div>
   </article>
 {/each}
 {#if items && !items.length}<p>{t("browse.empty")}</p>{/if}
