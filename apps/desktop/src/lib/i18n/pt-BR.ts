@@ -365,4 +365,12 @@ export const ptBR: Record<Entry, string> = {
   "dataFolder.warn.move_failed": "Não foi possível mover seus dados ({reason}). A pasta padrão foi aberta no lugar, e nada foi apagado.",
   "dataFolder.defaultNote": "A pasta padrão guarda seus dados como estavam antes de você trocar de pasta. O que foi adicionado depois está na outra pasta.",
   "dataFolder.moveLater": "Seus dados são copiados quando o Atlas Learn iniciar de novo, incluindo o que você adicionar até lá.",
+  "dataFolder.known": "Pastas conhecidas",
+  "dataFolder.opensNext": "Abre a seguir",
+  "dataFolder.missing": "Não encontrada",
+  "dataFolder.open": "Abrir",
+  "dataFolder.openTarget": "Abrir {name}",
+  "dataFolder.forget": "Remover da lista",
+  "dataFolder.forgetTarget": "Remover {name} da lista",
+  "dataFolder.forgetHint": "Remover só tira a entrada da lista. A pasta e seus arquivos continuam onde estão.",
 };

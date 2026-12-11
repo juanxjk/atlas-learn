@@ -365,4 +365,12 @@ export const es: Record<Entry, string> = {
   "dataFolder.warn.move_failed": "No se pudieron mover tus datos ({reason}). Se abrió la carpeta predeterminada y no se borró nada.",
   "dataFolder.defaultNote": "La carpeta predeterminada guarda tus datos como estaban antes de cambiar de carpeta. Lo añadido después está en la otra carpeta.",
   "dataFolder.moveLater": "Tus datos se copian cuando Atlas Learn vuelva a iniciarse, incluido lo que añadas hasta entonces.",
+  "dataFolder.known": "Carpetas conocidas",
+  "dataFolder.opensNext": "Se abre a continuación",
+  "dataFolder.missing": "No encontrada",
+  "dataFolder.open": "Abrir",
+  "dataFolder.openTarget": "Abrir {name}",
+  "dataFolder.forget": "Quitar de la lista",
+  "dataFolder.forgetTarget": "Quitar {name} de la lista",
+  "dataFolder.forgetHint": "Quitar solo borra la entrada de la lista. La carpeta y sus archivos se quedan donde están.",
 };

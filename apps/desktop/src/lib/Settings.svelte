@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { type DataFolder, dataFolderApi, failure } from "./api";
+  import { type DataFolder, dataFolderApi, failure, type KnownFolder } from "./api";
   import { messageOf } from "./errors";
   import { chooseLocale, i18n, t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
@@ -12,6 +12,7 @@
   let { manage }: { manage: () => void } = $props();
 
   let place = $state<DataFolder | null>(null);
+  let known = $state<KnownFolder[]>([]);
   /** A folder just picked, and whether it already holds data. */
   let picked = $state<{ folder: string; hasData: boolean } | null>(null);
   /** The choice is saved; it opens after a restart. */
@@ -24,6 +25,7 @@
   onMount(async () => {
     try {
       place = await dataFolderApi.get();
+      known = await dataFolderApi.list();
     } catch (e) {
       folderError = failure(e).message;
     }
@@ -53,6 +55,20 @@
       await dataFolderApi.set(picked.folder, moveData);
       picked = null;
       saved = true;
+      known = await dataFolderApi.list();
+    });
+
+  const openKnown = (id: string) =>
+    run(async () => {
+      await dataFolderApi.open(id);
+      saved = true;
+      known = await dataFolderApi.list();
+    });
+
+  const forget = (id: string) =>
+    run(async () => {
+      await dataFolderApi.forget(id);
+      known = await dataFolderApi.list();
     });
 
   const useDefault = () =>
@@ -60,6 +76,7 @@
       await dataFolderApi.useDefault();
       confirmDefault = false;
       saved = true;
+      known = await dataFolderApi.list();
     });
 
   /** The warning in the active language: the situation, then the refusal behind it. */
@@ -115,6 +132,30 @@
       {#if place.env}<p class="m-0 text-muted">{t("dataFolder.env", { name: "ATLAS_LEARN_DB" })}</p>{/if}
     {/if}
     {#if folderError}<p class="m-0 text-bad" role="alert">{folderError}</p>{/if}
+
+    {#if known.length > 0 && !place?.env}
+      <div class="flex flex-col gap-1">
+        <h4 class="m-0 text-xs font-semibold uppercase tracking-wider text-muted">{t("dataFolder.known")}</h4>
+        <ul class="m-0 flex list-none flex-col gap-1 p-0">
+          {#each known as folder (folder.id)}
+            <li class="flex flex-wrap items-center gap-2 rounded-md border border-line px-2 py-1.5">
+              <span class="min-w-0 flex-1">
+                <strong class="[overflow-wrap:anywhere]">{folder.name}</strong>
+                {#if folder.current}<span class="text-xs text-accent">{t("dataFolder.opensNext")}</span>{/if}
+                {#if !folder.available}<span class="text-xs text-bad">{t("dataFolder.missing")}</span>{/if}
+                <span class="block text-[.8rem] text-muted [overflow-wrap:anywhere]">{folder.path}</span>
+              </span>
+              {#if !folder.current}
+                {#if folder.available}
+                  <button class="btn" disabled={busy} aria-label={t("dataFolder.openTarget", { name: folder.name })} onclick={() => openKnown(folder.id)}>{t("dataFolder.open")}</button>
+                {/if}
+                <button class="btn" disabled={busy} aria-label={t("dataFolder.forgetTarget", { name: folder.name })} title={t("dataFolder.forgetHint")} onclick={() => forget(folder.id)}>{t("dataFolder.forget")}</button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
 
     {#if saved}
       <div class="flex flex-col gap-2" role="status">

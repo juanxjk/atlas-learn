@@ -365,6 +365,14 @@ export const en = {
   "dataFolder.warn.move_failed": "Your data could not be moved ({reason}). The default folder is open instead, and nothing was deleted.",
   "dataFolder.defaultNote": "The default folder holds your data as it was before you changed folders. Anything added since is in the other folder.",
   "dataFolder.moveLater": "Your data is copied when Atlas Learn starts again, including what you add until then.",
+  "dataFolder.known": "Known folders",
+  "dataFolder.opensNext": "Opens next",
+  "dataFolder.missing": "Missing",
+  "dataFolder.open": "Open",
+  "dataFolder.openTarget": "Open {name}",
+  "dataFolder.forget": "Remove from list",
+  "dataFolder.forgetTarget": "Remove {name} from the list",
+  "dataFolder.forgetHint": "Removing only takes the entry off the list. The folder and its files stay.",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */
