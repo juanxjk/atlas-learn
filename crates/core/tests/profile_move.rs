@@ -116,7 +116,7 @@ fn the_open_profile_moves_with_every_write_and_keeps_working() {
     // It opens from there at the next start, and is listed with its folder.
     let again = Session::start(folder.store(), NOW).unwrap();
     let list = again.list().unwrap();
-    assert_eq!(list.active, ana);
+    assert_eq!(list.active.as_deref(), Some(ana.as_str()));
     let listed = list.profiles.iter().find(|p| p.id == ana).unwrap();
     assert_eq!(listed.folder.as_deref(), there.to_str());
 }
@@ -185,7 +185,10 @@ fn a_move_that_fails_leaves_the_profile_working_where_it_was() {
     );
     assert!(!pf::holds_profile(&there), "nothing is left behind");
     add(session.db(&ana).unwrap(), "Still here");
-    assert_eq!(session.list().unwrap().active, ana);
+    assert_eq!(
+        session.list().unwrap().active.as_deref(),
+        Some(ana.as_str())
+    );
     drop(session);
     assert_eq!(
         topics(&pf::db_path(&folder.own_place(&ana))),
@@ -326,7 +329,10 @@ fn using_a_folder_that_is_not_a_good_profile_is_refused() {
         session.set_folder(&ana, Some(&format), FolderMode::Use, NOW),
         "newer version",
     );
-    assert_eq!(session.list().unwrap().active, ana);
+    assert_eq!(
+        session.list().unwrap().active.as_deref(),
+        Some(ana.as_str())
+    );
 }
 
 #[test]
@@ -371,7 +377,67 @@ fn a_profile_whose_folder_is_gone_is_unavailable_and_never_recreated() {
     store.set_current(&ana).unwrap();
     let again = Session::start(store, NOW).unwrap();
     let list = again.list().unwrap();
-    assert_eq!(list.active, DEFAULT_ID);
+    assert_eq!(list.active.as_deref(), Some(DEFAULT_ID));
     assert!(list.warning.unwrap().contains("Ana"));
     assert!(!drive.exists());
+}
+
+/// The default profile moved to a drive, which is then not connected.
+fn default_on_a_missing_drive(folder: &Folder) -> PathBuf {
+    let drive = folder.dir("drive");
+    let there = drive.join("me");
+    fs::create_dir_all(&there).unwrap();
+    let mut session = folder.session();
+    session
+        .set_folder(DEFAULT_ID, Some(&there), FolderMode::Move, NOW)
+        .unwrap();
+    drop(session);
+    fs::remove_dir_all(&drive).unwrap();
+    drive
+}
+
+#[test]
+fn the_app_starts_with_no_profile_open_when_none_can_be_opened() {
+    let folder = Folder::new();
+    let drive = default_on_a_missing_drive(&folder);
+
+    let mut session = Session::start(folder.store(), NOW).unwrap();
+    let list = session.list().unwrap();
+    assert_eq!(list.active, None);
+    assert!(list.warning.unwrap().contains("Default"));
+    assert_eq!(list.profiles.len(), 1);
+    // Data calls are refused, with a reason that says no profile is open.
+    rejected(session.db(DEFAULT_ID).map(|_| ()), "no profile is open");
+    assert!(!drive.exists(), "nothing was made in its place");
+
+    // A new profile can be made and opened, and the missing one stays listed as unavailable.
+    let bia = session.create("Bia").unwrap();
+    session.switch(&bia, NOW).unwrap();
+    assert_eq!(
+        session.list().unwrap().active.as_deref(),
+        Some(bia.as_str())
+    );
+    add(session.db(&bia).unwrap(), "Bia's topic");
+    let counted = stats(session.files().unwrap());
+    assert!(
+        !counted
+            .iter()
+            .find(|s| s.id == DEFAULT_ID)
+            .unwrap()
+            .available
+    );
+}
+
+#[test]
+fn another_profile_opens_when_the_default_one_cannot() {
+    let folder = Folder::new();
+    let session = folder.session();
+    let ana = session.create("Ana").unwrap();
+    drop(session);
+    default_on_a_missing_drive(&folder);
+
+    let session = Session::start(folder.store(), NOW).unwrap();
+    let list = session.list().unwrap();
+    assert_eq!(list.active.as_deref(), Some(ana.as_str()));
+    assert!(list.warning.unwrap().contains("Default"));
 }

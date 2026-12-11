@@ -48,7 +48,7 @@
         {t("profile.current")}
         <select
           class="field"
-          value={profiles.list.active}
+          value={profiles.list.active ?? ""}
           onchange={(e) => {
             const select = e.currentTarget;
             switchProfile(select.value);

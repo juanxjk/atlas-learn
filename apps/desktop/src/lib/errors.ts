@@ -33,6 +33,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^this item is not a card$/, "rejected.notCard"],
   [/^this item is not a question$/, "rejected.notQuestion"],
   [/^another profile is open now, so nothing was changed$/, "rejected.profileOtherOpen"],
+  [/^no profile is open, so nothing was changed$/, "rejected.noProfileOpen"],
   [/^the file of this profile is missing$/, "rejected.profileFileMissing"],
   [/^the list of profiles was written by a newer version of the app$/, "rejected.profileListNewer"],
   [/^this profile does not exist$/, "rejected.profileMissing"],

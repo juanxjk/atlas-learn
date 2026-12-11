@@ -87,8 +87,10 @@ export type ChallengeRun = {
   truncated: boolean;
   unsaved: string | null;
 };
-export type Profile = { id: string; name: string };
-export type ProfileList = { active: string; profiles: Profile[]; warning: string | null };
+/** `folder` is the profile's own folder; `null` means its place in the data root. */
+export type Profile = { id: string; name: string; folder: string | null };
+/** `active` is `null` when no profile could be opened. */
+export type ProfileList = { active: string | null; profiles: Profile[]; warning: string | null };
 export type Figures = {
   topics: number;
   notes: number;
@@ -96,7 +98,7 @@ export type Figures = {
   questions: number;
   last_studied: number | null;
 };
-export type ProfileStats = { id: string; figures: Figures | null };
+export type ProfileStats = { id: string; figures: Figures | null; available: boolean };
 export type Failure = { message: string; details: string[] };
 
 /** Data calls for one profile. The backend refuses them once another is open. */

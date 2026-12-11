@@ -378,7 +378,7 @@ fn refuses_calls_made_for_a_profile_that_is_no_longer_open() {
     let folder = Folder::new();
     let mut session = Session::start(folder.store(), NOW).unwrap();
     let ana = session.create("Ana").unwrap();
-    assert_eq!(session.list().unwrap().active, DEFAULT_ID);
+    assert_eq!(session.list().unwrap().active.as_deref(), Some(DEFAULT_ID));
     assert!(matches!(session.db(&ana), Err(Error::Rejected(_))));
 
     // Both profiles hold a card with the same id.
@@ -411,20 +411,23 @@ fn opens_the_last_used_profile_and_falls_back_when_it_cannot() {
     let ana = session.create("Ana").unwrap();
     session.switch(&ana, NOW).unwrap();
     assert!(session.switch("0000000000000000", NOW).is_err());
-    assert_eq!(session.list().unwrap().active, ana);
+    assert_eq!(
+        session.list().unwrap().active.as_deref(),
+        Some(ana.as_str())
+    );
     drop(session);
 
     let again = Session::start(folder.store(), NOW).unwrap();
-    assert_eq!(again.list().unwrap().active, ana);
+    assert_eq!(again.list().unwrap().active.as_deref(), Some(ana.as_str()));
     drop(again);
 
     fs::remove_file(folder.profile_db(&ana)).unwrap();
     let mut session = Session::start(folder.store(), NOW).unwrap();
     let list = session.list().unwrap();
-    assert_eq!(list.active, DEFAULT_ID);
+    assert_eq!(list.active.as_deref(), Some(DEFAULT_ID));
     assert!(list.warning.unwrap().contains("Ana"));
     assert!(session.switch(&ana, NOW).is_err());
-    assert_eq!(session.list().unwrap().active, DEFAULT_ID);
+    assert_eq!(session.list().unwrap().active.as_deref(), Some(DEFAULT_ID));
     session.switch(DEFAULT_ID, NOW).unwrap();
     assert_eq!(session.list().unwrap().warning, None);
     assert_eq!(
@@ -441,7 +444,10 @@ fn a_first_start_creates_the_data_folder_and_seeds_the_default_profile() {
     let store = Profiles::new(data.join("atlas.db")).unwrap();
     let mut session = Session::start(store, NOW).unwrap();
     let list = session.list().unwrap();
-    assert_eq!((list.active.as_str(), list.warning), (DEFAULT_ID, None));
+    assert_eq!(
+        (list.active.as_deref(), list.warning),
+        (Some(DEFAULT_ID), None)
+    );
     assert!(!session.db(DEFAULT_ID).unwrap().is_empty().unwrap());
     assert!(data.join("atlas.profiles/default/profile.db").is_file());
 }

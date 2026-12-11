@@ -67,8 +67,9 @@ pub struct Profiles {
 /// What the interface needs to show the profiles.
 #[derive(Debug, Serialize)]
 pub struct ProfileList {
-    /// The profile that is open.
-    pub active: String,
+    /// The profile that is open. `None` when none could be opened, for example because every
+    /// profile is on a drive that is not connected.
+    pub active: Option<String>,
     pub profiles: Vec<Profile>,
     /// Why the profile used last is not the one open, or what the first start could not move.
     pub warning: Option<String>,
@@ -94,6 +95,12 @@ pub struct ProfileStats {
     pub available: bool,
 }
 
+/// The first start's notice and what could not be opened, as one text, or nothing.
+fn join(notice: Option<String>, problems: Vec<String>) -> Option<String> {
+    let all: Vec<String> = notice.into_iter().chain(problems).collect();
+    (!all.is_empty()).then(|| all.join(" "))
+}
+
 fn unix_now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -105,46 +112,70 @@ fn unix_now() -> i64 {
 /// profile's folder (a lock file), so no other copy of the app writes to it.
 pub struct Session {
     store: Profiles,
-    active: String,
-    db: Db,
+    active: Option<String>,
+    db: Option<Db>,
     /// Held for as long as the profile is open.
-    _owner: fs::File,
+    _owner: Option<fs::File>,
     warning: Option<String>,
 }
 
 impl Session {
-    /// Opens the profile used last, or the default one if that fails.
+    /// Opens the profile used last, or else the default one, or else any that can be opened. If none
+    /// can, the session starts with no profile open and says why, so the profiles can be managed.
     pub fn start(store: Profiles, now: i64) -> Result<Self> {
         let registry = store.load()?;
-        let mut active = registry.current.clone();
-        let mut warning = store.take_notice()?;
-        let (db, owner) = match store.open_owned(&active, now) {
-            Ok(opened) => opened,
-            Err(error) if active != DEFAULT_ID => {
-                let name = &find(&registry, &active)?.name;
-                warning = Some(format!("Could not open the profile \"{name}\": {error}"));
-                active = DEFAULT_ID.into();
-                store.open_owned(&active, now)?
+        let notice = store.take_notice()?;
+        let mut order: Vec<&Profile> = Vec::new();
+        for id in [registry.current.as_str(), DEFAULT_ID] {
+            if let Some(p) = registry.profiles.iter().find(|p| p.id == id)
+                && !order.iter().any(|o| o.id == p.id)
+            {
+                order.push(p);
             }
-            Err(error) => return Err(error),
-        };
+        }
+        for p in &registry.profiles {
+            if !order.iter().any(|o| o.id == p.id) {
+                order.push(p);
+            }
+        }
+        let mut problems: Vec<String> = Vec::new();
+        for profile in &order {
+            match store.open_owned(&profile.id, now) {
+                Ok((db, owner)) => {
+                    return Ok(Self {
+                        store,
+                        active: Some(profile.id.clone()),
+                        db: Some(db),
+                        _owner: Some(owner),
+                        warning: join(notice, problems),
+                    });
+                }
+                Err(error) => problems.push(format!(
+                    "Could not open the profile \"{}\": {error}",
+                    profile.name
+                )),
+            }
+        }
         Ok(Self {
             store,
-            active,
-            db,
-            _owner: owner,
-            warning,
+            active: None,
+            db: None,
+            _owner: None,
+            warning: join(notice, problems),
         })
     }
 
     /// The database, only if `profile` is the one open.
     pub fn db(&mut self, profile: &str) -> Result<&mut Db> {
-        if profile != self.active {
-            return Err(Error::Rejected(
+        match (&self.active, &mut self.db) {
+            (Some(active), Some(db)) if active == profile => Ok(db),
+            (None, _) => Err(Error::Rejected(
+                "no profile is open, so nothing was changed".into(),
+            )),
+            _ => Err(Error::Rejected(
                 "another profile is open now, so nothing was changed".into(),
-            ));
+            )),
         }
-        Ok(&mut self.db)
     }
 
     pub fn list(&self) -> Result<ProfileList> {
@@ -197,7 +228,7 @@ impl Session {
                 "that profile already uses that folder".into(),
             ));
         }
-        let active = id == self.active;
+        let active = self.active.as_deref() == Some(id);
         // No other copy of the app may be using it, and the moving one is the open one.
         let held = if active {
             None
@@ -225,8 +256,8 @@ impl Session {
             }
             let from = profile_folder::db_path(&current);
             let separate;
-            let source = if active {
-                &self.db.conn
+            let source = if let (true, Some(db)) = (active, &self.db) {
+                &db.conn
             } else {
                 separate = Connection::open_with_flags(&from, OpenFlags::SQLITE_OPEN_READ_ONLY)
                     .map_err(|_| Error::Rejected("the file of this profile is missing".into()))?;
@@ -265,8 +296,8 @@ impl Session {
             Ok(opened) => {
                 if let Some((db, owner)) = opened {
                     // The old connection and lock are let go here.
-                    self.db = db;
-                    self._owner = owner;
+                    self.db = Some(db);
+                    self._owner = Some(owner);
                 }
                 if mode == FolderMode::Move {
                     // So the old place no longer looks like the profile, and it can move back.
@@ -280,12 +311,12 @@ impl Session {
 
     /// Opens another profile. On failure the current one stays open.
     pub fn switch(&mut self, id: &str, now: i64) -> Result<()> {
-        if id != self.active {
+        if self.active.as_deref() != Some(id) {
             let (db, owner) = self.store.open_owned(id, now)?;
             self.store.set_current(id)?;
-            self.db = db;
-            self._owner = owner;
-            self.active = id.into();
+            self.db = Some(db);
+            self._owner = Some(owner);
+            self.active = Some(id.into());
         }
         self.warning = None;
         Ok(())
