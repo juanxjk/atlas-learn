@@ -35,7 +35,10 @@ All study content is untrusted (it may come from an agent that read hostile page
 
 - Use the classes and tokens in `src/app.css`: `--bg`, `--panel`, `--line`, `--text`, `--muted`, `--accent`, `--good`, `--bad` (they cover light and dark), and classes such as `.panel`, `.actions`, `.muted`, `.bad`, `button.primary`.
 - Add new shared rules to `app.css`; no hard-coded colors, no CSS frameworks, no inline `<script>`.
-- Interface text is English for now and will be translated (`AGENTS.md`): keep strings short and whole, not built from pieces.
+- Interface text is never written in the markup. Add a key to `src/lib/i18n/en.ts`, then the same key to `pt-BR.ts` and `es.ts` (typed `Record<Entry, string>`, so a missing one fails `pnpm check`), and show it with `t("area.name")` from `i18n.svelte.ts`. This covers `title`, `aria-label`, `placeholder`, `alt` and `label` too; `no-literal-text.test.ts` fails on literal text in any `.svelte` file.
+- Keep strings short and whole, never built from pieces. Variable parts are `{name}` parameters: `t("key", { name })`. Plurals use `key.one` and `key.other` and a `count` parameter. Dates and numbers go through `formatDate` and `formatNumber`. Code in a text uses backticks and `codeSpans(text)`; never `{@html}`.
+- Do not translate study content, code samples or proper names (Atlas Learn, Lua, JavaScript, Markdown, JSON). If one must stay as is, add it to the allowed list in `no-literal-text.test.ts`.
+- Keep the same wording for the same term across screens; copy it from the existing keys instead of inventing a new one.
 
 ## Accessibility
 
@@ -47,4 +50,4 @@ All study content is untrusted (it may come from an agent that read hostile page
 
 A component that edits text sets `unsaved.dirty` while its content differs from what it opened with, and clears `dirty` and `pending` when it closes (see `NoteEditor.svelte`). Navigation that could lose edits goes through `leave(() => ...)` from `unsaved.svelte.ts`; `App.svelte` shows the "Discard unsaved changes?" prompt.
 
-Then run `pnpm check`, `pnpm test`, `pnpm build` and the `verify-ui` skill.
+Then run `pnpm check`, `pnpm test`, `pnpm build` and the `verify-ui` skill. In `verify-ui`, look at the screen in all three languages (the picker is in the sidebar): longer texts must not break the layout.
