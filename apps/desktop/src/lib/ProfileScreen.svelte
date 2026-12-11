@@ -5,11 +5,11 @@
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import UserRound from "@lucide/svelte/icons/user-round";
   import { onMount } from "svelte";
-  import { failure, foldersApi, profilesApi, type ProfileStats } from "./api";
+  import { failure, foldersApi, type FolderCheck, profilesApi, type ProfileStats } from "./api";
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
   import { counts, lastStudied } from "./profile-figures";
-  import { createProfile, profiles, renameProfile, switchProfile } from "./profiles.svelte";
+  import { createProfile, loadProfiles, profiles, renameProfile, switchProfile } from "./profiles.svelte";
 
   let stats = $state<ProfileStats[] | null>(null);
   let error = $state("");
@@ -29,6 +29,48 @@
       error = failure(e).message;
     }
   });
+
+  /** What is being asked for a profile's folder: a folder just picked, or moving back. */
+  let folderFlow = $state<{ id: string; check: FolderCheck | null } | null>(null);
+  let busy = $state(false);
+
+  async function reload() {
+    await loadProfiles();
+    stats = await profilesApi.stats().catch(() => stats);
+  }
+
+  async function guarded(work: () => Promise<void>) {
+    if (busy) return;
+    busy = true;
+    error = "";
+    try {
+      await work();
+    } catch (e) {
+      error = failure(e).message;
+    }
+    busy = false;
+  }
+
+  const chooseFolder = (id: string) =>
+    guarded(async () => {
+      const folder = await foldersApi.pick(t("profile.pickTitle"));
+      if (folder) folderFlow = { id, check: await foldersApi.check(folder) };
+    });
+
+  const applyFolder = (moveData: boolean) =>
+    guarded(async () => {
+      if (!folderFlow?.check) return;
+      await foldersApi.setProfileFolder(folderFlow.id, folderFlow.check.folder, moveData);
+      folderFlow = null;
+      await reload();
+    });
+
+  const moveBack = (id: string) =>
+    guarded(async () => {
+      await foldersApi.setProfileFolder(id, null, true);
+      folderFlow = null;
+      await reload();
+    });
 
   const focusIf = (id: string) => (node: HTMLButtonElement) => {
     if (refocus !== id) return;
@@ -64,6 +106,7 @@
     {#each profiles.list?.profiles ?? [] as profile (profile.id)}
       {@const open = profile.id === profiles.list?.active}
       {@const figures = stats?.find((s) => s.id === profile.id)?.figures}
+      {@const available = stats?.find((s) => s.id === profile.id)?.available ?? true}
       <li class={["panel m-0 flex flex-col gap-3", open && "border-accent"]}>
         {#if editing === profile.id}
           <NameInput label={t("profile.name")} value={profile.name} save={(name) => rename(profile.id, name)} cancel={close} />
@@ -97,10 +140,55 @@
           <p class="m-0 text-bad text-[.8rem]">{t("profile.unreadable")}</p>
         {/if}
 
+        <div class="flex flex-col gap-0.5">
+          <span class="text-xs text-muted">{t("profile.folder")}</span>
+          <code class="text-[.8rem] [overflow-wrap:anywhere]">{profile.folder ?? t("profile.defaultPlace")}</code>
+          {#if !available}<p class="m-0 text-bad text-[.8rem]" role="alert">{t("profile.unavailable")}</p>{/if}
+        </div>
+
+        {#if folderFlow?.id === profile.id}
+          <div class="flex flex-col gap-2" role="group" aria-label={t("profile.folderOf", { name: profile.name })}>
+            {#if folderFlow.check}
+              <code class="text-[.8rem] [overflow-wrap:anywhere]">{folderFlow.check.folder}</code>
+              <p class="m-0 text-[.85rem]">
+                {#if folderFlow.check.holds_profile}
+                  {folderFlow.check.name
+                    ? t("profile.folderHolds", { name: folderFlow.check.name, profile: profile.name })
+                    : t("profile.folderHoldsUnnamed", { profile: profile.name })}
+                {:else}
+                  {t("profile.folderEmpty", { profile: profile.name })}
+                {/if}
+              </p>
+              <p class="m-0 text-muted text-[.8rem]">{t("profile.syncWarning")}</p>
+              <div class="flex flex-wrap gap-2">
+                {#if folderFlow.check.holds_profile}
+                  <button class="btn-primary" disabled={busy} onclick={() => applyFolder(false)}>{t("profile.useIt")}</button>
+                {:else}
+                  <button class="btn-primary" disabled={busy} onclick={() => applyFolder(true)}>{t("profile.moveHere")}</button>
+                {/if}
+                <button class="btn" disabled={busy} onclick={() => (folderFlow = null)}>{t("common.cancel")}</button>
+              </div>
+            {:else}
+              <p class="m-0 text-[.85rem]">{t("profile.moveBackText", { profile: profile.name })}</p>
+              <div class="flex flex-wrap gap-2">
+                <button class="btn-primary" disabled={busy} onclick={() => moveBack(profile.id)}>{t("profile.moveBack")}</button>
+                <button class="btn" disabled={busy} onclick={() => (folderFlow = null)}>{t("common.cancel")}</button>
+              </div>
+            {/if}
+          </div>
+        {:else}
+          <div class="flex flex-wrap gap-2">
+            <button class="btn" disabled={busy} aria-label={t("profile.chooseFolder") + " " + profile.name} onclick={() => chooseFolder(profile.id)}>{t("profile.chooseFolder")}</button>
+            {#if profile.folder}
+              <button class="btn" disabled={busy} onclick={() => (folderFlow = { id: profile.id, check: null })}>{t("profile.useDefaultPlace")}</button>
+            {/if}
+          </div>
+        {/if}
+
         <div class="mt-auto flex min-h-[2.2rem] items-center justify-end">
           {#if open}
             <span class="inline-flex items-center gap-1.5 font-semibold text-accent"><Check size={16} /> {t("profile.openNow")}</span>
-          {:else}
+          {:else if available}
             <button class="btn" aria-label={t("profile.switchTo", { name: profile.name })} onclick={() => switchProfile(profile.id)}>
               <ArrowRightLeft size={15} /> {t("profile.switch")}
             </button>
