@@ -76,6 +76,7 @@ export const es: Record<Entry, string> = {
   "profile.oldFolder": "Una versión anterior de la app estaba configurada para guardar los datos en {folder}. Esa configuración ya no se usa. Para mantener un perfil allí, usa Elegir carpeta… en el perfil.",
   "profile.noneOpen": "Ningún perfil está abierto",
   "profile.noneOpenHint": "Elige o crea un perfil abajo para continuar.",
+  "profile.create": "Crear",
   "profile.pickNewTitle": "Elige dónde guardar el perfil nuevo",
   "profile.pickOpenTitle": "Elige una carpeta que tenga un perfil",
   "profile.newLocation": "Dónde guardarlo",

@@ -76,6 +76,7 @@ export const en = {
   "profile.oldFolder": "An earlier build of the app was set to keep its data in {folder}. That setting is no longer used. To keep a profile there, use Choose folder… on the profile.",
   "profile.noneOpen": "No profile is open",
   "profile.noneOpenHint": "Choose or create a profile below to continue.",
+  "profile.create": "Create",
   "profile.pickNewTitle": "Choose where to keep the new profile",
   "profile.pickOpenTitle": "Choose a folder that holds a profile",
   "profile.newLocation": "Where to keep it",

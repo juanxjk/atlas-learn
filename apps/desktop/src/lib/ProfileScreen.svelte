@@ -10,19 +10,20 @@
   import { failure, foldersApi, profilesApi, type ProfileStats } from "./api";
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
+  import NewProfileDialog from "./NewProfileDialog.svelte";
   import { counts, lastStudied } from "./profile-figures";
-  import { createProfile, loadProfiles, profiles, renameProfile, switchProfile } from "./profiles.svelte";
+  import { loadProfiles, profiles, renameProfile, switchProfile } from "./profiles.svelte";
 
   let stats = $state<ProfileStats[] | null>(null);
   let error = $state("");
   /** The folder an earlier build was set to use, told once. */
   let oldFolder = $state<string | null>(null);
-  /** The id being renamed, or "new" while naming a new profile. */
+  /** The id being renamed. */
   let editing = $state<string | null>(null);
+  /** The dialog for a new profile is open. */
+  let creating = $state(false);
   /** The button to focus again when its name input closes. */
   let refocus = "";
-  /** Where the new profile will live; `null` is the app's own place. */
-  let newFolder = $state<string | null>(null);
   let busy = $state(false);
 
   onMount(async () => {
@@ -51,12 +52,6 @@
     }
     busy = false;
   }
-
-  const pickNewLocation = () =>
-    guarded(async () => {
-      const folder = await foldersApi.pick(t("profile.pickNewTitle"));
-      if (folder) newFolder = folder;
-    });
 
   const openFolder = () =>
     guarded(async () => {
@@ -87,16 +82,10 @@
   function close() {
     refocus = editing ?? "";
     editing = null;
-    newFolder = null;
   }
 
   async function rename(id: string, name: string) {
     await renameProfile(id, name);
-    close();
-  }
-
-  async function create(name: string) {
-    await createProfile(name, newFolder);
     close();
   }
 </script>
@@ -179,25 +168,9 @@
     {/each}
 
     <li class="flex flex-col *:flex-1">
-      {#if editing === "new"}
-        <div class="panel m-0 flex flex-col gap-3">
-          <NameInput label={t("profile.newName")} save={create} cancel={close} />
-          <div class="flex flex-col gap-1">
-            <span class="text-xs text-muted">{t("profile.newLocation")}</span>
-            <code class="text-[.8rem] [overflow-wrap:anywhere]">{newFolder ?? t("profile.defaultPlace")}</code>
-            <div class="flex flex-wrap gap-2">
-              <button class="btn" disabled={busy} onclick={pickNewLocation}>{t("profile.chooseWhere")}</button>
-              {#if newFolder}<button class="btn" disabled={busy} onclick={() => (newFolder = null)}>{t("profile.useDefaultPlace")}</button>{/if}
-            </div>
-            {#if newFolder}<p class="m-0 text-muted text-[.8rem]">{t("profile.syncWarning")}</p>{/if}
-          </div>
-          <p class="m-0 text-muted text-[.8rem]">{t("profile.startsEmpty")}</p>
-        </div>
-      {:else}
-        <button
-          class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
-          {@attach focusIf("new")} onclick={() => (editing = "new")}><UserPlus size={22} /> {t("profile.new")}</button>
-      {/if}
+      <button
+        class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
+        disabled={busy} onclick={() => (creating = true)}><UserPlus size={22} /> {t("profile.new")}</button>
     </li>
 
     <li class="flex flex-col *:flex-1">
@@ -207,3 +180,7 @@
     </li>
   </ul>
 </div>
+
+{#if creating}
+  <NewProfileDialog close={() => (creating = false)} />
+{/if}
