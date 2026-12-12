@@ -23,7 +23,7 @@ use atlas_runner::judge::{self, Case, Limits, Report, Task};
 use atlas_runner::{Language, Outcome, process};
 use links::Link;
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 /// The open session, or why the data could not be opened. The window starts either
@@ -510,6 +510,33 @@ fn open() -> Result<Session, Box<dyn std::error::Error>> {
     Ok(Session::start(Profiles::new(path)?, now())?)
 }
 
+/// How often the app looks for a write made by another program (the MCP server).
+const WATCH_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Tells the interface when another program has written to the open profile, so its lists
+/// and counts can be read again. It never waits for the session: if a command holds it, the check
+/// is made the next time round. Writes made by this app do not count.
+fn watch_for_outside_writes(handle: AppHandle) {
+    let mut last: Option<(String, i64)> = None;
+    loop {
+        std::thread::sleep(WATCH_EVERY);
+        let app = handle.state::<App>();
+        let Ok(session) = &app.0 else { continue };
+        let seen = match session.try_lock() {
+            Ok(guard) => guard.data_version(),
+            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner().data_version(),
+            Err(std::sync::TryLockError::WouldBlock) => continue,
+        };
+        if let (Some(before), Some(now)) = (&last, &seen)
+            && before.0 == now.0
+            && before.1 != now.1
+        {
+            let _ = handle.emit("data-changed", ());
+        }
+        last = seen;
+    }
+}
+
 fn main() {
     // The same program is the script runner: it must not open the database or a window.
     if std::env::args().nth(1).as_deref() == Some(process::ARGUMENT) {
@@ -526,6 +553,11 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(App(session))
         .manage(Runner::default())
+        .setup(|app| {
+            let handle = app.handle().clone();
+            std::thread::spawn(move || watch_for_outside_writes(handle));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             pick_folder,
             old_data_folder,

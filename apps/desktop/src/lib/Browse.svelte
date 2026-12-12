@@ -4,7 +4,7 @@
   import PenLine from "@lucide/svelte/icons/pen-line";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { failure, type Drawing, type Item } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
@@ -15,6 +15,7 @@
   import { difficultyText } from "./judging";
   import Markdown from "./Markdown.svelte";
   import NoteEditor from "./NoteEditor.svelte";
+  import { outside } from "./outside.svelte";
 
   const api = useApi();
 
@@ -88,6 +89,15 @@
     api.items(topic).then((v) => (items = v), (e) => (error = failure(e).message));
   onMount(() => {
     load();
+  });
+  // Items an agent added to this topic appear without a restart. While something is being edited
+  // the list stays as it is, and a saved edit reads it again as before.
+  let seen = outside.count;
+  $effect(() => {
+    const now = outside.count;
+    if (now === seen) return;
+    seen = now;
+    if (!editing && !drawing) untrack(load);
   });
 
   /** A learned item that was just saved: the user chooses whether it goes back to active. */

@@ -173,6 +173,16 @@ impl Session {
         })
     }
 
+    /// The open profile and its database's change counter (see [`Db::data_version`]), or nothing
+    /// when no profile is open. A change in the number, for the same profile, means a program
+    /// outside this one wrote to it.
+    pub fn data_version(&self) -> Option<(String, i64)> {
+        match (&self.active, &self.db) {
+            (Some(id), Some(db)) => db.data_version().ok().map(|v| (id.clone(), v)),
+            _ => None,
+        }
+    }
+
     /// The database, only if `profile` is the one open.
     pub fn db(&mut self, profile: &str) -> Result<&mut Db> {
         match (&self.active, &mut self.db) {
