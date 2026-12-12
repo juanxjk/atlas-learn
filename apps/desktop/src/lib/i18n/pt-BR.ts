@@ -232,6 +232,7 @@ export const ptBR: Record<Entry, string> = {
   "import.preview": "Prévia",
   "import.loading": "Montando as instruções…",
   "import.copy": "Copiar",
+  "import.copyFailed": "Não foi possível copiar. Selecione o texto e copie manualmente.",
   "import.copied": "Copiado",
   "import.copyLabel": "Copiar: {title}",
   "difficulty.all": "Todos",

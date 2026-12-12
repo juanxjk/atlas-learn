@@ -232,6 +232,7 @@ export const en = {
   "import.preview": "Preview",
   "import.loading": "Building the instructions…",
   "import.copy": "Copy",
+  "import.copyFailed": "Could not copy. Select the text and copy it by hand.",
   "import.copied": "Copied",
   "import.copyLabel": "Copy: {title}",
   "difficulty.all": "All",

@@ -232,6 +232,7 @@ export const es: Record<Entry, string> = {
   "import.preview": "Vista previa",
   "import.loading": "Preparando las instrucciones…",
   "import.copy": "Copiar",
+  "import.copyFailed": "No se pudo copiar. Selecciona el texto y cópialo a mano.",
   "import.copied": "Copiado",
   "import.copyLabel": "Copiar: {title}",
   "difficulty.all": "Todas",

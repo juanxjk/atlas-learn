@@ -3,12 +3,16 @@
 use atlas_core::prompt::{self, Scope};
 
 /// What the app showed before the prompts were split into fragments.
-const GOLDEN_ALL: &str = include_str!("golden/agent-all.txt");
+const GOLDEN_ALL_RAW: &str = include_str!("golden/agent-all.txt");
 const TYPES: [&str; 4] = ["note", "card", "multiple_choice", "challenge"];
 
 #[test]
 fn all_is_the_text_the_app_always_showed() {
-    assert_eq!(prompt::text(Scope::All), GOLDEN_ALL);
+    // A checkout with carriage returns must read the same.
+    assert_eq!(
+        prompt::text(Scope::All),
+        GOLDEN_ALL_RAW.replace("\r\n", "\n")
+    );
 }
 
 #[test]
@@ -187,6 +191,7 @@ fn free_text_cannot_leave_its_line() {
         "a\u{2029}b",
         "a\u{85}b",
         "a\u{200b}b",
+        "a\u{890}b",
         "a\u{202e}b",
         "a\u{feff}b",
         "a\u{2066}b",

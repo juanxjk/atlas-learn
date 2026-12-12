@@ -23,7 +23,14 @@
   let pending = $state(true);
   let copied = $state(false);
 
-  api.topics().then((found) => (topics = paths(found)), () => (topics = []));
+  api.topics().then(
+    (found) => {
+      topics = paths(found);
+      // A topic that is gone cannot stay chosen.
+      if (!topics.some((one) => String(one.id) === topicId)) topicId = "";
+    },
+    () => (topics = []),
+  );
 
   $effect(() => rememberChoices($state.snapshot(form)));
 
@@ -33,6 +40,7 @@
     const options = toOptions({ ...form, topic: topics.find((one) => String(one.id) === topicId)?.names ?? null });
     const ask = ++latest;
     pending = true;
+    copied = false;
     const timer = setTimeout(async () => {
       try {
         const text = await appApi.importPrompt(options);
@@ -42,7 +50,7 @@
       } catch (e) {
         if (ask !== latest) return;
         preview = "";
-        problem = failure(e).message;
+        problem = describe(e);
       }
       pending = false;
       copied = false;
@@ -50,9 +58,29 @@
     return () => clearTimeout(timer);
   });
 
+  /** The message of a refused option names the control in the interface language, not the core's English field. */
+  function describe(e: unknown): string {
+    const raw = e as { code?: unknown; params?: { field?: unknown } };
+    const field = raw?.params?.field;
+    if (raw?.code === "prompt_option" && typeof field === "string" && FIELDS[field]) {
+      return t("error.prompt_option", { field: t(FIELDS[field]) });
+    }
+    return failure(e).message;
+  }
+  const FIELDS: Record<string, Key> = {
+    language: "import.language",
+    topic: "import.topic",
+    quantity: "import.quantity",
+    starters: "import.starters",
+  };
+
   async function copy() {
-    await navigator.clipboard.writeText(preview);
-    copied = true;
+    try {
+      await navigator.clipboard.writeText(preview);
+      copied = true;
+    } catch {
+      problem = t("import.copyFailed");
+    }
   }
 </script>
 

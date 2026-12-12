@@ -106,6 +106,16 @@
     });
   }
 
+  /** Opens the Import screen from the sidebar, for no topic in particular. */
+  function openImport() {
+    if (view === "import") return void refresh();
+    leave(() => {
+      importTopic = null;
+      view = "import";
+      refresh();
+    });
+  }
+
   /** Opens the Import screen for the topic that is open. */
   function importInto(id: number) {
     leave(() => {
@@ -152,7 +162,7 @@
     <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} />
     <button class="nav-item" aria-current={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> {t("workspace.challenges")}</button>
     <button class="nav-item" aria-current={view === "run"} onclick={() => open("run")}><Terminal size={16} /> {t("workspace.scratchpad")}</button>
-    <button class="nav-item" aria-current={view === "import"} onclick={() => { if (view !== "import") importTopic = null; open("import"); }}><Upload size={16} /> {t("workspace.import")}</button>
+    <button class="nav-item" aria-current={view === "import"} onclick={openImport}><Upload size={16} /> {t("workspace.import")}</button>
     <div class="flex flex-wrap items-center justify-between gap-1">
       <div class="flex items-center gap-1.5">
         <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "about"} onclick={() => open("about")}><Info size={14} /> {t("workspace.about")}</button>

@@ -27,6 +27,12 @@ const CHALLENGE: &str = include_str!("../../../prompts/challenge.txt");
 /// A fragment with several parts is cut at lines that hold only `===`.
 const PARTS: &str = "===\n";
 
+/// The fragments are compiled in as they were checked out; a checkout may have turned line feeds into
+/// carriage return and line feed (`.gitattributes` asks for no change), so both are read as one.
+fn lf(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
 /// Which kind of content the instructions are for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -188,9 +194,8 @@ fn language_line(language: Option<&Language>) -> Result<String> {
         }
     };
     Ok(format!(
-        "Write every text the learner will read (titles, prompts, notes, answers, \
-         explanations, tags) in {name}. Keep field names, item types, keys and code \
-         identifiers in English."
+        "Write all the text the learner will read in {name}. Keep field names, item \
+         types, keys and code identifiers in English."
     ))
 }
 
@@ -205,6 +210,7 @@ fn unsafe_in_a_line(c: char) -> bool {
                 | '\u{61c}'
                 | '\u{6dd}'
                 | '\u{70f}'
+                | '\u{890}'..='\u{891}'
                 | '\u{8e2}'
                 | '\u{180e}'
                 | '\u{200b}'..='\u{200f}'
@@ -226,26 +232,27 @@ fn unsafe_in_a_line(c: char) -> bool {
 /// The instructions for one scope, with no options.
 pub fn text(scope: Scope) -> String {
     let (note, card, choice) = match scope {
-        Scope::Challenges => return CHALLENGE.to_string(),
+        Scope::Challenges => return lf(CHALLENGE),
         Scope::All => (true, true, true),
         Scope::Notes => (true, false, false),
         Scope::Cards => (false, true, false),
         Scope::MultipleChoice => (false, false, true),
     };
-    let [shape, definition, choice_rules] = parts::<3>(CHOICE);
-    let [fields, rules, closing] = parts::<3>(COMMON);
+    let (choice_text, common_text) = (lf(CHOICE), lf(COMMON));
+    let [shape, definition, choice_rules] = parts::<3>(&choice_text);
+    let [fields, rules, closing] = parts::<3>(&common_text);
 
-    let mut out = String::from(HEAD);
+    let mut out = lf(HEAD);
     out.push_str(if scope == Scope::All {
         "Each item is one of:\n"
     } else {
         "Each item is:\n"
     });
     if note {
-        out.push_str(NOTE);
+        out.push_str(&lf(NOTE));
     }
     if card {
-        out.push_str(CARD);
+        out.push_str(&lf(CARD));
     }
     if choice {
         out.push_str(shape);
@@ -270,8 +277,9 @@ pub fn text(scope: Scope) -> String {
     out
 }
 
-/// Cuts a fragment into the parts a file holds.
-fn parts<const N: usize>(text: &'static str) -> [&'static str; N] {
+/// Cuts a fragment into the parts a file holds. The fragments are fixed at compile time and a test
+/// builds every scope, so a missing part is a mistake in the repository, never a runtime input.
+fn parts<const N: usize>(text: &str) -> [&str; N] {
     let mut found = text.split(PARTS);
     std::array::from_fn(|_| found.next().expect("a prompt fragment has all its parts"))
 }
