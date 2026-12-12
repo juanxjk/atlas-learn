@@ -3,14 +3,26 @@
 //! Stored text may come from anywhere, so everything returned here is cut to a small size, with
 //! control, line-ordering and zero-width characters removed (an agent reads these as data).
 
-use crate::Db;
-use crate::Result;
+use std::collections::HashMap;
+
+use unicode_normalization::UnicodeNormalization;
+
+use crate::format::Item;
 use crate::study::Topic;
+use crate::{Db, Error, Result};
 
 /// Topics returned by [`Db::topic_paths`] at most.
 pub const MAX_TOPICS: usize = 500;
 /// Characters of a topic name or key returned to an agent.
 pub const MAX_LABEL: usize = 200;
+/// Characters of a search query.
+pub const MAX_QUERY: usize = 200;
+/// Search results returned at most.
+pub const MAX_RESULTS: usize = 20;
+/// Characters of a search snippet.
+pub const MAX_SNIPPET: usize = 200;
+/// Characters of text before the match that a snippet starts with.
+const LEAD: usize = 60;
 
 /// A topic as an agent sees it: its path and how much it holds, with sub-topics included.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -128,6 +140,176 @@ impl Db {
     }
 }
 
+/// One item found by [`Db::search_items`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hit {
+    pub topic: Vec<String>,
+    /// `note`, `card` or `multiple_choice`.
+    pub kind: &'static str,
+    pub key: Option<String>,
+    pub snippet: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Found {
+    pub hits: Vec<Hit>,
+    /// More items matched than were returned.
+    pub truncated: bool,
+}
+
+fn fold(text: &str) -> String {
+    text.nfc().collect::<String>().to_lowercase()
+}
+
+/// The fields of an item that a search reads, in the order a snippet prefers them.
+fn fields(item: &Item) -> Option<(&'static str, Option<&str>, Vec<&str>)> {
+    match item {
+        Item::Note {
+            key, title, body, ..
+        } => Some(("note", key.as_deref(), vec![title, body])),
+        Item::Card {
+            key, front, back, ..
+        } => Some(("card", key.as_deref(), vec![front, back])),
+        Item::MultipleChoice {
+            key,
+            prompt,
+            options,
+            ..
+        } => {
+            let mut all: Vec<&str> = vec![prompt];
+            all.extend(options.iter().map(|o| o.text.as_str()));
+            Some(("multiple_choice", key.as_deref(), all))
+        }
+        _ => None,
+    }
+}
+
+fn snippet(field: &str, term: &str) -> String {
+    let nfc: String = field.nfc().collect();
+    let at = nfc
+        .to_lowercase()
+        .find(term)
+        .map_or(0, |byte| nfc.to_lowercase()[..byte].chars().count());
+    let start = at.saturating_sub(LEAD);
+    let window: String = nfc.chars().skip(start).take(MAX_SNIPPET * 2).collect();
+    let text = clean(&window, MAX_SNIPPET);
+    if start > 0 {
+        format!("…{text}")
+    } else {
+        text
+    }
+}
+
+impl Db {
+    /// Finds notes, cards and questions whose text holds every word of `query` (ignoring case),
+    /// optionally only under the topic `within`. Drawings, challenges and learned state play no
+    /// part: only the text a person wrote is read, never the names of stored fields.
+    pub fn search_items(
+        &self,
+        query: &str,
+        within: Option<&[String]>,
+        limit: usize,
+    ) -> Result<Found> {
+        let query: String = query.nfc().collect();
+        let query = query.trim();
+        if query.is_empty()
+            || query.chars().count() > MAX_QUERY
+            || query.chars().any(char::is_control)
+        {
+            return Err(Error::Rejected(format!(
+                "the search must be 1 to {MAX_QUERY} characters, with no control characters"
+            )));
+        }
+        let limit = limit.clamp(1, MAX_RESULTS);
+        let terms: Vec<String> = query.split_whitespace().map(fold).collect();
+
+        let mut names: HashMap<i64, (Option<i64>, String)> = HashMap::new();
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, parent_id, name FROM topics")?;
+        for row in stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))? {
+            let (id, parent, name): (i64, Option<i64>, String) = row?;
+            names.insert(id, (parent, name));
+        }
+        let path_of = |mut id: i64| {
+            let mut path = Vec::new();
+            while let Some((parent, name)) = names.get(&id) {
+                path.push(name.clone());
+                match parent {
+                    Some(p) => id = *p,
+                    None => break,
+                }
+            }
+            path.reverse();
+            path
+        };
+        let wanted: Option<Vec<String>> = within.map(|w| w.iter().map(|n| fold(n)).collect());
+        if let Some(wanted) = &wanted {
+            let mut exists = false;
+            for id in names.keys() {
+                let path: Vec<String> = path_of(*id).iter().map(|n| fold(n)).collect();
+                exists |= path == *wanted;
+            }
+            if !exists {
+                return Err(Error::Rejected("that topic does not exist".into()));
+            }
+        }
+
+        let mut stmt = self.conn.prepare(
+            "SELECT topic_id, key, content FROM items
+             WHERE kind IN ('note', 'card', 'multiple_choice') ORDER BY id",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, Option<String>>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?;
+        let mut hits = Vec::new();
+        let mut truncated = false;
+        for row in rows {
+            let (topic, _key, content) = row?;
+            let Ok(item) = serde_json::from_str::<Item>(&content) else {
+                continue;
+            };
+            let Some((kind, key, texts)) = fields(&item) else {
+                continue;
+            };
+            let path = path_of(topic);
+            if let Some(wanted) = &wanted {
+                let folded: Vec<String> = path.iter().map(|n| fold(n)).collect();
+                if !folded.starts_with(wanted) {
+                    continue;
+                }
+            }
+            let folded: Vec<String> = texts.iter().map(|t| fold(t)).collect();
+            if !terms
+                .iter()
+                .all(|term| folded.iter().any(|t| t.contains(term)))
+            {
+                continue;
+            }
+            if hits.len() == limit {
+                truncated = true;
+                break;
+            }
+            let first = &terms[0];
+            let field = folded
+                .iter()
+                .position(|t| t.contains(first))
+                .map_or(texts[0], |i| texts[i]);
+            hits.push(Hit {
+                topic: path.iter().map(|n| clean(n, MAX_LABEL)).collect(),
+                kind,
+                key: key.map(|k| clean(k, MAX_LABEL)),
+                snippet: snippet(field, first),
+            });
+        }
+        Ok(Found { hits, truncated })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,5 +375,103 @@ mod tests {
         let found = db.topic_paths(16).unwrap();
         assert_eq!(found.topics.len(), MAX_TOPICS);
         assert!(found.truncated);
+    }
+
+    #[test]
+    fn search_finds_text_not_field_names_and_says_when_it_cut() {
+        let mut db = Db::in_memory().unwrap();
+        let cards: Vec<String> = (0..25)
+            .map(|n| {
+                format!(
+                    r#"{{"type":"card","key":"k{n}","front":"Borrow {n}","back":"Rust checker"}}"#
+                )
+            })
+            .collect();
+        let json = format!(
+            r#"{{"version":1,"topic":["Rust","Ownership"],"items":[{},{{"type":"note","title":"Notes","body":"ordinary"}},{{"type":"multiple_choice","prompt":"Pick","options":[{{"text":"yes","correct":true}},{{"text":"no","correct":false,"explanation":"x"}}]}}]}}"#,
+            cards.join(",")
+        );
+        db.import(&json, "t", create(), 1).unwrap();
+        db.import(
+            r#"{"version":1,"topic":["Other"],"items":[{"type":"card","front":"borrow elsewhere","back":"b"}]}"#,
+            "t",
+            create(),
+            1,
+        )
+        .unwrap();
+        let found = db.search_items("BORROW", None, 10).unwrap();
+        assert_eq!(found.hits.len(), 10);
+        assert!(found.truncated);
+        assert_eq!(found.hits[0].kind, "card");
+        assert_eq!(found.hits[0].key.as_deref(), Some("k0"));
+        assert_eq!(found.hits[0].topic, ["Rust", "Ownership"]);
+        let scoped = db
+            .search_items("borrow", Some(&["rust".to_string()]), 20)
+            .unwrap();
+        assert_eq!(scoped.hits.len(), 20);
+        assert!(scoped.truncated);
+        let all = db.search_items("borrow", None, 99).unwrap();
+        assert_eq!(all.hits.len(), 20, "the limit is capped");
+        // Words of the text only, never the names of fields, and every word must match.
+        assert!(db.search_items("correct", None, 5).unwrap().hits.is_empty());
+        assert!(db.search_items("front", None, 5).unwrap().hits.is_empty());
+        assert_eq!(
+            db.search_items("rust checker", None, 5).unwrap().hits.len(),
+            5
+        );
+        assert_eq!(
+            db.search_items("yes", None, 5).unwrap().hits[0].kind,
+            "multiple_choice"
+        );
+        assert!(
+            db.search_items("x", Some(&["Nope".to_string()]), 5)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn search_treats_wildcards_and_quotes_as_plain_text_and_bounds_the_query() {
+        let mut db = Db::in_memory().unwrap();
+        db.import(
+            r#"{"version":1,"topic":["T"],"items":[{"type":"card","front":"100% of it's; fine_","back":"b"}]}"#,
+            "t",
+            create(),
+            1,
+        )
+        .unwrap();
+        for query in ["100%", "it's;", "fine_", "'; DROP TABLE items; --"] {
+            let found = db.search_items(query, None, 5).unwrap();
+            assert_eq!(
+                found.hits.len(),
+                usize::from(query != "'; DROP TABLE items; --"),
+                "{query}"
+            );
+        }
+        assert!(db.search_items("a_", None, 5).unwrap().hits.is_empty());
+        assert!(db.search_items("", None, 5).is_err());
+        assert!(
+            db.search_items(&"a".repeat(MAX_QUERY + 1), None, 5)
+                .is_err()
+        );
+        assert!(db.search_items(&"a".repeat(MAX_QUERY), None, 5).is_ok());
+        assert!(db.search_items("a\u{0}b", None, 5).is_err());
+        assert!(db.search_items("a\u{7}b", None, 5).is_err());
+    }
+
+    #[test]
+    fn a_snippet_is_short_clean_and_around_the_match() {
+        let mut db = Db::in_memory().unwrap();
+        let body = format!(
+            "{} needle\u{202E} here {}",
+            "x".repeat(500),
+            "y".repeat(500)
+        );
+        let json = serde_json::json!({"version":1,"topic":["T"],"items":[{"type":"note","title":"t","body":body}]});
+        db.import(&json.to_string(), "t", create(), 1).unwrap();
+        let hit = &db.search_items("needle", None, 5).unwrap().hits[0];
+        assert!(hit.snippet.contains("needle here"), "{}", hit.snippet);
+        assert!(hit.snippet.chars().count() <= MAX_SNIPPET + 2);
+        assert!(!hit.snippet.contains('\u{202E}'));
+        assert!(hit.snippet.starts_with('…'));
     }
 }
