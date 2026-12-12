@@ -12,6 +12,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 ### Added
 
 - Save code with several files in a topic, kept as written (Windows line breaks too), and edit it with syntax highlighting.
+- Code files keep their own cursor and undo history when you switch, show which files are unsaved, and switch with Ctrl-PageUp and Ctrl-PageDown.
 - Save the scratchpad's script into a topic.
 - The agent prompt can ask for code files, which import like other content.
 - Better editors: Tab indents, brackets and quotes close, and Ctrl/Cmd-F searches. Scripts suggest words and the Lua and JavaScript library names, notes suggest code block languages.
