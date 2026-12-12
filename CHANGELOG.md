@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- A "Welcome" topic on first start: a short tour of topics, notes, drilling, exams, drawings, challenges, import and settings, with cards and questions to try.
 - Mark notes, cards and questions as learned. They are dimmed and listed last, can be hidden, and drills and exams leave them out unless you include them.
 - A profile from an earlier build is upgraded when opened, after a copy is saved in a `backups` folder beside it.
 - Desktop app for studying with notes, quick cards and multiple-choice questions, with formulas.
