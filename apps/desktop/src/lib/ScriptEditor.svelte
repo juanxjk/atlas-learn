@@ -4,8 +4,8 @@
   import { Compartment, Prec } from "@codemirror/state";
   import { EditorView, keymap, lineNumbers } from "@codemirror/view";
   import { classHighlighter } from "@lezer/highlight";
-  import { minimalSetup } from "codemirror";
   import { onMount } from "svelte";
+  import { editorPhrases, editorSetup } from "./editorSetup";
   import { t } from "./i18n.svelte";
 
   let {
@@ -20,9 +20,13 @@
   // Re-created for each language by the parent, so the props are read once. The label follows the picker.
   const words = new Compartment();
   let view: EditorView | undefined;
+  const wording = () => [
+    EditorView.contentAttributes.of({ "aria-label": t("script.label"), "aria-description": t("editor.leaveHint") }),
+    editorPhrases(),
+  ];
 
   $effect(() => {
-    const next = EditorView.contentAttributes.of({ "aria-label": t("script.label") });
+    const next = wording();
     view?.dispatch({ effects: words.reconfigure(next) });
   });
 
@@ -36,11 +40,11 @@
         doc: initial,
         extensions: [
           Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (run(), true) }])),
-          minimalSetup,
+          editorSetup({ words: true }),
           lineNumbers(),
           support ?? [],
           syntaxHighlighting(classHighlighter),
-          words.of(EditorView.contentAttributes.of({ "aria-label": t("script.label") })),
+          words.of(wording()),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) change(update.state.doc.toString());
           }),
@@ -55,3 +59,4 @@
 </script>
 
 <div class="editor" bind:this={host}></div>
+<p class="muted small">{t("editor.leaveHint")}</p>
