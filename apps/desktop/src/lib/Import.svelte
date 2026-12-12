@@ -2,24 +2,17 @@
   import { failure, type Failure, type ImportReport } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
-  import type { Key } from "./i18n/en";
+  import ImportPrompt from "./ImportPrompt.svelte";
 
   const api = useApi();
 
-  let { done }: { done: () => void } = $props();
+  let { done, topic = null }: { done: () => void; topic?: number | null } = $props();
 
   let json = $state("");
   let createTopics = $state(false);
   let updateExisting = $state(false);
   let report = $state<ImportReport | null>(null);
   let problem = $state<Failure | null>(null);
-  let prompts = $state([
-    { title: "import.agentPrompt" as Key, text: "", copied: false },
-    { title: "import.challengePrompt" as Key, text: "", copied: false },
-  ]);
-
-  api.agentPrompt().then((v) => (prompts[0].text = v));
-  api.challengePrompt().then((v) => (prompts[1].text = v));
 
   async function load(event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0];
@@ -35,11 +28,6 @@
     } catch (e) {
       problem = failure(e);
     }
-  }
-
-  async function copy(prompt: { text: string; copied: boolean }) {
-    await navigator.clipboard.writeText(prompt.text);
-    prompt.copied = true;
   }
 </script>
 
@@ -62,14 +50,4 @@
   {/if}
 </article>
 
-{#each prompts as prompt (prompt.title)}
-  <article class="panel">
-    <details>
-      <summary>{t(prompt.title)}</summary>
-      <pre>{prompt.text}</pre>
-    </details>
-    <div class="actions">
-      <button class="btn" aria-label={t("import.copyLabel", { title: t(prompt.title) })} onclick={() => copy(prompt)}>{prompt.copied ? t("import.copied") : t("import.copy")}</button>
-    </div>
-  </article>
-{/each}
+<ImportPrompt {topic} />

@@ -12,6 +12,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 ### Added
 
 - Better editors: Tab indents, brackets and quotes close, and Ctrl/Cmd-F searches. Scripts suggest words and the Lua and JavaScript library names, notes suggest code block languages.
+- Import instructions for your AI agent for one category only (notes, cards, questions or coding challenges), in the language, topic, amount and difficulty you pick, with a live preview. Your choices are remembered, and every topic has an Import button.
+- A "Welcome" topic on first start: a short tour of topics, notes, drilling, exams, drawings, challenges, import and settings, with cards and questions to try.
 - Mark notes, cards and questions as learned. They are dimmed and listed last, can be hidden, and drills and exams leave them out unless you include them.
 - A profile from an earlier build is upgraded when opened, after a copy is saved in a `backups` folder beside it.
 - Desktop app for studying with notes, quick cards and multiple-choice questions, with formulas.

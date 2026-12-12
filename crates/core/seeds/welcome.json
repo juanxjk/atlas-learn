@@ -1,0 +1,246 @@
+{
+  "version": 1,
+  "topic": ["Welcome"],
+  "items": [
+    {
+      "type": "note",
+      "key": "welcome-start",
+      "title": "Welcome to Atlas Learn",
+      "body": "Atlas Learn keeps your study material in one place and helps you review it. Everything stays on your computer, with no account.\n\nThis topic is a short tour. Read the notes, then **drill** the cards and questions to try the app as you learn it.\n\nThere are three kinds of study items:\n\n- **Notes** hold explanations, like this one.\n- **Cards** have a question on the front and the answer on the back.\n- **Multiple-choice questions** have one right option, and tell you why the others are wrong.\n\nWhen you are done with the tour, you can delete this topic or mark everything in it as learned.",
+      "tags": ["tour"]
+    },
+    {
+      "type": "note",
+      "key": "welcome-topics",
+      "title": "Topics: organize your way",
+      "body": "Everything lives in a **topic**. Topics can hold other topics, so you can go from `Math` down to `Differentials`.\n\nYou can create, rename, move, merge or delete topics at any time. Moving or merging never throws away what you studied.\n\nThe **Browse** view lists the notes, cards and questions of a topic. You can fix a card or a question later without losing your review progress.",
+      "tags": ["tour"]
+    },
+    {
+      "type": "note",
+      "key": "welcome-notes",
+      "title": "Writing notes",
+      "body": "Notes use **Markdown**, with a live preview while you type. Formulas go between dollar signs, so $a^2 + b^2 = c^2$ is shown as a real formula, and a block formula gets its own line:\n\n$$\\int_0^1 x\\,dx = \\frac{1}{2}$$\n\nCode goes in a fenced block that names the language, and it is colored for you:\n\n```python\nfor n in range(3):\n    print(n * 2)\n```\n\nThis prints `0`, `2` and `4`.",
+      "tags": ["tour", "notes"]
+    },
+    {
+      "type": "note",
+      "key": "welcome-drill",
+      "title": "Drilling and spaced repetition",
+      "body": "**Drill** shows what is due today. Reveal a card's answer, then rate it **Again** or **Good**. Cards you miss come back sooner, and cards you know come back later. That is *spaced repetition*.\n\nFor a multiple-choice question, pick an option and check it. If you are wrong, the explanation tells you why. If you only guessed, say so with `G`.\n\nYou can do it all from the keyboard: `Space` or `Enter` shows the answer, `1` and `2` rate it, and the number keys pick an option.\n\nOnly a few new items are introduced per day, so a big import does not bury you.",
+      "tags": ["tour", "drill"]
+    },
+    {
+      "type": "note",
+      "key": "welcome-learned-exam",
+      "title": "Learned items and exams",
+      "body": "When you already know something, mark it as **learned**. It is tucked out of the way and left out of drills and exams. You can bring it back with *Study again* whenever you like.\n\nAn **exam** picks questions from a topic and gives you a score and your answers at the end. Use it to see where you stand, not to learn something new.",
+      "tags": ["tour", "exam"]
+    },
+    {
+      "type": "note",
+      "key": "welcome-drawings",
+      "title": "Drawings and diagrams",
+      "body": "A topic can hold drawings made with the Excalidraw editor. It works offline, and you can also import a `.excalidraw` file.\n\nIf you prefer text, paste a **Mermaid** diagram and the app turns it into an editable drawing:\n\n```text\nflowchart LR\n  Read --> Drill --> Exam\n```\n\nImages, embedded pages and links are not supported inside drawings.",
+      "tags": ["tour", "drawings"]
+    },
+    {
+      "type": "note",
+      "key": "welcome-code",
+      "title": "Code: challenges and the scratchpad",
+      "body": "**Challenges** are short programming exercises. You write a function in Lua or JavaScript, it runs on your computer, and it is checked against examples and hidden tests. The app shows how long it took and remembers which ones you solved, but not your code.\n\nThe **scratchpad** lets you try Lua or JavaScript freely.\n\nScripts only run when you ask, can't reach your files or the network, and stop after 5 seconds. This is not a full sandbox, so run only code you understand. If you do not see the example challenges, open Challenges and press **Add example challenges**.",
+      "tags": ["tour", "code"]
+    },
+    {
+      "type": "note",
+      "key": "welcome-import",
+      "title": "Bring your own AI",
+      "body": "Atlas Learn calls no AI service itself. Instead, the **Import** screen gives you a ready-made prompt to hand to the AI agent you already use. Paste the agent's reply back, and the app checks it before saving anything.\n\nThe content is plain JSON, so you can also write it by hand. A second prompt asks an agent for new coding challenges. Give every item a `key`, and importing again with *Update items that have the same key* fixes it in place instead of duplicating it.",
+      "tags": ["tour", "import"]
+    },
+    {
+      "type": "note",
+      "key": "welcome-settings",
+      "title": "Settings, themes, languages and profiles",
+      "body": "In **Settings** you can pick a color theme (light, dark, black and white, developer or colorful), or follow your system. The interface comes in English, Brazilian Portuguese and Spanish. Your notes and cards are never translated.\n\nA **profile** has its own topics, progress and exams. Each one is a folder you can keep anywhere, such as another disk. Profiles keep things tidy, but they are not private: there are no passwords.",
+      "tags": ["tour", "settings"]
+    },
+    {
+      "type": "card",
+      "key": "welcome-card-three-kinds",
+      "front": "What are the three kinds of study items you can add to a topic?",
+      "back": "Notes, cards and multiple-choice questions. Coding challenges are a fourth kind, practised in their own screen.",
+      "tags": ["tour"]
+    },
+    {
+      "type": "card",
+      "key": "welcome-card-card",
+      "front": "What does a card have?",
+      "back": "A question on the front and the answer on the back.",
+      "tags": ["tour"]
+    },
+    {
+      "type": "card",
+      "key": "welcome-card-spaced",
+      "front": "What does spaced repetition do?",
+      "back": "It brings cards you miss back sooner, and cards you know back later.",
+      "tags": ["tour", "drill"]
+    },
+    {
+      "type": "card",
+      "key": "welcome-card-learned",
+      "front": "What happens to an item you mark as **learned**?",
+      "back": "It is hidden and left out of drills and exams, until you choose *Study again*.",
+      "tags": ["tour", "drill"]
+    },
+    {
+      "type": "card",
+      "key": "welcome-card-formula",
+      "front": "How do you write the formula $\\frac{a}{b}$ in a note?",
+      "back": "Put it between dollar signs: `$\\frac{a}{b}$`. Use two dollar signs on each side to give it a line of its own.",
+      "tags": ["tour", "notes"]
+    },
+    {
+      "type": "card",
+      "key": "welcome-card-code-block",
+      "front": "How do you get colored code in a note?",
+      "back": "Put it in a fenced block (three backticks) followed by the language name, for example `python`.",
+      "tags": ["tour", "notes"]
+    },
+    {
+      "type": "card",
+      "key": "welcome-card-mermaid",
+      "front": "How can you make a flowchart without drawing it by hand?",
+      "back": "Paste Mermaid text, and the app turns it into an editable drawing.",
+      "tags": ["tour", "drawings"]
+    },
+    {
+      "type": "card",
+      "key": "welcome-card-ai",
+      "front": "How does an AI agent put content into Atlas Learn?",
+      "back": "You give it the prompt from the Import screen, then paste its JSON reply back. The app validates it before saving.",
+      "tags": ["tour", "import"]
+    },
+    {
+      "type": "card",
+      "key": "welcome-card-profile",
+      "front": "Are profiles private?",
+      "back": "No. They keep topics, progress and exams apart, but have no passwords.",
+      "tags": ["tour", "settings"]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "welcome-q-data",
+      "prompt": "Where is your study data stored?",
+      "tags": ["tour"],
+      "options": [
+        { "text": "On your own computer, with no account needed.", "correct": true },
+        {
+          "text": "On an Atlas Learn server that you sign in to.",
+          "correct": false,
+          "explanation": "The app needs no account and no remote server."
+        },
+        {
+          "text": "Inside the AI agent you use to import content.",
+          "correct": false,
+          "explanation": "Agents only produce content for you to import. The app stores it locally."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "welcome-q-wrong-answer",
+      "prompt": "What do you get when you answer a multiple-choice question wrongly while drilling?",
+      "tags": ["tour", "drill"],
+      "options": [
+        { "text": "An explanation of why that option is wrong.", "correct": true },
+        {
+          "text": "Nothing, the app just moves on.",
+          "correct": false,
+          "explanation": "Every wrong option has an explanation, and you see it."
+        },
+        {
+          "text": "A lower score on your profile.",
+          "correct": false,
+          "explanation": "Drilling has no profile score. Only exams give you a score."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "welcome-q-exam",
+      "prompt": "What does an exam give you at the end?",
+      "tags": ["tour", "exam"],
+      "options": [
+        { "text": "A score and your answers to review.", "correct": true },
+        {
+          "text": "New cards generated by an AI.",
+          "correct": false,
+          "explanation": "The app calls no AI provider, and exams do not create content."
+        },
+        {
+          "text": "Your items marked as learned automatically.",
+          "correct": false,
+          "explanation": "Marking something as learned is always your own choice."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "welcome-q-learned-back",
+      "prompt": "You marked a card as learned by mistake. What do you do?",
+      "tags": ["tour", "drill"],
+      "options": [
+        { "text": "Show learned items in Browse and choose *Study again*.", "correct": true },
+        {
+          "text": "Delete it and write it again.",
+          "correct": false,
+          "explanation": "That would lose its review progress. Learned items are only hidden, never removed."
+        },
+        {
+          "text": "Nothing, a learned item can never come back.",
+          "correct": false,
+          "explanation": "You can bring a learned item back at any time."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "welcome-q-scripts",
+      "prompt": "When does a script from a challenge or the scratchpad run?",
+      "tags": ["tour", "code"],
+      "options": [
+        { "text": "Only when you ask it to run.", "correct": true },
+        {
+          "text": "When you import it.",
+          "correct": false,
+          "explanation": "Importing runs nothing. The app only checks the content."
+        },
+        {
+          "text": "When you open the topic that holds it.",
+          "correct": false,
+          "explanation": "Opening a topic, drilling or loading an exam never runs code."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "welcome-q-update-key",
+      "prompt": "You import an item again with the same `key` and the option to update turned on. What happens?",
+      "tags": ["tour", "import"],
+      "options": [
+        { "text": "The existing item is updated, with no duplicate.", "correct": true },
+        {
+          "text": "A second copy of the item is added.",
+          "correct": false,
+          "explanation": "Reusing a key means updating that item, not adding another."
+        },
+        {
+          "text": "The whole topic is replaced.",
+          "correct": false,
+          "explanation": "Only items with a matching key change. The rest of the topic stays."
+        }
+      ]
+    }
+  ]
+}

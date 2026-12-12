@@ -22,6 +22,7 @@ pub const SEEDS: &[&str] = &[
     include_str!("../seeds/challenges-searching.json"),
     include_str!("../seeds/challenges-sorting.json"),
     include_str!("../seeds/challenges-recursion-dp.json"),
+    include_str!("../seeds/welcome.json"),
 ];
 
 impl Db {

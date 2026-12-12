@@ -8,6 +8,7 @@ export const TRANSLATED: Record<string, Key> = {
   invalid_format: "error.invalid_format",
   missing_topic: "error.missing_topic",
   existing_keys: "error.existing_keys",
+  prompt_option: "error.prompt_option",
   file: "error.file",
   database: "error.database",
   unreadable_data: "error.unreadable_data",
