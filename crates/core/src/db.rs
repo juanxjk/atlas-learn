@@ -337,6 +337,13 @@ impl Db {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        // Another program may have migrated the database or moved the profile since it was opened.
+        let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if version != SCHEMA_VERSION {
+            return Err(Error::Rejected(
+                "the profile changed while it was open, so nothing was imported; try again".into(),
+            ));
+        }
 
         let mut parent: Option<i64> = None;
         for name in &payload.topic {
