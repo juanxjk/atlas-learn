@@ -50,6 +50,18 @@ export type ExamResult = {
   percent: number;
   review: { prompt: string; options: Choice[]; chosen: number | null; correct: boolean }[];
 };
+export type PromptScope = "all" | "notes" | "cards" | "multiple_choice" | "challenges";
+export type PromptLanguage = { preset: "en" | "pt-BR" | "es" } | { other: string };
+/** What `import_prompt` takes. Everything but the scope is optional; null leaves it out. */
+export type PromptOptions = {
+  scope: PromptScope;
+  language?: PromptLanguage | null;
+  topic?: string[] | null;
+  quantity?: number | null;
+  difficulty?: "easy" | "medium" | "hard" | null;
+  /** Challenges only: null means both languages. */
+  starters?: "lua" | "javascript" | null;
+};
 export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number };
 export type MergeReport = { items_moved: number; renamed_keys: string[] };
 export type Outcome = { output: string; error: string | null; truncated: boolean };
@@ -155,8 +167,6 @@ export const apiFor = (profile: string) => ({
   /** Runs the user's code: call only from a Run or Submit button. */
   runChallenge: (id: number, revision: number, language: Language, source: string, submit: boolean) =>
     invoke<ChallengeRun>("run_challenge", { profile, id, revision, language, source, submit }),
-  agentPrompt: () => invoke<string>("agent_prompt"),
-  challengePrompt: () => invoke<string>("challenge_prompt"),
 });
 
 export type Api = ReturnType<typeof apiFor>;
@@ -195,6 +205,8 @@ export const appVersion = () => getVersion();
 
 export const appApi = {
   openLink: (link: LinkName) => invoke<void>("open_link", { link }),
+  /** The instructions to give an AI agent, for the choices made on the Import screen. */
+  importPrompt: (options: PromptOptions) => invoke<string>("import_prompt", { options }),
 };
 
 export const failure = (e: unknown): Failure =>

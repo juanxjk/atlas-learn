@@ -5,7 +5,7 @@ description: Add or change the example studies that ship with Atlas Learn (crate
 
 # Seed content
 
-Seeds are ordinary import payloads, loaded through the same `Db::import` as any user content. The contract lives in `crates/core/src/format.rs` and `prompts/agent-system-prompt.txt` (see `contract-sync`).
+Seeds are ordinary import payloads, loaded through the same `Db::import` as any user content. The contract lives in `crates/core/src/format.rs` and `prompts/` (see `contract-sync`).
 
 ## 1. Write the file
 
