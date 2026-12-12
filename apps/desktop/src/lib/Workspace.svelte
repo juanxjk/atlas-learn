@@ -108,7 +108,7 @@
 
   /** Opens the Import screen from the sidebar, for no topic in particular. */
   function openImport() {
-    if (view === "import") return void refresh();
+    if (view === "import" && importTopic === null) return void refresh();
     leave(() => {
       importTopic = null;
       view = "import";

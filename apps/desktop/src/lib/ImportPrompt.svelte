@@ -22,6 +22,8 @@
   let problem = $state<string | null>(null);
   let pending = $state(true);
   let copied = $state(false);
+  /** A copy the system refused. The preview stays on screen so it can be selected by hand. */
+  let copyError = $state(false);
 
   api.topics().then(
     (found) => {
@@ -41,6 +43,7 @@
     const ask = ++latest;
     pending = true;
     copied = false;
+    copyError = false;
     const timer = setTimeout(async () => {
       try {
         const text = await appApi.importPrompt(options);
@@ -78,8 +81,9 @@
     try {
       await navigator.clipboard.writeText(preview);
       copied = true;
+      copyError = false;
     } catch {
-      problem = t("import.copyFailed");
+      copyError = true;
     }
   }
 </script>
@@ -157,6 +161,7 @@
   {:else}
     <pre class="m-0 max-h-96 overflow-auto" aria-busy={pending}>{preview}</pre>
   {/if}
+  {#if copyError}<p class="text-bad m-0" role="alert">{t("import.copyFailed")}</p>{/if}
   <div class="actions m-0">
     <button class="btn" aria-label={t("import.copyLabel", { title: t("import.promptTitle") })} disabled={pending || !!problem || !preview} onclick={copy}>
       {copied ? t("import.copied") : t("import.copy")}
