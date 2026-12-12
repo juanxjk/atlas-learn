@@ -38,7 +38,7 @@ Setting `ATLAS_LEARN_DB` to a temporary file keeps your own data out of developm
 
 - **Changelog:** add a 1 to 2 line entry under `[Unreleased]` in `CHANGELOG.md` for anything users or contributors would notice.
 - **Interface text:** every label or message needs a key in all three dictionaries (`en.ts`, `pt-BR.ts`, `es.ts` in `apps/desktop/src/lib/i18n/`) and is shown through `t(...)`. Study content stays in the language the user wrote.
-- **Import format:** if you change it, update `prompts/agent-system-prompt.txt` and the docs together.
+- **Import format:** if you change it, update the prompts in `prompts/` and the docs together.
 - **Privacy:** user data stays on the user's machine. No accounts, no remote servers, and the app calls no AI provider.
 - **Scripts:** code only runs when the user asks, through `crates/runner`, with no file, network, process or database access.
 - **Sensitive changes** (anything that runs code, handles secrets or network traffic, can lose or mix user data, or changes the database schema) need a careful security and performance review before merging.
