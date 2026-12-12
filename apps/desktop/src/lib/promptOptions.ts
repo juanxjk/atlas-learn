@@ -11,6 +11,8 @@ export type PromptForm = {
   scope: PromptScope;
   /** The text, notes or subject the AI turns into content. Never remembered. */
   material: string;
+  /** A text to study from, or a subject for the AI to cover. Guessed from the material until chosen. */
+  kind: "text" | "subject";
   language: (typeof LANGUAGES)[number];
   other: string;
   /** The names of the chosen topic, or null for none. */
@@ -23,6 +25,7 @@ export type PromptForm = {
 export const DEFAULTS: PromptForm = {
   scope: "all",
   material: "",
+  kind: "subject",
   language: "same",
   other: "",
   topic: null,
@@ -43,6 +46,7 @@ export function toOptions(form: PromptForm): PromptOptions {
   return {
     scope: form.scope,
     material: form.material,
+    kind: form.kind,
     language: language(form),
     topic: form.topic && form.topic.length > 0 ? form.topic : null,
     // Out-of-range numbers are sent on: the core refuses them with a message.
@@ -51,3 +55,9 @@ export function toOptions(form: PromptForm): PromptOptions {
     starters: form.scope === "challenges" && form.starters !== "both" ? form.starters : null,
   };
 }
+
+/** A short single line is a subject ("biology"); anything longer or on several lines is a text to study from. */
+export const guessKind = (material: string): PromptForm["kind"] => {
+  const text = material.trim();
+  return text.length <= 120 && !text.includes("\n") ? "subject" : "text";
+};
