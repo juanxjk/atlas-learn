@@ -430,7 +430,9 @@ impl Contents {
         if let Some(object) = value.as_object_mut() {
             object.remove("key");
         }
-        Ok(hasher.hash_one(serde_json::to_string(&value)?))
+        let mut text = String::with_capacity(json.len());
+        canonical(&value, &mut text)?;
+        Ok(hasher.hash_one(text))
     }
 
     /// Records an item about to be stored. Says whether the topic already had it.
@@ -476,6 +478,40 @@ impl Contents {
     }
 }
 
+/// Writes a value as JSON with the keys of every object sorted, so the same content gives the same
+/// text whatever order its fields were stored in (serde_json keeps that order with `preserve_order`).
+fn canonical(value: &serde_json::Value, out: &mut String) -> Result<()> {
+    use serde_json::Value;
+    match value {
+        Value::Array(items) => {
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                canonical(item, out)?;
+            }
+            out.push(']');
+        }
+        Value::Object(fields) => {
+            let mut sorted: Vec<_> = fields.iter().collect();
+            sorted.sort_unstable_by(|a, b| a.0.cmp(b.0));
+            out.push('{');
+            for (i, (name, item)) in sorted.into_iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                out.push_str(&serde_json::to_string(name)?);
+                out.push(':');
+                canonical(item, out)?;
+            }
+            out.push('}');
+        }
+        scalar => out.push_str(&serde_json::to_string(scalar)?),
+    }
+    Ok(())
+}
+
 /// Existing paths whose last name resembles the requested one.
 fn similar_paths(conn: &Connection, wanted: &[String]) -> Result<Vec<String>> {
     let last = wanted.last().map(|s| s.to_lowercase()).unwrap_or_default();
@@ -511,6 +547,53 @@ mod tests {
             .query_row("SELECT octet_length('é\"')", [], |r| r.get(0))
             .unwrap();
         assert_eq!(bytes, 3);
+    }
+
+    #[test]
+    fn canonical_json_sorts_keys_at_every_depth() {
+        let a = r#"{"b":1,"a":{"y":[{"q":true,"p":null}],"x":"\u00e9"}}"#;
+        let b = r#"{"a":{"x":"é","y":[{"p":null,"q":true}]},"b":1}"#;
+        let text = |json: &str| {
+            let mut out = String::new();
+            canonical(&serde_json::from_str(json).unwrap(), &mut out).unwrap();
+            out
+        };
+        assert_eq!(text(a), text(b));
+        assert_eq!(
+            text(a),
+            r#"{"a":{"x":"é","y":[{"p":null,"q":true}]},"b":1}"#
+        );
+        assert_ne!(text("[1,2]"), text("[2,1]"));
+    }
+
+    #[test]
+    fn a_stored_row_with_its_fields_in_another_order_is_a_duplicate() {
+        let mut db = Db::in_memory().unwrap();
+        let import = |db: &mut Db, key: &str| {
+            let json = format!(
+                r#"{{"version":1,"topic":["T"],"items":[{{"type":"multiple_choice","key":"{key}",
+                "prompt":"P?","options":[{{"text":"a","correct":true}},
+                {{"text":"b","correct":false,"explanation":"no"}}]}}]}}"#
+            );
+            let options = ImportOptions {
+                create_topics: true,
+                update_existing: false,
+            };
+            db.import(&json, "t", options, 0).unwrap()
+        };
+        assert_eq!(import(&mut db, "one").duplicates, 0);
+        // The same content as a row written with its fields, and an option's, in another order.
+        let reordered = r#"{"options":[{"correct":true,"text":"a"},
+            {"explanation":"no","correct":false,"text":"b"}],"prompt":"P?","tags":[],"key":"one","type":"multiple_choice"}"#;
+        let stored: String = db
+            .conn
+            .query_row("SELECT content FROM items", [], |r| r.get(0))
+            .unwrap();
+        assert_ne!(stored, reordered.replace(char::is_whitespace, ""));
+        db.conn
+            .execute("UPDATE items SET content = ?1", params![reordered])
+            .unwrap();
+        assert_eq!(import(&mut db, "two").duplicates, 1);
     }
 }
 
