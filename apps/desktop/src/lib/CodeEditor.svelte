@@ -2,10 +2,11 @@
   import { markdown } from "@codemirror/lang-markdown";
   import { syntaxHighlighting } from "@codemirror/language";
   import { languages } from "@codemirror/language-data";
-  import { Compartment } from "@codemirror/state";
+  import { Compartment, EditorState } from "@codemirror/state";
   import { EditorView, placeholder } from "@codemirror/view";
   import { classHighlighter } from "@lezer/highlight";
     import { onMount } from "svelte";
+  import { fenceCompletion } from "./fenceCompletion";
   import { editorPhrases, editorSetup } from "./editorSetup";
   import { t } from "./i18n.svelte";
 
@@ -36,8 +37,9 @@
       extensions: [
         editorSetup({ words: false }),
         // Each language is loaded from the app's own files when a code block first names it.
-        markdown({ codeLanguages: languages }),
+        markdown({ codeLanguages: languages, completeHTMLTags: false }),
         syntaxHighlighting(classHighlighter),
+        EditorState.languageData.of(() => [{ autocomplete: fenceCompletion }]),
         EditorView.lineWrapping,
         words.of(wording()),
         EditorView.updateListener.of((update) => {
