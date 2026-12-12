@@ -1,22 +1,35 @@
 // @vitest-environment jsdom
+import { completionStatus, currentCompletions, startCompletion } from "@codemirror/autocomplete";
+import { openSearchPanel } from "@codemirror/search";
+import { Compartment } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vitest";
 import { editorPhrases, editorSetup } from "./editorSetup";
 import { setLocale } from "./i18n.svelte";
 import { surroundings } from "./shortcuts";
 
-let view: EditorView | undefined;
-afterEach(() => view?.destroy());
+// jsdom does not measure text; the editor only needs these to exist.
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect = () => new DOMRect();
+
+const views: EditorView[] = [];
+afterEach(() => {
+  for (const v of views.splice(0)) v.destroy();
+  setLocale("en");
+});
 
 function open(doc: string, words = true) {
   const parent = document.body.appendChild(document.createElement("div"));
-  view = new EditorView({ parent, doc, extensions: [editorSetup({ words }), editorPhrases()] });
+  const view = new EditorView({ parent, doc, extensions: [editorSetup({ words }), editorPhrases()] });
+  views.push(view);
   return view;
 }
 
 function press(v: EditorView, key: string, shiftKey = false) {
   return runScopeHandlers(v, new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }), "editor");
 }
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
 
 describe("editor setup", () => {
   it("indents with Tab and dedents with Shift-Tab", () => {
@@ -37,32 +50,54 @@ describe("editor setup", () => {
     expect(v.state.doc.toString()).toBe("()");
   });
 
-  it("keeps Enter for a new line", () => {
-    const v = open("end");
-    v.dispatch({ selection: { anchor: 3 } });
+  it("keeps Enter for a new line while a suggestion is open, and Tab takes it", async () => {
+    const v = open("endpoint\nend");
+    v.dispatch({ selection: { anchor: v.state.doc.length } });
+    startCompletion(v);
+    await settle();
+    expect(completionStatus(v.state)).toBe("active");
+    expect(currentCompletions(v.state).map((c) => c.label)).toContain("endpoint");
     press(v, "Enter");
-    expect(v.state.doc.toString()).toBe("end\n");
+    expect(v.state.doc.toString()).toBe("endpoint\nend\n");
+
+    v.dispatch({ changes: { from: v.state.doc.length, insert: "endp" }, selection: { anchor: v.state.doc.length + 4 } });
+    startCompletion(v);
+    await settle();
+    expect(currentCompletions(v.state).map((c) => c.label)).toContain("endpoint");
+    expect(press(v, "Tab")).toBe(true);
+    expect(v.state.doc.toString()).toBe("endpoint\nend\nendpoint");
   });
 
-  it("shows its own words in the active language", () => {
+  it("shows its own words, and a live editor follows a language change", () => {
+    const compartment = new Compartment();
+    const parent = document.body.appendChild(document.createElement("div"));
+    const v = new EditorView({ parent, doc: "", extensions: [editorSetup({ words: false }), compartment.of(editorPhrases())] });
+    views.push(v);
+    expect(v.state.phrase("Find")).toBe("Find");
     setLocale("es");
-    const v = open("");
+    v.dispatch({ effects: compartment.reconfigure(editorPhrases()) });
     expect(v.state.phrase("Find")).toBe("Buscar");
     setLocale("pt-BR");
-    expect(open("").state.phrase("Find")).toBe("Buscar");
-    expect(open("").state.phrase("replace all")).toBe("substituir tudo");
-    setLocale("en");
-    expect(open("").state.phrase("Find")).toBe("Find");
+    v.dispatch({ effects: compartment.reconfigure(editorPhrases()) });
+    expect(v.state.phrase("replace all")).toBe("substituir tudo");
   });
 
-  it("keeps a hostile word as text in the document, never as markup", () => {
-    const v = open('<img src=x onerror="alert(1)"> <script>x</script>');
-    expect(v.dom.querySelector("img, script")).toBeNull();
+  it("shows a hostile word in the suggestion list as text, never as markup", async () => {
+    const hostile = "<img src=x onerror=alert(1)>";
+    const v = open(`aa${hostile.replace(/\W/g, "")} x\naa`, true);
+    v.dispatch({ selection: { anchor: v.state.doc.length } });
+    startCompletion(v);
+    await settle();
+    expect(v.dom.ownerDocument.querySelector(".cm-tooltip-autocomplete img, script")).toBeNull();
+    const direct = open(hostile);
+    expect(direct.dom.querySelector("img, script")).toBeNull();
   });
 
-  it("counts the search panel as typing, so drill keys stay off", () => {
+  it("counts the real search panel as typing, so drill keys stay off", () => {
     const v = open("a");
-    const input = v.dom.appendChild(document.createElement("input"));
+    openSearchPanel(v);
+    const input = v.dom.querySelector(".cm-search input");
+    expect(input).not.toBeNull();
     expect(surroundings(input).typing).toBe(true);
   });
 });

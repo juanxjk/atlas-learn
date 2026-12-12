@@ -15,7 +15,7 @@
 .tok-definition, .tok-propertyName { color: var(--accent); }
 .tok-operator, .tok-punctuation { color: var(--muted); }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: .25rem 0; }
-.scratch .editor .cm-editor { flex: 1; min-height: max(16rem, calc(100vh - 19rem)); max-height: calc(100vh - 19rem); }
+.scratch .editor .cm-editor { flex: 1; min-height: max(16rem, calc(100vh - 20rem)); max-height: calc(100vh - 20rem); }
 .editor .cm-editor .cm-gutters { background: transparent; color: var(--muted); border-right: 1px solid var(--line); }
 .editor .cm-editor .cm-activeLineGutter, .editor .cm-editor .cm-activeLine { background: transparent; }
 .editor .cm-editor .cm-selectionBackground { background: color-mix(in srgb, var(--accent) 30%, transparent); }

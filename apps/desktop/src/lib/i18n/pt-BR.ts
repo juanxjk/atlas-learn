@@ -215,7 +215,7 @@ export const ptBR: Record<Entry, string> = {
   "editor.foldedCode": "código recolhido",
   "editor.unfold": "expandir",
   "editor.to": "até",
-  "editor.leaveHint": "Tab recua o texto. Para sair do editor, pressione Esc e depois Tab (Ctrl-M liga ou desliga o Tab para mover o foco).",
+  "editor.leaveHint": "Tab indenta. Para sair do editor, pressione Esc e depois Tab ({keys} liga ou desliga o Tab para mover o foco).",
   "script.label": "Script",
   "scratch.intro": "Executa no seu computador, sem acesso a arquivos nem à rede, e para após 5 segundos. Não é um ambiente isolado completo: execute apenas código que você entende.",
   "scratch.language": "Linguagem",

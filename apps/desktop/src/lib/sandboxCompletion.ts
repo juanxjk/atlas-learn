@@ -21,6 +21,8 @@ export function sandboxCompletion(language: "lua" | "javascript"): CompletionSou
   return (context: CompletionContext): CompletionResult | null => {
     const member = context.matchBefore(/[\w$]+\.[\w$]*$/);
     if (member) {
+      // `a.string.fo` is a member of something else, not of `string`.
+      if (member.from > 0 && context.state.sliceDoc(member.from - 1, member.from) === ".") return null;
       const dot = member.text.indexOf(".");
       const list = Object.hasOwn(members, member.text.slice(0, dot)) ? members[member.text.slice(0, dot)] : undefined;
       if (!list) return null;

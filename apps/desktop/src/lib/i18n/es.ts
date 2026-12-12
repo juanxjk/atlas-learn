@@ -215,7 +215,7 @@ export const es: Record<Entry, string> = {
   "editor.foldedCode": "código plegado",
   "editor.unfold": "desplegar",
   "editor.to": "a",
-  "editor.leaveHint": "Tab sangra. Para salir del editor, pulsa Esc y luego Tab (Ctrl-M activa o desactiva Tab para mover el foco).",
+  "editor.leaveHint": "Tab aplica sangría. Para salir del editor, pulsa Esc y luego Tab ({keys} activa o desactiva Tab para mover el foco).",
   "script.label": "Script",
   "scratch.intro": "Se ejecuta en tu equipo sin acceso a archivos ni a la red, y se detiene después de 5 segundos. No es un entorno aislado completo: ejecuta solo código que entiendas.",
   "scratch.language": "Lenguaje",

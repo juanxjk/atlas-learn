@@ -5,9 +5,9 @@
   import { Compartment, EditorState } from "@codemirror/state";
   import { EditorView, placeholder } from "@codemirror/view";
   import { classHighlighter } from "@lezer/highlight";
-    import { onMount } from "svelte";
+  import { onMount } from "svelte";
   import { fenceCompletion } from "./fenceCompletion";
-  import { editorPhrases, editorSetup } from "./editorSetup";
+  import { editorPhrases, editorSetup, leaveHint } from "./editorSetup";
   import { t } from "./i18n.svelte";
 
   let {
@@ -16,12 +16,13 @@
     label,
   }: { value: string; view?: EditorView; label: string } = $props();
 
+  const hintId = $props.id();
   let host: HTMLDivElement;
   // The texts are read again when the language or label changes, so an open editor follows the picker.
   const words = new Compartment();
   const wording = () => [
     placeholder(t("note.placeholder")),
-    EditorView.contentAttributes.of({ "aria-label": label, "aria-description": t("editor.leaveHint") }),
+    EditorView.contentAttributes.of({ "aria-label": label, "aria-describedby": hintId }),
     editorPhrases(),
   ];
 
@@ -51,5 +52,7 @@
   });
 </script>
 
-<div class="editor" bind:this={host}></div>
-<p class="muted small">{t("editor.leaveHint")}</p>
+<div>
+  <div class="editor" bind:this={host}></div>
+  <p id={hintId} class="mt-1 mb-0 text-[.8rem] text-muted">{leaveHint()}</p>
+</div>

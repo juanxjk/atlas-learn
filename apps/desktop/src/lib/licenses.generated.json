@@ -831,11 +831,6 @@
    "license": "MIT"
   },
   {
-   "name": "codemirror",
-   "version": "6.0.2",
-   "license": "MIT"
-  },
-  {
    "name": "commander",
    "version": "15.1.0",
    "license": "MIT"

@@ -34,5 +34,6 @@ describe("sandbox completion", () => {
     expect(labels("lua", "thing.fo")).toBeNull();
     expect(labels("javascript", "constructor.na")).toBeNull();
     expect(labels("javascript", "obj.cons")).toBeNull();
+    expect(labels("lua", "a.string.fo")).toBeNull();
   });
 });

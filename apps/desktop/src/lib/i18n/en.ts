@@ -215,7 +215,7 @@ export const en = {
   "editor.foldedCode": "folded code",
   "editor.unfold": "unfold",
   "editor.to": "to",
-  "editor.leaveHint": "Tab indents. To leave the editor, press Esc then Tab (Ctrl-M turns Tab focus on or off).",
+  "editor.leaveHint": "Tab indents. To leave the editor, press Esc then Tab ({keys} turns Tab focus on or off).",
   "script.label": "Script",
   "scratch.intro": "Runs on your computer with no access to files or the network, and stops after 5 seconds. This is not a full sandbox: only run code you understand.",
   "scratch.language": "Language",
