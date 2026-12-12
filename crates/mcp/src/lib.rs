@@ -9,10 +9,8 @@ mod format_info;
 mod server;
 pub mod tools;
 
-use std::path::PathBuf;
-use std::process::ExitCode;
-
 pub use server::Server;
+use std::path::PathBuf;
 
 /// What the server needs to find the profile it serves.
 #[derive(Debug, Clone)]
@@ -26,7 +24,8 @@ pub struct Config {
 const USAGE: &str = "usage: atlas-learn-mcp [--profile-id <id>]";
 
 /// Reads the command line (`--profile-id <id>`) and runs the server until the client closes stdin.
-pub fn run_from_args(args: impl Iterator<Item = String>) -> ExitCode {
+/// Returns the exit code of the program.
+pub fn run_from_args(args: impl Iterator<Item = String>) -> i32 {
     let mut profile_id = None;
     let mut args = args;
     while let Some(arg) = args.next() {
@@ -35,27 +34,27 @@ pub fn run_from_args(args: impl Iterator<Item = String>) -> ExitCode {
                 Some(id) if !id.is_empty() => profile_id = Some(id),
                 _ => {
                     eprintln!("{USAGE}");
-                    return ExitCode::from(2);
+                    return 2;
                 }
             },
             _ => {
                 eprintln!("{USAGE}");
-                return ExitCode::from(2);
+                return 2;
             }
         }
     }
     let Some(main_db) = atlas_core::db::default_path() else {
         eprintln!("atlas-learn-mcp: no data folder found on this computer");
-        return ExitCode::FAILURE;
+        return 1;
     };
     match run(Config {
         main_db,
         profile_id,
     }) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => 0,
         Err(message) => {
             eprintln!("atlas-learn-mcp: {message}");
-            ExitCode::FAILURE
+            1
         }
     }
 }

@@ -516,6 +516,11 @@ fn main() {
         process::child_main();
         return;
     }
+    // `--mcp` runs the MCP server for AI agents from this same program: no window, and the
+    // database is opened per call by the server, never by the app's own session.
+    if std::env::args().nth(1).as_deref() == Some("--mcp") {
+        std::process::exit(atlas_mcp::run_from_args(std::env::args().skip(2)));
+    }
     let session = open().map(Mutex::new).map_err(|e| e.to_string());
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
