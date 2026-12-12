@@ -305,6 +305,18 @@ impl Db {
         now: i64,
     ) -> Result<ImportReport> {
         let payload = format::parse(json)?;
+        self.import_payload(&payload, source, options, now)
+    }
+
+    /// Stores a payload that [`format::parse`] has already accepted. Nothing is stored if any part
+    /// fails.
+    pub fn import_payload(
+        &mut self,
+        payload: &format::Payload,
+        source: &str,
+        options: ImportOptions,
+        now: i64,
+    ) -> Result<ImportReport> {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -396,6 +408,109 @@ impl Db {
         }
         tx.commit()?;
         Ok(report)
+    }
+}
+
+/// The item kinds an AI agent may import. Anything else, including kinds added later, is refused:
+/// code from an agent has no step where the user reads it before it can run.
+pub const AGENT_KINDS: [&str; 3] = ["note", "card", "multiple_choice"];
+
+/// Refuses a payload with an item an agent may not import.
+pub fn check_agent_kinds(payload: &format::Payload) -> Result<()> {
+    let refused: Vec<String> = payload
+        .items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| !AGENT_KINDS.contains(&item.kind()))
+        .map(|(i, item)| {
+            format!(
+                "items[{i}]: a {} cannot be imported by an agent; add it in the app",
+                item.kind()
+            )
+        })
+        .collect();
+    if refused.is_empty() {
+        Ok(())
+    } else {
+        Err(Error::Invalid(refused))
+    }
+}
+
+/// What importing a payload would do, found without writing anything.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Preview {
+    pub topic_exists: bool,
+    pub would_add: usize,
+    pub would_update: usize,
+    pub would_leave_unchanged: usize,
+    /// Why the import would fail, apart from the format.
+    pub problems: Vec<String>,
+}
+
+impl Db {
+    /// Reports what [`Db::import_payload`] would do with these options. It reads from one
+    /// snapshot and never takes the write lock, so it cannot hold up the app.
+    pub fn preview_import(
+        &self,
+        payload: &format::Payload,
+        options: ImportOptions,
+    ) -> Result<Preview> {
+        let tx = self.conn.unchecked_transaction()?;
+        let mut preview = Preview::default();
+        let mut parent: Option<i64> = None;
+        let mut found_all = true;
+        for name in &payload.topic {
+            let found: Option<i64> = tx
+                .query_row(
+                    "SELECT id FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2",
+                    params![parent, name.to_lowercase()],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            match found {
+                Some(id) => parent = Some(id),
+                None => {
+                    found_all = false;
+                    break;
+                }
+            }
+        }
+        preview.topic_exists = found_all;
+        if !found_all && !options.create_topics {
+            preview.problems.push(format!(
+                "the topic {} does not exist; create it in the app or set create_topics",
+                payload.topic.join(" > ")
+            ));
+        }
+        for (i, item) in payload.items.iter().enumerate() {
+            let content = serde_json::to_string(item)?;
+            let existing: Option<(String, String)> = match (item.key(), parent, found_all) {
+                (Some(key), Some(topic_id), true) => tx
+                    .query_row(
+                        "SELECT content, kind FROM items WHERE topic_id = ?1 AND key = ?2",
+                        params![topic_id, key],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?,
+                _ => None,
+            };
+            match existing {
+                Some((old, _)) if old == content => preview.would_leave_unchanged += 1,
+                Some((_, kind)) if kind != item.kind() => preview.problems.push(format!(
+                    "items[{i}]: key \"{}\" belongs to a {kind} and cannot become a {}",
+                    item.key().unwrap_or_default(),
+                    item.kind()
+                )),
+                Some(_) if !options.update_existing => preview.problems.push(format!(
+                    "items[{i}]: key \"{}\" already exists with different content; set update_existing to replace it",
+                    item.key().unwrap_or_default()
+                )),
+                Some(_) => preview.would_update += 1,
+                None => preview.would_add += 1,
+            }
+        }
+        tx.commit()?;
+        Ok(preview)
     }
 }
 
@@ -874,6 +989,80 @@ mod migrate_tests {
         assert_eq!(
             Db::open_shared(&current).unwrap().schema_version().unwrap(),
             2
+        );
+    }
+
+    #[test]
+    fn preview_matches_a_real_import_and_writes_nothing() {
+        let mut db = Db::in_memory().unwrap();
+        let first = r#"{"version":1,"topic":["T"],"items":[
+            {"type":"card","key":"a","front":"f","back":"b"},
+            {"type":"card","key":"b","front":"f2","back":"b"}]}"#;
+        let create = ImportOptions {
+            create_topics: true,
+            update_existing: false,
+        };
+        let payload = format::parse(first).unwrap();
+        let before = db.preview_import(&payload, create).unwrap();
+        assert!(!before.topic_exists && before.problems.is_empty());
+        assert_eq!(before.would_add, 2);
+        let none = db
+            .preview_import(&payload, ImportOptions::default())
+            .unwrap();
+        assert!(none.problems[0].contains("does not exist"));
+        assert_eq!(
+            db.topic_paths(16).unwrap().topics.len(),
+            0,
+            "nothing was written"
+        );
+        db.import(first, "t", create, 1).unwrap();
+
+        let second = format::parse(
+            r#"{"version":1,"topic":["t"],"items":[
+            {"type":"card","key":"a","front":"f","back":"b"},
+            {"type":"card","key":"b","front":"changed","back":"b"},
+            {"type":"card","key":"c","front":"new","back":"b"}]}"#,
+        )
+        .unwrap();
+        let blocked = db
+            .preview_import(&second, ImportOptions::default())
+            .unwrap();
+        assert!(blocked.topic_exists);
+        assert_eq!((blocked.would_leave_unchanged, blocked.would_add), (1, 1));
+        assert_eq!(blocked.problems.len(), 1, "{:?}", blocked.problems);
+        assert!(
+            db.import_payload(&second, "t", ImportOptions::default(), 2)
+                .is_err()
+        );
+        let updating = ImportOptions {
+            create_topics: false,
+            update_existing: true,
+        };
+        let preview = db.preview_import(&second, updating).unwrap();
+        assert_eq!((preview.would_update, preview.problems.len()), (1, 0));
+        let kind = format::parse(r#"{"version":1,"topic":["T"],"items":[{"type":"note","key":"a","title":"x","body":"y"}]}"#).unwrap();
+        let preview = db.preview_import(&kind, updating).unwrap();
+        assert_eq!(preview.problems.len(), 1, "a kind change is never allowed");
+    }
+
+    #[test]
+    fn an_agent_may_import_only_notes_cards_and_questions() {
+        let note = format::parse(
+            r#"{"version":1,"topic":["T"],"items":[{"type":"note","title":"t","body":"b"}]}"#,
+        )
+        .unwrap();
+        assert!(check_agent_kinds(&note).is_ok());
+        let challenge = format::parse(
+            r#"{"version":1,"topic":["T"],"items":[
+              {"type":"note","title":"t","body":"b"},
+              {"type":"challenge","key":"sum","title":"Sum","difficulty":"easy","prompt":"Add.",
+               "function":"sum_list","starter":{"lua":"function sum_list(n)\nend\n","javascript":"function sum_list(n) {}\n"},
+               "tests":[{"args":[[1,2]],"expected":3}]}]}"#,
+        )
+        .unwrap();
+        let error = check_agent_kinds(&challenge).unwrap_err();
+        assert!(
+            matches!(&error, Error::Invalid(l) if l.len() == 1 && l[0].starts_with("items[1]"))
         );
     }
 }
