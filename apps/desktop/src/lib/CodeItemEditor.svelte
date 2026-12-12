@@ -101,11 +101,11 @@
 
 <article class="panel code-page" bind:this={root}>
   <h3>{start ? "Edit code" : "New code"}</h3>
-  <p class="muted small">Saved to read and edit. Nothing here is run.</p>
-  <label>Title <input type="text" bind:value={draft.title} bind:this={titleInput} /></label>
-  <label>Description, optional, in Markdown <textarea rows="3" bind:value={draft.description}></textarea></label>
+  <p class="text-muted text-[.8rem]">Saved to read and edit. Nothing here is run.</p>
+  <label>Title <input class="field" type="text" bind:value={draft.title} bind:this={titleInput} /></label>
+  <label>Description, optional, in Markdown <textarea class="field" rows="3" bind:value={draft.description}></textarea></label>
   {#if draft.description.trim()}
-    <section class="preview" aria-label="Description preview"><Markdown source={draft.description} /></section>
+    <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Description preview"><Markdown source={draft.description} /></section>
   {/if}
 
   <div class="code-work">
@@ -113,24 +113,24 @@
       <ul aria-label="Files">
         {#each draft.files as f (f.id)}
           <li>
-            <button class:active={f.id === file.id} aria-current={f.id === file.id} title={f.name} onclick={() => select(f.id)}>
-              <bdi>{f.name || "(no name)"}</bdi>
+            <button class="btn w-full justify-start" class:active={f.id === file.id} aria-current={f.id === file.id} title={f.name} onclick={() => select(f.id)}>
+              <bdi class="truncate">{f.name || "(no name)"}</bdi>
             </button>
           </li>
         {/each}
       </ul>
-      <button class="with-icon" onclick={add} disabled={draft.files.length >= MAX_FILES}><FilePlus size={15} /> Add file</button>
+      <button class="btn" onclick={add} disabled={draft.files.length >= MAX_FILES}><FilePlus size={15} /> Add file</button>
     </div>
     <div class="file">
       <div class="file-bar">
-        <label>File name <input type="text" bind:value={file.name} bind:this={nameInput} spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
-        <button class="with-icon" onclick={() => (removing = true)} disabled={draft.files.length < 2}><Trash size={15} /> Delete file</button>
+        <label>File name <input class="field" type="text" bind:value={file.name} bind:this={nameInput} spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
+        <button class="btn" onclick={() => (removing = true)} disabled={draft.files.length < 2}><Trash size={15} /> Delete file</button>
       </div>
       {#if removing}
         <div class="confirm-file" role="alertdialog" aria-label="Delete file">
           <span>Delete “<bdi>{file.name}</bdi>”?</span>
-          <button onclick={() => (removing = false)}>Keep</button>
-          <button class="primary" onclick={remove}>Delete</button>
+          <button class="btn" onclick={() => (removing = false)}>Keep</button>
+          <button class="btn-primary" onclick={remove}>Delete</button>
         </div>
       {/if}
       <!-- One editor per file and language; `f` stays the file it was made for. -->
@@ -140,18 +140,18 @@
     </div>
   </div>
 
-  <label>Tags, separated by commas <input type="text" bind:value={draft.tags} /></label>
+  <label>Tags, separated by commas <input class="field" type="text" bind:value={draft.tags} /></label>
   {#if problem}
     <div role="alert">
-      <p class="bad">{problem.message}</p>
+      <p class="text-bad">{problem.message}</p>
       <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
     </div>
   {/if}
   <div class="actions">
-    <button class="with-icon" onclick={cancel} aria-keyshortcuts="Escape"><X size={16} /> Cancel</button>
-    <button class="primary with-icon" onclick={save} disabled={busy} aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}>
+    <button class="btn" onclick={cancel} aria-keyshortcuts="Escape"><X size={16} /> Cancel</button>
+    <button class="btn-primary" onclick={save} disabled={busy} aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}>
       <Save size={16} /> Save
     </button>
   </div>
-  <p class="muted small">Keys: {saveKeys} saves. Esc cancels when you are not typing in a field.</p>
+  <p class="text-muted text-[.8rem]">Keys: {saveKeys} saves. Esc cancels when you are not typing in a field.</p>
 </article>
