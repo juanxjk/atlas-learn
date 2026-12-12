@@ -35,6 +35,7 @@ for (const name of Object.getOwnPropertyNames(globalThis).sort()) {
 fn collect(language: Language, source: &str) -> Value {
     let out = run_here(language, source);
     assert_eq!(out.error, None);
+    assert!(!out.truncated, "the listing was cut at the output limit");
     let mut globals = Vec::new();
     let mut members = Map::new();
     for line in out.output.lines() {

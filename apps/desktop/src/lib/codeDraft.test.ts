@@ -1,7 +1,7 @@
 import { Text } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import type { CodeContent } from "./api";
-import { fromDraft, lineBreak, newFile, toDraft } from "./codeDraft";
+import { draftChanged, fileChanged, fromDraft, lineBreak, newFile, toDraft } from "./codeDraft";
 
 const stored: CodeContent = {
   type: "code",
@@ -48,5 +48,25 @@ describe("line breaks", () => {
       const doc = Text.of(text.split(/\r\n?|\n/));
       expect(doc.sliceString(0, doc.length, lineBreak(text))).toBe(text);
     }
+  });
+
+  it("tells which files changed without comparing the whole draft", () => {
+    const opened = toDraft(stored);
+    const draft = toDraft(stored);
+    expect(draftChanged(opened, draft)).toBe(false);
+    draft.files[1].content = "x";
+    expect(fileChanged(opened, draft.files[0])).toBe(false);
+    expect(fileChanged(opened, draft.files[1])).toBe(true);
+    expect(draftChanged(opened, draft)).toBe(true);
+    draft.files[1].content = "";
+    expect(draftChanged(opened, draft)).toBe(false);
+    draft.files[0].name = "renamed.lua";
+    expect(fileChanged(opened, draft.files[0])).toBe(true);
+    draft.files[0].name = "stack.lua";
+    draft.files.push(newFile(draft.files));
+    expect(fileChanged(opened, draft.files[2])).toBe(true);
+    draft.files.pop();
+    draft.files.pop();
+    expect(draftChanged(opened, draft)).toBe(true);
   });
 });

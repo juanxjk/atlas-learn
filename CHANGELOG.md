@@ -14,7 +14,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Save code with several files in a topic, kept as written (Windows line breaks too), and edit it with syntax highlighting.
 - Save the scratchpad's script into a topic.
 - The agent prompt can ask for code files, which import like other content.
-- The note and script editors indent with Tab, close brackets and quotes, suggest words, match brackets and search with Ctrl/Cmd-F. Esc then Tab leaves the editor.
+- Better editors: Tab indents, brackets and quotes close, and Ctrl/Cmd-F searches. Scripts suggest words and the Lua and JavaScript library names, notes suggest code block languages.
 - Mark notes, cards and questions as learned. They are dimmed and listed last, can be hidden, and drills and exams leave them out unless you include them.
 - A profile from an earlier build is upgraded when opened, after a copy is saved in a `backups` folder beside it.
 - Desktop app for studying with notes, quick cards and multiple-choice questions, with formulas.

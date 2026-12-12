@@ -50,3 +50,20 @@ export function fromDraft(draft: CodeDraft, original?: CodeContent): CodeContent
     files: draft.files.map(({ name, content }) => ({ name, content })),
   };
 }
+
+/** A file is unsaved when it is new or its name or text differs from the one that was opened. */
+export function fileChanged(opened: CodeDraft, file: DraftFile): boolean {
+  const was = opened.files.find((f) => f.id === file.id);
+  return !was || was.name !== file.name || was.content !== file.content;
+}
+
+/** Whether anything differs from what was opened. Compares files one by one, not the whole draft as text. */
+export function draftChanged(opened: CodeDraft, draft: CodeDraft): boolean {
+  return (
+    draft.title !== opened.title ||
+    draft.description !== opened.description ||
+    draft.tags !== opened.tags ||
+    draft.files.length !== opened.files.length ||
+    draft.files.some((f) => fileChanged(opened, f))
+  );
+}

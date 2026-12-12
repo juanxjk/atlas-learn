@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { LanguageDescription } from "@codemirror/language";
-  import { languages } from "@codemirror/language-data";
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import Save from "@lucide/svelte/icons/save";
   import Trash from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
   import { onMount, tick } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
   import { failure, type CodeItem, type Failure } from "./api";
-  import { MAX_FILES, fromDraft, newFile, toDraft } from "./codeDraft";
+  import { MAX_FILES, draftChanged, fileChanged, fromDraft, newFile, toDraft } from "./codeDraft";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
@@ -24,11 +23,11 @@
   // svelte-ignore state_referenced_locally
   const start = item;
   let draft = $state(toDraft(start?.content));
-  const initial = JSON.stringify(toDraft(start?.content));
+  const opened = toDraft(start?.content);
   let selected = $state(0);
   let file = $derived(draft.files.find((f) => f.id === selected) ?? draft.files[0]);
-  /** Highlighting follows the file name, so a rename can change it. */
-  let language = $derived(LanguageDescription.matchFilename(languages, file.name)?.name ?? "");
+  /** Files whose editor has been opened. Each keeps its own cursor and undo history until the file is deleted. */
+  const visited = new SvelteSet<number>([0]);
   let removing = $state(false);
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
@@ -39,8 +38,9 @@
   // The editor replaces the list, which may have been scrolled far down.
   onMount(() => titleInput.focus());
 
+  let anyChanged = $derived(draftChanged(opened, draft));
   $effect(() => {
-    unsaved.dirty = JSON.stringify(draft) !== initial;
+    unsaved.dirty = anyChanged;
   });
   $effect(() => () => {
     unsaved.dirty = false;
@@ -49,7 +49,19 @@
 
   function select(id: number) {
     selected = id;
+    visited.add(id);
     removing = false;
+  }
+
+  /** Moves to the file `step` places away, wrapping round, and focuses its tab when asked. */
+  async function move(step: number, focus = false) {
+    const at = draft.files.findIndex((f) => f.id === file.id);
+    const next = draft.files[(at + step + draft.files.length) % draft.files.length];
+    select(next.id);
+    if (focus) {
+      await tick();
+      root.querySelector<HTMLElement>(`[data-file="${next.id}"]`)?.focus();
+    }
   }
 
   async function add() {
@@ -75,6 +87,14 @@
   const cancel = () => leave(() => close(false));
 
   function onkey(event: KeyboardEvent) {
+    // Ctrl-PageUp and Ctrl-PageDown switch file, as they switch tabs elsewhere.
+    if (event.ctrlKey && !event.altKey && !event.metaKey && (event.key === "PageDown" || event.key === "PageUp")) {
+      if (event.target instanceof Node && root.contains(event.target)) {
+        event.preventDefault();
+        move(event.key === "PageDown" ? 1 : -1);
+      }
+      return;
+    }
     // The webview's own "save page" never applies here.
     const chord = isSaveChord(event, mac);
     const inside = event.target instanceof Node && root.contains(event.target);
@@ -114,11 +134,29 @@
 
   <div class="code-work">
     <div class="files">
-      <ul aria-label={t("code.files")}>
+      <ul role="tablist" aria-orientation="vertical" aria-label={t("code.files")}>
         {#each draft.files as f (f.id)}
-          <li>
-            <button class="btn w-full justify-start" class:active={f.id === file.id} aria-current={f.id === file.id} title={f.name} onclick={() => select(f.id)}>
+          <li role="presentation">
+            <button
+              class="btn w-full justify-start"
+              class:active={f.id === file.id}
+              role="tab"
+              id="file-tab-{f.id}"
+              data-file={f.id}
+              aria-selected={f.id === file.id}
+              aria-controls="file-panel-{f.id}"
+              tabindex={f.id === file.id ? 0 : -1}
+              title={f.name}
+              onclick={() => select(f.id)}
+              onkeydown={(event) => {
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  event.preventDefault();
+                  move(event.key === "ArrowDown" ? 1 : -1, true);
+                }
+              }}
+            >
               <bdi class="truncate">{f.name || t("code.noName")}</bdi>
+              {#if fileChanged(opened, f)}<span aria-hidden="true">●</span><span class="sr-only">{t("code.fileUnsaved")}</span>{/if}
             </button>
           </li>
         {/each}
@@ -137,9 +175,19 @@
           <button class="btn-primary" onclick={remove}>{t("common.delete")}</button>
         </div>
       {/if}
-      <!-- One editor per file and language; `f` stays the file it was made for. -->
-      {#each [file] as f (`${f.id}:${language}`)}
-        <ScriptEditor initial={f.content} filename={f.name} label={t("code.fileContent")} change={(text) => (f.content = text)} />
+      <!-- Every file opened so far keeps its own editor, hidden while another file shows, so cursor and undo survive a switch. -->
+      {#each draft.files as f (f.id)}
+        {#if visited.has(f.id)}
+          <div role="tabpanel" id="file-panel-{f.id}" aria-labelledby="file-tab-{f.id}" hidden={f.id !== file.id}>
+            <ScriptEditor
+              initial={f.content}
+              filename={f.name}
+              label={t("code.fileContent")}
+              active={f.id === file.id}
+              change={(text) => (f.content = text)}
+            />
+          </div>
+        {/if}
       {/each}
     </div>
   </div>
