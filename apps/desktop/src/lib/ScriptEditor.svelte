@@ -1,12 +1,13 @@
 <script lang="ts">
   import { LanguageDescription, syntaxHighlighting } from "@codemirror/language";
   import { languages } from "@codemirror/language-data";
-  import { Compartment, Prec } from "@codemirror/state";
+  import { Compartment, EditorState, Prec } from "@codemirror/state";
   import { EditorView, keymap, lineNumbers } from "@codemirror/view";
   import { classHighlighter } from "@lezer/highlight";
   import { onMount } from "svelte";
   import { editorPhrases, editorSetup } from "./editorSetup";
   import { t } from "./i18n.svelte";
+  import { sandboxCompletion } from "./sandboxCompletion";
 
   let {
     initial,
@@ -43,6 +44,7 @@
           editorSetup({ words: true }),
           lineNumbers(),
           support ?? [],
+          EditorState.languageData.of(() => [{ autocomplete: sandboxCompletion(language === "lua" ? "lua" : "javascript") }]),
           syntaxHighlighting(classHighlighter),
           words.of(wording()),
           EditorView.updateListener.of((update) => {
