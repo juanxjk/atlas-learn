@@ -9,9 +9,13 @@
 
   const api = useApi();
 
+  /** The topic the screen was opened from, if any. */
+  let { topic = null }: { topic?: number | null } = $props();
+
   let form = $state<PromptForm>({ ...DEFAULTS });
   /** The id of the chosen topic, or "" for none. */
-  let topicId = $state("");
+  // svelte-ignore state_referenced_locally
+  let topicId = $state(topic === null ? "" : String(topic));
   let topics = $state<TopicPath[]>([]);
   let preview = $state("");
   let problem = $state<string | null>(null);

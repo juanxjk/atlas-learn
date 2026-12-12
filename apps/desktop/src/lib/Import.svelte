@@ -6,7 +6,7 @@
 
   const api = useApi();
 
-  let { done }: { done: () => void } = $props();
+  let { done, topic = null }: { done: () => void; topic?: number | null } = $props();
 
   let json = $state("");
   let createTopics = $state(false);
@@ -50,4 +50,4 @@
   {/if}
 </article>
 
-<ImportPrompt />
+<ImportPrompt {topic} />
