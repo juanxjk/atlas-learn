@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- AI agents that support MCP, such as Claude Code, can read, search and add notes, cards and questions to a profile. Settings shows the command to connect one. The app updates when an agent adds content.
 - Import instructions for your AI agent for one category only (notes, cards, questions or coding challenges), in the language, topic, amount and difficulty you pick, with a live preview. Your choices are remembered, and every topic has an Import button.
 - A "Welcome" topic on first start: a short tour of topics, notes, drilling, exams, drawings, challenges, import and settings, with cards and questions to try.
 - Mark notes, cards and questions as learned. They are dimmed and listed last, can be hidden, and drills and exams leave them out unless you include them.
