@@ -37,12 +37,9 @@ fn scratch() -> Scratch {
 }
 
 fn rand_id() -> u64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos() as u64
-        ^ u64::from(std::process::id())
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    (u64::from(std::process::id()) << 32) | COUNT.fetch_add(1, Ordering::SeqCst)
 }
 
 fn run(s: &Scratch, name: &str, args: Value) -> Result<Value, ToolError> {
