@@ -1,6 +1,7 @@
 //! The `challenge` item: what the import accepts, and where it never appears.
 
 use atlas_core::format::{self, Item};
+use atlas_core::prompt::{self, Scope};
 use atlas_core::{Db, Error, ImportOptions};
 use serde_json::{Value, json};
 
@@ -9,7 +10,6 @@ const CREATE: ImportOptions = ImportOptions {
     create_topics: true,
     update_existing: false,
 };
-const PROMPT: &str = include_str!("../../../prompts/challenge-system-prompt.txt");
 
 fn challenge() -> Value {
     json!({
@@ -227,10 +227,11 @@ fn one_bad_challenge_stores_nothing() {
 
 #[test]
 fn the_example_in_the_agent_prompt_is_valid() {
+    let prompt = prompt::build(Scope::Challenges);
     let marker = "A challenge is:\n";
-    let start = PROMPT.find(marker).unwrap() + marker.len();
-    let end = PROMPT.find("\nFields:").unwrap();
-    let example: Value = serde_json::from_str(&PROMPT[start..end]).unwrap();
+    let start = prompt.find(marker).unwrap() + marker.len();
+    let end = prompt.find("\nFields:").unwrap();
+    let example: Value = serde_json::from_str(&prompt[start..end]).unwrap();
     accepts(&example);
 }
 

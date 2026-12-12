@@ -11,6 +11,7 @@ pub mod learned;
 pub mod notes;
 pub mod profile_folder;
 pub mod profiles;
+pub mod prompt;
 pub mod seed;
 pub mod study;
 pub mod topics;
