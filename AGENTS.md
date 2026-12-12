@@ -21,6 +21,12 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - Installers for Linux, Windows and macOS are built by hand with the `build` workflow on GitHub (Actions > build > Run workflow). They are unsigned.
 - Run the app: `pnpm tauri dev`. Set `ATLAS_LEARN_DB` to a temporary file to keep your own data out of it.
 
+## Version
+
+- `VERSION` at the repository root is the only place the number is set: plain `M.m.p`, never a build id. `Cargo.toml`, `Cargo.lock`, `apps/desktop/package.json` and `tauri.conf.json` are copies, kept in step by `node scripts/version.mjs sync` and checked by `pnpm test`.
+- Bump only when releasing to `main`: `node scripts/version.mjs bump patch|minor|major|X.Y.Z`, commit as `chore: release vX.Y.Z` together with rotating `[Unreleased]` in `CHANGELOG.md`, then tag `vX.Y.Z` on `main`. Before 1.0 a breaking change bumps the minor, anything else the patch.
+- The app shows `vM.m.p+<short commit>` for every build except one made from a commit tagged `vM.m.p`, which shows `vM.m.p`. `build.rs` adds the commit at build time and `build.yml` names its artifacts the same way. Never write the commit into a tracked file.
+
 ## Branches and documentation
 
 - After a branch is merged into `dev`, remove its worktree (only if clean and unused) and delete the branch with `git branch -d`. Leave unmerged branches, `documentation` and `plans-*` alone. A new branch with no commits of its own also looks merged: do not delete one that is still in use.
