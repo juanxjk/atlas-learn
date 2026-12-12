@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { appApi, failure, type Failure, type ImportReport } from "./api";
+  import { failure, type Failure, type ImportReport } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
-  import type { Key } from "./i18n/en";
+  import ImportPrompt from "./ImportPrompt.svelte";
 
   const api = useApi();
 
@@ -13,13 +13,6 @@
   let updateExisting = $state(false);
   let report = $state<ImportReport | null>(null);
   let problem = $state<Failure | null>(null);
-  let prompts = $state([
-    { title: "import.agentPrompt" as Key, text: "", copied: false },
-    { title: "import.challengePrompt" as Key, text: "", copied: false },
-  ]);
-
-  appApi.importPrompt({ scope: "all" }).then((v) => (prompts[0].text = v));
-  appApi.importPrompt({ scope: "challenges" }).then((v) => (prompts[1].text = v));
 
   async function load(event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0];
@@ -35,11 +28,6 @@
     } catch (e) {
       problem = failure(e);
     }
-  }
-
-  async function copy(prompt: { text: string; copied: boolean }) {
-    await navigator.clipboard.writeText(prompt.text);
-    prompt.copied = true;
   }
 </script>
 
@@ -62,14 +50,4 @@
   {/if}
 </article>
 
-{#each prompts as prompt (prompt.title)}
-  <article class="panel">
-    <details>
-      <summary>{t(prompt.title)}</summary>
-      <pre>{prompt.text}</pre>
-    </details>
-    <div class="actions">
-      <button class="btn" aria-label={t("import.copyLabel", { title: t(prompt.title) })} onclick={() => copy(prompt)}>{prompt.copied ? t("import.copied") : t("import.copy")}</button>
-    </div>
-  </article>
-{/each}
+<ImportPrompt />
