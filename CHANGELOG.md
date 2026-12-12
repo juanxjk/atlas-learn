@@ -11,6 +11,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Better editors: Tab indents, brackets and quotes close, and Ctrl/Cmd-F searches. Scripts suggest words and the Lua and JavaScript library names, notes suggest code block languages.
+- Import instructions for your AI agent for one category only (notes, cards, questions or coding challenges), in the language, topic, amount and difficulty you pick, with a live preview. Your choices are remembered, and every topic has an Import button.
 - Development builds show their commit next to the version (for example `v0.1.0+7e5c93f`), and the version now lives in a single `VERSION` file.
 - Import instructions for your AI agent for one category only (notes, cards, questions or coding challenges), in the language, topic, amount and difficulty you pick, with the material you want imported written into the instructions and a live preview. Your choices are remembered, and every topic has an Import button.
 - A "Welcome" topic on first start: a short tour of topics, notes, drilling, exams, drawings, challenges, import and settings, with cards and questions to try.
