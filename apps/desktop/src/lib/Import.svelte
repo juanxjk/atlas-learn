@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { failure, type Failure, type ImportReport } from "./api";
+  import { appApi, failure, type Failure, type ImportReport } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
@@ -18,8 +18,8 @@
     { title: "import.challengePrompt" as Key, text: "", copied: false },
   ]);
 
-  api.agentPrompt().then((v) => (prompts[0].text = v));
-  api.challengePrompt().then((v) => (prompts[1].text = v));
+  appApi.importPrompt({ scope: "all" }).then((v) => (prompts[0].text = v));
+  appApi.importPrompt({ scope: "challenges" }).then((v) => (prompts[1].text = v));
 
   async function load(event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0];
