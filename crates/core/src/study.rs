@@ -423,7 +423,9 @@ impl Db {
             return Err(Error::Rejected("this item is not a card".into()));
         }
         let rating = if remembered { GOOD } else { AGAIN };
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         review(
             &tx,
             Review {
@@ -460,7 +462,9 @@ impl Db {
             (true, true) => HARD,
             (true, false) => GOOD,
         };
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         review(
             &tx,
             Review {
