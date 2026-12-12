@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULTS, toOptions } from "./promptOptions";
+import { DEFAULTS, guessKind, toOptions } from "./promptOptions";
 
 describe("toOptions", () => {
   it("leaves out every choice that was not made", () => {
     expect(toOptions(DEFAULTS)).toEqual({
-      scope: "all", material: "", language: null, topic: null, quantity: null, difficulty: null, starters: null,
+      scope: "all", material: "", kind: "subject", language: null, topic: null, quantity: null, difficulty: null, starters: null,
     });
   });
 
@@ -51,5 +51,22 @@ describe("toOptions", () => {
   it("sends the difficulty only when one is chosen", () => {
     expect(toOptions({ ...DEFAULTS, difficulty: "hard" }).difficulty).toBe("hard");
     expect(toOptions({ ...DEFAULTS, difficulty: "" }).difficulty).toBeNull();
+  });
+});
+
+describe("guessKind", () => {
+  it("takes a short line for a subject", () => {
+    expect(guessKind("")).toBe("subject");
+    expect(guessKind("  biology  ")).toBe("subject");
+    expect(guessKind("a".repeat(120))).toBe("subject");
+  });
+
+  it("takes a long text, or one on several lines, for a text to study from", () => {
+    expect(guessKind("a".repeat(121))).toBe("text");
+    expect(guessKind("Cells\nhave membranes")).toBe("text");
+  });
+
+  it("is sent as the kind", () => {
+    expect(toOptions({ ...DEFAULTS, kind: "text" }).kind).toBe("text");
   });
 });

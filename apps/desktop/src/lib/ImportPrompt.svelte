@@ -5,7 +5,7 @@
   import type { Key } from "./i18n/en";
   import { LOCALES } from "./locale";
   import { rememberChoices, storedChoices } from "./promptChoices";
-  import { DIFFICULTIES, LANGUAGES, SCOPES, STARTERS, toOptions, type PromptForm } from "./promptOptions";
+  import { DIFFICULTIES, guessKind, LANGUAGES, SCOPES, STARTERS, toOptions, type PromptForm } from "./promptOptions";
   import { paths, type TopicPath } from "./tree";
 
   const api = useApi();
@@ -24,6 +24,12 @@
   let copied = $state(false);
   /** A copy the system refused. The preview stays on screen so it can be selected by hand. */
   let copyError = $state(false);
+  /** Once the user picks the kind of material, it is no longer guessed. */
+  let kindChosen = $state(false);
+
+  $effect(() => {
+    if (!kindChosen) form.kind = guessKind(form.material);
+  });
 
   api.topics().then(
     (found) => {
@@ -106,6 +112,14 @@
   <label>
     {t("import.material")}
     <textarea class="field" bind:value={form.material} rows="6" spellcheck="false" placeholder={t("import.materialHint")} aria-required="true"></textarea>
+  </label>
+
+  <label>
+    {t("import.kind")}
+    <select class="field" bind:value={form.kind} onchange={() => (kindChosen = true)}>
+      <option value="subject">{t("import.kind.subject")}</option>
+      <option value="text">{t("import.kind.text")}</option>
+    </select>
   </label>
 
   <div role="group" aria-label={t("import.scope")} class="flex flex-wrap gap-2">

@@ -1,6 +1,6 @@
 // The last choices on the Import screen are a preference of this device, like the theme: they stay in the
 // webview's storage, never in study data. The topic is not kept (topics belong to a profile and may be gone),
-// and neither is the material (it is large, and it belongs to one import).
+// and neither are the material (large, and it belongs to one import) and what kind it is (guessed from it).
 import { DEFAULTS, DIFFICULTIES, LANGUAGES, SCOPES, STARTERS, type PromptForm } from "./promptOptions";
 
 export const KEY = "atlas-learn.import-prompt";
@@ -16,6 +16,7 @@ export function parseChoices(raw: unknown): PromptForm {
   return {
     scope: oneOf(SCOPES, stored.scope, DEFAULTS.scope),
     material: "",
+    kind: DEFAULTS.kind,
     language: oneOf(LANGUAGES, stored.language, DEFAULTS.language),
     other: typeof stored.other === "string" ? stored.other.slice(0, MAX_OTHER) : DEFAULTS.other,
     topic: null,
@@ -36,7 +37,7 @@ export function storedChoices(): PromptForm {
 
 export function rememberChoices(form: PromptForm): void {
   try {
-    const { topic: _topic, material: _material, ...rest } = form;
+    const { topic: _topic, material: _material, kind: _kind, ...rest } = form;
     localStorage.setItem(KEY, JSON.stringify(rest));
   } catch {
     // Storage refused: the choices last until the window closes.

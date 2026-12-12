@@ -63,6 +63,8 @@ export type PromptOptions = {
   scope: PromptScope;
   /** What the AI turns into content. Required: the core refuses a blank one. */
   material: string;
+  /** A text to study from, or a subject for the AI to cover. The core assumes a text when it is left out. */
+  kind?: "text" | "subject";
   language?: PromptLanguage | null;
   topic?: string[] | null;
   quantity?: number | null;
