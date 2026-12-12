@@ -37,7 +37,7 @@ fn seeds_follow_the_contract() {
     assert!(!db.seed_if_empty(NOW).unwrap(), "seeding happens once");
     let tree = db.topics(NOW).unwrap();
     let names: Vec<&str> = tree.iter().map(|t| t.name.as_str()).collect();
-    assert_eq!(names, ["Math", "Programming"]);
+    assert_eq!(names, ["Math", "Programming", "Welcome"]);
     assert_eq!(tree[0].children.len(), 4);
     assert_eq!(tree[1].children.len(), 5);
     assert!(tree[1].notes == 8 && tree[1].questions == 20);
