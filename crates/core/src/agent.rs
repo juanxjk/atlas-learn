@@ -87,6 +87,11 @@ fn hidden(ch: char) -> bool {
             | '\u{2060}'..='\u{2064}'
             | '\u{2066}'..='\u{2069}'
             | '\u{FEFF}'
+            | '\u{061C}'
+            | '\u{180E}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{E0000}'..='\u{E007F}'
+            | '\u{E0100}'..='\u{E01EF}'
             | '\u{00AD}'
     )
 }
@@ -232,8 +237,13 @@ impl Db {
             names.insert(id, (parent, name));
         }
         let path_of = |mut id: i64| {
+            // A profile from elsewhere may hold a loop of parents: the walk is bounded by the
+            // deepest path the format allows, and a longer chain has no path.
             let mut path = Vec::new();
             while let Some((parent, name)) = names.get(&id) {
+                if path.len() > crate::format::MAX_DEPTH {
+                    return None;
+                }
                 path.push(name.clone());
                 match parent {
                     Some(p) => id = *p,
@@ -241,13 +251,17 @@ impl Db {
                 }
             }
             path.reverse();
-            path
+            Some(path)
         };
         let wanted: Option<Vec<String>> = within.map(|w| w.iter().map(|n| fold(n)).collect());
         if let Some(wanted) = &wanted {
             let mut exists = false;
             for id in names.keys() {
-                let path: Vec<String> = path_of(*id).iter().map(|n| fold(n)).collect();
+                let path: Vec<String> = path_of(*id)
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|n| fold(n))
+                    .collect();
                 exists |= path == *wanted;
             }
             if !exists {
@@ -276,7 +290,9 @@ impl Db {
             let Some((kind, key, texts)) = fields(&item) else {
                 continue;
             };
-            let path = path_of(topic);
+            let Some(path) = path_of(topic) else {
+                continue;
+            };
             if let Some(wanted) = &wanted {
                 let folded: Vec<String> = path.iter().map(|n| fold(n)).collect();
                 if !folded.starts_with(wanted) {
@@ -329,6 +345,45 @@ mod tests {
         assert_eq!(clean("ação", 3), "açã…");
         assert_eq!(clean("abc", 3), "abc");
         assert_eq!(clean("a b", 2), "a…");
+    }
+
+    #[test]
+    fn a_loop_of_parent_topics_ends_the_walk_instead_of_growing_forever() {
+        let mut db = Db::in_memory().unwrap();
+        db.import(
+            r#"{"version":1,"topic":["A"],"items":[{"type":"card","front":"needle","back":"b"}]}"#,
+            "t",
+            create(),
+            1,
+        )
+        .unwrap();
+        db.import(
+            r#"{"version":1,"topic":["A","B"],"items":[{"type":"card","front":"needle two","back":"b"}]}"#,
+            "t",
+            create(),
+            1,
+        )
+        .unwrap();
+        // Crafted file: A's parent is B, and B's parent is A.
+        db.conn
+            .execute_batch(
+                "PRAGMA foreign_keys = OFF; UPDATE topics SET parent_id = 2 WHERE id = 1;",
+            )
+            .unwrap();
+        let found = db.search_items("needle", None, 5).unwrap();
+        assert!(
+            found.hits.is_empty(),
+            "items in a looped topic have no path"
+        );
+        assert!(
+            db.search_items("needle", Some(&["A".to_string()]), 5)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn clean_removes_tag_characters_and_selectors() {
+        assert_eq!(clean("a\u{E0041}\u{FE0F}\u{061C}b", 10), "ab");
     }
 
     #[test]

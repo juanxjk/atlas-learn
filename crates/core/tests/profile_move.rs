@@ -486,6 +486,8 @@ fn the_old_database_of_a_moved_profile_is_marked_so_an_outside_writer_stops() {
         .expect("the old database is kept");
     let error = Db::open_shared(&kept).err().unwrap().to_string();
     assert!(error.contains("moved"), "{error}");
+    // The app itself still opens the kept copy, so nothing is lost to recovery by hand.
+    assert!(Db::open(&kept).is_ok());
     // The new place is untouched by the mark and opens for sharing.
     assert!(Db::open_shared(&pf::db_path(&there)).is_ok());
 }

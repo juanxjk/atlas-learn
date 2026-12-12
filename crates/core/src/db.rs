@@ -10,9 +10,10 @@ use crate::format::{self, Item};
 use crate::{Error, Result};
 
 pub(crate) const SCHEMA_VERSION: i64 = 2;
-/// Written into the old database of a profile that has been moved, while the write lock is held,
-/// so a program still connected to it (the MCP server) sees the change and stops writing there.
-pub(crate) const MOVED_VERSION: i64 = i32::MAX as i64;
+/// Written to `PRAGMA application_id` in the old database of a profile that has been moved, while
+/// the write lock is held, so a program still connected to it (the MCP server) sees the change
+/// and stops writing there. The app ignores it, so the kept old copy still opens.
+pub(crate) const MOVED_MARK: i64 = 0x4d4f_5645;
 /// The oldest schema this build still migrates (and the oldest it will list or add as a profile).
 pub(crate) const OLDEST_SCHEMA_VERSION: i64 = 1;
 
@@ -218,7 +219,8 @@ impl Db {
         conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        if version == MOVED_VERSION {
+        let mark: i64 = conn.pragma_query_value(None, "application_id", |r| r.get(0))?;
+        if mark == MOVED_MARK {
             return Err(Error::Rejected(
                 "this profile was moved to another folder; start this program again".into(),
             ));
@@ -233,11 +235,20 @@ impl Db {
                 "this profile was written by a newer Atlas Learn (schema version {version}); update this program to match the app"
             )));
         }
-        let check: String = conn.pragma_query_value(None, "quick_check", |r| r.get(0))?;
-        if check != "ok" {
-            return Err(Error::Rejected("the profile database is damaged".into()));
-        }
         Ok(Self { conn })
+    }
+
+    /// Reads the whole file to look for damage. It costs as much as the database is large, so a
+    /// program that opens a profile many times asks once, when it starts.
+    pub fn check_integrity(&self) -> Result<()> {
+        let check: String = self
+            .conn
+            .pragma_query_value(None, "quick_check", |r| r.get(0))?;
+        if check == "ok" {
+            Ok(())
+        } else {
+            Err(Error::Rejected("the profile database is damaged".into()))
+        }
     }
 
     /// A number that changes whenever another connection has committed a change to the database,
@@ -339,7 +350,8 @@ impl Db {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         // Another program may have migrated the database or moved the profile since it was opened.
         let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        if version != SCHEMA_VERSION {
+        let mark: i64 = tx.pragma_query_value(None, "application_id", |r| r.get(0))?;
+        if version != SCHEMA_VERSION || mark == MOVED_MARK {
             return Err(Error::Rejected(
                 "the profile changed while it was open, so nothing was imported; try again".into(),
             ));
@@ -1091,10 +1103,40 @@ mod migrate_tests {
     }
 
     #[test]
+    fn an_import_refuses_a_profile_that_changed_after_it_was_opened() {
+        let path = scratch("changed");
+        drop(Db::open(&path).unwrap());
+        let mut shared = Db::open_shared(&path).unwrap();
+        let payload = format::parse(
+            r#"{"version":1,"topic":["T"],"items":[{"type":"card","front":"f","back":"b"}]}"#,
+        )
+        .unwrap();
+        let create = ImportOptions {
+            create_topics: true,
+            update_existing: false,
+        };
+        let other = Connection::open(&path).unwrap();
+        other
+            .pragma_update(None, "application_id", MOVED_MARK)
+            .unwrap();
+        let error = shared
+            .import_payload(&payload, "t", create, 1)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("changed while it was open"), "{error}");
+        other.pragma_update(None, "application_id", 0).unwrap();
+        other.pragma_update(None, "user_version", 3).unwrap();
+        assert!(shared.import_payload(&payload, "t", create, 1).is_err());
+        other.pragma_update(None, "user_version", 2).unwrap();
+        assert!(shared.import_payload(&payload, "t", create, 1).is_ok());
+        assert!(shared.check_integrity().is_ok());
+    }
+
+    #[test]
     fn data_version_changes_for_outside_writes_only() {
         let path = scratch("data-version");
         let mut ours = Db::open(&path).unwrap();
-        let mut other = Db::open_shared(&path).unwrap_or_else(|_| Db::open(&path).unwrap());
+        let mut other = Db::open_shared(&path).unwrap();
         let seen = ours.data_version().unwrap();
         let create = ImportOptions {
             create_topics: true,

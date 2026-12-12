@@ -92,7 +92,10 @@ fn open_profile(config: &Config) -> Result<(SharedProfile, Db), ToolError> {
 
 /// Checks that the profile can be served, for a clear message at start.
 pub fn check_ready(config: &Config) -> Result<(), ToolError> {
-    open_profile(config).map(|_| ())
+    // The whole-file check costs as much as the database is large, so it is made once, here.
+    let (_, db) = open_profile(config)?;
+    db.check_integrity()?;
+    Ok(())
 }
 
 /// The source recorded on an import batch: `mcp:` and the client's name on one line.

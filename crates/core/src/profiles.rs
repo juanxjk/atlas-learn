@@ -296,6 +296,7 @@ impl Session {
         let mut made: Vec<PathBuf> = Vec::new();
         let mut lock_new = false;
         let mut write_guard: Option<Connection> = None;
+        let mut mark_warning: Option<String> = None;
         let stored = if mode == FolderMode::Move {
             if profile_folder::holds_profile(&target) {
                 return Err(Error::Rejected(
@@ -374,16 +375,19 @@ impl Session {
                 if let Some(guard) = write_guard.take() {
                     // A writer waiting on the lock now finds the old file marked as moved.
                     let marked = guard.execute_batch(&format!(
-                        "PRAGMA user_version = {}; COMMIT;",
-                        crate::db::MOVED_VERSION
+                        "PRAGMA application_id = {}; COMMIT;",
+                        crate::db::MOVED_MARK
                     ));
+                    if let Err(e) = &marked {
+                        mark_warning = Some(format!(
+                            "the old copy could not be marked as moved ({e}), so a program still writing to it may keep doing so"
+                        ));
+                    }
                     drop(guard);
-                    // The old files are renamed next; a mark that failed changes nothing the user sees.
-                    let _ = marked;
                 }
                 // So the old place no longer looks like the profile, and it can move back. If that cannot
                 // be done (a file in use), the move still stands and the user is told.
-                let warning = (mode == FolderMode::Move)
+                let aside = (mode == FolderMode::Move)
                     .then(|| profile_folder::set_aside(&current, now).err())
                     .flatten()
                     .map(|e| {
@@ -391,6 +395,10 @@ impl Session {
                             "the old copy could not be renamed ({e}), so it still looks like a profile"
                         )
                     });
+                let warning = match (aside, mark_warning) {
+                    (Some(a), Some(m)) => Some(format!("{a}; {m}")),
+                    (a, m) => a.or(m),
+                };
                 drop(held);
                 Ok(warning)
             }
