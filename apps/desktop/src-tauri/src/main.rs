@@ -478,12 +478,12 @@ fn open_link(link: Link) -> Reply<()> {
 
 #[tauri::command]
 fn agent_prompt() -> String {
-    prompt::build(Scope::All)
+    prompt::text(Scope::All)
 }
 
 #[tauri::command]
 fn challenge_prompt() -> String {
-    prompt::build(Scope::Challenges)
+    prompt::text(Scope::Challenges)
 }
 
 /// Asks the system for a folder. `title` is the dialog's title, in the interface language.

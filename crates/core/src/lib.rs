@@ -36,6 +36,8 @@ pub enum Error {
     Json(#[from] serde_json::Error),
     #[error("scheduling error: {0}")]
     Scheduling(String),
+    #[error("the prompt option \"{0}\" is not valid")]
+    PromptOption(&'static str),
 }
 
 impl Error {
@@ -51,6 +53,7 @@ impl Error {
             Error::Sql(_) => "database",
             Error::Json(_) => "unreadable_data",
             Error::Scheduling(_) => "scheduling",
+            Error::PromptOption(_) => "prompt_option",
         }
     }
 
@@ -62,6 +65,7 @@ impl Error {
             Error::Sql(e) => vec![("detail", e.to_string())],
             Error::Json(e) => vec![("detail", e.to_string())],
             Error::Scheduling(detail) => vec![("detail", detail.clone())],
+            Error::PromptOption(field) => vec![("field", (*field).to_string())],
             Error::Invalid(_) | Error::ExistingKeys(_) | Error::Rejected(_) => Vec::new(),
         }
     }
@@ -96,6 +100,7 @@ mod tests {
             Error::Sql(rusqlite::Error::InvalidQuery),
             Error::Json(serde_json::from_str::<u8>("x").unwrap_err()),
             Error::Scheduling("x".into()),
+            Error::PromptOption("language"),
         ];
         let codes: Vec<_> = errors.iter().map(Error::code).collect();
         let mut unique = codes.clone();

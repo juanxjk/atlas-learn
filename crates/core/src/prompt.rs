@@ -3,8 +3,19 @@
 //! The text lives in `prompts/`: one fragment per item type and a shared part,
 //! put together here for the category the user wants. The scope `All` gives the
 //! same text the app always showed (a test compares it with a copy).
+//!
+//! The user can also name a language, a topic, a quantity and a difficulty. They
+//! are added as a short `Task for this reply:` block after the fragments. Free
+//! text is checked first: it must stay on one line, so it cannot add structure
+//! of its own to the instructions.
 
+use crate::format::{self, MAX_DEPTH, MAX_ITEMS};
+use crate::{Error, Result};
 use serde::Deserialize;
+use unicode_normalization::UnicodeNormalization;
+
+/// Characters in a language the user types.
+pub const MAX_LANGUAGE: usize = 40;
 
 const HEAD: &str = include_str!("../../../prompts/agent/head.txt");
 const COMMON: &str = include_str!("../../../prompts/agent/common.txt");
@@ -28,8 +39,192 @@ pub enum Scope {
     Challenges,
 }
 
-/// The instructions for one scope.
-pub fn build(scope: Scope) -> String {
+/// A language the interface offers by name; the prompt gets its English name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum Preset {
+    #[serde(rename = "en")]
+    English,
+    #[serde(rename = "pt-BR")]
+    BrazilianPortuguese,
+    #[serde(rename = "es")]
+    Spanish,
+}
+
+impl Preset {
+    fn name(self) -> &'static str {
+        match self {
+            Preset::English => "English",
+            Preset::BrazilianPortuguese => "Brazilian Portuguese",
+            Preset::Spanish => "Spanish",
+        }
+    }
+}
+
+/// The language the AI writes in. No language means the one of the material.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Language {
+    Preset(Preset),
+    Other(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Difficulty {
+    Easy,
+    Medium,
+    Hard,
+}
+
+impl Difficulty {
+    fn name(self) -> &'static str {
+        match self {
+            Difficulty::Easy => "easy",
+            Difficulty::Medium => "medium",
+            Difficulty::Hard => "hard",
+        }
+    }
+}
+
+/// The language of the starter code of a challenge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Starters {
+    Lua,
+    Javascript,
+}
+
+/// What the user chose on the Import screen.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Options {
+    pub scope: Scope,
+    #[serde(default)]
+    pub language: Option<Language>,
+    /// The topic to write for, from the broadest group to the most specific.
+    #[serde(default)]
+    pub topic: Option<Vec<String>>,
+    #[serde(default)]
+    pub quantity: Option<usize>,
+    #[serde(default)]
+    pub difficulty: Option<Difficulty>,
+    /// Only for challenges. No value means both languages.
+    #[serde(default)]
+    pub starters: Option<Starters>,
+}
+
+/// The instructions for the options, ready to copy into an AI chat.
+pub fn build(options: &Options) -> Result<String> {
+    let mut task = Vec::new();
+    if let Some(topic) = &options.topic {
+        let mut names = Vec::new();
+        if topic.is_empty() || topic.len() > MAX_DEPTH {
+            return Err(Error::PromptOption("topic"));
+        }
+        for name in topic {
+            let name = format::topic_name(name).map_err(|_| Error::PromptOption("topic"))?;
+            if name.chars().any(unsafe_in_a_line) {
+                return Err(Error::PromptOption("topic"));
+            }
+            names.push(name);
+        }
+        let path = serde_json::to_string(&names)?;
+        task.push(format!("Use exactly this topic: {path}."));
+    }
+    if let Some(quantity) = options.quantity {
+        if !(1..=MAX_ITEMS).contains(&quantity) {
+            return Err(Error::PromptOption("quantity"));
+        }
+        task.push(format!("Create up to {quantity} items."));
+    }
+    if let Some(difficulty) = options.difficulty {
+        let level = difficulty.name();
+        task.push(if options.scope == Scope::Challenges {
+            format!("Set \"difficulty\" to \"{level}\" in every challenge.")
+        } else {
+            format!("Aim the content at a {level} level.")
+        });
+    }
+    task.push(language_line(options.language.as_ref())?);
+    match (options.starters, options.scope) {
+        (None, _) => {}
+        (Some(Starters::Lua), Scope::Challenges) => {
+            task.push("Give the starter code in Lua only.".into());
+        }
+        (Some(Starters::Javascript), Scope::Challenges) => {
+            task.push("Give the starter code in JavaScript only.".into());
+        }
+        (Some(_), _) => return Err(Error::PromptOption("starters")),
+    }
+
+    let mut out = text(options.scope);
+    out.push_str("\nTask for this reply:\n");
+    for line in task {
+        out.push_str("- ");
+        out.push_str(&line);
+        out.push('\n');
+    }
+    Ok(out)
+}
+
+fn language_line(language: Option<&Language>) -> Result<String> {
+    let name = match language {
+        None => {
+            return Ok(
+                "Write in the same language as the material the user gives you.".to_string(),
+            );
+        }
+        Some(Language::Preset(preset)) => preset.name().to_string(),
+        Some(Language::Other(typed)) => {
+            let typed: String = typed.nfc().collect();
+            let typed = typed.trim();
+            if typed.is_empty()
+                || typed.chars().count() > MAX_LANGUAGE
+                || typed.chars().any(unsafe_in_a_line)
+            {
+                return Err(Error::PromptOption("language"));
+            }
+            serde_json::to_string(typed)?
+        }
+    };
+    Ok(format!(
+        "Write every text the learner will read (titles, prompts, notes, answers, \
+         explanations, tags) in {name}. Keep field names, item types, keys and code \
+         identifiers in English."
+    ))
+}
+
+/// Characters that could end a line or hide in one: controls (tab and line breaks
+/// included), line and paragraph separators, and invisible format characters.
+fn unsafe_in_a_line(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '\u{ad}'
+                | '\u{600}'..='\u{605}'
+                | '\u{61c}'
+                | '\u{6dd}'
+                | '\u{70f}'
+                | '\u{8e2}'
+                | '\u{180e}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{2064}'
+                | '\u{2066}'..='\u{206f}'
+                | '\u{feff}'
+                | '\u{fff9}'..='\u{fffb}'
+                | '\u{110bd}'
+                | '\u{110cd}'
+                | '\u{13430}'..='\u{1343f}'
+                | '\u{1bca0}'..='\u{1bca3}'
+                | '\u{1d173}'..='\u{1d17a}'
+                | '\u{e0001}'
+                | '\u{e0020}'..='\u{e007f}'
+        )
+}
+
+/// The instructions for one scope, with no options.
+pub fn text(scope: Scope) -> String {
     let (note, card, choice) = match scope {
         Scope::Challenges => return CHALLENGE.to_string(),
         Scope::All => (true, true, true),

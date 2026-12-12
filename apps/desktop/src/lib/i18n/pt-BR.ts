@@ -303,6 +303,7 @@ export const ptBR: Record<Entry, string> = {
   "error.invalid_format": "O conteúdo não segue o formato de importação",
   "error.missing_topic": "O tópico não existe: {path}",
   "error.existing_keys": "Estas chaves já existem com conteúdo diferente",
+  "error.prompt_option": "Este valor não é válido para o prompt: {field}",
   "error.file": "Erro de arquivo: {detail}",
   "error.database": "Erro no banco de dados: {detail}",
   "error.unreadable_data": "Os dados salvos não podem ser lidos: {detail}",

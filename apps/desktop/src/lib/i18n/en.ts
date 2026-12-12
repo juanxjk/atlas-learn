@@ -303,6 +303,7 @@ export const en = {
   "error.invalid_format": "The content does not follow the import format",
   "error.missing_topic": "Topic does not exist: {path}",
   "error.existing_keys": "These keys already exist with different content",
+  "error.prompt_option": "This value is not valid for the prompt: {field}",
   "error.file": "File error: {detail}",
   "error.database": "Database error: {detail}",
   "error.unreadable_data": "Stored data is unreadable: {detail}",

@@ -227,7 +227,7 @@ fn one_bad_challenge_stores_nothing() {
 
 #[test]
 fn the_example_in_the_agent_prompt_is_valid() {
-    let prompt = prompt::build(Scope::Challenges);
+    let prompt = prompt::text(Scope::Challenges);
     let marker = "A challenge is:\n";
     let start = prompt.find(marker).unwrap() + marker.len();
     let end = prompt.find("\nFields:").unwrap();
