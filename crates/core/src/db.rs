@@ -1,5 +1,8 @@
 //! SQLite storage: topics, items, revisions and import.
 
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -307,6 +310,7 @@ impl Db {
 
         let mut report = ImportReport::default();
         let mut blocked = Vec::new();
+        let mut contents = Contents::default();
         for item in &payload.items {
             let content = serde_json::to_string(item)?;
             let existing: Option<(i64, String, i64, String)> = match item.key() {
@@ -331,7 +335,8 @@ impl Db {
                 Some(_) if !options.update_existing => {
                     blocked.push(item.key().unwrap_or_default().to_string())
                 }
-                Some((id, _, revision, _)) => {
+                Some((id, old, revision, _)) => {
+                    contents.replace(item.kind(), &old, &content)?;
                     tx.execute(
                         "UPDATE items SET content = ?1, revision = ?2 WHERE id = ?3",
                         params![content, revision + 1, id],
@@ -340,7 +345,13 @@ impl Db {
                     report.updated += 1;
                 }
                 None => {
-                    if is_duplicate(&tx, topic_id, item, &content)? {
+                    // Drawings are compared in SQLite, so their scenes are never read into Rust.
+                    let repeated = if matches!(item, Item::Drawing { .. }) {
+                        is_duplicate_drawing(&tx, topic_id, item, &content)?
+                    } else {
+                        contents.add(&tx, topic_id, item.kind(), &content)?
+                    };
+                    if repeated {
                         report.duplicates += 1;
                     }
                     tx.execute(
@@ -374,47 +385,133 @@ fn add_revision(
     Ok(())
 }
 
-/// Same content apart from the key.
-fn is_duplicate(conn: &Connection, topic_id: i64, item: &Item, content: &str) -> Result<bool> {
+/// Same content apart from the key, for a drawing.
+fn is_duplicate_drawing(
+    conn: &Connection,
+    topic_id: i64,
+    item: &Item,
+    content: &str,
+) -> Result<bool> {
     // Drawings can be large, so SQLite compares them without bringing any scene into Rust. A
     // stored item is serialized as `{"type":…,"key":"…",…}`, so `"key":` plus the quoted key
     // plus a comma (7 bytes and the quoted key) is all that sets two same-content drawings apart
     // in length. Rows of another length are skipped before any JSON is parsed. `octet_length`
     // (SQLite 3.43+) reads a text's size from the row header, where `length(CAST(… AS BLOB))`
     // would read every scene in full.
-    if matches!(item, Item::Drawing { .. }) {
-        let key_bytes =
-            |key: &str| -> Result<i64> { Ok(serde_json::to_string(key)?.len() as i64 + 7) };
-        let bare = content.len() as i64 - item.key().map(key_bytes).transpose()?.unwrap_or(0);
-        let found = conn
-            .query_row(
-                "SELECT 1 FROM items WHERE topic_id = ?1 AND kind = 'drawing'
-                   AND octet_length(content)
-                       - CASE WHEN key IS NULL THEN 0
-                              ELSE octet_length(json_quote(key)) + 7 END = ?2
-                   AND json_remove(content, '$.key') = json_remove(?3, '$.key')
-                 LIMIT 1",
-                params![topic_id, bare, content],
-                |_| Ok(()),
-            )
-            .optional()?;
-        return Ok(found.is_some());
-    }
-    let strip = |json: &str| -> Result<serde_json::Value> {
+    let key_bytes = |key: &str| -> Result<i64> { Ok(serde_json::to_string(key)?.len() as i64 + 7) };
+    let bare = content.len() as i64 - item.key().map(key_bytes).transpose()?.unwrap_or(0);
+    let found = conn
+        .query_row(
+            "SELECT 1 FROM items WHERE topic_id = ?1 AND kind = 'drawing'
+               AND octet_length(content)
+                   - CASE WHEN key IS NULL THEN 0
+                          ELSE octet_length(json_quote(key)) + 7 END = ?2
+               AND json_remove(content, '$.key') = json_remove(?3, '$.key')
+             LIMIT 1",
+            params![topic_id, bare, content],
+            |_| Ok(()),
+        )
+        .optional()?;
+    Ok(found.is_some())
+}
+
+/// What a topic holds, keys apart, to count repeats during one import. Each kind
+/// is read once, when first needed, so an import does not reread it for every item.
+#[derive(Default)]
+struct Contents {
+    hasher: RandomState,
+    /// Per kind, how many items have each fingerprint.
+    kinds: HashMap<&'static str, HashMap<u64, usize>>,
+}
+
+impl Contents {
+    // Sorted keys keep this right even if serde_json's `preserve_order` is ever turned on (today `Value` is already
+    // sorted, so the tests for it also pass without `canonical`).
+    fn fingerprint(hasher: &RandomState, json: &str) -> Result<u64> {
         let mut value: serde_json::Value = serde_json::from_str(json)?;
         if let Some(object) = value.as_object_mut() {
             object.remove("key");
         }
-        Ok(value)
-    };
-    let wanted = strip(content)?;
-    let mut stmt = conn.prepare("SELECT content FROM items WHERE topic_id = ?1 AND kind = ?2")?;
-    for row in stmt.query_map(params![topic_id, item.kind()], |r| r.get::<_, String>(0))? {
-        if strip(&row?)? == wanted {
-            return Ok(true);
-        }
+        let mut text = String::with_capacity(json.len());
+        canonical(&value, &mut text)?;
+        Ok(hasher.hash_one(text))
     }
-    Ok(false)
+
+    /// Records an item about to be stored. Says whether the topic already had it.
+    fn add(
+        &mut self,
+        conn: &Connection,
+        topic_id: i64,
+        kind: &'static str,
+        content: &str,
+    ) -> Result<bool> {
+        let counts = match self.kinds.entry(kind) {
+            Entry::Occupied(found) => found.into_mut(),
+            Entry::Vacant(empty) => {
+                let mut counts = HashMap::new();
+                let mut stmt =
+                    conn.prepare("SELECT content FROM items WHERE topic_id = ?1 AND kind = ?2")?;
+                for row in stmt.query_map(params![topic_id, kind], |r| r.get::<_, String>(0))? {
+                    *counts
+                        .entry(Self::fingerprint(&self.hasher, &row?)?)
+                        .or_default() += 1;
+                }
+                empty.insert(counts)
+            }
+        };
+        let count: &mut usize = counts
+            .entry(Self::fingerprint(&self.hasher, content)?)
+            .or_default();
+        *count += 1;
+        Ok(*count > 1)
+    }
+
+    /// Follows an update. A kind not read yet will be read as updated.
+    fn replace(&mut self, kind: &str, old: &str, new: &str) -> Result<()> {
+        if let Some(counts) = self.kinds.get_mut(kind) {
+            if let Some(count) = counts.get_mut(&Self::fingerprint(&self.hasher, old)?) {
+                *count = count.saturating_sub(1);
+            }
+            *counts
+                .entry(Self::fingerprint(&self.hasher, new)?)
+                .or_default() += 1;
+        }
+        Ok(())
+    }
+}
+
+/// Writes a value as JSON with the keys of every object sorted, so the same content gives the same
+/// text whatever order its fields were stored in (serde_json keeps that order with `preserve_order`).
+fn canonical(value: &serde_json::Value, out: &mut String) -> Result<()> {
+    use serde_json::Value;
+    match value {
+        Value::Array(items) => {
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                canonical(item, out)?;
+            }
+            out.push(']');
+        }
+        Value::Object(fields) => {
+            let mut sorted: Vec<_> = fields.iter().collect();
+            sorted.sort_unstable_by(|a, b| a.0.cmp(b.0));
+            out.push('{');
+            for (i, (name, item)) in sorted.into_iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                out.push_str(&serde_json::to_string(name)?);
+                out.push(':');
+                canonical(item, out)?;
+            }
+            out.push('}');
+        }
+        scalar => out.push_str(&serde_json::to_string(scalar)?),
+    }
+    Ok(())
 }
 
 /// Existing paths whose last name resembles the requested one.
@@ -452,6 +549,53 @@ mod tests {
             .query_row("SELECT octet_length('é\"')", [], |r| r.get(0))
             .unwrap();
         assert_eq!(bytes, 3);
+    }
+
+    #[test]
+    fn canonical_json_sorts_keys_at_every_depth() {
+        let a = r#"{"b":1,"a":{"y":[{"q":true,"p":null}],"x":"\u00e9"}}"#;
+        let b = r#"{"a":{"x":"é","y":[{"p":null,"q":true}]},"b":1}"#;
+        let text = |json: &str| {
+            let mut out = String::new();
+            canonical(&serde_json::from_str(json).unwrap(), &mut out).unwrap();
+            out
+        };
+        assert_eq!(text(a), text(b));
+        assert_eq!(
+            text(a),
+            r#"{"a":{"x":"é","y":[{"p":null,"q":true}]},"b":1}"#
+        );
+        assert_ne!(text("[1,2]"), text("[2,1]"));
+    }
+
+    #[test]
+    fn a_stored_row_with_its_fields_in_another_order_is_a_duplicate() {
+        let mut db = Db::in_memory().unwrap();
+        let import = |db: &mut Db, key: &str| {
+            let json = format!(
+                r#"{{"version":1,"topic":["T"],"items":[{{"type":"multiple_choice","key":"{key}",
+                "prompt":"P?","options":[{{"text":"a","correct":true}},
+                {{"text":"b","correct":false,"explanation":"no"}}]}}]}}"#
+            );
+            let options = ImportOptions {
+                create_topics: true,
+                update_existing: false,
+            };
+            db.import(&json, "t", options, 0).unwrap()
+        };
+        assert_eq!(import(&mut db, "one").duplicates, 0);
+        // The same content as a row written with its fields, and an option's, in another order.
+        let reordered = r#"{"options":[{"correct":true,"text":"a"},
+            {"explanation":"no","correct":false,"text":"b"}],"prompt":"P?","tags":[],"key":"one","type":"multiple_choice"}"#;
+        let stored: String = db
+            .conn
+            .query_row("SELECT content FROM items", [], |r| r.get(0))
+            .unwrap();
+        assert_ne!(stored, reordered.replace(char::is_whitespace, ""));
+        db.conn
+            .execute("UPDATE items SET content = ?1", params![reordered])
+            .unwrap();
+        assert_eq!(import(&mut db, "two").duplicates, 1);
     }
 }
 

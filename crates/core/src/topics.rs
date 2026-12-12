@@ -248,14 +248,12 @@ fn move_items(
     report: &mut MergeReport,
 ) -> Result<()> {
     let items = {
-        let mut stmt =
-            conn.prepare("SELECT id, key, content, revision FROM items WHERE topic_id = ?1")?;
+        let mut stmt = conn.prepare("SELECT id, key, revision FROM items WHERE topic_id = ?1")?;
         stmt.query_map(params![source], |r| {
             Ok((
                 r.get::<_, i64>(0)?,
                 r.get::<_, Option<String>>(1)?,
-                r.get::<_, String>(2)?,
-                r.get::<_, i64>(3)?,
+                r.get::<_, i64>(2)?,
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?
@@ -268,7 +266,7 @@ fn move_items(
         )?)
     };
     let mut batch = None;
-    for (id, key, content, revision) in items {
+    for (id, key, revision) in items {
         let clash = match &key {
             Some(key) => conn.query_row(
                 "SELECT EXISTS (SELECT 1 FROM items WHERE topic_id = ?1 AND key = ?2)",
@@ -284,6 +282,12 @@ fn move_items(
             }
             let new = format!("{old}-{n}");
             // The key is part of the content, so changing it is a new revision.
+            // Read only now: contents can be large, and most items do not clash.
+            let content: String = conn.query_row(
+                "SELECT content FROM items WHERE id = ?1",
+                params![id],
+                |r| r.get(0),
+            )?;
             let mut value: serde_json::Value = serde_json::from_str(&content)?;
             value["key"] = new.clone().into();
             let content = serde_json::to_string(&serde_json::from_value::<Item>(value)?)?;

@@ -28,7 +28,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] List the licenses of everything the app uses in the About page
 - [ ] Delete items, with a trash, and undo an import
 - [x] Friendlier code editor: Tab indent, auto-closing brackets, suggestions and search
-- [ ] Save code with several files under a topic
+- [x] Save code with several files under a topic
 - [ ] Backup and export
 - [ ] Export and import a whole profile as a single zip file
 - [ ] Delete a profile, with a safeguard against doing it by mistake

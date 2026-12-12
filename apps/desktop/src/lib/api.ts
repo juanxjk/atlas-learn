@@ -9,6 +9,7 @@ export type Topic = {
   cards: number;
   questions: number;
   challenges: number;
+  code: number;
   due: number;
   /** Notes, cards and questions marked as learned, subtopics included. */
   learned: number;
@@ -25,11 +26,17 @@ export type Content =
   | { type: "multiple_choice"; prompt: string; options: Choice[]; tags: string[] }
   | { type: "challenge"; title: string; prompt: string; difficulty: Difficulty }
   /** The scene is left out of lists: `drawing` fetches it when the drawing opens. */
-  | { type: "drawing"; title: string; tags: string[] };
+  | { type: "drawing"; title: string; tags: string[] }
+  /** As listed: `codeItem` brings the file contents. */
+  | { type: "code"; title: string; description: string; files: string[]; tags: string[] };
 
 export type Drawing = { id: number; revision: number; title: string; scene: string };
 
-/** What `updateItem` saves. Notes have their own call. */
+export type CodeFile = { name: string; content: string };
+export type CodeContent = { type: "code"; title: string; description: string; files: CodeFile[]; tags: string[] };
+export type CodeItem = { id: number; revision: number; content: CodeContent };
+
+/** The study items `updateItem` saves, beside code. Notes have their own call. */
 export type Editable = Extract<Content, { type: "card" | "multiple_choice" }>;
 
 export type Item = { id: number; revision: number; content: Content; learned_at: number | null };
@@ -49,7 +56,7 @@ export type ExamResult = {
   percent: number;
   review: { prompt: string; options: Choice[]; chosen: number | null; correct: boolean }[];
 };
-export type PromptScope = "all" | "notes" | "cards" | "multiple_choice" | "challenges";
+export type PromptScope = "all" | "notes" | "cards" | "multiple_choice" | "challenges" | "code";
 export type PromptLanguage = { preset: "en" | "pt-BR" | "es" } | { other: string };
 /** What `import_prompt` takes. Everything but the scope is optional; null leaves it out. */
 export type PromptOptions = {
@@ -160,8 +167,10 @@ export const apiFor = (profile: string) => ({
   drawing: (id: number) => invoke<Drawing>("drawing", { profile, id }),
   updateDrawing: (id: number, revision: number, title: string, scene: string) =>
     invoke<number>("update_drawing", { profile, id, revision, title, scene }),
-  updateItem: (id: number, revision: number, item: Editable) =>
+  updateItem: (id: number, revision: number, item: Editable | CodeContent) =>
     invoke<number>("update_item", { profile, id, revision, item }),
+  codeItem: (id: number) => invoke<CodeItem>("code_item", { profile, id }),
+  createCode: (topic: number, item: CodeContent) => invoke<number>("create_code", { profile, topic, item }),
   challenges: () => invoke<ChallengeSummary[]>("challenges", { profile }),
   challenge: (id: number) => invoke<Challenge>("challenge", { profile, id }),
   addExampleChallenges: () => invoke<number>("add_example_challenges", { profile }),

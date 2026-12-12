@@ -15,6 +15,12 @@ pub const MAX_ERRORS: usize = 100;
 /// Bytes of a whole payload, refused before it is parsed.
 pub const MAX_PAYLOAD_BYTES: usize = 5_000_000;
 
+// Code items. Sizes are in bytes of UTF-8.
+pub const MAX_FILES: usize = 20;
+pub const MAX_FILE_NAME: usize = 100;
+pub const MAX_FILE_BYTES: usize = 100_000;
+pub const MAX_CODE_BYTES: usize = 500_000;
+
 // Coding challenges.
 pub const MAX_TITLE: usize = 120;
 pub const MAX_FUNCTION: usize = 40;
@@ -107,6 +113,25 @@ pub enum Item {
         title: String,
         scene: String,
     },
+    /// Saved source files, to read and edit. Never drilled and never run.
+    Code {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
+        #[serde(default)]
+        tags: Vec<String>,
+        title: String,
+        #[serde(default)]
+        description: String,
+        files: Vec<CodeFile>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CodeFile {
+    /// A label, never a path: nothing is read or written on disk under it.
+    pub name: String,
+    pub content: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -162,6 +187,7 @@ impl Item {
             Item::MultipleChoice { .. } => "multiple_choice",
             Item::Challenge { .. } => "challenge",
             Item::Drawing { .. } => "drawing",
+            Item::Code { .. } => "code",
         }
     }
 
@@ -171,7 +197,8 @@ impl Item {
             | Item::Card { key, .. }
             | Item::MultipleChoice { key, .. }
             | Item::Challenge { key, .. }
-            | Item::Drawing { key, .. } => key.as_deref(),
+            | Item::Drawing { key, .. }
+            | Item::Code { key, .. } => key.as_deref(),
         }
     }
 }
@@ -180,7 +207,7 @@ impl Item {
 pub fn parse(json: &str) -> crate::Result<Payload> {
     if json.len() > MAX_PAYLOAD_BYTES {
         return Err(crate::Error::Invalid(vec![format!(
-            "the payload is over {MAX_PAYLOAD_BYTES} bytes"
+            "the content is larger than {MAX_PAYLOAD_BYTES} bytes; split it into several imports"
         )]));
     }
     let mut payload: Payload =
@@ -285,6 +312,24 @@ pub fn parse(json: &str) -> crate::Result<Payload> {
                 check.scene(&format!("{at}.scene"), scene);
                 (key, tags)
             }
+            Item::Code {
+                key,
+                tags,
+                title,
+                description,
+                files,
+            } => {
+                check.text(&format!("{at}.title"), title);
+                if title.chars().count() > MAX_TITLE {
+                    check.fail(&format!("{at}.title"), "is too long");
+                }
+                check.characters(&format!("{at}.description"), description);
+                if description.chars().count() > MAX_TEXT {
+                    check.fail(&format!("{at}.description"), "is too long");
+                }
+                check.files(&format!("{at}.files"), files);
+                (key, tags)
+            }
         };
         for (j, tag) in tags.iter_mut().enumerate() {
             check.text(&format!("{at}.tags[{j}]"), tag);
@@ -310,6 +355,41 @@ pub fn topic_name(name: &str) -> crate::Result<String> {
     check.text("name", &mut value);
     let name = value.trim().to_string();
     check.finish(name)
+}
+
+/// Invisible formatting characters (Unicode category Cf): zero-width spaces and joiners, direction
+/// marks and isolates, the byte order mark, soft hyphens, tags and the like.
+pub(crate) fn invisible(c: char) -> bool {
+    matches!(
+        c,
+        '\u{ad}'
+            | '\u{600}'..='\u{605}'
+            | '\u{61c}'
+            | '\u{6dd}'
+            | '\u{70f}'
+            | '\u{890}'..='\u{891}'
+            | '\u{8e2}'
+            | '\u{180e}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{206f}'
+            | '\u{feff}'
+            | '\u{fff9}'..='\u{fffb}'
+            | '\u{110bd}'
+            | '\u{110cd}'
+            | '\u{13430}'..='\u{1343f}'
+            | '\u{1bca0}'..='\u{1bca3}'
+            | '\u{1d173}'..='\u{1d17a}'
+            | '\u{e0001}'
+            | '\u{e0020}'..='\u{e007f}'
+    )
+}
+
+fn has_control(value: &str, allowed: &[char]) -> bool {
+    value
+        .chars()
+        .any(|c| c.is_control() && !allowed.contains(&c))
 }
 
 #[derive(Default)]
@@ -352,10 +432,7 @@ impl Check {
     /// Normalizes to NFC and rejects control characters.
     fn characters(&mut self, at: &str, value: &mut String) {
         *value = value.nfc().collect();
-        if value
-            .chars()
-            .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
-        {
+        if has_control(value, &['\n', '\r', '\t']) {
             self.fail(
                 at,
                 "contains a control character (double each backslash in formulas)",
@@ -372,6 +449,67 @@ impl Check {
                     self.fail(at, &why);
                 }
             }
+        }
+    }
+
+    fn files(&mut self, at: &str, files: &mut [CodeFile]) {
+        if files.is_empty() || files.len() > MAX_FILES {
+            self.fail(at, &format!("needs 1 to {MAX_FILES} files"));
+            return;
+        }
+        let mut names = HashSet::new();
+        let mut total = 0;
+        for (i, file) in files.iter_mut().enumerate() {
+            let at = format!("{at}[{i}]");
+            self.file_name(&format!("{at}.name"), &mut file.name);
+            // Names that differ only in case would clash on some disks.
+            if !names.insert(file.name.to_lowercase()) {
+                self.fail(&format!("{at}.name"), "repeats the name of another file");
+            }
+            // Kept as written: normalizing would change what the code does.
+            // Form feeds separate pages in some source files.
+            if has_control(&file.content, &['\n', '\r', '\t', '\u{c}']) {
+                self.fail(&format!("{at}.content"), "contains a control character");
+            }
+            if file.content.len() > MAX_FILE_BYTES {
+                self.fail(
+                    &format!("{at}.content"),
+                    &format!("is larger than {MAX_FILE_BYTES} bytes"),
+                );
+            }
+            total += file.content.len();
+        }
+        if total > MAX_CODE_BYTES {
+            self.fail(
+                at,
+                &format!("hold more than {MAX_CODE_BYTES} bytes together"),
+            );
+        }
+    }
+
+    /// A plain label that cannot be read as a path or disguise itself.
+    fn file_name(&mut self, at: &str, name: &mut String) {
+        *name = name.nfc().collect();
+        if name.is_empty() || name.trim() != name {
+            self.fail(at, "must not be empty or start or end with a space");
+        }
+        if name.chars().count() > MAX_FILE_NAME {
+            self.fail(at, "is too long");
+        }
+        // Without separators, only these two names mean a folder.
+        if name.contains(['/', '\\']) || name == "." || name == ".." {
+            self.fail(at, "must be a file name, without / or \\, and not . or ..");
+        }
+        // Line and direction controls can make a name look like another.
+        if name
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
+        {
+            self.fail(at, "contains a control character");
+        }
+        // So can characters that show nothing, such as a zero-width space.
+        if name.chars().any(invisible) {
+            self.fail(at, "contains an invisible formatting character");
         }
     }
 

@@ -1,11 +1,13 @@
 <script lang="ts">
+  import FileCode from "@lucide/svelte/icons/file-code";
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import FileUp from "@lucide/svelte/icons/file-up";
   import PenLine from "@lucide/svelte/icons/pen-line";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import { onMount } from "svelte";
-  import { failure, type Drawing, type Item } from "./api";
+  import { failure, type CodeItem, type Drawing, type Item } from "./api";
+  import CodeItemEditor from "./CodeItemEditor.svelte";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import DrawingEditor from "./DrawingEditor.svelte";
@@ -84,6 +86,15 @@
     }
   }
 
+  /** The code item being edited, with its files, or a new one. */
+  let code = $state<CodeItem | "new" | null>(null);
+
+  const openCode = (id: number) =>
+    api.codeItem(id).then(
+      (v) => ((code = v), (error = "")),
+      (e) => (error = failure(e).message),
+    );
+
   const load = () =>
     api.items(topic).then((v) => (items = v), (e) => (error = failure(e).message));
   onMount(() => {
@@ -97,6 +108,7 @@
     const edited = editing !== "new" ? editing : null;
     editing = null;
     drawing = null;
+    code = null;
     if (saved) {
       askReset = edited && isLearned(edited) ? edited : null;
       load();
@@ -117,7 +129,7 @@
 </script>
 
 {#if error}<p class="text-bad">{error}</p>{/if}
-{#if askReset && !editing && !drawing}
+{#if askReset && !editing && !drawing && !code}
   <div class="panel" role="alert">
     <p>{t("browse.resetAsk")}</p>
     <div class="actions">
@@ -126,7 +138,9 @@
     </div>
   </div>
 {/if}
-{#if drawing}
+{#if code}
+  <CodeItemEditor {topic} item={code === "new" ? null : code} {close} />
+{:else if drawing}
   <DrawingEditor {topic} drawing={drawing === "new" ? null : drawing} {close} />
 {:else if editing && editing !== "new" && (editing.content.type === "card" || editing.content.type === "multiple_choice")}
   <ItemEditor item={{ ...editing, content: editing.content }} {close} />
@@ -135,6 +149,7 @@
 {:else}
 <div class="actions">
   <button class="btn" onclick={() => (editing = "new")}><FilePlus size={16} /> {t("browse.newNote")}</button>
+  <button class="btn" onclick={() => (code = "new")}><FileCode size={16} /> {t("browse.newCode")}</button>
   <button class="btn" onclick={() => (drawing = "new")}><PenLine size={16} /> {t("browse.newDrawing")}</button>
   <label class="btn cursor-pointer">
     <FileUp size={16} /> {t("browse.importDrawing")}
@@ -168,6 +183,14 @@
       <h3>{content.title}</h3>
       <DrawingPreview id={item.id} title={content.title} />
       <div class="actions"><button class="btn" onclick={() => openDrawing(item.id)}><Pencil size={15} /> {t("common.edit")}</button></div>
+    {:else if content.type === "code"}
+      <small>{t("browse.code")}</small>
+      <h3>{content.title}</h3>
+      <Markdown source={content.description} />
+      <ul class="file-names" aria-label={t("code.files")}>
+        {#each content.files as name}<li><bdi>{name}</bdi></li>{/each}
+      </ul>
+      <div class="actions"><button class="btn" onclick={() => openCode(item.id)}><Pencil size={15} /> {t("browse.openCode")}</button></div>
     {:else if content.type === "challenge"}
       <small>{t("browse.challenge", { difficulty: difficultyText(content.difficulty) })}</small>
       <h3>{content.title}</h3>

@@ -24,6 +24,7 @@ const COMMON: &str = include_str!("../../../prompts/agent/common.txt");
 const NOTE: &str = include_str!("../../../prompts/agent/note.txt");
 const CARD: &str = include_str!("../../../prompts/agent/card.txt");
 const CHOICE: &str = include_str!("../../../prompts/agent/multiple_choice.txt");
+const CODE: &str = include_str!("../../../prompts/agent/code.txt");
 const CHALLENGE: &str = include_str!("../../../prompts/challenge.txt");
 
 /// A fragment with several parts is cut at lines that hold only `===`.
@@ -45,6 +46,8 @@ pub enum Scope {
     Cards,
     MultipleChoice,
     Challenges,
+    /// Saved source files. Not part of `All`: an agent writes them only when asked.
+    Code,
 }
 
 /// A language the interface offers by name; the prompt gets its English name.
@@ -240,37 +243,14 @@ fn language_line(language: Option<&Language>) -> Result<String> {
 /// Characters that could end a line or hide in one: controls (tab and line breaks
 /// included), line and paragraph separators, and invisible format characters.
 fn unsafe_in_a_line(c: char) -> bool {
-    c.is_control()
-        || matches!(
-            c,
-            '\u{ad}'
-                | '\u{600}'..='\u{605}'
-                | '\u{61c}'
-                | '\u{6dd}'
-                | '\u{70f}'
-                | '\u{890}'..='\u{891}'
-                | '\u{8e2}'
-                | '\u{180e}'
-                | '\u{200b}'..='\u{200f}'
-                | '\u{2028}'..='\u{202e}'
-                | '\u{2060}'..='\u{2064}'
-                | '\u{2066}'..='\u{206f}'
-                | '\u{feff}'
-                | '\u{fff9}'..='\u{fffb}'
-                | '\u{110bd}'
-                | '\u{110cd}'
-                | '\u{13430}'..='\u{1343f}'
-                | '\u{1bca0}'..='\u{1bca3}'
-                | '\u{1d173}'..='\u{1d17a}'
-                | '\u{e0001}'
-                | '\u{e0020}'..='\u{e007f}'
-        )
+    c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') || format::invisible(c)
 }
 
 /// The instructions for one scope, with no options.
 pub fn text(scope: Scope) -> String {
     let (note, card, choice) = match scope {
         Scope::Challenges => return lf(CHALLENGE),
+        Scope::Code => return code(),
         Scope::All => (true, true, true),
         Scope::Notes => (true, false, false),
         Scope::Cards => (false, true, false),
@@ -311,6 +291,23 @@ pub fn text(scope: Scope) -> String {
         (false, true) => out.push_str("- Test one idea per question.\n"),
         (false, false) => {}
     }
+    out.push_str(closing);
+    out
+}
+
+/// Code items have their own rules: their text may be empty and is kept as written.
+fn code() -> String {
+    let (code_text, common_text) = (lf(CODE), lf(COMMON));
+    let [shape, definition, rules] = parts::<3>(&code_text);
+    let [fields, _, closing] = parts::<3>(&common_text);
+    let mut out = lf(HEAD);
+    out.push_str("Each item is:\n");
+    out.push_str(shape);
+    out.push('\n');
+    out.push_str(fields);
+    out.push_str(definition);
+    out.push_str("Rules:\n");
+    out.push_str(rules);
     out.push_str(closing);
     out
 }

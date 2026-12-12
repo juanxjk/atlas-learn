@@ -11,6 +11,10 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Save code with several files in a topic, kept as written (Windows line breaks too), and edit it with syntax highlighting. A file with mixed line breaks opens read-only.
+- Code files keep their own cursor and undo history when you switch, show which files are unsaved, and switch with Ctrl-PageUp and Ctrl-PageDown.
+- Save the scratchpad's script into a topic.
+- A Code category in the import instructions asks your AI agent for code files, which import like other content.
 - Better editors: Tab indents, brackets and quotes close, and Ctrl/Cmd-F searches. Scripts suggest words and the Lua and JavaScript library names, notes suggest code block languages.
 - Import instructions for your AI agent for one category only (notes, cards, questions or coding challenges), in the language, topic, amount and difficulty you pick, with a live preview. Your choices are remembered, and every topic has an Import button.
 - Development builds show their commit next to the version (for example `v0.1.0+7e5c93f`), and the version now lives in a single `VERSION` file.
@@ -54,6 +58,11 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - The interface is now styled with Tailwind CSS instead of one hand-written stylesheet.
 - A new Settings screen, opened from the sidebar, holds the color theme, language and profile switcher, which used to sit in the sidebar.
 - The app starts even if no profile can be opened, for example when a profile is on a drive that is not connected, and shows the Profiles screen.
+
+### Fixed
+
+- Importing many large items no longer freezes the app for many seconds.
+- Imports larger than 5 MB are refused at once, with a message to split them.
 
 ### Security
 

@@ -8,6 +8,7 @@ Reply with a single JSON object and nothing else:
 "topic" is a path from the broadest group to the most specific, for example
 ["Programming", "Challenges", "Arrays"]. Use the path the user gives you,
 spelled the same way. One reply covers one topic.
+A reply is at most 500 items and 5000000 bytes.
 
 A challenge is:
 {

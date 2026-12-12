@@ -4,6 +4,7 @@ use rusqlite::{OptionalExtension, TransactionBehavior, params};
 use serde_json::{Value, json};
 
 use crate::format::{self, Item};
+use crate::study::StoredItem;
 use crate::{Db, Error, Result};
 
 /// Runs one item through the import validation and returns it normalized.
@@ -27,18 +28,19 @@ fn validate(item: &Item, key: Option<String>) -> Result<Item> {
 /// The reader is editing one item, so drop the file position and count options from 1.
 fn local(error: &str) -> String {
     let error = error.trim_start_matches("items[0].");
-    error
-        .strip_prefix("options[")
-        .and_then(|rest| rest.split_once(']'))
-        .and_then(|(index, rest)| {
-            Some(format!("option {}{rest}", index.parse::<usize>().ok()? + 1))
-        })
+    let numbered = |list: &str, one: &str| {
+        let (index, rest) = error.strip_prefix(list)?.split_once(']')?;
+        Some(format!("{one} {}{rest}", index.parse::<usize>().ok()? + 1))
+    };
+    numbered("options[", "option")
+        .or_else(|| numbered("files[", "file"))
         .unwrap_or_else(|| error.to_string())
 }
 
 fn noun(kind: &str) -> &str {
     match kind {
         "multiple_choice" => "question",
+        "code" => "code item",
         other => other,
     }
 }
@@ -114,6 +116,33 @@ impl Db {
         self.replace(id, revision, &drawing(title, scene, Vec::new()), true, now)
     }
 
+    /// Stores a new code item written in the app. Any key it carries is dropped.
+    pub fn create_code(&mut self, topic: i64, item: Item, now: i64) -> Result<i64> {
+        if !matches!(item, Item::Code { .. }) {
+            return Err(Error::Rejected("only code can be created here".into()));
+        }
+        self.create(topic, &item, now)
+    }
+
+    /// A code item with its files, which listings leave out.
+    pub fn code_item(&self, id: i64) -> Result<StoredItem> {
+        let found = self
+            .conn
+            .query_row(
+                "SELECT content, revision FROM items WHERE id = ?1 AND kind = 'code'",
+                params![id],
+                |r| Ok((r.get::<_, String>(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let (content, revision) =
+            found.ok_or_else(|| Error::Rejected("this code item no longer exists".into()))?;
+        Ok(StoredItem {
+            id,
+            revision,
+            content: serde_json::from_str(&content)?,
+        })
+    }
+
     fn create(&mut self, topic: i64, item: &Item, now: i64) -> Result<i64> {
         let content = serde_json::to_string(&validate(item, None)?)?;
         let tx = self
@@ -146,11 +175,14 @@ impl Db {
         self.replace(id, revision, &note(title, body, tags), false, now)
     }
 
-    /// Saves a card or question over `revision`, under the same terms as a note.
+    /// Saves a card, question or code item over `revision`, under the same terms as a note.
     pub fn update_item(&mut self, id: i64, revision: i64, item: Item, now: i64) -> Result<i64> {
-        if !matches!(item, Item::Card { .. } | Item::MultipleChoice { .. }) {
+        if !matches!(
+            item,
+            Item::Card { .. } | Item::MultipleChoice { .. } | Item::Code { .. }
+        ) {
             return Err(Error::Rejected(
-                "only cards and questions can be saved here".into(),
+                "only cards, questions and code can be saved here".into(),
             ));
         }
         self.replace(id, revision, &item, false, now)
@@ -235,7 +267,8 @@ fn restore(item: &mut Item, stored_key: Option<String>, stored_tags: Option<Vec<
         | Item::Card { key, tags, .. }
         | Item::MultipleChoice { key, tags, .. }
         | Item::Challenge { key, tags, .. }
-        | Item::Drawing { key, tags, .. } => (key, tags),
+        | Item::Drawing { key, tags, .. }
+        | Item::Code { key, tags, .. } => (key, tags),
     };
     *key = stored_key;
     if let Some(stored) = stored_tags {

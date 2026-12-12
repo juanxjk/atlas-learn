@@ -18,6 +18,7 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 - Browse topics, from Math down to Differentials, with formulas displayed properly.
 - Organize topics your way: create, rename, move, merge or delete them without losing what you studied.
 - Write and edit notes in Markdown, with a live preview and colored code in many programming languages. Editors indent with Tab, close brackets, suggest words and search with Ctrl/Cmd-F.
+- Keep code of several files in a topic, with colored syntax, and save your scratchpad scripts there. Saved code is only stored, never run.
 - Fix or improve your cards and questions as you go, without losing your review progress.
 - Mark what you already know as learned, to tuck it out of the way and leave it out of drills and exams. You can bring it back at any time.
 - Draw diagrams and sketches inside a topic with the Excalidraw editor, offline, or import a `.excalidraw` file. Paste Mermaid text to get an editable flowchart or sequence diagram.
@@ -42,7 +43,7 @@ See the [roadmap](ROADMAP.md) for what is done and what comes next, and the [cha
 
 ## Bring your own AI
 
-Ask the AI agent you already use, such as Claude Code, to turn your material into notes, cards and questions. On the Import screen, choose what you want (notes, cards, questions or coding challenges), the language it should write in and, if you like, the topic, write or paste the material, then copy the instructions, which already contain it, and paste the agent's reply back. The same screen opens from the **Import** button of any topic. Atlas Learn checks the content before saving it. You can also write it yourself.
+Ask the AI agent you already use, such as Claude Code, to turn your material into notes, cards and questions. On the Import screen, choose what you want (notes, cards, questions, coding challenges or code files), the language it should write in and, if you like, the topic, write or paste the material, then copy the instructions, which already contain it, and paste the agent's reply back. The same screen opens from the **Import** button of any topic. Atlas Learn checks the content before saving it. You can also write it yourself.
 
 The coding challenges category asks your agent for new challenges. A challenge from outside the app can contain code someone else wrote. Importing it runs nothing, and the app asks you to read the code before running it. There is no full sandbox yet, so only run code you understand.
 

@@ -1,0 +1,87 @@
+import { Text } from "@codemirror/state";
+import { describe, expect, it } from "vitest";
+import type { CodeContent } from "./api";
+import { draftChanged, fileChanged, fromDraft, lineBreak, newFile, toDraft } from "./codeDraft";
+
+const stored: CodeContent = {
+  type: "code",
+  title: "A stack",
+  description: "",
+  tags: ["a, b"],
+  files: [
+    { name: "stack.lua", content: "return {}\r\n" },
+    { name: "empty", content: "" },
+  ],
+};
+
+describe("code drafts", () => {
+  it("saves an untouched item exactly as it was", () => {
+    expect(fromDraft(toDraft(stored), stored)).toStrictEqual(stored);
+  });
+
+  it("keeps file identity out of what is saved and splits new tags", () => {
+    const draft = toDraft();
+    draft.tags = " x, y,, ";
+    expect(fromDraft(draft)).toStrictEqual({
+      type: "code",
+      title: "",
+      description: "",
+      tags: ["x", "y"],
+      files: [{ name: "untitled.txt", content: "" }],
+    });
+  });
+
+  it("gives an added file its own id and a name not yet used", () => {
+    const { files } = toDraft(stored);
+    expect(newFile(files)).toEqual({ id: 2, name: "untitled.txt", content: "" });
+    files[0].name = "UNTITLED.txt";
+    files[1].name = "untitled-2.txt";
+    expect(newFile(files).name).toBe("untitled-3.txt");
+    expect(newFile([]).id).toBe(0);
+  });
+});
+
+describe("line breaks", () => {
+  it("are saved as the opened file had them", () => {
+    for (const text of ["a\r\nb\r\n", "a\nb\n", ""]) {
+      // The editor splits a text into lines like this.
+      const doc = Text.of(text.split(/\r\n?|\n/));
+      expect(doc.sliceString(0, doc.length, lineBreak(text) ?? undefined)).toBe(text);
+    }
+  });
+
+  it("are saved byte for byte when a file is not touched", () => {
+    const item: CodeContent = { ...stored, files: [{ name: "m", content: "a\r\nb\nc\rd\r" }] };
+    expect(fromDraft(toDraft(item), item).files).toEqual(item.files);
+  });
+
+  it("tell pure Windows and Unix breaks from mixed or lone carriage returns", () => {
+    expect(lineBreak("a\r\nb\r\n")).toBe("\r\n");
+    expect(lineBreak("a\nb\n")).toBe("\n");
+    expect(lineBreak("no break")).toBe("\n");
+    expect(lineBreak("a\r\nb\n")).toBeNull();
+    expect(lineBreak("a\rb")).toBeNull();
+    expect(lineBreak("a\r\nb\rc\r\n")).toBeNull();
+    expect(lineBreak("a\r")).toBeNull();
+  });
+
+  it("tells which files changed without comparing the whole draft", () => {
+    const opened = toDraft(stored);
+    const draft = toDraft(stored);
+    expect(draftChanged(opened, draft)).toBe(false);
+    draft.files[1].content = "x";
+    expect(fileChanged(opened, draft.files[0])).toBe(false);
+    expect(fileChanged(opened, draft.files[1])).toBe(true);
+    expect(draftChanged(opened, draft)).toBe(true);
+    draft.files[1].content = "";
+    expect(draftChanged(opened, draft)).toBe(false);
+    draft.files[0].name = "renamed.lua";
+    expect(fileChanged(opened, draft.files[0])).toBe(true);
+    draft.files[0].name = "stack.lua";
+    draft.files.push(newFile(draft.files));
+    expect(fileChanged(opened, draft.files[2])).toBe(true);
+    draft.files.pop();
+    draft.files.pop();
+    expect(draftChanged(opened, draft)).toBe(true);
+  });
+});
