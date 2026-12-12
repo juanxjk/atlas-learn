@@ -408,6 +408,14 @@ export const en = {
   "settings.title": "Settings",
   "settings.appearance": "Appearance",
   "settings.language": "Language",
+  "settings.agents": "AI agents",
+  "agents.intro": "Agents that support MCP, such as Claude Code, can read and search this profile and add notes, cards and multiple-choice questions to it, in the same format as the Import screen. They cannot delete anything, move topics or change your review history.",
+  "agents.writesTo": "Agents write to: {name}",
+  "agents.warning": "What an agent adds goes straight into this profile, and an import cannot be undone yet. Check it in Browse.",
+  "agents.claude": "Add it to Claude Code with this command:",
+  "agents.config": "Other agents: add this to their MCP settings:",
+  "agents.moved": "If you move or update the app, copy the command again.",
+  "agents.failed": "Could not prepare the setup.",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

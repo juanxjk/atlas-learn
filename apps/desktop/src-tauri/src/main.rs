@@ -510,6 +510,82 @@ fn open() -> Result<Session, Box<dyn std::error::Error>> {
     Ok(Session::start(Profiles::new(path)?, now())?)
 }
 
+/// What an AI agent needs to start the MCP server: a command for Claude Code and the entry for
+/// the settings file of other agents. Both name this program with `--mcp`, so nothing else ships.
+#[derive(serde::Serialize)]
+struct AgentSetup {
+    /// The name of the profile the agent will write to.
+    profile: String,
+    claude: String,
+    config: String,
+}
+
+/// A word for a shell, whatever characters the path holds: single quotes on Unix, where nothing
+/// inside them is special, and double quotes on Windows, whose paths cannot contain one.
+fn shell_word(text: &str) -> String {
+    if cfg!(windows) {
+        format!("\"{text}\"")
+    } else {
+        format!("'{}'", text.replace('\'', "'\\''"))
+    }
+}
+
+fn agent_setup_for(program: &str, database: Option<&str>, id: &str, name: &str) -> AgentSetup {
+    let args = ["--mcp", "--profile-id", id];
+    let mut claude = String::from("claude mcp add atlas-learn");
+    if let Some(database) = database {
+        claude.push_str(&format!(
+            " -e {}",
+            shell_word(&format!("ATLAS_LEARN_DB={database}"))
+        ));
+    }
+    claude.push_str(&format!(" -- {}", shell_word(program)));
+    for arg in args {
+        claude.push_str(&format!(" {}", shell_word(arg)));
+    }
+    let mut entry = serde_json::json!({ "command": program, "args": args });
+    if let Some(database) = database {
+        entry["env"] = serde_json::json!({ "ATLAS_LEARN_DB": database });
+    }
+    let config = serde_json::json!({ "mcpServers": { "atlas-learn": entry } });
+    AgentSetup {
+        profile: name.to_string(),
+        claude,
+        config: serde_json::to_string_pretty(&config).unwrap_or_default(),
+    }
+}
+
+/// The setup for the open profile. Inside an AppImage the running file is a temporary mount, so
+/// the AppImage itself is named instead.
+#[tauri::command(async)]
+fn agent_setup(app: State<App>, profile: String) -> Reply<AgentSetup> {
+    let rejected =
+        |message: &str| -> Failure { atlas_core::Error::Rejected(message.to_string()).into() };
+    let session = app.session()?;
+    let list = session.list()?;
+    let name = list
+        .profiles
+        .iter()
+        .find(|p| p.id == profile && list.active.as_deref() == Some(p.id.as_str()))
+        .map(|p| p.name.clone())
+        .ok_or_else(|| rejected("that profile is not the one open"))?;
+    let program = std::env::var_os("APPIMAGE")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_file())
+        .map_or_else(std::env::current_exe, Ok)
+        .map_err(|e| Failure::from(atlas_core::Error::Io(e)))?;
+    let program = program
+        .to_str()
+        .ok_or_else(|| rejected("the path of this program is not valid text"))?;
+    let database = std::env::var("ATLAS_LEARN_DB").ok();
+    Ok(agent_setup_for(
+        program,
+        database.as_deref(),
+        &profile,
+        &name,
+    ))
+}
+
 /// How often the app looks for a write made by another program (the MCP server).
 const WATCH_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
 
@@ -599,8 +675,51 @@ fn main() {
             add_example_challenges,
             run_challenge,
             import_prompt,
+            agent_setup,
             open_link
         ])
         .run(tauri::generate_context!())
         .expect("could not start Atlas Learn");
+}
+
+#[cfg(test)]
+mod agent_setup_tests {
+    use super::*;
+
+    #[test]
+    fn the_command_quotes_a_path_with_spaces_and_quotes() {
+        let setup = agent_setup_for("/Apps/Atlas Learn/it's", None, "abc123", "Ana");
+        if cfg!(windows) {
+            return;
+        }
+        assert_eq!(
+            setup.claude,
+            "claude mcp add atlas-learn -- '/Apps/Atlas Learn/it'\\''s' '--mcp' '--profile-id' 'abc123'"
+        );
+        let config: serde_json::Value = serde_json::from_str(&setup.config).unwrap();
+        let entry = &config["mcpServers"]["atlas-learn"];
+        assert_eq!(entry["command"], "/Apps/Atlas Learn/it's");
+        assert_eq!(
+            entry["args"],
+            serde_json::json!(["--mcp", "--profile-id", "abc123"])
+        );
+        assert!(entry.get("env").is_none());
+    }
+
+    #[test]
+    fn a_development_database_travels_with_the_command() {
+        let setup = agent_setup_for("/p", Some("/tmp/dev.db"), "default", "Default");
+        if !cfg!(windows) {
+            assert!(
+                setup
+                    .claude
+                    .contains(" -e 'ATLAS_LEARN_DB=/tmp/dev.db' -- ")
+            );
+        }
+        let config: serde_json::Value = serde_json::from_str(&setup.config).unwrap();
+        assert_eq!(
+            config["mcpServers"]["atlas-learn"]["env"]["ATLAS_LEARN_DB"],
+            "/tmp/dev.db"
+        );
+    }
 }
