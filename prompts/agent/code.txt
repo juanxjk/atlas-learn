@@ -11,8 +11,9 @@ example:
 - "title" is at most 120 characters. "description" is at most 20000 characters.
 - Give 1 to 20 files. A name is only a label, a plain file name of
   at most 100 characters: no "/" or "\", not "." or "..", no space at either
-  end, no control characters, and unlike every other name in the item even
-  ignoring case.
+  end, no control characters or invisible ones (such as zero-width spaces,
+  direction marks or a byte order mark), and unlike every other name in the
+  item even ignoring case.
 - "content" is the file's text, kept exactly as written, without a fence. It may
   be empty. Each is at most 100000 bytes, and all in one item together
   at most 500000 bytes. Its only control characters may be line breaks, tabs

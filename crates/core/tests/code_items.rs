@@ -118,9 +118,53 @@ fn refuses_names_that_look_like_paths_or_disguise_themselves() {
         "a\u{0}",
         "a\u{202e}txt.exe",
         "a\u{2066}b",
+        "a\u{2028}b",
     ] {
         let found = errors(&code(vec![file(name, "x")]));
         assert!(found.contains("files[0].name"), "{name:?}: {found}");
+    }
+}
+
+#[test]
+fn refuses_names_with_invisible_formatting_characters() {
+    for c in [
+        '\u{ad}',
+        '\u{61c}',
+        '\u{180e}',
+        '\u{200b}',
+        '\u{200c}',
+        '\u{200d}',
+        '\u{200e}',
+        '\u{202a}',
+        '\u{2060}',
+        '\u{2064}',
+        '\u{2069}',
+        '\u{feff}',
+        '\u{fff9}',
+        '\u{e0041}',
+    ] {
+        let found = errors(&code(vec![file(&format!("a{c}.js"), "x")]));
+        assert!(
+            found.contains("files[0].name: contains an invisible formatting character"),
+            "{c:?}: {found}"
+        );
+    }
+    // Two names that look the same cannot both be given.
+    let found = errors(&code(vec![file("a.js", "x"), file("a\u{200b}.js", "y")]));
+    assert!(found.contains("files[1].name"), "{found}");
+    // Visible marks that join or shape letters are fine.
+    accepts(&code(vec![file("नमस्ते.py", ""), file("日本.rs", "")]));
+}
+
+#[test]
+fn the_agent_prompt_states_the_name_rules() {
+    let prompt = prompt::text(Scope::Code);
+    for rule in [
+        "no control characters",
+        "invisible ones",
+        "zero-width spaces",
+    ] {
+        assert!(prompt.contains(rule), "{rule}");
     }
 }
 
