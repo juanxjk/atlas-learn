@@ -30,7 +30,7 @@ describe("toOptions", () => {
   it("sends the starter language only for challenges", () => {
     expect(toOptions({ ...DEFAULTS, scope: "challenges", starters: "lua" }).starters).toBe("lua");
     expect(toOptions({ ...DEFAULTS, scope: "challenges", starters: "both" }).starters).toBeNull();
-    for (const scope of ["all", "notes", "cards", "multiple_choice"] as const) {
+    for (const scope of ["all", "notes", "cards", "multiple_choice", "code"] as const) {
       expect(toOptions({ ...DEFAULTS, scope, starters: "javascript" }).starters).toBeNull();
     }
   });

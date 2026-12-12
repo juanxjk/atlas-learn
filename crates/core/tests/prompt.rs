@@ -4,7 +4,7 @@ use atlas_core::prompt::{self, Scope};
 
 /// What the app showed before the prompts were split into fragments.
 const GOLDEN_ALL_RAW: &str = include_str!("golden/agent-all.txt");
-const TYPES: [&str; 4] = ["note", "card", "multiple_choice", "challenge"];
+const TYPES: [&str; 5] = ["note", "card", "multiple_choice", "challenge", "code"];
 
 #[test]
 fn all_is_the_text_the_app_always_showed() {
@@ -23,6 +23,7 @@ fn each_scope_names_only_its_own_types() {
         (Scope::Cards, vec!["card"]),
         (Scope::MultipleChoice, vec!["multiple_choice"]),
         (Scope::Challenges, vec!["challenge"]),
+        (Scope::Code, vec!["code"]),
     ];
     for (scope, wanted) in cases {
         let text = prompt::text(scope);
@@ -63,6 +64,7 @@ fn every_agent_scope_keeps_the_shared_rules() {
         Scope::Notes,
         Scope::Cards,
         Scope::MultipleChoice,
+        Scope::Code,
     ] {
         let text = prompt::text(scope);
         assert!(text.starts_with("You create study material for Atlas Learn."));
@@ -78,6 +80,29 @@ fn challenges_is_its_own_prompt() {
     let text = prompt::text(Scope::Challenges);
     assert!(text.starts_with("You write coding challenges for Atlas Learn."));
     assert!(!text.contains("\"type\": \"card\""));
+}
+
+#[test]
+fn code_is_only_in_its_own_scope() {
+    let text = prompt::text(Scope::Code);
+    assert!(text.contains("Each item is:\n- { \"type\": \"code\""));
+    for word in [
+        "card",
+        "question",
+        "\"options\"",
+        "explanation",
+        "fenced blocks",
+    ] {
+        assert!(!text.contains(word), "code mentions {word}");
+    }
+    assert!(!prompt::text(Scope::All).contains("\"files\""));
+}
+
+#[test]
+fn a_code_prompt_can_be_built_with_options() {
+    let text = build(json!({ "scope": "code", "quantity": 3, "difficulty": "easy" })).unwrap();
+    assert!(text.starts_with(&prompt::text(Scope::Code)));
+    assert_eq!(task(&text)[0], "- Create up to 3 items.");
 }
 
 // Options.
@@ -176,7 +201,7 @@ fn challenges_take_a_difficulty_and_a_starter_language() {
 
 #[test]
 fn starters_are_refused_outside_challenges() {
-    for scope in ["all", "notes", "cards", "multiple_choice"] {
+    for scope in ["all", "notes", "cards", "multiple_choice", "code"] {
         refused(json!({ "scope": scope, "starters": "lua" }), "starters");
     }
 }

@@ -1,0 +1,27 @@
+- { "type": "code", "title": string, "description": string, "files": [file, ...] }
+===
+A "code" item saves source files to read later; it is never drilled or run.
+"description" is optional. A file is { "name": string, "content": string }, for
+example:
+{ "type": "code", "key": "stack", "title": "A stack", "description": "Push and pop.",
+  "files": [ { "name": "stack.lua", "content": "local Stack = {}\nreturn Stack\n" } ] }
+
+===
+- A reply is at most 500 items and 5000000 bytes.
+- "title" is at most 120 characters. "description" is at most 20000 characters.
+- Give 1 to 20 files. A name is only a label, a plain file name of
+  at most 100 characters: no "/" or "\", not "." or "..", no space at either
+  end, no control characters, and unlike every other name in the item even
+  ignoring case.
+- "content" is the file's text, kept exactly as written, without a fence. It may
+  be empty. Each is at most 100000 bytes, and all in one item together
+  at most 500000 bytes. Its only control characters may be line breaks, tabs
+  and form feeds.
+- Strings must not be empty, except "description" and "content". Add no other
+  fields.
+- "description" may use Markdown and LaTeX between $ signs. Double every
+  backslash, as JSON requires: "$\\frac{1}{2}$". Titles, names, topics and tags
+  are plain text.
+- Do not use HTML or images outside "content".
+- No text other than "content" may contain control characters other than line
+  breaks and tabs.

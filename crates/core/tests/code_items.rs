@@ -4,6 +4,7 @@ use atlas_core::format::{
     self, CodeFile, Item, MAX_CODE_BYTES, MAX_FILE_BYTES, MAX_FILE_NAME, MAX_FILES, MAX_ITEMS,
     MAX_PAYLOAD_BYTES, MAX_TEXT, MAX_TITLE,
 };
+use atlas_core::prompt::{self, Scope};
 use atlas_core::{Db, Error, ImportOptions};
 use serde_json::{Value, json};
 
@@ -62,12 +63,11 @@ fn setup() -> (Db, i64) {
     (db, topic)
 }
 
-const PROMPT: &str = include_str!("../../../prompts/agent-system-prompt.txt");
-
 #[test]
 fn the_example_and_limits_in_the_agent_prompt_are_right() {
-    let start = PROMPT.find("{ \"type\": \"code\", \"key\"").unwrap();
-    let mut values = serde_json::Deserializer::from_str(&PROMPT[start..]).into_iter::<Value>();
+    let prompt = prompt::text(Scope::Code);
+    let start = prompt.find("{ \"type\": \"code\", \"key\"").unwrap();
+    let mut values = serde_json::Deserializer::from_str(&prompt[start..]).into_iter::<Value>();
     accepts(&values.next().unwrap().unwrap());
     for stated in [
         format!("at most {MAX_TITLE} characters"),
@@ -76,8 +76,9 @@ fn the_example_and_limits_in_the_agent_prompt_are_right() {
         format!("at most {MAX_FILE_BYTES} bytes"),
         format!("at most {MAX_CODE_BYTES} bytes"),
         format!("at most {MAX_ITEMS} items and {MAX_PAYLOAD_BYTES} bytes"),
+        format!("\"description\" is at most {MAX_TEXT} characters"),
     ] {
-        assert!(PROMPT.contains(&stated), "{stated}");
+        assert!(prompt.contains(&stated), "{stated}");
     }
 }
 

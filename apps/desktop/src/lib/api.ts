@@ -57,7 +57,7 @@ export type ExamResult = {
   percent: number;
   review: { prompt: string; options: Choice[]; chosen: number | null; correct: boolean }[];
 };
-export type PromptScope = "all" | "notes" | "cards" | "multiple_choice" | "challenges";
+export type PromptScope = "all" | "notes" | "cards" | "multiple_choice" | "challenges" | "code";
 export type PromptLanguage = { preset: "en" | "pt-BR" | "es" } | { other: string };
 /** What `import_prompt` takes. Everything but the scope is optional; null leaves it out. */
 export type PromptOptions = {

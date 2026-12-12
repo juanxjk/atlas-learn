@@ -242,6 +242,7 @@ export const ptBR: Record<Entry, string> = {
   "import.scope.cards": "Cartões",
   "import.scope.multiple_choice": "Múltipla escolha",
   "import.scope.challenges": "Desafios",
+  "import.scope.code": "Código",
   "import.language": "Idioma do conteúdo",
   "import.language.same": "O mesmo do meu material",
   "import.language.other": "Outro…",

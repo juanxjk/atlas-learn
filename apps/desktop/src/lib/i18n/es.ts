@@ -242,6 +242,7 @@ export const es: Record<Entry, string> = {
   "import.scope.cards": "Tarjetas",
   "import.scope.multiple_choice": "Opción múltiple",
   "import.scope.challenges": "Desafíos",
+  "import.scope.code": "Código",
   "import.language": "Idioma del contenido",
   "import.language.same": "El mismo de mi material",
   "import.language.other": "Otro…",

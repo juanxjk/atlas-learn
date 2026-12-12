@@ -22,6 +22,7 @@ const COMMON: &str = include_str!("../../../prompts/agent/common.txt");
 const NOTE: &str = include_str!("../../../prompts/agent/note.txt");
 const CARD: &str = include_str!("../../../prompts/agent/card.txt");
 const CHOICE: &str = include_str!("../../../prompts/agent/multiple_choice.txt");
+const CODE: &str = include_str!("../../../prompts/agent/code.txt");
 const CHALLENGE: &str = include_str!("../../../prompts/challenge.txt");
 
 /// A fragment with several parts is cut at lines that hold only `===`.
@@ -43,6 +44,8 @@ pub enum Scope {
     Cards,
     MultipleChoice,
     Challenges,
+    /// Saved source files. Not part of `All`: an agent writes them only when asked.
+    Code,
 }
 
 /// A language the interface offers by name; the prompt gets its English name.
@@ -233,6 +236,7 @@ fn unsafe_in_a_line(c: char) -> bool {
 pub fn text(scope: Scope) -> String {
     let (note, card, choice) = match scope {
         Scope::Challenges => return lf(CHALLENGE),
+        Scope::Code => return code(),
         Scope::All => (true, true, true),
         Scope::Notes => (true, false, false),
         Scope::Cards => (false, true, false),
@@ -273,6 +277,23 @@ pub fn text(scope: Scope) -> String {
         (false, true) => out.push_str("- Test one idea per question.\n"),
         (false, false) => {}
     }
+    out.push_str(closing);
+    out
+}
+
+/// Code items have their own rules: their text may be empty and is kept as written.
+fn code() -> String {
+    let (code_text, common_text) = (lf(CODE), lf(COMMON));
+    let [shape, definition, rules] = parts::<3>(&code_text);
+    let [fields, _, closing] = parts::<3>(&common_text);
+    let mut out = lf(HEAD);
+    out.push_str("Each item is:\n");
+    out.push_str(shape);
+    out.push('\n');
+    out.push_str(fields);
+    out.push_str(definition);
+    out.push_str("Rules:\n");
+    out.push_str(rules);
     out.push_str(closing);
     out
 }

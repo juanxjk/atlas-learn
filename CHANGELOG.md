@@ -14,7 +14,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Save code with several files in a topic, kept as written (Windows line breaks too), and edit it with syntax highlighting.
 - Code files keep their own cursor and undo history when you switch, show which files are unsaved, and switch with Ctrl-PageUp and Ctrl-PageDown.
 - Save the scratchpad's script into a topic.
-- The agent prompt can ask for code files, which import like other content.
+- A Code category in the import instructions asks your AI agent for code files, which import like other content.
 - Better editors: Tab indents, brackets and quotes close, and Ctrl/Cmd-F searches. Scripts suggest words and the Lua and JavaScript library names, notes suggest code block languages.
 - Import instructions for your AI agent for one category only (notes, cards, questions or coding challenges), in the language, topic, amount and difficulty you pick, with a live preview. Your choices are remembered, and every topic has an Import button.
 - A "Welcome" topic on first start: a short tour of topics, notes, drilling, exams, drawings, challenges, import and settings, with cards and questions to try.

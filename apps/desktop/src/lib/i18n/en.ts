@@ -242,6 +242,7 @@ export const en = {
   "import.scope.cards": "Cards",
   "import.scope.multiple_choice": "Multiple choice",
   "import.scope.challenges": "Challenges",
+  "import.scope.code": "Code",
   "import.language": "Language of the content",
   "import.language.same": "Same as my material",
   "import.language.other": "Other…",
