@@ -32,6 +32,7 @@
   } = $props();
 
   const hintId = $props.id();
+  const noteId = `${hintId}-locked`;
   let host: HTMLDivElement;
 
   // The text, cursor and undo history live as long as this component. The label and language follow their props.
@@ -41,7 +42,7 @@
   /** A code file with mixed or lone-carriage-return line breaks is only shown: saving it would change every break. */
   let locked = $state(false);
   const wording = () => [
-    EditorView.contentAttributes.of({ "aria-label": label ?? t("script.label"), "aria-describedby": hintId }),
+    EditorView.contentAttributes.of({ "aria-label": label ?? t("script.label"), "aria-describedby": locked ? `${noteId} ${hintId}` : hintId }),
     editorPhrases(),
   ];
 
@@ -113,7 +114,7 @@
 </script>
 
 {#if locked}
-  <p class="mt-0 mb-1 text-[.85rem]" role="note">{t("script.mixedBreaks")}</p>
+  <p id={noteId} class="mt-0 mb-1 text-[.85rem]" role="note">{t("script.mixedBreaks")}</p>
 {/if}
 <div class="editor" bind:this={host}></div>
 <p id={hintId} class="mt-1 mb-0 text-[.8rem] text-muted">{leaveHint()}</p>

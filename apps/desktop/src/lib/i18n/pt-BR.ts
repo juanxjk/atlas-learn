@@ -217,7 +217,7 @@ export const ptBR: Record<Entry, string> = {
   "editor.to": "até",
   "editor.leaveHint": "Tab indenta. Para sair do editor, pressione Esc e depois Tab ({keys} liga ou desliga o Tab para mover o foco).",
   "script.label": "Script",
-  "script.mixedBreaks": "Este arquivo mistura estilos de quebra de linha, então não pode ser editado aqui sem alterá-los. Ele é mostrado somente para leitura e salvo sem mudanças.",
+  "script.mixedBreaks": "Este arquivo tem quebras de linha mistas ou do estilo antigo (CR), então não pode ser editado aqui sem alterá-los. Ele é mostrado somente para leitura e salvo sem mudanças.",
   "scratch.intro": "Executa no seu computador, sem acesso a arquivos nem à rede, e para após 5 segundos. Não é um ambiente isolado completo: execute apenas código que você entende.",
   "scratch.language": "Linguagem",
   "scratch.stop": "Parar",

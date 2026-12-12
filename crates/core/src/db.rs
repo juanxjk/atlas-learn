@@ -425,6 +425,8 @@ struct Contents {
 }
 
 impl Contents {
+    // Sorted keys keep this right even if serde_json's `preserve_order` is ever turned on (today `Value` is already
+    // sorted, so the tests for it also pass without `canonical`).
     fn fingerprint(hasher: &RandomState, json: &str) -> Result<u64> {
         let mut value: serde_json::Value = serde_json::from_str(json)?;
         if let Some(object) = value.as_object_mut() {
