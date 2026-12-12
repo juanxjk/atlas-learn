@@ -39,6 +39,16 @@
   /** Waits for a pause in typing, and keeps only the answer to the newest question. */
   let latest = 0;
   $effect(() => {
+    // Nothing to ask for until there is some material.
+    if (!form.material.trim()) {
+      latest++;
+      preview = "";
+      problem = null;
+      pending = false;
+      copied = false;
+      copyError = false;
+      return;
+    }
     const options = toOptions({ ...form, topic: topics.find((one) => String(one.id) === topicId)?.names ?? null });
     const ask = ++latest;
     pending = true;
@@ -75,6 +85,7 @@
     topic: "import.topic",
     quantity: "import.quantity",
     starters: "import.starters",
+    material: "import.material",
   };
 
   async function copy() {
@@ -91,6 +102,11 @@
 <article class="panel flex flex-col gap-3">
   <h3 class="m-0">{t("import.promptTitle")}</h3>
   <p class="m-0 text-muted">{t("import.promptIntro")}</p>
+
+  <label>
+    {t("import.material")}
+    <textarea class="field" bind:value={form.material} rows="6" spellcheck="false" placeholder={t("import.materialHint")} aria-required="true"></textarea>
+  </label>
 
   <div role="group" aria-label={t("import.scope")} class="flex flex-wrap gap-2">
     {#each SCOPES as scope (scope)}
@@ -154,7 +170,9 @@
   </div>
 
   <h4 class="m-0">{t("import.preview")}</h4>
-  {#if problem}
+  {#if !form.material.trim()}
+    <p class="m-0 text-muted">{t("import.materialNeeded")}</p>
+  {:else if problem}
     <p class="text-bad m-0" role="alert">{problem}</p>
   {:else if pending && !preview}
     <p class="m-0 text-muted">{t("import.loading")}</p>

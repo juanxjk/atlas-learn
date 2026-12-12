@@ -55,6 +55,8 @@ export type PromptLanguage = { preset: "en" | "pt-BR" | "es" } | { other: string
 /** What `import_prompt` takes. Everything but the scope is optional; null leaves it out. */
 export type PromptOptions = {
   scope: PromptScope;
+  /** What the AI turns into content. Required: the core refuses a blank one. */
+  material: string;
   language?: PromptLanguage | null;
   topic?: string[] | null;
   quantity?: number | null;

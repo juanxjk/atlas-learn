@@ -9,6 +9,8 @@ export const LANGUAGES = ["same", "en", "pt-BR", "es", "other"] as const;
 
 export type PromptForm = {
   scope: PromptScope;
+  /** The text, notes or subject the AI turns into content. Never remembered. */
+  material: string;
   language: (typeof LANGUAGES)[number];
   other: string;
   /** The names of the chosen topic, or null for none. */
@@ -20,6 +22,7 @@ export type PromptForm = {
 
 export const DEFAULTS: PromptForm = {
   scope: "all",
+  material: "",
   language: "same",
   other: "",
   topic: null,
@@ -39,6 +42,7 @@ export function toOptions(form: PromptForm): PromptOptions {
   const quantity = form.quantity;
   return {
     scope: form.scope,
+    material: form.material,
     language: language(form),
     topic: form.topic && form.topic.length > 0 ? form.topic : null,
     // Out-of-range numbers are sent on: the core refuses them with a message.

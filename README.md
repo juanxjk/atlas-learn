@@ -42,7 +42,7 @@ See the [roadmap](ROADMAP.md) for what is done and what comes next, and the [cha
 
 ## Bring your own AI
 
-Ask the AI agent you already use, such as Claude Code, to turn your material into notes, cards and questions. On the Import screen, choose what you want (notes, cards, questions or coding challenges), the language it should write in and, if you like, the topic, then copy the instructions and paste the agent's reply back. The same screen opens from the **Import** button of any topic. Atlas Learn checks the content before saving it. You can also write it yourself.
+Ask the AI agent you already use, such as Claude Code, to turn your material into notes, cards and questions. On the Import screen, choose what you want (notes, cards, questions or coding challenges), the language it should write in and, if you like, the topic, write or paste the material, then copy the instructions, which already contain it, and paste the agent's reply back. The same screen opens from the **Import** button of any topic. Atlas Learn checks the content before saving it. You can also write it yourself.
 
 The coding challenges category asks your agent for new challenges. A challenge from outside the app can contain code someone else wrote. Importing it runs nothing, and the app asks you to read the code before running it. There is no full sandbox yet, so only run code you understand.
 
