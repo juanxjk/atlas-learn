@@ -4,7 +4,8 @@
   import { t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
   import { LOCALES } from "./locale";
-  import { DEFAULTS, DIFFICULTIES, LANGUAGES, SCOPES, STARTERS, toOptions, type PromptForm } from "./promptOptions";
+  import { rememberChoices, storedChoices } from "./promptChoices";
+  import { DIFFICULTIES, LANGUAGES, SCOPES, STARTERS, toOptions, type PromptForm } from "./promptOptions";
   import { paths, type TopicPath } from "./tree";
 
   const api = useApi();
@@ -12,7 +13,7 @@
   /** The topic the screen was opened from, if any. */
   let { topic = null }: { topic?: number | null } = $props();
 
-  let form = $state<PromptForm>({ ...DEFAULTS });
+  let form = $state<PromptForm>(storedChoices());
   /** The id of the chosen topic, or "" for none. */
   // svelte-ignore state_referenced_locally
   let topicId = $state(topic === null ? "" : String(topic));
@@ -23,6 +24,8 @@
   let copied = $state(false);
 
   api.topics().then((found) => (topics = paths(found)), () => (topics = []));
+
+  $effect(() => rememberChoices($state.snapshot(form)));
 
   /** Waits for a pause in typing, and keeps only the answer to the newest question. */
   let latest = 0;
