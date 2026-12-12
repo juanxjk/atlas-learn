@@ -149,7 +149,7 @@
 {:else}
 <div class="actions">
   <button class="btn" onclick={() => (editing = "new")}><FilePlus size={16} /> {t("browse.newNote")}</button>
-  <button class="btn" onclick={() => (code = "new")}><FileCode size={16} /> New code</button>
+  <button class="btn" onclick={() => (code = "new")}><FileCode size={16} /> {t("browse.newCode")}</button>
   <button class="btn" onclick={() => (drawing = "new")}><PenLine size={16} /> {t("browse.newDrawing")}</button>
   <label class="btn cursor-pointer">
     <FileUp size={16} /> {t("browse.importDrawing")}
@@ -184,13 +184,13 @@
       <DrawingPreview id={item.id} title={content.title} />
       <div class="actions"><button class="btn" onclick={() => openDrawing(item.id)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "code"}
-      <small>Code</small>
+      <small>{t("browse.code")}</small>
       <h3>{content.title}</h3>
       <Markdown source={content.description} />
-      <ul class="file-names" aria-label="Files">
+      <ul class="file-names" aria-label={t("code.files")}>
         {#each content.files as name}<li><bdi>{name}</bdi></li>{/each}
       </ul>
-      <div class="actions"><button class="btn" onclick={() => openCode(item.id)}><Pencil size={15} /> Open</button></div>
+      <div class="actions"><button class="btn" onclick={() => openCode(item.id)}><Pencil size={15} /> {t("browse.openCode")}</button></div>
     {:else if content.type === "challenge"}
       <small>{t("browse.challenge", { difficulty: difficultyText(content.difficulty) })}</small>
       <h3>{content.title}</h3>

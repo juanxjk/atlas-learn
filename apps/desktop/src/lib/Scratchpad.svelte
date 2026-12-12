@@ -43,8 +43,8 @@
 <header class="flex flex-wrap items-center justify-between gap-4">
   <h2>{t("workspace.scratchpad")}</h2>
   <div class="flex flex-wrap items-center gap-3">
-    <span class="text-good text-[.85rem]" role="status">{savedTo && `Saved to ${savedTo}.`}</span>
-    <button class="btn" onclick={() => ((saving = true), (savedTo = ""))}><Save size={15} /> Save to topic</button>
+    <span class="text-good text-[.85rem]" role="status">{savedTo && t("scratch.savedTo", { path: savedTo })}</span>
+    <button class="btn" onclick={() => ((saving = true), (savedTo = ""))}><Save size={15} /> {t("scratch.saveToTopic")}</button>
   </div>
 </header>
 <p class="text-muted">

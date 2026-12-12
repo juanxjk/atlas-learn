@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { failure, type Failure, type Language } from "./api";
   import { useApi } from "./context";
+  import { t } from "./i18n.svelte";
   import { flatten, type Entry } from "./tree";
 
   const api = useApi();
@@ -53,20 +54,20 @@
   class="w-[min(26rem,90vw)] rounded-xl border border-line bg-panel px-6 py-5 text-ink backdrop:bg-black/45"
   bind:this={dialog} onclose={close} aria-labelledby="save-script-title">
   <form onsubmit={save}>
-    <h3 class="mt-0" id="save-script-title">Save to topic</h3>
+    <h3 class="mt-0" id="save-script-title">{t("scratch.saveToTopic")}</h3>
     {#if topics && !topics.length}
-      <p>There is no topic yet. Create one first.</p>
+      <p>{t("scratch.noTopic")}</p>
     {:else}
       <label>
-        Topic
+        {t("scratch.topic")}
         <select class="select-field mt-1 block w-full" bind:value={topic}>
           {#each topics ?? [] as entry (entry.id)}
             <option value={entry.id}>{entry.path}</option>
           {/each}
         </select>
       </label>
-      <label>Title <input class="field" type="text" bind:value={title} /></label>
-      <label>File name <input class="field" type="text" bind:value={name} spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
+      <label>{t("code.title")} <input class="field" type="text" bind:value={title} /></label>
+      <label>{t("code.fileName")} <input class="field" type="text" bind:value={name} spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
     {/if}
     {#if problem}
       <div role="alert">
@@ -75,8 +76,8 @@
       </div>
     {/if}
     <div class="actions">
-      <button class="btn" type="button" onclick={() => dialog.close()}>Cancel</button>
-      <button class="btn-primary" disabled={busy || topic === undefined}>Save</button>
+      <button class="btn" type="button" onclick={() => dialog.close()}>{t("common.cancel")}</button>
+      <button class="btn-primary" disabled={busy || topic === undefined}>{t("common.save")}</button>
     </div>
   </form>
 </dialog>

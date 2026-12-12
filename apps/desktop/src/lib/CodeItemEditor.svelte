@@ -9,6 +9,7 @@
   import { failure, type CodeItem, type Failure } from "./api";
   import { MAX_FILES, fromDraft, newFile, toDraft } from "./codeDraft";
   import { useApi } from "./context";
+  import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
   import ScriptEditor from "./ScriptEditor.svelte";
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
@@ -66,6 +67,9 @@
     select(draft.files[Math.min(at, draft.files.length - 1)].id);
   }
 
+  /** First strong isolate and pop: a right-to-left or odd name cannot reorder the sentence around it. */
+  const isolate = (name: string) => String.fromCharCode(0x2068) + name + String.fromCharCode(0x2069);
+
   const mac = navigator.platform.startsWith("Mac");
   const saveKeys = mac ? "Cmd+S" : "Ctrl+S";
   const cancel = () => leave(() => close(false));
@@ -100,47 +104,47 @@
 <svelte:window onkeydowncapture={onkey} />
 
 <article class="panel code-page" bind:this={root}>
-  <h3>{start ? "Edit code" : "New code"}</h3>
-  <p class="text-muted text-[.8rem]">Saved to read and edit. Nothing here is run.</p>
-  <label>Title <input class="field" type="text" bind:value={draft.title} bind:this={titleInput} /></label>
-  <label>Description, optional, in Markdown <textarea class="field" rows="3" bind:value={draft.description}></textarea></label>
+  <h3>{start ? t("code.edit") : t("code.new")}</h3>
+  <p class="text-muted text-[.8rem]">{t("code.intro")}</p>
+  <label>{t("code.title")} <input class="field" type="text" bind:value={draft.title} bind:this={titleInput} /></label>
+  <label>{t("code.description")} <textarea class="field" rows="3" bind:value={draft.description}></textarea></label>
   {#if draft.description.trim()}
-    <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label="Description preview"><Markdown source={draft.description} /></section>
+    <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("code.descriptionPreview")}><Markdown source={draft.description} /></section>
   {/if}
 
   <div class="code-work">
     <div class="files">
-      <ul aria-label="Files">
+      <ul aria-label={t("code.files")}>
         {#each draft.files as f (f.id)}
           <li>
             <button class="btn w-full justify-start" class:active={f.id === file.id} aria-current={f.id === file.id} title={f.name} onclick={() => select(f.id)}>
-              <bdi class="truncate">{f.name || "(no name)"}</bdi>
+              <bdi class="truncate">{f.name || t("code.noName")}</bdi>
             </button>
           </li>
         {/each}
       </ul>
-      <button class="btn" onclick={add} disabled={draft.files.length >= MAX_FILES}><FilePlus size={15} /> Add file</button>
+      <button class="btn" onclick={add} disabled={draft.files.length >= MAX_FILES}><FilePlus size={15} /> {t("code.addFile")}</button>
     </div>
     <div class="file">
       <div class="file-bar">
-        <label>File name <input class="field" type="text" bind:value={file.name} bind:this={nameInput} spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
-        <button class="btn" onclick={() => (removing = true)} disabled={draft.files.length < 2}><Trash size={15} /> Delete file</button>
+        <label>{t("code.fileName")} <input class="field" type="text" bind:value={file.name} bind:this={nameInput} spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
+        <button class="btn" onclick={() => (removing = true)} disabled={draft.files.length < 2}><Trash size={15} /> {t("code.deleteFile")}</button>
       </div>
       {#if removing}
-        <div class="confirm-file" role="alertdialog" aria-label="Delete file">
-          <span>Delete “<bdi>{file.name}</bdi>”?</span>
-          <button class="btn" onclick={() => (removing = false)}>Keep</button>
-          <button class="btn-primary" onclick={remove}>Delete</button>
+        <div class="confirm-file" role="alertdialog" aria-label={t("code.deleteFile")}>
+          <span>{t("code.deleteAsk", { name: isolate(file.name) })}</span>
+          <button class="btn" onclick={() => (removing = false)}>{t("code.keep")}</button>
+          <button class="btn-primary" onclick={remove}>{t("common.delete")}</button>
         </div>
       {/if}
       <!-- One editor per file and language; `f` stays the file it was made for. -->
       {#each [file] as f (`${f.id}:${language}`)}
-        <ScriptEditor initial={f.content} filename={f.name} label="File content" change={(text) => (f.content = text)} />
+        <ScriptEditor initial={f.content} filename={f.name} label={t("code.fileContent")} change={(text) => (f.content = text)} />
       {/each}
     </div>
   </div>
 
-  <label>Tags, separated by commas <input class="field" type="text" bind:value={draft.tags} /></label>
+  <label>{t("editor.tags")} <input class="field" type="text" bind:value={draft.tags} /></label>
   {#if problem}
     <div role="alert">
       <p class="text-bad">{problem.message}</p>
@@ -148,10 +152,10 @@
     </div>
   {/if}
   <div class="actions">
-    <button class="btn" onclick={cancel} aria-keyshortcuts="Escape"><X size={16} /> Cancel</button>
+    <button class="btn" onclick={cancel} aria-keyshortcuts="Escape"><X size={16} /> {t("common.cancel")}</button>
     <button class="btn-primary" onclick={save} disabled={busy} aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}>
-      <Save size={16} /> Save
+      <Save size={16} /> {t("common.save")}
     </button>
   </div>
-  <p class="text-muted text-[.8rem]">Keys: {saveKeys} saves. Esc cancels when you are not typing in a field.</p>
+  <p class="text-muted text-[.8rem]">{t("code.keys", { keys: saveKeys })}</p>
 </article>
