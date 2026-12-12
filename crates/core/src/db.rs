@@ -200,6 +200,45 @@ impl Db {
         Self::init(Connection::open(path)?, Some(path))
     }
 
+    /// Opens a database that already exists, for a program that runs beside the app (the MCP
+    /// server). It never creates the file, never migrates and never seeds: a schema other than
+    /// this build's is refused, with what to do about it. The file may have come from elsewhere, so
+    /// it is checked once and its schema is not trusted to run functions.
+    pub fn open_shared(path: &Path) -> Result<Self> {
+        use rusqlite::OpenFlags;
+        let conn = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        conn.busy_timeout(Duration::from_secs(5))?;
+        conn.pragma_update(None, "trusted_schema", false)?;
+        conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
+        conn.pragma_update(None, "foreign_keys", true)?;
+        let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if version < SCHEMA_VERSION {
+            return Err(Error::Rejected(format!(
+                "this profile uses an older schema (version {version}); open it once in Atlas Learn so it can be updated"
+            )));
+        }
+        if version > SCHEMA_VERSION {
+            return Err(Error::Rejected(format!(
+                "this profile was written by a newer Atlas Learn (schema version {version}); update this program to match the app"
+            )));
+        }
+        let check: String = conn.pragma_query_value(None, "quick_check", |r| r.get(0))?;
+        if check != "ok" {
+            return Err(Error::Rejected("the profile database is damaged".into()));
+        }
+        Ok(Self { conn })
+    }
+
+    /// The schema version of the database, for a caller that must check it again inside a write.
+    pub fn schema_version(&self) -> Result<i64> {
+        Ok(self
+            .conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))?)
+    }
+
     pub fn in_memory() -> Result<Self> {
         Self::init(Connection::open_in_memory()?, None)
     }
@@ -806,5 +845,35 @@ mod migrate_tests {
         assert!(db.conn.prepare("SELECT item_id, at FROM learned").is_ok());
         assert!(!path.parent().unwrap().join("backups").exists());
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn shared_open_never_creates_or_migrates() {
+        let path = scratch("shared");
+        // A missing file is not created.
+        assert!(Db::open_shared(&path).is_err());
+        assert!(!path.exists());
+        // Schema 1 is refused and left at 1.
+        version_one(&path);
+        let error = Db::open_shared(&path).err().unwrap().to_string();
+        assert!(error.contains("older"), "{error}");
+        let conn = Connection::open(&path).unwrap();
+        let v: i64 = conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(v, 1);
+        assert!(!path.parent().unwrap().join("backups").exists());
+        // A newer schema is refused.
+        conn.pragma_update(None, "user_version", 3).unwrap();
+        drop(conn);
+        let error = Db::open_shared(&path).err().unwrap().to_string();
+        assert!(error.contains("newer"), "{error}");
+        // The current schema opens.
+        let current = scratch("shared-ok");
+        drop(Db::open(&current).unwrap());
+        assert_eq!(
+            Db::open_shared(&current).unwrap().schema_version().unwrap(),
+            2
+        );
     }
 }
