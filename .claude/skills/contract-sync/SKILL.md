@@ -1,6 +1,6 @@
 ---
 name: contract-sync
-description: Keep every copy of the Atlas Learn import contract in step. Use whenever a change touches the import format, validation rules or limits in crates/core/src/format.rs, the agent prompt in prompts/agent-system-prompt.txt, the item types, or documentation that describes them.
+description: Keep every copy of the Atlas Learn import contract in step. Use whenever a change touches the import format, validation rules or limits in crates/core/src/format.rs, the agent prompts in prompts/, the item types, or documentation that describes them.
 ---
 
 # Keep the contract in sync
@@ -13,7 +13,7 @@ The import format is the one contract every content source follows: files, paste
 | --- | --- |
 | `crates/core/src/format.rs` | The source of truth: types (`deny_unknown_fields`), `version`, limits (`MAX_TEXT`, `MAX_ITEMS`, `MAX_DEPTH`), every rule in `parse` |
 | `crates/core/tests/prototype.rs` | `rejects_each_broken_rule`, `seeds_follow_the_contract` and import tests |
-| `prompts/agent-system-prompt.txt` | What agents are told; compiled into the app with `include_str!` in `apps/desktop/src-tauri/src/main.rs` and shown on the Import screen |
+| `prompts/agent/*.txt`, `prompts/challenge.txt` | What agents are told: fragments compiled into `crates/core/src/prompt.rs` with `include_str!`, put together for the scope chosen on the Import screen. `crates/core/tests/golden/agent-all.txt` pins the text of the scope "All", so change both together |
 | `crates/core/seeds/*.json` | Must all still parse (see `seed-content`) |
 | `apps/desktop/src/lib/api.ts` | `Content` and `Choice` types the interface reads |
 | `import-format.md` on the `documentation` branch | The design; update it in the same piece of work (skip and say so if the branch is missing) |
@@ -23,14 +23,14 @@ The import format is the one contract every content source follows: files, paste
 
 1. Change `format.rs`. A breaking change (field removed or renamed, rule made stricter) needs a `version` decision and a plan for stored and older files.
 2. Add a failing case for each new or changed rule to `rejects_each_broken_rule`, then make it pass. Add a case at and just over each new limit.
-3. Update `prompts/agent-system-prompt.txt` so an agent following it produces only valid payloads: every rule `parse` enforces that an author can break is stated there, and nothing the parser rejects is suggested.
+3. Update the fragments in `prompts/` so an agent following it produces only valid payloads: every rule `parse` enforces that an author can break is stated there, and nothing the parser rejects is suggested.
 4. Run all seeds through the new rules (`cargo test --locked`); fix seeds, not the test.
 5. Update `api.ts` types if the stored shape changed.
 6. Update `import-format.md` on `documentation`.
 
 ## Do not copy the prompt
 
-Point to `prompts/agent-system-prompt.txt` instead of pasting its text into docs, README, skills or code comments. The app already reads the file itself. A copy goes stale; a plan that must show the prompt (as `create-plan` asks) shows the diff, not a second source.
+Point to `prompts/` instead of pasting its text into docs, README, skills or code comments. The app already reads the file itself. A copy goes stale; a plan that must show the prompt (as `create-plan` asks) shows the diff, not a second source.
 
 ## Check
 

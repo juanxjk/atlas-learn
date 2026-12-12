@@ -14,6 +14,7 @@ use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::folders;
 use atlas_core::format::Item;
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
+use atlas_core::prompt;
 use atlas_core::study::Pool;
 use atlas_core::study::{Feedback, ListedItem, Prompt, StoredItem, Topic};
 use atlas_core::topics::MergeReport;
@@ -24,9 +25,6 @@ use links::Link;
 use serde::Serialize;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
-
-const AGENT_PROMPT: &str = include_str!("../../../../prompts/agent-system-prompt.txt");
-const CHALLENGE_PROMPT: &str = include_str!("../../../../prompts/challenge-system-prompt.txt");
 
 /// The open session, or why the data could not be opened. The window starts either
 /// way, so the reason can be shown.
@@ -488,14 +486,10 @@ fn open_link(link: Link) -> Reply<()> {
     })
 }
 
+/// The instructions an AI agent follows to write content, for the options chosen on the Import screen.
 #[tauri::command]
-fn agent_prompt() -> &'static str {
-    AGENT_PROMPT
-}
-
-#[tauri::command]
-fn challenge_prompt() -> &'static str {
-    CHALLENGE_PROMPT
+fn import_prompt(options: prompt::Options) -> Reply<String> {
+    Ok(prompt::build(&options)?)
 }
 
 /// Asks the system for a folder. `title` is the dialog's title, in the interface language.
@@ -579,8 +573,7 @@ fn main() {
             challenge,
             add_example_challenges,
             run_challenge,
-            agent_prompt,
-            challenge_prompt,
+            import_prompt,
             open_link
         ])
         .run(tauri::generate_context!())

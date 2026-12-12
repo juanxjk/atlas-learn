@@ -1,0 +1,2 @@
+prompts/** text eol=lf
+crates/core/tests/golden/** text eol=lf

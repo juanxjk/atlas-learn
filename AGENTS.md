@@ -9,7 +9,7 @@ Stack: Rust, Tauri 2, SQLite, Svelte and, later, an MCP server for AI agents.
 - `crates/core`: import format, storage, scheduling, exams and seeds
 - `crates/runner`: restricted Lua and JavaScript, run in a child process; it also judges coding challenges
 - `apps/desktop`: Svelte interface and the Tauri app in `src-tauri`
-- `prompts/agent-system-prompt.txt` and `prompts/challenge-system-prompt.txt`: must stay in step with the import format
+- `prompts/agent/*.txt` and `prompts/challenge.txt`: the instructions for AI agents, put together by `crates/core/src/prompt.rs`; they must stay in step with the import format
 
 ## Toolchain and checks
 

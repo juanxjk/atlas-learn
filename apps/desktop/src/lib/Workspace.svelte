@@ -53,6 +53,8 @@
   let view = $state<View>("browse");
   /** The challenge shown on the Challenges screen, or its list. */
   let challenge = $state<number | null>(null);
+  /** The topic the Import screen opens with, when it was opened from a topic. */
+  let importTopic = $state<number | null>(null);
   let error = $state("");
   let notice = $state("");
 
@@ -104,6 +106,26 @@
     });
   }
 
+  /** Opens the Import screen from the sidebar, for no topic in particular. */
+  function openImport() {
+    if (view === "import" && importTopic === null) return void refresh();
+    leave(() => {
+      importTopic = null;
+      view = "import";
+      refresh();
+    });
+  }
+
+  /** Opens the Import screen for the topic that is open. */
+  function importInto(id: number) {
+    leave(() => {
+      notice = "";
+      importTopic = id;
+      view = "import";
+      refresh();
+    });
+  }
+
   function challenges(id: number | null) {
     leave(() => {
       notice = "";
@@ -140,7 +162,7 @@
     <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} />
     <button class="nav-item" aria-current={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> {t("workspace.challenges")}</button>
     <button class="nav-item" aria-current={view === "run"} onclick={() => open("run")}><Terminal size={16} /> {t("workspace.scratchpad")}</button>
-    <button class="nav-item" aria-current={view === "import"} onclick={() => open("import")}><Upload size={16} /> {t("workspace.import")}</button>
+    <button class="nav-item" aria-current={view === "import"} onclick={openImport}><Upload size={16} /> {t("workspace.import")}</button>
     <div class="flex flex-wrap items-center justify-between gap-1">
       <div class="flex items-center gap-1.5">
         <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "about"} onclick={() => open("about")}><Info size={14} /> {t("workspace.about")}</button>
@@ -165,7 +187,9 @@
     {#if error}<p class="text-bad">{error}</p>{/if}
     {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
     {#if view === "import"}
-      <Import done={refresh} />
+      {#key importTopic}
+        <Import done={refresh} topic={importTopic} />
+      {/key}
     {:else if view === "run"}
       <Scratchpad saved={refresh} />
     {:else if view === "challenges"}
@@ -194,6 +218,7 @@
           <button class="btn" class:active={view === "browse"} onclick={() => open("browse")}><BookOpen size={16} /> {t("workspace.browse")}</button>
           <button class="btn" class:active={view === "drill"} onclick={() => open("drill")}><Repeat size={16} /> {t("workspace.drill", { due: current.due })}</button>
           <button class="btn" class:active={view === "exam"} onclick={() => open("exam")}><GraduationCap size={16} /> {t("workspace.exam")}</button>
+          <button class="btn" onclick={() => importInto(current.id)}><Upload size={16} /> {t("workspace.import")}</button>
         </nav>
       </header>
       {#key `${view}:${current.id}`}
