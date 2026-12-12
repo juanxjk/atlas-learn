@@ -1,0 +1,21 @@
+[package]
+name = "atlas-mcp"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "atlas_mcp"
+
+[[bin]]
+name = "atlas-learn-mcp"
+path = "src/main.rs"
+
+[dependencies]
+atlas-core = { path = "../core" }
+rmcp = { version = "=3.13.0", default-features = false, features = ["server", "transport-io"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "io-std", "sync"] }
+
+[dev-dependencies]
+rusqlite = { version = "0.37", features = ["bundled"] }
