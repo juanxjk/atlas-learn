@@ -11,7 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
-- Save code with several files in a topic, kept as written (Windows line breaks too), and edit it with syntax highlighting.
+- Save code with several files in a topic, kept as written (Windows line breaks too), and edit it with syntax highlighting. A file with mixed line breaks opens read-only.
 - Code files keep their own cursor and undo history when you switch, show which files are unsaved, and switch with Ctrl-PageUp and Ctrl-PageDown.
 - Save the scratchpad's script into a topic.
 - A Code category in the import instructions asks your AI agent for code files, which import like other content.

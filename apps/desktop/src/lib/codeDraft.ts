@@ -32,8 +32,17 @@ export function newFile(files: DraftFile[]): DraftFile {
   return { id: Math.max(-1, ...files.map((f) => f.id)) + 1, name, content: "" };
 }
 
-/** The line break to save a text with: the editor itself only keeps the lines. */
-export const lineBreak = (text: string) => (text.includes("\r\n") ? "\r\n" : "\n");
+/**
+ * The line break to save a text with: the editor itself only keeps the lines, and joins them all with one break.
+ * Null when the text mixes breaks or has a lone carriage return, so it could not be saved back exactly.
+ */
+export function lineBreak(text: string): "\r\n" | "\n" | null {
+  const count = (pattern: RegExp) => text.match(pattern)?.length ?? 0;
+  const [crlf, cr, lf] = [count(/\r\n/g), count(/\r/g), count(/\n/g)];
+  if (cr !== crlf) return null;
+  if (crlf === 0) return "\n";
+  return crlf === lf ? "\r\n" : null;
+}
 
 /** `original` is what the editor opened, if it was not new. */
 export function fromDraft(draft: CodeDraft, original?: CodeContent): CodeContent {

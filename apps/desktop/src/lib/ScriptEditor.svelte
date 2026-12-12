@@ -38,6 +38,8 @@
   const words = new Compartment();
   const syntax = new Compartment();
   let view: EditorView | undefined;
+  /** A code file with mixed or lone-carriage-return line breaks is only shown: saving it would change every break. */
+  let locked = $state(false);
   const wording = () => [
     EditorView.contentAttributes.of({ "aria-label": label ?? t("script.label"), "aria-describedby": hintId }),
     editorPhrases(),
@@ -74,7 +76,10 @@
   });
 
   onMount(() => {
-    const separator = lineBreak(initial);
+    // Only saved code files (those with a name) must keep every byte; scripts and solutions may have their breaks made even.
+    const exact = lineBreak(initial);
+    locked = filename !== "" && exact === null;
+    const separator = exact ?? (initial.includes("\r\n") ? "\r\n" : "\n");
     let closed = false;
     // One source for the life of the editor: completion matches sources by identity, and a new one each time would close the list.
     const names = sandboxCompletion(language === "lua" ? "lua" : "javascript");
@@ -92,9 +97,10 @@
           filename ? [] : EditorState.languageData.of(() => [{ autocomplete: names }]),
           syntaxHighlighting(classHighlighter),
           words.of(wording()),
+          locked ? EditorState.readOnly.of(true) : [],
           EditorView.updateListener.of((update) => {
             const { doc } = update.state;
-            if (update.docChanged) change(doc.sliceString(0, doc.length, separator));
+            if (update.docChanged && !locked) change(doc.sliceString(0, doc.length, separator));
           }),
         ],
       });
@@ -106,5 +112,8 @@
   });
 </script>
 
+{#if locked}
+  <p class="mt-0 mb-1 text-[.85rem]" role="note">{t("script.mixedBreaks")}</p>
+{/if}
 <div class="editor" bind:this={host}></div>
 <p id={hintId} class="mt-1 mb-0 text-[.8rem] text-muted">{leaveHint()}</p>

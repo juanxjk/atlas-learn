@@ -54,4 +54,44 @@ describe("script editor", () => {
     expect(view.state.doc.toString()).toBe("x = 10");
     expect(view.state.selection.main.anchor).toBe(3);
   });
+
+  it("opens a file with mixed or lone carriage return breaks read-only, with a notice, and never reports a change", async () => {
+    for (const initial of ["a\r\nb\nc", "a\rb", "a\r"]) {
+      const changes: string[] = [];
+      const target = open({ initial, filename: "a.txt", change: (text: string) => changes.push(text) });
+      await settle();
+      const view = viewOf(target);
+      expect(view.state.readOnly).toBe(true);
+      expect(target.querySelector('[role="note"]')?.textContent).toContain("line break");
+      view.dispatch({ changes: { from: 0, insert: "x" } });
+      expect(changes).toEqual([]);
+    }
+  });
+
+  it("edits files with one break style and keeps that style", async () => {
+    for (const [initial, saved] of [
+      ["a\r\nb\r\n", "xa\r\nb\r\n"],
+      ["a\nb\n", "xa\nb\n"],
+    ]) {
+      const changes: string[] = [];
+      const target = open({ initial, filename: "a.txt", change: (text: string) => changes.push(text) });
+      await settle();
+      const view = viewOf(target);
+      expect(view.state.readOnly).toBe(false);
+      expect(target.querySelector('[role="note"]')).toBeNull();
+      view.dispatch({ changes: { from: 0, insert: "x" }, userEvent: "input.type" });
+      expect(changes).toEqual([saved]);
+    }
+  });
+
+  it("lets scripts and solutions with mixed breaks be edited, as they are not saved byte for byte", async () => {
+    const changes: string[] = [];
+    const target = open({ initial: "a\r\nb\nc", change: (text: string) => changes.push(text) });
+    await settle();
+    const view = viewOf(target);
+    expect(view.state.readOnly).toBe(false);
+    expect(target.querySelector('[role="note"]')).toBeNull();
+    view.dispatch({ changes: { from: 0, insert: "x" }, userEvent: "input.type" });
+    expect(changes).toEqual(["xa\r\nb\r\nc"]);
+  });
 });

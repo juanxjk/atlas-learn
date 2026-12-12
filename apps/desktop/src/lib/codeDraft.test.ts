@@ -46,8 +46,23 @@ describe("line breaks", () => {
     for (const text of ["a\r\nb\r\n", "a\nb\n", ""]) {
       // The editor splits a text into lines like this.
       const doc = Text.of(text.split(/\r\n?|\n/));
-      expect(doc.sliceString(0, doc.length, lineBreak(text))).toBe(text);
+      expect(doc.sliceString(0, doc.length, lineBreak(text) ?? undefined)).toBe(text);
     }
+  });
+
+  it("are saved byte for byte when a file is not touched", () => {
+    const item: CodeContent = { ...stored, files: [{ name: "m", content: "a\r\nb\nc\rd\r" }] };
+    expect(fromDraft(toDraft(item), item).files).toEqual(item.files);
+  });
+
+  it("tell pure Windows and Unix breaks from mixed or lone carriage returns", () => {
+    expect(lineBreak("a\r\nb\r\n")).toBe("\r\n");
+    expect(lineBreak("a\nb\n")).toBe("\n");
+    expect(lineBreak("no break")).toBe("\n");
+    expect(lineBreak("a\r\nb\n")).toBeNull();
+    expect(lineBreak("a\rb")).toBeNull();
+    expect(lineBreak("a\r\nb\rc\r\n")).toBeNull();
+    expect(lineBreak("a\r")).toBeNull();
   });
 
   it("tells which files changed without comparing the whole draft", () => {
