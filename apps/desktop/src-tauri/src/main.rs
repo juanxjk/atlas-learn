@@ -505,6 +505,12 @@ fn old_data_folder() -> Option<String> {
     folders::take_old_vault_folder()
 }
 
+/// The version this build shows: `M.m.p`, plus `+<commit>` for builds that are not a release.
+#[tauri::command]
+fn app_version() -> &'static str {
+    env!("ATLAS_BUILD_VERSION")
+}
+
 fn open() -> Result<Session, Box<dyn std::error::Error>> {
     let path = atlas_core::db::default_path().ok_or("no data folder on this system")?;
     Ok(Session::start(Profiles::new(path)?, now())?)
@@ -524,6 +530,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             pick_folder,
             old_data_folder,
+            app_version,
             add_profile_folder,
             set_default_profile,
             forget_profile,

@@ -1,4 +1,3 @@
-import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { messageOf } from "./errors";
 import type { LinkName } from "./links";
@@ -200,14 +199,15 @@ export const foldersApi = {
   oldDataFolder: () => invoke<string | null>("old_data_folder"),
 };
 
-/** The version the app was built with. */
-export const appVersion = () => getVersion();
-
 export const appApi = {
+  /** The version the app was built with: `M.m.p`, plus `+<commit>` on a development build. */
+  version: () => invoke<string>("app_version"),
   openLink: (link: LinkName) => invoke<void>("open_link", { link }),
   /** The instructions to give an AI agent, for the choices made on the Import screen. */
   importPrompt: (options: PromptOptions) => invoke<string>("import_prompt", { options }),
 };
+
+export const appVersion = appApi.version;
 
 export const failure = (e: unknown): Failure =>
   typeof e === "object" && e !== null && "message" in e

@@ -59,15 +59,24 @@ jobs:
       - name: Add both Mac architectures
         if: matrix.name == 'macos'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Work out the version
+        id: version
+        shell: bash
+        run: |
+          # M.m.p from VERSION, plus +<commit> unless this commit is tagged vM.m.p.
+          version=$(node scripts/version.mjs print)
+          echo "ATLAS_BUILD_VERSION=$version" >> "$GITHUB_ENV"
+          echo "full=$version" >> "$GITHUB_OUTPUT"
       - name: Build installers
         working-directory: apps/desktop
         shell: bash
         run: |
+          node ../../scripts/version.mjs check
           pnpm install --frozen-lockfile
           pnpm tauri build ${{ matrix.args }} -- --locked
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: atlas-learn-${{ matrix.name }}
+          name: atlas-learn-${{ matrix.name }}-${{ steps.version.outputs.full }}
           if-no-files-found: error
           path: |
             target/**/release/bundle/**/*.AppImage
