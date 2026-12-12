@@ -10,6 +10,9 @@ use crate::format::{self, Item};
 use crate::{Error, Result};
 
 pub(crate) const SCHEMA_VERSION: i64 = 2;
+/// Written into the old database of a profile that has been moved, while the write lock is held,
+/// so a program still connected to it (the MCP server) sees the change and stops writing there.
+pub(crate) const MOVED_VERSION: i64 = i32::MAX as i64;
 /// The oldest schema this build still migrates (and the oldest it will list or add as a profile).
 pub(crate) const OLDEST_SCHEMA_VERSION: i64 = 1;
 
@@ -215,6 +218,11 @@ impl Db {
         conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if version == MOVED_VERSION {
+            return Err(Error::Rejected(
+                "this profile was moved to another folder; start this program again".into(),
+            ));
+        }
         if version < SCHEMA_VERSION {
             return Err(Error::Rejected(format!(
                 "this profile uses an older schema (version {version}); open it once in Atlas Learn so it can be updated"
@@ -230,6 +238,15 @@ impl Db {
             return Err(Error::Rejected("the profile database is damaged".into()));
         }
         Ok(Self { conn })
+    }
+
+    /// A number that changes whenever another connection has committed a change to the database,
+    /// and never for this connection's own changes. A caller that compares it with the last value
+    /// it saw learns that something outside wrote, with no need to read any data.
+    pub fn data_version(&self) -> Result<i64> {
+        Ok(self
+            .conn
+            .pragma_query_value(None, "data_version", |r| r.get(0))?)
     }
 
     /// The schema version of the database, for a caller that must check it again inside a write.
@@ -1064,5 +1081,38 @@ mod migrate_tests {
         assert!(
             matches!(&error, Error::Invalid(l) if l.len() == 1 && l[0].starts_with("items[1]"))
         );
+    }
+
+    #[test]
+    fn data_version_changes_for_outside_writes_only() {
+        let path = scratch("data-version");
+        let mut ours = Db::open(&path).unwrap();
+        let mut other = Db::open_shared(&path).unwrap_or_else(|_| Db::open(&path).unwrap());
+        let seen = ours.data_version().unwrap();
+        let create = ImportOptions {
+            create_topics: true,
+            update_existing: false,
+        };
+        ours.import(
+            r#"{"version":1,"topic":["A"],"items":[{"type":"card","front":"f","back":"b"}]}"#,
+            "t",
+            create,
+            1,
+        )
+        .unwrap();
+        assert_eq!(
+            ours.data_version().unwrap(),
+            seen,
+            "its own write is not news"
+        );
+        other
+            .import(
+                r#"{"version":1,"topic":["B"],"items":[{"type":"card","front":"f","back":"b"}]}"#,
+                "t",
+                create,
+                1,
+            )
+            .unwrap();
+        assert_ne!(ours.data_version().unwrap(), seen);
     }
 }

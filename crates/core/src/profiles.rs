@@ -285,6 +285,7 @@ impl Session {
         };
         let mut made: Vec<PathBuf> = Vec::new();
         let mut lock_new = false;
+        let mut write_guard: Option<Connection> = None;
         let stored = if mode == FolderMode::Move {
             if profile_folder::holds_profile(&target) {
                 return Err(Error::Rejected(
@@ -292,6 +293,18 @@ impl Session {
                 ));
             }
             let from = profile_folder::db_path(&current);
+            // Holds the write lock of the old database until it is marked as moved, so a program
+            // that writes to it from outside (the MCP server) cannot commit between the copy and
+            // the move. Readers, the copy included, are not held up.
+            if from.is_file() {
+                let held_open =
+                    Connection::open_with_flags(&from, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(
+                        |_| Error::Rejected("the file of this profile is missing".into()),
+                    )?;
+                held_open.busy_timeout(Duration::from_secs(5))?;
+                held_open.execute_batch("BEGIN IMMEDIATE")?;
+                write_guard = Some(held_open);
+            }
             let separate;
             let source = if let (true, Some(db)) = (active, &self.db) {
                 &db.conn
@@ -347,6 +360,16 @@ impl Session {
                     // The old connection and lock are let go here.
                     self.db = Some(db);
                     self._owner = Some(owner);
+                }
+                if let Some(guard) = write_guard.take() {
+                    // A writer waiting on the lock now finds the old file marked as moved.
+                    let marked = guard.execute_batch(&format!(
+                        "PRAGMA user_version = {}; COMMIT;",
+                        crate::db::MOVED_VERSION
+                    ));
+                    drop(guard);
+                    // The old files are renamed next; a mark that failed changes nothing the user sees.
+                    let _ = marked;
                 }
                 // So the old place no longer looks like the profile, and it can move back. If that cannot
                 // be done (a file in use), the move still stands and the user is told.
