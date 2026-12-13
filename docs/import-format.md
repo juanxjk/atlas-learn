@@ -136,3 +136,45 @@ Free text goes into a prompt the user copies into their own AI, so it must stay 
 ## Reading a pasted reply
 
 Planned: reading a JSON object out of a pasted chat reply (code fences, words around it). Today the pasted text must be the bare JSON object.
+
+## Studies shared in a GitHub repository
+
+A public GitHub repository can hold a **study**: content files in the import format plus a manifest. The Profiles screen's **Import from GitHub** downloads it and makes a new profile (see [Security](security.md#importing-a-study-from-github) for what protects the user). The repository layout is not a new import format: every content file is an ordinary payload, checked by the rules above.
+
+```text
+<repository>/
+  atlas-learn.json       the manifest (required, at the top)
+  content/               the content files; only *.json are read
+    001-calculus.json
+    physics/units.json
+  README.md              anything else is ignored
+```
+
+GitHub's zip wraps everything in one folder (`<repo>-<ref>/`). That single first folder is stripped, never guessed from the name (a branch may contain `/`); a zip with more than one root is refused.
+
+```json
+{
+  "version": 1,
+  "name": "Calculus basics",
+  "description": "Limits, derivatives and integrals for a first course.",
+  "language": "en",
+  "content": "content"
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `version` | Must be 1. A higher number is refused as made by a newer version of the app |
+| `name` | Required. The profile name: one line, 40 characters at most, no control or format characters. A taken name (ignoring case) gets ` (2)`, ` (3)`... |
+| `description` | Optional, 500 characters at most, plain text with line breaks, shown in the summary |
+| `language` | Optional, letters, digits and `-`, 20 characters at most, shown only |
+| `content` | Optional folder of the content files, default `content`: relative, not `.`, no `..`, no leading `/`, no empty part, no backslash, 100 characters at most |
+| Anything else | Refused (`deny_unknown_fields`) |
+
+Content files are every `*.json` below the content folder, up to 4 folders deep, read in byte order of their paths. Limits: 200 files (`MAX_STUDY_FILES`), 5 MB a file (`MAX_PAYLOAD_BYTES`), 50 MB in all, 2,000 entries in the zip, 20 MB for the download. A repository over a limit is refused as a whole, naming the limit. Topics that appear in several files are merged like any import (`create_topics: true`, `update_existing: false`), so a key used twice in one topic with different content is refused with the usual message and the same content counts as unchanged.
+
+**Flow.** `github_preview` (link) parses the link, downloads, reads the study, validates every file and does a trial import in memory; it returns the repository (`owner/repo`, rebuilt from the checked link), the manifest fields, counts (items, notes, cards, questions, challenges, code files, drawings), up to 50 topic paths and a token. The study stays in Rust. `github_import` takes only that token, so the window can import only what it was shown; it makes the profile with `Profiles::create_filled` and does not switch to it. `github_cancel`, a new preview and a finished import drop the held study. The source stored with every item is the fixed text `github`.
+
+**Errors** are fixed codes translated in the interface: `link_*` (empty, not github, owner, repo, ref, extra), `download_*` (offline, timeout, insecure, too large, not found, rate limited, unavailable), `archive_*` (not zip, too many entries, unsafe entry, encrypted, unsupported, collision, more than one root, no manifest, manifest field, newer version, empty, too many files, file too big, too big, not text), `preview_gone`, and the usual import errors with the path of the file in each problem line.
+
+Planned: writing a profile's content out in this layout, so it can be published (one file per topic path, split by size, no learning history, no content that came with the app).
