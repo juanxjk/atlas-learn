@@ -521,7 +521,9 @@ struct AgentSetup {
 }
 
 /// A word for a shell, whatever characters the path holds: single quotes on Unix, where nothing
-/// inside them is special, and double quotes on Windows, whose paths cannot contain one.
+/// inside them is special, and double quotes on Windows, whose paths cannot contain one. Double
+/// quotes are exact for cmd and for PowerShell unless the path holds `$` or a backtick, which
+/// PowerShell reads; the JSON entry, which is not parsed by a shell, is the exact form there.
 fn shell_word(text: &str) -> String {
     if cfg!(windows) {
         format!("\"{text}\"")
@@ -555,6 +557,20 @@ fn agent_setup_for(program: &str, database: Option<&str>, id: &str, name: &str) 
     }
 }
 
+/// The AppImage file, when this program really runs from one: `APPIMAGE` is trusted only together
+/// with `APPDIR`, with this executable under it, and with `APPIMAGE` naming an existing file. Any
+/// other environment is ignored, so a stray variable cannot point the command somewhere else.
+fn appimage_file(
+    image: Option<std::ffi::OsString>,
+    dir: Option<std::ffi::OsString>,
+    exe: &std::path::Path,
+) -> Option<std::path::PathBuf> {
+    let image = std::path::PathBuf::from(image?);
+    let dir = std::path::PathBuf::from(dir?);
+    (image.is_absolute() && image.is_file() && !dir.as_os_str().is_empty() && exe.starts_with(&dir))
+        .then_some(image)
+}
+
 /// The setup for the open profile. Inside an AppImage the running file is a temporary mount, so
 /// the AppImage itself is named instead.
 #[tauri::command(async)]
@@ -569,11 +585,13 @@ fn agent_setup(app: State<App>, profile: String) -> Reply<AgentSetup> {
         .find(|p| p.id == profile && list.active.as_deref() == Some(p.id.as_str()))
         .map(|p| p.name.clone())
         .ok_or_else(|| rejected("that profile is not the one open"))?;
-    let program = std::env::var_os("APPIMAGE")
-        .map(std::path::PathBuf::from)
-        .filter(|p| p.is_file())
-        .map_or_else(std::env::current_exe, Ok)
-        .map_err(|e| Failure::from(atlas_core::Error::Io(e)))?;
+    let exe = std::env::current_exe().map_err(|e| Failure::from(atlas_core::Error::Io(e)))?;
+    let program = appimage_file(
+        std::env::var_os("APPIMAGE"),
+        std::env::var_os("APPDIR"),
+        &exe,
+    )
+    .unwrap_or(exe);
     let program = program
         .to_str()
         .ok_or_else(|| rejected("the path of this program is not valid text"))?;
@@ -721,5 +739,36 @@ mod agent_setup_tests {
             config["mcpServers"]["atlas-learn"]["env"]["ATLAS_LEARN_DB"],
             "/tmp/dev.db"
         );
+    }
+
+    #[test]
+    fn the_appimage_is_used_only_with_its_mount_and_a_real_file() {
+        let dir = std::env::temp_dir().join(format!("atlas-appimage-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("Atlas.AppImage");
+        std::fs::write(&image, b"x").unwrap();
+        let mount = std::ffi::OsString::from("/tmp/.mount_Atlas");
+        let exe = std::path::Path::new("/tmp/.mount_Atlas/usr/bin/atlas");
+        let some = |p: &std::path::Path| Some(p.as_os_str().to_owned());
+        assert_eq!(
+            appimage_file(some(&image), Some(mount.clone()), exe),
+            Some(image.clone())
+        );
+        // Without the mount, or with an executable elsewhere, the variable is ignored.
+        assert_eq!(appimage_file(some(&image), None, exe), None);
+        assert_eq!(
+            appimage_file(
+                some(&image),
+                Some(mount.clone()),
+                std::path::Path::new("/usr/bin/atlas")
+            ),
+            None
+        );
+        // A path that is not a file, or is relative, is ignored.
+        assert_eq!(
+            appimage_file(Some("missing.AppImage".into()), Some(mount), exe),
+            None
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
