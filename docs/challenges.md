@@ -50,4 +50,4 @@ An older build that opens a database holding challenges cannot read those items:
 
 ## Planned
 
-Planned: solutions are not saved to disk (this needs a new table and the first migration). No Python, custom checkers, in-app challenge editing or attempt history screen.
+Planned: saving solutions (this needs a new table). Not planned yet: Python, custom checkers, in-app challenge editing and an attempt history screen.

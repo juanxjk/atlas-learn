@@ -6,13 +6,13 @@ It ships inside the app: `"Atlas Learn" --mcp --profile-id <id>` runs it with no
 
 ## Tools
 
-Results are JSON in `structuredContent` (a text copy in `content`). Every successful result names the profile: `"profile": { "id", "name" }`. A failure is a tool error (`isError: true`) with `{ "error": { "code", "message", "details" } }`, where `code` is `Error::code()` (`invalid_format`, `missing_topic`, `existing_keys`, `rejected`, `database`, `file`, `unreadable_data`, `scheduling`) and `details` lists at most 100 problems of at most 500 characters.
+Results are JSON in `structuredContent` (a text copy in `content`). Every successful result names the profile: `"profile": { "id", "name" }`. A failure is a tool error (`isError: true`) with `{ "error": { "code", "message", "details" } }`, where `code` is `Error::code()` (`invalid_format`, `missing_topic`, `existing_keys`, `rejected`, `database`, `file`, `unreadable_data`, `scheduling`) and `details` lists at most 100 problems of at most 500 characters, then one line saying how many more are not listed.
 
 | Tool | Input | Output |
 | --- | --- | --- |
 | `get_format` | none (needs no profile) | `version`, `limits`, `item_types`, `instructions` (the app's import prompt for notes, cards and questions, from `prompt::text(Scope::All)`), `schema` (JSON Schema), `example` |
-| `list_topics` | `max_depth` 1 to 16 | `topics`: `{ path, notes, cards, questions }` (sub-topics counted in), at most 500, `truncated` |
-| `search_items` | `query` (1 to 200 characters), `topic` (path), `limit` 1 to 20 (10) | `results`: `{ topic, type, key, snippet }`, `truncated` (exact) |
+| `list_topics` | `max_depth` 1 to 16 | `topics`: `{ path, notes, cards, questions, altered }` (sub-topics counted in), at most 500, `truncated` |
+| `search_items` | `query` (1 to 200 characters), `topic` (path), `limit` 1 to 20 (10) | `results`: `{ topic, type, key, snippet, altered }`, `truncated` (exact) |
 | `validate_content` | `content` (object), `create_topics`, `update_existing` | `valid`, `problems`, `topic_exists`, `would_add`, `would_update`, `would_leave_unchanged`. Reads one snapshot; never takes the write lock |
 | `import_content` | `content` (object), `create_topics` (false), `update_existing` (false) | `added`, `updated`, `unchanged`, `duplicates` |
 
