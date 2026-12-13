@@ -24,6 +24,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 ## Version
 
 - `VERSION` at the repository root is the only place the number is set: plain `M.m.p`, never a build id. `Cargo.toml`, `Cargo.lock`, `apps/desktop/package.json` and `tauri.conf.json` are copies, kept in step by `node scripts/version.mjs sync` and checked by `pnpm test`.
+- Before a release, every `Added` or `Changed` entry in `CHANGELOG.md` since the last tag maps to a help article or to an `n/a` in a plan; a user-facing entry cannot be `n/a`.
 - Bump only when releasing to `main`: `node scripts/version.mjs bump patch|minor|major|X.Y.Z`, commit as `chore: release vX.Y.Z` together with rotating `[Unreleased]` in `CHANGELOG.md`, then tag `vX.Y.Z` on `main`. Before 1.0 a breaking change bumps the minor, anything else the patch.
 - The app shows `vM.m.p+<short commit>` for every build except one made from a commit tagged `vM.m.p`, which shows `vM.m.p`. `build.rs` adds the commit at build time and `build.yml` names its artifacts the same way. Never write the commit into a tracked file.
 
