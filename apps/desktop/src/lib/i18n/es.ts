@@ -492,5 +492,6 @@ export const es: Record<Entry, string> = {
   "help.import-from-ai.title": "Importar desde un agente de IA",
   "help.study-and-drill.title": "Estudiar y practicar",
   "help.exams.title": "Exámenes",
+  "help.connect-an-agent.title": "Conectar un agente de IA (MCP)",
   "help.profiles-and-data.title": "Perfiles y tus datos",
 };

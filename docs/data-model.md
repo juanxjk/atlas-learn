@@ -16,7 +16,7 @@
 | Import batch | Source (`app` for the app's file and paste imports, `mcp:<client name>` for the MCP server), time, format version |
 | Exam attempt | Settings, item revisions shown, answers, result ([exam mode](exam-mode.md)) |
 
-- Planned: an import batch can be undone (added items removed, updated items back to their previous revision).
+- An import batch whose source starts with `mcp:` can be undone (`Db::undo_batch`, `undo.rs`): items it added are removed, items it replaced go back to the previous revision, in one `BEGIN IMMEDIATE` transaction. An item with a review, an exam answer or a later revision is kept, and the batch stays listed while anything is kept. Topics it created stay. App imports and edits are not undone this way.
 - Planned: deleting moves items to a trash, including deleting through a topic.
 
 ## Editing

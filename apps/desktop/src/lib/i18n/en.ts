@@ -492,6 +492,7 @@ export const en = {
   "help.import-from-ai.title": "Import from an AI agent",
   "help.study-and-drill.title": "Study and drill",
   "help.exams.title": "Exams",
+  "help.connect-an-agent.title": "Connect an AI agent (MCP)",
   "help.profiles-and-data.title": "Profiles and your data",
 } as const;
 

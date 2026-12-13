@@ -492,5 +492,6 @@ export const ptBR: Record<Entry, string> = {
   "help.import-from-ai.title": "Importar de um agente de IA",
   "help.study-and-drill.title": "Estudar e praticar",
   "help.exams.title": "Provas",
+  "help.connect-an-agent.title": "Conectar um agente de IA (MCP)",
   "help.profiles-and-data.title": "Perfis e seus dados",
 };

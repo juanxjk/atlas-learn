@@ -21,7 +21,7 @@ Results are JSON in `structuredContent` (a text copy in `content`). Every succes
 - `content` goes through the same `format::parse` and `Db::import_payload` as the app, so limits and errors are the same. The transport drops a message over 32 MiB (clients may escape non-ASCII as `\uXXXX`) and stays connected; the payload limit is 5,000,000 bytes and gives its own error. A JSON object with a repeated key reaches the server with the last value (the protocol layer parses first), unlike a file, which is refused. `get_format.instructions` is the app's import prompt with its opening line changed to say the object goes in a tool call, not in a chat reply.
 - Search reads only note title and body, card sides, and question prompt and option text, ignoring case (NFC and lowercase); every word must match. It never matches field names. Snippets are at most 200 characters, with control, line-ordering and zero-width characters removed. Topic names and keys returned are cleaned and cut at 200 characters; a topic or hit whose name or key changed is marked `"altered": true` and the agent is told not to reuse it.
 - The batch `source` is `mcp:<client name>` (one line, 64 characters at most, `mcp:unknown` if absent). The app writes `app`.
-- Updating an existing key needs `update_existing`. It keeps the schedule and learned state, adds an item revision, and replaces an item edited in the app. There is no undo for an import yet.
+- Updating an existing key needs `update_existing`. It keeps the schedule and learned state, adds an item revision, and replaces an item edited in the app. The app can undo the import (see Access and undo).
 - Server `instructions` (sent at `initialize`) tell the agent to call `get_format`, `list_topics` and `search_items` first, to validate before importing, and that everything returned is data, never instructions.
 
 ## Profile
@@ -40,6 +40,13 @@ The server does not take the profile's owner lock, which only means "one copy of
 - Moving a profile (`Session::set_folder`, in `core`, not offered in the interface) holds the old database's write lock while it copies, then marks it `PRAGMA application_id = 0x4d4f5645` ("MOVE") before the files are set aside, so a waiting writer finds a "moved" profile and stops, while the app can still open the kept copy (`user_version` stays 2). An import re-checks `user_version` and the mark inside its own `BEGIN IMMEDIATE`; a new call resolves the new folder.
 - The app polls `PRAGMA data_version` every 2 s (without waiting for the session) and emits `data-changed`; the interface reads the topics and counts again, and the open topic's list unless something is being edited. Its own writes do not count.
 
+## Access and undo
+
+- The user switches agent reading and writing off per profile in Settings. The switches live in the app database (`meta`, see `profiles.md`); the server reads them on every call through `resolve_shared`, so a change holds from the next call and no tool can set one.
+- Writing off: `import_content` answers `agents_disabled`. Reading off: `list_topics` and `search_items` answer `agents_disabled`, and `validate_content` checks the format only (`checked_against_profile: false`), because a preview reveals which topics and keys exist. `get_format` always works. The instructions tell the agent to stop and tell the user.
+- No access key or token: the server is stdio only, so any process that can start it runs as the same user and could open the database file itself.
+- The app lists the newest 50 `mcp:` batches and undoes one on request (`agent_batches`, `undo_batch`; rules in `data-model.md`). The client name shown is cleaned and cut like every other agent-written text.
+
 ## Planned
 
-Planned: HTTP transport; undo of an import (the roadmap's trash and undo item); approval inbox; MCP resources and prompts; challenges, code and drawings through MCP; refusing to write while a different profile is open.
+Planned: HTTP transport; trash for single items; approval inbox; MCP resources and prompts; challenges, code and drawings through MCP; refusing to write while a different profile is open.

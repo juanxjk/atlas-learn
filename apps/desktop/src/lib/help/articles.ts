@@ -10,6 +10,7 @@ export const HELP: HelpEntry[] = [
   { slug: "import-from-ai", seeAlso: ["profiles-and-data"] },
   { slug: "study-and-drill", seeAlso: ["exams"] },
   { slug: "exams", seeAlso: ["study-and-drill"] },
+  { slug: "connect-an-agent", seeAlso: ["import-from-ai", "profiles-and-data"] },
   { slug: "profiles-and-data", seeAlso: [] },
 ];
 
