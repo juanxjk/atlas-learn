@@ -142,12 +142,12 @@ pub struct Options {
     pub starters: Option<Starters>,
 }
 
-/// The instructions for the options, ready to copy into an AI chat.
 /// Where the reply goes. A code block gives a chat app's Copy button clean text. Only the Import
 /// screen asks for it: `text` is also what agents get over MCP, where the content is a bare object.
 const REPLY_IN_A_BLOCK: &str =
     "Put that JSON object in one code block marked json, and write nothing outside the block.";
 
+/// The instructions for the options, ready to copy into an AI chat.
 pub fn build(options: &Options) -> Result<String> {
     let mut task = Vec::new();
     if let Some(topic) = &options.topic {

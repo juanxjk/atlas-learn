@@ -1,6 +1,6 @@
 //! Import format v1: the contract every upload must follow.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -210,12 +210,14 @@ const MAX_CANDIDATES: usize = 16;
 /// code block, or an object with words around it. Only the surrounding text is dropped;
 /// the result still goes through `parse`, like every import.
 ///
-/// Candidates are tried in one pass over the text, in this order: the whole text if it
-/// starts with `{`, fenced blocks (tagged `json` first), then top-level `{...}` spans
-/// (found with a scan that respects strings, so an inner `{` never restarts it). The one
-/// with a `"version"` key wins; two of them are refused rather than guessed. A candidate
-/// that is valid JSON without `"version"` is still returned when nothing better exists,
-/// so `parse` can name the missing field.
+/// Candidates are tried in one pass over the text: the whole text if it starts with `{`,
+/// fenced blocks (tagged `json` first), then top-level `{"...}` spans (found with a scan
+/// that respects strings, so an inner `{` never restarts it). The one with a `"version"`
+/// key wins; two of them are refused rather than guessed. The whole text or a fenced block
+/// that is valid JSON without `"version"` is still returned when nothing better exists, so
+/// `parse` can name the missing field. A span counts only when it is not followed by more
+/// JSON (`,`, `]`, `}` or `"`), so a reply whose braces close too early is refused rather
+/// than imported in part.
 pub fn extract(text: &str) -> crate::Result<&str> {
     if text.len() > MAX_PAYLOAD_BYTES {
         return Err(crate::Error::Invalid(vec![format!(
@@ -223,35 +225,48 @@ pub fn extract(text: &str) -> crate::Result<&str> {
         )]));
     }
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let mut candidates: Vec<&str> = Vec::new();
     let whole = text.trim();
-    if whole.starts_with('{') {
-        candidates.push(whole);
-    }
     let fences = fenced_blocks(text);
-    candidates.extend(fences.iter().filter(|f| f.json).map(|f| f.body));
-    candidates.extend(fences.iter().filter(|f| !f.json).map(|f| f.body));
-    candidates.extend(object_spans(text));
+    let spans = object_spans(text);
+
+    // (candidate, may be returned without a "version" key)
+    let mut candidates: Vec<(&str, bool)> = Vec::new();
+    if whole.starts_with('{') {
+        candidates.push((whole, true));
+    }
+    candidates.extend(fences.iter().filter(|f| f.json).map(|f| (f.body, true)));
+    candidates.extend(fences.iter().filter(|f| !f.json).map(|f| (f.body, true)));
+    candidates.extend(spans.iter().map(|span| (*span, false)));
 
     let mut seen: Vec<&str> = Vec::new();
     let mut valid: Vec<&str> = Vec::new();
     let mut versioned: Vec<&str> = Vec::new();
-    for c in candidates.iter().map(|c| c.trim()) {
+    for (c, loose) in candidates.iter().map(|(c, loose)| (c.trim(), *loose)) {
         if c.is_empty() || seen.contains(&c) {
             continue;
         }
         seen.push(c);
-        if let Ok(serde_json::Value::Object(map)) = serde_json::from_str(c) {
-            valid.push(c);
-            if map.contains_key("version") {
+        // Only the keys are read, so a huge array is checked without being built in memory.
+        if let Ok(keys) = serde_json::from_str::<BTreeMap<String, serde::de::IgnoredAny>>(c) {
+            if keys.contains_key("version") {
                 versioned.push(c);
+            } else if loose {
+                valid.push(c);
             }
         }
     }
     match (versioned.as_slice(), valid.first()) {
         ([one], _) => Ok(one),
         ([], Some(first)) => Ok(first),
-        ([], None) => Err(not_json(text, candidates.first().copied().unwrap_or(whole))),
+        ([], None) => {
+            // Point at the most likely attempt: the text itself, a json block, a span.
+            let at = (whole.starts_with('{').then_some(whole))
+                .or_else(|| fences.iter().find(|f| f.json).map(|f| f.body))
+                .or_else(|| spans.first().copied())
+                .or_else(|| fences.first().map(|f| f.body))
+                .unwrap_or(whole);
+            Err(not_json(text, at))
+        }
         _ => Err(crate::Error::Invalid(vec![
             "the text holds more than one import; paste only one".to_string(),
         ])),
@@ -317,13 +332,22 @@ fn fenced_blocks(text: &str) -> Vec<Fence<'_>> {
     out
 }
 
-/// Top-level `{...}` spans, found in one pass that skips strings and escapes. A brace or quote
-/// left open in the words around the JSON can swallow it; the error then points there.
-/// An object
-/// that never closes runs to the end of the text, so the error can point into it.
+/// Top-level `{"...}` spans, found in one pass that skips strings and escapes. A brace or
+/// quote left open in the words around the JSON can swallow it; the error then points there.
+/// Only a brace followed by a quote starts a span, so a placeholder such as `{topic}` is not
+/// one, and a span followed by more JSON is dropped. An object that never closes runs to the
+/// end of the text, so the error can point into it.
 fn object_spans(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let (mut depth, mut from, mut in_string, mut escaped) = (0usize, 0, false, false);
+    fn push<'a>(span: &'a str, rest: &str, out: &mut Vec<&'a str>) -> bool {
+        let opens = span[1..].trim_start().starts_with('"');
+        let more = rest.trim_start().starts_with([',', ']', '}', '"']);
+        if opens && !more {
+            out.push(span);
+        }
+        out.len() == MAX_CANDIDATES
+    }
     for (i, c) in text.char_indices() {
         if in_string {
             match (escaped, c) {
@@ -344,18 +368,15 @@ fn object_spans(text: &str) -> Vec<&str> {
             }
             '}' if depth > 0 => {
                 depth -= 1;
-                if depth == 0 {
-                    out.push(&text[from..=i]);
-                    if out.len() == MAX_CANDIDATES {
-                        return out;
-                    }
+                if depth == 0 && push(&text[from..=i], &text[i + 1..], &mut out) {
+                    return out;
                 }
             }
             _ => {}
         }
     }
     if depth > 0 {
-        out.push(&text[from..]);
+        push(&text[from..], "", &mut out);
     }
     out
 }
@@ -390,7 +411,10 @@ fn not_json(text: &str, candidate: &str) -> crate::Error {
     let copied_from_chat = candidate.contains("&#x20;")
         || candidate.contains("\\\n")
         || candidate.contains("\\\r\n")
-        || (escape_error && (candidate.contains("\\*") || candidate.contains("\\_")));
+        || (escape_error
+            && ["\\*", "\\_", "\\[", "\\]", "\\#"]
+                .iter()
+                .any(|escape| candidate.contains(escape)));
     crate::Error::NotJson {
         line,
         column,

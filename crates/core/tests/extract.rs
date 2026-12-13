@@ -52,13 +52,46 @@ fn a_longer_closing_fence_and_an_unclosed_fence_work() {
 }
 
 #[test]
-fn the_json_tagged_block_wins_over_an_untagged_one() {
+fn two_blocks_with_a_version_are_refused_but_other_blocks_are_ignored() {
     let other = r#"{ "version": 2 }"#;
     let text = format!("```\n{other}\n```\n```json\n{PAYLOAD}\n```");
     // both have a version key, so they are refused, not guessed
     assert!(matches!(extract(&text), Err(Error::Invalid(_))));
     let text = format!("```\nprint(1)\n```\n```json\n{PAYLOAD}\n```");
     assert_eq!(found(&text), PAYLOAD);
+}
+
+#[test]
+fn a_json_block_wins_over_a_valid_block_without_a_version() {
+    let text = format!("```\n{{ \"a\": 1 }}\n```\n```json\n{PAYLOAD}\n```");
+    assert_eq!(found(&text), PAYLOAD);
+}
+
+#[test]
+fn braces_closed_too_early_are_not_imported_in_part() {
+    let early = r#"{"version":1,"topic":["A"],"items":[{"type":"note","title":"t","body":"b"}]} , {"type":"note","title":"u","body":"c"} ] }"#;
+    assert!(matches!(extract(early), Err(Error::NotJson { .. })));
+    let fenced = format!("```json\n{early}\n```");
+    assert!(matches!(extract(&fenced), Err(Error::NotJson { .. })));
+}
+
+#[test]
+fn placeholders_in_the_words_do_not_use_up_the_candidates() {
+    let words: String = (0..20).map(|i| format!("{{f{i}}} ")).collect();
+    assert_eq!(found(&format!("{words}\n{PAYLOAD}")), PAYLOAD);
+}
+
+#[test]
+fn an_empty_object_in_the_words_hides_the_real_error() {
+    // The error points at the broken block, not at `{}`.
+    let (line, _, _) = not_json("Use {} for none.\n```json\n{ \"version\": 1, }\n```");
+    assert_eq!(line, 3);
+}
+
+#[test]
+fn a_block_that_is_not_json_does_not_hide_the_broken_object() {
+    let (line, _, _) = not_json("```bash\necho hi\n```\n{ \"version\": 1, }");
+    assert_eq!(line, 4);
 }
 
 #[test]
@@ -121,6 +154,8 @@ fn text_copied_from_a_rendered_chat_gets_the_chat_hint() {
     assert!(not_json(junk).2);
     let escapes = r#"{ "version": 1, "topic": ["A"], "items": [{ "type": "note", "title": "t", "body": "\*\*bold\*\*" }] }"#;
     assert!(not_json(escapes).2);
+    let brackets = escapes.replace(r"\*\*bold\*\*", r"\[x\] \# y");
+    assert!(not_json(&brackets).2);
 }
 
 #[test]
