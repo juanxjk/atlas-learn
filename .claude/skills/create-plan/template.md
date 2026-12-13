@@ -28,6 +28,16 @@ Full example JSON, field table, `version` decision and handling of older files, 
 - `atlas-learn-mcp` with an older or newer schema: refuses with a clear message.
 - Existing data: kept, converted or discarded (prototype databases only, stated plainly).
 
+## Digest
+
+What this plan leaves behind once it is done. No row stays blank.
+
+| Output | Where | Covered by |
+| --- | --- | --- |
+| Technical doc | which file(s) on `documentation` change | a `docs(...)` item on `documentation` |
+| Help article | slug(s) in `apps/desktop/src/lib/help/`, or `n/a: <reason>` | a `docs(help)` item on the code branch |
+| README, ROADMAP, CHANGELOG | per `AGENTS.md` | existing items |
+
 ## Security review
 
 Each row: the checklist item or check that covers it, or `n/a: <reason>`.
