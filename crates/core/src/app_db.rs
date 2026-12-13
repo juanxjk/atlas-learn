@@ -111,6 +111,10 @@ impl AppDb {
     pub fn meta(&self, key: &str) -> Result<Option<String>> {
         meta(&self.conn, key)
     }
+
+    pub fn agents_access(&self, id: &str) -> Result<Access> {
+        agents_access(&self.conn, id)
+    }
 }
 
 pub fn list(conn: &Connection) -> Result<Vec<Row>> {
@@ -168,6 +172,53 @@ fn duplicate(error: rusqlite::Error, name: &str) -> Error {
     }
 }
 
+/// What AI agents may do in one profile. A profile with nothing stored allows both, so a profile
+/// that existed before the switches keeps working as it did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct Access {
+    pub read: bool,
+    pub write: bool,
+}
+
+fn access_key(what: &str, id: &str) -> String {
+    format!("agents_{what}:{id}")
+}
+
+pub fn agents_access(conn: &Connection, id: &str) -> Result<Access> {
+    let on = |what: &str| -> Result<bool> {
+        Ok(meta(conn, &access_key(what, id))?.as_deref() != Some("0"))
+    };
+    Ok(Access {
+        read: on("read")?,
+        write: on("write")?,
+    })
+}
+
+/// Sets either switch, leaving a `None` as it is. The profile must exist.
+pub fn set_agents_access(
+    conn: &Connection,
+    id: &str,
+    read: Option<bool>,
+    write: Option<bool>,
+) -> Result<Access> {
+    if !list(conn)?.iter().any(|r| r.id == id) {
+        return Err(Error::Rejected("this profile does not exist".into()));
+    }
+    for (what, value) in [("read", read), ("write", write)] {
+        if let Some(on) = value {
+            set_meta(conn, &access_key(what, id), if on { "1" } else { "0" })?;
+        }
+    }
+    agents_access(conn, id)
+}
+
+/// A profile made now, not one that was there before the switches: agents may read it, and may
+/// not write until the user says so.
+pub fn insert_new(conn: &Connection, row: &Row) -> Result<()> {
+    insert(conn, row)?;
+    set_meta(conn, &access_key("write", &row.id), "0")
+}
+
 pub fn insert(conn: &Connection, row: &Row) -> Result<()> {
     conn.execute(
         "INSERT INTO profile (id, name, folder, created_at, last_opened_at)
@@ -213,6 +264,10 @@ pub fn set_folder(conn: &Connection, id: &str, folder: Option<&str>) -> Result<(
 /// Takes the row off the list. Nothing on disk is touched.
 pub fn delete(conn: &Connection, id: &str) -> Result<()> {
     conn.execute("DELETE FROM profile WHERE id = ?1", [id])?;
+    // A profile added again later is a new one as far as the switches go.
+    for what in ["read", "write"] {
+        delete_meta(conn, &access_key(what, id))?;
+    }
     Ok(())
 }
 

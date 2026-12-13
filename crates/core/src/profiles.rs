@@ -228,6 +228,21 @@ impl Session {
         self.store.rename(id, name)
     }
 
+    /// What AI agents may do in a profile.
+    pub fn agents_access(&self, id: &str) -> Result<app_db::Access> {
+        self.store.agents_access(id)
+    }
+
+    /// Switches agent reading or writing for a profile; `None` leaves a switch as it is.
+    pub fn set_agents_access(
+        &self,
+        id: &str,
+        read: Option<bool>,
+        write: Option<bool>,
+    ) -> Result<app_db::Access> {
+        self.store.set_agents_access(id, read, write)
+    }
+
     /// Makes a profile in a folder the user chose.
     pub fn create_in(&self, name: &str, folder: &Path) -> Result<String> {
         Ok(self.store.create_in(name, folder)?.id)
@@ -425,6 +440,8 @@ pub struct SharedProfile {
     pub name: String,
     /// The profile's database file. It exists, but has not been opened or checked yet.
     pub db: PathBuf,
+    /// What agents may do here, as the user set it in the app.
+    pub access: app_db::Access,
 }
 
 impl Profiles {
@@ -494,10 +511,12 @@ impl Profiles {
                 "the file of this profile is missing".into(),
             ));
         }
+        let access = app_db::agents_access(&conn, &profile.id)?;
         Ok(SharedProfile {
             id: profile.id,
             name: profile.name,
             db,
+            access,
         })
     }
 
@@ -851,7 +870,7 @@ impl Profiles {
                 },
             )?;
             Db::open(&profile_folder::db_path(&folder))?;
-            app_db::insert(
+            app_db::insert_new(
                 tx,
                 &Row {
                     id: id.clone(),
@@ -906,7 +925,7 @@ impl Profiles {
                 },
             )?;
             Db::open(&profile_folder::db_path(&target))?;
-            app_db::insert(
+            app_db::insert_new(
                 tx,
                 &Row {
                     id: id.clone(),
@@ -980,7 +999,7 @@ impl Profiles {
                 });
             let kept = own_place && !rewrite;
             let folder = (!kept).then(|| own.clone());
-            app_db::insert(
+            app_db::insert_new(
                 tx,
                 &Row {
                     id: manifest.id.clone(),
@@ -1015,6 +1034,20 @@ impl Profiles {
                 return id;
             }
         }
+    }
+
+    pub fn agents_access(&self, id: &str) -> Result<app_db::Access> {
+        self.app()?.agents_access(id)
+    }
+
+    pub fn set_agents_access(
+        &self,
+        id: &str,
+        read: Option<bool>,
+        write: Option<bool>,
+    ) -> Result<app_db::Access> {
+        self.app()?
+            .immediate(|tx| app_db::set_agents_access(tx, id, read, write))
     }
 
     pub fn rename(&self, id: &str, name: &str) -> Result<()> {
