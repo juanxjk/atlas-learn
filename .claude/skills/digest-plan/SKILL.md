@@ -21,13 +21,13 @@ An abandoned plan skips the first check. It is archived with `Status: abandoned 
 
 ## 1. Technical documentation
 
-In `worktrees/documentation`, update or create the files named in the plan's Digest section so they describe the behavior **as merged** (read the code on `dev`, not the plan):
+The docs ship with the code, so this is a **verification**. Read the files in `docs/` named in the plan's *Docs to update* and compare them with the code on `dev`:
 
-- Describe current behavior, not history. Edit in place; no "v2" sections.
-- Delete what the plan proposed and the code did not do. Mark what is still intended with `Planned:`.
-- Commit `docs(<topic>): ...`.
+- They describe current behavior, not history. No "v2" sections.
+- What the plan proposed and the code did not do is gone or marked `Planned:`.
+- If something is stale, fix it on a `docs/<topic>` branch from `dev` (a worktree in `worktrees/`), commit `docs(<topic>): ...` and land it with `land-on-dev`.
 
-Report the **removed claims and the new `Planned:` lines word for word**, and a short summary of the rest. If the plan touches security, the import contract, the data model, or the runner and script execution, show this to the user and wait for their go-ahead before committing. Otherwise commit and offer the full diff on request.
+Report the **claims you removed and the `Planned:` lines word for word**, and a short summary of the rest. If a fix is needed and the plan touches security, the import contract, the data model, or the runner and script execution, show it to the user and wait for their go-ahead before committing.
 
 ## 2. User help
 

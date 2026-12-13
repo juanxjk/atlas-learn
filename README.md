@@ -56,6 +56,10 @@ If you already use Atlas Learn, open Challenges and press **Add example challeng
 
 Your study content can be in any language. The interface is in English, Brazilian Portuguese or Spanish: it follows your system language, and you can change it in Settings. Your notes and cards are never translated.
 
+## Documentation
+
+How the app works, for people and AI agents who want to change it, is in [docs](docs/README.md). Inside the app, Help explains how to use it.
+
 ## Where it will run
 
 Linux, Windows and macOS. So far it has only been tried on macOS, and there are no downloads yet.

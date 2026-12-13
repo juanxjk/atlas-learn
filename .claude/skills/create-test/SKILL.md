@@ -5,6 +5,8 @@ description: Write tests for Atlas Learn in the right place and style. Use when 
 
 # Create a test
 
+Read `docs/security.md` for the rendering and limits you must test against.
+
 Tests go in the same commit as the code they cover (`create-plan`). Run them with the commands in `AGENTS.md`; CI adds `--locked` to cargo.
 
 ## Where tests go

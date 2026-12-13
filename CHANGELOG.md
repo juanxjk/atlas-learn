@@ -54,6 +54,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- For contributors: the technical documentation is now public in `docs/`, and agents and contributors are told to read it first and update it with their code.
 - For contributors: finished plans are now digested into technical docs and in-app help articles, and pull requests ask for the help article of a user-visible change.
 - The version number now shows next to About in the sidebar.
 - The app now shows its name as "Atlas Learn" instead of "atlas-learn" in the menu bar and Dock.
