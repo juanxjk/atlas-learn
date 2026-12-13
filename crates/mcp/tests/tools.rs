@@ -508,6 +508,13 @@ fn the_switches_block_writing_and_reading_from_the_next_call() {
     let error = import(&s, more.clone(), json!({})).unwrap_err();
     assert_eq!(error.code, "agents_disabled", "{error:?}");
     assert!(error.message.contains("writing"));
+    assert!(
+        run(&s, "search_items", json!({ "query": "second" })).unwrap()["results"]
+            .as_array()
+            .unwrap()
+            .is_empty(),
+        "a refused import stores nothing"
+    );
     // Reading still works, and validation still sees the profile.
     assert_eq!(
         run(&s, "search_items", json!({ "query": "needle" })).unwrap()["results"]
@@ -575,4 +582,45 @@ fn a_new_profile_starts_with_writing_off() {
     .unwrap_err();
     assert_eq!(error.code, "agents_disabled");
     assert!(call(&config, "t", "list_topics", None).is_ok());
+}
+
+#[test]
+fn an_import_with_reading_off_does_not_reveal_what_exists() {
+    let s = scratch();
+    import(
+        &s,
+        payload(&["Secret"], json!([card("k", "same")])),
+        json!({ "create_topics": true }),
+    )
+    .unwrap();
+    set_access(&s, Some(false), None);
+    // A key that exists with other content, a topic that does not exist, a repeat of stored content:
+    // none of the answers may differ in what they say about the profile.
+    let clash = import(
+        &s,
+        payload(&["Secret"], json!([card("k", "other")])),
+        json!({}),
+    )
+    .unwrap_err();
+    let missing = import(&s, payload(&["Nope"], json!([card("z", "x")])), json!({})).unwrap_err();
+    assert_eq!(clash.code, "rejected");
+    assert_eq!(clash, missing, "same refusal whatever the reason");
+    assert!(clash.details.is_empty());
+    let repeat = import(
+        &s,
+        payload(&["Secret"], json!([card("k", "same")])),
+        json!({}),
+    )
+    .unwrap();
+    assert!(repeat.get("unchanged").is_none() && repeat.get("duplicates").is_none());
+    assert_eq!(repeat["added"], 0);
+    // Reading on again: the reasons come back.
+    set_access(&s, Some(true), None);
+    let clash = import(
+        &s,
+        payload(&["Secret"], json!([card("k", "other")])),
+        json!({}),
+    )
+    .unwrap_err();
+    assert_eq!(clash.code, "existing_keys");
 }

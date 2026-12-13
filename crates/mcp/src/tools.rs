@@ -353,16 +353,35 @@ pub fn call(
             args.finish()?;
             check_agent_kinds(&payload)?;
             let (profile, mut db) = open_profile(config, Need::Write)?;
-            let report = db.import_payload(&payload, &source_for(client), options, unix_now())?;
-            with_profile(
-                &profile,
-                object(json!({
+            let outcome = db.import_payload(&payload, &source_for(client), options, unix_now());
+            // With reading switched off, an answer must not tell what the profile holds: not which
+            // keys or topics exist, not the kind of a stored item, not how many items were the same.
+            let blind = !profile.access.read;
+            let report = match outcome {
+                Ok(report) => report,
+                Err(Error::Io(_) | Error::Sql(_)) if blind => {
+                    return Err(ToolError::rejected("nothing was imported"));
+                }
+                Err(Error::Rejected(_) | Error::MissingTopic { .. } | Error::ExistingKeys(_))
+                    if blind =>
+                {
+                    return Err(ToolError::rejected(
+                        "nothing was imported. Reading is switched off for agents in this profile, so the reason is not given",
+                    ));
+                }
+                Err(error) => return Err(error.into()),
+            };
+            let body = if blind {
+                json!({ "added": report.added, "updated": report.updated })
+            } else {
+                json!({
                     "added": report.added,
                     "updated": report.updated,
                     "unchanged": report.unchanged,
                     "duplicates": report.duplicates,
-                })),
-            )
+                })
+            };
+            with_profile(&profile, object(body))
         }
         _ => return Err(ToolError::rejected("unknown tool")),
     };

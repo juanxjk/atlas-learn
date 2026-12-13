@@ -212,8 +212,8 @@ pub fn set_agents_access(
     agents_access(conn, id)
 }
 
-/// A profile made now, not one that was there before the switches: agents may read it, and may
-/// not write until the user says so.
+/// A profile the user makes or adds now: agents may read it, and may not write until the user says
+/// so. A profile recovered or migrated from an earlier layout is not new and keeps both on.
 pub fn insert_new(conn: &Connection, row: &Row) -> Result<()> {
     insert(conn, row)?;
     set_meta(conn, &access_key("write", &row.id), "0")

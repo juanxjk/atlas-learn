@@ -19,7 +19,7 @@ pub struct AgentBatch {
     /// `mcp:<client name>`, cleaned and cut.
     pub source: String,
     pub created_at: i64,
-    /// Items the batch created that still exist as it left them.
+    /// Items the batch created, counted from its revision 1 rows, whether or not they have been used since.
     pub added: i64,
     /// Items the batch replaced.
     pub updated: i64,
@@ -57,8 +57,8 @@ impl Db {
     }
 
     /// Removes what an agent batch added and puts back what it replaced, in one transaction.
-    /// An item is left alone when it has a review or an exam answer, or was changed after the
-    /// batch; the batch stays listed while anything is left, so the rest can be dealt with later.
+    /// An item is left alone when it has a review or an exam answer, is marked as learned, was
+    /// moved to another topic, or was changed after the batch; the batch stays listed while anything is left, so the rest can be dealt with later.
     pub fn undo_batch(&mut self, batch: i64) -> Result<UndoReport> {
         let tx = self
             .conn
@@ -81,22 +81,37 @@ impl Db {
             stmt.query_map([batch], |r| Ok((r.get(0)?, r.get(1)?)))?
                 .collect::<std::result::Result<_, _>>()?
         };
+        // One import covers one topic, so the topic most of its items are in is where it put them.
+        // An item found elsewhere was moved by the user.
+        let mut homes: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
+        for (item, _) in &touched {
+            let topic: i64 =
+                tx.query_row("SELECT topic_id FROM items WHERE id = ?1", [item], |r| {
+                    r.get(0)
+                })?;
+            *homes.entry(topic).or_default() += 1;
+        }
+        let home = homes.iter().max_by_key(|(_, n)| **n).map(|(t, _)| *t);
         let mut report = UndoReport::default();
         for (item, revision) in touched {
+            let topic: i64 =
+                tx.query_row("SELECT topic_id FROM items WHERE id = ?1", [item], |r| {
+                    r.get(0)
+                })?;
             let current: i64 =
                 tx.query_row("SELECT revision FROM items WHERE id = ?1", [item], |r| {
                     r.get(0)
                 })?;
             let used: bool = tx.query_row(
                 "SELECT EXISTS (SELECT 1 FROM review_log WHERE item_id = ?1 AND revision >= ?2)
-                     OR EXISTS (SELECT 1 FROM exam_questions WHERE item_id = ?1 AND revision >= ?2)",
+                     OR EXISTS (SELECT 1 FROM exam_questions WHERE item_id = ?1 AND revision >= ?2)
+                     OR EXISTS (SELECT 1 FROM learned WHERE item_id = ?1)",
                 params![item, revision],
                 |r| r.get(0),
             )?;
-            if current != revision || used {
+            if current != revision || used || Some(topic) != home {
                 report.kept += 1;
             } else if revision == 1 {
-                tx.execute("DELETE FROM learned WHERE item_id = ?1", [item])?;
                 tx.execute("DELETE FROM schedule WHERE item_id = ?1", [item])?;
                 tx.execute("DELETE FROM item_revisions WHERE item_id = ?1", [item])?;
                 tx.execute("DELETE FROM items WHERE id = ?1", [item])?;
@@ -155,17 +170,10 @@ mod tests {
     }
 
     #[test]
-    fn an_added_item_is_removed_with_its_traces() {
+    fn an_added_item_is_removed() {
         let mut db = Db::in_memory().unwrap();
         let before = count(&db, "items");
         db.import(&card("a", "one"), "mcp:test", options(false), 1)
-            .unwrap();
-        let id: i64 = db
-            .conn
-            .query_row("SELECT id FROM items WHERE key = 'a'", [], |r| r.get(0))
-            .unwrap();
-        db.conn
-            .execute("INSERT INTO learned (item_id, at) VALUES (?1, 1)", [id])
             .unwrap();
         let batch = last_batch(&db);
         let listed = &db.agent_batches().unwrap()[0];
@@ -180,7 +188,6 @@ mod tests {
             }
         );
         assert_eq!(count(&db, "items"), before);
-        assert_eq!(count(&db, "learned"), 0);
         assert!(db.agent_batches().unwrap().is_empty());
     }
 
@@ -252,6 +259,82 @@ mod tests {
         );
         // Run again: nothing more can be done, and nothing breaks.
         assert_eq!(db.undo_batch(batch).unwrap().kept, 2);
+    }
+
+    #[test]
+    fn learned_and_moved_items_are_kept() {
+        let mut db = Db::in_memory().unwrap();
+        let three = r#"{"version":1,"topic":["T"],"items":[
+            {"type":"card","key":"learned","front":"l","back":"b"},
+            {"type":"card","key":"moved","front":"m","back":"b"},
+            {"type":"card","key":"plain","front":"p","back":"b"},
+            {"type":"card","key":"plain2","front":"q","back":"b"}]}"#;
+        db.import(three, "mcp:test", options(false), 1).unwrap();
+        let batch = last_batch(&db);
+        let id = |db: &Db, key: &str| -> i64 {
+            db.conn
+                .query_row("SELECT id FROM items WHERE key = ?1", [key], |r| r.get(0))
+                .unwrap()
+        };
+        db.conn
+            .execute(
+                "INSERT INTO learned (item_id, at) VALUES (?1, 1)",
+                [id(&db, "learned")],
+            )
+            .unwrap();
+        db.conn
+            .execute(
+                "INSERT INTO topics (name, name_fold) VALUES ('Mine', 'mine')",
+                [],
+            )
+            .unwrap();
+        let mine = db.conn.last_insert_rowid();
+        db.conn
+            .execute(
+                "UPDATE items SET topic_id = ?1 WHERE id = ?2",
+                params![mine, id(&db, "moved")],
+            )
+            .unwrap();
+        let report = db.undo_batch(batch).unwrap();
+        assert_eq!((report.removed, report.kept), (2, 2), "{report:?}");
+        assert_eq!(count(&db, "learned"), 1, "the learned mark is the user's");
+        assert_eq!(
+            db.conn
+                .query_row("SELECT topic_id FROM items WHERE key = 'moved'", [], |r| {
+                    r.get::<_, i64>(0)
+                })
+                .unwrap(),
+            mine
+        );
+    }
+
+    #[test]
+    fn an_exam_answer_keeps_the_item() {
+        let mut db = Db::in_memory().unwrap();
+        db.import(&card("a", "x"), "mcp:test", options(false), 1)
+            .unwrap();
+        let batch = last_batch(&db);
+        let item: i64 = db
+            .conn
+            .query_row("SELECT id FROM items WHERE key = 'a'", [], |r| r.get(0))
+            .unwrap();
+        db.conn
+            .execute("INSERT INTO exams (started_at) VALUES (1)", [])
+            .unwrap();
+        db.conn
+            .execute(
+                "INSERT INTO exam_questions (exam_id, position, item_id, revision, option_order) VALUES (1, 0, ?1, 1, '[]')",
+                [item],
+            )
+            .unwrap();
+        let report = db.undo_batch(batch).unwrap();
+        assert_eq!((report.removed, report.kept), (0, 1));
+        assert!(
+            db.conn
+                .query_row("SELECT 1 FROM items WHERE key = 'a'", [], |r| r
+                    .get::<_, i64>(0))
+                .is_ok()
+        );
     }
 
     #[test]

@@ -36,19 +36,30 @@
   let agentError = $state("");
   let undoing = $state<number | null>(null);
 
+  // Switching profile clears what belongs to the old one at once, so a click cannot reach the new one.
   $effect(() => {
     const active = profiles.list?.active;
-    outside.count; // an import by an agent while this is open adds a row
     access = null;
+    batches = [];
+    undoing = null;
+    agentNote = "";
+    agentError = "";
     if (!active) return;
     const current = () => profiles.list?.active === active;
     appApi.agentAccess(active).then(
       (found) => current() && (access = found),
       () => {},
     );
+  });
+
+  // An import by an agent while this is open adds a row.
+  $effect(() => {
+    const active = profiles.list?.active;
+    outside.count;
+    if (!active) return;
     appApi.agentBatches(active).then(
-      (found) => current() && (batches = found),
-      () => current() && (batches = []),
+      (found) => profiles.list?.active === active && (batches = found),
+      () => profiles.list?.active === active && (batches = []),
     );
   });
 
@@ -72,6 +83,7 @@
     agentError = "";
     try {
       const done = await appApi.undoBatch(active, batch.id);
+      if (profiles.list?.active !== active) return;
       agentNote = t("agents.undone", { ...done });
       batches = await appApi.agentBatches(active);
     } catch {
