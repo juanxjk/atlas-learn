@@ -95,7 +95,7 @@ fn fail(code: &'static str, message: &str) -> Failure {
 
 /// What the interface receives for a refused action. `code` and `params` let it write the message in the
 /// reader's language; `message` is the English text, shown when the code is unknown to it.
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 struct Failure {
     message: String,
     details: Vec<String>,
@@ -518,6 +518,43 @@ fn github_cancel(held: State<github::Preview>) {
     github::cancel(&held);
 }
 
+/// Writes the open profile's own content as a repository folder, inside a folder the user picks in the
+/// system dialog. `None` if the dialog was cancelled. The window sends no path: it cannot make this
+/// write anywhere it chooses.
+#[tauri::command]
+async fn export_study(
+    app: AppHandle,
+    profile: String,
+    title: String,
+) -> Reply<Option<github::Exported>> {
+    let title: String = title
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(100)
+        .collect();
+    let Some(parent) = app
+        .dialog()
+        .file()
+        .set_title(title)
+        .blocking_pick_folder()
+        .and_then(|p| p.into_path().ok())
+    else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        github::export(&app.state::<App>(), &profile, &parent).map(Some)
+    })
+    .await
+    .unwrap_or_else(|_| {
+        Err(Failure {
+            message: "the export did not finish".into(),
+            details: Vec::new(),
+            code: "rejected",
+            params: BTreeMap::new(),
+        })
+    })
+}
+
 /// Asks the system for a folder. `title` is the dialog's title, in the interface language.
 #[tauri::command]
 async fn pick_folder(app: AppHandle, title: String) -> Option<String> {
@@ -775,6 +812,7 @@ fn main() {
             github_preview,
             github_import,
             github_cancel,
+            export_study,
             agent_setup,
             agent_access,
             set_agent_access,
