@@ -1,0 +1,19 @@
+# Provas
+
+Uma prova é um conjunto de questões de múltipla escolha de um tópico, para testar o que você sabe.
+
+## Faça uma prova
+
+1. Abra um tópico e escolha **Prova**.
+2. Escolha o **Número de questões** e depois **Iniciar**.
+3. Responda a cada questão. Você pode deixar algumas para depois.
+4. Quando terminar, escolha **Enviar prova**.
+
+## Depois da prova
+
+- Você vê sua nota e quais questões estavam certas, erradas ou sem resposta.
+- Escolha **Nova prova** para tentar de novo com um conjunto novo.
+
+## Dicas
+
+- Se um tópico tem menos questões do que você pediu, a prova usa as que existem.

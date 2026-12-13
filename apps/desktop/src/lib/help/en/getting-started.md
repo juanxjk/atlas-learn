@@ -1,0 +1,18 @@
+# Getting started
+
+Atlas Learn is an app for studying with notes, quick cards and multiple-choice questions. Your study material stays on your computer.
+
+## Add something to study
+
+- Choose **New topic** in the sidebar to start with an empty topic.
+- Or choose **Import** to bring in material that an AI agent prepared for you.
+
+## Study it
+
+- Open a topic and use **Browse** to read its notes, cards and questions.
+- Practice cards and questions with Drill, or test yourself with an **Exam**.
+
+## Find your way
+
+- **Settings** holds your preferences, such as the language.
+- **Help** is this section, and it works without an internet connection.

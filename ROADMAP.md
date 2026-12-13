@@ -57,6 +57,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 ## Interface
 
 - [x] About page
+- [x] Help section with guides in three languages
+- [ ] Help guides for every feature
 - [x] Color themes built in: light, dark, black-and-white (Vercel style), GitHub style and colorful
 - [ ] Color themes from an external provider
 - [ ] Your OpenRouter key in Settings

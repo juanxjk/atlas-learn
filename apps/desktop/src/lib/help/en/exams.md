@@ -1,0 +1,19 @@
+# Exams
+
+An exam is a set of multiple-choice questions from a topic, to test what you know.
+
+## Take an exam
+
+1. Open a topic and choose **Exam**.
+2. Pick the **Number of questions**, then choose **Start**.
+3. Answer each question. You can leave some for later.
+4. When you are done, choose **Submit exam**.
+
+## After the exam
+
+- You see your score and which questions were right, wrong or not answered.
+- Choose **New exam** to try again with a fresh set.
+
+## Tips
+
+- If a topic has fewer questions than you asked for, the exam uses the ones it has.

@@ -1,0 +1,21 @@
+# Estudiar y practicar
+
+## Leer y editar
+
+- Abre un tema y usa **Explorar** para ver sus notas, tarjetas y preguntas.
+- Elige **Editar** en un elemento para cambiarlo y luego **Guardar**.
+
+## Practicar
+
+Practicar te muestra los elementos que toca repasar.
+
+1. Empieza una sesión con **Iniciar**.
+2. Lee la tarjeta y elige **Mostrar respuesta**.
+3. Dile a la app cómo te fue: **Repetir** si fallaste, **Bien** si lo sabías.
+
+La app usa tus respuestas para decidir cuándo mostrar cada elemento otra vez.
+
+## Consejos
+
+- Las sesiones cortas y regulares funcionan mejor que una sola larga.
+- Las teclas se muestran junto a los botones, para que practiques sin el ratón.

@@ -1,0 +1,18 @@
+# Primeros pasos
+
+Atlas Learn es una app para estudiar con notas, tarjetas rápidas y preguntas de opción múltiple. Tu material de estudio se queda en tu computadora.
+
+## Agrega algo para estudiar
+
+- Elige **Nuevo tema** en la barra lateral para empezar con un tema vacío.
+- O elige **Importar** para traer material que un agente de IA preparó para ti.
+
+## Estúdialo
+
+- Abre un tema y usa **Explorar** para leer sus notas, tarjetas y preguntas.
+- Practica tarjetas y preguntas con Practicar, o ponte a prueba con un **Examen**.
+
+## Encuentra tu camino
+
+- **Ajustes** guarda tus preferencias, como el idioma.
+- **Ayuda** es esta sección, y funciona sin conexión a internet.

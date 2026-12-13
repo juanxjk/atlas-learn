@@ -3,6 +3,7 @@
   import Code from "@lucide/svelte/icons/code";
   import GraduationCap from "@lucide/svelte/icons/graduation-cap";
   import Info from "@lucide/svelte/icons/info";
+  import LifeBuoy from "@lucide/svelte/icons/life-buoy";
   import Plus from "@lucide/svelte/icons/plus";
   import Repeat from "@lucide/svelte/icons/repeat";
   import SettingsIcon from "@lucide/svelte/icons/settings";
@@ -10,6 +11,7 @@
   import Upload from "@lucide/svelte/icons/upload";
   import { onMount } from "svelte";
   import About from "./About.svelte";
+  import Help from "./Help.svelte";
   import { appVersion, failure, type Topic } from "./api";
   import { provideApi } from "./context";
   import { warningText } from "./errors";
@@ -40,9 +42,9 @@
     }
   });
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "about" | "profiles" | "settings";
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "about" | "help" | "profiles" | "settings";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "about" || v === "profiles" || v === "settings";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "about" || v === "help" || v === "profiles" || v === "settings";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -168,6 +170,7 @@
     <button class="nav-item" aria-current={view === "import"} onclick={openImport}><Upload size={16} /> {t("workspace.import")}</button>
     <div class="flex flex-wrap items-center justify-between gap-1">
       <div class="flex items-center gap-1.5">
+        <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "help"} onclick={() => open("help")}><LifeBuoy size={14} /> {t("workspace.help")}</button>
         <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "about"} onclick={() => open("about")}><Info size={14} /> {t("workspace.about")}</button>
         {#if version}<span class="text-xs text-muted" title={t("workspace.version", { version })}>v{version}</span>{/if}
       </div>
@@ -205,6 +208,8 @@
       {/if}
     {:else if view === "about"}
       <About />
+    {:else if view === "help"}
+      <Help />
     {:else if view === "profiles"}
       <ProfileScreen />
     {:else if view === "settings"}
