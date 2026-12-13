@@ -1788,6 +1788,11 @@
    "license": "MIT"
   },
   {
+   "name": "cfg_aliases",
+   "version": "0.2.2",
+   "license": "MIT"
+  },
+  {
    "name": "cfg-expr",
    "version": "0.20.11",
    "license": "MIT OR Apache-2.0"
@@ -1821,6 +1826,11 @@
    "name": "const-oid",
    "version": "0.10.3",
    "license": "Apache-2.0 OR MIT"
+  },
+  {
+   "name": "constant_time_eq",
+   "version": "0.6.2",
+   "license": "CC0-1.0 OR MIT-0 OR Apache-2.0"
   },
   {
    "name": "cookie",
@@ -2191,6 +2201,11 @@
    "name": "gdkx11-sys",
    "version": "0.19.0",
    "license": "MIT"
+  },
+  {
+   "name": "getrandom",
+   "version": "0.2.17",
+   "license": "MIT OR Apache-2.0"
   },
   {
    "name": "getrandom",
@@ -2683,6 +2698,11 @@
    "license": "MIT"
   },
   {
+   "name": "nix",
+   "version": "0.32.0",
+   "license": "MIT"
+  },
+  {
    "name": "num_enum",
    "version": "0.7.6",
    "license": "BSD-3-Clause OR MIT OR Apache-2.0"
@@ -3058,6 +3078,11 @@
    "license": "MIT"
   },
   {
+   "name": "ring",
+   "version": "0.17.14",
+   "license": "Apache-2.0 AND ISC"
+  },
+  {
    "name": "rmcp",
    "version": "3.13.0",
    "license": "Apache-2.0"
@@ -3091,6 +3116,21 @@
    "name": "rustc-hash",
    "version": "2.1.4",
    "license": "Apache-2.0 OR MIT"
+  },
+  {
+   "name": "rustls",
+   "version": "0.23.48",
+   "license": "Apache-2.0 OR ISC OR MIT"
+  },
+  {
+   "name": "rustls-pki-types",
+   "version": "1.16.0",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
+   "name": "rustls-webpki",
+   "version": "0.103.17",
+   "license": "ISC"
   },
   {
    "name": "rustversion",
@@ -3301,6 +3341,11 @@
    "name": "strsim",
    "version": "0.11.1",
    "license": "MIT"
+  },
+  {
+   "name": "subtle",
+   "version": "2.6.1",
+   "license": "BSD-3-Clause"
   },
   {
    "name": "swift-rs",
@@ -3543,6 +3588,11 @@
    "license": "MIT"
   },
   {
+   "name": "typed-path",
+   "version": "0.13.0",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
    "name": "typeid",
    "version": "1.0.3",
    "license": "MIT OR Apache-2.0"
@@ -3573,6 +3623,21 @@
    "license": "MIT OR Apache-2.0"
   },
   {
+   "name": "untrusted",
+   "version": "0.9.0",
+   "license": "ISC"
+  },
+  {
+   "name": "ureq",
+   "version": "3.5.2",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
+   "name": "ureq-proto",
+   "version": "0.7.2",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
    "name": "url",
    "version": "2.5.9",
    "license": "MIT OR Apache-2.0"
@@ -3591,6 +3656,11 @@
    "name": "utf8_iter",
    "version": "1.1.0",
    "license": "Apache-2.0 OR MIT"
+  },
+  {
+   "name": "utf8-zero",
+   "version": "0.8.1",
+   "license": "MIT OR Apache-2.0"
   },
   {
    "name": "uuid",
@@ -3698,6 +3768,11 @@
    "license": "MIT"
   },
   {
+   "name": "webpki-roots",
+   "version": "1.0.12",
+   "license": "CDLA-Permissive-2.0"
+  },
+  {
    "name": "webview2-com",
    "version": "0.39.1",
    "license": "MIT"
@@ -3758,8 +3833,18 @@
    "license": "MIT OR Apache-2.0"
   },
   {
+   "name": "windows_aarch64_gnullvm",
+   "version": "0.52.6",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
    "name": "windows_aarch64_msvc",
    "version": "0.42.2",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
+   "name": "windows_aarch64_msvc",
+   "version": "0.52.6",
    "license": "MIT OR Apache-2.0"
   },
   {
@@ -3768,8 +3853,23 @@
    "license": "MIT OR Apache-2.0"
   },
   {
+   "name": "windows_i686_gnu",
+   "version": "0.52.6",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
+   "name": "windows_i686_gnullvm",
+   "version": "0.52.6",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
    "name": "windows_i686_msvc",
    "version": "0.42.2",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
+   "name": "windows_i686_msvc",
+   "version": "0.52.6",
    "license": "MIT OR Apache-2.0"
   },
   {
@@ -3778,13 +3878,28 @@
    "license": "MIT OR Apache-2.0"
   },
   {
+   "name": "windows_x86_64_gnu",
+   "version": "0.52.6",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
    "name": "windows_x86_64_gnullvm",
    "version": "0.42.2",
    "license": "MIT OR Apache-2.0"
   },
   {
+   "name": "windows_x86_64_gnullvm",
+   "version": "0.52.6",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
    "name": "windows_x86_64_msvc",
    "version": "0.42.2",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
+   "name": "windows_x86_64_msvc",
+   "version": "0.52.6",
    "license": "MIT OR Apache-2.0"
   },
   {
@@ -3849,12 +3964,22 @@
   },
   {
    "name": "windows-sys",
+   "version": "0.52.0",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
+   "name": "windows-sys",
    "version": "0.61.2",
    "license": "MIT OR Apache-2.0"
   },
   {
    "name": "windows-targets",
    "version": "0.42.2",
+   "license": "MIT OR Apache-2.0"
+  },
+  {
+   "name": "windows-targets",
+   "version": "0.52.6",
    "license": "MIT OR Apache-2.0"
   },
   {
@@ -3933,6 +4058,16 @@
    "license": "Unicode-3.0"
   },
   {
+   "name": "zeroize",
+   "version": "1.9.2",
+   "license": "Apache-2.0 OR MIT"
+  },
+  {
+   "name": "zeroize_derive",
+   "version": "1.5.0",
+   "license": "Apache-2.0 OR MIT"
+  },
+  {
    "name": "zerotrie",
    "version": "0.2.5",
    "license": "Unicode-3.0"
@@ -3946,6 +4081,11 @@
    "name": "zerovec-derive",
    "version": "0.11.7",
    "license": "Unicode-3.0"
+  },
+  {
+   "name": "zip",
+   "version": "9.9.0",
+   "license": "MIT"
   },
   {
    "name": "zlib-rs",
