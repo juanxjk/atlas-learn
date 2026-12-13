@@ -14,9 +14,11 @@ use serde_json::{Value, json};
 
 use crate::{Config, tools};
 
-/// Bytes of one incoming message. A little over the import limit, so a payload at the limit still
-/// fits with its wrapper; anything bigger is dropped by the transport and the connection stays up.
-const MAX_LINE: usize = 5_500_000;
+/// Bytes of one incoming message. Clients may escape every non-ASCII character as `\uXXXX`, which
+/// makes a payload at the import limit several times longer on the wire, so this is far above it;
+/// `Args::content` gives the precise size error. Anything bigger is dropped by the transport and
+/// the connection stays up.
+const MAX_LINE: usize = 32 * 1024 * 1024;
 
 const INSTRUCTIONS: &str = "Atlas Learn stores study material (notes, quick cards, multiple-choice questions) on the user's computer. \
 Call get_format first, then list_topics so you reuse existing topic paths, then search_items to avoid duplicates. \

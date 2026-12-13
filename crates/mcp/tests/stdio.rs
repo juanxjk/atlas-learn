@@ -206,11 +206,41 @@ fn the_program_lists_exactly_five_tools_and_imports_over_stdio() {
 }
 
 #[test]
+fn a_payload_over_the_import_limit_gets_an_error_and_imports_nothing() {
+    let s = scratch();
+    let mut client = Client::start(&s);
+    client.handshake();
+    // Valid in shape, about 5.7 MB: over the import limit but well under the line limit.
+    let items: Vec<Value> = (0..300)
+        .map(|i| json!({ "type": "card", "key": format!("k{i}"), "front": "x".repeat(19_000), "back": "b" }))
+        .collect();
+    let content = json!({ "version": 1, "topic": ["Big"], "items": items });
+    let done = client.call(
+        "import_content",
+        json!({ "content": content, "create_topics": true }),
+    );
+    assert_eq!(done["result"]["isError"], true, "{done}");
+    assert!(
+        done["result"]["structuredContent"]["error"]
+            .to_string()
+            .contains("over"),
+        "{done}"
+    );
+    let found = client.call("list_topics", json!({}));
+    assert_eq!(found["result"]["isError"], false, "{found}");
+    assert!(
+        !found.to_string().contains("Big"),
+        "nothing was imported: {found}"
+    );
+    client.finish();
+}
+
+#[test]
 fn a_message_over_the_line_limit_is_dropped_and_the_connection_survives() {
     let s = scratch();
     let mut client = Client::start(&s);
     client.handshake();
-    let big = "x".repeat(6_000_000);
+    let big = "x".repeat(34 * 1024 * 1024);
     client.send(&json!({ "jsonrpc": "2.0", "id": 900, "method": "tools/call", "params": { "name": "import_content", "arguments": { "content": big } } }));
     // The connection still answers afterwards.
     let listed = client.request("tools/list", json!({}));
