@@ -229,6 +229,7 @@ export const en = {
   "scratch.nothing": "The script printed nothing.",
   "import.file": "File",
   "import.paste": "…or paste JSON here",
+  "import.pasteHint": "Paste the AI's reply as it is. Copy it with the Copy button of its code block, not by selecting the text.",
   "import.createTopics": "Create missing topics",
   "import.update": "Update items that have the same key",
   "import.submit": "Import",

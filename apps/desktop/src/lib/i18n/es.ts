@@ -229,6 +229,7 @@ export const es: Record<Entry, string> = {
   "scratch.nothing": "El script no imprimió nada.",
   "import.file": "Archivo",
   "import.paste": "…o pega JSON aquí",
+  "import.pasteHint": "Pega la respuesta de la IA tal cual. Cópiala con el botón Copiar de su bloque de código, no seleccionando el texto.",
   "import.createTopics": "Crear los temas que falten",
   "import.update": "Actualizar los elementos con la misma clave",
   "import.submit": "Importar",

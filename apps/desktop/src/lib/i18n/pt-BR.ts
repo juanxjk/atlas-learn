@@ -229,6 +229,7 @@ export const ptBR: Record<Entry, string> = {
   "scratch.nothing": "O script não imprimiu nada.",
   "import.file": "Arquivo",
   "import.paste": "…ou cole o JSON aqui",
+  "import.pasteHint": "Cole a resposta da IA como está. Copie com o botão Copiar do bloco de código dela, não selecionando o texto.",
   "import.createTopics": "Criar tópicos que faltam",
   "import.update": "Atualizar itens que têm a mesma chave",
   "import.submit": "Importar",
