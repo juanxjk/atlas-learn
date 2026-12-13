@@ -19,6 +19,7 @@ export const en = {
   "workspace.scratchpad": "Scratchpad",
   "workspace.import": "Import",
   "workspace.about": "About",
+  "workspace.help": "Help",
   "workspace.version": "Version {version}",
   "workspace.browse": "Browse",
   "workspace.drill": "Drill ({due})",
@@ -463,6 +464,10 @@ export const en = {
   "scratch.savedTo": "Saved to {path}.",
   "scratch.noTopic": "There is no topic yet. Create one first.",
   "scratch.topic": "Topic",
+  "help.empty": "No help articles yet.",
+  "help.topics": "Help topics",
+  "help.missing": "This article is not available.",
+  "help.seeAlso": "See also",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

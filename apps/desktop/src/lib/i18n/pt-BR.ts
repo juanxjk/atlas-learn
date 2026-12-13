@@ -19,6 +19,7 @@ export const ptBR: Record<Entry, string> = {
   "workspace.scratchpad": "Rascunho",
   "workspace.import": "Importar",
   "workspace.about": "Sobre",
+  "workspace.help": "Ajuda",
   "workspace.version": "Versão {version}",
   "workspace.browse": "Explorar",
   "workspace.drill": "Praticar ({due})",
@@ -463,4 +464,8 @@ export const ptBR: Record<Entry, string> = {
   "scratch.savedTo": "Salvo em {path}.",
   "scratch.noTopic": "Ainda não há nenhum tópico. Crie um primeiro.",
   "scratch.topic": "Tópico",
+  "help.empty": "Ainda não há artigos de ajuda.",
+  "help.topics": "Tópicos de ajuda",
+  "help.missing": "Este artigo não está disponível.",
+  "help.seeAlso": "Veja também",
 };

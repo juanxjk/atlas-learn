@@ -19,6 +19,7 @@ export const es: Record<Entry, string> = {
   "workspace.scratchpad": "Borrador",
   "workspace.import": "Importar",
   "workspace.about": "Acerca de",
+  "workspace.help": "Ayuda",
   "workspace.version": "Versión {version}",
   "workspace.browse": "Explorar",
   "workspace.drill": "Practicar ({due})",
@@ -463,4 +464,8 @@ export const es: Record<Entry, string> = {
   "scratch.savedTo": "Guardado en {path}.",
   "scratch.noTopic": "Todavía no hay ningún tema. Crea uno primero.",
   "scratch.topic": "Tema",
+  "help.empty": "Aún no hay artículos de ayuda.",
+  "help.topics": "Temas de ayuda",
+  "help.missing": "Este artículo no está disponible.",
+  "help.seeAlso": "Véase también",
 };
