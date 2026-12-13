@@ -35,12 +35,12 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - `main` is the production version of the app. Everything else (`dev`, feature branches) counts as the development version. Changes not yet published on `main` need no backfills, no migrations for earlier unpublished shapes and no internal API or format version bumps: change the schema, formats and APIs in place. Only what has shipped on `main` must stay compatible.
 - `dev` holds the code.
 - Pull requests target `dev`, from a `feat/*`, `fix/*`, `docs/*` or `chore/*` branch, using the `create-pr` skill and `.github/pull_request_template.md`. Never open a PR from `documentation` or `plans-*`.
-- `documentation` is a separate (orphan) branch for technical plans and notes, checked out as a worktree in `worktrees/documentation`. Read it before designing or building anything.
-- `documentation` is local only for now. Never push it, including through `git push --all` or `--mirror`, and do not point public files such as `README.md` to it.
+- The technical documentation is in `docs/` on `dev`, public, and is the source of truth for how the app works. To learn how something works (design, data model, import format, MCP, security, limits), read `docs/` first (`docs/README.md` is the index) before reading the code or asking. If a doc and the code disagree, say so and fix the doc in the same piece of work. If you had to learn something from the code that the docs do not say, add it to the right `docs/` file in the same branch (into an existing file, not a new one).
+- `documentation` is a separate (orphan) branch, local only, checked out as a worktree in `worktrees/documentation`. It holds the **plans** (`plans/<topic>.md`), which are private and noisy, and a copy of `dev` under `code/`. Never push it, including through `git push --all` or `--mirror`, and do not point public files such as `README.md` to it. Public files point to `docs/`.
 - A fresh clone will not have it. If so, carry on without it and say that it is missing.
 - If the branch exists but the worktree is missing: `git worktree add worktrees/documentation documentation`
-- `README.md` on `dev` only presents the project. Keep it short and non-technical; technical material goes on `documentation`.
-- There are two kinds of documentation. **Technical documentation** (for developers and agents, how things work now) is the topic files on `documentation`; it describes current behavior, not history, and marks what is not built with `Planned:`. **User help** (for people using the app) is the Help section in the app: Markdown articles in `apps/desktop/src/lib/help/`, in all three languages, with no internals and no links; use the `write-help-article` skill. Plans (history and decisions) are archived on `documentation` under `plans/<topic>.md`.
+- `README.md` on `dev` only presents the project. Keep it short and non-technical; technical material goes in `docs/`.
+- There are two kinds of documentation. **Technical documentation** (for developers and agents, how things work now) is `docs/` on `dev`; it describes current behavior, not history, and marks what is not built with `Planned:`. **User help** (for people using the app) is the Help section in the app: Markdown articles in `apps/desktop/src/lib/help/`, in all three languages, with no internals and no links; use the `write-help-article` skill. Plans (history and decisions) are archived on `documentation` under `plans/<topic>.md`, never in `dev`.
 - `documentation` keeps a copy of `dev` under `code/`. After anything lands on `dev`, run the `sync-documentation` skill.
 
 ## Plans
@@ -67,11 +67,11 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - Critical work always gets a security and performance review by an Opus agent before it is merged: anything that runs code, handles secrets or network traffic, can lose or mix user data, or changes the database schema. Fix serious findings first.
 - When the project has something new and useful to show public users, update `README.md` in the same piece of work.
 - The interface is available in English, Brazilian Portuguese (`pt-BR`) and Spanish (`es`). Study content stays in the language the user wrote.
-- Every new or changed label, title, placeholder, `aria-label`, message or error text in the interface gets a key in all three dictionaries (`apps/desktop/src/lib/i18n/en.ts`, `pt-BR.ts`, `es.ts`) in the same piece of work, and is shown through `t(...)`. Never write literal interface text in a component. `pnpm check` and `pnpm test` fail otherwise. Translation of plain labels may go to a small agent (Haiku) using the glossary in the existing dictionaries; keep the same wording for the same term. Update `CHANGELOG.md` only for new screens or languages, and the `documentation` branch (`i18n.md`) when the mechanism changes.
+- Every new or changed label, title, placeholder, `aria-label`, message or error text in the interface gets a key in all three dictionaries (`apps/desktop/src/lib/i18n/en.ts`, `pt-BR.ts`, `es.ts`) in the same piece of work, and is shown through `t(...)`. Never write literal interface text in a component. `pnpm check` and `pnpm test` fail otherwise. Translation of plain labels may go to a small agent (Haiku) using the glossary in the existing dictionaries; keep the same wording for the same term. Update `CHANGELOG.md` only for new screens or languages, and `docs/i18n.md` when the mechanism changes.
 - User data stays on the user's machine. Require no account or remote server.
 - The app calls no AI provider. Agents connect to it.
 - All content, from any source, passes the same validation.
-- When behavior or design changes, update the technical doc on the `documentation` branch too and, if users see the change, the help article in the same piece of work (same branch and PR).
+- When behavior or design changes, update the technical doc in `docs/` and, if users see the change, the help article, in the same piece of work (same branch and PR). A plan names the docs it will read and update.
 
 ## Commits
 

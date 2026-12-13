@@ -16,7 +16,7 @@ The import format is the one contract every content source follows: files, paste
 | `prompts/agent/*.txt`, `prompts/challenge.txt` | What agents are told: fragments compiled into `crates/core/src/prompt.rs` with `include_str!`, put together for the scope chosen on the Import screen. `crates/core/tests/golden/agent-all.txt` pins the text of the scope "All", so change both together |
 | `crates/core/seeds/*.json` | Must all still parse (see `seed-content`) |
 | `apps/desktop/src/lib/api.ts` | `Content` and `Choice` types the interface reads |
-| `import-format.md` on the `documentation` branch | The design; update it in the same piece of work (skip and say so if the branch is missing) |
+| `docs/import-format.md`, `docs/mcp.md` | The design, public; update them in the same branch as the code |
 | `README.md` | Only the user-facing description (Import screen, prompt to copy); no field lists |
 | `apps/desktop/src/lib/help/*/import-from-ai.md` | The Help article on importing, in all three languages: a user-facing description only, no field lists and no prompt text. Have a person review it |
 
@@ -27,7 +27,7 @@ The import format is the one contract every content source follows: files, paste
 3. Update the fragments in `prompts/` so an agent following it produces only valid payloads: every rule `parse` enforces that an author can break is stated there, and nothing the parser rejects is suggested.
 4. Run all seeds through the new rules (`cargo test --locked`); fix seeds, not the test.
 5. Update `api.ts` types if the stored shape changed.
-6. Update `import-format.md` on `documentation`.
+6. Update `docs/import-format.md` (and `docs/mcp.md` if the MCP tools changed).
 
 ## Do not copy the prompt
 

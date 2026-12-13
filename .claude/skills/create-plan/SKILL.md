@@ -5,7 +5,7 @@ description: Write an implementation plan for Atlas Learn and get it approved be
 
 # Create a plan
 
-Rules on branches, plans and commits are in `AGENTS.md` at the repository root. Read it first, then the design on the `documentation` branch (`worktrees/documentation`), above all `security.md` and `data-model.md`. If that branch is missing, carry on and say so in the plan. Earlier plans live on `plans-*` branches (`git worktree list`).
+Rules on branches, plans and commits are in `AGENTS.md` at the repository root. Read it first, then the technical docs in `docs/` (index: `docs/README.md`), above all `docs/security.md` and `docs/data-model.md`. List the files you relied on in the plan's *Design reference* (*Docs to read*). Earlier plans live on `plans-*` branches (`git worktree list`).
 
 ## 1. Set up the plan branch
 
@@ -29,7 +29,7 @@ The checklist is the heart of the plan. **Each item is exactly one commit** in C
 - Too big if the commit message needs "and" or touches unrelated areas. Too small if it would not build or make sense alone (a dependency is added in the commit that first uses it).
 - Write each item as: `- [ ] N. <commit message> — check: <command or manual step>`.
 - A check is something that can fail, written as CI runs it (`.github/workflows/checks.yml`): a `cargo test --locked <filter>`, `cargo clippy --all-targets --locked -- -D warnings`, `pnpm check`, or a precise manual step in the app ("paste payload X; nothing executes").
-- Say which branch and worktree each item is committed on: the code branch (`dev` or a `feat/<topic>` branch in `worktrees/feat-<topic>`) or `documentation`. Design changes need a `docs(...)` item on `documentation` (AGENTS.md: update the docs when behavior changes).
+- Say which branch and worktree each item is committed on: the code branch (`dev` or a `feat/<topic>` branch in `worktrees/feat-<topic>`) or `documentation`. Behavior or design changes need a `docs(<topic>)` item on the code branch that updates `docs/` (AGENTS.md: docs ship with the code), ordered after the code it describes. Plans themselves are only on `plans-*`.
 - If public users can see the change, add a `docs(readme)` item.
 - If people using the app can see the change, add a `docs(help)` item on the code branch (the `write-help-article` skill), so the help ships in the same PR. Fill in the plan's Digest section: no row stays blank; a change nobody sees says `n/a: <reason>`.
 - Steps that need the user (approve the plan, install a tool, push, merge, sign) are **gates**, listed separately. They are not checklist items.
@@ -37,7 +37,7 @@ The checklist is the heart of the plan. **Each item is exactly one commit** in C
 ## 4. Security, data and contract
 
 - Fill in the security review in the template. Every row that applies becomes a checklist item or a named check on an item. A row that does not apply says `n/a` and why, in one line. No row stays blank and none is answered with prose only.
-- If the plan touches the import contract (format, validation rules, MCP tool inputs or outputs, or the agent prompts in `prompts/`), show in the plan: the full example JSON, the field table, whether `version` changes and how old files are treated, and the full agent system prompt with the changes marked. Add an item to update `import-format.md` or `mcp.md` on `documentation`.
+- If the plan touches the import contract (format, validation rules, MCP tool inputs or outputs, or the agent prompts in `prompts/`), show in the plan: the full example JSON, the field table, whether `version` changes and how old files are treated, and the full agent system prompt with the changes marked. Add an item to update `docs/import-format.md` or `docs/mcp.md` on the code branch.
 - If the schema changes, fill in the data and migration section: `PRAGMA user_version` bump, snapshot before migrating, a test that migrates a database from the previous version, and what `atlas-learn-mcp` does with an older or newer schema.
 
 ## 5. Get approval
@@ -57,7 +57,7 @@ The plan and the code live on different branches, so a tick is a separate commit
 
 Items that change no code:
 
-- Research or a decision: the item's one commit is on the plan branch (for example `docs(plan): record toolchain and licenses`) or on `documentation`. Write the result into the plan and tick it with that hash.
+- Research or a decision: the item's one commit is on the plan branch (for example `docs(plan): record toolchain and licenses`) or, for a doc change, on the code branch. Write the result into the plan and tick it with that hash.
 - Nothing to commit after all (already done or no longer needed): tick it as `[x] ~~N. ...~~ — skipped: <reason>`. Never make an empty commit to satisfy an item.
 
 Rework:

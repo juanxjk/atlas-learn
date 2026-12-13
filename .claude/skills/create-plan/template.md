@@ -2,7 +2,7 @@
 
 Status: draft. Plan branch `plans-<topic>`. Code on `<branch>` in `worktrees/<folder>`, merged into `dev` after review.
 
-Design reference: the `documentation` branch (<files read, or "missing">).
+Design reference (*Docs to read*): the files in `docs/` read (<list>).
 
 ## Goal
 
@@ -34,7 +34,7 @@ What this plan leaves behind once it is done. No row stays blank.
 
 | Output | Where | Covered by |
 | --- | --- | --- |
-| Technical doc | which file(s) on `documentation` change | a `docs(...)` item on `documentation` |
+| Technical doc (*Docs to update*) | which file(s) in `docs/` change, or `n/a: <reason>` | a `docs(<topic>)` item on the code branch |
 | Help article | slug(s) in `apps/desktop/src/lib/help/`, or `n/a: <reason>` | a `docs(help)` item on the code branch |
 | README, ROADMAP, CHANGELOG | per `AGENTS.md` | existing items |
 
@@ -72,9 +72,7 @@ Branch `<code branch>`:
 - [ ] 1. `<type>(<scope>): <description>` — check: `<command or manual step>`
 - [ ] 2. ...
 
-Branch `documentation`:
-
-- [ ] N. `docs(<scope>): <description>` — check: matches the code and the contract above
+- [ ] N. `docs(<scope>): update <file> in docs` — check: matches the code and the contract above (on the code branch, after the code it describes)
 
 ## Gates
 

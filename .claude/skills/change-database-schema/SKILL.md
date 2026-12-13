@@ -5,7 +5,7 @@ description: Change the Atlas Learn SQLite schema safely. Use when adding or cha
 
 # Change the database schema
 
-A schema change needs an approved plan with the "Data and migration" section filled in (`create-plan`). Design notes are in `data-model.md` on the `documentation` branch (skip and say so if missing).
+A schema change needs an approved plan with the "Data and migration" section filled in (`create-plan`). Read `docs/data-model.md` first and update it in the same branch.
 
 ## How it works today
 
