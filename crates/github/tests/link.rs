@@ -70,6 +70,7 @@ fn other_hosts_schemes_and_tricks_are_refused() {
         "https://[::1]/o/r",
         "https://codeload.github.com/o/r",
         "evil.com/o/r",
+        "https://owner/repo",
     ] {
         assert_eq!(refused(text), LinkError::NotGithub, "{text}");
     }

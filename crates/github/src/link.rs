@@ -64,16 +64,17 @@ impl Repo {
         if text.is_empty() {
             return Err(LinkError::Empty);
         }
-        let rest = match text.split_once("://") {
-            Some((scheme, rest)) if scheme.eq_ignore_ascii_case("https") => rest,
+        let (rest, with_scheme) = match text.split_once("://") {
+            Some((scheme, rest)) if scheme.eq_ignore_ascii_case("https") => (rest, true),
             Some(_) => return Err(LinkError::NotGithub),
-            None => text,
+            None => (text, false),
         };
         let (first, after) = rest.split_once('/').unwrap_or((rest, ""));
         // A first part that is not an owner name is a host: only github.com itself is allowed.
         let path = if first.eq_ignore_ascii_case("github.com") {
             after
-        } else if first.contains(['.', ':', '@']) {
+        } else if with_scheme || first.contains(['.', ':', '@']) {
+            // After `https://` comes a host, and only github.com is one.
             return Err(LinkError::NotGithub);
         } else {
             rest

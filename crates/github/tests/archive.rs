@@ -66,14 +66,17 @@ fn deflated_entries_are_read_too() {
 
 #[test]
 fn the_manifest_fields_are_checked() {
-    let full = r#"{ "version": 1, "name": " Física ", "description": "Two\nlines", "language": "pt-BR", "content": "study/" }"#;
+    let full = r#"{ "version": 1, "name": " Física ", "description": "Two\r\nlines\tend", "language": "pt-BR", "content": "study/" }"#;
     let found = study(&[
         ("r/atlas-learn.json", full.as_bytes()),
         ("r/study/a.json", PAYLOAD.as_bytes()),
     ])
     .unwrap();
     assert_eq!(found.manifest.name, "Física");
-    assert_eq!(found.manifest.description.as_deref(), Some("Two\nlines"));
+    assert_eq!(
+        found.manifest.description.as_deref(),
+        Some("Two\r\nlines\tend")
+    );
     assert_eq!(found.manifest.language.as_deref(), Some("pt-BR"));
     assert_eq!(found.manifest.content, "study");
 }
@@ -212,14 +215,13 @@ fn more_than_one_root_or_a_file_outside_it_is_refused() {
 }
 
 #[test]
-fn unsafe_names_are_refused() {
+fn unsafe_names_of_files_that_would_be_read_are_refused() {
     for name in [
-        "r/../evil.json",
-        "r/content/../../evil.json",
-        "/abs/atlas-learn.json",
-        "r\\content\\a.json",
+        "r/content/../evil.json",
+        "r/content/a\\b.json",
         "r/content/a\u{202e}.json",
         "r/content/a\u{0007}.json",
+        "r/content/a//b.json",
     ] {
         let found = study(&[("r/atlas-learn.json", MANIFEST.as_bytes()), (name, b"{}")]);
         assert!(
@@ -232,6 +234,71 @@ fn unsafe_names_are_refused() {
         study(&[("r/atlas-learn.json", MANIFEST.as_bytes()), (&long, b"{}")]),
         Err(ArchiveError::UnsafeEntry(_))
     ));
+    // a name that starts with a slash has no root folder
+    assert!(matches!(
+        study(&[
+            ("r/atlas-learn.json", MANIFEST.as_bytes()),
+            ("/abs/x.json", b"{}")
+        ]),
+        Err(ArchiveError::UnsafeEntry(_))
+    ));
+}
+
+#[test]
+fn the_name_in_the_message_does_not_carry_the_hidden_characters() {
+    let found = study(&[
+        ("r/atlas-learn.json", MANIFEST.as_bytes()),
+        ("r/content/a\u{202e}b.json", b"{}"),
+    ]);
+    let Err(ArchiveError::UnsafeEntry(shown)) = found else {
+        panic!("{found:?}")
+    };
+    assert!(!shown.contains('\u{202e}'), "{shown:?}");
+    assert!(shown.contains('\u{fffd}'));
+}
+
+#[test]
+fn odd_entries_that_are_never_read_do_not_refuse_the_study() {
+    let mut zip = ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let stored = options(CompressionMethod::Stored);
+    for (name, body) in [
+        ("r/atlas-learn.json", MANIFEST.as_bytes()),
+        ("r/content/a.json", PAYLOAD.as_bytes()),
+        ("r/README.md", b"one"),
+        ("r/readme.md", b"two"),
+        ("r/images/a\\b.png", b"x"),
+        ("r/docs/../x.md", b"x"),
+    ] {
+        zip.start_file(name, stored).unwrap();
+        zip.write_all(body).unwrap();
+    }
+    zip.add_symlink("r/link", "/etc/passwd", stored).unwrap();
+    let long = format!("r/{}", "n".repeat(400));
+    zip.start_file(long.as_str(), stored).unwrap();
+    let found = read_study(&zip.finish().unwrap().into_inner()).unwrap();
+    assert_eq!(found.files.len(), 1);
+}
+
+#[test]
+fn the_entry_count_in_the_end_record_is_judged_before_the_zip_is_parsed() {
+    let bytes = stored(&[
+        ("r/atlas-learn.json", MANIFEST.as_bytes()),
+        ("r/content/a.json", PAYLOAD.as_bytes()),
+    ]);
+    let end = bytes
+        .windows(4)
+        .rposition(|w| w == [0x50, 0x4b, 0x05, 0x06])
+        .unwrap();
+    for count in [(MAX_ENTRIES + 1) as u16, u16::MAX] {
+        let mut lying = bytes.clone();
+        lying[end + 10..end + 12].copy_from_slice(&count.to_le_bytes());
+        assert_eq!(
+            read_study(&lying).unwrap_err(),
+            ArchiveError::TooManyEntries,
+            "{count}"
+        );
+    }
+    assert!(read_study(&bytes).is_ok());
 }
 
 #[test]
@@ -343,7 +410,7 @@ fn too_many_entries_or_files_are_refused() {
 }
 
 #[test]
-fn a_file_over_the_limit_is_refused_by_what_comes_out_not_by_what_is_declared() {
+fn a_small_zip_that_inflates_past_the_file_limit_is_refused() {
     // 5 MB and a byte of zeros is a few kilobytes in the zip.
     let big = vec![b' '; MAX_FILE_BYTES + 1];
     let bytes = zip_with(
