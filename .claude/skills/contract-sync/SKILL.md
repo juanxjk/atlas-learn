@@ -18,6 +18,7 @@ The import format is the one contract every content source follows: files, paste
 | `apps/desktop/src/lib/api.ts` | `Content` and `Choice` types the interface reads |
 | `import-format.md` on the `documentation` branch | The design; update it in the same piece of work (skip and say so if the branch is missing) |
 | `README.md` | Only the user-facing description (Import screen, prompt to copy); no field lists |
+| `apps/desktop/src/lib/help/*/import-from-ai.md` | The Help article on importing, in all three languages: a user-facing description only, no field lists and no prompt text. Have a person review it |
 
 ## Steps
 
