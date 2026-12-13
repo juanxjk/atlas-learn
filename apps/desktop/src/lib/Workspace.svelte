@@ -1,5 +1,6 @@
 <script lang="ts">
   import BookOpen from "@lucide/svelte/icons/book-open";
+  import Bot from "@lucide/svelte/icons/bot";
   import Code from "@lucide/svelte/icons/code";
   import GraduationCap from "@lucide/svelte/icons/graduation-cap";
   import Info from "@lucide/svelte/icons/info";
@@ -22,6 +23,7 @@
   import { listenForOutsideWrites } from "./outside.svelte";
   import { profiles } from "./profiles.svelte";
   import Scratchpad from "./Scratchpad.svelte";
+  import Agents from "./Agents.svelte";
   import Settings from "./Settings.svelte";
   import Browse from "./Browse.svelte";
   import ChallengeRunner from "./ChallengeRunner.svelte";
@@ -42,9 +44,9 @@
     }
   });
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "about" | "help" | "profiles" | "settings";
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "about" | "help" | "profiles" | "settings" | "agents";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "about" || v === "help" || v === "profiles" || v === "settings";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "about" || v === "help" || v === "profiles" || v === "settings" || v === "agents";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -168,6 +170,7 @@
     <button class="nav-item" aria-current={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> {t("workspace.challenges")}</button>
     <button class="nav-item" aria-current={view === "run"} onclick={() => open("run")}><Terminal size={16} /> {t("workspace.scratchpad")}</button>
     <button class="nav-item" aria-current={view === "import"} onclick={openImport}><Upload size={16} /> {t("workspace.import")}</button>
+    <button class="nav-item" aria-current={view === "agents"} onclick={() => open("agents")}><Bot size={16} /> {t("workspace.agents")}</button>
     <div class="flex flex-wrap items-center justify-between gap-1">
       <div class="flex items-center gap-1.5">
         <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "help"} onclick={() => open("help")}><LifeBuoy size={14} /> {t("workspace.help")}</button>
@@ -212,6 +215,8 @@
       <Help />
     {:else if view === "profiles"}
       <ProfileScreen />
+    {:else if view === "agents"}
+      <Agents />
     {:else if view === "settings"}
       <Settings manage={() => open("profiles")} />
     {:else if current}
