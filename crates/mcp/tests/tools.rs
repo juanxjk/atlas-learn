@@ -26,6 +26,7 @@ fn scratch() -> Scratch {
     let main = dir.join("dev.db");
     let session = Session::start(Profiles::new(main.clone()).unwrap(), 100).unwrap();
     let id = session.create("Ana").unwrap();
+    session.set_agents_access(&id, None, Some(true)).unwrap();
     drop(session);
     Scratch {
         dir,
@@ -486,4 +487,140 @@ fn a_profile_that_cannot_be_served_is_refused_with_a_reason() {
         error.message
     );
     assert!(!s.dir.join("never.app.db").exists(), "nothing was created");
+}
+
+fn set_access(s: &Scratch, read: Option<bool>, write: Option<bool>) {
+    let session = Session::start(Profiles::new(s.config.main_db.clone()).unwrap(), 100).unwrap();
+    session
+        .set_agents_access(s.config.profile_id.as_deref().unwrap(), read, write)
+        .unwrap();
+}
+
+#[test]
+fn the_switches_block_writing_and_reading_from_the_next_call() {
+    let s = scratch();
+    let content = payload(&["Switch"], json!([card("a", "needle")]));
+    import(&s, content.clone(), json!({ "create_topics": true })).unwrap();
+
+    // Writing off: the import is refused with its own code and nothing is stored.
+    set_access(&s, None, Some(false));
+    let more = payload(&["Switch"], json!([card("b", "second")]));
+    let error = import(&s, more.clone(), json!({})).unwrap_err();
+    assert_eq!(error.code, "agents_disabled", "{error:?}");
+    assert!(error.message.contains("writing"));
+    assert!(
+        run(&s, "search_items", json!({ "query": "second" })).unwrap()["results"]
+            .as_array()
+            .unwrap()
+            .is_empty(),
+        "a refused import stores nothing"
+    );
+    // Reading still works, and validation still sees the profile.
+    assert_eq!(
+        run(&s, "search_items", json!({ "query": "needle" })).unwrap()["results"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let checked = run(&s, "validate_content", json!({ "content": more })).unwrap();
+    assert_eq!(checked["checked_against_profile"], true);
+    assert_eq!(checked["would_add"], 1);
+    set_access(&s, None, Some(true));
+    import(&s, more, json!({})).unwrap();
+
+    // Reading off: both reads are refused, writing is not, and validation checks the format only.
+    set_access(&s, Some(false), None);
+    for (tool, args) in [
+        ("list_topics", json!({})),
+        ("search_items", json!({ "query": "needle" })),
+    ] {
+        let error = run(&s, tool, args).unwrap_err();
+        assert_eq!(error.code, "agents_disabled", "{tool}");
+        assert!(error.message.contains("reading"));
+    }
+    let checked = run(
+        &s,
+        "validate_content",
+        json!({ "content": content.clone() }),
+    )
+    .unwrap();
+    assert_eq!(checked["valid"], true);
+    assert_eq!(checked["checked_against_profile"], false);
+    assert_eq!(checked["topic_exists"], false, "the profile is not read");
+    assert_eq!(run(&s, "get_format", json!({})).unwrap()["version"], 1);
+    import(
+        &s,
+        payload(&["Switch"], json!([card("c", "third")])),
+        json!({}),
+    )
+    .unwrap();
+
+    set_access(&s, Some(true), None);
+    assert!(run(&s, "list_topics", json!({})).is_ok());
+}
+
+#[test]
+fn a_new_profile_starts_with_writing_off() {
+    let s = scratch();
+    let store = Profiles::new(s.config.main_db.clone()).unwrap();
+    let session = Session::start(store, 100).unwrap();
+    let id = session.create("Fresh").unwrap();
+    drop(session);
+    let config = Config {
+        main_db: s.config.main_db.clone(),
+        profile_id: Some(id),
+    };
+    let error = call(
+        &config,
+        "t",
+        "import_content",
+        json!({ "content": payload(&["X"], json!([card("a", "x")])), "create_topics": true })
+            .as_object()
+            .cloned(),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, "agents_disabled");
+    assert!(call(&config, "t", "list_topics", None).is_ok());
+}
+
+#[test]
+fn an_import_with_reading_off_does_not_reveal_what_exists() {
+    let s = scratch();
+    import(
+        &s,
+        payload(&["Secret"], json!([card("k", "same")])),
+        json!({ "create_topics": true }),
+    )
+    .unwrap();
+    set_access(&s, Some(false), None);
+    // A key that exists with other content, a topic that does not exist, a repeat of stored content:
+    // none of the answers may differ in what they say about the profile.
+    let clash = import(
+        &s,
+        payload(&["Secret"], json!([card("k", "other")])),
+        json!({}),
+    )
+    .unwrap_err();
+    let missing = import(&s, payload(&["Nope"], json!([card("z", "x")])), json!({})).unwrap_err();
+    assert_eq!(clash.code, "rejected");
+    assert_eq!(clash, missing, "same refusal whatever the reason");
+    assert!(clash.details.is_empty());
+    let repeat = import(
+        &s,
+        payload(&["Secret"], json!([card("k", "same")])),
+        json!({}),
+    )
+    .unwrap();
+    assert!(repeat.get("unchanged").is_none() && repeat.get("duplicates").is_none());
+    assert_eq!(repeat["added"], 0);
+    // Reading on again: the reasons come back.
+    set_access(&s, Some(true), None);
+    let clash = import(
+        &s,
+        payload(&["Secret"], json!([card("k", "other")])),
+        json!({}),
+    )
+    .unwrap_err();
+    assert_eq!(clash.code, "existing_keys");
 }

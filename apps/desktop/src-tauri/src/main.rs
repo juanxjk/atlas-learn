@@ -646,6 +646,39 @@ fn agent_setup(app: State<App>, profile: String) -> Reply<AgentSetup> {
     ))
 }
 
+/// What AI agents may do in the open profile.
+#[tauri::command(async)]
+fn agent_access(app: State<App>, profile: String) -> Reply<atlas_core::app_db::Access> {
+    let mut session = app.session()?;
+    session.db(&profile)?;
+    Ok(session.agents_access(&profile)?)
+}
+
+/// Switches agent reading or writing for the open profile. A missing value leaves a switch as it is.
+#[tauri::command(async)]
+fn set_agent_access(
+    app: State<App>,
+    profile: String,
+    read: Option<bool>,
+    write: Option<bool>,
+) -> Reply<atlas_core::app_db::Access> {
+    let mut session = app.session()?;
+    session.db(&profile)?;
+    Ok(session.set_agents_access(&profile, read, write)?)
+}
+
+/// The newest imports made by AI agents, with what each added and replaced.
+#[tauri::command(async)]
+fn agent_batches(app: State<App>, profile: String) -> Reply<Vec<atlas_core::undo::AgentBatch>> {
+    app.with(&profile, |db| db.agent_batches())
+}
+
+/// Takes back one agent import. Work done on its items since stays, and the answer counts it.
+#[tauri::command(async)]
+fn undo_batch(app: State<App>, profile: String, batch: i64) -> Reply<atlas_core::undo::UndoReport> {
+    app.with(&profile, |db| db.undo_batch(batch))
+}
+
 /// How often the app looks for a write made by another program (the MCP server).
 const WATCH_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
 
@@ -743,6 +776,10 @@ fn main() {
             github_import,
             github_cancel,
             agent_setup,
+            agent_access,
+            set_agent_access,
+            agent_batches,
+            undo_batch,
             open_link
         ])
         .run(tauri::generate_context!())

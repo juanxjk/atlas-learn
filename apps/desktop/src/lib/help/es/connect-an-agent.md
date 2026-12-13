@@ -1,0 +1,16 @@
+# Conectar un agente de IA (MCP)
+
+Los agentes que admiten MCP, como Claude Code, pueden trabajar directamente con Atlas Learn. Leen y buscan en tus temas y añaden notas, tarjetas y preguntas de opción múltiple, sin copiar y pegar. El propio Atlas Learn nunca llama a una IA.
+
+## Conecta uno
+
+1. Abre **Ajustes** y busca **Agentes de IA**.
+2. Elige **Copiar** en el comando de Claude Code y ejecútalo en tu terminal. Para otros agentes, copia la entrada de configuración.
+3. Pide al agente que prepare material. Aparece en Atlas Learn a medida que se añade.
+
+## Mantén el control
+
+- En **Qué pueden hacer los agentes en este perfil**, desactiva la lectura, la escritura o ambas. El cambio vale desde la siguiente petición del agente.
+- Un perfil que creas empieza con la escritura desactivada. Actívala cuando estés listo.
+- Los agentes no pueden borrar nada. Un agente que importa de nuevo un elemento con la misma clave puede reemplazarlo, incluso uno que añadiste tú.
+- En **Importaciones recientes de agentes**, elige **Deshacer** para retirar una importación. Los elementos añadidos se eliminan y los reemplazados vuelven a como estaban. Lo que repasaste, usaste en un examen o cambiaste después se queda, y se te dice cuántos son.

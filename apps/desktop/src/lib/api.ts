@@ -57,6 +57,26 @@ export type ExamResult = {
   review: { prompt: string; options: Choice[]; chosen: number | null; correct: boolean }[];
 };
 export type PromptScope = "all" | "notes" | "cards" | "multiple_choice" | "challenges" | "code";
+/** What AI agents may do in a profile; the user sets each switch in Settings. */
+export interface AgentAccess {
+  read: boolean;
+  write: boolean;
+}
+/** An import made by an AI agent that can still be undone. */
+export interface AgentBatch {
+  id: number;
+  source: string;
+  created_at: number;
+  added: number;
+  updated: number;
+}
+/** What an undo did: items removed, items put back, and items left because you used or changed them. */
+export interface UndoReport {
+  removed: number;
+  restored: number;
+  kept: number;
+}
+
 export type PromptLanguage = { preset: "en" | "pt-BR" | "es" } | { other: string };
 /** The command and settings entry that connect an AI agent to the open profile. */
 export interface AgentSetup {
@@ -253,6 +273,13 @@ export const appApi = {
   githubCancel: () => invoke<void>("github_cancel"),
   /** How to connect an AI agent (MCP) to the open profile. */
   agentSetup: (profile: string) => invoke<AgentSetup>("agent_setup", { profile }),
+  agentAccess: (profile: string) => invoke<AgentAccess>("agent_access", { profile }),
+  /** Leave a switch out (null) to keep it as it is. */
+  setAgentAccess: (profile: string, read: boolean | null, write: boolean | null) =>
+    invoke<AgentAccess>("set_agent_access", { profile, read, write }),
+  agentBatches: (profile: string) => invoke<AgentBatch[]>("agent_batches", { profile }),
+  undoBatch: (profile: string, batch: number) =>
+    invoke<UndoReport>("undo_batch", { profile, batch }),
 };
 
 export const appVersion = appApi.version;

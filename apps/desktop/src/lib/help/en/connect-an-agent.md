@@ -1,0 +1,16 @@
+# Connect an AI agent (MCP)
+
+Agents that support MCP, such as Claude Code, can work with Atlas Learn directly. They read and search your topics and add notes, cards and multiple-choice questions, without any copying and pasting. Atlas Learn itself never calls an AI.
+
+## Connect one
+
+1. Open **Settings** and find **AI agents**.
+2. Choose **Copy** under the command for Claude Code, and run it in your terminal. For other agents, copy the settings entry instead.
+3. Ask your agent to prepare material. It appears in Atlas Learn as it is added.
+
+## Stay in control
+
+- Under **What agents may do in this profile**, turn off reading, writing or both. The change applies from the agent's next request.
+- A profile you create starts with writing off. Turn it on when you are ready.
+- Agents cannot delete anything. An agent that imports an item again with the same key can replace it, even one you added yourself.
+- Under **Recent agent imports**, choose **Undo** to take an import back. Items it added are removed and items it replaced go back to how they were. Anything you reviewed, used in an exam or changed since stays, and you are told how many.

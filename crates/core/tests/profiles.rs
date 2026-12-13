@@ -796,3 +796,37 @@ fn the_session_notices_a_write_by_another_program_and_not_its_own() {
     drop(session);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn agent_switches_default_on_for_old_profiles_and_write_off_for_new_ones() {
+    let dir = Folder::new();
+    let session = Session::start(dir.store(), NOW).unwrap();
+    // The profile that was there before the switches keeps working as it did.
+    let old = session.agents_access(DEFAULT_ID).unwrap();
+    assert!(old.read && old.write);
+    let made = session.create("Ana").unwrap();
+    let new = session.agents_access(&made).unwrap();
+    assert!(new.read && !new.write, "{new:?}");
+
+    // Each switch is set on its own, per profile, and the server sees it.
+    session
+        .set_agents_access(&made, Some(false), Some(true))
+        .unwrap();
+    let again = session.agents_access(&made).unwrap();
+    assert!(!again.read && again.write);
+    assert!(session.agents_access(DEFAULT_ID).unwrap().write);
+    session.set_agents_access(&made, None, Some(false)).unwrap();
+    let kept = session.agents_access(&made).unwrap();
+    assert!(!kept.read && !kept.write, "None leaves a switch alone");
+    let shared = dir.store().resolve_shared(Some(&made)).unwrap();
+    assert_eq!(shared.access, kept);
+
+    assert!(
+        session
+            .set_agents_access("0000000000000000", Some(true), None)
+            .is_err()
+    );
+    // A profile taken off the list and added back starts over as a new one.
+    session.forget(&made).unwrap();
+    assert!(session.agents_access(&made).unwrap().write);
+}

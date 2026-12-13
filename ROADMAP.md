@@ -55,6 +55,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Import instructions for one category only, in the language you choose
 - [ ] Optional note review with your own OpenRouter key
 - [x] Let AI agents add content directly (MCP)
+- [x] Undo what an AI agent imported, and switch agent reading and writing off for each profile
 
 ## Interface
 
