@@ -509,8 +509,8 @@ fn github_import(
     github::import(&app, &held, &token)
 }
 
-/// Forgets the study that was previewed.
-#[tauri::command]
+/// Forgets the study that was previewed. Not on the main thread: an import in progress holds the study.
+#[tauri::command(async)]
 fn github_cancel(held: State<github::Preview>) {
     github::cancel(&held);
 }
