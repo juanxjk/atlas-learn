@@ -214,6 +214,15 @@ impl Session {
         Ok(self.store.create(name)?.id)
     }
 
+    /// Makes a profile, fills it and only then lists it (see [`Profiles::create_filled`]).
+    pub fn create_filled(
+        &self,
+        name: &str,
+        fill: impl FnOnce(&mut Db) -> Result<()>,
+    ) -> Result<String> {
+        Ok(self.store.create_filled(name, fill)?.id)
+    }
+
     pub fn rename(&self, id: &str, name: &str) -> Result<()> {
         self.store.rename(id, name)
     }
@@ -752,6 +761,82 @@ impl Profiles {
         })
     }
 
+    /// Makes a profile in the app's own place, fills it, and only then lists it, so a profile that is
+    /// listed is always complete. `fill` gets the new database while nothing else can see it. If it
+    /// fails, the folder made here, which was never listed, is removed. A listed profile is never
+    /// deleted. A taken name gets ` (2)`, ` (3)`... in the same transaction that lists the profile, so
+    /// two imports of one name never clash. It does not become current.
+    pub fn create_filled(
+        &self,
+        name: &str,
+        fill: impl FnOnce(&mut Db) -> Result<()>,
+    ) -> Result<Profile> {
+        let base = valid_name(name)?;
+        // Opening the app database the first time lists folders in the data root that nobody knew;
+        // that has to be over before this one exists, or it would be adopted half filled.
+        drop(self.app()?);
+        let id = loop {
+            let id = format!("{:016x}", rand::random::<u64>());
+            if !self.root.join(&id).exists() {
+                break id;
+            }
+        };
+        let folder = self.root.join(&id);
+        let made = self.fill_then_list(&base, &id, &folder, fill);
+        match made {
+            Ok(name) => Ok(Profile {
+                location: folder.to_string_lossy().into_owned(),
+                id,
+                name,
+                folder: None,
+            }),
+            Err(error) => {
+                // The folder was made just now, under an id nobody had, and was never listed.
+                let _ = fs::remove_dir_all(&folder);
+                Err(error)
+            }
+        }
+    }
+
+    fn fill_then_list(
+        &self,
+        base: &str,
+        id: &str,
+        folder: &Path,
+        fill: impl FnOnce(&mut Db) -> Result<()>,
+    ) -> Result<String> {
+        let manifest = |name: &str| Manifest {
+            version: profile_folder::VERSION,
+            id: id.to_string(),
+            name: name.to_string(),
+        };
+        profile_folder::create_layout(folder, &manifest(base))?;
+        {
+            // Closed before the profile is listed, so nothing holds its files open.
+            let mut db = Db::open(&profile_folder::db_path(folder))?;
+            fill(&mut db)?;
+        }
+        let mut app = self.app()?;
+        app.immediate(|tx| {
+            let rows = app_db::list(tx)?;
+            let name = free_name(&rows, base)?;
+            if name != base {
+                profile_folder::write_manifest(folder, &manifest(&name))?;
+            }
+            app_db::insert(
+                tx,
+                &Row {
+                    id: id.to_string(),
+                    name: name.clone(),
+                    folder: None,
+                    created_at: unix_now(),
+                    last_opened_at: None,
+                },
+            )?;
+            Ok(name)
+        })
+    }
+
     /// Adds an empty profile that lives in a folder the user chose. The folder must not hold a
     /// profile already; anything else in it is left alone.
     pub fn create_in(&self, name: &str, folder: &Path) -> Result<Profile> {
@@ -1170,6 +1255,26 @@ fn find<'a>(registry: &'a Registry, id: &str) -> Result<&'a Profile> {
         .iter()
         .find(|p| p.id == id)
         .ok_or_else(|| Error::Rejected("this profile does not exist".into()))
+}
+
+/// The name itself if it is free, else the first of `name (2)`, `name (3)`... that is, cutting the
+/// name so the whole stays within `MAX_NAME` characters.
+fn free_name(rows: &[Row], name: &str) -> Result<String> {
+    if check_free(rows, name, None).is_ok() {
+        return Ok(name.to_string());
+    }
+    for n in 2..1000 {
+        let suffix = format!(" ({n})");
+        let room = MAX_NAME - suffix.chars().count();
+        let cut: String = name.chars().take(room).collect();
+        let candidate = format!("{}{suffix}", cut.trim_end());
+        if check_free(rows, &candidate, None).is_ok() {
+            return Ok(candidate);
+        }
+    }
+    Err(Error::Rejected(
+        "there are too many profiles with this name".into(),
+    ))
 }
 
 /// Profile names are unique, ignoring case.
