@@ -108,6 +108,7 @@ version = "0.1.0"
 dependencies = [
  "atlas-core",
  "flate2",
+ "rand 0.9.5",
  "serde",
  "serde_json",
  "unicode-normalization",
@@ -120,6 +121,7 @@ name = "atlas-learn"
 version = "0.1.0"
 dependencies = [
  "atlas-core",
+ "atlas-github",
  "atlas-runner",
  "open",
  "serde",

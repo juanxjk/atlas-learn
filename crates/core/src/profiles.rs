@@ -60,6 +60,7 @@ pub enum FolderMode {
     Use,
 }
 
+#[derive(Clone)]
 pub struct Profiles {
     /// The old default database, which names everything else.
     main: PathBuf,
@@ -221,6 +222,12 @@ impl Session {
         fill: impl FnOnce(&mut Db) -> Result<()>,
     ) -> Result<String> {
         Ok(self.store.create_filled(name, fill)?.id)
+    }
+
+    /// A handle on the profile store that does not borrow the session, so slow work with it can run
+    /// without holding the session's lock.
+    pub fn store(&self) -> Profiles {
+        self.store.clone()
     }
 
     pub fn rename(&self, id: &str, name: &str) -> Result<()> {
