@@ -150,7 +150,7 @@ A public GitHub repository can hold a **study**: content files in the import for
   README.md              anything else is ignored
 ```
 
-GitHub's zip wraps everything in one folder (`<repo>-<ref>/`). That single first folder is stripped, never guessed from the name (a branch may contain `/`); a zip with more than one root is refused.
+GitHub's zip wraps everything in one folder (`<repo>-<ref>/`). That single first folder is stripped, never guessed from the name (a branch may contain `/`); a zip with more than one root is refused. Only the manifest and the content files are checked and read; other files in the repository are ignored.
 
 ```json
 {
