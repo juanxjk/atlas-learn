@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { appApi, failure, type AgentSetup } from "./api";
-  import { chooseLocale, i18n, t } from "./i18n.svelte";
+  import { appApi, failure, type AgentAccess, type AgentBatch, type AgentSetup } from "./api";
+  import { chooseLocale, formatDate, i18n, t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
   import { LOCALES, parseLocale } from "./locale";
+  import { outside } from "./outside.svelte";
   import { profiles, switchProfile } from "./profiles.svelte";
   import { chooseTheme, currentTheme, parseTheme, THEMES } from "./theme";
 
@@ -27,6 +28,58 @@
       (e) => current() && (setupError = failure(e).message || t("agents.failed")),
     );
   });
+
+  /** What agents may do here, and the imports they made that can still be undone. */
+  let access = $state<AgentAccess | null>(null);
+  let batches = $state<AgentBatch[]>([]);
+  let agentNote = $state("");
+  let agentError = $state("");
+  let undoing = $state<number | null>(null);
+
+  $effect(() => {
+    const active = profiles.list?.active;
+    outside.count; // an import by an agent while this is open adds a row
+    access = null;
+    if (!active) return;
+    const current = () => profiles.list?.active === active;
+    appApi.agentAccess(active).then(
+      (found) => current() && (access = found),
+      () => {},
+    );
+    appApi.agentBatches(active).then(
+      (found) => current() && (batches = found),
+      () => current() && (batches = []),
+    );
+  });
+
+  async function setAccess(change: { read?: boolean; write?: boolean }) {
+    const active = profiles.list?.active;
+    if (!active) return;
+    agentError = "";
+    try {
+      access = await appApi.setAgentAccess(active, change.read ?? null, change.write ?? null);
+    } catch {
+      agentError = t("agents.accessFailed");
+      access = await appApi.agentAccess(active).catch(() => access);
+    }
+  }
+
+  async function undo(batch: AgentBatch) {
+    const active = profiles.list?.active;
+    if (!active) return;
+    undoing = null;
+    agentNote = "";
+    agentError = "";
+    try {
+      const done = await appApi.undoBatch(active, batch.id);
+      agentNote = t("agents.undone", { ...done });
+      batches = await appApi.agentBatches(active);
+    } catch {
+      agentError = t("agents.undoFailed");
+    }
+  }
+
+  const clientOf = (source: string) => source.replace(/^mcp:/, "");
 
   /** The text last copied, so its button can say so. */
   let copied = $state("");
@@ -117,6 +170,47 @@
           </button>
         </div>
         <p class="m-0 text-muted">{t("agents.moved")}</p>
+      {/if}
+      {#if access}
+        <h4 class="m-0">{t("agents.access")}</h4>
+        <label class="flex items-center gap-2">
+          <input type="checkbox" checked={access.read} onchange={(e) => setAccess({ read: e.currentTarget.checked })} />
+          {t("agents.read")}
+        </label>
+        <label class="flex items-center gap-2">
+          <input type="checkbox" checked={access.write} onchange={(e) => setAccess({ write: e.currentTarget.checked })} />
+          {t("agents.write")}
+        </label>
+      {/if}
+      {#if agentError}<p class="text-bad m-0" role="alert">{agentError}</p>{/if}
+      {#if agentNote}<p class="m-0" role="status">{agentNote}</p>{/if}
+      <h4 class="m-0">{t("agents.batches")}</h4>
+      {#if batches.length === 0}
+        <p class="m-0 text-muted">{t("agents.noBatches")}</p>
+      {:else}
+        <ul class="m-0 flex list-none flex-col gap-2 p-0">
+          {#each batches as batch (batch.id)}
+            <li class="flex flex-col gap-2">
+              <span>
+                {t("agents.batch", {
+                  client: clientOf(batch.source),
+                  when: formatDate(batch.created_at * 1000, { dateStyle: "medium", timeStyle: "short" }),
+                  added: batch.added,
+                  updated: batch.updated,
+                })}
+              </span>
+              {#if undoing === batch.id}
+                <p class="m-0 text-muted">{t("agents.undoAsk", { added: batch.added, updated: batch.updated })}</p>
+                <div class="flex gap-2">
+                  <button class="btn" onclick={() => undo(batch)}>{t("agents.undoConfirm")}</button>
+                  <button class="btn" onclick={() => (undoing = null)}>{t("common.cancel")}</button>
+                </div>
+              {:else}
+                <div><button class="btn" onclick={() => (undoing = batch.id)}>{t("agents.undo")}</button></div>
+              {/if}
+            </li>
+          {/each}
+        </ul>
       {/if}
     </article>
   {/if}
