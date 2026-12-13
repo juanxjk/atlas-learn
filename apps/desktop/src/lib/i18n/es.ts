@@ -356,6 +356,8 @@ export const es: Record<Entry, string> = {
   "error.missing_topic": "El tema no existe: {path}",
   "error.existing_keys": "Estas claves ya existen con contenido distinto",
   "error.prompt_option": "Este valor no es válido para las instrucciones: {field}",
+  "error.not_json": "Eso no es un JSON válido (línea {line}, columna {column}). Pide a la IA que responda solo con el bloque JSON y copia desde ese bloque.",
+  "error.not_json_chat": "El texto parece copiado del chat como texto con formato (barras invertidas o &#x20; sueltos) y no es un JSON válido (línea {line}, columna {column}). Cópialo del bloque de código con el botón Copiar del propio bloque.",
   "error.file": "Error de archivo: {detail}",
   "error.database": "Error de la base de datos: {detail}",
   "error.unreadable_data": "Los datos guardados no se pueden leer: {detail}",

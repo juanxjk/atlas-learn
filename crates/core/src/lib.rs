@@ -36,6 +36,12 @@ pub enum Error {
     Json(#[from] serde_json::Error),
     #[error("scheduling error: {0}")]
     Scheduling(String),
+    #[error("the text is not valid JSON (line {line}, column {column})")]
+    NotJson {
+        line: usize,
+        column: usize,
+        copied_from_chat: bool,
+    },
     #[error("the prompt option \"{0}\" is not valid")]
     PromptOption(&'static str),
 }
@@ -54,6 +60,11 @@ impl Error {
             Error::Json(_) => "unreadable_data",
             Error::Scheduling(_) => "scheduling",
             Error::PromptOption(_) => "prompt_option",
+            Error::NotJson {
+                copied_from_chat: true,
+                ..
+            } => "not_json_chat",
+            Error::NotJson { .. } => "not_json",
         }
     }
 
@@ -66,6 +77,9 @@ impl Error {
             Error::Json(e) => vec![("detail", e.to_string())],
             Error::Scheduling(detail) => vec![("detail", detail.clone())],
             Error::PromptOption(field) => vec![("field", (*field).to_string())],
+            Error::NotJson { line, column, .. } => {
+                vec![("line", line.to_string()), ("column", column.to_string())]
+            }
             Error::Invalid(_) | Error::ExistingKeys(_) | Error::Rejected(_) => Vec::new(),
         }
     }
@@ -101,6 +115,16 @@ mod tests {
             Error::Json(serde_json::from_str::<u8>("x").unwrap_err()),
             Error::Scheduling("x".into()),
             Error::PromptOption("language"),
+            Error::NotJson {
+                line: 1,
+                column: 1,
+                copied_from_chat: false,
+            },
+            Error::NotJson {
+                line: 1,
+                column: 1,
+                copied_from_chat: true,
+            },
         ];
         let codes: Vec<_> = errors.iter().map(Error::code).collect();
         let mut unique = codes.clone();

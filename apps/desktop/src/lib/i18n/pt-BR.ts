@@ -356,6 +356,8 @@ export const ptBR: Record<Entry, string> = {
   "error.missing_topic": "O tópico não existe: {path}",
   "error.existing_keys": "Estas chaves já existem com conteúdo diferente",
   "error.prompt_option": "Este valor não é válido para o prompt: {field}",
+  "error.not_json": "Isso não é um JSON válido (linha {line}, coluna {column}). Peça à IA que responda só com o bloco JSON e copie desse bloco.",
+  "error.not_json_chat": "O texto parece copiado do chat como texto formatado (barras invertidas ou &#x20; soltos) e não é um JSON válido (linha {line}, coluna {column}). Copie-o do bloco de código com o botão Copiar do próprio bloco.",
   "error.file": "Erro de arquivo: {detail}",
   "error.database": "Erro no banco de dados: {detail}",
   "error.unreadable_data": "Os dados salvos não podem ser lidos: {detail}",

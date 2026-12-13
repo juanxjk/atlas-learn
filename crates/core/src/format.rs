@@ -203,6 +203,201 @@ impl Item {
     }
 }
 
+/// Most fenced blocks and top-level objects tried when looking for the JSON in a reply.
+const MAX_CANDIDATES: usize = 16;
+
+/// Finds the JSON of an import inside text pasted from a chat: the text itself, a fenced
+/// code block, or an object with words around it. Only the surrounding text is dropped;
+/// the result still goes through `parse`, like every import.
+///
+/// Candidates are tried in one pass over the text, in this order: the whole text if it
+/// starts with `{`, fenced blocks (tagged `json` first), then top-level `{...}` spans
+/// (found with a scan that respects strings, so an inner `{` never restarts it). The one
+/// with a `"version"` key wins; two of them are refused rather than guessed. A candidate
+/// that is valid JSON without `"version"` is still returned when nothing better exists,
+/// so `parse` can name the missing field.
+pub fn extract(text: &str) -> crate::Result<&str> {
+    if text.len() > MAX_PAYLOAD_BYTES {
+        return Err(crate::Error::Invalid(vec![format!(
+            "the content is larger than {MAX_PAYLOAD_BYTES} bytes; split it into several imports"
+        )]));
+    }
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut candidates: Vec<&str> = Vec::new();
+    let whole = text.trim();
+    if whole.starts_with('{') {
+        candidates.push(whole);
+    }
+    let fences = fenced_blocks(text);
+    candidates.extend(fences.iter().filter(|f| f.json).map(|f| f.body));
+    candidates.extend(fences.iter().filter(|f| !f.json).map(|f| f.body));
+    candidates.extend(object_spans(text));
+
+    let mut seen: Vec<&str> = Vec::new();
+    let mut valid: Vec<&str> = Vec::new();
+    let mut versioned: Vec<&str> = Vec::new();
+    for c in candidates.iter().map(|c| c.trim()) {
+        if c.is_empty() || seen.contains(&c) {
+            continue;
+        }
+        seen.push(c);
+        if let Ok(serde_json::Value::Object(map)) = serde_json::from_str(c) {
+            valid.push(c);
+            if map.contains_key("version") {
+                versioned.push(c);
+            }
+        }
+    }
+    match (versioned.as_slice(), valid.first()) {
+        ([one], _) => Ok(one),
+        ([], Some(first)) => Ok(first),
+        ([], None) => Err(not_json(text, candidates.first().copied().unwrap_or(whole))),
+        _ => Err(crate::Error::Invalid(vec![
+            "the text holds more than one import; paste only one".to_string(),
+        ])),
+    }
+}
+
+struct Fence<'a> {
+    json: bool,
+    body: &'a str,
+}
+
+/// Fenced code blocks: a line of three or more backticks (or tildes) opens one and a line
+/// of at least as many of the same mark closes it. A mark in the middle of a line is not a
+/// fence, so backticks inside a JSON string never count. An unclosed block runs to the end.
+fn fenced_blocks(text: &str) -> Vec<Fence<'_>> {
+    let mut out = Vec::new();
+    let mut open: Option<(char, usize, bool, usize)> = None; // mark, length, json, body start
+    let mut at = 0;
+    for line in text.split_inclusive('\n') {
+        let start = at;
+        at += line.len();
+        let body = line.trim_end_matches(['\n', '\r']);
+        let indent = body.len() - body.trim_start_matches(' ').len();
+        let rest = &body[indent..];
+        let Some(mark) = rest.chars().next().filter(|c| matches!(c, '`' | '~')) else {
+            continue;
+        };
+        if indent > 3 {
+            continue;
+        }
+        let run = rest.chars().take_while(|c| *c == mark).count();
+        if run < 3 {
+            continue;
+        }
+        let after = rest[run..].trim();
+        match open {
+            None => {
+                if mark == '`' && after.contains('`') {
+                    continue;
+                }
+                open = Some((mark, run, after.eq_ignore_ascii_case("json"), at));
+            }
+            Some((m, len, json, from)) => {
+                if mark == m && run >= len && after.is_empty() {
+                    out.push(Fence {
+                        json,
+                        body: &text[from..start],
+                    });
+                    open = None;
+                    if out.len() == MAX_CANDIDATES {
+                        return out;
+                    }
+                }
+            }
+        }
+    }
+    if let Some((_, _, json, from)) = open {
+        out.push(Fence {
+            json,
+            body: &text[from..],
+        });
+    }
+    out
+}
+
+/// Top-level `{...}` spans, found in one pass that skips strings and escapes. A brace or quote
+/// left open in the words around the JSON can swallow it; the error then points there.
+/// An object
+/// that never closes runs to the end of the text, so the error can point into it.
+fn object_spans(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let (mut depth, mut from, mut in_string, mut escaped) = (0usize, 0, false, false);
+    for (i, c) in text.char_indices() {
+        if in_string {
+            match (escaped, c) {
+                (true, _) => escaped = false,
+                (false, '\\') => escaped = true,
+                (false, '"') => in_string = false,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '"' if depth > 0 => in_string = true,
+            '{' => {
+                if depth == 0 {
+                    from = i;
+                }
+                depth += 1;
+            }
+            '}' if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    out.push(&text[from..=i]);
+                    if out.len() == MAX_CANDIDATES {
+                        return out;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if depth > 0 {
+        out.push(&text[from..]);
+    }
+    out
+}
+
+/// The error for text with no usable JSON. The position counts characters from the start
+/// of the whole paste, not of the candidate.
+fn not_json(text: &str, candidate: &str) -> crate::Error {
+    let err = serde_json::from_str::<serde_json::Value>(candidate).err();
+    let offset = (candidate.as_ptr() as usize).saturating_sub(text.as_ptr() as usize);
+    let offset = if offset <= text.len() { offset } else { 0 };
+    let inside = err.as_ref().map_or(0, |e| {
+        let line_start: usize = candidate
+            .split_inclusive('\n')
+            .take(e.line().saturating_sub(1))
+            .map(str::len)
+            .sum();
+        let line = &candidate[line_start..];
+        let column_bytes = e.column().saturating_sub(1).min(line.len());
+        line_start + column_bytes
+    });
+    let at = (offset + inside).min(text.len());
+    let at = (0..=at)
+        .rev()
+        .find(|i| text.is_char_boundary(*i))
+        .unwrap_or(0);
+    let before = &text[..at];
+    let line = before.matches('\n').count() + 1;
+    let column = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
+    let escape_error = err
+        .as_ref()
+        .is_some_and(|e| e.to_string().starts_with("invalid escape"));
+    let copied_from_chat = candidate.contains("&#x20;")
+        || candidate.contains("\\\n")
+        || candidate.contains("\\\r\n")
+        || (escape_error && (candidate.contains("\\*") || candidate.contains("\\_")));
+    crate::Error::NotJson {
+        line,
+        column,
+        copied_from_chat,
+    }
+}
+
 /// Parses and validates a payload, reporting every problem found.
 pub fn parse(json: &str) -> crate::Result<Payload> {
     if json.len() > MAX_PAYLOAD_BYTES {

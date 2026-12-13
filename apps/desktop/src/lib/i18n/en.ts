@@ -356,6 +356,8 @@ export const en = {
   "error.missing_topic": "Topic does not exist: {path}",
   "error.existing_keys": "These keys already exist with different content",
   "error.prompt_option": "This value is not valid for the prompt: {field}",
+  "error.not_json": "That is not valid JSON (line {line}, column {column}). Ask the AI to reply with only the JSON block, and copy from that block.",
+  "error.not_json_chat": "The text looks copied from the chat as formatted text (stray backslashes or &#x20;), which is not valid JSON (line {line}, column {column}). Copy it from the code block with the block's own Copy button instead.",
   "error.file": "File error: {detail}",
   "error.database": "Database error: {detail}",
   "error.unreadable_data": "Stored data is unreadable: {detail}",
