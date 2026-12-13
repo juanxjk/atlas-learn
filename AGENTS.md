@@ -7,6 +7,7 @@ Atlas Learn is an open-source, local-first desktop app for studying with notes, 
 Stack: Rust, Tauri 2, SQLite, Svelte and, later, an MCP server for AI agents.
 
 - `crates/core`: import format, storage, scheduling, exams and seeds
+- `crates/github`: sharing a study through a public GitHub repository: the link, the download and the zip; it holds all the network and zip code, so `core` and the MCP server have none
 - `crates/runner`: restricted Lua and JavaScript, run in a child process; it also judges coding challenges
 - `apps/desktop`: Svelte interface and the Tauri app in `src-tauri`
 - `prompts/agent/*.txt` and `prompts/challenge.txt`: the instructions for AI agents, put together by `crates/core/src/prompt.rs`; they must stay in step with the import format

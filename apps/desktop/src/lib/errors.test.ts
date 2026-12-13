@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
+import archive from "../../../../crates/github/src/archive.rs?raw";
+import download from "../../../../crates/github/src/download.rs?raw";
+import link from "../../../../crates/github/src/link.rs?raw";
 import rust from "../../../../crates/core/src/lib.rs?raw";
+import tauri from "../../src-tauri/src/github.rs?raw";
 import { failure } from "./api";
 import { TRANSLATED, warningText } from "./errors";
 import { setLocale } from "./i18n.svelte";
@@ -57,6 +61,25 @@ describe("translated errors", () => {
     expect(sent.length).toBeGreaterThanOrEqual(8);
     // `rejected` carries free English text, so it is shown as it comes.
     expect(sent.filter((code) => code !== "rejected" && !(code in TRANSLATED))).toEqual([]);
+  });
+
+  it("writes every code of the GitHub import in the three languages, with its values", () => {
+    const sent = [archive, download, link].flatMap((source) => [...source.matchAll(/=> "([a-z_]+)",/g)].map((m) => m[1]));
+    expect(sent.length).toBeGreaterThanOrEqual(25);
+    sent.push(...[...tauri.matchAll(/code: "([a-z_]+)",/g)].map((m) => m[1]));
+    expect(sent).toContain("preview_gone");
+    for (const code of sent) {
+      expect(code in TRANSLATED, code).toBe(true);
+      for (const locale of ["en", "pt-BR", "es"] as const) {
+        setLocale(locale);
+        const message = failure({ message: "English fallback", code, params: { path: "content/a.json", field: "name" } }).message;
+        expect(message, `${code} ${locale}`).not.toBe("English fallback");
+        expect(message, `${code} ${locale}`).not.toMatch(/\{\w+\}/);
+      }
+    }
+    setLocale("en");
+    expect(failure({ message: "x", code: "archive_unsafe_entry", params: { path: "a/b.json" } }).message).toContain("a/b.json");
+    expect(failure({ message: "x", code: "archive_manifest", params: { field: "name" } }).message).toContain("(name)");
   });
 
   it("writes the start-up warning of the profile list in the active language", () => {

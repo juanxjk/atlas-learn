@@ -80,6 +80,27 @@ export type PromptOptions = {
   starters?: "lua" | "javascript" | null;
 };
 export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number };
+/** What a public GitHub repository holds, shown before anything is saved. */
+export type StudyPreview = {
+  /** Names this preview; `githubImport` takes only this. */
+  token: string;
+  /** `owner/repo`, rebuilt from the checked link. */
+  repo: string;
+  name: string;
+  description: string | null;
+  language: string | null;
+  files: number;
+  topics: string[];
+  topics_total: number;
+  items: number;
+  notes: number;
+  cards: number;
+  questions: number;
+  challenges: number;
+  code_files: number;
+  drawings: number;
+};
+export type ImportedStudy = { id: string; name: string };
 export type MergeReport = { items_moved: number; renamed_keys: string[] };
 export type Outcome = { output: string; error: string | null; truncated: boolean };
 export type Language = "lua" | "javascript";
@@ -225,6 +246,11 @@ export const appApi = {
   openLink: (link: LinkName) => invoke<void>("open_link", { link }),
   /** The instructions to give an AI agent, for the choices made on the Import screen. */
   importPrompt: (options: PromptOptions) => invoke<string>("import_prompt", { options }),
+  /** Downloads a public GitHub repository and checks it. Nothing is saved. */
+  githubPreview: (link: string) => invoke<StudyPreview>("github_preview", { link }),
+  /** Makes the previewed study a new profile. It takes only the token of the preview. */
+  githubImport: (token: string) => invoke<ImportedStudy>("github_import", { token }),
+  githubCancel: () => invoke<void>("github_cancel"),
   /** How to connect an AI agent (MCP) to the open profile. */
   agentSetup: (profile: string) => invoke<AgentSetup>("agent_setup", { profile }),
 };

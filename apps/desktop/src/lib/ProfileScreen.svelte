@@ -1,6 +1,7 @@
 <script lang="ts">
   import ArrowRightLeft from "@lucide/svelte/icons/arrow-right-left";
   import Check from "@lucide/svelte/icons/check";
+  import CloudDownload from "@lucide/svelte/icons/cloud-download";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Star from "@lucide/svelte/icons/star";
@@ -10,6 +11,7 @@
   import { failure, foldersApi, profilesApi, type ProfileStats } from "./api";
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
+  import GithubImportDialog from "./GithubImportDialog.svelte";
   import NewProfileDialog from "./NewProfileDialog.svelte";
   import { counts, lastStudied } from "./profile-figures";
   import { loadProfiles, profiles, renameProfile, switchProfile } from "./profiles.svelte";
@@ -24,6 +26,8 @@
   let removing = $state<string | null>(null);
   /** The dialog for a new profile is open. */
   let creating = $state(false);
+  /** The dialog that imports a study from GitHub is open. */
+  let fromGithub = $state(false);
   /** The button to focus again when its name input closes. */
   let refocus = "";
   let busy = $state(false);
@@ -198,9 +202,19 @@
         class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
         disabled={busy} onclick={openFolder}><FolderOpen size={22} /> {t("profile.openFolder")}</button>
     </li>
+
+    <li class="flex flex-col *:flex-1">
+      <button
+        class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
+        disabled={busy} onclick={() => (fromGithub = true)}><CloudDownload size={22} /> {t("profile.importGithub")}</button>
+    </li>
   </ul>
 </div>
 
 {#if creating}
   <NewProfileDialog close={() => (creating = false)} created={reload} />
+{/if}
+
+{#if fromGithub}
+  <GithubImportDialog close={() => (fromGithub = false)} imported={reload} />
 {/if}

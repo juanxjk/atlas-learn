@@ -9,6 +9,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 atlas-core = { path = "../../../crates/core" }
+atlas-github = { path = "../../../crates/github" }
 atlas-mcp = { path = "../../../crates/mcp" }
 atlas-runner = { path = "../../../crates/runner" }
 open = { version = "5.4", features = ["shellexecute-on-windows"] }

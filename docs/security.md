@@ -25,7 +25,18 @@ A profile can live in a folder the user chose ([Adding, choosing and removing pr
 
 ## Network
 
-The app makes no network calls and calls no AI provider: agents connect to it, through [MCP](mcp.md) or by the user pasting their reply. Nothing leaves the computer.
+The app calls no AI provider: agents connect to it, through [MCP](mcp.md) or by the user pasting their reply. The only network call it makes is the download of a shared study from a public GitHub repository, and only after the user pastes a link and presses the button. Nothing else leaves the computer, and the MCP server has no network code.
+
+### Importing a study from GitHub
+
+See [Studies shared in a GitHub repository](import-format.md#studies-shared-in-a-github-repository) for the layout. What protects the user:
+
+- **Where it goes.** One address, built only from checked parts of the link (owner, repository and optional branch or tag), never from the pasted text: `https://codeload.github.com/<owner>/<repo>/zip/<ref>`. The request is made in Rust (`crates/github`); the content security policy and `capabilities/` are unchanged, so the window itself reaches nothing. HTTPS only, no redirect is followed, no cookie, no credential, and the only headers are a fixed generic `User-Agent` and `Accept`. The environment's proxy settings are honored. GitHub sees the network address and the repository asked for, and nothing else.
+- **Limits.** The download is cut at 20 MB while it is read (GitHub sends no length), and connecting and the whole exchange are limited to 15 and 60 seconds. A status other than 200, a content type other than a zip, or any text from the server or the libraries is never shown: every failure is one of a few fixed messages.
+- **The zip is untrusted.** It is read from memory and nothing is written to disk. The entry count is read from the end of the zip and refused over 2,000 before the zip is parsed. There must be one root folder. Only the manifest and the content `*.json` files are ever opened, and only they are held to the strict checks: names with `..`, absolute or backslash paths, control or direction characters, symbolic links, encrypted entries, compressions other than stored or deflated, and two names that are the same after case folding and Unicode normalization are refused. A stray file elsewhere in the repository does not refuse the study. Bytes are counted as they come out (5 MB a file, 50 MB in all, at most 200 files), never taken from the sizes the zip declares. The name shown in a message has control and direction characters replaced. Peak memory is about the download (20 MB) plus the decompressed text (up to 50 MB) plus a trial import in memory, and the study stays held until it is imported or cancelled.
+- **Same validation as any import.** Every file goes through the import format's checks. The whole study is first imported into a throwaway in-memory database, and the user sees a summary and confirms before anything is saved. The result is a new profile; an existing profile is never changed.
+- **Code from a repository.** Items are stored with the fixed source `github`, so a challenge from a study is not treated as one that shipped with the app: nothing runs on import, and the warning and the "I read the code" tick stay.
+- **Text from the repository is text.** The study's name, description, topic names and paths are shown as plain text, with format and direction characters refused in the name; notes and the rest render as any import does.
 
 
 ## Challenges

@@ -1,6 +1,7 @@
 // Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod github;
 mod links;
 
 use std::collections::BTreeMap;
@@ -495,6 +496,28 @@ fn import_prompt(options: prompt::Options) -> Reply<String> {
     Ok(prompt::build(&options)?)
 }
 
+/// Downloads a public GitHub repository and checks it, without saving anything.
+#[tauri::command(async)]
+fn github_preview(held: State<github::Preview>, link: String) -> Reply<github::Previewed> {
+    github::preview(&held, &link)
+}
+
+/// Makes the study that was just previewed a new profile.
+#[tauri::command(async)]
+fn github_import(
+    app: State<App>,
+    held: State<github::Preview>,
+    token: String,
+) -> Reply<github::Imported> {
+    github::import(&app, &held, &token)
+}
+
+/// Forgets the study that was previewed. Not on the main thread: an import in progress holds the study.
+#[tauri::command(async)]
+fn github_cancel(held: State<github::Preview>) {
+    github::cancel(&held);
+}
+
 /// Asks the system for a folder. `title` is the dialog's title, in the interface language.
 #[tauri::command]
 async fn pick_folder(app: AppHandle, title: String) -> Option<String> {
@@ -666,6 +689,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(App(session))
         .manage(Runner::default())
+        .manage(github::Preview::default())
         .setup(|app| {
             let handle = app.handle().clone();
             std::thread::spawn(move || watch_for_outside_writes(handle));
@@ -715,6 +739,9 @@ fn main() {
             add_example_challenges,
             run_challenge,
             import_prompt,
+            github_preview,
+            github_import,
+            github_cancel,
             agent_setup,
             open_link
         ])

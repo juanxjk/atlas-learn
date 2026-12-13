@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Import a study shared as a public GitHub repository: paste its link on the Profiles screen, check what it holds, and it becomes a new profile. Nothing of yours is sent, and nothing is saved until you confirm.
 - A Help section in the sidebar with short guides in English, Portuguese and Spanish: getting started, importing from an AI agent, studying, exams and profiles.
 - Pasting an AI reply into Import now works with a code block or words around it, and the instructions ask the AI for one code block. Text that is not JSON says where it breaks, and tells you to use the code block's Copy button.
 - Save code with several files in a topic, kept as written (Windows line breaks too), and edit it with syntax highlighting. A file with mixed line breaks opens read-only.
