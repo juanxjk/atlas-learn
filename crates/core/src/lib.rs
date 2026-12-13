@@ -6,6 +6,7 @@ pub mod challenges;
 pub mod db;
 pub mod drawing;
 pub mod exam;
+pub mod export;
 pub mod folders;
 pub mod format;
 pub mod learned;
