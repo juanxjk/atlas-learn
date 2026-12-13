@@ -29,6 +29,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Delete items, with a trash, and undo an import
 - [x] Friendlier code editor: Tab indent, auto-closing brackets, suggestions and search
 - [x] Save code with several files under a topic
+- [x] Import a study shared as a public GitHub repository, as a new profile
+- [ ] Share a profile's content as a GitHub repository (export)
 - [ ] Backup and export
 - [ ] Export and import a whole profile as a single zip file
 - [ ] Delete a profile, with a safeguard against doing it by mistake
