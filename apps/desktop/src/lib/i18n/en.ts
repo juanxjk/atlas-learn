@@ -534,6 +534,7 @@ export const en = {
   "help.seeAlso": "See also",
   "help.getting-started.title": "Getting started",
   "help.import-from-ai.title": "Import from an AI agent",
+  "help.import-from-github.title": "Import a study from GitHub",
   "help.study-and-drill.title": "Study and drill",
   "help.exams.title": "Exams",
   "help.profiles-and-data.title": "Profiles and your data",

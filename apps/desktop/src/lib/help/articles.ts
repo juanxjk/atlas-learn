@@ -7,7 +7,8 @@ export type HelpEntry = { slug: string; seeAlso: string[] };
 /** The articles, in the order the reader sees them. Each slug needs a file in every language and a `help.<slug>.title` key. */
 export const HELP: HelpEntry[] = [
   { slug: "getting-started", seeAlso: ["import-from-ai", "study-and-drill"] },
-  { slug: "import-from-ai", seeAlso: ["profiles-and-data"] },
+  { slug: "import-from-ai", seeAlso: ["profiles-and-data", "import-from-github"] },
+  { slug: "import-from-github", seeAlso: ["profiles-and-data", "import-from-ai"] },
   { slug: "study-and-drill", seeAlso: ["exams"] },
   { slug: "exams", seeAlso: ["study-and-drill"] },
   { slug: "profiles-and-data", seeAlso: [] },

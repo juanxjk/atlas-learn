@@ -534,6 +534,7 @@ export const es: Record<Entry, string> = {
   "help.seeAlso": "Véase también",
   "help.getting-started.title": "Primeros pasos",
   "help.import-from-ai.title": "Importar desde un agente de IA",
+  "help.import-from-github.title": "Importar un estudio desde GitHub",
   "help.study-and-drill.title": "Estudiar y practicar",
   "help.exams.title": "Exámenes",
   "help.profiles-and-data.title": "Perfiles y tus datos",

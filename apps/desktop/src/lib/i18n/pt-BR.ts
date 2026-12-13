@@ -534,6 +534,7 @@ export const ptBR: Record<Entry, string> = {
   "help.seeAlso": "Veja também",
   "help.getting-started.title": "Primeiros passos",
   "help.import-from-ai.title": "Importar de um agente de IA",
+  "help.import-from-github.title": "Importar um estudo do GitHub",
   "help.study-and-drill.title": "Estudar e praticar",
   "help.exams.title": "Provas",
   "help.profiles-and-data.title": "Perfis e seus dados",
