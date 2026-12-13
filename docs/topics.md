@@ -1,0 +1,44 @@
+# Topics
+
+Topics group study content, for example Engineering > Calculus > Differentials.
+
+## Decisions
+
+- Topics form a tree of any depth.
+- A topic has one parent at most. Tags connect content across branches.
+- Notes, cards and questions can be attached at any level.
+- Drilling a topic includes everything under it, with questions and cards from all subtopics mixed together.
+- An import that names a missing topic is rejected, listing similar existing paths, unless it explicitly allows creating topics.
+
+## Changing the tree
+
+| Action | Behavior |
+| --- | --- |
+| Rename or move a topic | Content and review history go with it |
+| Merge two topics | Items and subtopics combine into one, keeping history |
+| Delete a topic | Only an empty topic can be deleted. Planned: show how many items are affected, then move them to the parent or another chosen topic |
+
+These actions are available only in the app, not to agents.
+
+As built:
+
+- Deleting content with a topic waits for a trash. Until then a delete never destroys content; only empty topics are simply removed.
+- Merging joins subtopics that share a name. If both topics use a `key`, the moved item gets a numbered suffix and the app lists the change.
+- A rename or move that would duplicate a sibling name is refused, suggesting a merge.
+- Merge and delete ask for confirmation and cannot be undone.
+
+## Paths
+
+In imports, a topic is written as a list of names from the top level down:
+
+```json
+"topic": ["Engineering", "Calculus", "Differentials"]
+```
+
+A list avoids reserving a separator character, so names may contain `/` or `>`.
+
+Names are unique among siblings, ignoring surrounding spaces and case (Unicode case folding on NFC text, not just ASCII).
+
+## Allowing new topics
+
+Permission to create topics is an option of the import, not part of the content: a `create_topics` argument (default `false`) on the MCP `import_content` tool, and a confirmation in the app.
