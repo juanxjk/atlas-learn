@@ -464,3 +464,30 @@ fn a_folder_holding_a_copy_of_a_listed_profile_is_refused() {
         "copy of a profile",
     );
 }
+
+#[test]
+fn the_old_database_of_a_moved_profile_is_marked_so_an_outside_writer_stops() {
+    let folder = Folder::new();
+    let (mut session, ana) = with_ana(&folder);
+    let there = folder.dir("elsewhere");
+    session
+        .set_folder(&ana, Some(&there), FolderMode::Move, NOW)
+        .unwrap();
+    drop(session);
+    let old = folder.own_place(&ana);
+    let kept = fs::read_dir(&old)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("profile.db.moved-") && !n.ends_with("wal"))
+        })
+        .expect("the old database is kept");
+    let error = Db::open_shared(&kept).err().unwrap().to_string();
+    assert!(error.contains("moved"), "{error}");
+    // The app itself still opens the kept copy, so nothing is lost to recovery by hand.
+    assert!(Db::open(&kept).is_ok());
+    // The new place is untouched by the mark and opens for sharing.
+    assert!(Db::open_shared(&pf::db_path(&there)).is_ok());
+}

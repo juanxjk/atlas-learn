@@ -11,7 +11,7 @@ Rules on branches, plans and commits are in `AGENTS.md` at the repository root. 
 
 - Pick a short kebab-case topic, such as `mcp-server`.
 - From the repository root (the main checkout, not another worktree): `git worktree add -b plans-<topic> worktrees/plans-<topic> documentation` (a plan branch starts from `documentation`; if that branch is missing, say so and use `--orphan` instead)
-- Write the plan to `worktrees/plans-<topic>/plan.md`, starting from [template.md](template.md). Extra notes go in more `.md` files. Nothing else goes on the branch.
+- Write the plan to `worktrees/plans-<topic>/plans/<topic>.md`, starting from [template.md](template.md). Extra notes go in more `.md` files under `plans/`. Never write the root `plan.md` (it holds another plan and collides on merge). Plan-branch commits change only `.md` files under `plans/`; the branch tree also holds the `code/` copy. Plans never contain tokens or personal data.
 - Commit it there with the `semantic-commit` skill, for example `docs(plan): draft mcp server plan`. Never push a `plans-*` or `documentation` branch.
 
 ## 2. Research before writing
@@ -31,6 +31,7 @@ The checklist is the heart of the plan. **Each item is exactly one commit** in C
 - A check is something that can fail, written as CI runs it (`.github/workflows/checks.yml`): a `cargo test --locked <filter>`, `cargo clippy --all-targets --locked -- -D warnings`, `pnpm check`, or a precise manual step in the app ("paste payload X; nothing executes").
 - Say which branch and worktree each item is committed on: the code branch (`dev` or a `feat/<topic>` branch in `worktrees/feat-<topic>`) or `documentation`. Design changes need a `docs(...)` item on `documentation` (AGENTS.md: update the docs when behavior changes).
 - If public users can see the change, add a `docs(readme)` item.
+- If people using the app can see the change, add a `docs(help)` item on the code branch (the `write-help-article` skill), so the help ships in the same PR. Fill in the plan's Digest section: no row stays blank; a change nobody sees says `n/a: <reason>`.
 - Steps that need the user (approve the plan, install a tool, push, merge, sign) are **gates**, listed separately. They are not checklist items.
 
 ## 4. Security, data and contract
@@ -50,7 +51,7 @@ The checklist is the heart of the plan. **Each item is exactly one commit** in C
 The plan and the code live on different branches, so a tick is a separate commit on the plan branch.
 
 1. Implement one item, run its check, commit it on the code branch. Never tick an item whose check failed or that is not committed.
-2. In `worktrees/plans-<topic>/plan.md`, change `[ ]` to `[x]` and append the short hash: `— check: ... — a1b2c3d`.
+2. In `worktrees/plans-<topic>/plans/<topic>.md`, change `[ ]` to `[x]` and append the short hash: `— check: ... — a1b2c3d`.
 3. Commit on the plan branch: `docs(plan): tick item N`. Several ticks may share one plan commit. Plan-branch commits are bookkeeping, not checklist items.
 4. If the code branch is rebased or squashed later, update the hashes.
 
@@ -67,4 +68,4 @@ Rework:
 
 ## Done
 
-The plan is done when every item is ticked or skipped with a reason, the gates are cleared or handed to the user, and the documentation branch matches the new behavior. Set `Status: done` and commit on the plan branch.
+The plan is done when every item is ticked or skipped with a reason, the gates are cleared or handed to the user, and the code is merged into `dev`. Then run the `digest-plan` skill: it brings the technical doc up to date, checks the help article, archives the plan on `documentation` as `plans/<topic>.md` with `Status: done (<date>)`, and cleans up. Do not merge the plan branch by hand, and never into `dev`.

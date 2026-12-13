@@ -127,7 +127,9 @@ impl Db {
             });
         }
 
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         tx.execute("INSERT INTO exams (started_at) VALUES (?1)", params![now])?;
         let exam = tx.last_insert_rowid();
         for (position, (id, revision, order)) in stored.iter().enumerate() {
@@ -152,7 +154,9 @@ impl Db {
         answers: &[Option<usize>],
         now: i64,
     ) -> Result<ExamResult> {
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let finished: Option<Option<i64>> = tx
             .query_row(
                 "SELECT finished_at FROM exams WHERE id = ?1",

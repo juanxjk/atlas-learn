@@ -52,11 +52,13 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Import content, with a ready-made prompt for your own AI agent
 - [x] Import instructions for one category only, in the language you choose
 - [ ] Optional note review with your own OpenRouter key
-- [ ] Let AI agents add content directly (MCP)
+- [x] Let AI agents add content directly (MCP)
 
 ## Interface
 
 - [x] About page
+- [x] Help section with guides in three languages
+- [ ] Help guides for every feature
 - [x] Color themes built in: light, dark, black-and-white (Vercel style), GitHub style and colorful
 - [ ] Color themes from an external provider
 - [ ] Your OpenRouter key in Settings

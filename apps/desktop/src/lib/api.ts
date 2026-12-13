@@ -58,6 +58,13 @@ export type ExamResult = {
 };
 export type PromptScope = "all" | "notes" | "cards" | "multiple_choice" | "challenges" | "code";
 export type PromptLanguage = { preset: "en" | "pt-BR" | "es" } | { other: string };
+/** The command and settings entry that connect an AI agent to the open profile. */
+export interface AgentSetup {
+  profile: string;
+  claude: string;
+  config: string;
+}
+
 /** What `import_prompt` takes. Everything but the scope is optional; null leaves it out. */
 export type PromptOptions = {
   scope: PromptScope;
@@ -244,6 +251,8 @@ export const appApi = {
   /** Makes the previewed study a new profile. It takes only the token of the preview. */
   githubImport: (token: string) => invoke<ImportedStudy>("github_import", { token }),
   githubCancel: () => invoke<void>("github_cancel"),
+  /** How to connect an AI agent (MCP) to the open profile. */
+  agentSetup: (profile: string) => invoke<AgentSetup>("agent_setup", { profile }),
 };
 
 export const appVersion = appApi.version;

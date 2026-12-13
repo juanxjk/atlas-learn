@@ -46,6 +46,10 @@ All study content is untrusted (it may come from an agent that read hostile page
 - Give icon-only controls, toolbars and regions an `aria-label` (see `NoteEditor.svelte`). Dialogs get a `role` (`alertdialog` for the unsaved-changes prompt).
 - Everything must work with the keyboard alone.
 
+## Help
+
+A new screen or a feature people use needs a help article in all three languages, in the same branch (`write-help-article`).
+
 ## Unsaved changes
 
 A component that edits text sets `unsaved.dirty` while its content differs from what it opened with, and clears `dirty` and `pending` when it closes (see `NoteEditor.svelte`). Navigation that could lose edits goes through `leave(() => ...)` from `unsaved.svelte.ts`; `App.svelte` shows the "Discard unsaved changes?" prompt.

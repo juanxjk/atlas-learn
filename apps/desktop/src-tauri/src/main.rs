@@ -24,7 +24,7 @@ use atlas_runner::judge::{self, Case, Limits, Report, Task};
 use atlas_runner::{Language, Outcome, process};
 use links::Link;
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 /// The open session, or why the data could not be opened. The window starts either
@@ -549,11 +549,137 @@ fn open() -> Result<Session, Box<dyn std::error::Error>> {
     Ok(Session::start(Profiles::new(path)?, now())?)
 }
 
+/// What an AI agent needs to start the MCP server: a command for Claude Code and the entry for
+/// the settings file of other agents. Both name this program with `--mcp`, so nothing else ships.
+#[derive(serde::Serialize)]
+struct AgentSetup {
+    /// The name of the profile the agent will write to.
+    profile: String,
+    claude: String,
+    config: String,
+}
+
+/// A word for a shell, whatever characters the path holds: single quotes on Unix, where nothing
+/// inside them is special, and double quotes on Windows, whose paths cannot contain one. Double
+/// quotes are exact for cmd and for PowerShell unless the path holds `$` or a backtick, which
+/// PowerShell reads; the JSON entry, which is not parsed by a shell, is the exact form there.
+fn shell_word(text: &str) -> String {
+    if cfg!(windows) {
+        format!("\"{text}\"")
+    } else {
+        format!("'{}'", text.replace('\'', "'\\''"))
+    }
+}
+
+fn agent_setup_for(program: &str, database: Option<&str>, id: &str, name: &str) -> AgentSetup {
+    let args = ["--mcp", "--profile-id", id];
+    let mut claude = String::from("claude mcp add atlas-learn");
+    if let Some(database) = database {
+        claude.push_str(&format!(
+            " -e {}",
+            shell_word(&format!("ATLAS_LEARN_DB={database}"))
+        ));
+    }
+    claude.push_str(&format!(" -- {}", shell_word(program)));
+    for arg in args {
+        claude.push_str(&format!(" {}", shell_word(arg)));
+    }
+    let mut entry = serde_json::json!({ "command": program, "args": args });
+    if let Some(database) = database {
+        entry["env"] = serde_json::json!({ "ATLAS_LEARN_DB": database });
+    }
+    let config = serde_json::json!({ "mcpServers": { "atlas-learn": entry } });
+    AgentSetup {
+        profile: name.to_string(),
+        claude,
+        config: serde_json::to_string_pretty(&config).unwrap_or_default(),
+    }
+}
+
+/// The AppImage file, when this program really runs from one: `APPIMAGE` is trusted only together
+/// with `APPDIR`, with this executable under it, and with `APPIMAGE` naming an existing file. Any
+/// other environment is ignored, so a stray variable cannot point the command somewhere else.
+fn appimage_file(
+    image: Option<std::ffi::OsString>,
+    dir: Option<std::ffi::OsString>,
+    exe: &std::path::Path,
+) -> Option<std::path::PathBuf> {
+    let image = std::path::PathBuf::from(image?);
+    let dir = std::path::PathBuf::from(dir?);
+    (image.is_absolute() && image.is_file() && !dir.as_os_str().is_empty() && exe.starts_with(&dir))
+        .then_some(image)
+}
+
+/// The setup for the open profile. Inside an AppImage the running file is a temporary mount, so
+/// the AppImage itself is named instead.
+#[tauri::command(async)]
+fn agent_setup(app: State<App>, profile: String) -> Reply<AgentSetup> {
+    let rejected =
+        |message: &str| -> Failure { atlas_core::Error::Rejected(message.to_string()).into() };
+    let session = app.session()?;
+    let list = session.list()?;
+    let name = list
+        .profiles
+        .iter()
+        .find(|p| p.id == profile && list.active.as_deref() == Some(p.id.as_str()))
+        .map(|p| p.name.clone())
+        .ok_or_else(|| rejected("that profile is not the one open"))?;
+    let exe = std::env::current_exe().map_err(|e| Failure::from(atlas_core::Error::Io(e)))?;
+    let program = appimage_file(
+        std::env::var_os("APPIMAGE"),
+        std::env::var_os("APPDIR"),
+        &exe,
+    )
+    .unwrap_or(exe);
+    let program = program
+        .to_str()
+        .ok_or_else(|| rejected("the path of this program is not valid text"))?;
+    let database = std::env::var("ATLAS_LEARN_DB").ok();
+    Ok(agent_setup_for(
+        program,
+        database.as_deref(),
+        &profile,
+        &name,
+    ))
+}
+
+/// How often the app looks for a write made by another program (the MCP server).
+const WATCH_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Tells the interface when another program has written to the open profile, so its lists
+/// and counts can be read again. It never waits for the session: if a command holds it, the check
+/// is made the next time round. Writes made by this app do not count.
+fn watch_for_outside_writes(handle: AppHandle) {
+    let mut last: Option<(String, i64)> = None;
+    loop {
+        std::thread::sleep(WATCH_EVERY);
+        let app = handle.state::<App>();
+        let Ok(session) = &app.0 else { continue };
+        let seen = match session.try_lock() {
+            Ok(guard) => guard.data_version(),
+            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner().data_version(),
+            Err(std::sync::TryLockError::WouldBlock) => continue,
+        };
+        if let (Some(before), Some(now)) = (&last, &seen)
+            && before.0 == now.0
+            && before.1 != now.1
+        {
+            let _ = handle.emit("data-changed", ());
+        }
+        last = seen;
+    }
+}
+
 fn main() {
     // The same program is the script runner: it must not open the database or a window.
     if std::env::args().nth(1).as_deref() == Some(process::ARGUMENT) {
         process::child_main();
         return;
+    }
+    // `--mcp` runs the MCP server for AI agents from this same program: no window, and the
+    // database is opened per call by the server, never by the app's own session.
+    if std::env::args().nth(1).as_deref() == Some("--mcp") {
+        std::process::exit(atlas_mcp::run_from_args(std::env::args().skip(2)));
     }
     let session = open().map(Mutex::new).map_err(|e| e.to_string());
     tauri::Builder::default()
@@ -561,6 +687,11 @@ fn main() {
         .manage(App(session))
         .manage(Runner::default())
         .manage(github::Preview::default())
+        .setup(|app| {
+            let handle = app.handle().clone();
+            std::thread::spawn(move || watch_for_outside_writes(handle));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             pick_folder,
             old_data_folder,
@@ -608,8 +739,82 @@ fn main() {
             github_preview,
             github_import,
             github_cancel,
+            agent_setup,
             open_link
         ])
         .run(tauri::generate_context!())
         .expect("could not start Atlas Learn");
+}
+
+#[cfg(test)]
+mod agent_setup_tests {
+    use super::*;
+
+    #[test]
+    fn the_command_quotes_a_path_with_spaces_and_quotes() {
+        let setup = agent_setup_for("/Apps/Atlas Learn/it's", None, "abc123", "Ana");
+        if cfg!(windows) {
+            return;
+        }
+        assert_eq!(
+            setup.claude,
+            "claude mcp add atlas-learn -- '/Apps/Atlas Learn/it'\\''s' '--mcp' '--profile-id' 'abc123'"
+        );
+        let config: serde_json::Value = serde_json::from_str(&setup.config).unwrap();
+        let entry = &config["mcpServers"]["atlas-learn"];
+        assert_eq!(entry["command"], "/Apps/Atlas Learn/it's");
+        assert_eq!(
+            entry["args"],
+            serde_json::json!(["--mcp", "--profile-id", "abc123"])
+        );
+        assert!(entry.get("env").is_none());
+    }
+
+    #[test]
+    fn a_development_database_travels_with_the_command() {
+        let setup = agent_setup_for("/p", Some("/tmp/dev.db"), "default", "Default");
+        if !cfg!(windows) {
+            assert!(
+                setup
+                    .claude
+                    .contains(" -e 'ATLAS_LEARN_DB=/tmp/dev.db' -- ")
+            );
+        }
+        let config: serde_json::Value = serde_json::from_str(&setup.config).unwrap();
+        assert_eq!(
+            config["mcpServers"]["atlas-learn"]["env"]["ATLAS_LEARN_DB"],
+            "/tmp/dev.db"
+        );
+    }
+
+    #[test]
+    fn the_appimage_is_used_only_with_its_mount_and_a_real_file() {
+        let dir = std::env::temp_dir().join(format!("atlas-appimage-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let image = dir.join("Atlas.AppImage");
+        std::fs::write(&image, b"x").unwrap();
+        let mount = std::ffi::OsString::from("/tmp/.mount_Atlas");
+        let exe = std::path::Path::new("/tmp/.mount_Atlas/usr/bin/atlas");
+        let some = |p: &std::path::Path| Some(p.as_os_str().to_owned());
+        assert_eq!(
+            appimage_file(some(&image), Some(mount.clone()), exe),
+            Some(image.clone())
+        );
+        // Without the mount, or with an executable elsewhere, the variable is ignored.
+        assert_eq!(appimage_file(some(&image), None, exe), None);
+        assert_eq!(
+            appimage_file(
+                some(&image),
+                Some(mount.clone()),
+                std::path::Path::new("/usr/bin/atlas")
+            ),
+            None
+        );
+        // A path that is not a file, or is relative, is ignored.
+        assert_eq!(
+            appimage_file(Some("missing.AppImage".into()), Some(mount), exe),
+            None
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

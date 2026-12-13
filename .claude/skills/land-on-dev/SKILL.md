@@ -39,8 +39,9 @@ A green feature branch does not prove the merge is green. If anything fails, fix
 ## 4. Afterwards
 
 - Do not push unless the user asks. Pushing `dev` starts CI on GitHub. Never push `documentation` or `plans-*`.
-- Update the plan's gates: in `worktrees/plans-<topic>/plan.md`, tick the merge gate and commit `docs(plan): tick merge gate` there. If every item and gate is now ticked, the plan is completed: merge `plans-<topic>` into `documentation` from `worktrees/documentation` (`git merge --no-ff plans-<topic>`). Never merge it into `dev`. If there is no plan branch (for example in a fresh clone), say so and skip this.
-- Offer to remove merged worktrees (`git worktree remove worktrees/feat-<topic>`, then `git branch -d <branch>`). Ask first; never remove one another agent is using or that has uncommitted work.
+- Update the plan's gates: in `worktrees/plans-<topic>/plans/<topic>.md`, tick the merge gate and commit `docs(plan): tick merge gate` there. If this was the last code branch of the plan and every item and gate except the digest is ticked, run the `digest-plan` skill (it archives the plan on `documentation` and removes the plan branch and worktree). Never merge a plan branch into `dev`. If there is no plan branch (for example in a fresh clone), say so and skip this.
+- Run the `sync-documentation` skill, so `code/` on `documentation` equals the new `dev`.
+- Remove the merged code worktree (`git worktree remove worktrees/feat-<topic>`, then `git branch -d <branch>`) as `AGENTS.md` says, only if it is clean and unused: never one another agent is using or that has uncommitted work. Plan worktrees are removed by `digest-plan`, not here.
 - Never rewrite pushed history: no rebase, reset or force-push of `dev` or any pushed branch. Undo with `git revert -m 1 <merge>` instead.
 
 Report: the merge commit, the check results, and what was not done (push, cleanup).

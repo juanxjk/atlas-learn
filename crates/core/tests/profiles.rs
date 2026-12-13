@@ -759,3 +759,40 @@ fn a_profile_removed_from_the_list_in_the_apps_own_place_can_be_opened_again() {
     session.switch(&ana, NOW).unwrap();
     assert_eq!(topic_names(session.db(&ana).unwrap()), ["Mine"]);
 }
+
+#[test]
+fn the_session_notices_a_write_by_another_program_and_not_its_own() {
+    let dir = std::env::temp_dir().join(format!("atlas-outside-{:x}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let store = Profiles::new(dir.join("atlas.db")).unwrap();
+    let mut session = Session::start(store, 100).unwrap();
+    let id = session.create("Ana").unwrap();
+    session.switch(&id, 100).unwrap();
+    let before = session.data_version().unwrap();
+    assert_eq!(before.0, id);
+
+    let options = atlas_core::ImportOptions {
+        create_topics: true,
+        update_existing: false,
+    };
+    let card = r#"{"version":1,"topic":["T"],"items":[{"type":"card","front":"f","back":"b"}]}"#;
+    session
+        .db(&id)
+        .unwrap()
+        .import(card, "app", options, 100)
+        .unwrap();
+    assert_eq!(
+        session.data_version().unwrap(),
+        before,
+        "its own write is not news"
+    );
+
+    let store = Profiles::new(dir.join("atlas.db")).unwrap();
+    let found = store.resolve_shared(Some(&id)).unwrap();
+    let mut outside = atlas_core::Db::open_shared(&found.db).unwrap();
+    let other = card.replace("\"T\"", "\"Other\"");
+    outside.import(&other, "mcp:test", options, 101).unwrap();
+    assert_ne!(session.data_version().unwrap(), before);
+    drop(session);
+    let _ = std::fs::remove_dir_all(dir);
+}

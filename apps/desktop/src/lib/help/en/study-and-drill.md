@@ -1,0 +1,21 @@
+# Study and drill
+
+## Read and edit
+
+- Open a topic and use **Browse** to see its notes, cards and questions.
+- Choose **Edit** on an item to change it, then **Save**.
+
+## Drill
+
+Drill shows you the items that are due for review.
+
+1. Start a session with **Start**.
+2. Read the card, then choose **Show answer**.
+3. Tell the app how it went: **Again** if you missed it, **Good** if you knew it.
+
+The app uses your answers to decide when to show each item again.
+
+## Tips
+
+- Short, regular sessions work better than one long one.
+- Keys are shown next to the buttons, so you can drill without the mouse.
