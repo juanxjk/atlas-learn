@@ -5,6 +5,8 @@ description: Add or change a Tauri command between the Atlas Learn interface and
 
 # Add a Tauri command
 
+Read `docs/architecture.md` and `docs/security.md` first, and update them if the command changes what they say.
+
 Commands are thin: the logic and validation live in `crates/core`, where they can be tested and reused by the planned MCP server. Plan the change first (`create-plan`); the security review has a row for commands and capabilities.
 
 ## 1. Core function

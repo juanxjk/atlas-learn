@@ -46,7 +46,9 @@ All study content is untrusted (it may come from an agent that read hostile page
 - Give icon-only controls, toolbars and regions an `aria-label` (see `NoteEditor.svelte`). Dialogs get a `role` (`alertdialog` for the unsaved-changes prompt).
 - Everything must work with the keyboard alone.
 
-## Help
+## Docs and help
+
+Read `docs/i18n.md`, `docs/themes.md` and `docs/shortcuts.md` when the component touches them, and update them in the same branch.
 
 A new screen or a feature people use needs a help article in all three languages, in the same branch (`write-help-article`).
 

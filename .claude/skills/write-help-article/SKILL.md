@@ -5,7 +5,7 @@ description: Write or change a help article in the Atlas Learn app, in English, 
 
 # Write a help article
 
-The Help section is the documentation for people using the app. Technical material goes on `documentation`, never here. Rules are in `AGENTS.md`; commit format in `semantic-commit`.
+The Help section is the documentation for people using the app. Technical material goes in `docs/`, never here. Rules are in `AGENTS.md`; commit format in `semantic-commit`.
 
 ## Where things are
 

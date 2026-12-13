@@ -1,0 +1,24 @@
+# Architecture
+
+A desktop app built with [Tauri](https://tauri.app): the interface is HTML rendered in a native window, and the logic is Rust. Data is stored in a local SQLite file, and no web server is needed. In the app you read notes, drill, and upload or paste content. Content from an AI agent or typed by hand goes through the same validation.
+
+The app makes no network calls: AI agents connect to it, and it calls no AI provider.
+
+The code is a Cargo workspace:
+
+| Part | Role |
+| --- | --- |
+| `core` | Import format, validation, storage and scheduling |
+| `desktop` | The Tauri app, whose interface calls `core` through Tauri commands |
+| `runner` | Restricted Lua and JavaScript, run in a child process; also judges coding challenges |
+| `mcp` | `atlas-mcp`: the MCP server for AI agents, built on `core`. The app runs it with `--mcp`; `atlas-learn-mcp` is the same code as its own program |
+
+The frontend is [Svelte](https://svelte.dev) with TypeScript.
+
+```
+AI agent (MCP) ──────┐
+                     ├─▶ validation ──▶ SQLite ──▶ drilling
+file or pasted JSON ─┘
+```
+
+See also [data model](data-model.md), [scheduling](scheduling.md) and [security](security.md).
