@@ -39,6 +39,8 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - A fresh clone will not have it. If so, carry on without it and say that it is missing.
 - If the branch exists but the worktree is missing: `git worktree add worktrees/documentation documentation`
 - `README.md` on `dev` only presents the project. Keep it short and non-technical; technical material goes on `documentation`.
+- There are two kinds of documentation. **Technical documentation** (for developers and agents, how things work now) is the topic files on `documentation`; it describes current behavior, not history, and marks what is not built with `Planned:`. **User help** (for people using the app) is the Help section in the app: Markdown articles in `apps/desktop/src/lib/help/`, in all three languages, with no internals and no links; use the `write-help-article` skill. Plans (history and decisions) are archived on `documentation` under `plans/<topic>.md`.
+- `documentation` keeps a copy of `dev` under `code/`. After anything lands on `dev`, run the `sync-documentation` skill.
 
 ## Plans
 
@@ -46,8 +48,10 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - A plan has a checklist, and every checklist item is one commit.
 - Write a plan and get it approved before starting implementation work.
 - Every plan has its own branch named `plans-<topic>`, started from the `documentation` branch and checked out in `worktrees/plans-<topic>`: `git worktree add -b plans-<topic> worktrees/plans-<topic> documentation`
-- When the plan is completed, merge `plans-<topic>` into `documentation` (in `worktrees/documentation`). Never merge a plan branch into `dev`.
-- Plan branches contain only `.md` files.
+- A plan is written to `plans/<topic>.md` on its branch, never to a root `plan.md`.
+- Every plan has a Digest section: which technical doc changes, and which help article (or `n/a` with a reason). A plan with user-visible changes and no help article is incomplete.
+- When the code is merged, run the `digest-plan` skill: it updates the technical doc, checks the help article, archives the plan on `documentation` and cleans up. Never merge a plan branch into `dev`.
+- Plan-branch commits change only `.md` files under `plans/` (the branch tree also holds the `code/` copy).
 - Plan branches are local only. Never push them.
 
 ## Project rules
@@ -66,7 +70,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - User data stays on the user's machine. Require no account or remote server.
 - The app calls no AI provider. Agents connect to it.
 - All content, from any source, passes the same validation.
-- When behavior or design changes, update the documentation branch too.
+- When behavior or design changes, update the technical doc on the `documentation` branch too and, if users see the change, the help article in the same piece of work (same branch and PR).
 
 ## Commits
 
@@ -88,4 +92,4 @@ The `semantic-commit` skill in `.claude/skills/` walks through the steps.
 
 ## Skills
 
-`.claude/skills/` holds: `create-plan`, `semantic-commit`, `create-pr`, `land-on-dev`, `run-app`, `verify-ui`, `create-component`, `create-test`, `add-tauri-command`, `change-database-schema`, `contract-sync`, `seed-content`.
+`.claude/skills/` holds: `create-plan`, `digest-plan`, `sync-documentation`, `write-help-article`, `semantic-commit`, `create-pr`, `land-on-dev`, `run-app`, `verify-ui`, `create-component`, `create-test`, `add-tauri-command`, `change-database-schema`, `contract-sync`, `seed-content`.
