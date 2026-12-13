@@ -359,7 +359,7 @@ pub fn topic_name(name: &str) -> crate::Result<String> {
 
 /// Invisible formatting characters (Unicode category Cf): zero-width spaces and joiners, direction
 /// marks and isolates, the byte order mark, soft hyphens, tags and the like.
-pub(crate) fn invisible(c: char) -> bool {
+pub fn invisible(c: char) -> bool {
     matches!(
         c,
         '\u{ad}'

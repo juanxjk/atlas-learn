@@ -1149,7 +1149,7 @@ fn is_id(id: &str) -> bool {
 }
 
 /// The rules for topic names, on one line and shorter.
-fn valid_name(name: &str) -> Result<String> {
+pub fn valid_name(name: &str) -> Result<String> {
     let name = format::topic_name(name)?;
     if name.chars().any(char::is_control) {
         return Err(Error::Invalid(vec![
