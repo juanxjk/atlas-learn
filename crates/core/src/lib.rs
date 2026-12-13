@@ -16,6 +16,7 @@ pub mod prompt;
 pub mod seed;
 pub mod study;
 pub mod topics;
+pub mod undo;
 
 pub use db::{Db, ImportOptions, ImportReport};
 
