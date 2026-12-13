@@ -468,6 +468,11 @@ export const en = {
   "help.topics": "Help topics",
   "help.missing": "This article is not available.",
   "help.seeAlso": "See also",
+  "help.getting-started.title": "Getting started",
+  "help.import-from-ai.title": "Import from an AI agent",
+  "help.study-and-drill.title": "Study and drill",
+  "help.exams.title": "Exams",
+  "help.profiles-and-data.title": "Profiles and your data",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

@@ -468,4 +468,9 @@ export const es: Record<Entry, string> = {
   "help.topics": "Temas de ayuda",
   "help.missing": "Este artículo no está disponible.",
   "help.seeAlso": "Véase también",
+  "help.getting-started.title": "Primeros pasos",
+  "help.import-from-ai.title": "Importar desde un agente de IA",
+  "help.study-and-drill.title": "Estudiar y practicar",
+  "help.exams.title": "Exámenes",
+  "help.profiles-and-data.title": "Perfiles y tus datos",
 };

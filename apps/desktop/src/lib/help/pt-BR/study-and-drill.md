@@ -1,0 +1,21 @@
+# Estudar e praticar
+
+## Ler e editar
+
+- Abra um tópico e use **Explorar** para ver suas notas, cartões e questões.
+- Escolha **Editar** em um item para alterá-lo e depois **Salvar**.
+
+## Praticar
+
+O Praticar mostra os itens que estão na hora de revisar.
+
+1. Comece uma sessão com **Iniciar**.
+2. Leia o cartão e escolha **Mostrar resposta**.
+3. Diga ao app como foi: **De novo** se você errou, **Bom** se você sabia.
+
+O app usa suas respostas para decidir quando mostrar cada item de novo.
+
+## Dicas
+
+- Sessões curtas e regulares funcionam melhor do que uma só longa.
+- As teclas aparecem ao lado dos botões, para você praticar sem o mouse.

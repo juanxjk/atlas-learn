@@ -468,4 +468,9 @@ export const ptBR: Record<Entry, string> = {
   "help.topics": "Tópicos de ajuda",
   "help.missing": "Este artigo não está disponível.",
   "help.seeAlso": "Veja também",
+  "help.getting-started.title": "Primeiros passos",
+  "help.import-from-ai.title": "Importar de um agente de IA",
+  "help.study-and-drill.title": "Estudar e praticar",
+  "help.exams.title": "Provas",
+  "help.profiles-and-data.title": "Perfis e seus dados",
 };
