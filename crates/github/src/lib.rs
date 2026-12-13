@@ -4,7 +4,13 @@
 //! MCP server, which links `core`, still has no network code.
 
 pub mod archive;
+pub mod download;
+mod http;
 pub mod link;
 
 pub use archive::{ArchiveError, Manifest, Study, StudyFile, read_study};
+pub use download::{
+    DownloadError, MAX_DOWNLOAD_BYTES, Response, Transport, TransportError, download,
+};
+pub use http::Https;
 pub use link::{LinkError, Repo};
