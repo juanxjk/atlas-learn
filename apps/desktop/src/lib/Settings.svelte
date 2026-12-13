@@ -20,9 +20,11 @@
     setup = null;
     setupError = "";
     if (!active) return;
+    // A reply for a profile that is no longer the open one is dropped.
+    const current = () => profiles.list?.active === active;
     appApi.agentSetup(active).then(
-      (found) => (setup = found),
-      (e) => (setupError = failure(e).message || t("agents.failed")),
+      (found) => current() && (setup = found),
+      (e) => current() && (setupError = failure(e).message || t("agents.failed")),
     );
   });
 

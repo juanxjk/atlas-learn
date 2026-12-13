@@ -91,13 +91,15 @@
     load();
   });
   // Items an agent added to this topic appear without a restart. While something is being edited
-  // the list stays as it is, and a saved edit reads it again as before.
+  // the list stays as it is and is read again when the editor closes, saved or not.
   let seen = outside.count;
+  let stale = false;
   $effect(() => {
     const now = outside.count;
     if (now === seen) return;
     seen = now;
-    if (!editing && !drawing) untrack(load);
+    if (untrack(() => !editing && !drawing)) untrack(load);
+    else stale = true;
   });
 
   /** A learned item that was just saved: the user chooses whether it goes back to active. */
@@ -111,7 +113,8 @@
       askReset = edited && isLearned(edited) ? edited : null;
       load();
       done();
-    }
+    } else if (stale) load();
+    stale = false;
   }
 
   async function answerReset(reset: boolean) {

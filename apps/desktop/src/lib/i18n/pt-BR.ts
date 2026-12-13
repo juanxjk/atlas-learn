@@ -409,7 +409,7 @@ export const ptBR: Record<Entry, string> = {
   "settings.appearance": "Aparência",
   "settings.language": "Idioma",
   "settings.agents": "Agentes de IA",
-  "agents.intro": "Agentes que aceitam MCP, como o Claude Code, podem ler e buscar neste perfil e adicionar anotações, cartões e questões de múltipla escolha, no mesmo formato da tela de Importar. Eles não podem apagar nada, mover tópicos nem mudar o seu histórico de revisões.",
+  "agents.intro": "Agentes que aceitam MCP, como o Claude Code, podem ler e buscar neste perfil e adicionar anotações, cartões e questões de múltipla escolha, no mesmo formato da tela de Importar. Eles não podem apagar nada, mover tópicos nem mudar o seu histórico de revisões, mas importar de novo um item com a mesma chave e com atualizar existentes ligado o substitui, até um que você mesmo importou.",
   "agents.writesTo": "Os agentes escrevem em: {name}",
   "agents.warning": "O que um agente adiciona vai direto para este perfil, e uma importação ainda não pode ser desfeita. Confira em Explorar.",
   "agents.claude": "Adicione ao Claude Code com este comando:",
