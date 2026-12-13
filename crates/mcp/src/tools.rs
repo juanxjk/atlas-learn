@@ -42,7 +42,7 @@ pub struct ToolError {
 }
 
 impl ToolError {
-    fn rejected(message: impl Into<String>) -> Self {
+    pub(crate) fn rejected(message: impl Into<String>) -> Self {
         Self {
             code: "rejected".into(),
             message: message.into(),

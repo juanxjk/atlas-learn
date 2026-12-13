@@ -18,6 +18,10 @@ use crate::{Config, tools};
 /// makes a payload at the import limit several times longer on the wire, so this is far above it;
 /// `Args::content` gives the precise size error. Anything bigger is dropped by the transport and
 /// the connection stays up.
+/// Calls that may wait behind the one running, so a client that sends many large calls at once
+/// cannot fill memory with parsed requests.
+const MAX_WAITING: usize = 4;
+
 const MAX_LINE: usize = 32 * 1024 * 1024;
 
 const INSTRUCTIONS: &str = "Atlas Learn stores study material (notes, quick cards, multiple-choice questions) on the user's computer. \
@@ -32,6 +36,8 @@ pub struct Server {
     config: Arc<Config>,
     /// One call at a time: a waiting database must not pile up threads or reorder writes.
     gate: Arc<tokio::sync::Mutex<()>>,
+    /// Calls running or waiting for the gate; more than [`MAX_WAITING`] are refused as busy.
+    waiting: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl Server {
@@ -39,6 +45,7 @@ impl Server {
         Self {
             config: Arc::new(config),
             gate: Arc::new(tokio::sync::Mutex::new(())),
+            waiting: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         }
     }
 }
@@ -164,6 +171,23 @@ impl ServerHandler for Server {
             .unwrap_or_default();
         let name = request.name.to_string();
         let config = Arc::clone(&self.config);
+        struct Slot(Arc<std::sync::atomic::AtomicUsize>);
+        impl Drop for Slot {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+        let _slot = Slot(Arc::clone(&self.waiting));
+        if self
+            .waiting
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+            > MAX_WAITING
+        {
+            return Ok(result(Err(tools::ToolError::rejected(
+                "busy: too many calls are waiting; wait for the earlier ones to finish",
+            )))
+            .into());
+        }
         let _turn = self.gate.lock().await;
         let outcome = tokio::task::spawn_blocking(move || {
             tools::call(&config, &client, &name, request.arguments)
