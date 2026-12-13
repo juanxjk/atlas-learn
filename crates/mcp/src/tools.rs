@@ -50,6 +50,17 @@ impl ToolError {
         }
     }
 
+    /// Reading or writing is switched off for the profile, in the app.
+    fn disabled(what: &str) -> Self {
+        Self {
+            code: "agents_disabled".into(),
+            message: format!(
+                "{what} by agents is switched off for this profile in Atlas Learn. Tell the user; do not try again"
+            ),
+            details: Vec::new(),
+        }
+    }
+
     pub fn to_json(&self) -> Value {
         json!({ "error": { "code": self.code, "message": self.message, "details": self.details } })
     }
@@ -83,18 +94,41 @@ fn unix_now() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
-fn open_profile(config: &Config) -> Result<(SharedProfile, Db), ToolError> {
+/// What a tool does with the profile, which the user can switch off for agents.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Need {
+    Read,
+    Write,
+}
+
+/// The profile as the app lists it, with the user's switches read now, so a change in the app
+/// holds from the next call without restarting anything.
+fn resolve(config: &Config) -> Result<SharedProfile, ToolError> {
     let store = Profiles::new(config.main_db.clone())?;
-    let profile = store.resolve_shared(config.profile_id.as_deref())?;
-    let db = Db::open_shared(&profile.db)?;
+    Ok(store.resolve_shared(config.profile_id.as_deref())?)
+}
+
+fn open_with(profile: &SharedProfile, need: Need) -> Result<Db, ToolError> {
+    match need {
+        Need::Read if !profile.access.read => return Err(ToolError::disabled("reading")),
+        Need::Write if !profile.access.write => return Err(ToolError::disabled("writing")),
+        _ => {}
+    }
+    Ok(Db::open_shared(&profile.db)?)
+}
+
+fn open_profile(config: &Config, need: Need) -> Result<(SharedProfile, Db), ToolError> {
+    let profile = resolve(config)?;
+    let db = open_with(&profile, need)?;
     Ok((profile, db))
 }
 
 /// Checks that the profile can be served, for a clear message at start.
 pub fn check_ready(config: &Config) -> Result<(), ToolError> {
     // The whole-file check costs as much as the database is large, so it is made once, here.
-    let (_, db) = open_profile(config)?;
-    db.check_integrity()?;
+    // The switches do not matter here: a profile with agents switched off can still be served.
+    let profile = resolve(config)?;
+    Db::open_shared(&profile.db)?.check_integrity()?;
     Ok(())
 }
 
@@ -224,7 +258,7 @@ pub fn call(
         "list_topics" => {
             let depth = args.number("max_depth", 1, 16)?.unwrap_or(16);
             args.finish()?;
-            let (profile, db) = open_profile(config)?;
+            let (profile, db) = open_profile(config, Need::Read)?;
             let found = db.topic_paths(depth)?;
             let topics: Vec<Value> = found
                 .topics
@@ -247,7 +281,7 @@ pub fn call(
                 .number("limit", 1, agent::MAX_RESULTS as u64)?
                 .unwrap_or(10);
             args.finish()?;
-            let (profile, db) = open_profile(config)?;
+            let (profile, db) = open_profile(config, Need::Read)?;
             let found = db.search_items(&query, within.as_deref(), limit)?;
             let results: Vec<Value> = found
                 .hits
@@ -268,7 +302,7 @@ pub fn call(
             };
             let parsed = args.content();
             args.finish()?;
-            let (profile, db) = open_profile(config)?;
+            let profile = resolve(config)?;
             let payload = match parsed {
                 Ok(payload) => payload,
                 Err(error) if error.code == "invalid_format" => {
@@ -279,12 +313,30 @@ pub fn call(
             if let Err(Error::Invalid(list)) = check_agent_kinds(&payload) {
                 return Ok(with_profile(&profile, invalid(list)));
             }
+            // The preview reads what the profile holds (topics and keys), so with reading switched
+            // off only the format is checked.
+            if !profile.access.read {
+                return Ok(with_profile(
+                    &profile,
+                    object(json!({
+                        "valid": true,
+                        "problems": [],
+                        "checked_against_profile": false,
+                        "topic_exists": false,
+                        "would_add": 0,
+                        "would_update": 0,
+                        "would_leave_unchanged": 0,
+                    })),
+                ));
+            }
+            let db = open_with(&profile, Need::Read)?;
             let preview = db.preview_import(&payload, options)?;
             with_profile(
                 &profile,
                 object(json!({
                     "valid": preview.problems.is_empty(),
                     "problems": preview.problems.iter().map(|p| clean(p, MAX_PROBLEM)).collect::<Vec<_>>(),
+                    "checked_against_profile": true,
                     "topic_exists": preview.topic_exists,
                     "would_add": preview.would_add,
                     "would_update": preview.would_update,
@@ -300,7 +352,7 @@ pub fn call(
             let payload = args.content()?;
             args.finish()?;
             check_agent_kinds(&payload)?;
-            let (profile, mut db) = open_profile(config)?;
+            let (profile, mut db) = open_profile(config, Need::Write)?;
             let report = db.import_payload(&payload, &source_for(client), options, unix_now())?;
             with_profile(
                 &profile,
@@ -324,6 +376,7 @@ fn invalid(problems: Vec<String>) -> Map<String, Value> {
     object(json!({
         "valid": false,
         "problems": problems,
+        "checked_against_profile": false,
         "topic_exists": false,
         "would_add": 0,
         "would_update": 0,

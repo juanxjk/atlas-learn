@@ -35,6 +35,7 @@ fn scratch() -> Scratch {
     let main = dir.join("dev.db");
     let session = Session::start(Profiles::new(main.clone()).unwrap(), 100).unwrap();
     let id = session.create("Ana").unwrap();
+    session.set_agents_access(&id, None, Some(true)).unwrap();
     drop(session);
     Scratch { dir, main, id }
 }
