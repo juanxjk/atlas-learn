@@ -197,6 +197,9 @@ pub fn default_path() -> Option<PathBuf> {
 
 pub struct Db {
     pub(crate) conn: Connection,
+    /// Opened by a program beside the app: it refuses a profile marked as moved. The app itself
+    /// may open a marked file, for instance a kept copy that the user added back by hand.
+    shared: bool,
 }
 
 impl Db {
@@ -235,7 +238,7 @@ impl Db {
                 "this profile was written by a newer Atlas Learn (schema version {version}); update this program to match the app"
             )));
         }
-        Ok(Self { conn })
+        Ok(Self { conn, shared: true })
     }
 
     /// Reads the whole file to look for damage. It costs as much as the database is large, so a
@@ -301,7 +304,10 @@ impl Db {
                         if now_at == 1 {
                             return Err(e);
                         }
-                        return Ok(Self { conn });
+                        return Ok(Self {
+                            conn,
+                            shared: false,
+                        });
                     }
                 }
                 conn.execute_batch(&format!(
@@ -314,7 +320,10 @@ impl Db {
                 )));
             }
         }
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            shared: false,
+        })
     }
 
     pub fn is_empty(&self) -> Result<bool> {
@@ -351,7 +360,7 @@ impl Db {
         // Another program may have migrated the database or moved the profile since it was opened.
         let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
         let mark: i64 = tx.pragma_query_value(None, "application_id", |r| r.get(0))?;
-        if version != SCHEMA_VERSION || mark == MOVED_MARK {
+        if version != SCHEMA_VERSION || (self.shared && mark == MOVED_MARK) {
             return Err(Error::Rejected(
                 "the profile changed while it was open, so nothing was imported; try again".into(),
             ));

@@ -409,7 +409,7 @@ export const en = {
   "settings.appearance": "Appearance",
   "settings.language": "Language",
   "settings.agents": "AI agents",
-  "agents.intro": "Agents that support MCP, such as Claude Code, can read and search this profile and add notes, cards and multiple-choice questions to it, in the same format as the Import screen. They cannot delete anything, move topics or change your review history, but importing an item again with the same key and update existing turned on replaces it, even one you imported yourself.",
+  "agents.intro": "Agents that support MCP, such as Claude Code, can read and search this profile and add notes, cards and multiple-choice questions to it, in the same format as the Import screen. They cannot delete anything, move topics or change your review history, but importing an item again with the same key and “Update items that have the same key” turned on replaces it, even one you imported yourself.",
   "agents.writesTo": "Agents write to: {name}",
   "agents.warning": "What an agent adds goes straight into this profile, and an import cannot be undone yet. Check it in Browse.",
   "agents.claude": "Add it to Claude Code with this command:",

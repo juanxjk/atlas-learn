@@ -31,6 +31,9 @@ pub struct TopicPath {
     pub notes: i64,
     pub cards: i64,
     pub questions: i64,
+    /// True when a name in `path` was shortened or had characters removed, so it is no longer the
+    /// exact name: an agent must not import into it by that path.
+    pub altered: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,21 +105,25 @@ fn flatten(
     max_depth: usize,
     out: &mut Vec<TopicPath>,
     truncated: &mut bool,
+    altered: bool,
 ) {
     for topic in topics {
         if out.len() >= MAX_TOPICS {
             *truncated = true;
             return;
         }
-        prefix.push(clean(&topic.name, MAX_LABEL));
+        let name = clean(&topic.name, MAX_LABEL);
+        let altered = altered || name != topic.name;
+        prefix.push(name);
         out.push(TopicPath {
+            altered,
             path: prefix.clone(),
             notes: topic.notes,
             cards: topic.cards,
             questions: topic.questions,
         });
         if prefix.len() < max_depth {
-            flatten(&topic.children, prefix, max_depth, out, truncated);
+            flatten(&topic.children, prefix, max_depth, out, truncated, altered);
         } else if !topic.children.is_empty() {
             *truncated = true;
         }
@@ -140,6 +147,7 @@ impl Db {
             max_depth,
             &mut topics,
             &mut truncated,
+            false,
         );
         Ok(TopicPaths { topics, truncated })
     }
@@ -153,6 +161,8 @@ pub struct Hit {
     pub kind: &'static str,
     pub key: Option<String>,
     pub snippet: String,
+    /// True when the topic path or the key above is not exact (see [`TopicPath::altered`]).
+    pub altered: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -315,11 +325,16 @@ impl Db {
                 .iter()
                 .position(|t| t.contains(first))
                 .map_or(texts[0], |i| texts[i]);
+            let topic: Vec<String> = path.iter().map(|n| clean(n, MAX_LABEL)).collect();
+            let key_clean = key.map(|k| clean(k, MAX_LABEL));
+            let altered = topic.iter().zip(path.iter()).any(|(c, n)| c != n.as_str())
+                || key_clean.as_deref() != key;
             hits.push(Hit {
-                topic: path.iter().map(|n| clean(n, MAX_LABEL)).collect(),
+                topic,
                 kind,
-                key: key.map(|k| clean(k, MAX_LABEL)),
+                key: key_clean,
                 snippet: snippet(field, first),
+                altered,
             });
         }
         Ok(Found { hits, truncated })

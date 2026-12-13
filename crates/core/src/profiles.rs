@@ -488,7 +488,8 @@ impl Profiles {
             ));
         }
         let db = profile_folder::db_path(&folder);
-        if !db.is_file() {
+        // A link could point at another profile's database, so only a plain file is served.
+        if !profile_folder::is_plain_file(&db) {
             return Err(Error::Rejected(
                 "the file of this profile is missing".into(),
             ));
@@ -1392,6 +1393,21 @@ mod resolve_profile {
         assert_eq!(found.name, "Other");
         assert!(store.resolve_shared(Some("0000000000000000")).is_err());
         assert_eq!(fs::read(&store.app_path).unwrap(), before);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_database_is_not_served() {
+        let (store, dir) = store("link");
+        let session = Session::start(Profiles::new(dir.join("dev.db")).unwrap(), 100).unwrap();
+        let other = session.create("Other").unwrap();
+        drop(session);
+        let db = profile_folder::db_path(&store.root.join(&other));
+        let real = dir.join("elsewhere.db");
+        fs::rename(&db, &real).unwrap();
+        std::os::unix::fs::symlink(&real, &db).unwrap();
+        assert!(store.resolve_shared(Some(&other)).is_err());
         fs::remove_dir_all(dir).unwrap();
     }
 

@@ -90,6 +90,15 @@ fn get_format_matches_the_core_and_needs_no_profile() {
 }
 
 #[test]
+fn get_format_tells_the_agent_to_call_tools_not_to_reply_in_chat() {
+    let s = scratch();
+    let found = run(&s, "get_format", json!({})).unwrap();
+    let text = found["instructions"].as_str().unwrap();
+    assert!(!text.contains("Reply with a single JSON object"), "{text}");
+    assert!(text.contains("pass it as `content`"));
+}
+
+#[test]
 fn the_tool_list_is_exactly_the_five_and_none_can_delete() {
     assert_eq!(
         tools::TOOLS,
@@ -247,6 +256,33 @@ fn validate_counts_what_import_does_and_writes_nothing() {
         ),
         (Some(2), Some(0))
     );
+}
+
+#[test]
+fn names_and_keys_that_were_cleaned_are_marked_altered() {
+    let s = scratch();
+    let odd = "Rust  Basics";
+    let c = json!({ "version": 1, "topic": [odd, "Plain"], "items": [
+        { "type": "card", "key": "k\u{200B}1", "front": "needle front", "back": "b" }] });
+    import(&s, c, json!({ "create_topics": true })).unwrap();
+    let topics = run(&s, "list_topics", json!({})).unwrap();
+    let list = topics["topics"].as_array().unwrap();
+    assert_eq!(list[0]["altered"], true, "{topics}");
+    assert_eq!(
+        list[1]["altered"], true,
+        "a child of an altered topic is altered too"
+    );
+    let found = run(&s, "search_items", json!({ "query": "needle" })).unwrap();
+    assert_eq!(found["results"][0]["altered"], true, "{found}");
+    // Exact names are not marked.
+    import(
+        &s,
+        payload(&["Clean"], json!([card("k1", "other")])),
+        json!({ "create_topics": true }),
+    )
+    .unwrap();
+    let found = run(&s, "search_items", json!({ "query": "other" })).unwrap();
+    assert_eq!(found["results"][0]["altered"], false, "{found}");
 }
 
 #[test]

@@ -230,7 +230,7 @@ pub fn call(
                 .topics
                 .iter()
                 .map(|t| {
-                    json!({ "path": t.path, "notes": t.notes, "cards": t.cards, "questions": t.questions })
+                    json!({ "path": t.path, "notes": t.notes, "cards": t.cards, "questions": t.questions, "altered": t.altered })
                 })
                 .collect();
             with_profile(
@@ -253,7 +253,7 @@ pub fn call(
                 .hits
                 .iter()
                 .map(|h| {
-                    json!({ "topic": h.topic, "type": h.kind, "key": h.key, "snippet": h.snippet })
+                    json!({ "topic": h.topic, "type": h.kind, "key": h.key, "snippet": h.snippet, "altered": h.altered })
                 })
                 .collect();
             with_profile(

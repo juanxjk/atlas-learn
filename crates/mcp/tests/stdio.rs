@@ -236,6 +236,33 @@ fn a_payload_over_the_import_limit_gets_an_error_and_imports_nothing() {
 }
 
 #[test]
+fn a_line_between_the_default_and_our_cap_is_read_and_answered() {
+    let s = scratch();
+    let mut client = Client::start(&s);
+    client.handshake();
+    // 17 MiB is over the transport's own default of 16 MiB, so only our 32 MiB cap lets it in.
+    // It is far over the import limit, so the answer is the size error, and nothing is imported.
+    let big = "x".repeat(17 * 1024 * 1024);
+    let content = json!({ "version": 1, "topic": ["Huge"], "items": [{ "type": "note", "title": "t", "body": big }] });
+    let done = client.call(
+        "import_content",
+        json!({ "content": content, "create_topics": true }),
+    );
+    assert_eq!(
+        done["result"]["isError"],
+        true,
+        "{}",
+        &done.to_string()[..200]
+    );
+    assert!(
+        done.to_string().contains("over"),
+        "{}",
+        &done.to_string()[..200]
+    );
+    client.finish();
+}
+
+#[test]
 fn a_message_over_the_line_limit_is_dropped_and_the_connection_survives() {
     let s = scratch();
     let mut client = Client::start(&s);

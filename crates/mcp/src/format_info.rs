@@ -5,6 +5,15 @@ use atlas_core::format::{MAX_DEPTH, MAX_ERRORS, MAX_ITEMS, MAX_PAYLOAD_BYTES, MA
 use atlas_core::prompt::{self, Scope};
 use serde_json::{Value, json};
 
+/// The shared instructions were written for a reply pasted into the app. Here the payload goes in
+/// a tool call, so the opening line says that instead; the rest is the same text.
+fn for_tools(text: &str) -> String {
+    text.replace(
+        "Reply with a single JSON object and nothing else:",
+        "Build a single JSON object and pass it as `content` to validate_content, then import_content. Do not print it in the chat. The object is:",
+    )
+}
+
 /// The payload an agent sends, as a JSON Schema. Written by hand, and tested against the example
 /// and against the real validation.
 pub fn schema() -> Value {
@@ -88,7 +97,7 @@ pub fn get_format() -> Value {
             "max_problems_listed": MAX_ERRORS,
         },
         "item_types": ["note", "card", "multiple_choice"],
-        "instructions": prompt::text(Scope::All),
+        "instructions": for_tools(&prompt::text(Scope::All)),
         "schema": schema(),
         "example": example(),
     })

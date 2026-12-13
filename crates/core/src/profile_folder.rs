@@ -184,6 +184,12 @@ fn quick_check(path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// A regular file that is not a link: a link in a profile folder could lead to another profile's
+/// database.
+pub fn is_plain_file(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_file())
+}
+
 /// Checks a folder the user points at before it is used as a profile. Its database never went
 /// through import validation, so it is opened read-only with the schema not trusted.
 pub fn check_foreign(folder: &Path) -> Result<Manifest> {
@@ -191,7 +197,7 @@ pub fn check_foreign(folder: &Path) -> Result<Manifest> {
         .ok_or_else(|| Error::Rejected("that folder does not hold a profile".into()))?;
     let db = db_path(folder);
     let unreadable = || Error::Rejected("that folder does not hold a readable profile".into());
-    if !db.is_file() {
+    if !is_plain_file(&db) {
         return Err(unreadable());
     }
     let conn = Connection::open_with_flags(&db, OpenFlags::SQLITE_OPEN_READ_ONLY)
