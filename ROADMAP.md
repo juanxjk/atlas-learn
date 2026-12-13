@@ -52,7 +52,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Import content, with a ready-made prompt for your own AI agent
 - [x] Import instructions for one category only, in the language you choose
 - [ ] Optional note review with your own OpenRouter key
-- [ ] Let AI agents add content directly (MCP)
+- [x] Let AI agents add content directly (MCP)
 
 ## Interface
 

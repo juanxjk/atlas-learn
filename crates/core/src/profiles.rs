@@ -173,6 +173,16 @@ impl Session {
         })
     }
 
+    /// The open profile and its database's change counter (see [`Db::data_version`]), or nothing
+    /// when no profile is open. A change in the number, for the same profile, means a program
+    /// outside this one wrote to it.
+    pub fn data_version(&self) -> Option<(String, i64)> {
+        match (&self.active, &self.db) {
+            (Some(id), Some(db)) => db.data_version().ok().map(|v| (id.clone(), v)),
+            _ => None,
+        }
+    }
+
     /// The database, only if `profile` is the one open.
     pub fn db(&mut self, profile: &str) -> Result<&mut Db> {
         match (&self.active, &mut self.db) {
@@ -285,6 +295,8 @@ impl Session {
         };
         let mut made: Vec<PathBuf> = Vec::new();
         let mut lock_new = false;
+        let mut write_guard: Option<Connection> = None;
+        let mut mark_warning: Option<String> = None;
         let stored = if mode == FolderMode::Move {
             if profile_folder::holds_profile(&target) {
                 return Err(Error::Rejected(
@@ -292,6 +304,18 @@ impl Session {
                 ));
             }
             let from = profile_folder::db_path(&current);
+            // Holds the write lock of the old database until it is marked as moved, so a program
+            // that writes to it from outside (the MCP server) cannot commit between the copy and
+            // the move. Readers, the copy included, are not held up.
+            if from.is_file() {
+                let held_open =
+                    Connection::open_with_flags(&from, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(
+                        |_| Error::Rejected("the file of this profile is missing".into()),
+                    )?;
+                held_open.busy_timeout(Duration::from_secs(5))?;
+                held_open.execute_batch("BEGIN IMMEDIATE")?;
+                write_guard = Some(held_open);
+            }
             let separate;
             let source = if let (true, Some(db)) = (active, &self.db) {
                 &db.conn
@@ -348,9 +372,22 @@ impl Session {
                     self.db = Some(db);
                     self._owner = Some(owner);
                 }
+                if let Some(guard) = write_guard.take() {
+                    // A writer waiting on the lock now finds the old file marked as moved.
+                    let marked = guard.execute_batch(&format!(
+                        "PRAGMA application_id = {}; COMMIT;",
+                        crate::db::MOVED_MARK
+                    ));
+                    if let Err(e) = &marked {
+                        mark_warning = Some(format!(
+                            "the old copy could not be marked as moved ({e}), so a program still writing to it may keep doing so"
+                        ));
+                    }
+                    drop(guard);
+                }
                 // So the old place no longer looks like the profile, and it can move back. If that cannot
                 // be done (a file in use), the move still stands and the user is told.
-                let warning = (mode == FolderMode::Move)
+                let aside = (mode == FolderMode::Move)
                     .then(|| profile_folder::set_aside(&current, now).err())
                     .flatten()
                     .map(|e| {
@@ -358,6 +395,10 @@ impl Session {
                             "the old copy could not be renamed ({e}), so it still looks like a profile"
                         )
                     });
+                let warning = match (aside, mark_warning) {
+                    (Some(a), Some(m)) => Some(format!("{a}; {m}")),
+                    (a, m) => a.or(m),
+                };
                 drop(held);
                 Ok(warning)
             }
@@ -377,7 +418,89 @@ impl Session {
     }
 }
 
+/// A profile found for a program that runs beside the app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SharedProfile {
+    pub id: String,
+    pub name: String,
+    /// The profile's database file. It exists, but has not been opened or checked yet.
+    pub db: PathBuf,
+}
+
 impl Profiles {
+    /// Finds the database of one profile for a program that runs beside the app, without
+    /// writing anything: unlike [`Profiles::load`] it never creates or migrates the app
+    /// database, and it never marks a profile as opened. `wanted` is a profile id; without it
+    /// the default profile is used, falling back as [`Profiles::load`] does.
+    ///
+    /// Refused: no app database yet, one from another version, one the app has not finished
+    /// setting up, an unknown id, an unsafe stored folder, or a folder whose manifest names
+    /// another profile.
+    pub fn resolve_shared(&self, wanted: Option<&str>) -> Result<SharedProfile> {
+        let not_ready = || {
+            Error::Rejected("open Atlas Learn once first, so it can set up your profiles".into())
+        };
+        if !self.app_path.is_file() {
+            return Err(not_ready());
+        }
+        let conn = Connection::open_with_flags(
+            &self.app_path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        conn.busy_timeout(Duration::from_secs(5))?;
+        let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if version != app_db::VERSION {
+            return Err(Error::Rejected(
+                "the list of profiles was written by a different version of Atlas Learn".into(),
+            ));
+        }
+        if app_db::meta(&conn, "migrated_legacy")?.is_none() {
+            return Err(not_ready());
+        }
+        let rows = app_db::list(&conn)?;
+        let row = match wanted {
+            Some(id) => rows
+                .iter()
+                .find(|r| r.id == id)
+                .ok_or_else(|| Error::Rejected("no profile has that id".into()))?,
+            None => app_db::meta(&conn, "default")?
+                .and_then(|id| rows.iter().find(|r| r.id == id))
+                .or_else(|| rows.iter().find(|r| r.id == DEFAULT_ID))
+                .or_else(|| rows.first())
+                .ok_or_else(not_ready)?,
+        };
+        let profile = Profile {
+            id: row.id.clone(),
+            name: row.name.clone(),
+            folder: row.folder.clone(),
+            location: String::new(),
+        };
+        let folder = match &profile.folder {
+            // A stored folder is checked again whenever it is used.
+            Some(stored) => crate::folders::validate_folder(Path::new(stored))?,
+            None => self.folder_of(&profile),
+        };
+        let manifest = profile_folder::read_manifest(&folder)?
+            .ok_or_else(|| Error::Rejected("the profile's folder holds no profile".into()))?;
+        if manifest.id != profile.id {
+            return Err(Error::Rejected(
+                "the profile's folder belongs to another profile".into(),
+            ));
+        }
+        let db = profile_folder::db_path(&folder);
+        // A link could point at another profile's database, so only a plain file is served.
+        if !profile_folder::is_plain_file(&db) {
+            return Err(Error::Rejected(
+                "the file of this profile is missing".into(),
+            ));
+        }
+        Ok(SharedProfile {
+            id: profile.id,
+            name: profile.name,
+            db,
+        })
+    }
+
     /// `main` is the old default database, normally `db::default_path()`. It names the files
     /// beside it; nothing is read or written until the profiles are first used.
     pub fn new(main: PathBuf) -> Result<Self> {
@@ -1223,5 +1346,98 @@ mod older_schema {
         assert_eq!(v, 1);
         assert!(!dir.join("backups").exists());
         fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod resolve_profile {
+    use super::*;
+
+    fn store(label: &str) -> (Profiles, PathBuf) {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("atlas-resolve-{label}-{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        (Profiles::new(dir.join("dev.db")).unwrap(), dir)
+    }
+
+    #[test]
+    fn a_missing_or_unprepared_app_database_is_refused_and_not_created() {
+        let (store, dir) = store("missing");
+        assert!(store.resolve_shared(None).is_err());
+        assert!(!store.app_path.exists());
+        // An app database the app has not finished setting up.
+        drop(AppDb::open(&store.app_path).unwrap());
+        let error = store.resolve_shared(None).unwrap_err().to_string();
+        assert!(
+            error.contains("Open Atlas Learn once") || error.contains("open Atlas Learn once"),
+            "{error}"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn it_finds_the_default_and_other_profiles_without_writing() {
+        let (store, dir) = store("find");
+        let session = Session::start(Profiles::new(dir.join("dev.db")).unwrap(), 100).unwrap();
+        let other = session.create("Other").unwrap();
+        drop(session);
+        let before = fs::read(&store.app_path).unwrap();
+
+        let default = store.resolve_shared(None).unwrap();
+        assert_eq!(default.id, DEFAULT_ID);
+        assert!(default.db.is_file());
+        let found = store.resolve_shared(Some(&other)).unwrap();
+        assert_eq!(found.name, "Other");
+        assert!(store.resolve_shared(Some("0000000000000000")).is_err());
+        assert_eq!(fs::read(&store.app_path).unwrap(), before);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_database_is_not_served() {
+        let (store, dir) = store("link");
+        let session = Session::start(Profiles::new(dir.join("dev.db")).unwrap(), 100).unwrap();
+        let other = session.create("Other").unwrap();
+        drop(session);
+        let db = profile_folder::db_path(&store.root.join(&other));
+        let real = dir.join("elsewhere.db");
+        fs::rename(&db, &real).unwrap();
+        std::os::unix::fs::symlink(&real, &db).unwrap();
+        assert!(store.resolve_shared(Some(&other)).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn an_unsafe_stored_folder_or_a_foreign_manifest_is_refused() {
+        let (store, dir) = store("unsafe");
+        let session = Session::start(Profiles::new(dir.join("dev.db")).unwrap(), 100).unwrap();
+        let other = session.create("Other").unwrap();
+        drop(session);
+        let conn = Connection::open(&store.app_path).unwrap();
+        conn.execute(
+            "UPDATE profile SET folder = 'relative/path' WHERE id = ?1",
+            [&other],
+        )
+        .unwrap();
+        drop(conn);
+        assert!(store.resolve_shared(Some(&other)).is_err());
+
+        let conn = Connection::open(&store.app_path).unwrap();
+        conn.execute("UPDATE profile SET folder = NULL WHERE id = ?1", [&other])
+            .unwrap();
+        drop(conn);
+        let folder = store.root.join(&other);
+        fs::write(
+            folder.join(profile_folder::MANIFEST_FILE),
+            r#"{"version":1,"id":"default","name":"x"}"#,
+        )
+        .unwrap();
+        let error = store.resolve_shared(Some(&other)).unwrap_err().to_string();
+        assert!(error.contains("another profile"), "{error}");
+        fs::remove_dir_all(dir).unwrap();
     }
 }

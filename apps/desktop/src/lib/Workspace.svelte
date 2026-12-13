@@ -17,6 +17,7 @@
   import NameInput from "./NameInput.svelte";
   import ProfileScreen from "./ProfileScreen.svelte";
   import ProfileSwitcher from "./ProfileSwitcher.svelte";
+  import { listenForOutsideWrites } from "./outside.svelte";
   import { profiles } from "./profiles.svelte";
   import Scratchpad from "./Scratchpad.svelte";
   import Settings from "./Settings.svelte";
@@ -76,6 +77,8 @@
     }
   }
   refresh();
+  // An agent may add content while the app is open: read the topics and their counts again.
+  onMount(() => listenForOutsideWrites(refresh));
 
   let addingTop = $state(false);
   let dialog = $state<{ mode: "move" | "merge" | "delete"; topic: Topic } | null>(null);

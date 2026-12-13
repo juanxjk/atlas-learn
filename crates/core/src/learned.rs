@@ -30,7 +30,9 @@ impl Db {
                 "at most {MAX_IDS} items can be changed at once"
             )));
         }
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         for id in ids {
             let found: i64 = tx.query_row(
                 &format!("SELECT count(*) FROM items WHERE id = ?1 AND kind IN {LEARNABLE}"),
@@ -366,5 +368,30 @@ mod tests {
         assert_eq!((pool.available, pool.learned_excluded), (20, 0));
         let longer = db.drill_with(topic, true, NOW).unwrap().len();
         assert_eq!(longer, pool.available + pool.learned_excluded);
+    }
+
+    /// A write that starts as a read can fail at once with a snapshot error when another program
+    /// commits in between, and no busy timeout helps. Taking the write lock first avoids it.
+    #[test]
+    fn a_write_waits_for_the_write_lock_before_it_reads() {
+        let dir = std::env::temp_dir().join(format!(
+            "atlas-write-lock-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("profile.db");
+        let mut ours = Db::open(&path).unwrap();
+        let other = Db::open(&path).unwrap();
+        ours.conn.busy_timeout(std::time::Duration::ZERO).unwrap();
+        other.conn.execute_batch("BEGIN IMMEDIATE").unwrap();
+        // Nothing to change, so a transaction that waits to lock would succeed; this one must not.
+        assert!(ours.set_learned(&[], true, 1).is_err());
+        other.conn.execute_batch("ROLLBACK").unwrap();
+        assert!(ours.set_learned(&[], true, 1).is_ok());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -13,6 +13,10 @@ use crate::format::{self, Item};
 use crate::{Error, Result};
 
 pub(crate) const SCHEMA_VERSION: i64 = 2;
+/// Written to `PRAGMA application_id` in the old database of a profile that has been moved, while
+/// the write lock is held, so a program still connected to it (the MCP server) sees the change
+/// and stops writing there. The app ignores it, so the kept old copy still opens.
+pub(crate) const MOVED_MARK: i64 = 0x4d4f_5645;
 /// The oldest schema this build still migrates (and the oldest it will list or add as a profile).
 pub(crate) const OLDEST_SCHEMA_VERSION: i64 = 1;
 
@@ -196,11 +200,77 @@ pub fn default_path() -> Option<PathBuf> {
 
 pub struct Db {
     pub(crate) conn: Connection,
+    /// Opened by a program beside the app: it refuses a profile marked as moved. The app itself
+    /// may open a marked file, for instance a kept copy that the user added back by hand.
+    shared: bool,
 }
 
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
         Self::init(Connection::open(path)?, Some(path))
+    }
+
+    /// Opens a database that already exists, for a program that runs beside the app (the MCP
+    /// server). It never creates the file, never migrates and never seeds: a schema other than
+    /// this build's is refused, with what to do about it. The file may have come from elsewhere, so
+    /// it is checked once and its schema is not trusted to run functions.
+    pub fn open_shared(path: &Path) -> Result<Self> {
+        use rusqlite::OpenFlags;
+        let conn = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        conn.busy_timeout(Duration::from_secs(5))?;
+        conn.pragma_update(None, "trusted_schema", false)?;
+        conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
+        conn.pragma_update(None, "foreign_keys", true)?;
+        let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        let mark: i64 = conn.pragma_query_value(None, "application_id", |r| r.get(0))?;
+        if mark == MOVED_MARK {
+            return Err(Error::Rejected(
+                "this profile was moved to another folder; start this program again".into(),
+            ));
+        }
+        if version < SCHEMA_VERSION {
+            return Err(Error::Rejected(format!(
+                "this profile uses an older schema (version {version}); open it once in Atlas Learn so it can be updated"
+            )));
+        }
+        if version > SCHEMA_VERSION {
+            return Err(Error::Rejected(format!(
+                "this profile was written by a newer Atlas Learn (schema version {version}); update this program to match the app"
+            )));
+        }
+        Ok(Self { conn, shared: true })
+    }
+
+    /// Reads the whole file to look for damage. It costs as much as the database is large, so a
+    /// program that opens a profile many times asks once, when it starts.
+    pub fn check_integrity(&self) -> Result<()> {
+        let check: String = self
+            .conn
+            .pragma_query_value(None, "quick_check", |r| r.get(0))?;
+        if check == "ok" {
+            Ok(())
+        } else {
+            Err(Error::Rejected("the profile database is damaged".into()))
+        }
+    }
+
+    /// A number that changes whenever another connection has committed a change to the database,
+    /// and never for this connection's own changes. A caller that compares it with the last value
+    /// it saw learns that something outside wrote, with no need to read any data.
+    pub fn data_version(&self) -> Result<i64> {
+        Ok(self
+            .conn
+            .pragma_query_value(None, "data_version", |r| r.get(0))?)
+    }
+
+    /// The schema version of the database, for a caller that must check it again inside a write.
+    pub fn schema_version(&self) -> Result<i64> {
+        Ok(self
+            .conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))?)
     }
 
     pub fn in_memory() -> Result<Self> {
@@ -237,7 +307,10 @@ impl Db {
                         if now_at == 1 {
                             return Err(e);
                         }
-                        return Ok(Self { conn });
+                        return Ok(Self {
+                            conn,
+                            shared: false,
+                        });
                     }
                 }
                 conn.execute_batch(&format!(
@@ -250,7 +323,10 @@ impl Db {
                 )));
             }
         }
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            shared: false,
+        })
     }
 
     pub fn is_empty(&self) -> Result<bool> {
@@ -269,9 +345,29 @@ impl Db {
         now: i64,
     ) -> Result<ImportReport> {
         let payload = format::parse(json)?;
+        self.import_payload(&payload, source, options, now)
+    }
+
+    /// Stores a payload that [`format::parse`] has already accepted. Nothing is stored if any part
+    /// fails.
+    pub fn import_payload(
+        &mut self,
+        payload: &format::Payload,
+        source: &str,
+        options: ImportOptions,
+        now: i64,
+    ) -> Result<ImportReport> {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        // Another program may have migrated the database or moved the profile since it was opened.
+        let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        let mark: i64 = tx.pragma_query_value(None, "application_id", |r| r.get(0))?;
+        if version != SCHEMA_VERSION || (self.shared && mark == MOVED_MARK) {
+            return Err(Error::Rejected(
+                "the profile changed while it was open, so nothing was imported; try again".into(),
+            ));
+        }
 
         let mut parent: Option<i64> = None;
         for name in &payload.topic {
@@ -368,6 +464,109 @@ impl Db {
         }
         tx.commit()?;
         Ok(report)
+    }
+}
+
+/// The item kinds an AI agent may import. Anything else, including kinds added later, is refused:
+/// code from an agent has no step where the user reads it before it can run.
+pub const AGENT_KINDS: [&str; 3] = ["note", "card", "multiple_choice"];
+
+/// Refuses a payload with an item an agent may not import.
+pub fn check_agent_kinds(payload: &format::Payload) -> Result<()> {
+    let refused: Vec<String> = payload
+        .items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| !AGENT_KINDS.contains(&item.kind()))
+        .map(|(i, item)| {
+            format!(
+                "items[{i}]: a {} cannot be imported by an agent; add it in the app",
+                item.kind()
+            )
+        })
+        .collect();
+    if refused.is_empty() {
+        Ok(())
+    } else {
+        Err(Error::Invalid(refused))
+    }
+}
+
+/// What importing a payload would do, found without writing anything.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Preview {
+    pub topic_exists: bool,
+    pub would_add: usize,
+    pub would_update: usize,
+    pub would_leave_unchanged: usize,
+    /// Why the import would fail, apart from the format.
+    pub problems: Vec<String>,
+}
+
+impl Db {
+    /// Reports what [`Db::import_payload`] would do with these options. It reads from one
+    /// snapshot and never takes the write lock, so it cannot hold up the app.
+    pub fn preview_import(
+        &self,
+        payload: &format::Payload,
+        options: ImportOptions,
+    ) -> Result<Preview> {
+        let tx = self.conn.unchecked_transaction()?;
+        let mut preview = Preview::default();
+        let mut parent: Option<i64> = None;
+        let mut found_all = true;
+        for name in &payload.topic {
+            let found: Option<i64> = tx
+                .query_row(
+                    "SELECT id FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2",
+                    params![parent, name.to_lowercase()],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            match found {
+                Some(id) => parent = Some(id),
+                None => {
+                    found_all = false;
+                    break;
+                }
+            }
+        }
+        preview.topic_exists = found_all;
+        if !found_all && !options.create_topics {
+            preview.problems.push(format!(
+                "the topic {} does not exist; create it in the app or set create_topics",
+                payload.topic.join(" > ")
+            ));
+        }
+        for (i, item) in payload.items.iter().enumerate() {
+            let content = serde_json::to_string(item)?;
+            let existing: Option<(String, String)> = match (item.key(), parent, found_all) {
+                (Some(key), Some(topic_id), true) => tx
+                    .query_row(
+                        "SELECT content, kind FROM items WHERE topic_id = ?1 AND key = ?2",
+                        params![topic_id, key],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?,
+                _ => None,
+            };
+            match existing {
+                Some((old, _)) if old == content => preview.would_leave_unchanged += 1,
+                Some((_, kind)) if kind != item.kind() => preview.problems.push(format!(
+                    "items[{i}]: key \"{}\" belongs to a {kind} and cannot become a {}",
+                    item.key().unwrap_or_default(),
+                    item.kind()
+                )),
+                Some(_) if !options.update_existing => preview.problems.push(format!(
+                    "items[{i}]: key \"{}\" already exists with different content; set update_existing to replace it",
+                    item.key().unwrap_or_default()
+                )),
+                Some(_) => preview.would_update += 1,
+                None => preview.would_add += 1,
+            }
+        }
+        tx.commit()?;
+        Ok(preview)
     }
 }
 
@@ -950,5 +1149,172 @@ mod migrate_tests {
         assert!(db.conn.prepare("SELECT item_id, at FROM learned").is_ok());
         assert!(!path.parent().unwrap().join("backups").exists());
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn shared_open_never_creates_or_migrates() {
+        let path = scratch("shared");
+        // A missing file is not created.
+        assert!(Db::open_shared(&path).is_err());
+        assert!(!path.exists());
+        // Schema 1 is refused and left at 1.
+        version_one(&path);
+        let error = Db::open_shared(&path).err().unwrap().to_string();
+        assert!(error.contains("older"), "{error}");
+        let conn = Connection::open(&path).unwrap();
+        let v: i64 = conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(v, 1);
+        assert!(!path.parent().unwrap().join("backups").exists());
+        // A newer schema is refused.
+        conn.pragma_update(None, "user_version", 3).unwrap();
+        drop(conn);
+        let error = Db::open_shared(&path).err().unwrap().to_string();
+        assert!(error.contains("newer"), "{error}");
+        // The current schema opens.
+        let current = scratch("shared-ok");
+        drop(Db::open(&current).unwrap());
+        assert_eq!(
+            Db::open_shared(&current).unwrap().schema_version().unwrap(),
+            2
+        );
+    }
+
+    #[test]
+    fn preview_matches_a_real_import_and_writes_nothing() {
+        let mut db = Db::in_memory().unwrap();
+        let first = r#"{"version":1,"topic":["T"],"items":[
+            {"type":"card","key":"a","front":"f","back":"b"},
+            {"type":"card","key":"b","front":"f2","back":"b"}]}"#;
+        let create = ImportOptions {
+            create_topics: true,
+            update_existing: false,
+        };
+        let payload = format::parse(first).unwrap();
+        let before = db.preview_import(&payload, create).unwrap();
+        assert!(!before.topic_exists && before.problems.is_empty());
+        assert_eq!(before.would_add, 2);
+        let none = db
+            .preview_import(&payload, ImportOptions::default())
+            .unwrap();
+        assert!(none.problems[0].contains("does not exist"));
+        assert_eq!(
+            db.topic_paths(16).unwrap().topics.len(),
+            0,
+            "nothing was written"
+        );
+        db.import(first, "t", create, 1).unwrap();
+
+        let second = format::parse(
+            r#"{"version":1,"topic":["t"],"items":[
+            {"type":"card","key":"a","front":"f","back":"b"},
+            {"type":"card","key":"b","front":"changed","back":"b"},
+            {"type":"card","key":"c","front":"new","back":"b"}]}"#,
+        )
+        .unwrap();
+        let blocked = db
+            .preview_import(&second, ImportOptions::default())
+            .unwrap();
+        assert!(blocked.topic_exists);
+        assert_eq!((blocked.would_leave_unchanged, blocked.would_add), (1, 1));
+        assert_eq!(blocked.problems.len(), 1, "{:?}", blocked.problems);
+        assert!(
+            db.import_payload(&second, "t", ImportOptions::default(), 2)
+                .is_err()
+        );
+        let updating = ImportOptions {
+            create_topics: false,
+            update_existing: true,
+        };
+        let preview = db.preview_import(&second, updating).unwrap();
+        assert_eq!((preview.would_update, preview.problems.len()), (1, 0));
+        let kind = format::parse(r#"{"version":1,"topic":["T"],"items":[{"type":"note","key":"a","title":"x","body":"y"}]}"#).unwrap();
+        let preview = db.preview_import(&kind, updating).unwrap();
+        assert_eq!(preview.problems.len(), 1, "a kind change is never allowed");
+    }
+
+    #[test]
+    fn an_agent_may_import_only_notes_cards_and_questions() {
+        let note = format::parse(
+            r#"{"version":1,"topic":["T"],"items":[{"type":"note","title":"t","body":"b"}]}"#,
+        )
+        .unwrap();
+        assert!(check_agent_kinds(&note).is_ok());
+        let challenge = format::parse(
+            r#"{"version":1,"topic":["T"],"items":[
+              {"type":"note","title":"t","body":"b"},
+              {"type":"challenge","key":"sum","title":"Sum","difficulty":"easy","prompt":"Add.",
+               "function":"sum_list","starter":{"lua":"function sum_list(n)\nend\n","javascript":"function sum_list(n) {}\n"},
+               "tests":[{"args":[[1,2]],"expected":3}]}]}"#,
+        )
+        .unwrap();
+        let error = check_agent_kinds(&challenge).unwrap_err();
+        assert!(
+            matches!(&error, Error::Invalid(l) if l.len() == 1 && l[0].starts_with("items[1]"))
+        );
+    }
+
+    #[test]
+    fn an_import_refuses_a_profile_that_changed_after_it_was_opened() {
+        let path = scratch("changed");
+        drop(Db::open(&path).unwrap());
+        let mut shared = Db::open_shared(&path).unwrap();
+        let payload = format::parse(
+            r#"{"version":1,"topic":["T"],"items":[{"type":"card","front":"f","back":"b"}]}"#,
+        )
+        .unwrap();
+        let create = ImportOptions {
+            create_topics: true,
+            update_existing: false,
+        };
+        let other = Connection::open(&path).unwrap();
+        other
+            .pragma_update(None, "application_id", MOVED_MARK)
+            .unwrap();
+        let error = shared
+            .import_payload(&payload, "t", create, 1)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("changed while it was open"), "{error}");
+        other.pragma_update(None, "application_id", 0).unwrap();
+        other.pragma_update(None, "user_version", 3).unwrap();
+        assert!(shared.import_payload(&payload, "t", create, 1).is_err());
+        other.pragma_update(None, "user_version", 2).unwrap();
+        assert!(shared.import_payload(&payload, "t", create, 1).is_ok());
+        assert!(shared.check_integrity().is_ok());
+    }
+
+    #[test]
+    fn data_version_changes_for_outside_writes_only() {
+        let path = scratch("data-version");
+        let mut ours = Db::open(&path).unwrap();
+        let mut other = Db::open_shared(&path).unwrap();
+        let seen = ours.data_version().unwrap();
+        let create = ImportOptions {
+            create_topics: true,
+            update_existing: false,
+        };
+        ours.import(
+            r#"{"version":1,"topic":["A"],"items":[{"type":"card","front":"f","back":"b"}]}"#,
+            "t",
+            create,
+            1,
+        )
+        .unwrap();
+        assert_eq!(
+            ours.data_version().unwrap(),
+            seen,
+            "its own write is not news"
+        );
+        other
+            .import(
+                r#"{"version":1,"topic":["B"],"items":[{"type":"card","front":"f","back":"b"}]}"#,
+                "t",
+                create,
+                1,
+            )
+            .unwrap();
+        assert_ne!(ours.data_version().unwrap(), seen);
     }
 }

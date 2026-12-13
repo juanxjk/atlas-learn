@@ -5,7 +5,7 @@
   import PenLine from "@lucide/svelte/icons/pen-line";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { failure, type CodeItem, type Drawing, type Item } from "./api";
   import CodeItemEditor from "./CodeItemEditor.svelte";
   import { useApi } from "./context";
@@ -17,6 +17,7 @@
   import { difficultyText } from "./judging";
   import Markdown from "./Markdown.svelte";
   import NoteEditor from "./NoteEditor.svelte";
+  import { outside } from "./outside.svelte";
 
   const api = useApi();
 
@@ -100,6 +101,17 @@
   onMount(() => {
     load();
   });
+  // Items an agent added to this topic appear without a restart. While something is being edited
+  // the list stays as it is and is read again when the editor closes, saved or not.
+  let seen = outside.count;
+  let stale = false;
+  $effect(() => {
+    const now = outside.count;
+    if (now === seen) return;
+    seen = now;
+    if (untrack(() => !editing && !drawing)) untrack(load);
+    else stale = true;
+  });
 
   /** A learned item that was just saved: the user chooses whether it goes back to active. */
   let askReset = $state<Item | null>(null);
@@ -113,7 +125,8 @@
       askReset = edited && isLearned(edited) ? edited : null;
       load();
       done();
-    }
+    } else if (stale) load();
+    stale = false;
   }
 
   async function answerReset(reset: boolean) {

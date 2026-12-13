@@ -463,4 +463,12 @@ export const es: Record<Entry, string> = {
   "scratch.savedTo": "Guardado en {path}.",
   "scratch.noTopic": "Todavía no hay ningún tema. Crea uno primero.",
   "scratch.topic": "Tema",
+  "settings.agents": "Agentes de IA",
+  "agents.intro": "Los agentes que admiten MCP, como Claude Code, pueden leer y buscar en este perfil y añadir notas, tarjetas y preguntas de opción múltiple, con el mismo formato que la pantalla Importar. No pueden borrar nada, mover temas ni cambiar tu historial de repaso, pero importar de nuevo un elemento con la misma clave y con “Actualizar los elementos con la misma clave” activado lo reemplaza, incluso uno que importaste tú.",
+  "agents.writesTo": "Los agentes escriben en: {name}",
+  "agents.warning": "Lo que añade un agente va directo a este perfil, y una importación todavía no se puede deshacer. Revísalo en Explorar.",
+  "agents.claude": "Añádelo a Claude Code con este comando:",
+  "agents.config": "Otros agentes: añade esto a su configuración de MCP:",
+  "agents.moved": "Si mueves o actualizas la app, copia el comando otra vez.",
+  "agents.failed": "No se pudo preparar la configuración.",
 };
