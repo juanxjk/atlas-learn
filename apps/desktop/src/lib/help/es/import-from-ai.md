@@ -7,7 +7,7 @@ Puedes pedirle a un agente de IA, como un chatbot, que prepare material de estud
 1. Elige **Importar** en la barra lateral.
 2. En **Instrucciones para tu agente de IA**, describe el material que quieres y elige **Copiar**.
 3. Pega las instrucciones en tu agente de IA y envíalas.
-4. Copia la respuesta del agente y pégala en el cuadro de la pantalla de importación, o elige un **Archivo** que la contenga.
+4. Copia la respuesta del agente, usando el botón de copiar de su bloque de código para que no se cuelen caracteres extraños, y pégala en el cuadro de la pantalla de importación, o elige un **Archivo** que la contenga.
 5. Revisa la **Vista previa** y elige **Importar**.
 
 ## Conviene saber
