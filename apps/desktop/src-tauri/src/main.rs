@@ -12,7 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use atlas_core::challenges::{ChallengeSummary, ChallengeTests, ChallengeView};
 use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::folders;
-use atlas_core::format::Item;
+use atlas_core::format::{self, Item};
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::prompt;
 use atlas_core::study::Pool;
@@ -285,7 +285,10 @@ fn import_content(
     json: String,
     options: ImportOptions,
 ) -> Reply<ImportReport> {
-    app.with(&profile, |db| db.import(&json, "app", options, now()))
+    // A pasted reply may come with a code fence or words around it; `import` still checks the JSON.
+    app.with(&profile, |db| {
+        db.import(format::extract(&json)?, "app", options, now())
+    })
 }
 
 #[tauri::command(async)]

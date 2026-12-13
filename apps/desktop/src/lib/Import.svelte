@@ -35,6 +35,7 @@
 <article class="panel">
   <label>{t("import.file")} <input type="file" accept=".json,application/json" onchange={load} /></label>
   <textarea class="field font-mono text-[.85rem]" bind:value={json} rows="14" spellcheck="false" placeholder={t("import.paste")}></textarea>
+  <p class="text-muted">{t("import.pasteHint")}</p>
   <label><input type="checkbox" bind:checked={createTopics} /> {t("import.createTopics")}</label>
   <label><input type="checkbox" bind:checked={updateExisting} /> {t("import.update")}</label>
   <div class="actions"><button class="btn-primary" onclick={submit} disabled={!json.trim()}>{t("import.submit")}</button></div>

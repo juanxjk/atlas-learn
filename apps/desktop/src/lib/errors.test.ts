@@ -32,6 +32,22 @@ describe("translated errors", () => {
     expect(failure({ message: "no such exam", code: "rejected" }).message).not.toBe("no such exam");
   });
 
+  it("tells a reply that is not JSON where it went wrong, in every language", () => {
+    const params = { line: "2", column: "17" };
+    for (const code of ["not_json", "not_json_chat"]) {
+      for (const locale of ["en", "pt-BR", "es"] as const) {
+        setLocale(locale);
+        const message = failure({ message: "x", code, params }).message;
+        expect(message).toContain("2");
+        expect(message).toContain("17");
+        expect(message).not.toContain("{line}");
+        expect(message).not.toContain("{column}");
+      }
+    }
+    setLocale("en");
+    expect(failure({ message: "x", code: "not_json_chat", params }).message).toContain("Copy button");
+  });
+
   it("ignores a parameter that is not text", () => {
     expect(failure({ message: "x", code: "file", params: { detail: { evil: 1 } } }).message).toBe("File error: {detail}");
   });
