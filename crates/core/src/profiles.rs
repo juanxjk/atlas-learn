@@ -912,7 +912,10 @@ impl Profiles {
             }
         };
         let folder = self.root.join(&id);
-        let made = self.fill_then_list(&base, &id, &folder, fill);
+        // Filled under a name that is not an id, so a crash half way leaves nothing that a later
+        // scan for unlisted profiles would take for one; it is renamed just before it is listed.
+        let staging = self.root.join(format!(".importing-{id}"));
+        let made = self.fill_then_list(&base, &id, &staging, &folder, fill);
         match made {
             Ok(name) => Ok(Profile {
                 location: folder.to_string_lossy().into_owned(),
@@ -921,7 +924,8 @@ impl Profiles {
                 folder: None,
             }),
             Err(error) => {
-                // The folder was made just now, under an id nobody had, and was never listed.
+                // Both were made just now, under an id nobody had, and were never listed.
+                let _ = fs::remove_dir_all(&staging);
                 let _ = fs::remove_dir_all(&folder);
                 Err(error)
             }
@@ -932,6 +936,7 @@ impl Profiles {
         &self,
         base: &str,
         id: &str,
+        staging: &Path,
         folder: &Path,
         fill: impl FnOnce(&mut Db) -> Result<()>,
     ) -> Result<String> {
@@ -940,16 +945,17 @@ impl Profiles {
             id: id.to_string(),
             name: name.to_string(),
         };
-        profile_folder::create_layout(folder, &manifest(base))?;
+        profile_folder::create_layout(staging, &manifest(base))?;
         {
             // Closed before the profile is listed, so nothing holds its files open.
-            let mut db = Db::open(&profile_folder::db_path(folder))?;
+            let mut db = Db::open(&profile_folder::db_path(staging))?;
             fill(&mut db)?;
         }
         let mut app = self.app()?;
         app.immediate(|tx| {
             let rows = app_db::list(tx)?;
             let name = free_name(&rows, base)?;
+            fs::rename(staging, folder)?;
             if name != base {
                 profile_folder::write_manifest(folder, &manifest(&name))?;
             }

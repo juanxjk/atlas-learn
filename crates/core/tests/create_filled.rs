@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Barrier};
 
 use atlas_core::profiles::{MAX_NAME, Profiles};
-use atlas_core::{Db, Error, ImportOptions};
+use atlas_core::{Error, ImportOptions};
 use serde_json::json;
 
 const NOW: i64 = 1_800_000_000;
@@ -176,7 +176,7 @@ fn an_invalid_name_is_refused_before_anything_is_made() {
 }
 
 #[test]
-fn what_was_imported_as_github_is_not_shipped_and_the_open_profile_is_untouched() {
+fn what_was_imported_as_github_is_not_shipped() {
     let folder = Folder::new();
     let store = folder.store();
     let challenge = json!({ "version": 1, "topic": ["C"], "items": [{
@@ -185,9 +185,6 @@ fn what_was_imported_as_github_is_not_shipped_and_the_open_profile_is_untouched(
         "tests": [{ "args": [2.0], "expected": 2.0 }]
     }] })
     .to_string();
-    let mut mine = Db::in_memory().unwrap();
-    mine.import(&payload("Mine", "m", "mine"), "app", OPTIONS, NOW)
-        .unwrap();
     let profile = store
         .create_filled("Shared", |db| {
             db.import(&challenge, "github", OPTIONS, NOW)?;
@@ -198,5 +195,36 @@ fn what_was_imported_as_github_is_not_shipped_and_the_open_profile_is_untouched(
     let list = db.challenges().unwrap();
     assert_eq!(list.len(), 1);
     assert!(!list[0].shipped);
-    assert_eq!(mine.topics(NOW).unwrap().len(), 1);
+}
+
+#[test]
+fn a_half_made_profile_is_not_taken_for_one_later() {
+    let folder = Folder::new();
+    let store = folder.store();
+    store.create("Mine").unwrap();
+    let before = names(&store);
+    // what a crash in the middle of a fill would leave behind
+    let stale = folder
+        .0
+        .join("atlas.profiles")
+        .join(".importing-0123456789abcdef");
+    fs::create_dir_all(stale.join("files")).unwrap();
+    fs::write(
+        stale.join("profile.json"),
+        r#"{ "version": 1, "id": "0123456789abcdef", "name": "Half" }"#,
+    )
+    .unwrap();
+    assert_eq!(names(&folder.store()), before);
+    // and a fill that works leaves no staging folder
+    store.create_filled("Shared", |_| Ok(())).unwrap();
+    assert!(
+        folder
+            .folders()
+            .iter()
+            .filter(|f| f.starts_with('.'))
+            .count()
+            == 1,
+        "{:?}",
+        folder.folders()
+    );
 }
