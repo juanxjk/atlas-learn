@@ -10,6 +10,18 @@ Cualquiera puede compartir un estudio como un repositorio público de GitHub. Pu
 4. Mira lo que contiene el estudio: su nombre, cuántas notas, tarjetas y preguntas tiene, y sus temas.
 5. Elige **Importar como perfil nuevo**. Para abrirlo de inmediato, elige **Cambiar a él**.
 
+
+## Comparte tu propio estudio
+
+También puedes guardar tu material en una carpeta y publicarla como repositorio público de GitHub, para que cualquiera la importe.
+
+1. Abre **Gestionar perfiles** en el selector de perfil.
+2. En la tarjeta del perfil abierto, elige **Compartir como estudio de GitHub**.
+3. Elige la carpeta donde guardarlo. Atlas Learn crea ahí una carpeta nueva y nunca cambia una que ya exista.
+4. Publica esa carpeta nueva como repositorio público en GitHub.
+
+Solo se guarda tu propio contenido. El contenido que venía con la app o de un estudio de GitHub queda fuera, igual que tus respuestas y tu historial de estudio. No se envía nada: la app solo escribe la carpeta.
+
 ## Conviene saber
 
 - El enlace debe ser de un repositorio público en github.com. Los repositorios privados no se admiten.

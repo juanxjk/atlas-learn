@@ -3,12 +3,13 @@
   import Check from "@lucide/svelte/icons/check";
   import CloudDownload from "@lucide/svelte/icons/cloud-download";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
+  import Share2 from "@lucide/svelte/icons/share-2";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Star from "@lucide/svelte/icons/star";
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import UserRound from "@lucide/svelte/icons/user-round";
   import { onMount } from "svelte";
-  import { failure, foldersApi, profilesApi, type ProfileStats } from "./api";
+  import { apiFor, failure, foldersApi, profilesApi, type ProfileStats } from "./api";
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
   import GithubImportDialog from "./GithubImportDialog.svelte";
@@ -31,6 +32,10 @@
   /** The button to focus again when its name input closes. */
   let refocus = "";
   let busy = $state(false);
+  /** What saving the open profile as a study folder said, or null before it was asked. */
+  let shared = $state<string | null>(null);
+  /** The folder is being saved. */
+  let sharing = $state(false);
 
   onMount(async () => {
     oldFolder = await foldersApi.oldDataFolder().catch(() => null);
@@ -45,6 +50,18 @@
   async function reload() {
     await loadProfiles();
     stats = await profilesApi.stats().catch(() => stats);
+  }
+
+  /** Saves the open profile's own content as a repository folder, in a folder the user picks. */
+  async function share() {
+    const open = profiles.list?.active;
+    if (!open) return;
+    await guarded(async () => {
+      shared = null;
+      sharing = true;
+      const done = await apiFor(open).exportStudy(t("export.pickTitle")).finally(() => (sharing = false));
+      if (done) shared = t("export.done", { items: done.items, files: done.files, folder: done.folder });
+    });
   }
 
   async function guarded(work: () => Promise<void>) {
@@ -173,7 +190,12 @@
             </button>
           {/if}
         </div>
-        {#if !open}
+        {#if open}
+          <button class="btn self-start text-[.8rem]" disabled={busy || !available} title={t("export.hint")} onclick={share}>
+            <Share2 size={15} /> {sharing ? t("export.working") : t("profile.exportStudy")}
+          </button>
+          {#if shared}<p class="m-0 text-[.8rem] [overflow-wrap:anywhere]" role="status">{shared}</p>{/if}
+        {:else}
           {#if removing === profile.id}
             <div class="flex flex-col gap-2" role="group" aria-label={t("profile.removeFor", { name: profile.name })}>
               <p class="m-0 text-[.85rem] [overflow-wrap:anywhere]">{t("profile.removeConfirm", { name: profile.name, folder: profile.location })}</p>

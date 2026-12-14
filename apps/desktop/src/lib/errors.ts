@@ -48,6 +48,11 @@ export const TRANSLATED: Record<string, Key> = {
   archive_too_big: "error.archive_too_big",
   archive_not_text: "error.archive_not_text",
   preview_gone: "error.preview_gone",
+  export_empty: "error.export_empty",
+  export_too_many_files: "error.export_too_many_files",
+  export_too_big: "error.export_too_big",
+  export_exists: "error.export_exists",
+  export_folder: "error.export_folder",
 };
 
 /** The reasons the core gives for a refused action. They are English sentences, so they are matched by shape. */

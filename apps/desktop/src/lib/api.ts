@@ -120,6 +120,7 @@ export type StudyPreview = {
   code_files: number;
   drawings: number;
 };
+export type ExportedStudy = { folder: string; files: number; items: number };
 export type ImportedStudy = { id: string; name: string };
 export type MergeReport = { items_moved: number; renamed_keys: string[] };
 export type Outcome = { output: string; error: string | null; truncated: boolean };
@@ -200,6 +201,8 @@ export const apiFor = (profile: string) => ({
   examPool: (topics: number[]) => invoke<Pool>("exam_pool", { profile, topics }),
   submitExam: (exam: number, answers: (number | null)[]) =>
     invoke<ExamResult>("submit_exam", { profile, exam, answers }),
+  /** Writes this profile's own content as a repository folder, in a folder the user picks. Null if cancelled. */
+  exportStudy: (title: string) => invoke<ExportedStudy | null>("export_study", { profile, title }),
   importContent: (json: string, createTopics: boolean, updateExisting: boolean) =>
     invoke<ImportReport>("import_content", {
       profile,

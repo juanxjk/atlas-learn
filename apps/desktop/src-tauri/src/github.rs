@@ -5,10 +5,13 @@
 //! was shown. Nothing about the user is sent anywhere, and nothing is saved before the second step.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 
+use atlas_core::export::Limits;
+use atlas_core::format::MAX_ITEMS;
 use atlas_github::archive::Study;
-use atlas_github::{FetchError, Https, Summary};
+use atlas_github::{ExportError, FetchError, Https, Summary};
 use serde::Serialize;
 
 use crate::{App, Failure, Reply, now};
@@ -20,6 +23,17 @@ impl From<FetchError> for Failure {
             details: Vec::new(),
             code: e.code(),
             params: e.params().into_iter().collect(),
+        }
+    }
+}
+
+impl From<ExportError> for Failure {
+    fn from(e: ExportError) -> Self {
+        Failure {
+            message: e.to_string(),
+            details: Vec::new(),
+            code: e.code(),
+            params: BTreeMap::new(),
         }
     }
 }
@@ -125,6 +139,50 @@ pub fn cancel(held: &Preview) {
     held.clear();
 }
 
+/// What was written, for the window to tell the user.
+#[derive(Serialize)]
+pub struct Exported {
+    folder: String,
+    files: usize,
+    items: usize,
+}
+
+/// A file of a shared study stays well under the import limit of 5 MB.
+const EXPORT_FILE_BYTES: usize = 4_000_000;
+
+/// Writes the content of the open `profile` as a repository folder inside `parent`, which the
+/// caller got from the system's folder dialog. Only content goes: no history, and nothing that came
+/// with the app. The data is read under the session lock and the files are written after it.
+pub fn export(app: &App, profile: &str, parent: &Path) -> Reply<Exported> {
+    let payloads = app.with(profile, |db| {
+        db.export_payloads(Limits {
+            max_items: MAX_ITEMS,
+            max_bytes: EXPORT_FILE_BYTES,
+        })
+    })?;
+    let name = app
+        .session()?
+        .list()?
+        .profiles
+        .into_iter()
+        .find(|p| p.id == profile)
+        .map(|p| p.name)
+        .unwrap_or_default();
+    let written = atlas_github::write_study(parent, &name, &payloads)?;
+    Ok(Exported {
+        // Windows adds the \\?\ form to a canonical path; it means nothing to the user.
+        folder: {
+            let shown = written.folder.to_string_lossy().into_owned();
+            shown
+                .strip_prefix(r"\\?\")
+                .map(str::to_owned)
+                .unwrap_or(shown)
+        },
+        files: written.files,
+        items: written.items,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use atlas_github::archive::{Manifest, StudyFile};
@@ -201,5 +259,67 @@ mod tests {
             failure.params.get("path").map(String::as_str),
             Some("a.json")
         );
+    }
+
+    fn session_in(dir: &std::path::Path) -> App {
+        let store = atlas_core::profiles::Profiles::new(dir.join("atlas.db")).unwrap();
+        App(Ok(Mutex::new(
+            atlas_core::profiles::Session::start(store, 1_800_000_000).unwrap(),
+        )))
+    }
+
+    fn temp() -> std::path::PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("atlas-export-cmd-{nanos}"));
+        std::fs::create_dir_all(dir.join("out")).unwrap();
+        dir
+    }
+
+    #[test]
+    fn exports_only_what_the_user_made_from_the_open_profile() {
+        let dir = temp();
+        let app = session_in(&dir);
+        let id = app.session().unwrap().list().unwrap().active.unwrap();
+        // the example studies of the default profile came with the app and are not exported
+        let only_examples = export(&app, &id, &dir.join("out"));
+        let note = r#"{"version":1,"topic":["Mine"],"items":[{"type":"note","key":"n","title":"t","body":"b"}]}"#;
+        let options = atlas_core::ImportOptions {
+            create_topics: true,
+            update_existing: false,
+        };
+        app.with(&id, |db| db.import(note, "app", options, 1_800_000_000))
+            .unwrap();
+        if let Err(failure) = only_examples {
+            assert_eq!(failure.code, "export_empty");
+        }
+        let done = export(&app, &id, &dir.join("out"))
+            .map_err(|e| e.code)
+            .unwrap();
+        assert_eq!((done.files, done.items), (1, 1));
+        assert!(
+            std::path::Path::new(&done.folder)
+                .join("atlas-learn.json")
+                .exists()
+        );
+        // the same name is never written over
+        assert_eq!(
+            export(&app, &id, &dir.join("out"))
+                .map(|_| ())
+                .unwrap_err()
+                .code,
+            "export_exists"
+        );
+        // only the open profile can be exported
+        assert_eq!(
+            export(&app, "0123456789abcdef", &dir.join("out"))
+                .map(|_| ())
+                .unwrap_err()
+                .code,
+            "rejected"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
