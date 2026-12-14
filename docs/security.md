@@ -38,6 +38,12 @@ See [Studies shared in a GitHub repository](import-format.md#studies-shared-in-a
 - **Code from a repository.** Items are stored with the fixed source `github`, so a challenge from a study is not treated as one that shipped with the app: nothing runs on import, and the warning and the "I read the code" tick stay.
 - **Text from the repository is text.** The study's name, description, topic names and paths are shown as plain text, with format and direction characters refused in the name; notes and the rest render as any import does.
 
+### Saving a study as a folder
+
+- **Where it writes.** The folder is chosen in the system's own dialog, opened by Rust; the window sends no path. The app makes one new folder inside it with `create_dir`, writes the files with `create_new`, never overwrites or deletes anything that existed, and removes only the folder it made if a write fails.
+- **Names.** Folder and file names are built from `a-z0-9-` only, never from raw item text, so a topic path cannot reach outside the folder.
+- **What goes out.** Only the profile's own items (nothing that came with the app) and no learning history, answers or settings. Limits are checked before any write. The app sends nothing over the network; the user publishes the folder.
+
 
 ## Challenges
 
