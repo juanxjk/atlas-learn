@@ -10,6 +10,18 @@ Anyone can share a study as a public GitHub repository. You can bring it into At
 4. Read what the study holds: its name, how many notes, cards and questions it has, and its topics.
 5. Choose **Import as a new profile**. To open it right away, choose **Switch to it**.
 
+
+## Share your own study
+
+You can also save your own material as a folder and publish it as a public GitHub repository, so anyone can import it.
+
+1. Open **Manage profiles** from the profile switcher.
+2. On the card of the open profile, choose **Share as a GitHub study**.
+3. Pick the folder where it should be saved. Atlas Learn creates a new folder there and never changes one that exists.
+4. Publish that new folder as a public repository on GitHub.
+
+Only your own notes, cards, questions and challenges are saved. Content that came with the app is left out, and so are your answers and study history. Nothing is sent anywhere: the app only writes the folder.
+
 ## Good to know
 
 - The link must be a public repository on github.com. Private repositories are not supported.
