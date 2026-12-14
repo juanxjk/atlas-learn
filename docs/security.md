@@ -42,7 +42,7 @@ See [Studies shared in a GitHub repository](import-format.md#studies-shared-in-a
 
 - **Where it writes.** The folder is chosen in the system's own dialog, opened by Rust; the window sends no path. The app makes one new folder inside it with `create_dir`, writes the files with `create_new`, never overwrites or deletes anything that existed, and removes only the folder it made if a write fails.
 - **Names.** Folder and file names are built from `a-z0-9-` only, never from raw item text, so a topic path cannot reach outside the folder.
-- **What goes out.** Only the profile's own items (nothing that came with the app) and no learning history, answers or settings. Limits are checked before any write. The app sends nothing over the network; the user publishes the folder.
+- **What goes out.** Only items whose first version was made by the user: an item that came with the app or from a GitHub study stays out even if it was edited since, so the study of another person is not republished as the user's. No learning history, answers or settings. Both reads are in one transaction. File sizes are counted as the files are written (pretty-printed), and limits are checked before any write. A very large profile is read whole before the limits refuse it. The app sends nothing over the network; the user publishes the folder.
 
 
 ## Challenges

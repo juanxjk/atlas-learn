@@ -10,8 +10,10 @@ use rusqlite::params;
 use crate::format::{Item, Payload};
 use crate::{Db, Result};
 
-/// The batch source only the app's own examples have; they are not exported.
-const SHIPPED: &str = "seed";
+/// Batch sources of content that is not the user's own: the app's examples, and studies taken
+/// from GitHub. An item is judged by the batch it first came in with, so editing one does not make
+/// it the user's.
+const NOT_OWN: [&str; 2] = ["seed", "github"];
 /// Bytes a payload takes besides its items: the version, the topic path and the punctuation.
 const OVERHEAD: usize = 500;
 
@@ -29,11 +31,11 @@ impl Db {
     /// Items keep their key and tags. Items that came with the app are left out. Every payload is
     /// the same JSON that was stored, so it passes the import validation again.
     pub fn export_payloads(&self, limits: Limits) -> Result<Vec<Payload>> {
+        // One snapshot for both reads, so a write by another connection cannot split them.
+        let tx = self.conn.unchecked_transaction()?;
         let mut topics = HashMap::new();
         {
-            let mut stmt = self
-                .conn
-                .prepare("SELECT id, parent_id, name FROM topics")?;
+            let mut stmt = tx.prepare("SELECT id, parent_id, name FROM topics")?;
             let rows = stmt.query_map([], |r| {
                 Ok((
                     r.get::<_, i64>(0)?,
@@ -62,15 +64,16 @@ impl Db {
 
         let mut by_path: BTreeMap<Vec<String>, Vec<Item>> = BTreeMap::new();
         {
-            let mut stmt = self.conn.prepare(
+            let mut stmt = tx.prepare(
                 "SELECT i.topic_id, i.content
                  FROM items i
-                 JOIN item_revisions r ON r.item_id = i.id AND r.revision = i.revision
+                 JOIN item_revisions r ON r.item_id = i.id
+                   AND r.revision = (SELECT MIN(revision) FROM item_revisions WHERE item_id = i.id)
                  JOIN import_batches b ON b.id = r.batch_id
-                 WHERE b.source <> ?1
+                 WHERE b.source NOT IN (?1, ?2)
                  ORDER BY i.id",
             )?;
-            let rows = stmt.query_map(params![SHIPPED], |r| {
+            let rows = stmt.query_map(params![NOT_OWN[0], NOT_OWN[1]], |r| {
                 Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
             })?;
             for row in rows {
@@ -87,7 +90,7 @@ impl Db {
             let mut chunk: Vec<Item> = Vec::new();
             let mut bytes = OVERHEAD + topic.iter().map(String::len).sum::<usize>();
             for item in items {
-                let size = serde_json::to_string(&item)?.len() + 1;
+                let size = written_size(&item)?;
                 if !chunk.is_empty()
                     && (chunk.len() >= limits.max_items || bytes + size > limits.max_bytes)
                 {
@@ -111,4 +114,11 @@ fn payload(topic: &[String], items: Vec<Item>) -> Payload {
         topic: topic.to_vec(),
         items,
     }
+}
+
+/// Bytes an item takes in the file as it is written: pretty-printed with two spaces, two levels
+/// deep, so every line of it is indented four more.
+fn written_size(item: &Item) -> Result<usize> {
+    let text = serde_json::to_string_pretty(item)?;
+    Ok(text.len() + 4 * (text.matches('\n').count() + 1) + 2)
 }

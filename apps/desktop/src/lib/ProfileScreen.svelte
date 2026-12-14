@@ -34,6 +34,8 @@
   let busy = $state(false);
   /** What saving the open profile as a study folder said, or null before it was asked. */
   let shared = $state<string | null>(null);
+  /** The folder is being saved. */
+  let sharing = $state(false);
 
   onMount(async () => {
     oldFolder = await foldersApi.oldDataFolder().catch(() => null);
@@ -56,7 +58,8 @@
     if (!open) return;
     await guarded(async () => {
       shared = null;
-      const done = await apiFor(open).exportStudy(t("export.pickTitle"));
+      sharing = true;
+      const done = await apiFor(open).exportStudy(t("export.pickTitle")).finally(() => (sharing = false));
       if (done) shared = t("export.done", { items: done.items, files: done.files, folder: done.folder });
     });
   }
@@ -189,7 +192,7 @@
         </div>
         {#if open}
           <button class="btn self-start text-[.8rem]" disabled={busy || !available} title={t("export.hint")} onclick={share}>
-            <Share2 size={15} /> {busy ? t("export.working") : t("profile.exportStudy")}
+            <Share2 size={15} /> {sharing ? t("export.working") : t("profile.exportStudy")}
           </button>
           {#if shared}<p class="m-0 text-[.8rem] [overflow-wrap:anywhere]" role="status">{shared}</p>{/if}
         {:else}

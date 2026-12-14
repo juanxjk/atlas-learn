@@ -170,7 +170,14 @@ pub fn export(app: &App, profile: &str, parent: &Path) -> Reply<Exported> {
         .unwrap_or_default();
     let written = atlas_github::write_study(parent, &name, &payloads)?;
     Ok(Exported {
-        folder: written.folder.to_string_lossy().into_owned(),
+        // Windows adds the \\?\ form to a canonical path; it means nothing to the user.
+        folder: {
+            let shown = written.folder.to_string_lossy().into_owned();
+            shown
+                .strip_prefix(r"\\?\")
+                .map(str::to_owned)
+                .unwrap_or(shown)
+        },
         files: written.files,
         items: written.items,
     })

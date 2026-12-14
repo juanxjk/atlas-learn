@@ -20,7 +20,7 @@ Você também pode salvar o seu material numa pasta e publicá-la como repositó
 3. Escolha a pasta onde salvar. O Atlas Learn cria uma pasta nova ali e nunca altera uma que já exista.
 4. Publique essa pasta nova como repositório público no GitHub.
 
-Só as suas próprias notas, cartões, questões e desafios são salvos. O conteúdo que veio com o app fica de fora, assim como as suas respostas e o seu histórico de estudo. Nada é enviado: o app só grava a pasta.
+Só o seu próprio conteúdo é salvo. O conteúdo que veio com o app ou de um estudo do GitHub fica de fora, assim como as suas respostas e o seu histórico de estudo. Nada é enviado: o app só grava a pasta.
 
 ## Bom saber
 

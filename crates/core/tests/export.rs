@@ -54,14 +54,15 @@ fn exporting_then_importing_gives_the_same_content() {
     import(&mut db, "app", &["Math"], vec![note("top")]);
     import(&mut db, "github", &["Physics"], vec![note("p")]);
     let exported = db.export_payloads(BIG).unwrap();
-    assert_eq!(exported.len(), 3);
+    // the study taken from GitHub is not the user's own
+    assert_eq!(exported.len(), 2);
 
     let mut fresh = Db::in_memory().unwrap();
     for payload in &exported {
         let json = serde_json::to_string(payload).unwrap();
         // what is exported passes the import validation again
         format::parse(&json).unwrap();
-        fresh.import(&json, "github", OPTIONS, NOW).unwrap();
+        fresh.import(&json, "app", OPTIONS, NOW).unwrap();
     }
     assert_eq!(
         as_json(&fresh.export_payloads(BIG).unwrap()),
@@ -174,4 +175,55 @@ fn an_empty_profile_exports_nothing() {
             .unwrap()
             .is_empty()
     );
+}
+
+#[test]
+fn an_edited_example_stays_out_and_so_does_a_study_from_github() {
+    let mut db = Db::in_memory().unwrap();
+    import(&mut db, "seed", &["Welcome"], vec![note("shipped")]);
+    let edit = json!({ "version": 1, "topic": ["Welcome"], "items": [
+        { "type": "note", "key": "shipped", "tags": ["mine"], "title": "shipped", "body": "changed" }] })
+    .to_string();
+    db.import(
+        &edit,
+        "app",
+        ImportOptions {
+            create_topics: true,
+            update_existing: true,
+        },
+        NOW,
+    )
+    .unwrap();
+    import(&mut db, "github", &["Theirs"], vec![note("t")]);
+    assert!(db.export_payloads(BIG).unwrap().is_empty());
+}
+
+#[test]
+fn the_size_counts_the_file_as_it_is_written_pretty_printed() {
+    let mut db = Db::in_memory().unwrap();
+    let tests: Vec<Value> = (0..40)
+        .map(|i| json!({ "args": [i, [1, 2, 3]], "expected": i }))
+        .collect();
+    let big = |key: &str| {
+        json!({ "type": "challenge", "key": key, "title": "c", "difficulty": "easy", "prompt": "Return it.",
+            "function": "same", "starter": { "lua": "function same(x) end" }, "tests": tests })
+    };
+    import(
+        &mut db,
+        "app",
+        &["T"],
+        (0..6).map(|i| big(&format!("c{i}"))).collect(),
+    );
+    let limit = 20_000;
+    let payloads = db
+        .export_payloads(Limits {
+            max_items: MAX_ITEMS,
+            max_bytes: limit,
+        })
+        .unwrap();
+    assert!(payloads.len() > 1);
+    for payload in &payloads {
+        let text = serde_json::to_string_pretty(payload).unwrap();
+        assert!(text.len() <= limit, "{} over {limit}", text.len());
+    }
 }

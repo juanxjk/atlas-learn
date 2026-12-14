@@ -20,7 +20,7 @@ You can also save your own material as a folder and publish it as a public GitHu
 3. Pick the folder where it should be saved. Atlas Learn creates a new folder there and never changes one that exists.
 4. Publish that new folder as a public repository on GitHub.
 
-Only your own notes, cards, questions and challenges are saved. Content that came with the app is left out, and so are your answers and study history. Nothing is sent anywhere: the app only writes the folder.
+Only your own content is saved. Content that came with the app or from a GitHub study is left out, and so are your answers and study history. Nothing is sent anywhere: the app only writes the folder.
 
 ## Good to know
 

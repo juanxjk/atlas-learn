@@ -20,7 +20,7 @@ También puedes guardar tu material en una carpeta y publicarla como repositorio
 3. Elige la carpeta donde guardarlo. Atlas Learn crea ahí una carpeta nueva y nunca cambia una que ya exista.
 4. Publica esa carpeta nueva como repositorio público en GitHub.
 
-Solo se guardan tus propias notas, tarjetas, preguntas y desafíos. El contenido que venía con la app queda fuera, igual que tus respuestas y tu historial de estudio. No se envía nada: la app solo escribe la carpeta.
+Solo se guarda tu propio contenido. El contenido que venía con la app o de un estudio de GitHub queda fuera, igual que tus respuestas y tu historial de estudio. No se envía nada: la app solo escribe la carpeta.
 
 ## Conviene saber
 
