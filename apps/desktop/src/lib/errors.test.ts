@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import archive from "../../../../crates/github/src/archive.rs?raw";
+import folder from "../../../../crates/github/src/folder.rs?raw";
 import download from "../../../../crates/github/src/download.rs?raw";
 import link from "../../../../crates/github/src/link.rs?raw";
 import rust from "../../../../crates/core/src/lib.rs?raw";
@@ -64,7 +65,7 @@ describe("translated errors", () => {
   });
 
   it("writes every code of the GitHub import in the three languages, with its values", () => {
-    const sent = [archive, download, link].flatMap((source) => [...source.matchAll(/=> "([a-z_]+)",/g)].map((m) => m[1]));
+    const sent = [archive, download, folder, link].flatMap((source) => [...source.matchAll(/=> "([a-z_]+)",/g)].map((m) => m[1]));
     expect(sent.length).toBeGreaterThanOrEqual(25);
     sent.push(...[...tauri.matchAll(/code: "([a-z_]+)",/g)].map((m) => m[1]));
     expect(sent).toContain("preview_gone");

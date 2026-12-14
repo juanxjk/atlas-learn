@@ -25,3 +25,11 @@ describe("the GitHub import dialog", () => {
     expect(screen).toContain('t("profile.importGithub")');
   });
 });
+
+describe("sharing a profile as a study", () => {
+  it("asks the system for the folder and shows the result as text", () => {
+    expect(screen).toContain("exportStudy(t(");
+    expect(screen).toContain('t("profile.exportStudy")');
+    expect(screen).not.toContain("{@html");
+  });
+});
