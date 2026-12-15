@@ -32,12 +32,23 @@ describe("noteTitle", () => {
 
   it("cuts to the limit by characters, not bytes", () => {
     expect(Array.from(noteTitle("", "é".repeat(500), none))).toHaveLength(MAX_NOTE_TITLE);
-    expect(Array.from(noteTitle("😀".repeat(500), "", none))).toHaveLength(MAX_NOTE_TITLE);
-    expect(Array.from(noteTitle("a".repeat(MAX_NOTE_TITLE), "", none))).toHaveLength(MAX_NOTE_TITLE);
+    expect(Array.from(noteTitle("", "😀".repeat(500), none))).toHaveLength(MAX_NOTE_TITLE);
+    expect(Array.from(noteTitle("", "a".repeat(MAX_NOTE_TITLE), none))).toHaveLength(MAX_NOTE_TITLE);
   });
 
-  it("removes control characters and normalizes to NFC", () => {
-    expect(noteTitle("a\u0000b\u0007c", "", none)).toBe("a b c");
+  it("never shortens or reshapes a title that was typed", () => {
+    const long = "a".repeat(200);
+    expect(noteTitle(long, "", none)).toBe(long);
+    expect(noteTitle("a  b", "", none)).toBe("a  b");
+  });
+
+  it("skips formula fences and closes a fence only with its own mark", () => {
+    expect(noteTitle("", "$$\nx = 1\n$$\nText", none)).toBe("x = 1");
+    expect(noteTitle("", "~~~\n```\nin\n~~~\nOut", none)).toBe("Out");
+  });
+
+  it("removes control characters from the body and normalizes to NFC", () => {
+    expect(noteTitle("", "a\u0000b\u0007c", none)).toBe("a b c");
     expect(noteTitle("", "é", none)).toBe("é");
   });
 

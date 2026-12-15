@@ -36,15 +36,17 @@
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
   let editor = $state<EditorView>();
+  const uid = $props.id();
   let view = $state<NoteView>(loadNoteView());
   const views: NoteView[] = ["edit", "preview"];
   function show(next: NoteView, focus = false) {
     view = next;
     saveNoteView(next);
-    if (focus) queueMicrotask(() => root.querySelector<HTMLElement>(`#note-tab-${next}`)?.focus());
+    if (focus) queueMicrotask(() => root.querySelector<HTMLElement>(`#note-tab-${uid}-${next}`)?.focus());
   }
   // The arrow keys move between the two tabs, as the tab pattern asks.
   function tabKey(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -130,9 +132,9 @@
           class="btn"
           class:active={view === id}
           role="tab"
-          id="note-tab-{id}"
+          id="note-tab-{uid}-{id}"
           aria-selected={view === id}
-          aria-controls="note-panel-{id}"
+          aria-controls="note-panel-{uid}-{id}"
           tabindex={view === id ? 0 : -1}
           onclick={() => show(id)}
           onkeydown={tabKey}
@@ -156,16 +158,16 @@
     </div>
   </div>
   <!-- The editor stays mounted while hidden, so its text, cursor and undo history survive a switch. -->
-  <div id="note-panel-edit" role="tabpanel" aria-labelledby="note-tab-edit" class:hidden={view !== "edit"}>
+  <div id="note-panel-{uid}-edit" role="tabpanel" aria-labelledby="note-tab-{uid}-edit" class:hidden={view !== "edit"}>
     <CodeEditor bind:value={body} bind:view={editor} label={t("note.body")} />
   </div>
   <div
-    id="note-panel-preview"
+    id="note-panel-{uid}-preview"
     role="tabpanel"
-    aria-labelledby="note-tab-preview"
+    aria-labelledby="note-tab-{uid}-preview"
     class:hidden={view !== "preview"}
+    tabindex="0"
     class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
-    aria-label={t("note.preview")}
   >{#if view === "preview"}<Markdown source={body} />{/if}</div>
   <label>{t("editor.tags")} <input class="field" type="text" bind:value={tags} /></label>
   {#if problem}

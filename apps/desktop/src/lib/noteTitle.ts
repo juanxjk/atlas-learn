@@ -1,6 +1,7 @@
 // A note needs a title to be stored, so one left empty is made from the note itself.
+// A title the user typed is only trimmed: core sets no length limit on note titles, so it is never shortened here.
 
-/** The longest title the core accepts (`MAX_TITLE` in `crates/core/src/format.rs`). */
+/** The longest title made from the body, the same as `MAX_TITLE` in `crates/core/src/format.rs` for other items. */
 export const MAX_NOTE_TITLE = 120;
 
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
@@ -18,16 +19,18 @@ function plain(line: string): string {
 
 /** The title to save: the one typed, else the first line of text in the body, else `fallback`. */
 export function noteTitle(title: string, body: string, fallback: string): string {
-  const cut = (text: string) => Array.from(text.normalize("NFC")).slice(0, MAX_NOTE_TITLE).join("").trim();
-  const typed = cut(title.replace(CONTROL, " ").replace(/\s+/g, " "));
+  const cut = (text: string) => Array.from(text.normalize("NFC").trim()).slice(0, MAX_NOTE_TITLE).join("").trim();
+  const typed = title.normalize("NFC").trim();
   if (typed) return typed;
-  let fenced = false;
+  let fenced = "";
   for (const line of body.split("\n")) {
-    if (/^\s*(```|~~~)/.test(line)) {
-      fenced = !fenced;
+    const fence = /^\s*(```|~~~)/.exec(line)?.[1];
+    if (fence) {
+      if (!fenced) fenced = fence;
+      else if (fence === fenced) fenced = "";
       continue;
     }
-    if (fenced || /^\s*([-*_=])(\s*\1){2,}\s*$/.test(line)) continue;
+    if (fenced || /^\s*([-*_=])(\s*\1){2,}\s*$/.test(line) || /^\s*\$\$\s*$/.test(line)) continue;
     const text = cut(plain(line));
     if (text) return text;
   }

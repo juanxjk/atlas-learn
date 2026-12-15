@@ -32,8 +32,8 @@ function open(note: Note | null = null, close = () => {}) {
   return target;
 }
 
-const tab = (target: HTMLElement, id: string) => target.querySelector<HTMLButtonElement>(`#note-tab-${id}`)!;
-const hidden = (target: HTMLElement, id: string) => target.querySelector(`#note-panel-${id}`)!.classList.contains("hidden");
+const tab = (target: HTMLElement, id: string) => target.querySelector<HTMLButtonElement>(`[id^="note-tab-"][id$="-${id}"]`)!;
+const hidden = (target: HTMLElement, id: string) => target.querySelector(`[id^="note-panel-"][id$="-${id}"]`)!.classList.contains("hidden");
 
 describe("note editor", () => {
   it("saves an untitled note with a title made from its body", async () => {
@@ -76,7 +76,7 @@ describe("note editor", () => {
     flushSync();
     expect(hidden(target, "edit")).toBe(true);
     expect(hidden(target, "preview")).toBe(false);
-    expect(target.querySelector("#note-panel-preview strong")?.textContent).toBe("bold");
+    expect(target.querySelector("[id$=-preview] strong")?.textContent).toBe("bold");
     expect(localStorage.getItem(NOTE_VIEW_KEY)).toBe("preview");
 
     tab(target, "edit").click();
