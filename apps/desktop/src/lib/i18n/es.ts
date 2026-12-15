@@ -566,4 +566,5 @@ export const es: Record<Entry, string> = {
   "help.profiles-and-data.title": "Perfiles y tus datos",
   "tags.label": "Etiquetas",
   "note.untitled": "Nota sin título",
+  "note.views": "Vista del editor",
 };

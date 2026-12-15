@@ -566,6 +566,7 @@ export const en = {
   "help.profiles-and-data.title": "Profiles and your data",
   "tags.label": "Tags",
   "note.untitled": "Untitled note",
+  "note.views": "Editor view",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

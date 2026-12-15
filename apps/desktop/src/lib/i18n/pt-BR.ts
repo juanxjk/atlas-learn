@@ -566,4 +566,5 @@ export const ptBR: Record<Entry, string> = {
   "help.profiles-and-data.title": "Perfis e seus dados",
   "tags.label": "Tags",
   "note.untitled": "Nota sem título",
+  "note.views": "Modo do editor",
 };
