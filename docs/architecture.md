@@ -23,3 +23,5 @@ file or pasted JSON ─┘
 ```
 
 See also [data model](data-model.md), [scheduling](scheduling.md) and [security](security.md).
+
+The main window's size, position and maximized state are saved by `tauri-plugin-window-state` (Rust only, no permission added to `capabilities/`) in the app's config folder, and restored at start. The 1100x760 in `tauri.conf.json` is only the first-run size.
