@@ -564,4 +564,5 @@ export const es: Record<Entry, string> = {
   "help.exams.title": "Exámenes",
   "help.connect-an-agent.title": "Conectar un agente de IA (MCP)",
   "help.profiles-and-data.title": "Perfiles y tus datos",
+  "tags.label": "Etiquetas",
 };

@@ -17,6 +17,7 @@
   import { difficultyText } from "./judging";
   import Markdown from "./Markdown.svelte";
   import NoteEditor from "./NoteEditor.svelte";
+  import TagList from "./TagList.svelte";
   import { outside } from "./outside.svelte";
 
   const api = useApi();
@@ -184,10 +185,12 @@
     {#if content.type === "note"}
       <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <h3>{content.title}</h3>
+      <TagList tags={content.tags ?? []} />
       <Markdown source={content.body} />
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}
       <small>{t("browse.card")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
+      <TagList tags={content.tags ?? []} />
       <Markdown source={content.front} />
       <details><summary>{t("browse.answer")}</summary><Markdown source={content.back} /></details>
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
@@ -211,6 +214,7 @@
       <div class="actions"><button class="btn" onclick={() => openChallenge(item.id)}>{t("browse.openChallenge")}</button></div>
     {:else}
       <small>{t("browse.question")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
+      <TagList tags={content.tags ?? []} />
       <Markdown source={content.prompt} />
       <details>
         <summary>{t("browse.optionsAnswer")}</summary>
