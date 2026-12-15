@@ -568,4 +568,6 @@ export const es: Record<Entry, string> = {
   "note.untitled": "Nota sin título",
   "note.views": "Vista del editor",
   "help.write-notes.title": "Escribir notas",
+  "drill.skip": "Omitir",
+  "drill.keys.skip": "S omite este por ahora.",
 };
