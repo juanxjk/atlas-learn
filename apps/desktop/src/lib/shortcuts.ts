@@ -35,10 +35,12 @@ export type DrillState = {
   options: number;
   picked: boolean;
   answered: boolean;
+  /** Another item is left in the session, so putting this one at the end does something. */
+  canSkip: boolean;
 };
 
 export type DrillAction =
-  | { do: "reveal" | "again" | "good" | "answer" | "guess" | "next" }
+  | { do: "reveal" | "again" | "good" | "answer" | "guess" | "next" | "skip" }
   | { do: "pick"; position: number };
 
 export function drillKey(event: Key, state: DrillState, around: Surroundings): DrillAction | null {
@@ -50,6 +52,9 @@ export function drillKey(event: Key, state: DrillState, around: Surroundings): D
   const space = key === " ";
   const enter = key === "Enter";
   if ((space || enter) && around.control) return null;
+
+  // Skipping records nothing, so it works before an answer is given, never after.
+  if (state.canSkip && !state.answered && key.toLowerCase() === "s") return { do: "skip" };
 
   if (state.kind === "card") {
     if (!state.revealed) return space || enter ? { do: "reveal" } : null;

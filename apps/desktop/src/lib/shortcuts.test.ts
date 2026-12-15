@@ -15,14 +15,16 @@ const press = (key: string, extra: Partial<Key> = {}): Key => ({
 });
 
 const free: Surroundings = { typing: false, control: false, overlay: false };
-const card: DrillState = { kind: "card", busy: false, revealed: false, options: 0, picked: false, answered: false };
+const card: DrillState = { kind: "card", busy: false, revealed: false, options: 0, picked: false, answered: false, canSkip: false };
 const shown: DrillState = { ...card, revealed: true };
 const question: DrillState = { ...card, kind: "multiple_choice", options: 4 };
 const picked: DrillState = { ...question, picked: true };
 const answered: DrillState = { ...picked, answered: true };
 
 const states = { card, shown, question, picked, answered };
-const keys = [" ", "Enter", "0", "1", "2", "3", "4", "5", "g", "G", "a", "Escape"];
+const withSkip = { card: { ...card, canSkip: true }, shown: { ...shown, canSkip: true }, question: { ...question, canSkip: true } };
+const every = [...Object.values(states), ...Object.values(withSkip)];
+const keys = [" ", "Enter", "0", "1", "2", "3", "4", "5", "g", "G", "a", "s", "S", "Escape"];
 
 describe("drill keys", () => {
   it("do exactly these things in each state and nothing else", () => {
@@ -46,15 +48,25 @@ describe("drill keys", () => {
     }
   });
 
+  it("skip with S, before an answer is given and only when another item is left", () => {
+    const open = { card, shown, question, picked };
+    for (const [name, state] of Object.entries(open)) {
+      expect(drillKey(press("s"), { ...state, canSkip: true }, free), name).toEqual({ do: "skip" });
+      expect(drillKey(press("S"), { ...state, canSkip: true }, free), name).toEqual({ do: "skip" });
+      expect(drillKey(press("s"), state, free), `${name}, last item`).toBeNull();
+    }
+    expect(drillKey(press("s"), { ...answered, canSkip: true }, free)).toBeNull();
+  });
+
   it("do nothing on repeat, composition, a handled event or any modifier", () => {
     const flags = ["repeat", "isComposing", "defaultPrevented", "ctrlKey", "metaKey", "altKey", "shiftKey"] as const;
     for (const flag of flags)
-      for (const state of Object.values(states))
+      for (const state of every)
         for (const key of keys) expect(drillKey(press(key, { [flag]: true }), state, free), `${flag} ${key}`).toBeNull();
   });
 
   it("do nothing while typing, behind a dialog or menu, or while saving", () => {
-    for (const state of Object.values(states))
+    for (const state of every)
       for (const key of keys) {
         expect(drillKey(press(key), state, { ...free, typing: true })).toBeNull();
         expect(drillKey(press(key), state, { ...free, overlay: true })).toBeNull();

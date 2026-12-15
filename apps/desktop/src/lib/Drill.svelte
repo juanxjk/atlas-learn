@@ -95,7 +95,7 @@
     const options = current.kind === "multiple_choice" ? current.options : [];
     const action = drillKey(
       event,
-      { kind: current.kind, busy, revealed, options: options.length, picked: chosen !== null, answered: !!feedback },
+      { kind: current.kind, busy, revealed, options: options.length, picked: chosen !== null, answered: !!feedback, canSkip: false },
       surroundings(event.target),
     );
     if (!action) return;
