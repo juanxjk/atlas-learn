@@ -757,6 +757,8 @@ fn main() {
     let session = open().map(Mutex::new).map_err(|e| e.to_string());
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // Remembers the main window's size, position and maximized state between runs.
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(App(session))
         .manage(Runner::default())
         .manage(github::Preview::default())

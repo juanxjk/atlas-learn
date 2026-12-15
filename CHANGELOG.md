@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- The window remembers its size, position and maximized state, so it opens as you left it.
 - Share your own study: save a profile's notes, cards and questions as a folder you can publish as a public GitHub repository. Content that came with the app is left out.
 - Import a study shared as a public GitHub repository: paste its link on the Profiles screen, check what it holds, and it becomes a new profile. Nothing of yours is sent, and nothing is saved until you confirm.
 - A Help section in the sidebar with short guides in English, Portuguese and Spanish: getting started, importing from an AI agent, studying, exams and profiles.
