@@ -11,6 +11,9 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- A note saved without a title is named after the first line of its text, so saving no longer fails.
+- Tags show as small labels on notes, cards, questions and challenges.
+- A Help guide on writing notes.
 - Share your own study: save a profile's notes, cards and questions as a folder you can publish as a public GitHub repository. Content that came with the app is left out.
 - Import a study shared as a public GitHub repository: paste its link on the Profiles screen, check what it holds, and it becomes a new profile. Nothing of yours is sent, and nothing is saved until you confirm.
 - A Help section in the sidebar with short guides in English, Portuguese and Spanish: getting started, importing from an AI agent, studying, exams and profiles.
@@ -57,6 +60,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- The note editor shows the editor or the preview in two tabs instead of side by side, and remembers your choice.
 - For contributors: the technical documentation is now public in `docs/`, and agents and contributors are told to read it first and update it with their code.
 - For contributors: finished plans are now digested into technical docs and in-app help articles, and pull requests ask for the help article of a user-visible change.
 - The version number now shows next to About in the sidebar.
