@@ -67,6 +67,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Color themes from an external provider
 - [ ] Your OpenRouter key in Settings
 - [x] English, Brazilian Portuguese and Spanish
+- [x] Command picker opened with Cmd+K or Ctrl+K, like in VS Code, to find and run any action
 - [ ] Full keyboard access and clearer feedback for colour-blind users
 
 ## Releases and project
