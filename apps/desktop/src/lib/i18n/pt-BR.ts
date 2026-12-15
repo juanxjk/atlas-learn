@@ -567,4 +567,5 @@ export const ptBR: Record<Entry, string> = {
   "tags.label": "Tags",
   "note.untitled": "Nota sem título",
   "note.views": "Modo do editor",
+  "help.write-notes.title": "Escrever notas",
 };

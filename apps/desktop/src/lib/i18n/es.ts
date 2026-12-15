@@ -567,4 +567,5 @@ export const es: Record<Entry, string> = {
   "tags.label": "Etiquetas",
   "note.untitled": "Nota sin título",
   "note.views": "Vista del editor",
+  "help.write-notes.title": "Escribir notas",
 };

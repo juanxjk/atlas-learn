@@ -567,6 +567,7 @@ export const en = {
   "tags.label": "Tags",
   "note.untitled": "Untitled note",
   "note.views": "Editor view",
+  "help.write-notes.title": "Write notes",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */
