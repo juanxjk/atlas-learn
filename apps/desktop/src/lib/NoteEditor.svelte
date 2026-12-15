@@ -13,6 +13,8 @@
   import type { Key } from "./i18n/en";
   import CodeEditor from "./CodeEditor.svelte";
   import Markdown from "./Markdown.svelte";
+  import { noteTitle } from "./noteTitle";
+  import { loadNoteView, type NoteView, saveNoteView } from "./noteView";
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
   import { codeLanguages } from "./languages";
   import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
@@ -34,6 +36,22 @@
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
   let editor = $state<EditorView>();
+  const uid = $props.id();
+  let view = $state<NoteView>(loadNoteView());
+  const views: NoteView[] = ["edit", "preview"];
+  function show(next: NoteView, focus = false) {
+    view = next;
+    saveNoteView(next);
+    if (focus) queueMicrotask(() => root.querySelector<HTMLElement>(`#note-tab-${uid}-${next}`)?.focus());
+  }
+  // The arrow keys move between the two tabs, as the tab pattern asks.
+  function tabKey(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    show(event.key === "ArrowLeft" || event.key === "Home" ? "edit" : "preview", true);
+  }
   // Bold has no icon in the set, so it shows as a heavy letter.
   const icons = { bold: null, italic: Italic, heading: Heading, list: List, code: SquareCode, formula: Sigma };
 
@@ -88,9 +106,11 @@
     busy = true;
     problem = null;
     const list = tags.split(",").map((tag) => tag.trim()).filter(Boolean);
+    // A title left empty is made from the note, so saving never fails for want of one.
+    const name = noteTitle(title, body, t("note.untitled"));
     try {
-      if (start) await api.updateNote(start.id, start.revision, title, body, list);
-      else await api.createNote(topic, title, body, list);
+      if (start) await api.updateNote(start.id, start.revision, name, body, list);
+      else await api.createNote(topic, name, body, list);
       unsaved.dirty = false;
       close(true);
     } catch (e) {
@@ -104,26 +124,51 @@
 
 <article class="panel" bind:this={root}>
   <h3>{start ? t("note.edit") : t("note.new")}</h3>
-  <label>{t("note.title")} <input class="field" type="text" bind:value={title} /></label>
-  <div class="mb-2 mt-3 flex flex-wrap gap-1.5" role="toolbar" aria-label={t("note.formatting")}>
-    {#each formats as { id }}
-      {@const Icon = icons[id]}
-      {@const label = t(`toolbar.${id}` as Key)}
-      <button class="tool-btn" aria-label={label} title={label} onclick={() => apply(id)}>
-        {#if Icon}<Icon size={16} />{:else}<strong>B</strong>{/if}
-      </button>
-    {/each}
-    <select class="select-field" aria-label={t("note.insertCode")} onchange={insertBlock}>
-      <option value="" disabled selected>{t("note.codeBlock")}</option>
-      {#each codeLanguages as { name, tag }}
-        <option value={tag}>{name}</option>
+  <label>{t("note.title")} <input class="field" type="text" bind:value={title} placeholder={noteTitle("", body, t("note.untitled"))} /></label>
+  <div class="mb-2 mt-3 flex flex-wrap items-center gap-1.5">
+    <div class="flex gap-1.5" role="tablist" aria-label={t("note.views")}>
+      {#each views as id}
+        <button
+          class="btn"
+          class:active={view === id}
+          role="tab"
+          id="note-tab-{uid}-{id}"
+          aria-selected={view === id}
+          aria-controls="note-panel-{uid}-{id}"
+          tabindex={view === id ? 0 : -1}
+          onclick={() => show(id)}
+          onkeydown={tabKey}
+        >{id === "edit" ? t("common.edit") : t("note.preview")}</button>
       {/each}
-    </select>
+    </div>
+    <div class="flex flex-wrap gap-1.5" class:hidden={view !== "edit"} role="toolbar" aria-label={t("note.formatting")}>
+      {#each formats as { id }}
+        {@const Icon = icons[id]}
+        {@const label = t(`toolbar.${id}` as Key)}
+        <button class="tool-btn" aria-label={label} title={label} onclick={() => apply(id)}>
+          {#if Icon}<Icon size={16} />{:else}<strong>B</strong>{/if}
+        </button>
+      {/each}
+      <select class="select-field" aria-label={t("note.insertCode")} onchange={insertBlock}>
+        <option value="" disabled selected>{t("note.codeBlock")}</option>
+        {#each codeLanguages as { name, tag }}
+          <option value={tag}>{name}</option>
+        {/each}
+      </select>
+    </div>
   </div>
-  <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
+  <!-- The editor stays mounted while hidden, so its text, cursor and undo history survive a switch. -->
+  <div id="note-panel-{uid}-edit" role="tabpanel" aria-labelledby="note-tab-{uid}-edit" class:hidden={view !== "edit"}>
     <CodeEditor bind:value={body} bind:view={editor} label={t("note.body")} />
-    <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("note.preview")}><Markdown source={body} /></section>
   </div>
+  <div
+    id="note-panel-{uid}-preview"
+    role="tabpanel"
+    aria-labelledby="note-tab-{uid}-preview"
+    class:hidden={view !== "preview"}
+    tabindex="0"
+    class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
+  >{#if view === "preview"}<Markdown source={body} />{/if}</div>
   <label>{t("editor.tags")} <input class="field" type="text" bind:value={tags} /></label>
   {#if problem}
     <p class="text-bad">{problem.message}</p>

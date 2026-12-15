@@ -8,6 +8,7 @@
   import { drafts } from "./drafts.svelte";
   import { t } from "./i18n.svelte";
   import { difficultyText, grouped } from "./judging";
+  import TagList from "./TagList.svelte";
 
   const api = useApi();
 
@@ -80,7 +81,9 @@
               </span>
               <span class="font-semibold [overflow-wrap:anywhere]">{c.title}</span>
               <span class={["rounded-full border border-current px-2 text-xs", LEVEL[c.difficulty]]}>{difficultyText(c.difficulty)}</span>
-              <small class="col-start-2 -col-end-1 text-muted">{c.tags.join(", ")}{c.shipped ? "" : ` · ${t("challenges.imported")}`}</small>
+              <small class="col-start-2 -col-end-1 flex flex-wrap items-center gap-1 text-muted">
+                <TagList tags={c.tags} />{#if !c.shipped}<span>{t("challenges.imported")}</span>{/if}
+              </small>
             </button>
           </li>
         {/each}

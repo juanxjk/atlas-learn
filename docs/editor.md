@@ -2,10 +2,12 @@
 
 Notes can be created and edited in the app.
 
-- CodeMirror 6 editor for Markdown, with a live preview and a formatting toolbar.
+- CodeMirror 6 editor for Markdown with a formatting toolbar. The editor and the rendered preview are two tabs (`role="tablist"`, arrow keys move between them), not side by side. The choice is remembered on the device in `localStorage` (`atlas-learn.noteView`, see `noteView.ts`), never in study data. The editor stays mounted while the preview shows, so text, cursor and undo history survive a switch; the preview renders only while shown.
 - Fenced code blocks are highlighted for the languages in `@codemirror/language-data`, in the editor and wherever content is shown. Others stay plain.
 - Code in notes is only displayed. Running code is a separate, explicit action in the [scratchpad](code-runner.md). Blocks over 20,000 characters are shown without highlighting.
 - Language support is loaded on demand from files inside the app.
+- A note needs a title to be stored, so the interface fills in an empty one before saving (`noteTitle.ts`): a title that was typed is only trimmed and NFC-normalized, never shortened (core sets no length limit on note titles beyond the general text limit). Otherwise the first line of the body with text, with Markdown marks, code fences, formula fences and rules removed, control characters replaced and cut to 120 characters, else "Untitled note" in the interface language. The title field shows that text as its placeholder. The import format and MCP still require a title: the fallback is made in the app, before the call, and `core` validation is unchanged.
+- Tags are shown as chips (`Tag.svelte`, `TagList.svelte`) in Browse for notes, cards and questions, and in the challenge list. Chips are plain text, escaped by Svelte.
 - A save goes through import validation, adds a revision and keeps the `key`. A stale save is refused.
 - Leaving with unsaved text asks first. Closing the window does not yet ask.
 

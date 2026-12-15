@@ -564,6 +564,10 @@ export const en = {
   "help.exams.title": "Exams",
   "help.connect-an-agent.title": "Connect an AI agent (MCP)",
   "help.profiles-and-data.title": "Profiles and your data",
+  "tags.label": "Tags",
+  "note.untitled": "Untitled note",
+  "note.views": "Editor view",
+  "help.write-notes.title": "Write notes",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */
