@@ -16,4 +16,4 @@ Atlas Learn is an app for studying with notes, quick cards and multiple-choice q
 
 - **Settings** holds your preferences, such as the language.
 - **Help** is this section, and it works without an internet connection.
-- Press **Cmd+K** (Mac) or **Ctrl+K** (Windows and Linux) to open the command picker. Type to find a screen, a topic or an action, then press Enter.
+- Press `Cmd+K` (Mac) or `Ctrl+K` (Windows and Linux) to open the command picker. Type to find a screen, a topic or an action, then press Enter.
