@@ -575,4 +575,6 @@ export const ptBR: Record<Entry, string> = {
   "note.untitled": "Nota sem título",
   "note.views": "Modo do editor",
   "help.write-notes.title": "Escrever notas",
+  "drill.skip": "Pular",
+  "drill.keys.skip": "S pula este por enquanto.",
 };

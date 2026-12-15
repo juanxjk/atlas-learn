@@ -12,6 +12,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 ### Added
 
 - A command picker, opened with Cmd+K or Ctrl+K or the search button above the topics: type to jump to a topic or screen, or start an action such as Drill or Import.
+- Skip an item during a drill with the Skip button or the S key. It comes back at the end of the session, and nothing is recorded for it.
 - The window remembers its size, position and maximized state, so it opens as you left it.
 - A note saved without a title is named after the first line of its text, so saving no longer fails.
 - Tags show as small labels on notes, cards, questions and challenges.

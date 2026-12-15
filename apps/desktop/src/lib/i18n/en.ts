@@ -575,6 +575,8 @@ export const en = {
   "note.untitled": "Untitled note",
   "note.views": "Editor view",
   "help.write-notes.title": "Write notes",
+  "drill.skip": "Skip",
+  "drill.keys.skip": "S skips this one for now.",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

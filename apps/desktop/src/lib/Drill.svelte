@@ -78,6 +78,21 @@
     done();
   }
 
+  /** Another item is left, so this one can go to the end of the session. */
+  let canSkip = $derived(!!queue && position < queue.length - 1);
+
+  /** Records nothing: the item keeps its schedule and comes back later in this session. */
+  function skip() {
+    if (!queue || !canSkip || busy || feedback) return;
+    const [item] = queue.splice(position, 1);
+    queue.push(item);
+    revealed = false;
+    chosen = null;
+    shownAt = Date.now();
+    // A clicked button keeps focus in some webviews, and Space or Enter would then press it again.
+    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+  }
+
   const rate = (remembered: boolean) =>
     once(async () => {
       await api.answerCard(current!.id, remembered, Date.now() - shownAt);
@@ -95,7 +110,7 @@
     const options = current.kind === "multiple_choice" ? current.options : [];
     const action = drillKey(
       event,
-      { kind: current.kind, busy, revealed, options: options.length, picked: chosen !== null, answered: !!feedback },
+      { kind: current.kind, busy, revealed, options: options.length, picked: chosen !== null, answered: !!feedback, canSkip },
       surroundings(event.target),
     );
     if (!action) return;
@@ -106,6 +121,7 @@
     else if (action.do === "pick") chosen = options[action.position].index;
     else if (action.do === "answer") answer(false);
     else if (action.do === "guess") answer(true);
+    else if (action.do === "skip") skip();
     else next();
   }
 </script>
@@ -137,11 +153,15 @@
         <hr />
         <Markdown source={current.back} />
         <div class="actions">
+          {#if canSkip}<button class="btn" onclick={skip} disabled={busy} aria-keyshortcuts="S">{t("drill.skip")}</button>{/if}
           <button class="btn" onclick={() => rate(false)} disabled={busy} aria-keyshortcuts="1">{t("drill.again")}</button>
           <button class="btn-primary" onclick={() => rate(true)} disabled={busy} aria-keyshortcuts="2">{t("drill.good")}</button>
         </div>
       {:else}
-        <div class="actions"><button class="btn-primary" onclick={() => (revealed = true)} aria-keyshortcuts="Space Enter">{t("drill.show")}</button></div>
+        <div class="actions">
+          {#if canSkip}<button class="btn" onclick={skip} disabled={busy} aria-keyshortcuts="S">{t("drill.skip")}</button>{/if}
+          <button class="btn-primary" onclick={() => (revealed = true)} aria-keyshortcuts="Space Enter">{t("drill.show")}</button>
+        </div>
       {/if}
     {:else}
       <Markdown source={current.prompt} />
@@ -163,6 +183,7 @@
         <div class="actions"><button class="btn-primary" onclick={next} aria-keyshortcuts="Enter">{t("drill.next")}</button></div>
       {:else}
         <div class="actions">
+          {#if canSkip}<button class="btn" onclick={skip} disabled={busy} aria-keyshortcuts="S">{t("drill.skip")}</button>{/if}
           <button class="btn" onclick={() => answer(true)} disabled={chosen === null || busy} aria-keyshortcuts="G">{t("drill.guessed")}</button>
           <button class="btn-primary" onclick={() => answer(false)} disabled={chosen === null || busy} aria-keyshortcuts="Enter">{t("drill.answer")}</button>
         </div>
@@ -177,6 +198,7 @@
     {:else}
       {t("drill.keys.choice", { count: current.options.length })}
     {/if}
+    {#if canSkip && !feedback}{t("drill.keys.skip")}{/if}
   </p>
 {:else if queue}
   <p>{queue.length ? t("drill.finished") : t("drill.nothing")}</p>

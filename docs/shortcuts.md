@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | Card, hidden | Space, Enter | Show answer |
 | Card, shown | 1, 2 | Again, Good |
+| Card, or question not yet answered | S | Skip: the item goes to the end of the session, with no review recorded. Off when it is the last item left |
 | Question | 1 to 6 | Pick the option at that position |
 | Question, picked | Enter, G | Answer, I guessed |
 | Question, answered | Enter | Next |
