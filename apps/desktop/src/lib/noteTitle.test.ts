@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { MAX_NOTE_TITLE, noteTitle } from "./noteTitle";
+
+const none = "Untitled note";
+
+describe("noteTitle", () => {
+  it("keeps a title that was typed", () => {
+    expect(noteTitle("  Limits ", "# Other", none)).toBe("Limits");
+  });
+
+  it("uses the first line with text when the title is empty", () => {
+    expect(noteTitle("", "\n\n  First line\nsecond", none)).toBe("First line");
+    expect(noteTitle("   ", "x", none)).toBe("x");
+  });
+
+  it("drops Markdown marks", () => {
+    expect(noteTitle("", "## **Big** idea", none)).toBe("Big idea");
+    expect(noteTitle("", "- [x] a [link](https://example.com) here", none)).toBe("a link here");
+    expect(noteTitle("", "> 1. quoted `code`", none)).toBe("quoted code");
+  });
+
+  it("skips fenced code and lines with nothing left", () => {
+    expect(noteTitle("", "```js\nlet a = 1\n```\n\n---\nAfter", none)).toBe("After");
+    expect(noteTitle("", "```\ncode\n```", none)).toBe(none);
+  });
+
+  it("falls back when the body has no text", () => {
+    expect(noteTitle("", "", none)).toBe(none);
+    expect(noteTitle("", " \n\t\n", none)).toBe(none);
+    expect(noteTitle("", "#  ", none)).toBe(none);
+  });
+
+  it("cuts to the limit by characters, not bytes", () => {
+    expect(Array.from(noteTitle("", "é".repeat(500), none))).toHaveLength(MAX_NOTE_TITLE);
+    expect(Array.from(noteTitle("😀".repeat(500), "", none))).toHaveLength(MAX_NOTE_TITLE);
+    expect(Array.from(noteTitle("a".repeat(MAX_NOTE_TITLE), "", none))).toHaveLength(MAX_NOTE_TITLE);
+  });
+
+  it("removes control characters and normalizes to NFC", () => {
+    expect(noteTitle("a\u0000b\u0007c", "", none)).toBe("a b c");
+    expect(noteTitle("", "é", none)).toBe("é");
+  });
+
+  it("returns markup as plain text, to be escaped when shown", () => {
+    expect(noteTitle("", "<script>alert(1)</script>", none)).toBe("<script>alert(1)</script>");
+  });
+});

@@ -565,4 +565,5 @@ export const ptBR: Record<Entry, string> = {
   "help.connect-an-agent.title": "Conectar um agente de IA (MCP)",
   "help.profiles-and-data.title": "Perfis e seus dados",
   "tags.label": "Tags",
+  "note.untitled": "Nota sem título",
 };

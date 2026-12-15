@@ -13,6 +13,7 @@
   import type { Key } from "./i18n/en";
   import CodeEditor from "./CodeEditor.svelte";
   import Markdown from "./Markdown.svelte";
+  import { noteTitle } from "./noteTitle";
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
   import { codeLanguages } from "./languages";
   import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
@@ -88,9 +89,11 @@
     busy = true;
     problem = null;
     const list = tags.split(",").map((tag) => tag.trim()).filter(Boolean);
+    // A title left empty is made from the note, so saving never fails for want of one.
+    const name = noteTitle(title, body, t("note.untitled"));
     try {
-      if (start) await api.updateNote(start.id, start.revision, title, body, list);
-      else await api.createNote(topic, title, body, list);
+      if (start) await api.updateNote(start.id, start.revision, name, body, list);
+      else await api.createNote(topic, name, body, list);
       unsaved.dirty = false;
       close(true);
     } catch (e) {
@@ -104,7 +107,7 @@
 
 <article class="panel" bind:this={root}>
   <h3>{start ? t("note.edit") : t("note.new")}</h3>
-  <label>{t("note.title")} <input class="field" type="text" bind:value={title} /></label>
+  <label>{t("note.title")} <input class="field" type="text" bind:value={title} placeholder={noteTitle("", body, t("note.untitled"))} /></label>
   <div class="mb-2 mt-3 flex flex-wrap gap-1.5" role="toolbar" aria-label={t("note.formatting")}>
     {#each formats as { id }}
       {@const Icon = icons[id]}
