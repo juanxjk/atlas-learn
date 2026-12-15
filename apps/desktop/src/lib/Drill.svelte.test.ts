@@ -73,4 +73,43 @@ describe("drill skip", () => {
     expect(text(target)).toContain("front 2");
     expect(api.answerCard).not.toHaveBeenCalled();
   });
+
+  it("hides the answer of the next card after skipping a revealed one", async () => {
+    const target = await start();
+    [...target.querySelectorAll("button")].find((b) => b.textContent === "Show answer")!.click();
+    flushSync();
+    expect(text(target)).toContain("back 1");
+    skipButton(target)!.click();
+    flushSync();
+    expect(text(target)).toContain("front 2");
+    expect(text(target)).not.toContain("back");
+    expect(api.answerCard).not.toHaveBeenCalled();
+  });
+
+  it("does not leave focus on the Skip button, so Space and Enter do not skip again", async () => {
+    const target = await start();
+    const button = skipButton(target)!;
+    button.focus();
+    button.click();
+    flushSync();
+    expect(document.activeElement).not.toBeInstanceOf(HTMLButtonElement);
+  });
+});
+
+describe("drill skip on a question", () => {
+  it("clears the picked option and records no answer", async () => {
+    api.drill.mockResolvedValueOnce([
+      { kind: "multiple_choice", id: 1, prompt: "q1", options: [{ index: 0, text: "a" }, { index: 1, text: "b" }], learned: false },
+      { kind: "multiple_choice", id: 2, prompt: "q2", options: [{ index: 0, text: "c" }, { index: 1, text: "d" }], learned: false },
+    ] as never);
+    const target = await start();
+    target.querySelector<HTMLButtonElement>("button.option")!.click();
+    flushSync();
+    expect(target.querySelector(".picked")).not.toBeNull();
+    skipButton(target)!.click();
+    flushSync();
+    expect(text(target)).toContain("q2");
+    expect(target.querySelector(".picked")).toBeNull();
+    expect(api.answerChoice).not.toHaveBeenCalled();
+  });
 });

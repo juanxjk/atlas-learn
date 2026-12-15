@@ -89,6 +89,8 @@
     revealed = false;
     chosen = null;
     shownAt = Date.now();
+    // A clicked button keeps focus in some webviews, and Space or Enter would then press it again.
+    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   }
 
   const rate = (remembered: boolean) =>
