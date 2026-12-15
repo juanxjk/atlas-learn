@@ -7,6 +7,7 @@
   import LifeBuoy from "@lucide/svelte/icons/life-buoy";
   import Plus from "@lucide/svelte/icons/plus";
   import Repeat from "@lucide/svelte/icons/repeat";
+  import Search from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import Terminal from "@lucide/svelte/icons/terminal";
   import Upload from "@lucide/svelte/icons/upload";
@@ -26,6 +27,10 @@
   import Agents from "./Agents.svelte";
   import Settings from "./Settings.svelte";
   import Browse from "./Browse.svelte";
+  import CommandPicker from "./CommandPicker.svelte";
+  import { isPickerChord, type Command } from "./commandPicker";
+  import { surroundings } from "./shortcuts";
+  import { flatten } from "./tree";
   import ChallengeRunner from "./ChallengeRunner.svelte";
   import Challenges from "./Challenges.svelte";
   import Drill from "./Drill.svelte";
@@ -142,6 +147,40 @@
     });
   }
 
+  let picking = $state(false);
+  const mac = navigator.platform.startsWith("Mac");
+
+  // Opens anywhere, fields included, unless a dialog or menu is already in front.
+  function onkey(event: KeyboardEvent) {
+    if (!isPickerChord(event, mac)) return;
+    if (picking) picking = false;
+    else if (!surroundings(event.target).overlay) picking = true;
+    event.preventDefault();
+  }
+
+  let commands = $derived.by((): Command[] => {
+    const list: Command[] = [];
+    const add = (id: string, label: string, run: () => void, hint?: string) => list.push({ id, label, hint, run });
+    const shown = current && !standalone(view) ? current : undefined;
+    if (shown) {
+      add("browse", t("workspace.browse"), () => open("browse"), shown.name);
+      add("drill", t("workspace.drill", { due: shown.due }), () => open("drill"), shown.name);
+      add("exam", t("workspace.exam"), () => open("exam"), shown.name);
+      add("import-into", t("picker.importInto", { name: shown.name }), () => importInto(shown.id));
+    }
+    add("new-topic", t("workspace.newTopic"), () => (addingTop = true));
+    add("challenges", t("workspace.challenges"), () => challenges(null));
+    add("run", t("workspace.scratchpad"), () => open("run"));
+    add("import", t("workspace.import"), openImport);
+    add("agents", t("workspace.agents"), () => open("agents"));
+    add("help", t("workspace.help"), () => open("help"));
+    add("about", t("workspace.about"), () => open("about"));
+    add("settings", t("workspace.settings"), () => open("settings"));
+    add("profiles", t("profile.manage"), () => open("profiles"));
+    for (const topic of flatten(topics)) add(`topic-${topic.id}`, t("picker.goTo", { name: topic.path }), () => select(topic.id));
+    return list;
+  });
+
   function select(id: number) {
     if (id === selected && !standalone(view)) return;
     leave(() => {
@@ -152,11 +191,20 @@
   }
 </script>
 
+<svelte:window onkeydowncapture={onkey} />
+
 <div class="layout grid h-screen grid-cols-[clamp(200px,26vw,280px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
   <aside class="flex min-h-0 flex-col gap-2 overflow-hidden border-r border-line bg-side px-2.5 py-3 min-[820px]:p-4 [&>:not(.tree)]:flex-none">
     <div class="flex items-center gap-2">
       <img src="/logo.svg" alt="" width="28" height="28" class="size-7 flex-none" />
       <h1 class="m-0 text-[1.05rem] font-bold">Atlas Learn</h1>
+      <button
+        class="icon-btn ml-auto"
+        aria-label={t("picker.open")}
+        title={t("picker.openKeys", { keys: mac ? "Cmd+K" : "Ctrl+K" })}
+        aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
+        onclick={() => (picking = true)}
+      ><Search size={16} /></button>
     </div>
     <ProfileSwitcher manage={() => open("profiles")} managing={view === "profiles"} />
     <div class="mt-2 flex items-center justify-between">
@@ -251,4 +299,8 @@
 
 {#if dialog}
   <TopicDialog {...dialog} {topics} close={() => (dialog = null)} done={changed} />
+{/if}
+
+{#if picking}
+  <CommandPicker {commands} close={() => (picking = false)} />
 {/if}

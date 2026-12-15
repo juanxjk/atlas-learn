@@ -16,3 +16,4 @@ O Atlas Learn é um app para estudar com notas, cartões rápidos e questões de
 
 - **Configurações** guarda suas preferências, como o idioma.
 - **Ajuda** é esta seção, e ela funciona sem conexão com a internet.
+- Pressione `Cmd+K` (Mac) ou `Ctrl+K` (Windows e Linux) para abrir o seletor de comandos. Digite para achar uma tela, um tópico ou uma ação e pressione Enter.
