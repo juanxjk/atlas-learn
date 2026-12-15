@@ -12,6 +12,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners
 - [ ] Exam time limit, pass mark, score history and breakdown by subtopic
 - [x] Keyboard shortcuts for drilling and editing
+- [x] Skip an item during a drill
 
 ## Organizing and writing
 
