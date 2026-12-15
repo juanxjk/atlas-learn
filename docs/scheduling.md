@@ -8,6 +8,8 @@ Spaced repetition schedules the next review, so weak items come back sooner. The
 
 ## Learned items
 
+A drill can skip an item (the **Skip** button or the `S` key). A skip is only a move to the end of the session's queue in the interface: it records no review, changes no schedule, does not use the daily allowance of new items, and the item stays due for the next session. It is off when the item is the last one left, since skipping it would change nothing.
+
 An item marked [learned](data-model.md#learned-state) keeps its schedule untouched. A drill leaves learned cards and questions out by default, and they do not use the daily allowance of new items. The user can choose "Include learned items" when starting, and the screen shows how many would be added. Cards can also be marked, or unmarked, during a drill. A topic's due count leaves learned items out.
 
 ## Multiple-choice questions
