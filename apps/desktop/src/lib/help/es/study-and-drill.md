@@ -13,6 +13,8 @@ Practicar te muestra los elementos que toca repasar.
 2. Lee la tarjeta y elige **Mostrar respuesta**.
 3. Dile a la app cómo te fue: **Repetir** si fallaste, **Bien** si lo sabías.
 
+También puedes elegir **Omitir** para dejar un elemento para después. Vuelve al final de la sesión y no se registra nada para él.
+
 La app usa tus respuestas para decidir cuándo mostrar cada elemento otra vez.
 
 ## Consejos

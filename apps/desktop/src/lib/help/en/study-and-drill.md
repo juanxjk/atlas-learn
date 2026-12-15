@@ -13,6 +13,8 @@ Drill shows you the items that are due for review.
 2. Read the card, then choose **Show answer**.
 3. Tell the app how it went: **Again** if you missed it, **Good** if you knew it.
 
+You can also choose **Skip** to leave an item for later. It comes back at the end of the session, and nothing is recorded for it.
+
 The app uses your answers to decide when to show each item again.
 
 ## Tips

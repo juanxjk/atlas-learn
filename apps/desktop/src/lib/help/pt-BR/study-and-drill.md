@@ -13,6 +13,8 @@ O Praticar mostra os itens que estão na hora de revisar.
 2. Leia o cartão e escolha **Mostrar resposta**.
 3. Diga ao app como foi: **De novo** se você errou, **Bom** se você sabia.
 
+Você também pode escolher **Pular** para deixar um item para depois. Ele volta no fim da sessão e nada é registrado para ele.
+
 O app usa suas respostas para decidir quando mostrar cada item de novo.
 
 ## Dicas
