@@ -508,6 +508,8 @@ export const ptBR: Record<Entry, string> = {
   "theme.colorful": "Colorido",
   "workspace.agents": "Agentes de IA",
   "workspace.settings": "Configurações",
+  "picker.open": "Abrir o seletor de comandos",
+  "picker.openKeys": "Abrir o seletor de comandos ({keys})",
   "picker.label": "Seletor de comandos",
   "picker.placeholder": "Digite um comando ou um tópico…",
   "picker.empty": "Nenhum comando encontrado",

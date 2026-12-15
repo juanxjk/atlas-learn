@@ -7,6 +7,7 @@
   import LifeBuoy from "@lucide/svelte/icons/life-buoy";
   import Plus from "@lucide/svelte/icons/plus";
   import Repeat from "@lucide/svelte/icons/repeat";
+  import Search from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import Terminal from "@lucide/svelte/icons/terminal";
   import Upload from "@lucide/svelte/icons/upload";
@@ -197,6 +198,13 @@
     <div class="flex items-center gap-2">
       <img src="/logo.svg" alt="" width="28" height="28" class="size-7 flex-none" />
       <h1 class="m-0 text-[1.05rem] font-bold">Atlas Learn</h1>
+      <button
+        class="icon-btn ml-auto"
+        aria-label={t("picker.open")}
+        title={t("picker.openKeys", { keys: mac ? "Cmd+K" : "Ctrl+K" })}
+        aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
+        onclick={() => (picking = true)}
+      ><Search size={16} /></button>
     </div>
     <ProfileSwitcher manage={() => open("profiles")} managing={view === "profiles"} />
     <div class="mt-2 flex items-center justify-between">

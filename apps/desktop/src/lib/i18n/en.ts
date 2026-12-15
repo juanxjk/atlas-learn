@@ -508,6 +508,8 @@ export const en = {
   "theme.colorful": "Colorful",
   "workspace.agents": "AI agents",
   "workspace.settings": "Settings",
+  "picker.open": "Open the command picker",
+  "picker.openKeys": "Open the command picker ({keys})",
   "picker.label": "Command picker",
   "picker.placeholder": "Type a command or a topic…",
   "picker.empty": "No matching command",
