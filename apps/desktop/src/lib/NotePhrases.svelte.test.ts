@@ -862,6 +862,49 @@ describe("note phrases", () => {
     });
   });
 
+  describe("a selection that runs past the text of the note", () => {
+    it("still offers the buttons, as a triple click on the last line does (it ends where the next thing starts)", async () => {
+      const target = await open("first line\n\nthe last line");
+      const paragraphs = target.querySelectorAll("[role=region] p");
+      const last = paragraphs[paragraphs.length - 1];
+      const range = document.createRange();
+      range.setStart(last.firstChild!, 0);
+      // The end is outside the note: the start of the next element after the whole note.
+      range.setEnd(target, target.childNodes.length);
+      const chosen = window.getSelection()!;
+      chosen.removeAllRanges();
+      chosen.addRange(range);
+      finish();
+      expect(toolbar(target)).not.toBeNull();
+      popupButton(target, 0).click();
+      await settle();
+      // The phrase is the line, not what lies beyond it.
+      expect(api.addPhrasePlace).toHaveBeenCalledTimes(1);
+      expect((api.addPhrasePlace.mock.calls[0] as unknown[])[1]).toBe("the last line");
+    });
+
+    it("also works when the selection starts before the note", async () => {
+      const target = await open("first line\n\nthe last line");
+      const range = document.createRange();
+      range.setStart(target, 0);
+      range.setEnd(target.querySelector("[role=region] p")!.firstChild!, 5);
+      const chosen = window.getSelection()!;
+      chosen.removeAllRanges();
+      chosen.addRange(range);
+      finish();
+      expect(toolbar(target)).not.toBeNull();
+    });
+
+    it("offers nothing for a selection that has none of the note's text", async () => {
+      const target = await open("a line");
+      const outside = target.appendChild(document.createElement("p"));
+      outside.textContent = "somewhere else";
+      select(outside.firstChild!, 0, 9);
+      finish();
+      expect(toolbar(target)).toBeNull();
+    });
+  });
+
   describe("what the review of removing many found", () => {
     const text = "The quick brown fox jumps.";
     const gone = (norm: string) => ({ norm, shown: norm, meaning: "", color: "", at: 1, places: [], whole: true });

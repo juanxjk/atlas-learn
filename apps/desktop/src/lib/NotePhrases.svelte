@@ -235,15 +235,33 @@
 
   /** The selected text if it lies in the prose of this note, `null` if not, `"code"` if it takes in code. */
   function selection(): string | null | "code" {
-    const chosen = window.getSelection();
-    if (!chosen || chosen.isCollapsed || chosen.rangeCount === 0) return null;
-    if (!box || !box.contains(chosen.getRangeAt(0).commonAncestorContainer)) return null;
+    const range = currentRange();
+    if (!range || !box) return null;
     for (const element of box.querySelectorAll("pre, code, .katex, .md-href")) {
-      if (chosen.containsNode(element, true)) return "code";
+      if (range.intersectsNode(element)) return "code";
     }
     // A selection can be a whole note; a phrase is short, and the core refuses a long one anyway. A
     // longer text is still read, to split it into words.
-    return chosen.toString().slice(0, 5000);
+    return range.toString().slice(0, 5000);
+  }
+
+  /**
+   * The selection cut to the text of this note, or `null` if it has none of it. A double or triple click on a
+   * line, above all the last one, runs a little past the text (to the start of whatever comes next), so
+   * the selection is not inside the note even though everything the person meant is.
+   */
+  function currentRange(): Range | null {
+    const chosen = window.getSelection();
+    if (!chosen || chosen.isCollapsed || chosen.rangeCount === 0 || !box) return null;
+    const range = chosen.getRangeAt(0);
+    if (box.contains(range.commonAncestorContainer)) return range;
+    if (!range.intersectsNode(box)) return null;
+    const inner = document.createRange();
+    inner.selectNodeContents(box);
+    const clipped = range.cloneRange();
+    if (clipped.compareBoundaryPoints(Range.START_TO_START, inner) < 0) clipped.setStart(inner.startContainer, inner.startOffset);
+    if (clipped.compareBoundaryPoints(Range.END_TO_END, inner) > 0) clipped.setEnd(inner.endContainer, inner.endOffset);
+    return clipped.collapsed ? null : clipped;
   }
 
   // The stored phrases by their match key, so a selection finds its row without comparing them all.
@@ -271,7 +289,7 @@
       hint = t("phrases.saveFirst");
       return;
     }
-    const range = phrase ? window.getSelection()!.getRangeAt(0) : null;
+    const range = phrase ? currentRange() : null;
     // The highlights fully inside the selection, to remove together (the text without the spaces and punctuation at its ends).
     let targets: Targets | undefined;
     if (range && box) {
@@ -551,7 +569,8 @@
     const phrase = chosen === null ? "" : storedForm(chosen);
     if (!phrase || !box) return void (hint = t("phrases.none"));
     if (tooLong(phrase)) return void (hint = t("phrases.tooLong", { max: MAX_PHRASE }));
-    const range = window.getSelection()!.getRangeAt(0);
+    const range = currentRange();
+    if (!range) return void (hint = t("phrases.none"));
     const rect = range.getBoundingClientRect();
     const where = offsetsOf(box, range);
     const existing = entryFor(phrase);
