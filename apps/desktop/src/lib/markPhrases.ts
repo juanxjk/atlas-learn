@@ -87,6 +87,33 @@ export function paint(matches: Match[], rank: (match: Match) => Rank): { runs: R
   return { runs, hiddenBy };
 }
 
+const PUNCTUATION = /^\p{P}$/u;
+const WORDY = /^[\p{L}\p{N}\p{M}]$/u;
+
+/**
+ * Draws each match over the punctuation that touches it ("like?", "Waiter:", a quote or a bracket), so the mark looks like
+ * what was selected. Matching and storage are by words and do not change: only the painted run grows. Punctuation inside
+ * a word ("well-known", "don't", "3.5") is left out, and so is whatever another run already covers.
+ */
+export function reachPunctuation(text: string, runs: Run[]): void {
+  for (let i = 0; i < runs.length; i++) {
+    const run = runs[i];
+    const match = run.match;
+    if (run.start === match.start && runs[i - 1]?.match !== match) {
+      const floor = runs[i - 1]?.end ?? 0;
+      let from = run.start;
+      while (from > floor && PUNCTUATION.test(text[from - 1])) from--;
+      if (from < run.start && !(from > 0 && WORDY.test(text[from - 1]))) run.start = from;
+    }
+    if (run.end === match.end && runs[i + 1]?.match !== match) {
+      const ceiling = runs[i + 1]?.start ?? text.length;
+      let to = run.end;
+      while (to < ceiling && PUNCTUATION.test(text[to])) to++;
+      if (to > run.end && !(to < text.length && WORDY.test(text[to]))) run.end = to;
+    }
+  }
+}
+
 /** The matches to wrap: left to right, the longest first, none overlapping another. */
 export function wrappable(matches: Match[]): Match[] {
   const sorted = [...matches].sort((a, b) => a.start - b.start || b.end - a.end);
@@ -311,6 +338,7 @@ export function markPhrases(
     total.total += seen.coverage.total;
     if (seen.matches.length === 0) continue;
     const { runs, hiddenBy } = paint(seen.matches, rank);
+    reachPunctuation(text, runs);
     for (const [phrase, by] of hiddenBy) report?.hiddenBy.set(phrase, by);
 
     // The last piece of each highlight that shows: where its note icon goes.

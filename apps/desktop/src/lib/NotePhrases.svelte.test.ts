@@ -279,7 +279,7 @@ describe("note phrases", () => {
     api.notePhrases.mockImplementation(async () => [phrase(sentence, "study")]);
     const target = await open(`Look: ${sentence}.`);
     const mark = target.querySelector<HTMLElement>("mark.phrase-mark")!;
-    expect(mark.textContent).toBe(sentence);
+    expect(mark.textContent).toBe(`${sentence}.`);
     mark.click();
     flushSync();
     const button = named(target, "Remove highlight");

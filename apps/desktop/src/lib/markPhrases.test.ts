@@ -15,7 +15,8 @@ describe("marking learned phrases", () => {
     const box = show("The house is near the House. Housework is not a house.");
     const before = box.textContent;
     markPhrases(box, ["house"]);
-    expect(marked(box)).toEqual(["house", "House", "house"]);
+    // The mark is drawn over the full stops that touch it; the stored phrase is still the word.
+    expect(marked(box)).toEqual(["house", "House.", "house."]);
     // Each highlight says which stored phrase it is, whatever its case in the text.
     expect([...box.querySelectorAll<HTMLElement>("mark")].map((m) => m.dataset.phrase)).toEqual(["house", "house", "house"]);
     expect(box.textContent).toBe(before);
@@ -379,5 +380,32 @@ describe("phrases marked in some places only", () => {
     expect([...assign([place(0, "a ", "text that was edited")], [{ nth: 0, before: "a ", after: "changed" }])]).toEqual([]);
     // Both sides the same is still a match, even when one of them is the note's edge.
     expect([...assign([place(0, "", "first copy follows")], matches)]).toEqual([[0, 0]]);
+  });
+});
+
+import { reachPunctuation, type Run } from "./markPhrases";
+
+describe("reachPunctuation", () => {
+  const match = (start: number, end: number) => ({ phrase: "p", start, end }) as never;
+  const reach = (text: string, start: number, end: number) => {
+    const runs = [{ match: match(start, end), start, end }] as Run[];
+    reachPunctuation(text, runs);
+    return text.slice(runs[0].start, runs[0].end);
+  };
+  it("covers the punctuation that touches the match", () => {
+    expect(reach("What would you like? Yes", 11, 19)).toBe("you like?");
+    expect(reach("Waiter: Hello", 0, 6)).toBe("Waiter:");
+    expect(reach('He said "hello", then.', 9, 14)).toBe('"hello",');
+    expect(reach("Really?!", 0, 6)).toBe("Really?!");
+  });
+  it("leaves punctuation inside a word alone", () => {
+    expect(reach("a well-known fact", 2, 6)).toBe("well");
+    expect(reach("don't stop", 0, 3)).toBe("don");
+    expect(reach("it is 3.5 now", 6, 7)).toBe("3");
+  });
+  it("does not run into the next run", () => {
+    const runs = [{ match: match(0, 3), start: 0, end: 3 }, { match: match(5, 8), start: 5, end: 8 }] as Run[];
+    reachPunctuation("one, two.", runs);
+    expect(runs.map((r) => [r.start, r.end])).toEqual([[0, 4], [5, 9]]);
   });
 });
