@@ -401,5 +401,8 @@ function joinAcrossFormatting(root: HTMLElement) {
     between.setEndBefore(mark);
     if (!/^\s*$/.test(between.toString())) continue;
     mark.prepend(gap);
+    // The CSS squares off the sides that meet and closes the hairline between them.
+    before.dataset.join = `${before.dataset.join ?? ""} next`.trim();
+    mark.dataset.join = `${mark.dataset.join ?? ""} prev`.trim();
   }
 }

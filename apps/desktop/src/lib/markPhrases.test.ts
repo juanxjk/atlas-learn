@@ -424,3 +424,11 @@ describe("a line with formatting in it", () => {
     expect([...box.querySelectorAll(`mark.${MARK_CLASS}`)].map((m) => m.textContent)).toEqual(["one", "two"]);
   });
 });
+
+it("tells the two joined marks which sides meet, so the style can close the seam", () => {
+  const box = show("**Waiter:** Of course.");
+  markPhrases(box, ["Waiter", "Of course"]);
+  const [first, second] = [...box.querySelectorAll<HTMLElement>(`mark.${MARK_CLASS}`)];
+  expect(first.dataset.join).toBe("next");
+  expect(second.dataset.join).toBe("prev");
+});
