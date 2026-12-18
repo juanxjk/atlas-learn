@@ -290,6 +290,13 @@
       return;
     }
     const range = phrase ? currentRange() : null;
+    // A selection that ran past the note is cut back to it, so the browser does not paint the rest (a bar
+    // below the card, in the next note) as selected.
+    const live = window.getSelection();
+    if (range && live && live.rangeCount > 0 && live.getRangeAt(0) !== range) {
+      live.removeAllRanges();
+      live.addRange(range);
+    }
     // The highlights fully inside the selection, to remove together (the text without the spaces and punctuation at its ends).
     let targets: Targets | undefined;
     if (range && box) {

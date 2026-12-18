@@ -876,6 +876,9 @@ describe("note phrases", () => {
       chosen.addRange(range);
       finish();
       expect(toolbar(target)).not.toBeNull();
+      // The selection itself is cut back to the note, so nothing beyond it is painted as selected.
+      const kept = window.getSelection()!.getRangeAt(0);
+      expect(target.querySelector("[role=region]")!.contains(kept.endContainer)).toBe(true);
       popupButton(target, 0).click();
       await settle();
       // The phrase is the line, not what lies beyond it.
