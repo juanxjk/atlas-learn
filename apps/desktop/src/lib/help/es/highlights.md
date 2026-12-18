@@ -25,6 +25,11 @@ Las notas sin resaltados siguen siendo notas normales: no cambia nada para ellas
 - Encima del texto, el lápiz **Marcador** funciona como el marcador de cualquier app de notas. Elige un color con la flecha junto a él, y cada nuevo resaltado empieza en ese color. La elección vale para todas tus notas y se queda en este equipo.
 - Con un texto seleccionado, pulsa el lápiz para resaltarlo. Sin selección, púlsalo para encender el marcador: todo lo que selecciones se resalta al instante, hasta que vuelvas a pulsar el lápiz o pulses `Esc`.
 
+## Quitar varios resaltados a la vez
+
+- Selecciona un texto que contiene resaltados, como una frase que dividiste en palabras: aparece un botón con cuántos resaltados hay dentro (o pulsa `Supr`). Un resaltado que la selección solo corta se mantiene. Si se perderían notas, púlsalo una segunda vez para confirmar.
+- Justo después, un enlace **Deshacer** lo devuelve todo durante diez segundos.
+
 ## Cambiar o quitar un resaltado
 
 - Haz clic en una frase resaltada para escribir o editar su nota, darle un **Color**, elegir **Renombrar resaltado** (para cambiar su texto, manteniendo la nota), elegir **Dividir en palabras** (un resaltado por palabra; un resaltado hecho en un solo lugar se divide solo allí), o elegir **Quitar resaltado**. Si tiene nota, haz clic otra vez para confirmar.

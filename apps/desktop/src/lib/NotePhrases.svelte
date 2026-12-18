@@ -1,13 +1,14 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Eraser from "@lucide/svelte/icons/eraser";
   import CircleDashed from "@lucide/svelte/icons/circle-dashed";
   import Highlighter from "@lucide/svelte/icons/highlighter";
   import WholeWord from "@lucide/svelte/icons/whole-word";
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import Pencil from "@lucide/svelte/icons/pencil";
   import X from "@lucide/svelte/icons/x";
-  import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightColor, type NotePhrase } from "./api";
+  import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightColor, type NotePhrase, type RemovedPhrase } from "./api";
   import { tick } from "svelte";
   import { defaultColor, setDefaultColor } from "./defaultColor.svelte";
   import { useApi } from "./context";
@@ -15,6 +16,7 @@
   import Markdown from "./Markdown.svelte";
   import { occurrences, offsetsOf, placeAt } from "./markPhrases";
   import { findMatches, matchKey, storedForm, tokenize } from "./phrases";
+  import { type Targets, targetsIn, trimmed } from "./removal";
 
   // A note's text with highlights: phrases the person chose to mark, each with an optional note and color.
   // Marking never changes the note. Only a note with highlights switched on is shown this way; any other is
@@ -46,6 +48,9 @@
     below: boolean;
     phrase?: string;
     on?: boolean;
+    // For a selection: the highlights inside it that could be removed together, and whether it is too long to be one phrase.
+    targets?: Targets;
+    long?: boolean;
     // The panel of a highlight: where its mark is in the text, and which stored place it is (if the
     // phrase is marked in some places only), and how many times the phrase occurs.
     at?: { from: number; to: number };
@@ -56,6 +61,11 @@
   // removed once already (it has a note, so a second click confirms).
   let draft = $state("");
   let confirming = $state<string | null>(null);
+  // The first press of "Remove highlights" when notes would go: the second one confirms.
+  let confirmingRemoval = $state(false);
+  // What the last removal of many took, kept for a few seconds so it can be undone.
+  let undo = $state<{ id: number; removed: RemovedPhrase[]; count: number } | null>(null);
+  let undoTimer: ReturnType<typeof setTimeout> | undefined;
   // The new text being typed for the highlight of the panel, while it is being renamed.
   let renameDraft = $state<string | null>(null);
   // The phrase whose split was asked once already (it has a note, which the split drops, so a second click confirms).
@@ -245,13 +255,22 @@
       hint = t("phrases.saveFirst");
       return;
     }
-    // A text too long for one phrase (a paragraph, a whole note) gets no buttons, so nothing is offered that would be refused.
+    const range = phrase ? window.getSelection()!.getRangeAt(0) : null;
+    // The highlights fully inside the selection, to remove together (the text without the spaces and punctuation at its ends).
+    let targets: Targets | undefined;
+    if (range && box) {
+      const where = offsetsOf(box, range);
+      const edge = trimmed(box.textContent ?? "", where.from, where.to);
+      const found = targetsIn(box, edge.from, edge.to, entryOf);
+      targets = found.removals.length > 0 ? found : undefined;
+    }
+    // A text too long for one phrase (a paragraph, a whole note) cannot be highlighted: it gets no buttons,
+    // unless it holds highlights, which can be removed.
     const long = tooLong(phrase);
-    if (!phrase || long) {
+    if (!phrase || !range || (long && !targets)) {
       pop = null;
       return;
     }
-    const range = window.getSelection()!.getRangeAt(0);
     // The Highlight button shows whether the selection is a highlight: another copy of a phrase marked
     // in some places only is not highlighted.
     const entry = entryFor(phrase);
@@ -261,7 +280,8 @@
       void act("highlight");
       return;
     }
-    pop = placed(range.getBoundingClientRect(), { on: !!on });
+    confirmingRemoval = false;
+    pop = placed(range.getBoundingClientRect(), { on: !!on, targets, long });
   }
 
   /** The different words of a text, as they were written, in reading order. */
@@ -275,6 +295,54 @@
       if (word) found.push(word);
     }
     return found;
+  }
+
+  /** Takes off the highlights inside the selection: one call, one confirmation if notes would go, and an Undo. */
+  async function removeSelected() {
+    if (locked) return void (hint = t("phrases.saveFirst"));
+    const targets = pop?.targets;
+    if (!targets || targets.removals.length === 0) return;
+    if (targets.notes > 0 && !confirmingRemoval) {
+      confirmingRemoval = true;
+      return;
+    }
+    confirmingRemoval = false;
+    problem = null;
+    hint = null;
+    pop = null;
+    const id = itemId;
+    try {
+      const removed = await api.removeHighlights(id, targets.removals);
+      await reload(id);
+      if (id !== itemId) return;
+      window.getSelection()?.removeAllRanges();
+      offerUndo(id, removed, removed.length);
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
+  /** Keeps what a removal took for ten seconds, with a way back. */
+  function offerUndo(id: number, removed: RemovedPhrase[], count: number) {
+    clearTimeout(undoTimer);
+    if (removed.length === 0) return void (undo = null);
+    undo = { id, removed, count };
+    undoTimer = setTimeout(() => (undo = null), 10_000);
+  }
+
+  async function restoreRemoved() {
+    const last = undo;
+    if (!last) return;
+    clearTimeout(undoTimer);
+    undo = null;
+    problem = null;
+    try {
+      const report = await api.restorePhrases(last.id, last.removed);
+      await reload(last.id);
+      if (report.skipped > 0 && last.id === itemId) hint = t("phrases.restoreSkipped", { count: report.skipped });
+    } catch (e) {
+      problem = failure(e);
+    }
   }
 
   /** The pen: highlights the selected text, or with none selected turns the marker on or off. */
@@ -709,6 +777,14 @@
   // H highlights the selection and N adds a note to it, unless the person is typing.
   const KEYS: Record<string, "highlight" | "note"> = { h: "highlight", n: "note" };
   function onkey(event: KeyboardEvent) {
+    // Delete or Backspace with a selection that holds highlights removes them, as the button does.
+    if ((event.key === "Delete" || event.key === "Backspace") && pop?.targets && !pop.phrase) {
+      if (event.repeat || event.isComposing || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, .cm-editor")) return;
+      event.preventDefault();
+      void removeSelected();
+      return;
+    }
     const action = KEYS[event.key.toLowerCase()];
     if (!action || event.repeat || event.isComposing || event.defaultPrevented) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -805,6 +881,12 @@
   </div>
   <p class="text-muted m-0 text-[.8rem]">{t("phrases.key")}</p>
   {#if hint}<p class="text-muted" role="status">{hint}</p>{/if}
+  {#if undo && undo.id === itemId}
+    <p class="text-muted m-0 flex flex-wrap items-center gap-2" role="status">
+      {undo.count === 1 ? t("phrases.removedOne") : t("phrases.removedN", { count: undo.count })}
+      <button class="btn !px-2 !py-0.5 text-[.85rem]" onclick={restoreRemoved}>{t("phrases.undo")}</button>
+    </p>
+  {/if}
   {#if problem}<p class="text-bad" role="alert">{problem.message}</p>{/if}
 
   <!-- Focusable so the arrow keys scroll it and H and N work while reading. -->
@@ -939,12 +1021,30 @@
           </div>
         </div>
       {:else}
+        {#if !pop.long}
         <button class="btn" class:active={pop.on} aria-pressed={!!pop.on} title={t("phrases.highlightTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("highlight")} aria-keyshortcuts="H">
           <Highlighter size={16} /> {t("phrases.highlight")}
         </button>
         <button class="btn" title={t("phrases.noteTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
           <MessageSquare size={16} /> {t("phrases.noteBtn")}
         </button>
+        {/if}
+        {#if pop.targets}
+          {@const targets = pop.targets}
+          {@const count = targets.removals.length}
+          <button
+            class="btn"
+            class:text-bad={confirmingRemoval}
+            title={confirmingRemoval
+              ? t("phrases.removeInConfirm", { count, notes: targets.notes })
+              : [t("phrases.removeInTitle", { count }), targets.elsewhere ? t("phrases.removeInElsewhere", { count: targets.elsewhere }) : "", targets.partial ? t("phrases.removeInPartial", { count: targets.partial }) : ""].filter(Boolean).join(" ")}
+            onmousedown={(e) => e.preventDefault()}
+            onclick={removeSelected}
+            aria-keyshortcuts="Delete"
+          >
+            <Eraser size={16} /> {confirmingRemoval ? t("phrases.confirmShort") : count === 1 ? t("phrases.removeInOne") : t("phrases.removeIn", { count })}
+          </button>
+        {/if}
       {/if}
     </div>
   {/if}

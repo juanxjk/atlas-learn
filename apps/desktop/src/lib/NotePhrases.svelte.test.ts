@@ -9,6 +9,8 @@ const api = {
   setPhraseScope: vi.fn(async (..._args: unknown[]) => {}),
   reanchorPlaces: vi.fn(async (..._args: unknown[]) => {}),
   renamePhrase: vi.fn(async (..._args: unknown[]) => {}),
+  removeHighlights: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
+  restorePhrases: vi.fn(async (..._args: unknown[]) => ({ restored: 0, skipped: 0 })),
   setPhraseColor: vi.fn(async (..._args: unknown[]) => {}),
   setPhraseColors: vi.fn(async (..._args: unknown[]) => {}),
   setPhraseMeaning: vi.fn(async (..._args: unknown[]) => {}),
@@ -38,6 +40,8 @@ beforeEach(() => {
   api.setPhraseScope.mockClear();
   api.reanchorPlaces.mockClear();
   api.renamePhrase.mockClear();
+  api.removeHighlights.mockClear();
+  api.restorePhrases.mockClear();
   api.setPhraseColor.mockClear();
   api.setPhraseColors.mockClear();
   setDefaultColor("");
@@ -534,7 +538,7 @@ describe("note phrases", () => {
       select(target.querySelector("[role=region] p")!.firstChild!, 0, 5);
       finish();
       expect(toolbar(target)).toBeNull();
-      expect(target.textContent).toContain("Save the note before adding highlights");
+      expect(target.textContent).toContain("Save the note before changing highlights");
       press(target, "h");
       await settle();
       expect(api.addPhrasePlace).not.toHaveBeenCalled();
@@ -664,6 +668,106 @@ describe("note phrases", () => {
       await settle();
       flushSync();
       expect(target.querySelector("[role=alert]")!.textContent).toContain("A highlight with that text already exists");
+    });
+  });
+
+  describe("removing the highlights in a selection", () => {
+    const words = ["quick", "brown", "fox"];
+    const text = "The quick brown fox jumps.";
+    const selectAll = (target: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(target.querySelector("[role=region] p")!);
+      const chosen = window.getSelection()!;
+      chosen.removeAllRanges();
+      chosen.addRange(range);
+      finish();
+    };
+    const removeButton = (target: HTMLElement) => [...toolbar(target)!.querySelectorAll<HTMLButtonElement>("button")].find((b) => /Remove highlight|Confirm/.test(b.textContent ?? ""))!;
+    const removed = (norm: string) => ({ norm, shown: norm, meaning: "", color: "", at: 1, places: [], whole: true });
+
+    it("offers a button with the number of highlights fully inside the selection, and removes them in one call", async () => {
+      api.notePhrases.mockImplementation(async () => [...words.map((w) => phrase(w)), phrase("jumps")]);
+      const target = await open(text);
+      const from = target.querySelector("[role=region] p")!;
+      const range = document.createRange();
+      range.setStart(from.childNodes[1].firstChild!, 0);
+      range.setEnd(from.childNodes[5].firstChild!, 3);
+      const chosen = window.getSelection()!;
+      chosen.removeAllRanges();
+      chosen.addRange(range);
+      finish();
+      const button = removeButton(target);
+      expect(button.textContent).toContain("Remove highlights (3)");
+      api.removeHighlights.mockImplementation(async () => words.map(removed));
+      button.click();
+      await settle();
+      flushSync();
+      expect(api.removeHighlights).toHaveBeenCalledWith(5, words.map((w) => ({ norm: w, place: null })));
+      // The Undo bar says what went and puts it all back with one call.
+      expect(target.textContent).toContain("Removed 3 highlights");
+      const undoButton = [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo")!;
+      undoButton.click();
+      await settle();
+      expect(api.restorePhrases).toHaveBeenCalledWith(5, words.map(removed));
+      expect(target.textContent).not.toContain("Removed 3 highlights");
+    });
+
+    it("asks once before taking notes with it, and Delete does the same as the button", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("quick", "rápido"), phrase("brown")]);
+      const target = await open(text);
+      selectAll(target);
+      press(target, "Delete");
+      flushSync();
+      expect(api.removeHighlights).not.toHaveBeenCalled();
+      expect(removeButton(target).textContent).toContain("Confirm");
+      expect(removeButton(target).title).toBe("Click again to remove 2 highlights and 1 notes");
+      press(target, "Delete");
+      await settle();
+      expect(api.removeHighlights).toHaveBeenCalledTimes(1);
+    });
+
+    it("is offered for a selection too long to be a phrase, with nothing else", async () => {
+      const long = "alpha beta ".repeat(30).trim();
+      api.notePhrases.mockImplementation(async () => [phrase("alpha"), phrase("beta")]);
+      const target = await open(long);
+      selectAll(target);
+      const buttons = [...toolbar(target)!.querySelectorAll("button")].map((b) => b.textContent?.trim());
+      expect(buttons).toEqual(["Remove highlights (2)"]);
+    });
+
+    it("is not offered when no highlight is in the selection, nor in text that is not saved", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("jumps")]);
+      const target = await open(text);
+      const p = target.querySelector("[role=region] p")!;
+      select(p.firstChild!, 0, 9);
+      finish();
+      // "The quick" has no highlight: only the add buttons.
+      expect([...toolbar(target)!.querySelectorAll("button")].map((b) => b.textContent?.trim())).toEqual(["Highlight", "Note"]);
+      document.body.innerHTML = "";
+      const locked = document.body.appendChild(document.createElement("div"));
+      mounted.push(mount(NotePhrases, { target: locked, props: { itemId: 5, source: text, language: "en", locked: true } }));
+      await settle();
+      flushSync();
+      selectAll(locked);
+      expect(toolbar(locked)).toBeNull();
+      press(locked, "Delete");
+      await settle();
+      expect(api.removeHighlights).not.toHaveBeenCalled();
+    });
+
+    it("says how many could not be put back", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("quick"), phrase("brown")]);
+      api.removeHighlights.mockImplementation(async () => ["quick", "brown"].map(removed));
+      api.restorePhrases.mockImplementation(async () => ({ restored: 1, skipped: 1 }));
+      const target = await open(text);
+      selectAll(target);
+      removeButton(target).click();
+      await settle();
+      flushSync();
+      [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo")!.click();
+      await settle();
+      flushSync();
+      expect(target.textContent).toContain("1 could not be put back because the note changed.");
     });
   });
 

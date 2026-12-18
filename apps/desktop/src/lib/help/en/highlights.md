@@ -25,6 +25,11 @@ Notes without highlights stay ordinary notes: nothing changes for them.
 - Above the text, the **Highlighter** pen works like the marker in any notes app. Choose a color with the arrow next to it, and every new highlight starts in that color. The choice is the same for all your notes and stays on this computer.
 - With text selected, press the pen to highlight it. With nothing selected, press it to turn the highlighter on: everything you select is then highlighted at once, until you press the pen again or press `Esc`.
 
+## Remove several highlights at once
+
+- Select text that contains highlights, such as a sentence you split into words: a button appears with how many highlights are inside it (or press `Delete`). A highlight that the selection only cuts is kept. If notes would be lost, press it a second time to confirm.
+- Right after, an **Undo** link brings everything back for ten seconds.
+
 ## Change or remove a highlight
 
 - Click a highlighted phrase to write or edit its note, to give it a **Color**, to choose **Rename highlight** (to change its text, keeping its note), to choose **Split into words** (one highlight per word; a highlight you made in one place splits only in that place), or to choose **Remove highlight**. If it has a note, click again to confirm.

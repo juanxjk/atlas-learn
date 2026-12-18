@@ -25,6 +25,11 @@ As notas sem destaques continuam sendo notas comuns: nada muda para elas.
 - Acima do texto, a caneta **Marca-texto** funciona como o marcador de qualquer app de notas. Escolha uma cor na seta ao lado dela, e todo novo destaque começa nessa cor. A escolha vale para todas as suas notas e fica neste computador.
 - Com um texto selecionado, aperte a caneta para destacá-lo. Sem seleção, aperte-a para ligar o marca-texto: tudo o que você selecionar é destacado na hora, até você apertar a caneta de novo ou apertar `Esc`.
 
+## Remover vários destaques de uma vez
+
+- Selecione um texto que contém destaques, como uma frase que você dividiu em palavras: aparece um botão com quantos destaques estão dentro dele (ou aperte `Delete`). Um destaque que a seleção só corta é mantido. Se notas forem perdidas, aperte uma segunda vez para confirmar.
+- Logo depois, um link **Desfazer** traz tudo de volta por dez segundos.
+
 ## Mudar ou remover um destaque
 
 - Clique em uma frase destacada para escrever ou editar a nota dela, dar uma **Cor** a ela, escolher **Renomear destaque** (para mudar o texto dele, mantendo a nota), escolher **Dividir em palavras** (um destaque por palavra; um destaque feito em um só lugar é dividido só ali), ou escolher **Remover destaque**. Se ela tiver nota, clique de novo para confirmar.
