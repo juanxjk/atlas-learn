@@ -555,18 +555,21 @@ impl Db {
                 "at most {MAX_PHRASES_PER_CALL} phrases can be changed at once"
             )));
         }
+        // What is stored is the cleaned text, never the raw text of a snapshot the client sent back.
+        let mut cleaned = Vec::with_capacity(removed.len());
         for r in removed {
             let shown = clean(&r.shown)?;
             if normalize(&shown) != r.norm {
                 return Err(Error::Rejected("a phrase has nothing to match".into()));
             }
-            clean_meaning(&r.meaning)?;
+            let meaning = clean_meaning(&r.meaning)?;
             if !r.color.is_empty() && !COLORS.contains(&r.color.as_str()) {
                 return Err(Error::Rejected("unknown highlight color".into()));
             }
             for place in &r.places {
                 check_place(place)?;
             }
+            cleaned.push((shown, meaning));
         }
         let tx = self
             .conn
@@ -576,7 +579,7 @@ impl Db {
             restored: 0,
             skipped: 0,
         };
-        for r in removed {
+        for (r, (shown, meaning)) in removed.iter().zip(&cleaned) {
             let count = |tx: &Transaction| -> Result<i64> {
                 Ok(tx.query_row(
                     "SELECT count(*) FROM note_phrase_places WHERE item_id = ?1 AND norm = ?2",
@@ -589,7 +592,7 @@ impl Db {
                     "INSERT INTO note_phrases (item_id, norm, shown, at, meaning, color)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)
                      ON CONFLICT (item_id, norm) DO NOTHING",
-                    params![item_id, r.norm, r.shown, r.at, r.meaning, r.color],
+                    params![item_id, r.norm, shown, r.at, meaning, r.color],
                 )?;
                 if added == 0 {
                     report.skipped += 1;

@@ -50,7 +50,9 @@ export function targetsIn(box: HTMLElement, from: number, to: number, entryOf: (
     if (!entry) continue;
     const inside = match.a >= from && match.b <= to;
     if (!inside) {
-      stays.set(match.phrase, [...(stays.get(match.phrase) ?? []), match]);
+      const list = stays.get(match.phrase);
+      if (list) list.push(match);
+      else stays.set(match.phrase, [match]);
       continue;
     }
     const place = match.index === undefined ? null : (entry.places[Number(match.index)] ?? null);

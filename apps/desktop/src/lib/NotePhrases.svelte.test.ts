@@ -24,6 +24,7 @@ const api = {
 vi.mock("./context", () => ({ useApi: () => api }));
 
 import NotePhrases from "./NotePhrases.svelte";
+import { contextAround } from "./markPhrases";
 import { DEFAULT_COLOR_KEY, defaultColor, setDefaultColor } from "./defaultColor.svelte";
 
 // jsdom has no layout: a selection sits at the top left of the window.
@@ -858,6 +859,99 @@ describe("note phrases", () => {
       target.querySelector<HTMLElement>("mark.phrase-mark")!.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true }));
       await settle();
       expect(api.removeHighlights).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("what the review of removing many found", () => {
+    const text = "The quick brown fox jumps.";
+    const gone = (norm: string) => ({ norm, shown: norm, meaning: "", color: "", at: 1, places: [], whole: true });
+    const selectAll = (target: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(target.querySelector("[role=region] p")!);
+      const chosen = window.getSelection()!;
+      chosen.removeAllRanges();
+      chosen.addRange(range);
+      finish();
+    };
+
+    it("Alt+click closes an open panel, whose place index the removal would make wrong", async () => {
+      const whole = "bus x bus y\n";
+      const a = { nth: 0, ...contextAround(whole, 0, 3) };
+      const b = { nth: 1, ...contextAround(whole, 6, 9) };
+      api.notePhrases.mockImplementation(async () => [phrase("bus", "", [a, b])]);
+      api.removeHighlights.mockImplementation(async () => [{ ...gone("bus"), whole: false, places: [a] }]);
+      const target = await open("bus x bus y");
+      const [first, second] = [...target.querySelectorAll<HTMLElement>("mark.phrase-mark")];
+      second.click();
+      flushSync();
+      expect(toolbar(target)).not.toBeNull();
+      first.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true }));
+      await settle();
+      flushSync();
+      expect(toolbar(target)).toBeNull();
+    });
+
+    it("Shift-click with a start row that is hidden only changes the row clicked", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("alpha"), phrase("beta"), phrase("gamma")]);
+      const target = await open("alpha beta gamma");
+      const boxes = () => [...target.querySelectorAll<HTMLInputElement>("details li input[type=checkbox]")];
+      boxes()[0].click();
+      boxes()[1].click();
+      flushSync();
+      const filterField = target.querySelector<HTMLInputElement>("details input[type=search]")!;
+      filterField.value = "alpha";
+      filterField.dispatchEvent(new Event("input", { bubbles: true }));
+      flushSync();
+      // "beta" was the last ticked and is hidden: Shift-click on "alpha" unticks just "alpha".
+      boxes()[0].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+      flushSync();
+      expect(boxes()[0].checked).toBe(false);
+      filterField.value = "";
+      filterField.dispatchEvent(new Event("input", { bubbles: true }));
+      flushSync();
+      expect(boxes().map((c) => c.checked)).toEqual([false, true, false]);
+    });
+
+    it("Delete confirms when notes would go: letting go of the key does not withdraw it", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("quick", "rápido"), phrase("brown")]);
+      const target = await open(text);
+      selectAll(target);
+      press(target, "Delete");
+      flushSync();
+      target.querySelector("[role=region]")!.dispatchEvent(new KeyboardEvent("keyup", { key: "Delete", bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent("keyup", { key: "Delete", bubbles: true }));
+      flushSync();
+      expect(toolbar(target)!.textContent).toContain("Confirm");
+      press(target, "Delete");
+      await settle();
+      expect(api.removeHighlights).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the Undo of the last removal when a second press removes nothing, and when a restore is refused", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("quick"), phrase("brown")]);
+      api.removeHighlights.mockImplementationOnce(async () => ["quick", "brown"].map(gone));
+      const target = await open(text);
+      selectAll(target);
+      [...toolbar(target)!.querySelectorAll<HTMLButtonElement>("button")].find((b) => /Remove highlights/.test(b.textContent ?? ""))!.click();
+      await settle();
+      flushSync();
+      expect(target.textContent).toContain("Removed 2 highlights");
+      // The same targets again remove nothing: the Undo of the first removal stays.
+      api.removeHighlights.mockImplementationOnce(async () => []);
+      selectAll(target);
+      [...toolbar(target)!.querySelectorAll<HTMLButtonElement>("button")].find((b) => /Remove highlights/.test(b.textContent ?? ""))!.click();
+      await settle();
+      flushSync();
+      expect(target.textContent).toContain("Removed 2 highlights");
+      // A restore that is refused keeps the snapshot, so it can be tried again.
+      api.restorePhrases.mockImplementationOnce(async () => {
+        throw { message: "a note can keep at most 2000 phrases", code: "rejected" };
+      });
+      const undoButton = () => [...target.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === "Undo")!;
+      undoButton().click();
+      await settle();
+      flushSync();
+      expect(undoButton()).toBeDefined();
     });
   });
 

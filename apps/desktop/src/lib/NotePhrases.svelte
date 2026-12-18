@@ -61,7 +61,11 @@
   // removed once already (it has a note, so a second click confirms).
   let draft = $state("");
   let confirming = $state<string | null>(null);
-  // The rows ticked in the list, to remove together, and what narrows the list.
+  // The rows ticked in the list, to remove together, and what narrows the list. A confirmation asked for is withdrawn when the filter changes.
+  $effect(() => {
+    void filter;
+    confirmingList = false;
+  });
   let ticked = $state<Set<string>>(new Set());
   let filter = $state("");
   let lastTicked: string | null = null;
@@ -75,7 +79,8 @@
   let renameDraft = $state<string | null>(null);
   // The phrase whose split was asked once already (it has a note, which the split drops, so a second click confirms).
   let splitting = $state<string | null>(null);
-  const entryOf = (phrase: string) => phrases.find((p) => p.shown === phrase);
+  const byShown = $derived(new Map(phrases.map((p) => [p.shown, p] as const)));
+  const entryOf = (phrase: string) => byShown.get(phrase);
   /** Keeps the floating buttons inside the window: it measures them and moves them back if they stick out. */
   function fit(node: HTMLElement, where: { bottom: number; below: boolean } | null) {
     let anchor = where;
@@ -255,6 +260,8 @@
 
   /** Shows the buttons next to the selection if it is text that can be highlighted, else hides them. */
   function refreshPop(event?: Event) {
+    // Letting go of Delete or Backspace is not a new selection: it must not take back a confirmation it just asked for.
+    if (event instanceof KeyboardEvent && (event.key === "Delete" || event.key === "Backspace")) return;
     // A press on the buttons themselves must not hide them before the click arrives.
     if (event?.target instanceof Element && event.target.closest("[role=toolbar]")) return;
     const chosen = selection();
@@ -274,7 +281,7 @@
       targets = found.removals.length > 0 ? found : undefined;
     }
     // With the eraser on, finishing a selection with the mouse takes off the highlights in it at once.
-    if (defaultColor.eraser && event?.type === "mouseup") {
+    if (defaultColor.eraser && event?.type === "mouseup" && !(event as MouseEvent).altKey) {
       pop = null;
       if (targets && !locked) void erase(targets);
       return;
@@ -319,6 +326,9 @@
       const order = visible.map((p) => p.shown);
       const [a, b] = [order.indexOf(lastTicked), order.indexOf(phrase)];
       if (a >= 0 && b >= 0) for (const shown of order.slice(Math.min(a, b), Math.max(a, b) + 1)) on ? next.add(shown) : next.delete(shown);
+      // The row the range starts from is not shown any more: only this row changes, as it would without Shift.
+      else if (on) next.add(phrase);
+      else next.delete(phrase);
     } else if (on) next.add(phrase);
     else next.delete(phrase);
     lastTicked = phrase;
@@ -351,6 +361,7 @@
       await reload(id);
       if (id !== itemId) return;
       ticked = new Set();
+      lastTicked = null;
       offerUndo(id, removed, removed.length);
     } catch (e) {
       problem = failure(e);
@@ -424,6 +435,8 @@
     }
     problem = null;
     hint = null;
+    // A panel left open would keep an index into places that this removal changes.
+    pop = null;
     const id = itemId;
     try {
       const removed = await api.removeHighlights(id, [{ norm: entry.norm, place }]);
@@ -437,7 +450,8 @@
   /** Keeps what a removal took for ten seconds, with a way back. */
   function offerUndo(id: number, removed: RemovedPhrase[], count: number) {
     clearTimeout(undoTimer);
-    if (removed.length === 0) return void (undo = null);
+    // Nothing went (a second press on what was just removed): the last Undo is still the one that matters.
+    if (removed.length === 0) return;
     undo = { id, removed, count };
     undoTimer = setTimeout(() => (undo = null), 10_000);
   }
@@ -445,11 +459,12 @@
   async function restoreRemoved() {
     const last = undo;
     if (!last) return;
-    clearTimeout(undoTimer);
-    undo = null;
     problem = null;
     try {
       const report = await api.restorePhrases(last.id, last.removed);
+      // Only when it worked: a refused restore keeps what it could not put back.
+      clearTimeout(undoTimer);
+      undo = null;
       await reload(last.id);
       if (report.skipped > 0 && last.id === itemId) hint = t("phrases.restoreSkipped", { count: report.skipped });
     } catch (e) {
