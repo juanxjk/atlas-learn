@@ -448,6 +448,16 @@
       offerUndoAdded(id, added.map((r) => ({ ...r, norm: norms.get(r.norm) ?? r.norm })));
     } catch (e) {
       problem = failure(e);
+      // What was stored before the refusal stays, so it can be taken off again.
+      if (added.length > 0 && id === itemId) {
+        try {
+          await reload(id);
+          const norms = new Map(phrases.map((p) => [matchKey(p.shown, effective), p.norm] as const));
+          offerUndoAdded(id, added.map((r) => ({ ...r, norm: norms.get(r.norm) ?? r.norm })));
+        } catch {
+          // The list stays as it was; the error above is what the user sees.
+        }
+      }
     }
   }
 
@@ -1118,21 +1128,17 @@
     <div class="relative inline-flex" bind:this={colorBox}>
       <button
         class="btn !gap-1 !rounded-r-none !px-2 !py-1.5"
-        class:active={defaultColor.marker || defaultColor.eraser}
-        aria-pressed={defaultColor.marker || defaultColor.eraser}
+        class:active={defaultColor.marker}
+        aria-pressed={defaultColor.marker}
         aria-label={t("phrases.marker")}
         title={t("phrases.markerTitle")}
         onmousedown={(e) => e.preventDefault()}
         onclick={useMarker}
       >
-        {#if defaultColor.eraser}
-          <span class="hl-color pen" aria-hidden="true"><Eraser size={16} /></span>
-        {:else}
-          <span class="hl-color pen" data-color={defaultColor.value || undefined} aria-hidden="true"><Highlighter size={16} /></span>
-        {/if}
+        <span class="hl-color pen" data-color={defaultColor.value || undefined} aria-hidden="true"><Highlighter size={16} /></span>
       </button>
       <button
-        class="btn !-ml-px !rounded-l-none !px-1.5 !py-1.5"
+        class="btn !-ml-px !rounded-none !px-1.5 !py-1.5"
         aria-haspopup="true"
         aria-expanded={pickingColor}
         aria-label={t("phrases.defaultColor")}
@@ -1141,13 +1147,22 @@
       >
         <ChevronDown size={14} />
       </button>
+      <!-- The eraser is a tool, not a color: it sits in the same group as the pen, joined to it. -->
+      <button
+        class="btn !-ml-px !gap-1 !rounded-l-none !px-2 !py-1.5"
+        class:active={defaultColor.eraser}
+        aria-pressed={defaultColor.eraser}
+        aria-label={t("phrases.eraser")}
+        title={t("phrases.eraserTitle")}
+        onmousedown={(e) => e.preventDefault()}
+        onclick={toggleEraser}
+      >
+        <Eraser size={16} />
+      </button>
       {#if pickingColor}
         <div class="absolute left-0 top-full z-40 mt-1 w-max rounded-lg border border-line bg-panel p-2 shadow-lg">
           <span class="sr-only" id="default-color-label">{t("phrases.defaultColor")}</span>
           {@render swatches(defaultColor.value, (color) => { setDefaultColor(color); pickingColor = false; }, "default-color-label")}
-          <button class="btn mt-2 w-full justify-start" aria-pressed={defaultColor.eraser} class:active={defaultColor.eraser} title={t("phrases.eraserTitle")} onclick={toggleEraser}>
-            <Eraser size={16} /> {t("phrases.eraser")}
-          </button>
         </div>
       {/if}
     </div>

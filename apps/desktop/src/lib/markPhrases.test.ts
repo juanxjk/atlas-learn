@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { MARK_CLASS, type MarkReport, assign, clearMarks, contextAround, fold, markPhrases, occurrences, offsetsOf, paint, placeAt } from "./markPhrases";
+import { MARK_CLASS, type MarkReport, type Run, assign, clearMarks, contextAround, fold, markPhrases, occurrences, offsetsOf, paint, placeAt, reachPunctuation } from "./markPhrases";
 import { render } from "./markdown";
 
 function show(source: string) {
@@ -383,7 +383,7 @@ describe("phrases marked in some places only", () => {
   });
 });
 
-import { reachPunctuation, type Run } from "./markPhrases";
+
 
 describe("reachPunctuation", () => {
   const match = (start: number, end: number) => ({ phrase: "p", start, end }) as never;
@@ -432,3 +432,126 @@ it("tells the two joined marks which sides meet, so the style can close the seam
   expect(first.dataset.join).toBe("next");
   expect(second.dataset.join).toBe("prev");
 });
+
+describe("edge cases of the drawing", () => {
+  const texts = (box: HTMLElement) => [...box.querySelectorAll(`mark.${MARK_CLASS}`)].map((m) => m.textContent);
+  const run = (text: string, start: number, end: number): Run => ({ match: { phrase: "p", start, end } as never, start, end });
+
+  describe("punctuation", () => {
+    it("reaches fullwidth CJK punctuation and several marks in a row", () => {
+      expect(reachOf("你好。再见", 0, 2)).toBe("你好。");
+      expect(reachOf("「你好」", 1, 3)).toBe("「你好」");
+      expect(reachOf("wait...", 0, 4)).toBe("wait...");
+    });
+    it("does not reach when the punctuation is followed by a letter or digit (a word, a decimal, an abbreviation)", () => {
+      expect(reachOf("e.g.x", 0, 1)).toBe("e");
+      expect(reachOf("v1.2", 0, 2)).toBe("v1");
+      expect(reachOf("a/b", 0, 1)).toBe("a");
+    });
+    it("does not reach over symbols that are not punctuation, or over spaces", () => {
+      expect(reachOf("cost $5 now", 0, 4)).toBe("cost");
+      expect(reachOf("hello , world", 0, 5)).toBe("hello");
+      expect(reachOf("a + b", 0, 1)).toBe("a");
+    });
+    it("handles an empty text and a match at either end", () => {
+      expect(reachOf("", 0, 0)).toBe("");
+      expect(reachOf("(hi)", 1, 3)).toBe("(hi)");
+      expect(reachOf("hi", 0, 2)).toBe("hi");
+    });
+    it("a mark cut in pieces by another highlight only grows at its two outer ends", () => {
+      const big = { phrase: "big", start: 0, end: 12 } as never;
+      const small = { phrase: "small", start: 4, end: 7 } as never;
+      const runs: Run[] = [
+        { match: big, start: 0, end: 4 },
+        { match: small, start: 4, end: 7 },
+        { match: big, start: 7, end: 12 },
+      ];
+      const text = "(one two th) more";
+      reachPunctuation(text, runs);
+      expect(runs.map((r) => [r.start, r.end])).toEqual([[0, 4], [4, 7], [7, 12]]);
+      const edge = { phrase: "e", start: 1, end: 4 } as never;
+      const pieces: Run[] = [{ match: edge, start: 1, end: 2 }, { match: small, start: 2, end: 3 }, { match: edge, start: 3, end: 4 }];
+      reachPunctuation("(abc), x", pieces);
+      expect(pieces.map((r) => [r.start, r.end])).toEqual([[0, 2], [2, 3], [3, 6]]);
+    });
+    it("never grows past a neighbouring run, nor into punctuation another highlight already covers", () => {
+      const a = { phrase: "a", start: 0, end: 3 } as never;
+      const b = { phrase: "b", start: 3, end: 4 } as never;
+      const runs: Run[] = [{ match: a, start: 0, end: 3 }, { match: b, start: 3, end: 4 }];
+      reachPunctuation("abc,", runs);
+      expect(runs.map((r) => [r.start, r.end])).toEqual([[0, 3], [3, 4]]);
+    });
+    it("keeps the text of the page and the stored span (data-from/to) as they were", () => {
+      const box = show("What would you like? Yes.");
+      const before = box.textContent;
+      markPhrases(box, ["like"]);
+      const mark = box.querySelector<HTMLElement>(`mark.${MARK_CLASS}`)!;
+      expect(mark.textContent).toBe("like?");
+      expect(box.textContent).toBe(before);
+      expect(Number(mark.dataset.to) - Number(mark.dataset.from)).toBe(4);
+    });
+    it("does not paint over punctuation inside a link or code, which are not marked", () => {
+      const box = show("See [the docs](https://x.y/a?b=1) and `code.` here.");
+      markPhrases(box, ["docs", "code", "here"]);
+      expect(texts(box)).toEqual(["docs", "here."]);
+    });
+  });
+
+  describe("joining a line with formatting", () => {
+    const marked = (source: string, phrases: string[]) => {
+      const box = show(source);
+      markPhrases(box, phrases);
+      return box;
+    };
+    it("joins in a list item, and never across list items or table cells", () => {
+      const list = marked("- **A:** one\n- **B:** two", ["A", "one", "B", "two"]);
+      expect(texts(list)).toEqual(["A:", " one", "B:", " two"]);
+      const joined = [...list.querySelectorAll<HTMLElement>(`mark.${MARK_CLASS}`)].map((m) => m.dataset.join ?? "");
+      // Within each item the two halves meet; the items stay apart.
+      expect(joined).toEqual(["next", "prev", "next", "prev"]);
+      const table = marked("| a | b |\n|---|---|\n| **x** | y |", ["x", "y"]);
+      expect([...table.querySelectorAll<HTMLElement>(`mark.${MARK_CLASS}`)].every((m) => !m.dataset.join)).toBe(true);
+    });
+    it("does not join marks of different colours, nor across a line break or a paragraph", () => {
+      const box = show("**A:** one\n\n**B:** two");
+      markPhrases(box, ["A", "one", "B", "two"], undefined, undefined, new Map([["A", "blue"], ["one", "green"], ["B", "blue"], ["two", "blue"]]) as never);
+      const joined = [...box.querySelectorAll<HTMLElement>(`mark.${MARK_CLASS}`)].map((m) => m.dataset.join ?? "");
+      expect(joined[0] ?? "").toBe("");
+      expect(joined[1] ?? "").not.toContain("prev");
+      const split = marked("**A:**  \none", ["A", "one"]);
+      expect([...split.querySelectorAll<HTMLElement>(`mark.${MARK_CLASS}`)].every((m) => !m.dataset.join)).toBe(true);
+    });
+    it("leaves the page text as it was and is the same after marking again and after clearing", () => {
+      const box = show("**Waiter:** Of course. **Anna:** Yes.");
+      const plain = box.textContent;
+      markPhrases(box, ["Waiter", "Of course"]);
+      const first = box.innerHTML;
+      expect(box.textContent).toBe(plain);
+      clearMarks(box);
+      expect(box.innerHTML).toBe(show("**Waiter:** Of course. **Anna:** Yes.").innerHTML);
+      markPhrases(box, ["Waiter", "Of course"]);
+      expect(box.innerHTML).toBe(first);
+      markPhrases(box, ["Waiter", "Of course"]);
+      expect(box.innerHTML).toBe(first);
+    });
+    it("keeps the offsets of the later text right after a gap moved into a mark", () => {
+      const box = marked("**Waiter:** Of course. Would you like tea?", ["Waiter", "Of course"]);
+      const second = [...box.querySelectorAll<HTMLElement>(`mark.${MARK_CLASS}`)][1];
+      const text = box.textContent ?? "";
+      expect(text.slice(Number(second.dataset.from), Number(second.dataset.to))).toBe("Of course");
+      const found = placeAt(box, "tea", "en", text.indexOf("tea"), text.indexOf("tea") + 3);
+      expect(found).not.toBeNull();
+    });
+    it("joins nothing when the bold has nothing highlighted after it", () => {
+      const box = marked("**Waiter:** Of course.", ["Waiter"]);
+      expect(texts(box)).toEqual(["Waiter:"]);
+      expect(box.querySelector("[data-join]")).toBeNull();
+    });
+  });
+});
+
+function reachOf(text: string, start: number, end: number): string {
+  const runs: Run[] = [{ match: { phrase: "p", start, end } as never, start, end }];
+  reachPunctuation(text, runs);
+  return text.slice(runs[0].start, runs[0].end);
+}

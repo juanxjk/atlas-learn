@@ -219,6 +219,71 @@ describe("note phrases", () => {
       expect(added.length).toBe(5);
     });
 
+    it("does nothing while the text has unsaved edits", async () => {
+      api.notePhrases.mockImplementation(async () => []);
+      const target = document.body.appendChild(document.createElement("div"));
+      mounted.push(mount(NotePhrases, { target, props: { itemId: 5, source: dialogue, language: "en", locked: true } }));
+      await settle();
+      selectAll(target);
+      press(target, "h");
+      await settle();
+      expect(api.addPhrasePlace).not.toHaveBeenCalled();
+    });
+
+    it("stops at the first refusal, tells the user, and still offers Undo for what was stored", async () => {
+      api.notePhrases.mockImplementation(async () => []);
+      let calls = 0;
+      api.addPhrasePlace.mockImplementation(async () => {
+        if (++calls === 3) throw { code: "limit", message: "too many" };
+      });
+      const target = await open(dialogue);
+      selectAll(target);
+      popupButton(target, 0).click();
+      await settle();
+      flushSync();
+      expect(calls).toBe(3);
+      expect(target.querySelector("[role=alert]")).not.toBeNull();
+      // Two places were stored before the refusal; they can be taken off.
+      expect(target.textContent).toContain("Undo");
+    });
+
+    it("refuses a selection of more than 100 pieces, and stores nothing", async () => {
+      api.notePhrases.mockImplementation(async () => []);
+      const many = Array.from({ length: 101 }, (_, i) => `**L${i}:** text ${i}`).join("\n\n");
+      const target = await open(many);
+      selectAll(target);
+      popupButton(target, 0).click();
+      await settle();
+      flushSync();
+      expect(api.addPhrasePlace).not.toHaveBeenCalled();
+      expect(target.textContent).toContain("at most 100");
+    });
+
+    it("a repeated piece of text is sent with its own place each time, and Undo sends the same places", async () => {
+      api.notePhrases.mockImplementation(async () => []);
+      const target = await open("**Hi:** one\n\n**Hi:** two");
+      selectAll(target);
+      popupButton(target, 0).click();
+      await settle();
+      const sent = api.addPhrasePlace.mock.calls.filter((c) => (c as unknown[])[1] === "Hi").map((c) => (c as unknown[])[2] as { nth: number });
+      expect(sent.map((x) => x.nth)).toEqual([0, 1]);
+      api.removeHighlights.mockImplementation(async () => []);
+      [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo")!.click();
+      await settle();
+      const removed = (api.removeHighlights.mock.calls[0] as unknown[])[1] as { norm: string; place: { nth: number } }[];
+      expect(removed.filter((r) => r.norm === "hi").map((r) => r.place.nth)).toEqual([0, 1]);
+    });
+
+    it("refuses a selection that touches code, and stores nothing", async () => {
+      api.notePhrases.mockImplementation(async () => []);
+      const target = await open("**A:** one\n\n```\ncode here\n```\n\n**B:** two");
+      selectAll(target);
+      press(target, "h");
+      await settle();
+      flushSync();
+      expect(api.addPhrasePlace).not.toHaveBeenCalled();
+    });
+
     it("does not offer Note for it, only Highlight", async () => {
       api.notePhrases.mockImplementation(async () => []);
       const target = await open(dialogue);
@@ -841,18 +906,16 @@ describe("note phrases", () => {
       finish();
     };
     const toggle = (target: HTMLElement) => target.querySelector<HTMLElement>("button[aria-haspopup]")!;
-    const eraserButton = (target: HTMLElement) => [...target.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === "Eraser")!;
+    const eraserButton = (target: HTMLElement) => target.querySelector<HTMLButtonElement>('button[aria-label="Eraser"]')!;
 
     it("takes off the highlights in a selection at once, keeps those with a note, and goes off with Escape", async () => {
       api.notePhrases.mockImplementation(async () => [phrase("quick"), phrase("brown", "marrom"), phrase("fox")]);
       api.removeHighlights.mockImplementation(async () => ["quick", "fox"].map(gone));
       const target = await open(text);
-      toggle(target).click();
-      flushSync();
+      // The eraser is a button of its own next to the pen, always in view.
       eraserButton(target).click();
       flushSync();
-      expect(eraserButton(target)).toBeUndefined();
-      const pen = target.querySelector<HTMLElement>("button[aria-pressed]")!;
+      const pen = eraserButton(target);
       expect(pen.getAttribute("aria-pressed")).toBe("true");
       selectAll(target);
       await settle();
@@ -869,12 +932,10 @@ describe("note phrases", () => {
 
     it("is never on together with the marker", async () => {
       const target = await open(text);
-      const pen = target.querySelector<HTMLElement>("button[aria-pressed]")!;
+      const pen = target.querySelector<HTMLElement>('button[aria-label="Highlighter"], button[aria-pressed]')!;
       pen.click();
       flushSync();
       expect([defaultColor.marker, defaultColor.eraser]).toEqual([true, false]);
-      toggle(target).click();
-      flushSync();
       eraserButton(target).click();
       flushSync();
       expect([defaultColor.marker, defaultColor.eraser]).toEqual([false, true]);

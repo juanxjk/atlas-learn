@@ -89,6 +89,8 @@ export function paint(matches: Match[], rank: (match: Match) => Rank): { runs: R
 
 const PUNCTUATION = /^\p{P}$/u;
 const WORDY = /^[\p{L}\p{N}\p{M}]$/u;
+/** CJK and fullwidth punctuation: those scripts have no spaces, so a full stop is followed by the next sentence at once. */
+const WIDE = /^[\u3000-\u303f\uff00-\uffef]$/u;
 
 /**
  * Draws each match over the punctuation that touches it ("like?", "Waiter:", a quote or a bracket), so the mark looks like
@@ -103,13 +105,13 @@ export function reachPunctuation(text: string, runs: Run[]): void {
       const floor = runs[i - 1]?.end ?? 0;
       let from = run.start;
       while (from > floor && PUNCTUATION.test(text[from - 1])) from--;
-      if (from < run.start && !(from > 0 && WORDY.test(text[from - 1]))) run.start = from;
+      if (from < run.start && !(from > 0 && WORDY.test(text[from - 1]) && !WIDE.test(text[run.start - 1]))) run.start = from;
     }
     if (run.end === match.end && runs[i + 1]?.match !== match) {
       const ceiling = runs[i + 1]?.start ?? text.length;
       let to = run.end;
       while (to < ceiling && PUNCTUATION.test(text[to])) to++;
-      if (to > run.end && !(to < text.length && WORDY.test(text[to]))) run.end = to;
+      if (to > run.end && !(to < text.length && WORDY.test(text[to]) && !WIDE.test(text[to - 1]))) run.end = to;
     }
   }
 }
