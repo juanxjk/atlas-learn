@@ -43,7 +43,7 @@ Notes without highlights stay ordinary notes: nothing changes for them.
 
 ## See your highlights
 
-- Under the text, a list shows your highlights with their notes. Choose the phrase to open its panel, or the X to remove it. Phrases that are no longer in the text say so.
+- Under the text, a list shows your highlights with their notes. Choose the phrase to open its panel, or the X to remove it. Phrases that are no longer in the text say so. To remove several, tick their boxes (hold Shift to tick a range, or tick Select all), optionally narrow the list with the filter, and choose Remove selected; **Undo** brings them back.
 
 ## Good to know
 

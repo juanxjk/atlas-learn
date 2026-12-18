@@ -771,6 +771,63 @@ describe("note phrases", () => {
     });
   });
 
+  describe("several highlights at once from the list", () => {
+    const list = ["alpha", "beta", "gamma", "delta"];
+    const rows = (target: HTMLElement) => [...target.querySelectorAll<HTMLInputElement>("details li input[type=checkbox]")];
+    const header = (target: HTMLElement) => target.querySelector<HTMLElement>("details")!;
+    const removeSelected = (target: HTMLElement) => [...header(target).querySelectorAll<HTMLButtonElement>("button")].find((b) => /Remove selected|Confirm/.test(b.textContent ?? ""));
+    const gone = (norm: string) => ({ norm, shown: norm, meaning: "", color: "", at: 1, places: [], whole: true });
+
+    it("ticks rows, a range with Shift, and all of them, and removes what is ticked with an Undo", async () => {
+      api.notePhrases.mockImplementation(async () => list.map((w) => phrase(w)));
+      const target = await open("alpha beta gamma delta");
+      expect(removeSelected(target)).toBeUndefined();
+      rows(target)[0].click();
+      rows(target)[2].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+      flushSync();
+      expect(rows(target).map((r) => r.checked)).toEqual([true, true, true, false]);
+      expect(removeSelected(target)!.textContent).toContain("Remove selected (3)");
+      api.removeHighlights.mockImplementation(async () => ["alpha", "beta", "gamma"].map(gone));
+      removeSelected(target)!.click();
+      await settle();
+      flushSync();
+      expect(api.removeHighlights).toHaveBeenCalledWith(5, ["alpha", "beta", "gamma"].map((norm) => ({ norm, place: null })));
+      expect(target.textContent).toContain("Removed 3 highlights");
+      // Select all ticks every row that is shown.
+      const all = header(target).querySelector<HTMLInputElement>("label input[type=checkbox]")!;
+      all.click();
+      flushSync();
+      expect(rows(target).every((r) => r.checked)).toBe(true);
+    });
+
+    it("narrows the list with the filter, and Select all then means the rows that are shown", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("alpha"), phrase("beta", "um bicho"), phrase("gamma")]);
+      const target = await open("alpha beta gamma");
+      const filterField = header(target).querySelector<HTMLInputElement>("input[type=search]")!;
+      filterField.value = "bicho";
+      filterField.dispatchEvent(new Event("input", { bubbles: true }));
+      flushSync();
+      expect(rows(target).length).toBe(1);
+      header(target).querySelector<HTMLInputElement>("label input[type=checkbox]")!.click();
+      flushSync();
+      expect(removeSelected(target)!.textContent).toContain("Remove selected (1)");
+    });
+
+    it("asks once before taking notes with it", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("alpha", "nota"), phrase("beta")]);
+      const target = await open("alpha beta");
+      rows(target).forEach((r) => r.click());
+      flushSync();
+      removeSelected(target)!.click();
+      flushSync();
+      expect(api.removeHighlights).not.toHaveBeenCalled();
+      expect(removeSelected(target)!.textContent).toContain("Confirm");
+      removeSelected(target)!.click();
+      await settle();
+      expect(api.removeHighlights).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("a row of the list", () => {
     it("opens the panel of its highlight, even one that shows nowhere on the page", async () => {
       api.notePhrases.mockImplementation(async () => [phrase("gone", "nota")]);

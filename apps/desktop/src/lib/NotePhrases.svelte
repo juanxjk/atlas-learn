@@ -61,6 +61,11 @@
   // removed once already (it has a note, so a second click confirms).
   let draft = $state("");
   let confirming = $state<string | null>(null);
+  // The rows ticked in the list, to remove together, and what narrows the list.
+  let ticked = $state<Set<string>>(new Set());
+  let filter = $state("");
+  let lastTicked: string | null = null;
+  let confirmingList = $state(false);
   // The first press of "Remove highlights" when notes would go: the second one confirms.
   let confirmingRemoval = $state(false);
   // What the last removal of many took, kept for a few seconds so it can be undone.
@@ -188,6 +193,10 @@
   const colors = $derived(new Map(phrases.filter((p) => p.color).map((p) => [p.shown, p.color] as const)));
   // The highlights that show on the page or can be found in it; the ones that no longer show are kept apart.
   const listed = $derived(phrases.filter((p) => !absent.has(p.shown)));
+  // What the filter lets through, in the order the rows are shown (listed, then the ones that are not in the text).
+  const matching = (p: NotePhrase) => !filter.trim() || `${p.shown} ${p.meaning}`.toLowerCase().includes(filter.trim().toLowerCase());
+  const visible = $derived([...listed.filter(matching), ...phrases.filter((p) => absent.has(p.shown) && matching(p))]);
+  const tickedVisible = $derived(visible.filter((p) => ticked.has(p.shown)));
   const lost = $derived(phrases.filter((p) => absent.has(p.shown)));
   // Phrases that no longer appear in the text can still be removed. One pass over the note for all
   // of them, against its source so the labels follow edits.
@@ -295,6 +304,51 @@
       if (word) found.push(word);
     }
     return found;
+  }
+
+  /** Ticks or unticks a row; with Shift, every row between it and the last one ticked. */
+  function tickRow(phrase: string, on: boolean, range: boolean) {
+    const next = new Set(ticked);
+    if (range && lastTicked) {
+      const order = visible.map((p) => p.shown);
+      const [a, b] = [order.indexOf(lastTicked), order.indexOf(phrase)];
+      if (a >= 0 && b >= 0) for (const shown of order.slice(Math.min(a, b), Math.max(a, b) + 1)) on ? next.add(shown) : next.delete(shown);
+    } else if (on) next.add(phrase);
+    else next.delete(phrase);
+    lastTicked = phrase;
+    confirmingList = false;
+    ticked = next;
+  }
+  function tickAll(on: boolean) {
+    const next = new Set(ticked);
+    for (const p of visible) on ? next.add(p.shown) : next.delete(p.shown);
+    confirmingList = false;
+    ticked = next;
+  }
+
+  /** Removes the highlights ticked in the list, each whole (wherever it applies), with one confirmation if notes would go, and an Undo. */
+  async function removeTicked() {
+    if (locked) return void (hint = t("phrases.saveFirst"));
+    const chosen = tickedVisible;
+    if (chosen.length === 0) return;
+    const notes = chosen.filter((p) => p.meaning).length;
+    if (notes > 0 && !confirmingList) {
+      confirmingList = true;
+      return;
+    }
+    confirmingList = false;
+    problem = null;
+    hint = null;
+    const id = itemId;
+    try {
+      const removed = await api.removeHighlights(id, chosen.map((p) => ({ norm: p.norm, place: null })));
+      await reload(id);
+      if (id !== itemId) return;
+      ticked = new Set();
+      offerUndo(id, removed, removed.length);
+    } catch (e) {
+      problem = failure(e);
+    }
   }
 
   /** Takes off the highlights inside the selection: one call, one confirmation if notes would go, and an Undo. */
@@ -818,6 +872,13 @@
 <!-- One highlight of the list: its text and note, and what can be done with it. -->
 {#snippet chip(phrase: NotePhrase)}
   <li class="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0">
+    <input
+      type="checkbox"
+      class="shrink-0"
+      checked={ticked.has(phrase.shown)}
+      aria-label={t("phrases.selectRow", { phrase: short(phrase.shown) })}
+      onclick={(e) => tickRow(phrase.shown, e.currentTarget.checked, e.shiftKey)}
+    />
     <button class="m-0 min-w-0 flex-1 cursor-pointer break-words border-0 bg-transparent p-0 text-left text-inherit" data-panel-opener title={t("phrases.openPanel")} onclick={(event) => openFromRow(phrase.shown, event.currentTarget)}>
       {#if phrase.color}<span class="hl-color dot" data-color={phrase.color} role="img" aria-label={colorName(phrase.color)}></span>{/if}
       {phrase.shown}
@@ -1052,10 +1113,28 @@
   {#if phrases.length}
     <details class="mt-2">
       <summary>{t("phrases.list", { count: phrases.length })}</summary>
+      <!-- Several at once: tick rows (Shift ticks a range), narrow the list with the filter, and remove what is ticked. -->
+      <div class="mt-1.5 flex flex-wrap items-center gap-2">
+        <label class="m-0 inline-flex items-center gap-1.5 text-[.85rem]">
+          <input
+            type="checkbox"
+            checked={visible.length > 0 && tickedVisible.length === visible.length}
+            indeterminate={tickedVisible.length > 0 && tickedVisible.length < visible.length}
+            onchange={(e) => tickAll(e.currentTarget.checked)}
+          />
+          {t("phrases.selectAll")}
+        </label>
+        <input class="field !w-40 !py-0.5 text-[.85rem]" type="search" bind:value={filter} placeholder={t("phrases.filter")} aria-label={t("phrases.filter")} />
+        {#if tickedVisible.length > 0 && !locked}
+          <button class="btn !px-2 !py-0.5 text-[.85rem]" class:text-bad={confirmingList} onclick={removeTicked}>
+            <Eraser size={14} /> {confirmingList ? t("phrases.confirmShort") : t("phrases.removeSelected", { count: tickedVisible.length })}
+          </button>
+        {/if}
+      </div>
       {#if listed.length}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ul class="m-0 mt-1.5 flex max-h-48 list-none flex-col overflow-y-auto [scrollbar-gutter:stable] p-0 pr-1" tabindex="0" aria-label={t("phrases.list", { count: listed.length })}>
-          {#each listed as phrase (phrase.shown)}{@render chip(phrase)}{/each}
+          {#each listed.filter(matching) as phrase (phrase.shown)}{@render chip(phrase)}{/each}
         </ul>
       {/if}
       {#if lost.length}
@@ -1067,7 +1146,7 @@
         </p>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ul class="m-0 flex max-h-48 list-none flex-col overflow-y-auto p-0 pt-1 pr-1 [scrollbar-gutter:stable]" tabindex="0" aria-label={t("phrases.listLost", { count: lost.length })}>
-          {#each lost as phrase (phrase.shown)}{@render chip(phrase)}{/each}
+          {#each lost.filter(matching) as phrase (phrase.shown)}{@render chip(phrase)}{/each}
         </ul>
       {/if}
     </details>

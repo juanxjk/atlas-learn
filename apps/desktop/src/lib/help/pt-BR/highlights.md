@@ -43,7 +43,7 @@ As notas sem destaques continuam sendo notas comuns: nada muda para elas.
 
 ## Ver seus destaques
 
-- Embaixo do texto, uma lista mostra seus destaques com as notas. Escolha a frase para abrir o painel dela, ou o X para removê-la. As frases que não estão mais no texto avisam isso.
+- Embaixo do texto, uma lista mostra seus destaques com as notas. Escolha a frase para abrir o painel dela, ou o X para removê-la. As frases que não estão mais no texto avisam isso. Para remover várias, marque as caixas (segure Shift para marcar um intervalo, ou marque Selecionar todos), se quiser reduza a lista com o filtro, e escolha Remover selecionados; **Desfazer** traz tudo de volta.
 
 ## Bom saber
 

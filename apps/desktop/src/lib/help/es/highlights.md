@@ -43,7 +43,7 @@ Las notas sin resaltados siguen siendo notas normales: no cambia nada para ellas
 
 ## Ver tus resaltados
 
-- Debajo del texto, una lista muestra tus resaltados con sus notas. Elige la frase para abrir su panel, o la X para quitarla. Las frases que ya no están en el texto lo indican.
+- Debajo del texto, una lista muestra tus resaltados con sus notas. Elige la frase para abrir su panel, o la X para quitarla. Las frases que ya no están en el texto lo indican. Para quitar varias, marca sus casillas (mantén Shift para marcar un intervalo, o marca Seleccionar todos), si quieres reduce la lista con el filtro, y elige Quitar seleccionados; **Deshacer** lo devuelve todo.
 
 ## Conviene saber
 
