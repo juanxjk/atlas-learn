@@ -9,10 +9,11 @@
   import X from "@lucide/svelte/icons/x";
   import { failure, type Failure } from "./api";
   import { useApi } from "./context";
-  import { t } from "./i18n.svelte";
+  import { i18n, t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
   import CodeEditor from "./CodeEditor.svelte";
   import Markdown from "./Markdown.svelte";
+  import NotePhrases from "./NotePhrases.svelte";
   import { noteTitle } from "./noteTitle";
   import { loadNoteView, type NoteView, saveNoteView } from "./noteView";
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
@@ -35,6 +36,32 @@
   let tags = $state(start?.tags.join(", ") ?? "");
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
+  // A note has highlights when the switch is on. For a saved note the setting is stored at once; for a new
+  // note it is stored right after the note is.
+  let highlights = $state(false);
+  let highlightsVersion = $state(0);
+  // A person who already used the switch is not overwritten by the answer that comes after.
+  let touched = false;
+  if (start) {
+    api
+      .noteHighlights(start.id)
+      .then((tag) => {
+        if (touched) return;
+        highlights = tag !== null;
+      })
+      .catch((e) => (problem = failure(e)));
+  }
+  async function setHighlights(on: boolean) {
+    touched = true;
+    highlights = on;
+    if (!start) return;
+    try {
+      await api.setNoteHighlights(start.id, on ? "" : null);
+      highlightsVersion += 1;
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
   let editor = $state<EditorView>();
   const uid = $props.id();
   let view = $state<NoteView>(loadNoteView());
@@ -77,9 +104,10 @@
 
   // What the editor opened with, on purpose not reactive.
   // svelte-ignore state_referenced_locally
-  const initial = JSON.stringify([title, body, tags]);
+  const initial = JSON.stringify([title, body, tags, ""]);
   $effect(() => {
-    unsaved.dirty = JSON.stringify([title, body, tags]) !== initial;
+    // A saved note's highlights setting is stored at once, so only a new note's counts as unsaved.
+    unsaved.dirty = JSON.stringify([title, body, tags, start || !highlights ? "" : "on"]) !== initial;
   });
   $effect(() => () => {
     unsaved.dirty = false;
@@ -110,7 +138,11 @@
     const name = noteTitle(title, body, t("note.untitled"));
     try {
       if (start) await api.updateNote(start.id, start.revision, name, body, list);
-      else await api.createNote(topic, name, body, list);
+      else {
+        const id = await api.createNote(topic, name, body, list);
+        // The note exists now: a setting that cannot be stored must not make saving look failed.
+        if (highlights) await api.setNoteHighlights(id, "").catch(() => {});
+      }
       unsaved.dirty = false;
       close(true);
     } catch (e) {
@@ -168,7 +200,10 @@
     class:hidden={view !== "preview"}
     tabindex="0"
     class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
-  >{#if view === "preview"}<Markdown source={body} />{/if}</div>
+  >{#if view === "preview"}{#if start}{#key highlightsVersion}<NotePhrases itemId={start.id} source={body} locked={body !== start.body} />{/key}{:else}<Markdown source={body} />{/if}{/if}</div>
+  <label class="inline-flex items-center gap-2" title={t("note.highlightsHelp")}>
+    <input type="checkbox" checked={highlights} onchange={(e) => setHighlights(e.currentTarget.checked)} /> {t("note.highlights")}
+  </label>
   <label>{t("editor.tags")} <input class="field" type="text" bind:value={tags} /></label>
   {#if problem}
     <p class="text-bad">{problem.message}</p>

@@ -1,0 +1,47 @@
+# Highlight your notes
+
+## Turn highlights on for a note
+
+1. Open a note and choose **Edit**.
+2. Tick **Highlights**.
+3. Choose **Save**.
+
+Notes without highlights stay ordinary notes: nothing changes for them.
+
+## Highlight what you read
+
+1. Read the note and select a word, a term or a phrase.
+2. Choose a button that appears next to the selection: **Highlight** to highlight just that place, or **Note** to add a note to it. You can also press `H` or `N`.
+
+- A highlight marks only the place you selected. In its panel you can make it apply everywhere the text appears (see below).
+- Capital letters do not matter, but accents do: two words that differ by an accent are different words.
+- You can also highlight while editing a saved note, in the **Preview** tab, once the changes are saved.
+- Formulas and code cannot be highlighted, so highlight the words around them.
+- A selection longer than a phrase (more than 200 characters) shows no buttons.
+
+## Use the highlighter
+
+- Above the text, the **Highlighter** pen works like the marker in any notes app. Choose a color with the arrow next to it, and every new highlight starts in that color. The choice is the same for all your notes and stays on this computer.
+- With text selected, press the pen to highlight it. With nothing selected, press it to turn the highlighter on: everything you select is then highlighted at once, until you press the pen again or press `Esc`.
+
+## Change or remove a highlight
+
+- Click a highlighted phrase to write or edit its note, to give it a **Color**, to choose **Rename highlight** (to change its text, keeping its note), to choose **Split into words** (one highlight per word; a highlight you made in one place splits only in that place), or to choose **Remove highlight**. If it has a note, click again to confirm.
+- For text that appears more than once, the panel also offers **This place** or Everywhere: a highlight can mark only the place you clicked, or every place where that text appears.
+- Where highlights overlap, a bigger, newer highlight that marks only some places covers the smaller one under it; in every other case the smaller one stays on top.
+
+## When you edit the text
+
+- A highlight follows its words. If you change the words of a highlight, or delete them, it stays in the list under Not in the text with its note, so you can remove it or keep it. For a highlight you made in one place, **Highlight everywhere** brings it back wherever its text still appears. **Remove those without a note** clears the ones you do not need.
+- Highlights are saved with the saved note: while a note has changes you have not saved, you cannot add new highlights to it.
+
+## See your highlights
+
+- Under the text, a list shows your highlights with their notes. Choose the phrase to open its panel, or the X to remove it. Phrases that are no longer in the text say so.
+
+## Good to know
+
+- Highlights work for any subject: a term in chemistry, a date in history, a word in another language.
+- For Chinese, Japanese and Korean the app matches characters, not words, so a short phrase can be highlighted inside a longer word.
+- Highlighting never changes the text of the note.
+- If you switch highlights off, they go away, and your highlights are kept for when you switch them on again.

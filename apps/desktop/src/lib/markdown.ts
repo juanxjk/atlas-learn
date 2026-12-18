@@ -48,7 +48,8 @@ const marked = new Marked({
     code: ({ text, lang }) =>
       `<pre><code data-lang="${escape(lang?.trim().split(/\s+/)[0] ?? "")}">${escape(text)}\n</code></pre>`,
     image: ({ text }) => escape(text),
-    link: ({ text, href }) => `${escape(text)} (${escape(href)})`,
+    // The address sits in its own span so that counting and marking learned phrases can skip it.
+    link: ({ text, href }) => `${escape(text)} <span class="md-href">(${escape(href)})</span>`,
   },
 });
 

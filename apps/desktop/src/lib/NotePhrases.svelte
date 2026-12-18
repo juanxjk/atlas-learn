@@ -1,0 +1,916 @@
+<script lang="ts">
+  import Check from "@lucide/svelte/icons/check";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import CircleDashed from "@lucide/svelte/icons/circle-dashed";
+  import Highlighter from "@lucide/svelte/icons/highlighter";
+  import WholeWord from "@lucide/svelte/icons/whole-word";
+  import MessageSquare from "@lucide/svelte/icons/message-square";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import X from "@lucide/svelte/icons/x";
+  import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightColor, type NotePhrase } from "./api";
+  import { tick } from "svelte";
+  import { defaultColor, setDefaultColor } from "./defaultColor.svelte";
+  import { useApi } from "./context";
+  import { t } from "./i18n.svelte";
+  import Markdown from "./Markdown.svelte";
+  import { occurrences, offsetsOf, placeAt } from "./markPhrases";
+  import { findMatches, matchKey, storedForm, tokenize } from "./phrases";
+
+  // A note's text with highlights: phrases the person chose to mark, each with an optional note and color.
+  // Marking never changes the note. Only a note with highlights switched on is shown this way; any other is
+  // plain text.
+  // `locked` is a note shown with text that is not saved yet: highlights are anchored to saved text, so none is added.
+  // `language` is given by a screen that already asked for many notes at once: `null` is a note with
+  // highlights off, `""` one with highlights and no language. Left out, the note asks for its own.
+  // The longest highlight the core accepts, in characters (`MAX_PHRASE_CHARS` in note_phrases.rs).
+  const MAX_PHRASE = 200;
+  const tooLong = (phrase: string) => [...phrase].length > MAX_PHRASE;
+  // The most phrases one call changes (`MAX_PHRASES_PER_CALL` in note_phrases.rs).
+  const MAX_WORDS = 500;
+
+  let { itemId, source, language, locked = false }: { itemId: number; source: string; language?: string | null; locked?: boolean } = $props();
+  const api = useApi();
+
+  let phrases = $state<NotePhrase[]>([]);
+  let lang = $state<string | null>(null);
+  let problem = $state<Failure | null>(null);
+  let hint = $state<string | null>(null);
+  let box = $state<HTMLDivElement>();
+  // Where the buttons float: just above the selected text, or below it near the top of the window.
+  // With `phrase` it is the panel of the highlight that was clicked or given a note.
+  // `on` is whether the selection already is a highlight.
+  let pop = $state<{
+    x: number;
+    y: number;
+    bottom: number;
+    below: boolean;
+    phrase?: string;
+    on?: boolean;
+    // The panel of a highlight: where its mark is in the text, and which stored place it is (if the
+    // phrase is marked in some places only), and how many times the phrase occurs.
+    at?: { from: number; to: number };
+    place?: number;
+    count?: number;
+  } | null>(null);
+  // The note being typed for the phrase the panel is showing, and the phrase that was asked to be
+  // removed once already (it has a note, so a second click confirms).
+  let draft = $state("");
+  let confirming = $state<string | null>(null);
+  // The new text being typed for the highlight of the panel, while it is being renamed.
+  let renameDraft = $state<string | null>(null);
+  // The phrase whose split was asked once already (it has a note, which the split drops, so a second click confirms).
+  let splitting = $state<string | null>(null);
+  const entryOf = (phrase: string) => phrases.find((p) => p.shown === phrase);
+  /** Keeps the floating buttons inside the window: it measures them and moves them back if they stick out. */
+  function fit(node: HTMLElement, where: { bottom: number; below: boolean } | null) {
+    let anchor = where;
+    const place = () => {
+      let rect = node.getBoundingClientRect();
+      // Too tall to sit above the text (the panel is): put it below instead.
+      if (anchor && !anchor.below && rect.top < 8) {
+        node.style.top = `${anchor.bottom + 8}px`;
+        node.style.transform = "translate(-50%, 0)";
+        rect = node.getBoundingClientRect();
+      }
+      const over = rect.right - (window.innerWidth - 8);
+      const under = 8 - rect.left;
+      if (over > 0) node.style.left = `${parseFloat(node.style.left) - over}px`;
+      else if (under > 0) node.style.left = `${parseFloat(node.style.left) + under}px`;
+    };
+    place();
+    return {
+      update: (next: typeof where) => {
+        anchor = next;
+        place();
+      },
+    };
+  }
+  const focusOnMount = (node: HTMLElement) => node.focus({ preventScroll: true });
+
+  // Set once the note's highlights setting is known.
+  let ready = $state(false);
+  const on = $derived(ready && lang !== null);
+  const effective = $derived(lang || "und");
+  const shown = $derived(phrases.map((p) => p.shown));
+  // Phrases marked in some places only; any other is marked wherever it appears.
+  const placesMap = $derived(new Map(phrases.filter((p) => p.places.length > 0).map((p) => [p.shown, p.places] as const)));
+  // The phrases that have at least one mark on the page, after it was last drawn.
+  let drawn = $state<Set<string>>(new Set());
+  // Phrases that do not show because another highlight covers them: phrase to the phrase that covers it.
+  let hiddenBy = $state<ReadonlyMap<string, string>>(new Map());
+  // The brought-up-to-date places that were last sent, so a refusal is not tried again and again.
+  let lastHeal = "";
+  /** Writes the current number and surroundings of places that were found again, so edits do not wear them out. */
+  async function heal(found: { phrase: string; old: { nth: number; before: string; after: string }; next: { nth: number; before: string; after: string } }[]) {
+    // Never from text that is not saved: the draft can still be changed or thrown away.
+    if (locked || found.length === 0) return;
+    const updates = found.flatMap((item) => {
+      const norm = entryOf(item.phrase)?.norm;
+      return norm ? [{ norm, old: item.old, new: item.next }] : [];
+    });
+    const key = JSON.stringify(updates);
+    if (updates.length === 0 || key === lastHeal) return;
+    lastHeal = key;
+    const id = itemId;
+    try {
+      await api.reanchorPlaces(id, updates);
+      await reload(id);
+    } catch {
+      // A place that changed meanwhile: the next drawing finds the current ones.
+    }
+  }
+  // Whether the choice of the color new highlights start in is open.
+  let pickingColor = $state(false);
+  let colorBox = $state<HTMLDivElement>();
+  // The palette closes on a click elsewhere and on Escape.
+  $effect(() => {
+    if (!pickingColor) return;
+    const away = (event: Event) => {
+      if (!(event.target instanceof Node) || !colorBox?.contains(event.target)) pickingColor = false;
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") pickingColor = false;
+    };
+    document.addEventListener("click", away);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("click", away);
+      document.removeEventListener("keydown", escape);
+    };
+  });
+  const colors = $derived(new Map(phrases.filter((p) => p.color).map((p) => [p.shown, p.color] as const)));
+  // The highlights that show on the page or can be found in it; the ones that no longer show are kept apart.
+  const listed = $derived(phrases.filter((p) => !absent.has(p.shown)));
+  const lost = $derived(phrases.filter((p) => absent.has(p.shown)));
+  // Phrases that no longer appear in the text can still be removed. One pass over the note for all
+  // of them, against its source so the labels follow edits.
+  // A lost highlight whose text is still in the note can be highlighted everywhere again.
+  const stillThere = $derived(new Set(findMatches(source, shown, effective).map((match) => match.phrase)));
+  const absent = $derived.by(() => {
+    const found = stillThere;
+    // A phrase marked in some places is missing when none of its places was found again.
+    return new Set(shown.filter((phrase) => (placesMap.has(phrase) ? !drawn.has(phrase) && !hiddenBy.has(phrase) : !found.has(phrase) && !drawn.has(phrase))));
+  });
+
+  let loaded = 0;
+  $effect(() => {
+    const id = itemId;
+    const given = language;
+    const ticket = ++loaded;
+    ready = false;
+    // The phrases are only asked for when the note has highlights.
+    (given !== undefined ? Promise.resolve(given) : api.noteHighlights(id))
+      .then(async (tag) => {
+        const found = tag !== null ? await api.notePhrases(id) : [];
+        if (ticket !== loaded) return;
+        phrases = found;
+        lang = tag;
+        ready = true;
+      })
+      .catch((e) => {
+        if (ticket === loaded) problem = failure(e);
+      });
+  });
+
+  /** The selected text if it lies in the prose of this note, `null` if not, `"code"` if it takes in code. */
+  function selection(): string | null | "code" {
+    const chosen = window.getSelection();
+    if (!chosen || chosen.isCollapsed || chosen.rangeCount === 0) return null;
+    if (!box || !box.contains(chosen.getRangeAt(0).commonAncestorContainer)) return null;
+    for (const element of box.querySelectorAll("pre, code, .katex, .md-href")) {
+      if (chosen.containsNode(element, true)) return "code";
+    }
+    // A selection can be a whole note; a phrase is short, and the core refuses a long one anyway. A
+    // longer text is still read, to split it into words.
+    return chosen.toString().slice(0, 5000);
+  }
+
+  // The stored phrases by their match key, so a selection finds its row without comparing them all.
+  const byKey = $derived(new Map(phrases.map((p) => [matchKey(p.shown, effective), p] as const)));
+  /** The stored phrase a text is, whatever its case or spacing. */
+  const entryFor = (phrase: string) => byKey.get(matchKey(phrase, effective));
+
+  /** Where the buttons go for a rectangle: above it, or below it near the top of the window. */
+  function placed(rect: DOMRect, extra: Partial<NonNullable<typeof pop>> = {}) {
+    const below = rect.top < 56;
+    const x = Math.min(Math.max(rect.left + rect.width / 2, 100), Math.max(100, window.innerWidth - 100));
+    return { x, y: below ? rect.bottom + 8 : rect.top - 8, bottom: rect.bottom, below, ...extra };
+  }
+
+  /** Shows the buttons next to the selection if it is text that can be highlighted, else hides them. */
+  function refreshPop(event?: Event) {
+    // A press on the buttons themselves must not hide them before the click arrives.
+    if (event?.target instanceof Element && event.target.closest("[role=toolbar]")) return;
+    const chosen = selection();
+    const phrase = chosen === null || chosen === "code" ? "" : storedForm(chosen);
+    if (locked && phrase) {
+      pop = null;
+      hint = t("phrases.saveFirst");
+      return;
+    }
+    // A text too long for one phrase (a paragraph, a whole note) gets no buttons, so nothing is offered that would be refused.
+    const long = tooLong(phrase);
+    if (!phrase || long) {
+      pop = null;
+      return;
+    }
+    const range = window.getSelection()!.getRangeAt(0);
+    // The Highlight button shows whether the selection is a highlight: another copy of a phrase marked
+    // in some places only is not highlighted.
+    const entry = entryFor(phrase);
+    const on = entry && (entry.places.length === 0 || markOf(range, entry.shown));
+    // With the marker on, finishing a selection with the mouse highlights it at once; there is no toolbar to use.
+    if (defaultColor.marker && event?.type === "mouseup" && !entry) {
+      void act("highlight");
+      return;
+    }
+    pop = placed(range.getBoundingClientRect(), { on: !!on });
+  }
+
+  /** The different words of a text, as they were written, in reading order. */
+  function wordsOf(text: string): string[] {
+    const seen = new Set<string>();
+    const found: string[] = [];
+    for (const token of tokenize(text, effective)) {
+      if (seen.has(token.key)) continue;
+      seen.add(token.key);
+      const word = storedForm(text.slice(token.start, token.end));
+      if (word) found.push(word);
+    }
+    return found;
+  }
+
+  /** The pen: highlights the selected text, or with none selected turns the marker on or off. */
+  function useMarker() {
+    if (locked) return void (hint = t("phrases.saveFirst"));
+    const chosen = selection();
+    if (chosen !== null && chosen !== "code" && storedForm(chosen)) {
+      void act("highlight");
+    } else {
+      defaultColor.marker = !defaultColor.marker;
+    }
+  }
+
+  /** A click on a highlight opens its panel. A drag that ends there is a selection, not a click. */
+  function clicked(event: MouseEvent) {
+    const highlight = event.target instanceof Element ? event.target.closest<HTMLElement>("mark.phrase-mark") : null;
+    if (!highlight?.dataset.phrase || !window.getSelection()?.isCollapsed) return;
+    openFromMark(highlight);
+  }
+
+  /** Opens the panel of the highlight a mark shows, for the whole stretch of text it covers, not only the piece that shows. */
+  function openFromMark(mark: HTMLElement) {
+    if (!mark.dataset.phrase || !box) return;
+    const range = document.createRange();
+    range.selectNodeContents(mark);
+    const shown = offsetsOf(box, range);
+    openPanel(mark.dataset.phrase, mark.getBoundingClientRect(), {
+      at: mark.dataset.from !== undefined && mark.dataset.to !== undefined ? { from: Number(mark.dataset.from), to: Number(mark.dataset.to) } : shown,
+      place: mark.dataset.place === undefined ? undefined : Number(mark.dataset.place),
+    });
+  }
+
+  /** Opens the panel of a highlight from its row in the list, which reaches one that shows nowhere on the page. */
+  function openFromRow(phrase: string, row: Element) {
+    const rect = row.closest("li")?.getBoundingClientRect() ?? row.getBoundingClientRect();
+    openPanel(phrase, rect);
+  }
+
+  function openPanel(phrase: string, rect: DOMRect, extra: { at?: { from: number; to: number }; place?: number } = {}) {
+    draft = entryOf(phrase)?.meaning ?? "";
+    confirming = null;
+    splitting = null;
+    renameDraft = null;
+    pop = placed(rect, { phrase, ...extra, count: box ? occurrences(box, phrase, effective) : 1 });
+  }
+
+  /**
+   * Reads the phrases again, unless the person has moved on to another note meanwhile or asked again
+   * since: an answer that comes late never replaces a newer one.
+   */
+  let reloads = 0;
+  async function reload(id: number) {
+    const ticket = ++reloads;
+    const found = await api.notePhrases(id);
+    if (id === itemId && ticket === reloads) phrases = found;
+  }
+
+  /** The mark of this phrase that a range starts in, if any. */
+  function markOf(range: Range, phrase: string): HTMLElement | null {
+    // Any mark of this phrase the range touches, so a drag that starts at a mark's edge still counts.
+    for (const mark of box?.querySelectorAll<HTMLElement>("mark.phrase-mark") ?? []) {
+      if (mark.dataset.phrase === phrase && range.intersectsNode(mark)) return mark;
+    }
+    return null;
+  }
+
+  /**
+   * Highlight and Note mark this place of the text only (the panel can make a highlight apply everywhere).
+   * A note on a text that was not highlighted makes a highlight first. The selection is stored as it was
+   * selected.
+   */
+  async function act(action: "highlight" | "note") {
+    problem = null;
+    hint = null;
+    if (locked) return void (hint = t("phrases.saveFirst"));
+    const chosen = selection();
+    if (chosen === "code") return void (hint = t("phrases.crossesCode"));
+    const phrase = chosen === null ? "" : storedForm(chosen);
+    if (!phrase || !box) return void (hint = t("phrases.none"));
+    if (tooLong(phrase)) return void (hint = t("phrases.tooLong", { max: MAX_PHRASE }));
+    const range = window.getSelection()!.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+    const where = offsetsOf(box, range);
+    const existing = entryFor(phrase);
+    // The stored text is sent when the phrase is already there, so a selection that differs only by
+    // case or spacing changes that row and never makes a second one.
+    const text = existing?.shown ?? phrase;
+    const mark = existing ? markOf(range, existing.shown) : null;
+    const here = !!existing && (existing.places.length === 0 || mark !== null);
+    const id = itemId;
+    // Which stored place the panel will be about, if the phrase is marked in some places only.
+    let place = mark?.dataset.place === undefined ? undefined : Number(mark.dataset.place);
+    // The place that was stored by this action: its index is looked up after the phrases are read again.
+    let sent: { nth: number; before: string; after: string } | null = null;
+    // A phrase that was not highlighted before: it starts in the default color.
+    let created = false;
+    try {
+      if (!existing || (existing.places.length > 0 && !here)) {
+        const found = placeAt(box, text, effective, where.from, where.to);
+        if (!found) return void (hint = t("phrases.placeNotFound"));
+        pop = null;
+        await api.addPhrasePlace(id, text, found);
+        sent = found;
+        created = !existing;
+      }
+      pop = null;
+      await reload(id);
+      if (id !== itemId) return;
+      if (created) await giveDefault(id, [text]);
+      window.getSelection()?.removeAllRanges();
+      if (action === "note") {
+        const entry = phrases.find((p) => p.shown === text) ?? entryFor(text);
+        if (entry) {
+          draft = entry.meaning;
+          confirming = null;
+          if (sent) {
+            const stored = sent;
+            const index = entry.places.findIndex((p) => p.nth === stored.nth && p.before === stored.before && p.after === stored.after);
+            place = index < 0 ? undefined : index;
+          }
+          pop = placed(rect, {
+            phrase: entry.shown,
+            at: where,
+            place: entry.places.length > 0 ? place : undefined,
+            count: occurrences(box, entry.shown, effective),
+          });
+        } else {
+          hint = t("phrases.noteNotOpened");
+        }
+      }
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
+  async function saveNote() {
+    const entry = pop?.phrase === undefined ? undefined : entryOf(pop.phrase);
+    pop = null;
+    if (!entry || draft.trim() === entry.meaning) return;
+    problem = null;
+    const id = itemId;
+    try {
+      await api.setPhraseMeaning(id, entry.norm, draft.trim());
+      await reload(id);
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
+  const COLOR_NAMES = {
+    yellow: "phrases.colorYellow",
+    green: "phrases.colorGreen",
+    blue: "phrases.colorBlue",
+    pink: "phrases.colorPink",
+    orange: "phrases.colorOrange",
+    purple: "phrases.colorPurple",
+  } as const;
+  const COLOR_CHOICES: HighlightColor[] = ["", ...HIGHLIGHT_COLORS];
+  const colorName = (color: HighlightColor) => (color === "" ? t("phrases.colorNone") : t(COLOR_NAMES[color]));
+
+  async function setColor(phrase: string, color: HighlightColor) {
+    const entry = entryOf(phrase);
+    if (!entry || entry.color === color) return;
+    problem = null;
+    const id = itemId;
+    try {
+      await api.setPhraseColor(id, entry.norm, color);
+      await reload(id);
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
+  /** Arrow keys move the choice in a group of colors, as in any group of radio buttons. */
+  function colorKey(event: KeyboardEvent, current: HighlightColor, pick: (color: HighlightColor) => void) {
+    const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const at = COLOR_CHOICES.indexOf(current);
+    const next = COLOR_CHOICES[(at + step + COLOR_CHOICES.length) % COLOR_CHOICES.length];
+    pick(next);
+    const group = event.currentTarget instanceof Element ? event.currentTarget : null;
+    queueMicrotask(() => group?.querySelectorAll<HTMLElement>("[role=radio]")[COLOR_CHOICES.indexOf(next)]?.focus());
+  }
+
+  /** Gives the color chosen as the default to phrases that were just highlighted, in one call. */
+  async function giveDefault(id: number, texts: string[]) {
+    const color = defaultColor.value;
+    if (!color) return;
+    const norms = texts.map((text) => entryFor(text)).filter((entry) => entry && entry.color === "").map((entry) => entry!.norm);
+    if (norms.length === 0) return;
+    await api.setPhraseColors(id, norms, color);
+    await reload(id);
+  }
+
+  /** Switches a highlight between this place only and everywhere it appears; the note and color stay. */
+  async function setScope(phrase: string, everywhere: boolean) {
+    const entry = entryOf(phrase);
+    if (!entry || !pop || !box) return;
+    if (everywhere === (entry.places.length === 0)) return;
+    problem = null;
+    const id = itemId;
+    const found = everywhere ? null : placeAt(box, phrase, effective, pop.at?.from ?? 0, pop.at?.to ?? 0);
+    if (!everywhere && !found) return void (hint = t("phrases.placeNotFound"));
+    try {
+      await api.setPhraseScope(id, entry.norm, found);
+      await reload(id);
+      if (pop && id === itemId) pop = { ...pop, place: everywhere ? undefined : 0 };
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
+  /**
+   * Removes the highlight of the panel: that one place if the phrase is marked in some places, else the
+   * phrase. Taking off the last place takes the phrase with its note, so that asks twice, as a phrase does.
+   */
+  function askRemoveHere(phrase: string) {
+    const entry = entryOf(phrase);
+    if (!entry) return;
+    const last = entry.places.length <= 1;
+    if (entry.places.length > 0 && pop?.place !== undefined && !(last && entry.meaning && confirming !== phrase)) {
+      void removePlace(phrase);
+    } else {
+      askRemove(phrase);
+    }
+  }
+
+  async function removePlace(phrase: string) {
+    const entry = entryOf(phrase);
+    const place = pop?.place === undefined ? undefined : entry?.places[pop.place];
+    // A place that is not there any more changes nothing: never turn it into removing the whole phrase.
+    if (!entry || !place) {
+      pop = null;
+      return;
+    }
+    problem = null;
+    pop = null;
+    confirming = null;
+    const id = itemId;
+    try {
+      await api.removePhrasePlace(id, entry.norm, place);
+      await reload(id);
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
+  /**
+   * Replaces a highlight with one highlight per word, each in its color. A highlight that applies
+   * everywhere becomes words that apply everywhere; one marked in some places becomes words marked only in
+   * that same stretch of text, and only that place of the phrase goes. Words that are already highlighted
+   * are kept as they are. The phrase goes last, so a failure never loses it; its note goes with it, so a
+   * phrase whose note would be lost asks twice.
+   */
+  async function splitHighlight(phrase: string) {
+    const entry = entryOf(phrase);
+    if (!entry || !box) return;
+    const words = wordsOf(entry.shown);
+    if (words.length < 2) return;
+    const here = entry.places.length > 0 && pop?.place !== undefined ? entry.places[pop.place] : undefined;
+    const at = pop?.at;
+    const perPlace = entry.places.length > 0;
+    // Only this place goes: the note stays unless it was the last one.
+    const losesNote = !!entry.meaning && (!perPlace || entry.places.length <= 1);
+    if (perPlace && (!here || !at)) return;
+    if (losesNote && splitting !== phrase) {
+      splitting = phrase;
+      return;
+    }
+    problem = null;
+    hint = null;
+    pop = null;
+    splitting = null;
+    const id = itemId;
+    try {
+      if (!perPlace) {
+        const fresh = words.filter((word) => !entryFor(word));
+        if (fresh.length > 0) {
+          await api.setNotePhrases(id, fresh, true);
+          await reload(id);
+          const norms = fresh.map((word) => entryFor(word)?.norm).filter((norm): norm is string => !!norm);
+          if (entry.color && norms.length > 0) await api.setPhraseColors(id, norms, entry.color);
+        }
+        await api.setNotePhrases(id, [entry.shown], false);
+      } else {
+        // Each word of the stretch the highlight covers, at its own place in the text.
+        const span = (box.textContent ?? "").slice(at!.from, at!.to);
+        const created: string[] = [];
+        for (const token of tokenize(span, effective)) {
+          const word = storedForm(span.slice(token.start, token.end));
+          if (!word) continue;
+          const existing = entryFor(word);
+          // A word that is already highlighted everywhere is already highlighted here.
+          if (existing && existing.places.length === 0) continue;
+          const found = placeAt(box, existing?.shown ?? word, effective, at!.from + token.start, at!.from + token.end);
+          if (!found) continue;
+          await api.addPhrasePlace(id, existing?.shown ?? word, found);
+          if (!existing) created.push(word);
+        }
+        if (created.length > 0) {
+          await reload(id);
+          const norms = [...new Set(created.map((word) => entryFor(word)?.norm).filter((norm): norm is string => !!norm))];
+          if (entry.color && norms.length > 0) await api.setPhraseColors(id, norms, entry.color);
+        }
+        await api.removePhrasePlace(id, entry.norm, here!);
+      }
+      await reload(id);
+      if (id === itemId) hint = t("phrases.splitDone", { count: words.length });
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
+  /** Gives the highlight of the panel another text, keeping its note, color and places. */
+  async function rename(phrase: string) {
+    const entry = entryOf(phrase);
+    const text = (renameDraft ?? "").trim();
+    if (!entry || !text || !pop) return;
+    if (text === entry.shown) {
+      renameDraft = null;
+      return;
+    }
+    problem = null;
+    const id = itemId;
+    try {
+      await api.renamePhrase(id, entry.norm, text);
+      await reload(id);
+      renameDraft = null;
+      const renamed = phrases.find((p) => p.norm === matchKeyOf(text)) ?? phrases.find((p) => p.shown === storedForm(text));
+      if (pop && renamed && id === itemId) pop = { ...pop, phrase: renamed.shown };
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+  /** The key a text is stored under, as far as the interface can tell: the one phrase it came from. */
+  const matchKeyOf = (text: string) => matchKey(text, effective);
+
+  /** A highlight marked in some places whose places were lost applies everywhere its text still appears. */
+  async function recover(phrase: string) {
+    // What is lost is decided by the text on the page: from text that is not saved it is not a reason to change anything.
+    if (locked) return void (hint = t("phrases.saveFirst"));
+    const entry = entryOf(phrase);
+    if (!entry) return;
+    problem = null;
+    const id = itemId;
+    try {
+      await api.setPhraseScope(id, entry.norm, null);
+      await reload(id);
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
+  /** Removes the highlights that no longer show, except those with a note, which are never removed in bulk. */
+  async function removeLost() {
+    if (locked) return void (hint = t("phrases.saveFirst"));
+    const shownOnes = lost.filter((p) => !p.meaning).map((p) => p.shown);
+    if (shownOnes.length === 0) return;
+    problem = null;
+    const id = itemId;
+    try {
+      for (let at = 0; at < shownOnes.length; at += MAX_WORDS) await api.setNotePhrases(id, shownOnes.slice(at, at + MAX_WORDS), false);
+      await reload(id);
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
+  /** A phrase with a note is only removed on a second click, so the note is not lost by accident. */
+  function askRemove(phrase: string) {
+    if (entryOf(phrase)?.meaning && confirming !== phrase) {
+      confirming = phrase;
+      return;
+    }
+    remove(phrase);
+  }
+
+  async function remove(phrase: string) {
+    problem = null;
+    pop = null;
+    confirming = null;
+    const id = itemId;
+    try {
+      await api.setNotePhrases(id, [phrase], false);
+      await reload(id);
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
+  // The buttons appear when a selection is finished, follow it when the page scrolls, and go when it ends.
+  $effect(() => {
+    if (!on) return;
+    const hideIfEmpty = () => {
+      if (pop?.phrase === undefined && (!window.getSelection() || window.getSelection()!.isCollapsed)) pop = null;
+    };
+    // The panel goes when the click lands anywhere else, or when the page moves; a note that was typed
+    // is kept. Escape cancels it, as it does anywhere else.
+    const away = (event: Event) => {
+      if (pop?.phrase === undefined) return;
+      if (event.target instanceof Element && event.target.closest("[role=toolbar], mark.phrase-mark, [data-panel-opener]")) return;
+      void saveNote();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && pop) pop = null;
+      else if (event.key === "Escape" && defaultColor.marker) defaultColor.marker = false;
+    };
+    const moved = (event?: Event) => (pop?.phrase !== undefined ? void saveNote() : refreshPop(event));
+    document.addEventListener("click", away);
+    document.addEventListener("keydown", escape);
+    document.addEventListener("mouseup", refreshPop);
+    document.addEventListener("keyup", refreshPop);
+    document.addEventListener("selectionchange", hideIfEmpty);
+    window.addEventListener("scroll", moved, true);
+    window.addEventListener("resize", moved);
+    return () => {
+      document.removeEventListener("click", away);
+      document.removeEventListener("keydown", escape);
+      document.removeEventListener("mouseup", refreshPop);
+      document.removeEventListener("keyup", refreshPop);
+      document.removeEventListener("selectionchange", hideIfEmpty);
+      window.removeEventListener("scroll", moved, true);
+      window.removeEventListener("resize", moved);
+      pop = null;
+    };
+  });
+
+  /** A phrase as a button label: a long one is cut short, since it can be a whole sentence. */
+  const short = (phrase: string) => (phrase.length > 40 ? `${phrase.slice(0, 39)}…` : phrase);
+
+  // H highlights the selection and N adds a note to it, unless the person is typing.
+  const KEYS: Record<string, "highlight" | "note"> = { h: "highlight", n: "note" };
+  function onkey(event: KeyboardEvent) {
+    const action = KEYS[event.key.toLowerCase()];
+    if (!action || event.repeat || event.isComposing || event.defaultPrevented) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (event.target instanceof Element && event.target.closest("input, textarea, select, .cm-editor")) return;
+    event.preventDefault();
+    act(action);
+  }
+</script>
+
+<!-- The colors to choose from: none and the palette, one checked; arrows move the choice. -->
+{#snippet swatches(current: HighlightColor, pick: (color: HighlightColor) => void, labelledby: string)}
+  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby={labelledby} onkeydown={(e) => colorKey(e, current, pick)}>
+    {#each COLOR_CHOICES as choice (choice)}
+      <button
+        class="hl-color swatch"
+        data-color={choice || undefined}
+        role="radio"
+        aria-checked={current === choice}
+        aria-label={colorName(choice)}
+        title={colorName(choice)}
+        tabindex={current === choice ? 0 : -1}
+        onclick={() => pick(choice)}
+      >
+        {#if choice === ""}<CircleDashed size={14} />{:else if current === choice}<Check size={14} />{/if}
+      </button>
+    {/each}
+  </div>
+{/snippet}
+
+<!-- One highlight of the list: its text and note, and what can be done with it. -->
+{#snippet chip(phrase: NotePhrase)}
+  <li class="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0">
+    <button class="m-0 min-w-0 flex-1 cursor-pointer break-words border-0 bg-transparent p-0 text-left text-inherit" data-panel-opener title={t("phrases.openPanel")} onclick={(event) => openFromRow(phrase.shown, event.currentTarget)}>
+      {#if phrase.color}<span class="hl-color dot" data-color={phrase.color} role="img" aria-label={colorName(phrase.color)}></span>{/if}
+      {phrase.shown}
+      {#if phrase.meaning}<span class="text-muted"> — {phrase.meaning}</span>{/if}
+      {#if phrase.places.length > 0}<small class="text-muted"> · {phrase.places.length === 1 ? t("phrases.placeOne") : t("phrases.placesMany", { count: phrase.places.length })}</small>{/if}
+      {#if absent.has(phrase.shown)}<small class="text-muted"> {t("phrases.notInText")}</small>{:else if hiddenBy.has(phrase.shown) && !drawn.has(phrase.shown)}<small class="text-muted"> {t("phrases.hiddenBy", { phrase: hiddenBy.get(phrase.shown) ?? "" })}</small>{/if}
+    </button>
+    {#if !locked && absent.has(phrase.shown) && phrase.places.length > 0 && stillThere.has(phrase.shown)}
+      <button class="btn shrink-0 whitespace-nowrap !px-2 !py-1 text-[.85rem]" title={t("phrases.recoverTitle")} onclick={() => recover(phrase.shown)}>{t("phrases.recover")}</button>
+    {/if}
+    <button
+      class="tool-btn shrink-0"
+      class:text-bad={confirming === phrase.shown}
+      aria-label={confirming === phrase.shown ? t("phrases.unmarkConfirm") : t("phrases.remove", { phrase: short(phrase.shown) })}
+      title={confirming === phrase.shown ? t("phrases.unmarkConfirm") : t("phrases.remove", { phrase: phrase.shown })}
+      onclick={() => askRemove(phrase.shown)}
+    >
+      <X size={14} />
+    </button>
+  </li>
+{/snippet}
+
+{#if !on}
+  <Markdown {source} />
+  {#if problem}<p class="text-bad" role="alert">{problem.message}</p>{/if}
+{:else}
+<div class="mt-2">
+  <div class="mb-2 flex flex-wrap items-center gap-2">
+    <!-- The marker, as in any notes app: the pen highlights the selected text in its color (and with nothing selected it
+         stays on, highlighting every selection you make until it is turned off); the arrow opens the palette. -->
+    <div class="relative inline-flex" bind:this={colorBox}>
+      <button
+        class="btn !gap-1 !rounded-r-none !px-2 !py-1.5"
+        class:active={defaultColor.marker}
+        aria-pressed={defaultColor.marker}
+        aria-label={t("phrases.marker")}
+        title={t("phrases.markerTitle")}
+        onmousedown={(e) => e.preventDefault()}
+        onclick={useMarker}
+      >
+        <span class="hl-color pen" data-color={defaultColor.value || undefined} aria-hidden="true"><Highlighter size={16} /></span>
+      </button>
+      <button
+        class="btn !-ml-px !rounded-l-none !px-1.5 !py-1.5"
+        aria-haspopup="true"
+        aria-expanded={pickingColor}
+        aria-label={t("phrases.defaultColor")}
+        title={t("phrases.defaultColorTitle")}
+        onclick={() => (pickingColor = !pickingColor)}
+      >
+        <ChevronDown size={14} />
+      </button>
+      {#if pickingColor}
+        <div class="absolute left-0 top-full z-40 mt-1 w-max rounded-lg border border-line bg-panel p-2 shadow-lg">
+          <span class="sr-only" id="default-color-label">{t("phrases.defaultColor")}</span>
+          {@render swatches(defaultColor.value, (color) => { setDefaultColor(color); pickingColor = false; }, "default-color-label")}
+        </div>
+      {/if}
+    </div>
+  </div>
+  <p class="text-muted m-0 text-[.8rem]">{t("phrases.key")}</p>
+  {#if hint}<p class="text-muted" role="status">{hint}</p>{/if}
+  {#if problem}<p class="text-bad" role="alert">{problem.message}</p>{/if}
+
+  <!-- Focusable so the arrow keys scroll it and H and N work while reading. -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
+  <div
+    role="region"
+    aria-label={t("phrases.region")}
+    tabindex="0"
+    bind:this={box}
+    onkeydown={onkey}
+    onclick={clicked}
+  ><Markdown
+      {source}
+      phrases={shown}
+      places={placesMap}
+      {colors}
+      onMarked={(report) => {
+        hiddenBy = report.hiddenBy;
+        void heal(report.healed);
+      }}
+      lang={effective}
+      onCoverage={() => {
+        drawn = new Set([...(box?.querySelectorAll<HTMLElement>("mark.phrase-mark") ?? [])].map((m) => m.dataset.phrase ?? ""));
+      }}
+    /></div>
+
+  {#if pop}
+    <!-- After the text in the tab order. A press must not take the selection away before it is read. -->
+    <div
+      role="toolbar"
+      aria-label={t("phrases.popup")}
+      class="phrase-toolbar fixed z-50 flex w-max max-w-[calc(100vw-1rem)] gap-1.5 rounded-lg border border-line p-2.5 shadow-lg [&_button]:whitespace-nowrap [&_svg]:shrink-0"
+      use:fit={pop}
+      style="left: {pop.x}px; top: {pop.y}px; transform: translate(-50%, {pop.below ? '0' : '-100%'}); background: var(--bg);"
+    >
+      {#if pop.phrase !== undefined}
+        {@const phrase = pop.phrase}
+        <div class="flex w-[22rem] max-w-[calc(100vw-3rem)] flex-col gap-2.5">
+          <label class="m-0 block text-[.8rem] text-muted">
+            {t("phrases.meaning")}
+            <input
+              class="field mt-1.5 block w-full"
+              type="text"
+              maxlength="500"
+              bind:value={draft}
+              use:focusOnMount
+              onkeydown={(e) => {
+                if (e.key === "Enter" && !e.isComposing) {
+                  e.preventDefault();
+                  saveNote();
+                }
+              }}
+            />
+          </label>
+          <div class="text-[.8rem] text-muted" id="phrase-color-label">{t("phrases.colorLabel")}</div>
+          {@render swatches(entryOf(phrase)?.color ?? "", (color) => setColor(phrase, color), "phrase-color-label")}
+          {#if !locked && pop.at && entryOf(phrase) && ((pop.count ?? 1) > 1 || entryOf(phrase)!.places.length > 0)}
+            {@const everywhere = entryOf(phrase)!.places.length === 0}
+            <div class="text-[.8rem] text-muted" id="phrase-where-label">{t("phrases.whereLabel")}</div>
+            <div class="grid grid-cols-2 gap-1.5" role="radiogroup" aria-labelledby="phrase-where-label">
+              <button class="btn" class:active={!everywhere} role="radio" aria-checked={!everywhere} tabindex={!everywhere ? 0 : -1} title={t("phrases.whereHereTitle")} onclick={() => setScope(phrase, false)}>
+                {t("phrases.whereHere")}
+              </button>
+              <button class="btn" class:active={everywhere} role="radio" aria-checked={everywhere} tabindex={everywhere ? 0 : -1} title={t("phrases.whereAllTitle")} onclick={() => setScope(phrase, true)}>
+                {t("phrases.whereAll", { count: pop.count ?? 1 })}
+              </button>
+            </div>
+          {/if}
+          {#if renameDraft === null}
+            <button class="btn w-full justify-start" onclick={() => (renameDraft = entryOf(phrase)?.shown ?? phrase)}><Pencil size={16} /> {t("phrases.rename")}</button>
+          {:else}
+            <div class="flex gap-1.5">
+              <input
+                class="field block w-full"
+                type="text"
+                maxlength="200"
+                aria-label={t("phrases.renameLabel")}
+                bind:value={renameDraft}
+                use:focusOnMount
+                onkeydown={(e) => {
+                  if (e.key === "Enter" && !e.isComposing) {
+                    e.preventDefault();
+                    void rename(phrase);
+                  }
+                }}
+              />
+              <button class="btn" onclick={() => rename(phrase)}>{t("phrases.renameDo")}</button>
+            </div>
+          {/if}
+          {#if !locked && wordsOf(phrase).length > 1 && (entryOf(phrase)?.places.length === 0 || pop.at)}
+            <button
+              class="btn w-full justify-start"
+              class:text-bad={splitting === phrase}
+              title={splitting === phrase ? t("phrases.splitConfirm") : t("phrases.splitTitle")}
+              onclick={() => splitHighlight(phrase)}
+            >
+              <WholeWord size={16} /> {splitting === phrase ? t("phrases.splitConfirm") : t("phrases.split")}
+            </button>
+          {/if}
+          <div class="flex gap-1.5">
+            <button class="btn-primary" onclick={saveNote}><Check size={16} /> {t("common.save")}</button>
+            <button
+              class="btn ml-auto"
+              class:text-bad={confirming === phrase}
+              title={confirming === phrase ? t("phrases.unmarkConfirm") : t("phrases.remove", { phrase: short(phrase) })}
+              onclick={() => askRemoveHere(phrase)}
+            >
+              <X size={16} /> {confirming === phrase ? t("phrases.confirmShort") : t("phrases.unmarkShort")}
+            </button>
+          </div>
+        </div>
+      {:else}
+        <button class="btn" class:active={pop.on} aria-pressed={!!pop.on} title={t("phrases.highlightTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("highlight")} aria-keyshortcuts="H">
+          <Highlighter size={16} /> {t("phrases.highlight")}
+        </button>
+        <button class="btn" title={t("phrases.noteTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
+          <MessageSquare size={16} /> {t("phrases.noteBtn")}
+        </button>
+      {/if}
+    </div>
+  {/if}
+
+  {#if phrases.length}
+    <details class="mt-2">
+      <summary>{t("phrases.list", { count: phrases.length })}</summary>
+      {#if listed.length}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <ul class="m-0 mt-1.5 flex max-h-48 list-none flex-col overflow-y-auto [scrollbar-gutter:stable] p-0 pr-1" tabindex="0" aria-label={t("phrases.list", { count: listed.length })}>
+          {#each listed as phrase (phrase.shown)}{@render chip(phrase)}{/each}
+        </ul>
+      {/if}
+      {#if lost.length}
+        <p class="text-muted m-0 mt-1.5 flex flex-wrap items-center gap-2 text-[.8rem]">
+          {t("phrases.listLost", { count: lost.length })}
+          {#if !locked && lost.some((p) => !p.meaning)}
+            <button class="btn !px-2 !py-0.5 text-[.8rem]" onclick={removeLost}>{t("phrases.removeLost")}</button>
+          {/if}
+        </p>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <ul class="m-0 flex max-h-48 list-none flex-col overflow-y-auto p-0 pt-1 pr-1 [scrollbar-gutter:stable]" tabindex="0" aria-label={t("phrases.listLost", { count: lost.length })}>
+          {#each lost as phrase (phrase.shown)}{@render chip(phrase)}{/each}
+        </ul>
+      {/if}
+    </details>
+  {/if}
+</div>
+{/if}

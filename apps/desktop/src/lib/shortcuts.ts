@@ -17,7 +17,7 @@ export type Surroundings = {
 
 const FIELDS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor';
 const CONTROLS = 'button, a[href], summary, [role="button"], [tabindex]:not([tabindex="-1"])';
-const OVERLAYS = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], .menu';
+const OVERLAYS = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], .menu, .phrase-toolbar';
 
 export function surroundings(target: EventTarget | null, page: Document = document): Surroundings {
   const element = target instanceof Element ? target : null;

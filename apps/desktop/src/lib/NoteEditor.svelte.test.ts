@@ -4,7 +4,18 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const createNote = vi.fn(async () => 1);
-vi.mock("./context", () => ({ useApi: () => ({ createNote, updateNote: vi.fn() }) }));
+const setNoteHighlights = vi.fn(async (..._args: unknown[]) => {});
+const noteHighlights = vi.fn(async (_id: number) => null as string | null);
+vi.mock("./context", () => ({
+  useApi: () => ({
+    createNote,
+    updateNote: vi.fn(),
+    notePhrases: async () => [],
+    noteHighlights,
+    setNotePhrases: vi.fn(),
+    setNoteHighlights,
+  }),
+}));
 
 import NoteEditor from "./NoteEditor.svelte";
 import { NOTE_VIEW_KEY } from "./noteView";
@@ -18,6 +29,8 @@ const mounted: ReturnType<typeof mount>[] = [];
 beforeEach(() => {
   localStorage.clear();
   createNote.mockClear();
+  setNoteHighlights.mockClear();
+  noteHighlights.mockImplementation(async () => null);
 });
 afterEach(() => {
   for (const m of mounted.splice(0)) unmount(m);
@@ -89,5 +102,57 @@ describe("note editor", () => {
     const target = open();
     await settle();
     expect(hidden(target, "preview")).toBe(false);
+  });
+  describe("highlights", () => {
+    const switchOf = (target: HTMLElement) => target.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const saved: Note = { id: 4, revision: 1, title: "T", body: "b", tags: [] };
+
+    it("is off for a note", async () => {
+      const target = open(saved);
+      await settle();
+      expect(switchOf(target).checked).toBe(false);
+    });
+
+    it("saves a new note with highlights", async () => {
+      const target = open();
+      await settle();
+      switchOf(target).click();
+      flushSync();
+        EditorView.findFromDOM(target.querySelector<HTMLElement>(".cm-editor")!)!.dispatch({ changes: { from: 0, insert: "texto" } });
+      target.querySelector<HTMLButtonElement>(".btn-primary")!.click();
+      await settle();
+      expect(createNote).toHaveBeenCalled();
+      expect(setNoteHighlights).toHaveBeenCalledWith(1, "");
+    });
+
+    it("turns highlights on for a saved note at once", async () => {
+      const target = open(saved);
+      await settle();
+      switchOf(target).click();
+      await settle();
+      expect(setNoteHighlights).toHaveBeenCalledWith(4, "");
+    });
+
+    it("switches highlights off for a saved note when it is turned off", async () => {
+      noteHighlights.mockImplementation(async () => "ja");
+      const target = open(saved);
+      await settle();
+      switchOf(target).click();
+      await settle();
+      expect(setNoteHighlights).toHaveBeenCalledWith(4, null);
+    });
+
+    it("is not overwritten by a late answer after the switch was used", async () => {
+      let answer: (tag: string | null) => void = () => {};
+      noteHighlights.mockImplementation(() => new Promise<string | null>((resolve) => (answer = resolve)));
+      const target = open(saved);
+      switchOf(target).click();
+      flushSync();
+      answer("ja");
+      await settle();
+      flushSync();
+      expect(switchOf(target).checked).toBe(true);
+    });
+
   });
 });

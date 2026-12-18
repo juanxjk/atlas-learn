@@ -16,6 +16,7 @@
   import LearnedButton from "./LearnedButton.svelte";
   import { difficultyText } from "./judging";
   import Markdown from "./Markdown.svelte";
+  import NotePhrases from "./NotePhrases.svelte";
   import NoteEditor from "./NoteEditor.svelte";
   import TagList from "./TagList.svelte";
   import { outside } from "./outside.svelte";
@@ -97,8 +98,24 @@
       (e) => (error = failure(e).message),
     );
 
+  // The language of every note, asked for at once: a note with one is a language-learning text.
+  let languages = $state<Map<number, string> | null>(null);
+  async function loadLanguages(list: Item[]) {
+    const ids = list.filter((item) => item.content.type === "note").map((item) => item.id);
+    const found = new Map<number, string>();
+    for (let at = 0; at < ids.length; at += 500) {
+      for (const { item_id, lang } of await api.noteHighlightsOf(ids.slice(at, at + 500))) found.set(item_id, lang);
+    }
+    languages = found;
+  }
   const load = () =>
-    api.items(topic).then((v) => (items = v), (e) => (error = failure(e).message));
+    api.items(topic).then(
+      async (v) => {
+        items = v;
+        await loadLanguages(v).catch((e) => (error = failure(e).message));
+      },
+      (e) => (error = failure(e).message),
+    );
   onMount(() => {
     load();
   });
@@ -186,7 +203,7 @@
       <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <h3>{content.title}</h3>
       <TagList tags={content.tags ?? []} />
-      <Markdown source={content.body} />
+      {#if languages}<NotePhrases itemId={item.id} source={content.body} language={languages.get(item.id) ?? null} />{:else}<Markdown source={content.body} />{/if}
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}
       <small>{t("browse.card")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
