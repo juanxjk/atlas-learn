@@ -801,7 +801,9 @@ describe("note phrases", () => {
       // A short wait, not a long one.
       await new Promise((resolve) => setTimeout(resolve, 150));
       flushSync();
-      expect(card()!.textContent).toBe("casa");
+      // The card says it is a note, then shows the text of the note.
+      expect(card()!.textContent).toContain("Note");
+      expect(card()!.querySelector(".phrase-tip-text")!.textContent).toBe("casa");
       house.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: target }));
       flushSync();
       expect(card()).toBeNull();

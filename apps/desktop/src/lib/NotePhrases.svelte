@@ -843,10 +843,14 @@
     <!-- The note of the highlight under the mouse: it takes no clicks, so the highlight stays the target. -->
     <div
       role="tooltip"
-      class="phrase-tip pointer-events-none fixed z-50 w-max max-w-[min(24rem,calc(100vw-2rem))] whitespace-pre-wrap break-words rounded-lg border border-line px-3 py-2 text-[.95rem] leading-snug shadow-lg"
+      class="phrase-tip pointer-events-none fixed z-50 w-max max-w-[min(24rem,calc(100vw-2rem))] break-words rounded-lg border border-line px-3 py-2 text-[.95rem] leading-snug shadow-lg"
       use:fit={tip}
       style="left: {tip.x}px; top: {tip.y}px; transform: translate(-50%, {tip.below ? '0' : '-100%'}); background: var(--panel); color: var(--text);"
-    >{tip.text}</div>
+    >
+      <!-- The label says what the text is: the note written for this highlight. -->
+      <div class="mb-1 flex items-center gap-1.5 text-[.7rem] font-semibold uppercase tracking-wide text-accent"><MessageSquare size={12} aria-hidden="true" /> {t("phrases.noteBtn")}</div>
+      <div class="phrase-tip-text whitespace-pre-wrap">{tip.text}</div>
+    </div>
   {/if}
 
   {#if pop}
