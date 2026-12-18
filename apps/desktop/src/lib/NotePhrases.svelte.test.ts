@@ -886,6 +886,21 @@ describe("note phrases", () => {
       expect((api.addPhrasePlace.mock.calls[0] as unknown[])[1]).toBe("the last line");
     });
 
+    it("is pulled back to the note as soon as it changes, not only when the mouse is let go", async () => {
+      const target = await open("first line\n\nthe last line");
+      const paragraphs = target.querySelectorAll("[role=region] p");
+      const last = paragraphs[paragraphs.length - 1];
+      const chosen = window.getSelection()!;
+      chosen.removeAllRanges();
+      chosen.setBaseAndExtent(last.firstChild!, 0, target, target.childNodes.length);
+      document.dispatchEvent(new Event("selectionchange"));
+      flushSync();
+      const region = target.querySelector("[role=region]")!;
+      expect(region.contains(chosen.focusNode)).toBe(true);
+      expect(region.contains(chosen.anchorNode)).toBe(true);
+      expect(chosen.toString()).toContain("the last line");
+    });
+
     it("also works when the selection starts before the note", async () => {
       const target = await open("first line\n\nthe last line");
       const range = document.createRange();

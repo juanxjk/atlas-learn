@@ -893,6 +893,23 @@
     if (!on) return;
     const hideIfEmpty = () => {
       if (pop?.phrase === undefined && (!window.getSelection() || window.getSelection()!.isCollapsed)) pop = null;
+      keepInside();
+    };
+    // A selection that starts in the note and runs out of it (a drag past the end, a triple click on the last line)
+    // is pulled back to the note's edge at once, so nothing outside is ever painted as selected, not only after
+    // the mouse is let go.
+    const keepInside = () => {
+      const chosen = window.getSelection();
+      if (!chosen || !box || chosen.rangeCount === 0 || chosen.isCollapsed) return;
+      const anchor = chosen.anchorNode;
+      const focus = chosen.focusNode;
+      if (!anchor || !focus || !box.contains(anchor) || box.contains(focus)) return;
+      const edge = document.createRange();
+      edge.selectNodeContents(box);
+      // Past the end of the note when the selection goes forward from where it began, before its start when it goes back.
+      const range = chosen.getRangeAt(0);
+      const forward = range.startContainer === anchor && range.startOffset === chosen.anchorOffset;
+      chosen.extend(forward ? edge.endContainer : edge.startContainer, forward ? edge.endOffset : edge.startOffset);
     };
     // The panel goes when the click lands anywhere else, or when the page moves; a note that was typed
     // is kept. Escape cancels it, as it does anywhere else.
