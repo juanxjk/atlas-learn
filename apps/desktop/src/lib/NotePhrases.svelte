@@ -16,7 +16,7 @@
   import Markdown from "./Markdown.svelte";
   import { bases, occurrences, offsetsOf, placeAt, SKIPPED } from "./markPhrases";
   import { findMatches, matchKey, storedForm, tokenize } from "./phrases";
-  import { type Targets, targetsIn, trimmed } from "./removal";
+  import { type Cut, type Targets, targetsIn, trimmed } from "./removal";
 
   // A note's text with highlights: phrases the person chose to mark, each with an optional note and color.
   // Marking never changes the note. Only a note with highlights switched on is shown this way; any other is
@@ -76,7 +76,8 @@
   let confirmingRemoval = $state(false);
   // What the last removal of many took, kept for a few seconds so it can be undone.
   // `added` is the same for highlights made by one press on several parts: Undo takes those off again.
-  let undo = $state<{ id: number; removed: RemovedPhrase[]; added?: Removal[]; count: number } | null>(null);
+  // `trimmed` says the press cut highlights short instead of removing them: its Undo takes the remainders off and puts the originals back.
+  let undo = $state<{ id: number; removed: RemovedPhrase[]; added?: Removal[]; count: number; trimmed?: boolean } | null>(null);
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
   // The new text being typed for the highlight of the panel, while it is being renamed.
   let renameDraft = $state<string | null>(null);
@@ -307,16 +308,18 @@
     }
     // The highlights fully inside the selection, to remove together (the text without the spaces and punctuation at its ends).
     let targets: Targets | undefined;
+    let eraseWhat: Targets | undefined;
     if (range && box) {
       const where = offsetsOf(box, range);
       const edge = trimmed(box.textContent ?? "", where.from, where.to);
       const found = targetsIn(box, edge.from, edge.to, entryOf);
       targets = found.removals.length > 0 ? found : undefined;
+      eraseWhat = found.removals.length > 0 || found.cuts.length > 0 || found.everywhereCut > 0 ? found : undefined;
     }
     // With the eraser on, finishing a selection with the mouse takes off the highlights in it at once.
     if (defaultColor.eraser && event?.type === "mouseup" && !(event as MouseEvent).altKey) {
       pop = null;
-      if (targets && !locked) void erase(targets);
+      if (eraseWhat && !locked) void erase(eraseWhat);
       return;
     }
     // A text too long for one phrase (a paragraph, a whole note) cannot be highlighted: it gets no buttons,
@@ -512,22 +515,85 @@
   /** The eraser: takes off what is in the selection, except the highlights whose notes would be lost, which it says it kept. */
   async function erase(targets: Targets) {
     const removals = targets.removals.filter((r) => !targets.noted.includes(r.norm));
-    if (removals.length === 0) {
-      if (targets.noted.length > 0) hint = t("phrases.eraserKept", { count: targets.noted.length });
+    const notes: string[] = [];
+    if (targets.noted.length > 0) notes.push(t("phrases.eraserKept", { count: targets.noted.length }));
+    if (targets.everywhereCut > 0) notes.push(t("phrases.eraserEverywhere", { count: targets.everywhereCut }));
+    if (!box) return;
+    const id = itemId;
+    // What is left of a highlight the eraser only covers part of, worked out now, before anything is sent: the page can change meanwhile.
+    const text = box.textContent ?? "";
+    const pieces: { text: string; found: { nth: number; before: string; after: string }; cut: Cut }[] = [];
+    for (const cut of targets.cuts) {
+      const sides: [number, number][] = [];
+      if (targets.range.from > cut.a) sides.push([cut.a, Math.min(cut.b, targets.range.from)]);
+      if (targets.range.to < cut.b) sides.push([Math.max(cut.a, targets.range.to), cut.b]);
+      for (const [x, y] of sides) {
+        const kept = trimmed(text, x, y);
+        const stored = kept.to > kept.from ? storedForm(text.slice(kept.from, kept.to)) : "";
+        if (!stored || tooLong(stored)) continue;
+        const existing = entryFor(stored);
+        // Something that applies everywhere already marks the piece.
+        if (existing && existing.places.length === 0) continue;
+        const shown = existing?.shown ?? stored;
+        const found = placeAt(box, shown, effective, kept.from, kept.to);
+        if (found) pieces.push({ text: shown, found, cut });
+      }
+    }
+    if (removals.length === 0 && targets.cuts.length === 0) {
+      hint = notes.length > 0 ? notes.join(" ") : null;
       return;
     }
     problem = null;
-    hint = targets.noted.length > 0 ? t("phrases.eraserKept", { count: targets.noted.length }) : null;
-    const id = itemId;
+    hint = notes.length > 0 ? notes.join(" ") : null;
+    const everyRemoval: Removal[] = [...removals, ...targets.cuts.map((c) => ({ norm: c.norm, place: c.place }))];
+    let removed: RemovedPhrase[] = [];
+    const added: Removal[] = [];
     try {
-      const removed = await api.removeHighlights(id, removals);
+      removed = await api.removeHighlights(id, everyRemoval);
+      for (const piece of pieces) {
+        await api.addPhrasePlace(id, piece.text, piece.found);
+        added.push({ norm: matchKey(piece.text, effective), place: piece.found });
+      }
       await reload(id);
       if (id !== itemId) return;
+      // The pieces keep the color of what they were cut from, and the longer one keeps its note.
+      const byColor = new Map<string, string[]>();
+      const meanings = new Map<string, string>();
+      for (const piece of pieces) {
+        const entry = entryFor(piece.text);
+        if (!entry) continue;
+        if (piece.cut.color && !entry.color) byColor.set(piece.cut.color, [...(byColor.get(piece.cut.color) ?? []), entry.norm]);
+        if (piece.cut.meaning && !entry.meaning && !meanings.has(piece.cut.norm)) {
+          const longest = pieces.filter((p) => p.cut === piece.cut).sort((x, y) => y.text.length - x.text.length)[0];
+          if (longest === piece) meanings.set(entry.norm, piece.cut.meaning);
+        }
+      }
+      for (const [color, norms] of byColor) await api.setPhraseColors(id, norms, color as HighlightColor);
+      for (const [norm, meaning] of meanings) await api.setPhraseMeaning(id, norm, meaning);
+      if (byColor.size > 0 || meanings.size > 0) await reload(id);
       window.getSelection()?.removeAllRanges();
-      offerUndo(id, removed, removed.length);
+      // The core keys a phrase by its folded text, which is what `norm` is.
+      const norms = new Map(phrases.map((p) => [matchKey(p.shown, effective), p.norm] as const));
+      offerUndoTrimmed(id, removed, added.map((r) => ({ ...r, norm: norms.get(r.norm) ?? r.norm })), removals.length + targets.cuts.length);
     } catch (e) {
       problem = failure(e);
+      // All or none: the remainders go, and what was removed comes back.
+      try {
+        if (added.length > 0) await api.removeHighlights(id, [...added]);
+        if (removed.length > 0) await api.restorePhrases(id, removed);
+      } catch {
+        // The error above is what the user sees; the list is read again below.
+      }
+      if (id === itemId) await reload(id).catch(() => {});
     }
+  }
+
+  /** Keeps what a trim or an erase took, and the remainders it added, for ten seconds, with a way back. */
+  function offerUndoTrimmed(id: number, removed: RemovedPhrase[], added: Removal[], count: number) {
+    if (removed.length === 0) return;
+    clearTimeout(undoTimer);
+    undo = { id, removed, added: added.length > 0 ? added : undefined, count, trimmed: added.length > 0 };
+    undoTimer = setTimeout(() => (undo = null), 10_000);
   }
 
   const toggleEraser = () => {
@@ -593,6 +659,8 @@
         });
         const kept = last.added.length - safe.length;
         if (safe.length > 0) await api.removeHighlights(last.id, safe);
+        // A trim also put back what it cut short.
+        if (last.removed.length > 0) await api.restorePhrases(last.id, last.removed);
         clearTimeout(undoTimer);
         undo = null;
         await reload(last.id);
@@ -1206,7 +1274,7 @@
       style="background: var(--panel); color: var(--text);"
       role="status"
     >
-      <span>{undo.added ? t("phrases.partsDone", { count: undo.count }) : undo.count === 1 ? t("phrases.removedOne") : t("phrases.removedN", { count: undo.count })}</span>
+      <span>{undo.trimmed ? t("phrases.trimmedN", { count: undo.count }) : undo.added ? t("phrases.partsDone", { count: undo.count }) : undo.count === 1 ? t("phrases.removedOne") : t("phrases.removedN", { count: undo.count })}</span>
       <button class="btn-primary !px-3 !py-1 text-[.9rem]" onclick={restoreRemoved}>{t("phrases.undo")}</button>
     </div>
   {/if}

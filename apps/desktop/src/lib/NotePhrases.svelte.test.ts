@@ -343,7 +343,7 @@ describe("note phrases", () => {
     it("adds a place for a piece whose phrase is highlighted somewhere else only, and skips one that is everywhere", async () => {
       const held = storing();
       // "Hi" is highlighted at its first place only; "Yo" applies everywhere.
-      api.notePhrases.mockImplementation(async () => [phrase("Hi", "", [{ nth: 0, before: "", after: "one" }]), phrase("Yo", "", []), ...[...held].map(([shown, places]) => phrase(shown, "", places))]);
+      api.notePhrases.mockImplementation(async () => [phrase("Hi", "", [{ nth: 0, before: "", after: "one" }]), phrase("Yo", "", []), ...[...held].filter(([shown]) => shown !== "Hi" && shown !== "Yo").map(([shown, places]) => phrase(shown, "", places))]);
       const target = await open("**Hi:** one\n\n**Hi:** two\n\n**Yo:** three");
       selectAll(target);
       popupButton(target, 0).click();
@@ -1007,6 +1007,98 @@ describe("note phrases", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       flushSync();
       expect(pen.getAttribute("aria-pressed")).toBe("false");
+    });
+
+    describe("erasing part of a highlight", () => {
+      const sentence = "one two three four";
+      const place = { nth: 0, before: "so then ", after: " and then more words" };
+      const original = { norm: sentence, shown: sentence, meaning: "", color: "green", at: 1, places: [place], whole: true };
+      const cutOpen = async (meaning = "", places = [place]) => {
+        // After the press, the note holds the pieces that were stored, as the real core would say.
+        api.notePhrases.mockImplementation(async () => [
+          ...(api.removeHighlights.mock.calls.length > 0 ? [] : [phrase(sentence, meaning, places, "green")]),
+          ...api.addPhrasePlace.mock.calls.map((c) => phrase((c as unknown[])[1] as string, "", [(c as unknown[])[2] as typeof place])),
+        ]);
+        const target = await open(`so then ${sentence} and then more words`);
+        eraserButton(target).click();
+        flushSync();
+        return target;
+      };
+      const erase = async (target: HTMLElement, from: number, to: number) => {
+        select(target.querySelector("mark.phrase-mark")!.firstChild!, from, to);
+        finish();
+        await settle();
+        flushSync();
+      };
+      const added = () => api.addPhrasePlace.mock.calls.map((c) => (c as unknown[])[1]);
+      afterEach(() => {
+        api.addPhrasePlace.mockReset();
+        api.addPhrasePlace.mockResolvedValue(undefined as never);
+      });
+
+      it("erasing the middle leaves the two sides as highlights of their own, in the same color", async () => {
+        api.removeHighlights.mockImplementation(async () => [original]);
+        const target = await cutOpen();
+        await erase(target, 4, 7);
+        expect(api.removeHighlights).toHaveBeenCalledWith(5, [{ norm: sentence, place }]);
+        expect(added()).toEqual(["one", "three four"]);
+        // The pieces take the color of what they were cut from.
+        expect(api.setPhraseColors).toHaveBeenCalledWith(5, expect.arrayContaining(["one"]), "green");
+        expect(target.textContent).toContain("Highlights trimmed: 1");
+      });
+
+      it("erasing the start or the end leaves one side only", async () => {
+        api.removeHighlights.mockImplementation(async () => [original]);
+        const target = await cutOpen();
+        await erase(target, 0, 4);
+        expect(added()).toEqual(["two three four"]);
+      });
+
+      it("erasing a whole word at the edge does not leave punctuation or empty pieces", async () => {
+        api.removeHighlights.mockImplementation(async () => [original]);
+        const target = await cutOpen();
+        await erase(target, 0, 3);
+        expect(added()).toEqual(["two three four"]);
+      });
+
+      it("carries the note to the longer piece", async () => {
+        api.removeHighlights.mockImplementation(async () => [{ ...original, meaning: "a note" }]);
+        const target = await cutOpen("a note");
+        await erase(target, 4, 7);
+        expect(api.setPhraseMeaning).toHaveBeenCalledWith(5, "three four", "a note");
+        expect(target.textContent).toContain("Highlights trimmed");
+      });
+
+      it("keeps a highlight that applies everywhere, and says to switch it to one place", async () => {
+        const target = await cutOpen("", []);
+        await erase(target, 4, 7);
+        expect(api.removeHighlights).not.toHaveBeenCalled();
+        expect(target.textContent).toContain("apply everywhere and were kept");
+      });
+
+      it("Undo takes the pieces off and puts the original back", async () => {
+        api.removeHighlights.mockImplementation(async () => [original]);
+        const target = await cutOpen();
+        await erase(target, 4, 7);
+        api.removeHighlights.mockClear();
+        api.removeHighlights.mockImplementation(async () => []);
+        [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo")!.click();
+        await settle();
+        expect(api.removeHighlights).toHaveBeenCalledTimes(1);
+        expect(api.restorePhrases).toHaveBeenCalledWith(5, [original]);
+      });
+
+      it("is all or none: a refusal while adding a piece puts the original back", async () => {
+        api.removeHighlights.mockImplementation(async () => [original]);
+        let calls = 0;
+        api.addPhrasePlace.mockImplementation(async () => {
+          if (++calls === 2) throw { code: "limit", message: "too many" };
+        });
+        const target = await cutOpen();
+        await erase(target, 4, 7);
+        expect(api.restorePhrases).toHaveBeenCalledWith(5, [original]);
+        expect(target.querySelector("[role=alert]")).not.toBeNull();
+      });
     });
 
     it("is never on together with the marker", async () => {

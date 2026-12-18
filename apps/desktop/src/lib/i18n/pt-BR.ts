@@ -661,6 +661,8 @@ export const ptBR: Record<Entry, string> = {
   "phrases.partsNone": "Nada na seleção pode ser destacado: cada parte precisa estar dentro de um parágrafo, sem formatação no meio, e ter no máximo 200 caracteres.",
   "phrases.partsTooMany": "Selecione no máximo {max} partes por vez.",
   "phrases.undoKept": "{count} mantidos: têm nota ou mudaram desde então.",
+  "phrases.trimmedN": "Destaques cortados: {count}",
+  "phrases.eraserEverywhere": "{count} valem em todo o texto e ficaram: mude para um só lugar para cortá-los.",
   "phrases.whereLabel": "Onde",
   "phrases.whereHere": "Este lugar",
   "phrases.whereAll": "Em todo lugar ({count})",

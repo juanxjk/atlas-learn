@@ -29,7 +29,7 @@ Las notas sin resaltados siguen siendo notas normales: no cambia nada para ellas
 
 - Selecciona un texto que contiene resaltados, como una frase que dividiste en palabras: aparece un botón con cuántos resaltados hay dentro (o pulsa `Supr`). Un resaltado que la selección solo corta se mantiene. Si se perderían notas, púlsalo una segunda vez para confirmar.
 - Justo después, un enlace **Deshacer** lo devuelve todo durante diez segundos.
-- Para limpiar rápido, activa el Borrador, el botón junto al Marcador, y selecciona texto: los resaltados que tenga desaparecen al instante (los que tienen nota se quedan). Mantén `Alt` y haz clic en un resaltado para quitar solo ese.
+- Para limpiar rápido, activa el Borrador, el botón junto al Marcador, y selecciona texto: los resaltados que tenga desaparecen al instante (los que tienen nota se quedan). Si cubres solo una parte de un resaltado, se recorta: lo que queda a cada lado sigue resaltado, y Deshacer lo devuelve entero. Mantén `Alt` y haz clic en un resaltado para quitar solo ese.
 
 ## Cambiar o quitar un resaltado
 

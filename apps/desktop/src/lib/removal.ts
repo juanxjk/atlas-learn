@@ -1,5 +1,19 @@
 // Finding the highlights inside a selection, so they can be removed together. DOM in, plain data out.
-import type { NotePhrase, Removal } from "./api";
+import type { NotePhrase, PhrasePlace, Removal } from "./api";
+
+/** A highlight of one place that the selection only covers part of: it is trimmed, not removed. */
+export interface Cut {
+  norm: string;
+  phrase: string;
+  /** The stored place that is cut, and its number among the places of the phrase. */
+  place: PhrasePlace;
+  index: number;
+  /** Where the whole match lies in the text of the note. */
+  a: number;
+  b: number;
+  color: string;
+  meaning: string;
+}
 
 /** What a selection would remove. */
 export interface Targets {
@@ -7,6 +21,12 @@ export interface Targets {
   removals: Removal[];
   /** Highlights the selection only cuts, and that are kept. */
   partial: number;
+  /** Highlights of one place that the selection covers part of: they are trimmed. */
+  cuts: Cut[];
+  /** Everywhere highlights the selection covers part of: they are kept, since one place cannot be trimmed from them. */
+  everywhereCut: number;
+  /** The part of the text the selection covers, without the spaces and punctuation at its ends. */
+  range: { from: number; to: number };
   /** Highlights that would go entirely and have a note, which goes with them. */
   notes: number;
   /** Everywhere highlights that are also drawn outside the selection, and so go from there too. */
@@ -87,5 +107,21 @@ export function targetsIn(box: HTMLElement, from: number, to: number, entryOf: (
     if (wholePhrases.has(phrase)) continue;
     partial += list.filter((m) => m.a < to && m.b > from).length;
   }
-  return { removals: [...removals.values()], partial, notes, elsewhere, noted };
+  const cuts: Cut[] = [];
+  let everywhereCut = 0;
+  for (const [phrase, list] of stays) {
+    if (wholePhrases.has(phrase)) continue;
+    const entry = entryOf(phrase);
+    if (!entry) continue;
+    for (const m of list) {
+      if (!(m.a < to && m.b > from)) continue;
+      const place = m.index === undefined ? null : (entry.places[Number(m.index)] ?? null);
+      if (!place) {
+        if (m.index === undefined) everywhereCut++;
+        continue;
+      }
+      cuts.push({ norm: entry.norm, phrase, place, index: Number(m.index), a: m.a, b: m.b, color: entry.color, meaning: entry.meaning });
+    }
+  }
+  return { removals: [...removals.values()], partial, cuts, everywhereCut, range: { from, to }, notes, elsewhere, noted };
 }

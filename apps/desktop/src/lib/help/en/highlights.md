@@ -29,7 +29,7 @@ Notes without highlights stay ordinary notes: nothing changes for them.
 
 - Select text that contains highlights, such as a sentence you split into words: a button appears with how many highlights are inside it (or press `Delete`). A highlight that the selection only cuts is kept. If notes would be lost, press it a second time to confirm.
 - Right after, an **Undo** link brings everything back for ten seconds.
-- To clean up quickly, turn on the Eraser, the button next to the Highlighter, and select text: the highlights in it go at once (those with a note stay). Hold `Alt` and click a highlight to remove just that one.
+- To clean up quickly, turn on the Eraser, the button next to the Highlighter, and select text: the highlights in it go at once (those with a note stay). If you cover only part of a highlight, it is cut short: what is left on each side stays highlighted, and Undo brings it back whole. Hold `Alt` and click a highlight to remove just that one.
 
 ## Change or remove a highlight
 

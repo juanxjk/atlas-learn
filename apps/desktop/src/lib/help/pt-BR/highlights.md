@@ -29,7 +29,7 @@ As notas sem destaques continuam sendo notas comuns: nada muda para elas.
 
 - Selecione um texto que contém destaques, como uma frase que você dividiu em palavras: aparece um botão com quantos destaques estão dentro dele (ou aperte `Delete`). Um destaque que a seleção só corta é mantido. Se notas forem perdidas, aperte uma segunda vez para confirmar.
 - Logo depois, um link **Desfazer** traz tudo de volta por dez segundos.
-- Para limpar rápido, ligue a Borracha, o botão ao lado do Marca-texto, e selecione texto: os destaques dele somem na hora (os que têm nota ficam). Segure `Alt` e clique em um destaque para remover só aquele.
+- Para limpar rápido, ligue a Borracha, o botão ao lado do Marca-texto, e selecione texto: os destaques dele somem na hora (os que têm nota ficam). Se você cobrir só uma parte de um destaque, ele é cortado: o que sobra de cada lado continua destacado, e Desfazer o traz de volta inteiro. Segure `Alt` e clique em um destaque para remover só aquele.
 
 ## Mudar ou remover um destaque
 
