@@ -13,6 +13,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Exam time limit, pass mark, score history and breakdown by subtopic
 - [x] Keyboard shortcuts for drilling and editing
 - [x] Skip an item during a drill
+- [x] Highlights for any subject: highlight terms and phrases in a note, in colors, with notes, and keep them when the text is edited
+- [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
 
 ## Organizing and writing
 
