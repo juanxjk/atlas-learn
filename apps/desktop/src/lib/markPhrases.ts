@@ -374,5 +374,32 @@ export function markPhrases(
     if (at < text.length) out.append(text.slice(at));
     node.replaceWith(out);
   }
+  joinAcrossFormatting(root);
   return total;
+}
+
+const BLOCKS = "p, li, blockquote, td, th, h1, h2, h3, h4, h5, h6, div";
+
+/**
+ * A line with a bold name and text after it is two pieces of text, so two marks with the space between them left bare.
+ * When two marks of the same color are in the same block, in different elements, and only white space lies between them,
+ * the space is drawn as part of the second mark, so the line reads as one bar. Marks in the same element are left alone:
+ * those are separate highlights side by side.
+ */
+function joinAcrossFormatting(root: HTMLElement) {
+  const marks = [...root.querySelectorAll<HTMLElement>(`mark.${MARK_CLASS}`)];
+  for (let i = 1; i < marks.length; i++) {
+    const before = marks[i - 1];
+    const mark = marks[i];
+    const gap = mark.previousSibling;
+    if (before.parentElement === mark.parentElement || !gap || gap.nodeType !== Node.TEXT_NODE || !/^\s+$/.test(gap.textContent ?? "")) continue;
+    if ((before.dataset.color ?? "") !== (mark.dataset.color ?? "")) continue;
+    if (before.closest(BLOCKS) !== mark.closest(BLOCKS)) continue;
+    // Nothing but the gap lies between the end of the first mark and the start of the second.
+    const between = document.createRange();
+    between.setStartAfter(before);
+    between.setEndBefore(mark);
+    if (!/^\s*$/.test(between.toString())) continue;
+    mark.prepend(gap);
+  }
 }

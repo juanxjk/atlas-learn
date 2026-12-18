@@ -409,3 +409,18 @@ describe("reachPunctuation", () => {
     expect(runs.map((r) => [r.start, r.end])).toEqual([[0, 4], [5, 9]]);
   });
 });
+
+describe("a line with formatting in it", () => {
+  it("is drawn as one bar: the space between a bold name and the text after it joins the second mark", () => {
+    const box = show("**Waiter:** Of course.");
+    markPhrases(box, ["Waiter", "Of course"]);
+    const marks = [...box.querySelectorAll(`mark.${MARK_CLASS}`)];
+    expect(marks.map((m) => m.textContent)).toEqual(["Waiter:", " Of course."]);
+    expect(box.textContent!.trim()).toBe("Waiter: Of course.");
+  });
+  it("leaves two separate highlights in the same text apart", () => {
+    const box = show("one two three");
+    markPhrases(box, ["one", "two"]);
+    expect([...box.querySelectorAll(`mark.${MARK_CLASS}`)].map((m) => m.textContent)).toEqual(["one", "two"]);
+  });
+});
