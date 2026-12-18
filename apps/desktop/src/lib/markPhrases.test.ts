@@ -110,10 +110,10 @@ describe("highlights with a note", () => {
     ]);
   });
 
-  it("shows the note as the tooltip of every piece of the highlight", () => {
+  it("carries the note on every piece of the highlight", () => {
     const box = show("a big red bus here");
     markPhrases(box, ["big red bus", "red"], "en", undefined, undefined, undefined, new Map([["big red bus", "nota"]]));
-    const titles = [...box.querySelectorAll<HTMLElement>("mark")].map((m) => [m.dataset.phrase, m.title]);
+    const titles = [...box.querySelectorAll<HTMLElement>("mark")].map((m) => [m.dataset.phrase, m.dataset.noteText ?? ""]);
     expect(titles).toEqual([["big red bus", "nota"], ["red", ""], ["big red bus", "nota"]]);
   });
 
@@ -125,8 +125,8 @@ describe("highlights with a note", () => {
       ["bread with ", true],
       ["butter", false],
     ]);
-    // The tooltip is the note, on the piece of the highlight that shows, and not on the one that covers it.
-    expect(marks.map((m) => m.title)).toEqual(["pão com manteiga", ""]);
+    // The note is on the piece of the highlight that shows, and not on the one that covers it.
+    expect(marks.map((m) => m.dataset.noteText ?? "")).toEqual(["pão com manteiga", ""]);
   });
 
   it("marks nothing when no phrase has a note", () => {

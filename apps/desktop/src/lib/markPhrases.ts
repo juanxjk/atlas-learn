@@ -331,8 +331,8 @@ export function markPhrases(
       // The last piece of a highlight that has a note carries a small icon, so it stands out from the others.
       const note = notes?.get(run.match.phrase);
       if (note) {
-        // Every piece shows the note when the mouse is over it (the tooltip), and the last one has the icon.
-        mark.title = note;
+        // Every piece carries the note, which the page shows when the mouse is over it, and the last one has the badge.
+        mark.dataset.noteText = note;
         if (lastRun.get(run.match) === run) mark.dataset.note = "";
       }
       const color = colors?.get(run.match.phrase);

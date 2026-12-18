@@ -85,6 +85,36 @@
       },
     };
   }
+  // The note of a highlight, shown next to it while the mouse is over it: a card of our own, because the browser's
+  // tooltip is slow to come, small and cannot be styled.
+  let tip = $state<{ x: number; y: number; bottom: number; below: boolean; text: string } | null>(null);
+  let tipTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The mark with a note that an event happened on, if any. */
+  const noted = (event: Event) => (event.target instanceof Element ? event.target.closest<HTMLElement>("mark.phrase-mark[data-note-text]") : null);
+  function hover(event: MouseEvent) {
+    const mark = noted(event);
+    if (!mark) return;
+    clearTimeout(tipTimer);
+    // A short wait, so crossing a highlight on the way somewhere does not flash its note.
+    tipTimer = setTimeout(() => {
+      const text = mark.dataset.noteText;
+      if (!text || !mark.isConnected) return;
+      const rect = mark.getBoundingClientRect();
+      const below = rect.top < 96;
+      tip = { x: Math.min(Math.max(rect.left + rect.width / 2, 130), Math.max(130, window.innerWidth - 130)), y: below ? rect.bottom + 8 : rect.top - 8, bottom: rect.bottom, below, text };
+    }, 90);
+  }
+  function unhover(event: MouseEvent) {
+    // Moving to another piece of the same highlight keeps its note.
+    const to = event.relatedTarget instanceof Element ? event.relatedTarget.closest<HTMLElement>("mark.phrase-mark[data-note-text]") : null;
+    if (to && to.dataset.noteText === noted(event)?.dataset.noteText) return;
+    clearTimeout(tipTimer);
+    tip = null;
+  }
+  const hideTip = () => {
+    clearTimeout(tipTimer);
+    tip = null;
+  };
   const focusOnMount = (node: HTMLElement) => node.focus({ preventScroll: true });
 
   // Set once the note's highlights setting is known.
@@ -119,6 +149,12 @@
       // A place that changed meanwhile: the next drawing finds the current ones.
     }
   }
+  // The note card goes when the page moves under it.
+  $effect(() => {
+    if (!tip) return;
+    window.addEventListener("scroll", hideTip, true);
+    return () => window.removeEventListener("scroll", hideTip, true);
+  });
   // Whether the choice of the color new highlights start in is open.
   let pickingColor = $state(false);
   let colorBox = $state<HTMLDivElement>();
@@ -772,14 +808,21 @@
   {#if problem}<p class="text-bad" role="alert">{problem.message}</p>{/if}
 
   <!-- Focusable so the arrow keys scroll it and H and N work while reading. -->
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
+  <!-- The note card is a mouse cue only: the marks are not focusable, and the note is read and edited in the highlight's panel. -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex, a11y_mouse_events_have_key_events -->
   <div
     role="region"
     aria-label={t("phrases.region")}
     tabindex="0"
     bind:this={box}
     onkeydown={onkey}
-    onclick={clicked}
+    onclick={(event) => {
+      hideTip();
+      clicked(event);
+    }}
+    onmouseover={hover}
+    onmouseout={unhover}
+    onmouseleave={hideTip}
   ><Markdown
       {source}
       phrases={shown}
@@ -795,6 +838,16 @@
         drawn = new Set([...(box?.querySelectorAll<HTMLElement>("mark.phrase-mark") ?? [])].map((m) => m.dataset.phrase ?? ""));
       }}
     /></div>
+
+  {#if tip}
+    <!-- The note of the highlight under the mouse: it takes no clicks, so the highlight stays the target. -->
+    <div
+      role="tooltip"
+      class="phrase-tip pointer-events-none fixed z-50 w-max max-w-[min(24rem,calc(100vw-2rem))] whitespace-pre-wrap break-words rounded-lg border border-line px-3 py-2 text-[.95rem] leading-snug shadow-lg"
+      use:fit={tip}
+      style="left: {tip.x}px; top: {tip.y}px; transform: translate(-50%, {tip.below ? '0' : '-100%'}); background: var(--panel); color: var(--text);"
+    >{tip.text}</div>
+  {/if}
 
   {#if pop}
     <!-- After the text in the tab order. A press must not take the selection away before it is read. -->

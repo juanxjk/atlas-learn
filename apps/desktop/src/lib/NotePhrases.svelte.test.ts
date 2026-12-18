@@ -783,9 +783,41 @@ describe("note phrases", () => {
       const [house, near] = [...target.querySelectorAll<HTMLElement>("mark.phrase-mark")];
       expect(house.dataset.note).toBeDefined();
       expect(near.dataset.note).toBeUndefined();
-      // Hovering it shows the note.
-      expect(house.title).toBe("casa");
-      expect(near.title).toBe("");
+      expect(house.dataset.noteText).toBe("casa");
+      expect(near.dataset.noteText).toBeUndefined();
+    });
+
+    it("shows the note in a card when the mouse is over the highlight, and hides it when the mouse leaves or the page moves", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("house", "casa"), phrase("near")]);
+      const target = await open("The house is near.");
+      const [house, near] = [...target.querySelectorAll<HTMLElement>("mark.phrase-mark")];
+      const card = () => target.querySelector("[role=tooltip]");
+      near.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      flushSync();
+      // A highlight with no note has no card.
+      expect(card()).toBeNull();
+      house.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      // A short wait, not a long one.
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      flushSync();
+      expect(card()!.textContent).toBe("casa");
+      house.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: target }));
+      flushSync();
+      expect(card()).toBeNull();
+      // Leaving before the wait is over shows nothing; a click on the highlight hides the card for its panel.
+      house.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      house.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: target }));
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      flushSync();
+      expect(card()).toBeNull();
+      house.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      flushSync();
+      expect(card()).not.toBeNull();
+      house.click();
+      flushSync();
+      expect(card()).toBeNull();
     });
 
     it("draws a colored highlight in its color and shows a dot in the list", async () => {
