@@ -18,7 +18,7 @@ As notas sem destaques continuam sendo notas comuns: nada muda para elas.
 - Letras maiúsculas não importam, mas acentos sim: duas palavras que diferem por um acento são palavras diferentes.
 - Você também pode destacar enquanto edita uma nota salva, na aba **Prévia**, depois de salvar as mudanças.
 - Fórmulas e código não podem ser destacados, então destaque as palavras ao redor deles.
-- Uma seleção maior que uma frase (mais de 200 caracteres) não mostra botões.
+- Se você selecionar um texto que cruza parágrafos ou palavras em negrito, ou é maior que uma frase, **Destacar** marca cada pedaço de texto separadamente (um nome em negrito e a linha depois dele são dois pedaços), e **Desfazer** tira todos de volta.
 
 ## Usar o marca-texto
 

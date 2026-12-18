@@ -8,13 +8,13 @@
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import Pencil from "@lucide/svelte/icons/pencil";
   import X from "@lucide/svelte/icons/x";
-  import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightColor, type NotePhrase, type RemovedPhrase } from "./api";
+  import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightColor, type NotePhrase, type RemovedPhrase, type Removal } from "./api";
   import { tick } from "svelte";
   import { defaultColor, setDefaultColor } from "./defaultColor.svelte";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
-  import { occurrences, offsetsOf, placeAt } from "./markPhrases";
+  import { bases, occurrences, offsetsOf, placeAt, SKIPPED } from "./markPhrases";
   import { findMatches, matchKey, storedForm, tokenize } from "./phrases";
   import { type Targets, targetsIn, trimmed } from "./removal";
 
@@ -29,6 +29,8 @@
   const tooLong = (phrase: string) => [...phrase].length > MAX_PHRASE;
   // The most phrases one call changes (`MAX_PHRASES_PER_CALL` in note_phrases.rs).
   const MAX_WORDS = 500;
+  // The most pieces one Highlight press marks on a selection across paragraphs or formatting.
+  const MAX_PARTS = 100;
 
   let { itemId, source, language, locked = false }: { itemId: number; source: string; language?: string | null; locked?: boolean } = $props();
   const api = useApi();
@@ -73,7 +75,8 @@
   // The first press of "Remove highlights" when notes would go: the second one confirms.
   let confirmingRemoval = $state(false);
   // What the last removal of many took, kept for a few seconds so it can be undone.
-  let undo = $state<{ id: number; removed: RemovedPhrase[]; count: number } | null>(null);
+  // `added` is the same for highlights made by one press on several parts: Undo takes those off again.
+  let undo = $state<{ id: number; removed: RemovedPhrase[]; added?: Removal[]; count: number } | null>(null);
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
   // The new text being typed for the highlight of the panel, while it is being renamed.
   let renameDraft = $state<string | null>(null);
@@ -314,7 +317,7 @@
     // A text too long for one phrase (a paragraph, a whole note) cannot be highlighted: it gets no buttons,
     // unless it holds highlights, which can be removed.
     const long = tooLong(phrase);
-    if (!phrase || !range || (long && !targets)) {
+    if (!phrase || !range) {
       pop = null;
       return;
     }
@@ -388,6 +391,61 @@
       ticked = new Set();
       lastTicked = null;
       offerUndo(id, removed, removed.length);
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
+  /**
+   * The pieces of text a selection covers, each inside one text node of the note (so each can be a highlight of
+   * its own): code and formulas are left out, the spaces and punctuation at the ends of each piece are trimmed,
+   * and a piece longer than a phrase is left out.
+   */
+  function partsOf(range: Range): { text: string; from: number; to: number }[] {
+    if (!box) return [];
+    const base = bases(box);
+    const found: { text: string; from: number; to: number }[] = [];
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node as Text;
+      if (!range.intersectsNode(text) || text.parentElement?.closest(SKIPPED)) continue;
+      const start = text === range.startContainer ? range.startOffset : 0;
+      const end = text === range.endContainer ? range.endOffset : text.data.length;
+      const raw = text.data.slice(start, end);
+      const kept = storedForm(raw);
+      if (!kept || tooLong(kept)) continue;
+      const inside = raw.indexOf(kept.split(" ")[0]);
+      const from = (base.get(text) ?? 0) + start + Math.max(0, inside);
+      found.push({ text: kept, from, to: from + kept.length });
+    }
+    return found;
+  }
+
+  /** Highlights each piece of a selection that spans paragraphs or formatting, each in its own place, with an Undo. */
+  async function highlightParts(range: Range) {
+    if (!box) return;
+    const parts = partsOf(range).filter((part) => !entryFor(part.text));
+    if (parts.length === 0) return void (hint = t("phrases.partsNone"));
+    if (parts.length > MAX_PARTS) return void (hint = t("phrases.partsTooMany", { max: MAX_PARTS }));
+    pop = null;
+    problem = null;
+    const id = itemId;
+    const added: Removal[] = [];
+    try {
+      for (const part of parts) {
+        const found = placeAt(box, part.text, effective, part.from, part.to);
+        if (!found) continue;
+        await api.addPhrasePlace(id, part.text, found);
+        added.push({ norm: matchKey(part.text, effective), place: found });
+      }
+      await reload(id);
+      if (id !== itemId) return;
+      await giveDefault(id, parts.map((part) => part.text));
+      window.getSelection()?.removeAllRanges();
+      if (added.length === 0) return void (hint = t("phrases.placeNotFound"));
+      // The core keys a phrase by its folded text, which is what `norm` is.
+      const norms = new Map(phrases.map((p) => [matchKey(p.shown, effective), p.norm] as const));
+      offerUndoAdded(id, added.map((r) => ({ ...r, norm: norms.get(r.norm) ?? r.norm })));
     } catch (e) {
       problem = failure(e);
     }
@@ -472,6 +530,13 @@
     }
   }
 
+  /** Keeps the highlights one press made on several parts for ten seconds, so Undo can take them off. */
+  function offerUndoAdded(id: number, added: Removal[]) {
+    clearTimeout(undoTimer);
+    undo = { id, removed: [], added, count: added.length };
+    undoTimer = setTimeout(() => (undo = null), 10_000);
+  }
+
   /** Keeps what a removal took for ten seconds, with a way back. */
   function offerUndo(id: number, removed: RemovedPhrase[], count: number) {
     clearTimeout(undoTimer);
@@ -485,6 +550,18 @@
     const last = undo;
     if (!last) return;
     problem = null;
+    if (last.added) {
+      // Undo of several highlights made at once: take those places off again.
+      try {
+        await api.removeHighlights(last.id, last.added);
+        clearTimeout(undoTimer);
+        undo = null;
+        await reload(last.id);
+      } catch (e) {
+        problem = failure(e);
+      }
+      return;
+    }
     try {
       const report = await api.restorePhrases(last.id, last.removed);
       // Only when it worked: a refused restore keeps what it could not put back.
@@ -575,9 +652,13 @@
     if (chosen === "code") return void (hint = t("phrases.crossesCode"));
     const phrase = chosen === null ? "" : storedForm(chosen);
     if (!phrase || !box) return void (hint = t("phrases.none"));
-    if (tooLong(phrase)) return void (hint = t("phrases.tooLong", { max: MAX_PHRASE }));
     const range = currentRange();
     if (!range) return void (hint = t("phrases.none"));
+    // Too long to be one phrase: Highlight marks each piece of text in it instead.
+    if (tooLong(phrase)) {
+      if (action === "highlight") return void (await highlightParts(range));
+      return void (hint = t("phrases.tooLong", { max: MAX_PHRASE }));
+    }
     const rect = range.getBoundingClientRect();
     const where = offsetsOf(box, range);
     const existing = entryFor(phrase);
@@ -596,7 +677,11 @@
     try {
       if (!existing || (existing.places.length > 0 && !here)) {
         const found = placeAt(box, text, effective, where.from, where.to);
-        if (!found) return void (hint = t("phrases.placeNotFound"));
+        if (!found) {
+          // Across paragraphs or formatting there is no single place: Highlight marks each piece instead.
+          if (action === "highlight" && !existing) return void (await highlightParts(range));
+          return void (hint = t("phrases.placeNotFound"));
+        }
         pop = null;
         await api.addPhrasePlace(id, text, found);
         sent = found;
@@ -1076,7 +1161,7 @@
       style="background: var(--panel); color: var(--text);"
       role="status"
     >
-      <span>{undo.count === 1 ? t("phrases.removedOne") : t("phrases.removedN", { count: undo.count })}</span>
+      <span>{undo.added ? t("phrases.partsDone", { count: undo.count }) : undo.count === 1 ? t("phrases.removedOne") : t("phrases.removedN", { count: undo.count })}</span>
       <button class="btn-primary !px-3 !py-1 text-[.9rem]" onclick={restoreRemoved}>{t("phrases.undo")}</button>
     </div>
   {/if}
@@ -1220,10 +1305,10 @@
           </div>
         </div>
       {:else}
-        {#if !pop.long}
         <button class="btn" class:active={pop.on} aria-pressed={!!pop.on} title={t("phrases.highlightTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("highlight")} aria-keyshortcuts="H">
           <Highlighter size={16} /> {t("phrases.highlight")}
         </button>
+        {#if !pop.long}
         <button class="btn" title={t("phrases.noteTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
           <MessageSquare size={16} /> {t("phrases.noteBtn")}
         </button>

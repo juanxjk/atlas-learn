@@ -18,7 +18,7 @@ Notes without highlights stay ordinary notes: nothing changes for them.
 - Capital letters do not matter, but accents do: two words that differ by an accent are different words.
 - You can also highlight while editing a saved note, in the **Preview** tab, once the changes are saved.
 - Formulas and code cannot be highlighted, so highlight the words around them.
-- A selection longer than a phrase (more than 200 characters) shows no buttons.
+- If you select text that crosses paragraphs or bold words, or is longer than a phrase, **Highlight** marks each piece of text on its own (a bold name and the line after it are two pieces), and **Undo** takes them all off again.
 
 ## Use the highlighter
 

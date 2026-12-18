@@ -18,7 +18,7 @@ Las notas sin resaltados siguen siendo notas normales: no cambia nada para ellas
 - Las mayúsculas no importan, pero los acentos sí: dos palabras que se diferencian por un acento son palabras distintas.
 - También puedes resaltar mientras editas una nota guardada, en la pestaña **Vista previa**, una vez guardados los cambios.
 - Las fórmulas y el código no se pueden resaltar, así que resalta las palabras de alrededor.
-- Una selección más larga que una frase (más de 200 caracteres) no muestra botones.
+- Si seleccionas un texto que cruza párrafos o palabras en negrita, o es más largo que una frase, **Resaltar** marca cada trozo de texto por separado (un nombre en negrita y la línea después son dos trozos), y **Deshacer** los quita todos otra vez.
 
 ## Usar el marcador
 

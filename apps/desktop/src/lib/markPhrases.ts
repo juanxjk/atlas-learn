@@ -153,7 +153,7 @@ interface Candidate {
 }
 
 /** Where each text node starts in the text of `root`, so a range of one can be told in terms of all. */
-function bases(root: HTMLElement): Map<Text, number> {
+export function bases(root: HTMLElement): Map<Text, number> {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const found = new Map<Text, number>();
   let at = 0;

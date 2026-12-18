@@ -161,19 +161,75 @@ describe("note phrases", () => {
     expect(toolbar(target)).toBeNull();
   });
 
-  it("offers no buttons for a selection over 200 characters, and a shortcut only says so", async () => {
+  it("offers only Highlight for a selection over 200 characters, which can only mark its parts, and a part that long is refused", async () => {
     const long = "word ".repeat(50).trim();
     const target = await open(long);
     select(target.querySelector("[role=region] p")!.firstChild!, 0, long.length);
     finish();
-    expect(toolbar(target)).toBeNull();
+    expect([...toolbar(target)!.querySelectorAll("button")].map((b) => b.textContent?.trim())).toEqual(["Highlight"]);
     press(target, "h");
     await settle();
     flushSync();
+    // One paragraph of one text node that is longer than a phrase has no part that can be highlighted.
     expect(api.addPhrasePlace).not.toHaveBeenCalled();
     expect(api.setNotePhrases).not.toHaveBeenCalled();
     expect(target.querySelector("[role=alert]")).toBeNull();
-    expect(target.textContent).toContain("Select a shorter text");
+    expect(target.textContent).toContain("Nothing in the selection can be highlighted");
+  });
+
+  describe("a selection across paragraphs or formatting", () => {
+    const dialogue = "**Waiter:** Good afternoon! What would you like?\n\n**Anna:** A cup of tea, please.\n\n**Waiter:** Of course.";
+    const selectAll = (target: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(target.querySelector("[role=region]")!);
+      const chosen = window.getSelection()!;
+      chosen.removeAllRanges();
+      chosen.addRange(range);
+      finish();
+    };
+
+    it("highlights each piece of text in its own place, says how many, and Undo takes them off", async () => {
+      api.notePhrases.mockImplementation(async () => []);
+      const target = await open(dialogue);
+      selectAll(target);
+      popupButton(target, 0).click();
+      await settle();
+      flushSync();
+      const added = api.addPhrasePlace.mock.calls.map((c) => (c as unknown[])[1]);
+      // Each speaker label and each line is a highlight of its own, never one phrase across them.
+      // (The colons and full stops at the ends of a piece are trimmed, as for any selection; "Waiter" is two places.)
+      expect(added).toEqual(["Waiter", "Good afternoon! What would you like", "Anna", "A cup of tea, please", "Waiter", "Of course"]);
+      expect(target.textContent).toContain("Highlighted 6 parts");
+      api.removeHighlights.mockImplementation(async () => []);
+      [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo")!.click();
+      await settle();
+      const removed = (api.removeHighlights.mock.calls[0] as unknown[])[1] as { norm: string; place: unknown }[];
+      expect(removed.length).toBe(6);
+      expect(removed.every((r) => r.place !== null && typeof r.place === "object")).toBe(true);
+    });
+
+    it("leaves a part that is already highlighted alone", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("Of course")]);
+      const target = await open(dialogue);
+      selectAll(target);
+      popupButton(target, 0).click();
+      await settle();
+      const added = api.addPhrasePlace.mock.calls.map((c) => (c as unknown[])[1]);
+      expect(added).not.toContain("Of course");
+      expect(added.length).toBe(5);
+    });
+
+    it("does not offer Note for it, only Highlight", async () => {
+      api.notePhrases.mockImplementation(async () => []);
+      const target = await open(dialogue);
+      selectAll(target);
+      // The selection is short enough to be a phrase, so both buttons show; Note says it needs one place.
+      popupButton(target, 1).click();
+      await settle();
+      flushSync();
+      expect(api.addPhrasePlace).not.toHaveBeenCalled();
+      expect(target.textContent).toContain("cannot be highlighted in one place");
+    });
   });
 
   it("opens a note field only from Note, highlighting plain first, and saves the note", async () => {
@@ -728,13 +784,13 @@ describe("note phrases", () => {
       expect(api.removeHighlights).toHaveBeenCalledTimes(1);
     });
 
-    it("is offered for a selection too long to be a phrase, with nothing else", async () => {
+    it("is offered for a selection too long to be a phrase, next to Highlight", async () => {
       const long = "alpha beta ".repeat(30).trim();
       api.notePhrases.mockImplementation(async () => [phrase("alpha"), phrase("beta")]);
       const target = await open(long);
       selectAll(target);
       const buttons = [...toolbar(target)!.querySelectorAll("button")].map((b) => b.textContent?.trim());
-      expect(buttons).toEqual(["Remove highlights (2)"]);
+      expect(buttons).toEqual(["Highlight", "Remove highlights (2)"]);
     });
 
     it("is not offered when no highlight is in the selection, nor in text that is not saved", async () => {
