@@ -660,6 +660,7 @@ export const es: Record<Entry, string> = {
   "phrases.partsDone": "{count} partes resaltadas",
   "phrases.partsNone": "Nada de la selección se puede resaltar: cada parte debe estar dentro de un párrafo, sin formato en medio, y tener como máximo 200 caracteres.",
   "phrases.partsTooMany": "Selecciona como máximo {max} partes a la vez.",
+  "phrases.undoKept": "{count} se mantienen: tienen nota o cambiaron desde entonces.",
   "phrases.whereLabel": "Dónde",
   "phrases.whereHere": "Este lugar",
   "phrases.whereAll": "En todas partes ({count})",

@@ -89,6 +89,9 @@ export function paint(matches: Match[], rank: (match: Match) => Rank): { runs: R
 
 const PUNCTUATION = /^\p{P}$/u;
 const WORDY = /^[\p{L}\p{N}\p{M}]$/u;
+/** Marks that open a quotation or a clause, and marks that end one: the ones kept when the other kind is inside a word. */
+const OPENING = /^[¿¡(\[{«“‘"']$/u;
+const CLOSING = /^[.,;:!?)\]}»”’…]$/u;
 /** CJK and fullwidth punctuation: those scripts have no spaces, so a full stop is followed by the next sentence at once. */
 const WIDE = /^[\u3000-\u303f\uff00-\uffef]$/u;
 
@@ -105,13 +108,24 @@ export function reachPunctuation(text: string, runs: Run[]): void {
       const floor = runs[i - 1]?.end ?? 0;
       let from = run.start;
       while (from > floor && PUNCTUATION.test(text[from - 1])) from--;
-      if (from < run.start && !(from > 0 && WORDY.test(text[from - 1]) && !WIDE.test(text[run.start - 1]))) run.start = from;
+      // Inside a word (a letter before the marks): one mark is part of the word and is left out; of several, only the
+      // opening ones next to the word are kept ("hola,¿qué" keeps the ¿).
+      if (from > 0 && from < run.start && WORDY.test(text[from - 1]) && !WIDE.test(text[run.start - 1])) {
+        if (run.start - from > 1) while (from < run.start && !OPENING.test(text[from])) from++;
+        else from = run.start;
+      }
+      if (from < run.start) run.start = from;
     }
     if (run.end === match.end && runs[i + 1]?.match !== match) {
       const ceiling = runs[i + 1]?.start ?? text.length;
       let to = run.end;
       while (to < ceiling && PUNCTUATION.test(text[to])) to++;
-      if (to > run.end && !(to < text.length && WORDY.test(text[to]) && !WIDE.test(text[to - 1]))) run.end = to;
+      if (to < text.length && to > run.end && WORDY.test(text[to]) && !WIDE.test(text[to - 1])) {
+        // A letter right after the marks: one mark is part of a word and is left out; of several, the closing ones are kept.
+        if (to - run.end > 1) while (to > run.end && !CLOSING.test(text[to - 1])) to--;
+        else to = run.end;
+      }
+      if (to > run.end) run.end = to;
     }
   }
 }
@@ -393,8 +407,13 @@ function joinAcrossFormatting(root: HTMLElement) {
   for (let i = 1; i < marks.length; i++) {
     const before = marks[i - 1];
     const mark = marks[i];
-    const gap = mark.previousSibling;
-    if (before.parentElement === mark.parentElement || !gap || gap.nodeType !== Node.TEXT_NODE || !/^\s+$/.test(gap.textContent ?? "")) continue;
+    if (before.parentElement === mark.parentElement) continue;
+    // The space is the text just before the second mark, or just after the first (a bold word that comes second).
+    const spaceBefore = mark.previousSibling;
+    const spaceAfter = before.nextSibling;
+    const isSpace = (n: Node | null): n is Text => !!n && n.nodeType === Node.TEXT_NODE && /^\s+$/.test(n.textContent ?? "");
+    const gap = isSpace(spaceBefore) ? spaceBefore : isSpace(spaceAfter) ? spaceAfter : null;
+    if (!gap) continue;
     if ((before.dataset.color ?? "") !== (mark.dataset.color ?? "")) continue;
     if (before.closest(BLOCKS) !== mark.closest(BLOCKS)) continue;
     // Nothing but the gap lies between the end of the first mark and the start of the second.
@@ -402,7 +421,8 @@ function joinAcrossFormatting(root: HTMLElement) {
     between.setStartAfter(before);
     between.setEndBefore(mark);
     if (!/^\s*$/.test(between.toString())) continue;
-    mark.prepend(gap);
+    if (gap === spaceBefore) mark.prepend(gap);
+    else before.append(gap);
     // The CSS squares off the sides that meet and closes the hairline between them.
     before.dataset.join = `${before.dataset.join ?? ""} next`.trim();
     mark.dataset.join = `${mark.dataset.join ?? ""} prev`.trim();

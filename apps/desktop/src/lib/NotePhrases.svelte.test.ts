@@ -178,6 +178,16 @@ describe("note phrases", () => {
   });
 
   describe("a selection across paragraphs or formatting", () => {
+    // What the note says it holds follows what was sent to be stored, as the real core would.
+    const storing = () => {
+      const held = new Map<string, { nth: number; before: string; after: string }[]>();
+      api.addPhrasePlace.mockImplementation(async (_id: unknown, text: unknown, place: unknown) => {
+        const key = String(text);
+        held.set(key, [...(held.get(key) ?? []), place as { nth: number; before: string; after: string }]);
+      });
+      api.notePhrases.mockImplementation(async () => [...held].map(([shown, places]) => phrase(shown, "", places)));
+      return held;
+    };
     const dialogue = "**Waiter:** Good afternoon! What would you like?\n\n**Anna:** A cup of tea, please.\n\n**Waiter:** Of course.";
     const selectAll = (target: HTMLElement) => {
       const range = document.createRange();
@@ -189,7 +199,7 @@ describe("note phrases", () => {
     };
 
     it("highlights each piece of text in its own place, says how many, and Undo takes them off", async () => {
-      api.notePhrases.mockImplementation(async () => []);
+      storing();
       const target = await open(dialogue);
       selectAll(target);
       popupButton(target, 0).click();
@@ -230,12 +240,13 @@ describe("note phrases", () => {
       expect(api.addPhrasePlace).not.toHaveBeenCalled();
     });
 
-    it("stops at the first refusal, tells the user, and still offers Undo for what was stored", async () => {
+    it("is all or none: a refusal halfway takes off what was stored, and says so", async () => {
       api.notePhrases.mockImplementation(async () => []);
       let calls = 0;
       api.addPhrasePlace.mockImplementation(async () => {
         if (++calls === 3) throw { code: "limit", message: "too many" };
       });
+      api.removeHighlights.mockImplementation(async () => []);
       const target = await open(dialogue);
       selectAll(target);
       popupButton(target, 0).click();
@@ -243,8 +254,51 @@ describe("note phrases", () => {
       flushSync();
       expect(calls).toBe(3);
       expect(target.querySelector("[role=alert]")).not.toBeNull();
-      // Two places were stored before the refusal; they can be taken off.
+      // The two places stored before the refusal are taken off in one call.
+      expect(api.removeHighlights).toHaveBeenCalledTimes(1);
+      expect(((api.removeHighlights.mock.calls[0] as unknown[])[1] as unknown[]).length).toBe(2);
+      expect(target.textContent).not.toContain("Undo");
+    });
+
+    it("when taking them off fails too, they stay and an Undo is offered", async () => {
+      api.notePhrases.mockImplementation(async () => []);
+      let calls = 0;
+      api.addPhrasePlace.mockImplementation(async () => {
+        if (++calls === 3) throw { code: "limit", message: "too many" };
+      });
+      api.removeHighlights.mockImplementation(async () => {
+        throw { code: "internal", message: "no" };
+      });
+      const target = await open(dialogue);
+      selectAll(target);
+      popupButton(target, 0).click();
+      await settle();
+      flushSync();
       expect(target.textContent).toContain("Undo");
+    });
+
+    it("Undo keeps a highlight that has a note, and one that applies everywhere, and says how many", async () => {
+      const held = storing();
+      const target = await open("**Hi:** one\n\n**Yo:** two\n\n**Ho:** three");
+      selectAll(target);
+      // By the time Undo is pressed, "Yo" has a note and "Ho" has been switched to apply everywhere.
+      api.notePhrases.mockImplementation(async () => [
+        phrase("Hi", "", held.get("Hi")),
+        phrase("Yo", "a note", held.get("Yo")),
+        phrase("Ho", "", []),
+        phrase("one", "", held.get("one")),
+        phrase("two", "", held.get("two")),
+        phrase("three", "", held.get("three")),
+      ]);
+      popupButton(target, 0).click();
+      await settle();
+      api.removeHighlights.mockImplementation(async () => []);
+      [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo")!.click();
+      await settle();
+      flushSync();
+      const sent = ((api.removeHighlights.mock.calls[0] as unknown[])[1] as { norm: string }[]).map((r) => r.norm).sort();
+      expect(sent).toEqual(["hi", "one", "three", "two"]);
+      expect(target.textContent).toContain("2 kept");
     });
 
     it("refuses a selection of more than 100 pieces, and stores nothing", async () => {
@@ -260,7 +314,7 @@ describe("note phrases", () => {
     });
 
     it("a repeated piece of text is sent with its own place each time, and Undo sends the same places", async () => {
-      api.notePhrases.mockImplementation(async () => []);
+      storing();
       const target = await open("**Hi:** one\n\n**Hi:** two");
       selectAll(target);
       popupButton(target, 0).click();
@@ -272,6 +326,31 @@ describe("note phrases", () => {
       await settle();
       const removed = (api.removeHighlights.mock.calls[0] as unknown[])[1] as { norm: string; place: { nth: number } }[];
       expect(removed.filter((r) => r.norm === "hi").map((r) => r.place.nth)).toEqual([0, 1]);
+    });
+
+    it("is offered when the selection takes in a link, which is left out", async () => {
+      storing();
+      const target = await open("**A:** see [the docs](https://x.y/a) here\n\n**B:** two");
+      selectAll(target);
+      expect(toolbar(target)).not.toBeNull();
+      popupButton(target, 0).click();
+      await settle();
+      const added = api.addPhrasePlace.mock.calls.map((c) => (c as unknown[])[1]);
+      expect(added).toContain("two");
+      expect(added.join(" ")).not.toContain("https");
+    });
+
+    it("adds a place for a piece whose phrase is highlighted somewhere else only, and skips one that is everywhere", async () => {
+      const held = storing();
+      // "Hi" is highlighted at its first place only; "Yo" applies everywhere.
+      api.notePhrases.mockImplementation(async () => [phrase("Hi", "", [{ nth: 0, before: "", after: "one" }]), phrase("Yo", "", []), ...[...held].map(([shown, places]) => phrase(shown, "", places))]);
+      const target = await open("**Hi:** one\n\n**Hi:** two\n\n**Yo:** three");
+      selectAll(target);
+      popupButton(target, 0).click();
+      await settle();
+      const added = api.addPhrasePlace.mock.calls.map((c) => [(c as unknown[])[1], ((c as unknown[])[2] as { nth: number }).nth]);
+      expect(added).toContainEqual(["Hi", 1]);
+      expect(added.some(([text]) => text === "Yo")).toBe(false);
     });
 
     it("refuses a selection that touches code, and stores nothing", async () => {

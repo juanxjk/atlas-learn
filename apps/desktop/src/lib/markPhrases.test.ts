@@ -555,3 +555,29 @@ function reachOf(text: string, start: number, end: number): string {
   reachPunctuation(text, runs);
   return text.slice(runs[0].start, runs[0].end);
 }
+
+describe("punctuation next to a word, only part of it kept", () => {
+  it("keeps the opening mark of a pair inside a sentence, and the closing ones before a quote", () => {
+    expect(reachOf("hola,¿qué tal", 6, 9)).toBe("¿qué");
+    expect(reachOf("hola,¿qué tal", 0, 4)).toBe("hola,");
+    const text = 'say "tea","coffee" now';
+    const runs: Run[] = [
+      { match: { phrase: "tea", start: 5, end: 8 } as never, start: 5, end: 8 },
+      { match: { phrase: "coffee", start: 11, end: 17 } as never, start: 11, end: 17 },
+    ];
+    reachPunctuation(text, runs);
+    expect(runs.map((r) => text.slice(r.start, r.end))).toEqual(['"tea",', '"coffee"']);
+  });
+  it("a single mark inside a word stays out", () => {
+    expect(reachOf("don't", 0, 3)).toBe("don");
+    expect(reachOf("well-known", 0, 4)).toBe("well");
+  });
+  it("joins when the bold part comes second", () => {
+    const box = show("one **A**");
+    markPhrases(box, ["one", "A"]);
+    const marks = [...box.querySelectorAll<HTMLElement>(`mark.${MARK_CLASS}`)];
+    expect(marks.map((m) => m.textContent)).toEqual(["one ", "A"]);
+    expect(marks[0].dataset.join).toBe("next");
+    expect(marks[1].dataset.join).toBe("prev");
+  });
+});

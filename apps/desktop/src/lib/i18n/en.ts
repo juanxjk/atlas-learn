@@ -660,6 +660,7 @@ export const en = {
   "phrases.partsDone": "Highlighted {count} parts",
   "phrases.partsNone": "Nothing in the selection can be highlighted: each part has to be inside one paragraph, without formatting in between, and at most 200 characters.",
   "phrases.partsTooMany": "Select at most {max} parts at a time.",
+  "phrases.undoKept": "{count} kept: they have a note or changed since.",
   "phrases.whereLabel": "Where",
   "phrases.whereHere": "This place",
   "phrases.whereAll": "Everywhere ({count})",

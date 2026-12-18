@@ -240,7 +240,7 @@
   function selection(): string | null | "code" {
     const range = currentRange();
     if (!range || !box) return null;
-    for (const element of box.querySelectorAll("pre, code, .katex, .md-href")) {
+    for (const element of box.querySelectorAll("pre, code, .katex")) {
       if (range.intersectsNode(element)) return "code";
     }
     // A selection can be a whole note; a phrase is short, and the core refuses a long one anyway. A
@@ -296,9 +296,14 @@
     // A selection that ran past the note is cut back to it, so the browser does not paint the rest (a bar
     // below the card, in the next note) as selected.
     const live = window.getSelection();
-    if (range && live && live.rangeCount > 0 && live.getRangeAt(0) !== range) {
-      live.removeAllRanges();
-      live.addRange(range);
+    if (range && live && live.rangeCount > 0) {
+      const now = live.getRangeAt(0);
+      // Only when it really differs (some browsers hand out a new Range on every call), and keeping the direction of the selection.
+      if (now.compareBoundaryPoints(Range.START_TO_START, range) !== 0 || now.compareBoundaryPoints(Range.END_TO_END, range) !== 0) {
+        const forward = now.startContainer === live.anchorNode && now.startOffset === live.anchorOffset;
+        if (forward) live.setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset);
+        else live.setBaseAndExtent(range.endContainer, range.endOffset, range.startContainer, range.startOffset);
+      }
     }
     // The highlights fully inside the selection, to remove together (the text without the spaces and punctuation at its ends).
     let targets: Targets | undefined;
@@ -424,40 +429,58 @@
   /** Highlights each piece of a selection that spans paragraphs or formatting, each in its own place, with an Undo. */
   async function highlightParts(range: Range) {
     if (!box) return;
-    const parts = partsOf(range).filter((part) => !entryFor(part.text));
-    if (parts.length === 0) return void (hint = t("phrases.partsNone"));
-    if (parts.length > MAX_PARTS) return void (hint = t("phrases.partsTooMany", { max: MAX_PARTS }));
+    const id = itemId;
+    // Every place is worked out now, before anything is sent: the page can change while the calls are awaited.
+    const planned: { text: string; found: { nth: number; before: string; after: string } }[] = [];
+    for (const part of partsOf(range)) {
+      const existing = entryFor(part.text);
+      // A phrase that applies everywhere already marks this piece.
+      if (existing && existing.places.length === 0) continue;
+      const text = existing?.shown ?? part.text;
+      const found = placeAt(box, text, effective, part.from, part.to);
+      if (!found) continue;
+      // Already a place of that highlight: nothing to add.
+      if (existing?.places.some((p) => p.nth === found.nth && p.before === found.before && p.after === found.after)) continue;
+      planned.push({ text, found });
+    }
+    if (planned.length === 0) return void (hint = t("phrases.partsNone"));
+    if (planned.length > MAX_PARTS) return void (hint = t("phrases.partsTooMany", { max: MAX_PARTS }));
     pop = null;
     problem = null;
-    const id = itemId;
     const added: Removal[] = [];
     try {
-      for (const part of parts) {
-        const found = placeAt(box, part.text, effective, part.from, part.to);
-        if (!found) continue;
-        await api.addPhrasePlace(id, part.text, found);
-        added.push({ norm: matchKey(part.text, effective), place: found });
+      for (const { text, found } of planned) {
+        if (id !== itemId || locked) throw new Error("changed");
+        await api.addPhrasePlace(id, text, found);
+        added.push({ norm: matchKey(text, effective), place: found });
       }
+    } catch (e) {
+      // All or none: what was stored before the refusal is taken off again. If that fails too, it stays with an Undo.
+      if (added.length > 0) {
+        try {
+          await api.removeHighlights(id, [...added]);
+          added.length = 0;
+        } catch {
+          // Offered as an Undo below.
+        }
+      }
+      if (e instanceof Error && e.message === "changed") return;
+      problem = failure(e);
+      if (added.length === 0) {
+        if (id === itemId) await reload(id).catch(() => {});
+        return;
+      }
+    }
+    try {
       await reload(id);
       if (id !== itemId) return;
-      await giveDefault(id, parts.map((part) => part.text));
+      await giveDefault(id, planned.map((p) => p.text));
       window.getSelection()?.removeAllRanges();
-      if (added.length === 0) return void (hint = t("phrases.placeNotFound"));
       // The core keys a phrase by its folded text, which is what `norm` is.
       const norms = new Map(phrases.map((p) => [matchKey(p.shown, effective), p.norm] as const));
       offerUndoAdded(id, added.map((r) => ({ ...r, norm: norms.get(r.norm) ?? r.norm })));
     } catch (e) {
       problem = failure(e);
-      // What was stored before the refusal stays, so it can be taken off again.
-      if (added.length > 0 && id === itemId) {
-        try {
-          await reload(id);
-          const norms = new Map(phrases.map((p) => [matchKey(p.shown, effective), p.norm] as const));
-          offerUndoAdded(id, added.map((r) => ({ ...r, norm: norms.get(r.norm) ?? r.norm })));
-        } catch {
-          // The list stays as it was; the error above is what the user sees.
-        }
-      }
     }
   }
 
@@ -563,10 +586,17 @@
     if (last.added) {
       // Undo of several highlights made at once: take those places off again.
       try {
-        await api.removeHighlights(last.id, last.added);
+        // A highlight that got a note, or that was switched to apply everywhere, since the press is not taken off.
+        const safe = last.added.filter((r) => {
+          const entry = phrases.find((p) => p.norm === r.norm);
+          return !!entry && entry.places.length > 0 && !entry.meaning.trim();
+        });
+        const kept = last.added.length - safe.length;
+        if (safe.length > 0) await api.removeHighlights(last.id, safe);
         clearTimeout(undoTimer);
         undo = null;
         await reload(last.id);
+        if (kept > 0) hint = t("phrases.undoKept", { count: kept });
       } catch (e) {
         problem = failure(e);
       }
