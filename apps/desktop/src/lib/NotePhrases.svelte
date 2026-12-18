@@ -1070,10 +1070,15 @@
   <p class="text-muted m-0 text-[.8rem]">{t("phrases.key")}</p>
   {#if hint}<p class="text-muted" role="status">{hint}</p>{/if}
   {#if undo && undo.id === itemId}
-    <p class="text-muted m-0 flex flex-wrap items-center gap-2" role="status">
-      {undo.count === 1 ? t("phrases.removedOne") : t("phrases.removedN", { count: undo.count })}
-      <button class="btn !px-2 !py-0.5 text-[.85rem]" onclick={restoreRemoved}>{t("phrases.undo")}</button>
-    </p>
+    <!-- Floats over the page, at the bottom of the window: it takes no room in the note, so nothing moves when it comes or goes. -->
+    <div
+      class="phrase-undo fixed bottom-5 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-line px-4 py-2.5 shadow-lg"
+      style="background: var(--panel); color: var(--text);"
+      role="status"
+    >
+      <span>{undo.count === 1 ? t("phrases.removedOne") : t("phrases.removedN", { count: undo.count })}</span>
+      <button class="btn-primary !px-3 !py-1 text-[.9rem]" onclick={restoreRemoved}>{t("phrases.undo")}</button>
+    </div>
   {/if}
   {#if problem}<p class="text-bad" role="alert">{problem.message}</p>{/if}
 
