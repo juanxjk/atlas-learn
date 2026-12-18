@@ -105,7 +105,9 @@ impl Db {
             let used: bool = tx.query_row(
                 "SELECT EXISTS (SELECT 1 FROM review_log WHERE item_id = ?1 AND revision >= ?2)
                      OR EXISTS (SELECT 1 FROM exam_questions WHERE item_id = ?1 AND revision >= ?2)
-                     OR EXISTS (SELECT 1 FROM learned WHERE item_id = ?1)",
+                     OR EXISTS (SELECT 1 FROM learned WHERE item_id = ?1)
+                     OR EXISTS (SELECT 1 FROM note_phrases WHERE item_id = ?1)
+                     OR EXISTS (SELECT 1 FROM note_highlights WHERE item_id = ?1)",
                 params![item, revision],
                 |r| r.get(0),
             )?;
@@ -259,6 +261,32 @@ mod tests {
         );
         // Run again: nothing more can be done, and nothing breaks.
         assert_eq!(db.undo_batch(batch).unwrap().kept, 2);
+    }
+
+    #[test]
+    fn notes_with_marked_phrases_or_a_language_are_kept() {
+        let mut db = Db::in_memory().unwrap();
+        let notes = r#"{"version":1,"topic":["T"],"items":[
+            {"type":"note","key":"phrases","title":"p","body":"hello world"},
+            {"type":"note","key":"lang","title":"l","body":"hello world"},
+            {"type":"note","key":"plain","title":"n","body":"hello world"}]}"#;
+        db.import(notes, "mcp:test", options(false), 1).unwrap();
+        let batch = last_batch(&db);
+        let id = |db: &Db, key: &str| -> i64 {
+            db.conn
+                .query_row("SELECT id FROM items WHERE key = ?1", [key], |r| r.get(0))
+                .unwrap()
+        };
+        let (phrases, lang) = (id(&db, "phrases"), id(&db, "lang"));
+        db.set_note_phrases(phrases, &["hello".to_string()], true, 1)
+            .unwrap();
+        db.set_note_highlights(lang, Some("en")).unwrap();
+
+        let report = db.undo_batch(batch).unwrap();
+
+        assert_eq!((report.removed, report.kept), (1, 2), "{report:?}");
+        assert_eq!(db.note_phrases(phrases).unwrap().len(), 1);
+        assert_eq!(db.note_highlights(lang).unwrap().as_deref(), Some("en"));
     }
 
     #[test]

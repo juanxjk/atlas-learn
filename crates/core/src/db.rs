@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::format::{self, Item};
 use crate::{Error, Result};
 
-pub(crate) const SCHEMA_VERSION: i64 = 2;
+pub(crate) const SCHEMA_VERSION: i64 = 3;
 /// Written to `PRAGMA application_id` in the old database of a profile that has been moved, while
 /// the write lock is held, so a program still connected to it (the MCP server) sees the change
 /// and stops writing there. The app ignores it, so the kept old copy still opens.
@@ -88,6 +88,28 @@ CREATE TABLE learned (
   item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
   at INTEGER NOT NULL
 );
+CREATE TABLE note_phrases (
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  norm TEXT NOT NULL,
+  shown TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  meaning TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT '' CHECK (color IN ('', 'yellow', 'green', 'blue', 'pink', 'orange', 'purple')),
+  PRIMARY KEY (item_id, norm)
+);
+CREATE TABLE note_phrase_places (
+  item_id INTEGER NOT NULL,
+  norm TEXT NOT NULL,
+  nth INTEGER NOT NULL CHECK (nth >= 0),
+  before TEXT NOT NULL,
+  after TEXT NOT NULL,
+  PRIMARY KEY (item_id, norm, nth, before, after),
+  FOREIGN KEY (item_id, norm) REFERENCES note_phrases(item_id, norm) ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE TABLE note_highlights (
+  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  lang TEXT NOT NULL
+);
 ";
 
 /// What schema 1 lacked. Run in one transaction with the version bump. Safe to run twice, for
@@ -96,6 +118,32 @@ const MIGRATE_1_TO_2: &str = "
 CREATE TABLE IF NOT EXISTS learned (
   item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
   at INTEGER NOT NULL
+);
+";
+
+/// What schema 2 lacked. Run in one transaction with the version bump. Safe to run twice.
+const MIGRATE_2_TO_3: &str = "
+CREATE TABLE IF NOT EXISTS note_phrases (
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  norm TEXT NOT NULL,
+  shown TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  meaning TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT '' CHECK (color IN ('', 'yellow', 'green', 'blue', 'pink', 'orange', 'purple')),
+  PRIMARY KEY (item_id, norm)
+);
+CREATE TABLE IF NOT EXISTS note_phrase_places (
+  item_id INTEGER NOT NULL,
+  norm TEXT NOT NULL,
+  nth INTEGER NOT NULL CHECK (nth >= 0),
+  before TEXT NOT NULL,
+  after TEXT NOT NULL,
+  PRIMARY KEY (item_id, norm, nth, before, after),
+  FOREIGN KEY (item_id, norm) REFERENCES note_phrases(item_id, norm) ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE TABLE IF NOT EXISTS note_highlights (
+  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  lang TEXT NOT NULL
 );
 ";
 
@@ -292,19 +340,19 @@ impl Db {
                 "BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
             ))?,
             SCHEMA_VERSION => {}
-            1 => {
+            1 | 2 => {
                 // Copy first, outside the transaction (a copy cannot run inside one). If the
                 // copy fails nothing is changed. A database in memory has nothing to copy.
                 if let Some(path) = path {
                     let now = std::time::SystemTime::now()
                         .duration_since(std::time::UNIX_EPOCH)
                         .map_or(0, |d| d.as_secs() as i64);
-                    if let Err(e) = snapshot(&conn, path, 1, now) {
+                    if let Err(e) = snapshot(&conn, path, version, now) {
                         // Another connection may have migrated in the meantime: then there is
                         // nothing left to copy or change.
                         let now_at: i64 =
                             conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-                        if now_at == 1 {
+                        if now_at == version {
                             return Err(e);
                         }
                         return Ok(Self {
@@ -313,8 +361,15 @@ impl Db {
                         });
                     }
                 }
+                // One transaction from the version found to the current one. Each step is safe
+                // to run twice, for a connection that lost the race for the lock.
+                let steps = if version == 1 {
+                    format!("{MIGRATE_1_TO_2} {MIGRATE_2_TO_3}")
+                } else {
+                    MIGRATE_2_TO_3.to_string()
+                };
                 conn.execute_batch(&format!(
-                    "BEGIN IMMEDIATE; {MIGRATE_1_TO_2} PRAGMA user_version = 2; COMMIT;"
+                    "BEGIN IMMEDIATE; {steps} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
                 ))?;
             }
             other => {
@@ -570,7 +625,7 @@ impl Db {
     }
 }
 
-fn add_revision(
+pub(crate) fn add_revision(
     conn: &Connection,
     id: i64,
     revision: i64,
@@ -1032,6 +1087,21 @@ mod migrate_tests {
         .unwrap();
     }
 
+    /// Writes a database as schema 2 built it, with one topic, one item and one learned mark.
+    fn version_two(path: &Path) {
+        let v2 = SCHEMA.split("CREATE TABLE note_phrases").next().unwrap();
+        let conn = Connection::open(path).unwrap();
+        conn.execute_batch(&format!(
+            "BEGIN; {v2} PRAGMA user_version = 2;
+             INSERT INTO topics (id, name, name_fold) VALUES (1, 'Rust', 'rust');
+             INSERT INTO items (id, topic_id, kind, content, revision)
+               VALUES (7, 1, 'note', '{{}}', 1);
+             INSERT INTO learned (item_id, at) VALUES (7, 5);
+             COMMIT;"
+        ))
+        .unwrap();
+    }
+
     fn scratch(label: &str) -> PathBuf {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1055,7 +1125,7 @@ mod migrate_tests {
 
         let db = Db::open(&path).unwrap();
 
-        assert_eq!(version(&db), 2);
+        assert_eq!(version(&db), 3);
         let items: i64 = db
             .conn
             .query_row("SELECT count(*) FROM items WHERE id = 7", [], |r| r.get(0))
@@ -1092,7 +1162,105 @@ mod migrate_tests {
         version_one(&path);
         drop(Db::open(&path).unwrap());
         let db = Db::open(&path).unwrap();
-        assert_eq!(version(&db), 2);
+        assert_eq!(version(&db), 3);
+        let count = std::fs::read_dir(path.parent().unwrap().join("backups"))
+            .unwrap()
+            .count();
+        assert_eq!(count, 1);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_version_2_database_keeps_its_rows_gains_the_tables_and_leaves_a_snapshot_at_v2() {
+        let path = scratch("v2");
+        version_two(&path);
+
+        let db = Db::open(&path).unwrap();
+
+        assert_eq!(version(&db), 3);
+        let count = |sql: &str| -> i64 { db.conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+        assert_eq!(count("SELECT count(*) FROM items WHERE id = 7"), 1);
+        assert_eq!(count("SELECT count(*) FROM learned WHERE item_id = 7"), 1);
+        assert_eq!(count("SELECT count(*) FROM note_phrases"), 0);
+        assert_eq!(count("SELECT count(*) FROM note_highlights"), 0);
+        // The migrated tables take a color and a place, and refuse a color that is not in the palette.
+        db.conn
+            .execute(
+                "INSERT INTO note_phrases (item_id, norm, shown, at, color) VALUES (7, 'a', 'a', 1, 'yellow')",
+                [],
+            )
+            .unwrap();
+        assert!(db
+            .conn
+            .execute(
+                "INSERT INTO note_phrases (item_id, norm, shown, at, color) VALUES (7, 'b', 'b', 1, 'red')",
+                [],
+            )
+            .is_err());
+        db.conn
+            .execute(
+                "INSERT INTO note_phrase_places (item_id, norm, nth, before, after) VALUES (7, 'a', 0, '', '')",
+                [],
+            )
+            .unwrap();
+
+        let backups: Vec<_> = std::fs::read_dir(path.parent().unwrap().join("backups"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        assert_eq!(backups.len(), 1);
+        assert!(
+            backups[0].to_str().unwrap().contains("-v2-"),
+            "{:?}",
+            backups[0]
+        );
+        let copy = Connection::open(&backups[0]).unwrap();
+        let old: i64 = copy
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        let tables: i64 = copy
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE name IN ('note_phrases', 'note_highlights')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!((old, tables), (2, 0));
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_version_1_database_migrates_straight_to_3() {
+        let path = scratch("v1-v3");
+        version_one(&path);
+        let db = Db::open(&path).unwrap();
+        assert_eq!(version(&db), 3);
+        assert!(db.conn.prepare("SELECT item_id, at FROM learned").is_ok());
+        assert!(
+            db.conn
+                .prepare("SELECT item_id, norm, shown, at FROM note_phrases")
+                .is_ok()
+        );
+        let backups = std::fs::read_dir(path.parent().unwrap().join("backups"))
+            .unwrap()
+            .count();
+        assert_eq!(backups, 1);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn migrating_a_version_2_database_twice_is_harmless() {
+        let path = scratch("v2-twice");
+        version_two(&path);
+        drop(Db::open(&path).unwrap());
+        let db = Db::open(&path).unwrap();
+        assert_eq!(version(&db), 3);
+        // A connection that lost the race runs the step again.
+        db.conn
+            .execute_batch(&format!(
+                "BEGIN IMMEDIATE; {MIGRATE_2_TO_3} PRAGMA user_version = 3; COMMIT;"
+            ))
+            .unwrap();
         let count = std::fs::read_dir(path.parent().unwrap().join("backups"))
             .unwrap()
             .count();
@@ -1123,10 +1291,10 @@ mod migrate_tests {
         // A second connection that read version 1 before the first finished runs it again.
         db.conn
             .execute_batch(&format!(
-                "BEGIN IMMEDIATE; {MIGRATE_1_TO_2} PRAGMA user_version = 2; COMMIT;"
+                "BEGIN IMMEDIATE; {MIGRATE_1_TO_2} {MIGRATE_2_TO_3} PRAGMA user_version = 3; COMMIT;"
             ))
             .unwrap();
-        assert_eq!(version(&db), 2);
+        assert_eq!(version(&db), 3);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1135,7 +1303,7 @@ mod migrate_tests {
         let path = scratch("newer");
         Connection::open(&path)
             .unwrap()
-            .pragma_update(None, "user_version", 3)
+            .pragma_update(None, "user_version", 4)
             .unwrap();
         assert!(Db::open(&path).is_err());
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
@@ -1145,8 +1313,18 @@ mod migrate_tests {
     fn a_new_database_has_the_learned_table_and_no_snapshot() {
         let path = scratch("fresh");
         let db = Db::open(&path).unwrap();
-        assert_eq!(version(&db), 2);
+        assert_eq!(version(&db), 3);
         assert!(db.conn.prepare("SELECT item_id, at FROM learned").is_ok());
+        assert!(
+            db.conn
+                .prepare("SELECT item_id, norm, shown, at FROM note_phrases")
+                .is_ok()
+        );
+        assert!(
+            db.conn
+                .prepare("SELECT item_id, lang FROM note_highlights")
+                .is_ok()
+        );
         assert!(!path.parent().unwrap().join("backups").exists());
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
@@ -1168,16 +1346,21 @@ mod migrate_tests {
         assert_eq!(v, 1);
         assert!(!path.parent().unwrap().join("backups").exists());
         // A newer schema is refused.
-        conn.pragma_update(None, "user_version", 3).unwrap();
+        conn.pragma_update(None, "user_version", 4).unwrap();
         drop(conn);
         let error = Db::open_shared(&path).err().unwrap().to_string();
         assert!(error.contains("newer"), "{error}");
+        // Schema 2, the one before this build's, is refused as older.
+        let two = scratch("shared-v2");
+        version_two(&two);
+        let error = Db::open_shared(&two).err().unwrap().to_string();
+        assert!(error.contains("older"), "{error}");
         // The current schema opens.
         let current = scratch("shared-ok");
         drop(Db::open(&current).unwrap());
         assert_eq!(
             Db::open_shared(&current).unwrap().schema_version().unwrap(),
-            2
+            3
         );
     }
 
@@ -1278,9 +1461,9 @@ mod migrate_tests {
             .to_string();
         assert!(error.contains("changed while it was open"), "{error}");
         other.pragma_update(None, "application_id", 0).unwrap();
-        other.pragma_update(None, "user_version", 3).unwrap();
+        other.pragma_update(None, "user_version", 4).unwrap();
         assert!(shared.import_payload(&payload, "t", create, 1).is_err());
-        other.pragma_update(None, "user_version", 2).unwrap();
+        other.pragma_update(None, "user_version", 3).unwrap();
         assert!(shared.import_payload(&payload, "t", create, 1).is_ok());
         assert!(shared.check_integrity().is_ok());
     }

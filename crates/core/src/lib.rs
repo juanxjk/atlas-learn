@@ -10,6 +10,7 @@ pub mod export;
 pub mod folders;
 pub mod format;
 pub mod learned;
+pub mod note_phrases;
 pub mod notes;
 pub mod profile_folder;
 pub mod profiles;
