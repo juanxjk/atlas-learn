@@ -73,6 +73,33 @@ pub struct PhrasePlace {
     pub after: String,
 }
 
+/// One highlight to remove: a whole phrase wherever it applies (`place` is `None`), or one place of it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Removal {
+    pub norm: String,
+    pub place: Option<PhrasePlace>,
+}
+
+/// What a removal took from one phrase, exactly, so `restore_phrases` can put it back: the phrase as it
+/// was, and the places that went (all of them when `whole`, the phrase going with them).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RemovedPhrase {
+    pub norm: String,
+    pub shown: String,
+    pub meaning: String,
+    pub color: String,
+    pub at: i64,
+    pub places: Vec<PhrasePlace>,
+    pub whole: bool,
+}
+
+/// What `restore_phrases` did: how many it put back, and how many it left because the note changed meanwhile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct RestoreReport {
+    pub restored: usize,
+    pub skipped: usize,
+}
+
 /// A stored place and what it should be from now on: the same place with its number and surroundings
 /// brought up to date after the note was edited.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
@@ -397,6 +424,225 @@ impl Db {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    /// Removes many highlights at once, all or none, and returns what it took so it can be put back with
+    /// [`Db::restore_phrases`]. A `Removal` without a place takes the whole phrase (its places go with it);
+    /// one with a place takes that place, and the phrase goes with its last place. A phrase or place that is
+    /// not there is skipped. Refused, changing nothing: more than 500 items, a place of a phrase that is
+    /// highlighted everywhere (it has none), and the same phrase removed whole and by place in one call.
+    pub fn remove_highlights(
+        &mut self,
+        item_id: i64,
+        items: &[Removal],
+    ) -> Result<Vec<RemovedPhrase>> {
+        if items.len() > MAX_PHRASES_PER_CALL {
+            return Err(Error::Rejected(format!(
+                "at most {MAX_PHRASES_PER_CALL} phrases can be changed at once"
+            )));
+        }
+        let mut by_norm: std::collections::BTreeMap<&str, Vec<&Option<PhrasePlace>>> =
+            Default::default();
+        for item in items {
+            by_norm
+                .entry(item.norm.as_str())
+                .or_default()
+                .push(&item.place);
+        }
+        for places in by_norm.values() {
+            if places.iter().any(|p| p.is_none()) && places.iter().any(|p| p.is_some()) {
+                return Err(Error::Rejected(
+                    "a phrase cannot be removed whole and by place in one call".into(),
+                ));
+            }
+        }
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        require_note(&tx, item_id)?;
+        let mut removed = Vec::new();
+        for (norm, wanted) in by_norm {
+            let row: Option<(String, String, String, i64)> = tx
+                .query_row(
+                    "SELECT shown, meaning, color, at FROM note_phrases WHERE item_id = ?1 AND norm = ?2",
+                    params![item_id, norm],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )
+                .optional()?;
+            let Some((shown, meaning, color, at)) = row else {
+                continue;
+            };
+            let mut statement = tx.prepare(
+                "SELECT nth, before, after FROM note_phrase_places WHERE item_id = ?1 AND norm = ?2 ORDER BY rowid",
+            )?;
+            let all: Vec<PhrasePlace> = statement
+                .query_map(params![item_id, norm], |r| {
+                    Ok(PhrasePlace {
+                        nth: r.get(0)?,
+                        before: r.get(1)?,
+                        after: r.get(2)?,
+                    })
+                })?
+                .collect::<std::result::Result<_, _>>()?;
+            drop(statement);
+            if wanted.iter().all(|p| p.is_none()) {
+                tx.execute(
+                    "DELETE FROM note_phrases WHERE item_id = ?1 AND norm = ?2",
+                    params![item_id, norm],
+                )?;
+                removed.push(RemovedPhrase {
+                    norm: norm.into(),
+                    shown,
+                    meaning,
+                    color,
+                    at,
+                    places: all,
+                    whole: true,
+                });
+                continue;
+            }
+            if all.is_empty() {
+                return Err(Error::Rejected(
+                    "this phrase is highlighted everywhere: change it to one place first".into(),
+                ));
+            }
+            let mut taken = Vec::new();
+            for place in wanted.into_iter().flatten() {
+                let n = tx.execute(
+                    "DELETE FROM note_phrase_places
+                     WHERE item_id = ?1 AND norm = ?2 AND nth = ?3 AND before = ?4 AND after = ?5",
+                    params![item_id, norm, place.nth, place.before, place.after],
+                )?;
+                if n > 0 && !taken.contains(place) {
+                    taken.push(place.clone());
+                }
+            }
+            if taken.is_empty() {
+                continue;
+            }
+            let whole = taken.len() == all.len();
+            if whole {
+                tx.execute(
+                    "DELETE FROM note_phrases WHERE item_id = ?1 AND norm = ?2",
+                    params![item_id, norm],
+                )?;
+            }
+            removed.push(RemovedPhrase {
+                norm: norm.into(),
+                shown,
+                meaning,
+                color,
+                at,
+                places: taken,
+                whole,
+            });
+        }
+        tx.commit()?;
+        Ok(removed)
+    }
+
+    /// Puts back what [`Db::remove_highlights`] took, all or none: a phrase that was removed whole comes back as it
+    /// was (its first time, note, color and places) unless the note has a phrase with that text again, which is
+    /// left as it is; places that were taken from a phrase that still has places come back to it. A phrase that
+    /// is gone, or is now highlighted everywhere, is skipped and counted. The limits are checked again.
+    pub fn restore_phrases(
+        &mut self,
+        item_id: i64,
+        removed: &[RemovedPhrase],
+    ) -> Result<RestoreReport> {
+        if removed.len() > MAX_PHRASES_PER_CALL {
+            return Err(Error::Rejected(format!(
+                "at most {MAX_PHRASES_PER_CALL} phrases can be changed at once"
+            )));
+        }
+        for r in removed {
+            let shown = clean(&r.shown)?;
+            if normalize(&shown) != r.norm {
+                return Err(Error::Rejected("a phrase has nothing to match".into()));
+            }
+            clean_meaning(&r.meaning)?;
+            if !r.color.is_empty() && !COLORS.contains(&r.color.as_str()) {
+                return Err(Error::Rejected("unknown highlight color".into()));
+            }
+            for place in &r.places {
+                check_place(place)?;
+            }
+        }
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        require_note(&tx, item_id)?;
+        let mut report = RestoreReport {
+            restored: 0,
+            skipped: 0,
+        };
+        for r in removed {
+            let count = |tx: &Transaction| -> Result<i64> {
+                Ok(tx.query_row(
+                    "SELECT count(*) FROM note_phrase_places WHERE item_id = ?1 AND norm = ?2",
+                    params![item_id, r.norm],
+                    |row| row.get(0),
+                )?)
+            };
+            if r.whole {
+                let added = tx.execute(
+                    "INSERT INTO note_phrases (item_id, norm, shown, at, meaning, color)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                     ON CONFLICT (item_id, norm) DO NOTHING",
+                    params![item_id, r.norm, r.shown, r.at, r.meaning, r.color],
+                )?;
+                if added == 0 {
+                    report.skipped += 1;
+                    continue;
+                }
+            } else {
+                let exists: i64 = tx.query_row(
+                    "SELECT count(*) FROM note_phrases WHERE item_id = ?1 AND norm = ?2",
+                    params![item_id, r.norm],
+                    |row| row.get(0),
+                )?;
+                // The phrase is gone, or now applies everywhere: its places are not put back.
+                if exists == 0 || count(&tx)? == 0 {
+                    report.skipped += 1;
+                    continue;
+                }
+            }
+            for place in &r.places {
+                tx.execute(
+                    "INSERT OR IGNORE INTO note_phrase_places (item_id, norm, nth, before, after)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![item_id, r.norm, place.nth, place.before, place.after],
+                )?;
+            }
+            if count(&tx)? as usize > MAX_PLACES_PER_PHRASE {
+                return Err(Error::Rejected(format!(
+                    "a phrase can keep at most {MAX_PLACES_PER_PHRASE} places"
+                )));
+            }
+            report.restored += 1;
+        }
+        let places: i64 = tx.query_row(
+            "SELECT count(*) FROM note_phrase_places WHERE item_id = ?1",
+            params![item_id],
+            |r| r.get(0),
+        )?;
+        let phrases: i64 = tx.query_row(
+            "SELECT count(*) FROM note_phrases WHERE item_id = ?1",
+            params![item_id],
+            |r| r.get(0),
+        )?;
+        if places as usize > MAX_PLACES_PER_NOTE {
+            return Err(Error::Rejected(format!(
+                "a note can keep at most {MAX_PLACES_PER_NOTE} places"
+            )));
+        }
+        if phrases as usize > MAX_PHRASES_PER_NOTE {
+            return Err(Error::Rejected(format!(
+                "a note can keep at most {MAX_PHRASES_PER_NOTE} phrases"
+            )));
+        }
+        tx.commit()?;
+        Ok(report)
     }
 
     /// Brings stored places up to date: each `old` place of a phrase becomes its `new` one, all or none. A
@@ -855,8 +1101,208 @@ mod tests {
             .unwrap();
     }
 
+    fn whole(norm: &str) -> Removal {
+        Removal {
+            norm: norm.into(),
+            place: None,
+        }
+    }
+
+    fn at_place(norm: &str, p: PhrasePlace) -> Removal {
+        Removal {
+            norm: norm.into(),
+            place: Some(p),
+        }
+    }
+
     #[test]
-    fn the_scope_switches_both_ways_keeping_status_note_and_time() {
+    fn many_highlights_are_removed_at_once_and_what_went_is_returned() {
+        let (mut db, note, _) = setup();
+        db.set_note_phrases(note, &words(&["one", "two"]), true, 1)
+            .unwrap();
+        db.set_phrase_meaning(note, "one", "um").unwrap();
+        db.set_phrase_color(note, "two", "pink").unwrap();
+        db.add_phrase_place(note, "three", &place(0, "a", "b"), 2)
+            .unwrap();
+        db.add_phrase_place(note, "three", &place(1, "c", "d"), 2)
+            .unwrap();
+        db.add_phrase_place(note, "four", &place(0, "e", "f"), 3)
+            .unwrap();
+        let gone = db
+            .remove_highlights(
+                note,
+                &[
+                    whole("one"),
+                    whole("two"),
+                    at_place("three", place(1, "c", "d")),
+                    at_place("four", place(0, "e", "f")),
+                    whole("missing"),
+                ],
+            )
+            .unwrap();
+        // The whole ones, the place of "three" (the phrase stays with its other place) and "four", which went with its last place.
+        let by = |n: &str| gone.iter().find(|r| r.norm == n).unwrap();
+        assert_eq!(gone.len(), 4);
+        assert!(by("one").whole && by("one").meaning == "um" && by("one").places.is_empty());
+        assert!(by("two").whole && by("two").color == "pink");
+        assert!(!by("three").whole && by("three").places == vec![place(1, "c", "d")]);
+        assert!(by("four").whole && by("four").places == vec![place(0, "e", "f")]);
+        let left = db.note_phrases(note).unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(
+            (left[0].norm.as_str(), left[0].places.clone()),
+            ("three", vec![place(0, "a", "b")])
+        );
+    }
+
+    #[test]
+    fn removing_many_is_all_or_none_and_refuses_what_could_remove_too_much() {
+        let (mut db, note, card) = setup();
+        db.set_note_phrases(note, &words(&["one", "two"]), true, 1)
+            .unwrap();
+        db.add_phrase_place(note, "three", &place(0, "a", "b"), 2)
+            .unwrap();
+        // A place of a phrase that applies everywhere is refused, and nothing else is removed either.
+        let err = db
+            .remove_highlights(note, &[whole("one"), at_place("two", place(0, "x", "y"))])
+            .unwrap_err();
+        assert!(err.to_string().contains("everywhere"), "{err}");
+        // The same phrase whole and by place in one call is refused.
+        assert!(
+            db.remove_highlights(
+                note,
+                &[whole("three"), at_place("three", place(0, "a", "b"))]
+            )
+            .is_err()
+        );
+        assert_eq!(db.note_phrases(note).unwrap().len(), 3);
+        // More than the limit, and an item that is not a note.
+        let many: Vec<Removal> = (0..=MAX_PHRASES_PER_CALL)
+            .map(|i| whole(&format!("w{i}")))
+            .collect();
+        assert!(db.remove_highlights(note, &many).is_err());
+        assert!(db.remove_highlights(card, &[whole("one")]).is_err());
+        // A place that is not there changes nothing and is not returned.
+        let none = db
+            .remove_highlights(note, &[at_place("three", place(9, "z", "z"))])
+            .unwrap();
+        assert!(none.is_empty());
+        assert_eq!(db.note_phrases(note).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn what_was_removed_comes_back_exactly_and_never_over_a_newer_phrase() {
+        let (mut db, note, _) = setup();
+        db.add_phrase_place(note, "bus", &place(0, "a", "b"), 5)
+            .unwrap();
+        db.add_phrase_place(note, "bus", &place(1, "c", "d"), 5)
+            .unwrap();
+        db.set_phrase_meaning(note, "bus", "ônibus").unwrap();
+        db.set_phrase_color(note, "bus", "blue").unwrap();
+        db.set_note_phrases(note, &words(&["tram"]), true, 9)
+            .unwrap();
+        let before = db.note_phrases(note).unwrap();
+        let gone = db
+            .remove_highlights(note, &[whole("bus"), whole("tram")])
+            .unwrap();
+        assert!(db.note_phrases(note).unwrap().is_empty());
+        let report = db.restore_phrases(note, &gone).unwrap();
+        assert_eq!((report.restored, report.skipped), (2, 0));
+        let mut after = db.note_phrases(note).unwrap();
+        let mut expected = before;
+        after.sort_by(|a, b| a.norm.cmp(&b.norm));
+        expected.sort_by(|a, b| a.norm.cmp(&b.norm));
+        assert_eq!(after, expected);
+        let at: i64 = db
+            .conn
+            .query_row("SELECT at FROM note_phrases WHERE norm = 'bus'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(at, 5);
+        // A phrase marked again meanwhile is left as it is.
+        let gone = db.remove_highlights(note, &[whole("tram")]).unwrap();
+        db.set_note_phrases(note, &words(&["tram"]), true, 20)
+            .unwrap();
+        db.set_phrase_color(note, "tram", "green").unwrap();
+        let report = db.restore_phrases(note, &gone).unwrap();
+        assert_eq!((report.restored, report.skipped), (0, 1));
+        assert_eq!(
+            db.note_phrases(note)
+                .unwrap()
+                .iter()
+                .find(|p| p.norm == "tram")
+                .unwrap()
+                .color,
+            "green"
+        );
+    }
+
+    #[test]
+    fn places_taken_from_a_phrase_come_back_to_it_unless_it_changed() {
+        let (mut db, note, _) = setup();
+        db.add_phrase_place(note, "bus", &place(0, "a", "b"), 1)
+            .unwrap();
+        db.add_phrase_place(note, "bus", &place(1, "c", "d"), 1)
+            .unwrap();
+        let gone = db
+            .remove_highlights(note, &[at_place("bus", place(1, "c", "d"))])
+            .unwrap();
+        assert!(!gone[0].whole);
+        let report = db.restore_phrases(note, &gone).unwrap();
+        assert_eq!(report.restored, 1);
+        assert_eq!(
+            db.note_phrases(note).unwrap()[0].places,
+            vec![place(0, "a", "b"), place(1, "c", "d")]
+        );
+        // The phrase became one that applies everywhere: its places are not put back.
+        let gone = db
+            .remove_highlights(note, &[at_place("bus", place(1, "c", "d"))])
+            .unwrap();
+        db.set_phrase_scope(note, "bus", None).unwrap();
+        let report = db.restore_phrases(note, &gone).unwrap();
+        assert_eq!((report.restored, report.skipped), (0, 1));
+        assert!(db.note_phrases(note).unwrap()[0].places.is_empty());
+    }
+
+    #[test]
+    fn a_restore_checks_what_it_is_given_and_the_limits() {
+        let (mut db, note, card) = setup();
+        let bad = |f: &dyn Fn(&mut RemovedPhrase)| {
+            let mut r = RemovedPhrase {
+                norm: "bus".into(),
+                shown: "bus".into(),
+                meaning: String::new(),
+                color: String::new(),
+                at: 1,
+                places: vec![],
+                whole: true,
+            };
+            f(&mut r);
+            r
+        };
+        for r in [
+            bad(&|r| r.norm = "other".into()),
+            bad(&|r| r.color = "red".into()),
+            bad(&|r| r.meaning = "a\nb".into()),
+            bad(&|r| r.places = vec![place(0, "a\u{7}", "b")]),
+        ] {
+            assert!(db.restore_phrases(note, &[r]).is_err());
+        }
+        assert!(db.restore_phrases(card, &[bad(&|_| {})]).is_err());
+        assert!(db.note_phrases(note).unwrap().is_empty());
+        // More places than a phrase can keep is refused, and the phrase is not left half restored.
+        let too_many = bad(&|r| {
+            r.places = (0..=MAX_PLACES_PER_PHRASE as u32)
+                .map(|n| place(n, "", ""))
+                .collect()
+        });
+        assert!(db.restore_phrases(note, &[too_many]).is_err());
+        assert!(db.note_phrases(note).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_scope_switches_both_ways_keeping_note_and_time() {
         let (mut db, note, _) = setup();
         db.add_phrase_place(note, "bus", &place(0, "a", "b"), 7)
             .unwrap();
