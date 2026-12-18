@@ -132,6 +132,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^that phrase is not marked in this note$/, "rejected.phraseNotMarked"],
   [/^unknown highlight color$/, "rejected.highlightColor"],
   [/^that place is not in this note$/, "rejected.placeNotFound"],
+  [/^a phrase cannot be removed whole and by place in one call$/, "rejected.removeMixed"],
   [/^a phrase with that text is already highlighted in this note$/, "rejected.phraseTaken"],
   [/^item \d+ does not exist or is not a note$/, "rejected.notANote"],
   [/^at most (?<max>\d+) notes can be asked about at once$/, "rejected.languageIds"],

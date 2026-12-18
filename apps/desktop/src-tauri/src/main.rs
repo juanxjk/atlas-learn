@@ -15,7 +15,8 @@ use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::folders;
 use atlas_core::format::{self, Item};
 use atlas_core::note_phrases::{
-    NoteHighlights, NotePhrase, PhraseMeaning, PhrasePlace, PlaceUpdate,
+    NoteHighlights, NotePhrase, PhraseMeaning, PhrasePlace, PlaceUpdate, Removal, RemovedPhrase,
+    RestoreReport,
 };
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::prompt;
@@ -317,6 +318,26 @@ fn rename_phrase(
     new_text: String,
 ) -> Reply<()> {
     app.with(&profile, |db| db.rename_phrase(item_id, &norm, &new_text))
+}
+
+#[tauri::command(async)]
+fn remove_highlights(
+    app: State<App>,
+    profile: String,
+    item_id: i64,
+    items: Vec<Removal>,
+) -> Reply<Vec<RemovedPhrase>> {
+    app.with(&profile, |db| db.remove_highlights(item_id, &items))
+}
+
+#[tauri::command(async)]
+fn restore_phrases(
+    app: State<App>,
+    profile: String,
+    item_id: i64,
+    removed: Vec<RemovedPhrase>,
+) -> Reply<RestoreReport> {
+    app.with(&profile, |db| db.restore_phrases(item_id, &removed))
 }
 
 #[tauri::command(async)]
@@ -949,6 +970,8 @@ fn main() {
             set_phrase_colors,
             reanchor_places,
             rename_phrase,
+            remove_highlights,
+            restore_phrases,
             add_phrase_place,
             remove_phrase_place,
             set_phrase_scope,

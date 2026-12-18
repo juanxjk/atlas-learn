@@ -41,6 +41,10 @@ export type Editable = Extract<Content, { type: "card" | "multiple_choice" }>;
 
 /** One place of a phrase: which match it is (from 0) and the folded text around it. */
 export type PhrasePlace = { nth: number; before: string; after: string };
+/** One highlight to remove: the whole phrase, wherever it applies (`place` null), or one place of it. */
+export type Removal = { norm: string; place: PhrasePlace | null };
+/** What a removal took from a phrase, exactly, to put it back. `places` are the ones that went (all of them when `whole`). */
+export type RemovedPhrase = { norm: string; shown: string; meaning: string; color: HighlightColor; at: number; places: PhrasePlace[]; whole: boolean };
 /** The colors a highlight can have; the empty text is none. */
 export const HIGHLIGHT_COLORS = ["yellow", "green", "blue", "pink", "orange", "purple"] as const;
 export type HighlightColor = "" | (typeof HIGHLIGHT_COLORS)[number];
@@ -226,6 +230,11 @@ export const apiFor = (profile: string) => ({
   /** Changes the text of a highlight, keeping its note, color and places. */
   renamePhrase: (itemId: number, norm: string, newText: string) =>
     invoke<void>("rename_phrase", { profile, itemId, norm, newText }),
+  /** Removes many highlights at once, all or none, and returns what went. */
+  removeHighlights: (itemId: number, items: Removal[]) => invoke<RemovedPhrase[]>("remove_highlights", { profile, itemId, items }),
+  /** Puts back what `removeHighlights` returned, as far as the note still allows. */
+  restorePhrases: (itemId: number, removed: RemovedPhrase[]) =>
+    invoke<{ restored: number; skipped: number }>("restore_phrases", { profile, itemId, removed }),
   /** Highlights one place of a phrase only. */
   addPhrasePlace: (itemId: number, phrase: string, place: PhrasePlace) =>
     invoke<void>("add_phrase_place", { profile, itemId, phrase, place }),

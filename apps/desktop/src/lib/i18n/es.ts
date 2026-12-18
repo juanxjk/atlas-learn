@@ -510,6 +510,7 @@ export const es: Record<Entry, string> = {
   "rejected.highlightColor": "Ese color de resaltado no es uno de los colores ofrecidos.",
   "rejected.placeNotFound": "Ese lugar ya no está en esta nota.",
   "rejected.phraseTaken": "Ya existe un resaltado con ese texto en esta nota.",
+  "rejected.removeMixed": "El mismo resaltado no se puede quitar entero y por lugar a la vez.",
   "rejected.phraseNotMarked": "Esa frase no está marcada en esta nota.",
   "rejected.languageIds": "Se pueden consultar como máximo {max} notas a la vez.",
   "about.licensesTitle": "Licencias de código abierto",

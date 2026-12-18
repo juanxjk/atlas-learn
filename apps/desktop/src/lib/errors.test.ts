@@ -31,6 +31,7 @@ describe("phrase and language errors", () => {
     "that phrase is not marked in this note",
     "unknown highlight color",
     "that place is not in this note",
+    "a phrase cannot be removed whole and by place in one call",
     "a phrase with that text is already highlighted in this note",
     "item 7 does not exist or is not a note",
     "at most 500 notes can be asked about at once",

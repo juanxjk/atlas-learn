@@ -510,6 +510,7 @@ export const en = {
   "rejected.highlightColor": "That highlight color is not one of the colors offered.",
   "rejected.placeNotFound": "That place is no longer in this note.",
   "rejected.phraseTaken": "A highlight with that text already exists in this note.",
+  "rejected.removeMixed": "The same highlight cannot be removed whole and by place at once.",
   "rejected.phraseNotMarked": "That phrase is not marked in this note.",
   "rejected.languageIds": "At most {max} notes can be asked about at once.",
   "about.licensesTitle": "Open-source licenses",

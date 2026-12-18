@@ -510,6 +510,7 @@ export const ptBR: Record<Entry, string> = {
   "rejected.highlightColor": "Essa cor de destaque não é uma das cores oferecidas.",
   "rejected.placeNotFound": "Esse lugar não está mais nesta nota.",
   "rejected.phraseTaken": "Já existe um destaque com esse texto nesta nota.",
+  "rejected.removeMixed": "O mesmo destaque não pode ser removido inteiro e por lugar ao mesmo tempo.",
   "rejected.phraseNotMarked": "Essa frase não está marcada nesta nota.",
   "rejected.languageIds": "No máximo {max} notas podem ser consultadas de uma vez.",
   "about.licensesTitle": "Licenças de código aberto",
