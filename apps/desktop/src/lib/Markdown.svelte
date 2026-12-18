@@ -10,6 +10,7 @@
     lang = "en",
     places,
     colors,
+    notes,
     onCoverage,
     onMarked,
   }: {
@@ -21,6 +22,8 @@
     places?: ReadonlyMap<string, Place[]>;
     /** The color of each phrase that has one; the phrase is drawn in it. */
     colors?: ReadonlyMap<string, string>;
+    /** The note of each phrase that has one: its marks show it as a tooltip and carry a small icon. */
+    notes?: ReadonlyMap<string, string>;
     /** Told how much of the text the phrases cover, counted on what is shown. */
     onCoverage?: (coverage: Coverage) => void;
     /** Told what was found out besides the marks: phrases that are covered, and places to bring up to date. */
@@ -39,13 +42,14 @@
     void html;
     void places;
     void colors;
+    void notes;
     // Most content has no phrases and nobody counting: leave it alone, and only undo old marks.
     if (phrases.length === 0 && !onCoverage && !onMarked) {
       if (box.querySelector("mark.phrase-mark")) clearMarks(box);
       return;
     }
     const report: MarkReport = { hiddenBy: new Map<string, string>(), healed: [] };
-    onCoverage?.(markPhrases(box, phrases, lang, places, colors, report));
+    onCoverage?.(markPhrases(box, phrases, lang, places, colors, report, notes));
     onMarked?.(report);
   });
 </script>

@@ -138,6 +138,7 @@
       document.removeEventListener("keydown", escape);
     };
   });
+  const notes = $derived(new Map(phrases.filter((p) => p.meaning).map((p) => [p.shown, p.meaning] as const)));
   const colors = $derived(new Map(phrases.filter((p) => p.color).map((p) => [p.shown, p.color] as const)));
   // The highlights that show on the page or can be found in it; the ones that no longer show are kept apart.
   const listed = $derived(phrases.filter((p) => !absent.has(p.shown)));
@@ -784,6 +785,7 @@
       phrases={shown}
       places={placesMap}
       {colors}
+      {notes}
       onMarked={(report) => {
         hiddenBy = report.hiddenBy;
         void heal(report.healed);

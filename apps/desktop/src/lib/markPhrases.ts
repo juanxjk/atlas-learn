@@ -270,6 +270,7 @@ export function markPhrases(
   places?: ReadonlyMap<string, Place[]>,
   colors?: ReadonlyMap<string, string>,
   report?: MarkReport,
+  notes?: ReadonlyMap<string, string>,
 ): Coverage {
   clearMarks(root);
   const total: Coverage = { covered: 0, total: 0 };
@@ -312,6 +313,9 @@ export function markPhrases(
     const { runs, hiddenBy } = paint(seen.matches, rank);
     for (const [phrase, by] of hiddenBy) report?.hiddenBy.set(phrase, by);
 
+    // The last piece of each highlight that shows: where its note icon goes.
+    const lastRun = new Map<Match, Run>();
+    for (const run of runs) lastRun.set(run.match, run);
     const out = document.createDocumentFragment();
     let at = 0;
     for (const run of runs) {
@@ -324,6 +328,13 @@ export function markPhrases(
       const from = (base.get(node) ?? 0) + run.match.start;
       mark.dataset.from = String(from);
       mark.dataset.to = String(from + (run.match.end - run.match.start));
+      // The last piece of a highlight that has a note carries a small icon, so it stands out from the others.
+      const note = notes?.get(run.match.phrase);
+      if (note) {
+        // Every piece shows the note when the mouse is over it (the tooltip), and the last one has the icon.
+        mark.title = note;
+        if (lastRun.get(run.match) === run) mark.dataset.note = "";
+      }
       const color = colors?.get(run.match.phrase);
       if (color) mark.dataset.color = color;
       const place = placed.get(slot(index, run.match));

@@ -14,6 +14,7 @@ Notes without highlights stay ordinary notes: nothing changes for them.
 2. Choose a button that appears next to the selection: **Highlight** to highlight just that place, or **Note** to add a note to it. You can also press `H` or `N`.
 
 - A highlight marks only the place you selected. In its panel you can make it apply everywhere the text appears (see below).
+- A highlight that has a note shows a small speech bubble floating above its corner, and its note appears when you hold the mouse over it.
 - Capital letters do not matter, but accents do: two words that differ by an accent are different words.
 - You can also highlight while editing a saved note, in the **Preview** tab, once the changes are saved.
 - Formulas and code cannot be highlighted, so highlight the words around them.

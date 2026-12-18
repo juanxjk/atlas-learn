@@ -14,6 +14,7 @@ As notas sem destaques continuam sendo notas comuns: nada muda para elas.
 2. Escolha um botão que aparece ao lado da seleção: **Destacar** para destacar só aquele lugar, ou **Nota** para adicionar uma nota. Você também pode apertar `H` ou `N`.
 
 - Um destaque marca só o lugar que você selecionou. No painel dele, você pode fazê-lo valer em todo lugar onde o texto aparece (veja abaixo).
+- Um destaque que tem nota mostra um pequeno balão de fala depois dele, e a nota aparece quando você segura o mouse sobre ele.
 - Letras maiúsculas não importam, mas acentos sim: duas palavras que diferem por um acento são palavras diferentes.
 - Você também pode destacar enquanto edita uma nota salva, na aba **Prévia**, depois de salvar as mudanças.
 - Fórmulas e código não podem ser destacados, então destaque as palavras ao redor deles.

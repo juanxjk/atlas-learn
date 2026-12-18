@@ -777,6 +777,17 @@ describe("note phrases", () => {
     const firstMark = (target: HTMLElement) => target.querySelector<HTMLElement>("mark.phrase-mark")!;
     const swatches = (target: HTMLElement) => [...toolbar(target)!.querySelectorAll<HTMLElement>("[aria-labelledby=phrase-color-label] [role=radio]")];
 
+    it("shows a small icon on a highlight that has a note, and on none that has not", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("house", "casa"), phrase("near")]);
+      const target = await open("The house is near.");
+      const [house, near] = [...target.querySelectorAll<HTMLElement>("mark.phrase-mark")];
+      expect(house.dataset.note).toBeDefined();
+      expect(near.dataset.note).toBeUndefined();
+      // Hovering it shows the note.
+      expect(house.title).toBe("casa");
+      expect(near.title).toBe("");
+    });
+
     it("draws a colored highlight in its color and shows a dot in the list", async () => {
       api.notePhrases.mockImplementation(async () => [phrase("house", "", [], "pink")]);
       const target = await open("The house is near.");
