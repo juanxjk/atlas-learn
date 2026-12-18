@@ -11,6 +11,8 @@ export interface Targets {
   notes: number;
   /** Everywhere highlights that are also drawn outside the selection, and so go from there too. */
   elsewhere: number;
+  /** The phrases that would go entirely and have a note. */
+  noted: string[];
 }
 
 const KEPT = /[\p{L}\p{N}\p{M}]/u;
@@ -62,6 +64,7 @@ export function targetsIn(box: HTMLElement, from: number, to: number, entryOf: (
   for (const r of removals.values()) if (r.place) goneBy.set(r.norm, (goneBy.get(r.norm) ?? 0) + 1);
   let notes = 0;
   let elsewhere = 0;
+  const noted: string[] = [];
   const seen = new Set<string>();
   for (const match of matches.values()) {
     const entry = entryOf(match.phrase);
@@ -69,7 +72,10 @@ export function targetsIn(box: HTMLElement, from: number, to: number, entryOf: (
     seen.add(entry.norm);
     const everywhere = wholePhrases.has(match.phrase);
     const goes = everywhere || (goneBy.get(entry.norm) ?? 0) >= entry.places.length;
-    if (goes && entry.meaning) notes++;
+    if (goes && entry.meaning) {
+      notes++;
+      noted.push(entry.norm);
+    }
     // A match of the phrase outside the selection that goes too, because the phrase applies everywhere.
     if (everywhere && (stays.get(match.phrase)?.length ?? 0) > 0) elsewhere++;
   }
@@ -79,5 +85,5 @@ export function targetsIn(box: HTMLElement, from: number, to: number, entryOf: (
     if (wholePhrases.has(phrase)) continue;
     partial += list.filter((m) => m.a < to && m.b > from).length;
   }
-  return { removals: [...removals.values()], partial, notes, elsewhere };
+  return { removals: [...removals.values()], partial, notes, elsewhere, noted };
 }

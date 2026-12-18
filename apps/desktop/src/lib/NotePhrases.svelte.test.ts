@@ -46,6 +46,7 @@ beforeEach(() => {
   api.setPhraseColors.mockClear();
   setDefaultColor("");
   defaultColor.marker = false;
+  defaultColor.eraser = false;
   api.noteHighlights.mockClear();
   api.notePhrases.mockClear();
   api.setNotePhrases.mockClear();
@@ -768,6 +769,95 @@ describe("note phrases", () => {
       await settle();
       flushSync();
       expect(target.textContent).toContain("1 could not be put back because the note changed.");
+    });
+  });
+
+  describe("the eraser and Alt+click", () => {
+    const text = "The quick brown fox jumps.";
+    const gone = (norm: string) => ({ norm, shown: norm, meaning: "", color: "", at: 1, places: [], whole: true });
+    const selectAll = (target: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(target.querySelector("[role=region] p")!);
+      const chosen = window.getSelection()!;
+      chosen.removeAllRanges();
+      chosen.addRange(range);
+      finish();
+    };
+    const toggle = (target: HTMLElement) => target.querySelector<HTMLElement>("button[aria-haspopup]")!;
+    const eraserButton = (target: HTMLElement) => [...target.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === "Eraser")!;
+
+    it("takes off the highlights in a selection at once, keeps those with a note, and goes off with Escape", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("quick"), phrase("brown", "marrom"), phrase("fox")]);
+      api.removeHighlights.mockImplementation(async () => ["quick", "fox"].map(gone));
+      const target = await open(text);
+      toggle(target).click();
+      flushSync();
+      eraserButton(target).click();
+      flushSync();
+      expect(eraserButton(target)).toBeUndefined();
+      const pen = target.querySelector<HTMLElement>("button[aria-pressed]")!;
+      expect(pen.getAttribute("aria-pressed")).toBe("true");
+      selectAll(target);
+      await settle();
+      flushSync();
+      // The one with a note stays; the others go, with no toolbar, and the Undo bar is there.
+      expect(api.removeHighlights).toHaveBeenCalledWith(5, [{ norm: "quick", place: null }, { norm: "fox", place: null }]);
+      expect(toolbar(target)).toBeNull();
+      expect(target.textContent).toContain("1 with a note kept.");
+      expect(target.textContent).toContain("Removed 2 highlights");
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      flushSync();
+      expect(pen.getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("is never on together with the marker", async () => {
+      const target = await open(text);
+      const pen = target.querySelector<HTMLElement>("button[aria-pressed]")!;
+      pen.click();
+      flushSync();
+      expect([defaultColor.marker, defaultColor.eraser]).toEqual([true, false]);
+      toggle(target).click();
+      flushSync();
+      eraserButton(target).click();
+      flushSync();
+      expect([defaultColor.marker, defaultColor.eraser]).toEqual([false, true]);
+      // The pen turns the marker on again, and the eraser goes off.
+      pen.click();
+      flushSync();
+      expect([defaultColor.marker, defaultColor.eraser]).toEqual([true, false]);
+    });
+
+    it("Alt+click takes off one highlight with no panel, and asks first when its note would go", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("quick"), phrase("brown", "marrom")]);
+      api.removeHighlights.mockImplementation(async () => [gone("quick")]);
+      const target = await open(text);
+      const [quick] = [...target.querySelectorAll<HTMLElement>("mark.phrase-mark")];
+      quick.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true }));
+      await settle();
+      flushSync();
+      expect(api.removeHighlights).toHaveBeenCalledWith(5, [{ norm: "quick", place: null }]);
+      expect(toolbar(target)).toBeNull();
+      expect(target.textContent).toContain("Removed 1 highlight");
+      api.removeHighlights.mockClear();
+      // The page was drawn again: the mark is a new one.
+      const brownNow = [...target.querySelectorAll<HTMLElement>("mark.phrase-mark")].find((m) => m.dataset.phrase === "brown")!;
+      brownNow.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true }));
+      await settle();
+      flushSync();
+      // Its note would be lost: the panel opens with the confirmation ready, and nothing is removed yet.
+      expect(api.removeHighlights).not.toHaveBeenCalled();
+      expect(toolbar(target)!.textContent).toContain("Confirm");
+    });
+
+    it("Alt+click leaves text that is not saved alone", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("quick")]);
+      const target = document.body.appendChild(document.createElement("div"));
+      mounted.push(mount(NotePhrases, { target, props: { itemId: 5, source: text, language: "en", locked: true } }));
+      await settle();
+      flushSync();
+      target.querySelector<HTMLElement>("mark.phrase-mark")!.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true }));
+      await settle();
+      expect(api.removeHighlights).not.toHaveBeenCalled();
     });
   });
 

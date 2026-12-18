@@ -273,6 +273,12 @@
       const found = targetsIn(box, edge.from, edge.to, entryOf);
       targets = found.removals.length > 0 ? found : undefined;
     }
+    // With the eraser on, finishing a selection with the mouse takes off the highlights in it at once.
+    if (defaultColor.eraser && event?.type === "mouseup") {
+      pop = null;
+      if (targets && !locked) void erase(targets);
+      return;
+    }
     // A text too long for one phrase (a paragraph, a whole note) cannot be highlighted: it gets no buttons,
     // unless it holds highlights, which can be removed.
     const long = tooLong(phrase);
@@ -376,6 +382,58 @@
     }
   }
 
+  /** The eraser: takes off what is in the selection, except the highlights whose notes would be lost, which it says it kept. */
+  async function erase(targets: Targets) {
+    const removals = targets.removals.filter((r) => !targets.noted.includes(r.norm));
+    if (removals.length === 0) {
+      if (targets.noted.length > 0) hint = t("phrases.eraserKept", { count: targets.noted.length });
+      return;
+    }
+    problem = null;
+    hint = targets.noted.length > 0 ? t("phrases.eraserKept", { count: targets.noted.length }) : null;
+    const id = itemId;
+    try {
+      const removed = await api.removeHighlights(id, removals);
+      await reload(id);
+      if (id !== itemId) return;
+      window.getSelection()?.removeAllRanges();
+      offerUndo(id, removed, removed.length);
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
+  const toggleEraser = () => {
+    defaultColor.eraser = !defaultColor.eraser;
+    if (defaultColor.eraser) defaultColor.marker = false;
+    pickingColor = false;
+  };
+
+  /** Alt+click takes off one highlight with no panel; if its note would be lost, its panel opens with the confirmation ready. */
+  async function altRemove(mark: HTMLElement) {
+    if (locked) return void (hint = t("phrases.saveFirst"));
+    const entry = entryOf(mark.dataset.phrase ?? "");
+    if (!entry) return;
+    const place = mark.dataset.place === undefined ? null : (entry.places[Number(mark.dataset.place)] ?? null);
+    if (mark.dataset.place !== undefined && !place) return;
+    const goesEntirely = place === null || entry.places.length <= 1;
+    if (entry.meaning && goesEntirely) {
+      openFromMark(mark);
+      confirming = entry.shown;
+      return;
+    }
+    problem = null;
+    hint = null;
+    const id = itemId;
+    try {
+      const removed = await api.removeHighlights(id, [{ norm: entry.norm, place }]);
+      await reload(id);
+      if (id === itemId) offerUndo(id, removed, removed.length);
+    } catch (e) {
+      problem = failure(e);
+    }
+  }
+
   /** Keeps what a removal took for ten seconds, with a way back. */
   function offerUndo(id: number, removed: RemovedPhrase[], count: number) {
     clearTimeout(undoTimer);
@@ -407,6 +465,7 @@
       void act("highlight");
     } else {
       defaultColor.marker = !defaultColor.marker;
+      if (defaultColor.marker) defaultColor.eraser = false;
     }
   }
 
@@ -803,7 +862,10 @@
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && pop) pop = null;
-      else if (event.key === "Escape" && defaultColor.marker) defaultColor.marker = false;
+      else if (event.key === "Escape" && (defaultColor.marker || defaultColor.eraser)) {
+        defaultColor.marker = false;
+        defaultColor.eraser = false;
+      }
     };
     const moved = (event?: Event) => (pop?.phrase !== undefined ? void saveNote() : refreshPop(event));
     document.addEventListener("click", away);
@@ -913,14 +975,18 @@
     <div class="relative inline-flex" bind:this={colorBox}>
       <button
         class="btn !gap-1 !rounded-r-none !px-2 !py-1.5"
-        class:active={defaultColor.marker}
-        aria-pressed={defaultColor.marker}
+        class:active={defaultColor.marker || defaultColor.eraser}
+        aria-pressed={defaultColor.marker || defaultColor.eraser}
         aria-label={t("phrases.marker")}
         title={t("phrases.markerTitle")}
         onmousedown={(e) => e.preventDefault()}
         onclick={useMarker}
       >
-        <span class="hl-color pen" data-color={defaultColor.value || undefined} aria-hidden="true"><Highlighter size={16} /></span>
+        {#if defaultColor.eraser}
+          <span class="hl-color pen" aria-hidden="true"><Eraser size={16} /></span>
+        {:else}
+          <span class="hl-color pen" data-color={defaultColor.value || undefined} aria-hidden="true"><Highlighter size={16} /></span>
+        {/if}
       </button>
       <button
         class="btn !-ml-px !rounded-l-none !px-1.5 !py-1.5"
@@ -936,6 +1002,9 @@
         <div class="absolute left-0 top-full z-40 mt-1 w-max rounded-lg border border-line bg-panel p-2 shadow-lg">
           <span class="sr-only" id="default-color-label">{t("phrases.defaultColor")}</span>
           {@render swatches(defaultColor.value, (color) => { setDefaultColor(color); pickingColor = false; }, "default-color-label")}
+          <button class="btn mt-2 w-full justify-start" aria-pressed={defaultColor.eraser} class:active={defaultColor.eraser} title={t("phrases.eraserTitle")} onclick={toggleEraser}>
+            <Eraser size={16} /> {t("phrases.eraser")}
+          </button>
         </div>
       {/if}
     </div>
@@ -959,8 +1028,14 @@
     tabindex="0"
     bind:this={box}
     onkeydown={onkey}
+    onmousedown={(event) => {
+      // Alt+click on a highlight must not start a selection.
+      if (event.altKey && event.target instanceof Element && event.target.closest("mark.phrase-mark")) event.preventDefault();
+    }}
     onclick={(event) => {
       hideTip();
+      const alt = event.altKey && event.target instanceof Element ? event.target.closest<HTMLElement>("mark.phrase-mark") : null;
+      if (alt) return void altRemove(alt);
       clicked(event);
     }}
     onmouseover={hover}
