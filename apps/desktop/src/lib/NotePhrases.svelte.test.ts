@@ -88,6 +88,10 @@ function finish() {
 const toolbar = (target: HTMLElement) => target.querySelector<HTMLElement>("[role=toolbar]");
 const popupButton = (target: HTMLElement, at: number) => toolbar(target)!.querySelectorAll("button")[at];
 const phrase = (shown: string, meaning = "", places: { nth: number; before: string; after: string }[] = [], color = "") => ({ shown, norm: shown.toLowerCase(), meaning, places, color });
+const toggleMarker = (target: HTMLElement) => {
+  target.querySelector<HTMLButtonElement>('button[aria-label="Highlighter"]')!.click();
+  flushSync();
+};
 const press = (target: HTMLElement, key: string, init: KeyboardEventInit = {}) =>
   target.querySelector("[role=region]")!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
 const named = (target: HTMLElement, text: string) =>
@@ -159,6 +163,31 @@ describe("note phrases", () => {
     expect(api.setNotePhrases).not.toHaveBeenCalled();
     expect(api.setPhraseMeaning).not.toHaveBeenCalled();
     expect(toolbar(target)).toBeNull();
+  });
+
+  describe("a selection that starts or ends inside a word", () => {
+    it("takes in the whole words at both ends", async () => {
+      api.notePhrases.mockImplementation(async () => []);
+      const target = await open("No, thank you. How much is it? Fine.");
+      // From "ou" of "you" to "mu" of "much".
+      select(target.querySelector("[role=region] p")!.firstChild!, 11, 22);
+      finish();
+      popupButton(target, 0).click();
+      await settle();
+      expect(api.addPhrasePlace).toHaveBeenCalledTimes(1);
+      expect((api.addPhrasePlace.mock.calls[0] as unknown[])[1]).toBe("you. How much");
+    });
+
+    it("works with the marker on, up to the end of the line", async () => {
+      api.notePhrases.mockImplementation(async () => []);
+      const target = await open("**Anna:** No, thank you. How much is it?");
+      toggleMarker(target);
+      const text = target.querySelector("[role=region] p")!.lastChild as Text;
+      select(text, text.data.indexOf("ou.") , text.data.length);
+      finish();
+      await settle();
+      expect((api.addPhrasePlace.mock.calls[0] as unknown[])[1]).toBe("you. How much is it");
+    });
   });
 
   it("offers only Highlight for a selection over 200 characters, which can only mark its parts, and a part that long is refused", async () => {

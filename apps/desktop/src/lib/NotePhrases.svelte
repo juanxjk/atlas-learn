@@ -254,6 +254,27 @@
    * line, above all the last one, runs a little past the text (to the start of whatever comes next), so
    * the selection is not inside the note even though everything the person meant is.
    */
+  const WORD_CHAR = /[\p{L}\p{N}\p{M}]/u;
+  /** The range with a partly selected word at either end taken in whole, within the same piece of text; a copy. */
+  function snapToWords(range: Range): Range {
+    const snapped = range.cloneRange();
+    const start = snapped.startContainer;
+    if (start.nodeType === Node.TEXT_NODE) {
+      const data = (start as Text).data;
+      let at = snapped.startOffset;
+      while (at > 0 && WORD_CHAR.test(data[at - 1]) && WORD_CHAR.test(data[at] ?? "")) at--;
+      snapped.setStart(start, at);
+    }
+    const end = snapped.endContainer;
+    if (end.nodeType === Node.TEXT_NODE) {
+      const data = (end as Text).data;
+      let at = snapped.endOffset;
+      while (at < data.length && WORD_CHAR.test(data[at]) && WORD_CHAR.test(data[at - 1] ?? "")) at++;
+      snapped.setEnd(end, at);
+    }
+    return snapped;
+  }
+
   function currentRange(): Range | null {
     const chosen = window.getSelection();
     if (!chosen || chosen.isCollapsed || chosen.rangeCount === 0 || !box) return null;
@@ -758,10 +779,13 @@
     if (locked) return void (hint = t("phrases.saveFirst"));
     const chosen = selection();
     if (chosen === "code") return void (hint = t("phrases.crossesCode"));
-    const phrase = chosen === null ? "" : storedForm(chosen);
-    if (!phrase || !box) return void (hint = t("phrases.none"));
-    const range = currentRange();
-    if (!range) return void (hint = t("phrases.none"));
+    if (chosen === null || !storedForm(chosen) || !box) return void (hint = t("phrases.none"));
+    const live = currentRange();
+    if (!live) return void (hint = t("phrases.none"));
+    // A selection that starts or ends in the middle of a word takes in the whole word: highlights are of whole words.
+    const range = snapToWords(live);
+    const phrase = storedForm(range.toString().slice(0, 5000));
+    if (!phrase) return void (hint = t("phrases.none"));
     // Too long to be one phrase: Highlight marks each piece of text in it instead.
     if (tooLong(phrase)) {
       if (action === "highlight") return void (await highlightParts(range));
