@@ -710,7 +710,8 @@
       {phrase.shown}
       {#if phrase.meaning}<span class="text-muted"> — {phrase.meaning}</span>{/if}
       {#if phrase.places.length > 0}<small class="text-muted"> · {phrase.places.length === 1 ? t("phrases.placeOne") : t("phrases.placesMany", { count: phrase.places.length })}</small>{/if}
-      {#if absent.has(phrase.shown)}<small class="text-muted"> {t("phrases.notInText")}</small>{:else if hiddenBy.has(phrase.shown) && !drawn.has(phrase.shown)}<small class="text-muted"> {t("phrases.hiddenBy", { phrase: hiddenBy.get(phrase.shown) ?? "" })}</small>{/if}
+      <!-- A highlight that no longer shows is in the "Not in the text" group, which says so. -->
+      {#if !absent.has(phrase.shown) && hiddenBy.has(phrase.shown) && !drawn.has(phrase.shown)}<small class="text-muted"> {t("phrases.hiddenBy", { phrase: hiddenBy.get(phrase.shown) ?? "" })}</small>{/if}
     </button>
     {#if !locked && absent.has(phrase.shown) && phrase.places.length > 0 && stillThere.has(phrase.shown)}
       <button class="btn shrink-0 whitespace-nowrap !px-2 !py-1 text-[.85rem]" title={t("phrases.recoverTitle")} onclick={() => recover(phrase.shown)}>{t("phrases.recover")}</button>

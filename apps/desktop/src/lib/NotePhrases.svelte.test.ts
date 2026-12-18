@@ -364,7 +364,7 @@ describe("note phrases", () => {
 
     it("marks a phrase that is no longer in the text, and removes it", async () => {
       const target = await open("no match here");
-      expect(items(target)[0].querySelector("small")?.textContent).toBe("not in the text");
+      expect(target.querySelector("details")!.textContent).toContain("Not in the text (1)");
       items(target)[0].querySelectorAll("button")[1].click();
       await settle();
       expect(api.setNotePhrases).toHaveBeenCalledWith(5, ["house"], false);
@@ -936,7 +936,7 @@ describe("note phrases", () => {
       api.notePhrases.mockImplementation(async () => [phrase("alpha", "", [{ nth: 5, before: "x", after: "y" }])]);
       const target = await open(text);
       expect(target.querySelectorAll("mark.phrase-mark").length).toBe(0);
-      expect(target.querySelector("details li")!.textContent).toContain("not in the text");
+      expect(target.querySelector("details")!.textContent).toContain("Not in the text (1)");
     });
   });
 });
