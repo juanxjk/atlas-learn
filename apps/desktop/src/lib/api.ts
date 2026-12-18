@@ -39,6 +39,21 @@ export type CodeItem = { id: number; revision: number; content: CodeContent };
 /** The study items `updateItem` saves, beside code. Notes have their own call. */
 export type Editable = Extract<Content, { type: "card" | "multiple_choice" }>;
 
+/** One place of a phrase: which match it is (from 0) and the folded text around it. */
+export type PhrasePlace = { nth: number; before: string; after: string };
+/** The colors a highlight can have; the empty text is none. */
+export const HIGHLIGHT_COLORS = ["yellow", "green", "blue", "pink", "orange", "purple"] as const;
+export type HighlightColor = "" | (typeof HIGHLIGHT_COLORS)[number];
+/** A phrase highlighted in a note: as selected, and the key it is kept under. `places` is empty when it is highlighted everywhere it appears. */
+export type NotePhrase = {
+  shown: string;
+  norm: string;
+  meaning: string;
+  color: HighlightColor;
+  places: PhrasePlace[];
+};
+/** A note with highlights on; `lang` is empty when it has no language. */
+export type NoteHighlights = { item_id: number; lang: string };
 export type Item = { id: number; revision: number; content: Content; learned_at: number | null };
 /** What a review would serve now, and the learned items it leaves out. */
 export type Pool = { available: number; learned_excluded: number };
@@ -192,6 +207,40 @@ export const apiFor = (profile: string) => ({
     invoke<Prompt[]>("drill", { profile, topic, includeLearned }),
   drillPool: (topic: number) => invoke<Pool>("drill_pool", { profile, topic }),
   setLearned: (ids: number[], learned: boolean) => invoke<void>("set_learned", { profile, ids, learned }),
+  notePhrases: (itemId: number) => invoke<NotePhrase[]>("note_phrases", { profile, itemId }),
+  /** Highlights the phrases everywhere they appear, or removes them with `mark` false. */
+  setNotePhrases: (itemId: number, phrases: string[], mark: boolean) =>
+    invoke<void>("set_note_phrases", { profile, itemId, phrases, mark }),
+  /** Sets the translations of several marked phrases at once, all or none (500 at most). */
+  setPhraseMeanings: (itemId: number, meanings: { norm: string; meaning: string }[]) =>
+    invoke<void>("set_phrase_meanings", { profile, itemId, meanings }),
+  setPhraseMeaning: (itemId: number, norm: string, meaning: string) =>
+    invoke<void>("set_phrase_meaning", { profile, itemId, norm, meaning }),
+  setPhraseColor: (itemId: number, norm: string, color: HighlightColor) =>
+    invoke<void>("set_phrase_color", { profile, itemId, norm, color }),
+  setPhraseColors: (itemId: number, norms: string[], color: HighlightColor) =>
+    invoke<void>("set_phrase_colors", { profile, itemId, norms, color }),
+  /** Brings stored places up to date after the text was edited. */
+  reanchorPlaces: (itemId: number, updates: { norm: string; old: PhrasePlace; new: PhrasePlace }[]) =>
+    invoke<void>("reanchor_places", { profile, itemId, updates }),
+  /** Changes the text of a highlight, keeping its note, color and places. */
+  renamePhrase: (itemId: number, norm: string, newText: string) =>
+    invoke<void>("rename_phrase", { profile, itemId, norm, newText }),
+  /** Highlights one place of a phrase only. */
+  addPhrasePlace: (itemId: number, phrase: string, place: PhrasePlace) =>
+    invoke<void>("add_phrase_place", { profile, itemId, phrase, place }),
+  removePhrasePlace: (itemId: number, norm: string, place: PhrasePlace) =>
+    invoke<void>("remove_phrase_place", { profile, itemId, norm, place }),
+  /** `null`: everywhere the phrase appears; a place: that one only. */
+  setPhraseScope: (itemId: number, norm: string, place: PhrasePlace | null) =>
+    invoke<void>("set_phrase_scope", { profile, itemId, norm, place }),
+  /** The notes among `itemIds` with highlights on, and their language ('' when none). */
+  noteHighlightsOf: (itemIds: number[]) => invoke<NoteHighlights[]>("note_highlights_of", { profile, itemIds }),
+  /** `null` when highlights are off, '' when on without a language. */
+  noteHighlights: (itemId: number) => invoke<string | null>("note_highlights", { profile, itemId }),
+  /** `null` switches highlights off, '' on without a language. */
+  setNoteHighlights: (itemId: number, lang: string | null) =>
+    invoke<void>("set_note_highlights", { profile, itemId, lang }),
   answerCard: (id: number, remembered: boolean, ms: number) =>
     invoke<void>("answer_card", { profile, id, remembered, ms }),
   answerChoice: (id: number, chosen: number, guessed: boolean, ms: number) =>
