@@ -14,7 +14,7 @@ Las notas sin resaltados siguen siendo notas normales: no cambia nada para ellas
 2. Elige un botón que aparece junto a la selección: **Resaltar** para resaltar solo ese lugar, o **Nota** para añadirle una nota. También puedes pulsar `H` o `N`.
 
 - Un resaltado marca solo el lugar que seleccionaste. En su panel puedes hacer que valga en todos los lugares donde aparece el texto (mira abajo).
-- Un resaltado que tiene nota muestra un pequeño globo de diálogo después de él, y la nota aparece cuando dejas el ratón encima.
+- Un resaltado que tiene nota muestra una pequeña insignia redonda con tres puntos en su esquina, y la nota aparece cuando dejas el ratón encima.
 - Las mayúsculas no importan, pero los acentos sí: dos palabras que se diferencian por un acento son palabras distintas.
 - También puedes resaltar mientras editas una nota guardada, en la pestaña **Vista previa**, una vez guardados los cambios.
 - Las fórmulas y el código no se pueden resaltar, así que resalta las palabras de alrededor.

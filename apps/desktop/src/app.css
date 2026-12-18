@@ -24,11 +24,20 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 :is(.hl-color, .md mark.phrase-mark)[data-color="orange"] { --hl: #f97316; --tint: #fdba74; }
 :is(.hl-color, .md mark.phrase-mark)[data-color="purple"] { --hl: #a855f7; --tint: #d8b4fe; }
 .md mark.phrase-mark[data-color] { background: var(--tint); color: #14171f; border-bottom-color: var(--hl); }
-/* A highlight with a note: a small speech bubble that floats at the top right corner of its last piece. It is out of the
-   text flow (it takes no room and moves nothing) and cannot be clicked, so the highlight is still the click target. The
-   icon is a mask, so it takes the accent color, in any theme and on any highlight color. */
+/* A highlight with a note: a small round badge with three dots, like an ellipsis, floating at the top right corner of its
+   last piece. It is out of the text flow (it takes no room and moves nothing) and cannot be clicked, so the highlight is
+   still the click target and shows the note as its tooltip. A ring in the page color cuts it out of any fill and of the
+   line above. Pure CSS, in pixels so the dots fall on whole pixels. */
 .md mark.phrase-mark[data-note] { position: relative; }
-.md mark.phrase-mark[data-note]::after { content: ""; position: absolute; top: -.65em; right: -.5em; width: .8em; height: .8em; background: var(--accent); pointer-events: none; -webkit-mask: url("/note-icon.svg") center / contain no-repeat; mask: url("/note-icon.svg") center / contain no-repeat; }
+.md mark.phrase-mark[data-note]::after {
+  content: ""; position: absolute; top: -7px; right: -6px; width: 12px; height: 12px; box-sizing: border-box;
+  border-radius: 9999px; pointer-events: none;
+  background: radial-gradient(circle, var(--panel) 0 1px, transparent 1.6px) center / 3.5px 100% repeat-x, var(--accent);
+  box-shadow: 0 0 0 1.5px var(--panel);
+}
+@media (forced-colors: active) {
+  .md mark.phrase-mark[data-note]::after { forced-color-adjust: none; background: radial-gradient(circle, Canvas 0 1px, transparent 1.6px) center / 3.5px 100% repeat-x, CanvasText; box-shadow: 0 0 0 1.5px Canvas; }
+}
 /* A round color choice in the highlight panel, and the small dot of a colored highlight in the list: the same
    bright fill as the highlight, with no border. The chosen swatch is shown by its check mark. */
 .hl-color.swatch { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; flex: none; border-radius: 9999px; border: 0; background: var(--tint, transparent); color: #14171f; cursor: pointer; padding: 0; }
