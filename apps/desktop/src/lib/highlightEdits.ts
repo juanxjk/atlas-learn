@@ -89,9 +89,35 @@ function pieces(plain: string, from: number, to: number): [number, number][] {
     while (b > a && /\s/.test(plain[b - 1])) b--;
     // A hard break written as a backslash at the end of a line is not text.
     if (b > a && plain[b - 1] === "\\" && (b === plain.length || plain[b] === "\n" || plain[b] === "\r")) b--;
-    if (b > a) trimmedPieces.push([a, b]);
+    if (b > a) trimmedPieces.push(hoist(plain, a, b));
   }
   return trimmedPieces;
+}
+
+const count = (text: string, part: string) => (part ? text.split(part).length - 1 : 0);
+const MARKS = "*_~";
+
+/**
+ * Moves the ends of a piece outward over the formatting marks (`**`, `*`, `_`, `~~`) that sit right against it when
+ * the piece holds the other half of them, so a highlight never starts inside bold text and ends outside it: the
+ * markers stay balanced with the formatting.
+ */
+function hoist(plain: string, from: number, to: number): [number, number] {
+  let a = from;
+  let b = to;
+  for (;;) {
+    let k = a;
+    while (k > 0 && MARKS.includes(plain[k - 1])) k--;
+    if (k === a || count(plain.slice(a, b), plain.slice(k, a)) % 2 === 0) break;
+    a = k;
+  }
+  for (;;) {
+    let k = b;
+    while (k < plain.length && MARKS.includes(plain[k])) k++;
+    if (k === b || count(plain.slice(a, b), plain.slice(b, k)) % 2 === 0) break;
+    b = k;
+  }
+  return [a, b];
 }
 
 const clean = (note: string) => note.replace(/\s+/g, " ").trim();

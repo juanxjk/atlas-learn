@@ -34,6 +34,16 @@ describe("painting a highlight", () => {
     expect(ok(paint("# Title\n\n> quoted", 0, 18))).toBe("# ==Title==\n\n> ==quoted==");
   });
 
+  it("keeps the markers balanced with bold and italic", () => {
+    // Starting inside the bold text but ending outside it: the whole bold text is taken in.
+    expect(ok(paint("**Anna:** A cup", 2, 15))).toBe("==**Anna:** A cup==");
+    // Ending inside the bold text while starting outside it.
+    expect(ok(paint("A cup **of tea**", 2, 14))).toBe("A ==cup **of tea**==");
+    // Both ends inside the same bold text: stays inside.
+    expect(ok(paint("**one two three**", 2, 9))).toBe("**==one two==  three**".replace("==  three", "== three"));
+    expect(ok(paint("*a* and ~~b~~", 1, 12))).toBe("==*a* and ~~b~~==");
+  });
+
   it("is refused when there is nothing to highlight", () => {
     expect(paint("   ", 0, 3)).toEqual({ ok: false, reason: "none" });
     expect(paint("`code`", 0, 6)).toEqual({ ok: false, reason: "none" });

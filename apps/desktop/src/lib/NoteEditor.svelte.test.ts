@@ -106,14 +106,14 @@ describe("note editor", () => {
       expect(target.querySelector('input[type="checkbox"]')).toBeNull();
     });
 
-    it("shows the preview of a saved note with its highlight tools, and a new note as plain text", async () => {
+    it("shows the preview of a saved note and of a new note with the highlight tools", async () => {
       localStorage.setItem(NOTE_VIEW_KEY, "preview");
       const saved4 = open(saved);
       await settle();
       expect(saved4.querySelector("[role=region]")).not.toBeNull();
       const fresh = open();
       await settle();
-      expect(fresh.querySelector("[role=region]")).toBeNull();
+      expect(fresh.querySelector("[role=region]")).not.toBeNull();
     });
   });
 });

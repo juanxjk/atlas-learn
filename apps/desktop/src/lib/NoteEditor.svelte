@@ -12,8 +12,7 @@
   import { i18n, t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
   import CodeEditor from "./CodeEditor.svelte";
-  import Markdown from "./Markdown.svelte";
-  import NotePhrases from "./NotePhrases.svelte";
+  import NoteHighlights from "./NoteHighlights.svelte";
   import { noteTitle } from "./noteTitle";
   import { loadNoteView, type NoteView, saveNoteView } from "./noteView";
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
@@ -37,6 +36,24 @@
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
   let editor = $state<EditorView>();
+  /** A highlight made in the preview is an edit of the text in the editor, so it is one step of its undo and the note is saved as usual. */
+  async function changeBody(next: string) {
+    if (!editor) {
+      body = next;
+      return;
+    }
+    const current = editor.state.doc.toString();
+    let from = 0;
+    while (from < current.length && from < next.length && current[from] === next[from]) from++;
+    let end = current.length;
+    let nextEnd = next.length;
+    while (end > from && nextEnd > from && current[end - 1] === next[nextEnd - 1]) {
+      end--;
+      nextEnd--;
+    }
+    editor.dispatch({ changes: { from, to: end, insert: next.slice(from, nextEnd) } });
+    body = next;
+  }
   const uid = $props.id();
   let view = $state<NoteView>(loadNoteView());
   const views: NoteView[] = ["edit", "preview"];
@@ -171,7 +188,7 @@
     class:hidden={view !== "preview"}
     tabindex="0"
     class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
-  >{#if view === "preview"}{#if start}<NotePhrases itemId={start.id} source={body} locked={body !== start.body} />{:else}<Markdown source={body} />{/if}{/if}</div>
+  >{#if view === "preview"}<NoteHighlights source={body} change={changeBody} />{/if}</div>
   <label>{t("editor.tags")} <input class="field" type="text" bind:value={tags} /></label>
   {#if problem}
     <p class="text-bad">{problem.message}</p>
