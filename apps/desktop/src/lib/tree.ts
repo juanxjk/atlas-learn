@@ -29,3 +29,16 @@ export function paths(topics: Topic[], above: string[] = []): TopicPath[] {
     return [{ id: topic.id, names }, ...paths(topic.children, names)];
   });
 }
+
+/** The ids above a topic, from the top level down to its parent. Empty if it is at the top or not in the tree. */
+export function ancestors(topics: Topic[], id: number): number[] {
+  const walk = (list: Topic[]): number[] | null => {
+    for (const topic of list) {
+      if (topic.id === id) return [];
+      const below = walk(topic.children);
+      if (below) return [topic.id, ...below];
+    }
+    return null;
+  };
+  return walk(topics) ?? [];
+}

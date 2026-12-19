@@ -51,6 +51,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - Write a plan and get it approved before starting implementation work.
 - Every plan has its own branch named `plans-<topic>`, started from the `documentation` branch and checked out in `worktrees/plans-<topic>`: `git worktree add -b plans-<topic> worktrees/plans-<topic> documentation`
 - A plan is written to `plans/<topic>.md` on its branch, never to a root `plan.md`.
+- Before approval, an Opus agent at `xhigh` effort proposes test edge cases for the plan; the ones kept go in the plan's Edge cases section and become tests in the checklist items (see `create-plan`).
 - Every plan has a Digest section: which technical doc changes, and which help article (or `n/a` with a reason). A plan with user-visible changes and no help article is incomplete.
 - When the code is merged, run the `digest-plan` skill: it updates the technical doc, checks the help article, archives the plan on `documentation` and cleans up. Never merge a plan branch into `dev`.
 - Plan-branch commits change only `.md` files under `plans/` (the branch tree also holds the `code/` copy).

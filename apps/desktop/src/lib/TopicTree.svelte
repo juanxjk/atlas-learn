@@ -1,4 +1,8 @@
 <script lang="ts">
+  import ArrowDown from "@lucide/svelte/icons/arrow-down";
+  import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import Folder from "@lucide/svelte/icons/folder";
   import FolderInput from "@lucide/svelte/icons/folder-input";
@@ -12,7 +16,7 @@
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
   import Tree from "./TopicTree.svelte";
-  import { closeTreeUi, treeUi } from "./tree-ui.svelte";
+  import { closeTreeUi, isCollapsed, setCollapsed, treeUi } from "./tree-ui.svelte";
 
   const api = useApi();
 
@@ -39,9 +43,20 @@
 
   async function addChild(parent: number, name: string) {
     const id = await api.createTopic(parent, name);
+    setCollapsed(parent, false);
     closeTreeUi();
     await changed();
     select(id);
+  }
+
+  async function reorder(id: number, direction: "up" | "down") {
+    closeTreeUi();
+    try {
+      await api.reorderTopic(id, direction);
+    } catch {
+      // The tree changed under us (an import, another window): the refresh below shows how it is now.
+    }
+    await changed();
   }
 
   function choose(mode: "move" | "merge" | "delete", topic: Topic) {
@@ -51,15 +66,28 @@
 </script>
 
 <ul class={["tree m-0 list-none p-0", nested ? "ml-2 border-l border-line pl-1" : "min-h-0 flex-1 overflow-y-auto"]}>
-  {#each topics as topic (topic.id)}
+  {#each topics as topic, index (topic.id)}
     <li>
       {#if treeUi.input?.id === topic.id && treeUi.input.kind === "rename"}
         <NameInput label={t("tree.topicName")} value={topic.name} save={(name) => rename(topic.id, name)} cancel={closeTreeUi} />
       {:else}
         {@const shown = topic.id === selected || treeUi.menu === topic.id}
         <div class={["group flex items-center rounded-lg pr-1 hover:bg-accent/10", topic.id === selected && "bg-accent/15"]}>
+          {#if topic.children.length}
+            <button
+              class="icon-btn flex-none"
+              aria-label={t(isCollapsed(topic.id) ? "tree.expand" : "tree.collapse", { name: topic.name })}
+              title={t(isCollapsed(topic.id) ? "tree.expandTitle" : "tree.collapseTitle")}
+              aria-expanded={!isCollapsed(topic.id)}
+              onclick={() => setCollapsed(topic.id, !isCollapsed(topic.id))}
+            >
+              {#if isCollapsed(topic.id)}<ChevronRight size={15} />{:else}<ChevronDown size={15} />{/if}
+            </button>
+          {:else}
+            <span class="w-[1.625rem] flex-none" aria-hidden="true"></span>
+          {/if}
           <button
-            class={["flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2 py-1.5 text-left", topic.id === selected ? "font-medium text-accent" : "text-ink"]}
+            class={["flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent py-1.5 pr-2 pl-0.5 text-left", topic.id === selected ? "font-medium text-accent" : "text-ink"]}
             onclick={() => select(topic.id)}
             aria-current={topic.id === selected}
           >
@@ -87,6 +115,8 @@
         </div>
         {#if treeUi.menu === topic.id}
           <div class="menu menu-box my-1 ml-6">
+            <button class="menu-item" disabled={index === 0} onclick={() => reorder(topic.id, "up")}><ArrowUp size={15} /> {t("tree.moveUp")}</button>
+            <button class="menu-item" disabled={index === topics.length - 1} onclick={() => reorder(topic.id, "down")}><ArrowDown size={15} /> {t("tree.moveDown")}</button>
             <button class="menu-item" onclick={() => choose("move", topic)}><FolderInput size={15} /> {t("tree.move")}</button>
             <button class="menu-item" onclick={() => choose("merge", topic)}><Merge size={15} /> {t("tree.merge")}</button>
             <button class="menu-item text-bad!" onclick={() => choose("delete", topic)}><Trash size={15} /> {t("tree.delete")}</button>
@@ -98,7 +128,7 @@
           <NameInput label={t("tree.newSubtopic")} save={(name) => addChild(topic.id, name)} cancel={closeTreeUi} />
         </div>
       {/if}
-      {#if topic.children.length}<Tree topics={topic.children} {selected} {select} {changed} {act} nested />{/if}
+      {#if topic.children.length && !isCollapsed(topic.id)}<Tree topics={topic.children} {selected} {select} {changed} {act} nested />{/if}
     </li>
   {/each}
 </ul>

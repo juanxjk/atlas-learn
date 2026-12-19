@@ -1,10 +1,27 @@
 //! Changing the topic tree. Items keep their ids, so history and schedules follow them.
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::format::{self, Item, MAX_DEPTH};
 use crate::{Db, Error, Result};
+
+/// Which way to move a topic among its siblings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Direction {
+    Up,
+    Down,
+}
+
+/// The position after the last sibling under `parent`, for a topic that goes at the end.
+pub(crate) fn next_position(conn: &Connection, parent: Option<i64>) -> Result<i64> {
+    Ok(conn.query_row(
+        "SELECT ifnull(max(position) + 1, 0) FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0)",
+        params![parent],
+        |r| r.get(0),
+    )?)
+}
 
 #[derive(Debug, Default, Serialize)]
 pub struct MergeReport {
@@ -22,9 +39,10 @@ impl Db {
         }
         check_depth(depth(&tx, parent)? + 1)?;
         check_free(&tx, parent, &name, None)?;
+        let position = next_position(&tx, parent)?;
         tx.execute(
-            "INSERT INTO topics (parent_id, name, name_fold) VALUES (?1, ?2, ?3)",
-            params![parent, name, name.to_lowercase()],
+            "INSERT INTO topics (parent_id, name, name_fold, position) VALUES (?1, ?2, ?3, ?4)",
+            params![parent, name, name.to_lowercase(), position],
         )?;
         let id = tx.last_insert_rowid();
         tx.commit()?;
@@ -59,10 +77,42 @@ impl Db {
             })?;
         check_free(&tx, parent, &name, Some(id))?;
         check_depth(depth(&tx, parent)? + height(&tx, id)?)?;
+        let position = next_position(&tx, parent)?;
         tx.execute(
-            "UPDATE topics SET parent_id = ?1 WHERE id = ?2",
-            params![parent, id],
+            "UPDATE topics SET parent_id = ?1, position = ?2 WHERE id = ?3",
+            params![parent, position, id],
         )?;
+        Ok(tx.commit()?)
+    }
+
+    /// Moves a topic one place up or down among its siblings. At either end nothing changes.
+    /// Siblings are renumbered first, so topics that never had an order (all at 0, shown
+    /// alphabetically) get one that matches what the user sees.
+    pub fn reorder_topic(&mut self, id: i64, direction: Direction) -> Result<()> {
+        let tx = self.write()?;
+        let parent = exists(&tx, id)?;
+        let siblings: Vec<i64> = {
+            let mut stmt = tx.prepare(
+                "SELECT id FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0)
+                 ORDER BY position, name_fold",
+            )?;
+            stmt.query_map(params![parent], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?
+        };
+        let at = siblings.iter().position(|s| *s == id).expect("sibling");
+        let mut order = siblings;
+        let to = match direction {
+            Direction::Up if at > 0 => at - 1,
+            Direction::Down if at + 1 < order.len() => at + 1,
+            _ => return Ok(()),
+        };
+        order.swap(at, to);
+        for (position, sibling) in order.iter().enumerate() {
+            tx.execute(
+                "UPDATE topics SET position = ?1 WHERE id = ?2",
+                params![position as i64, sibling],
+            )?;
+        }
         Ok(tx.commit()?)
     }
 
@@ -229,9 +279,10 @@ fn merge(
             Some(twin) => merge(conn, child, twin, now, report)?,
             None => {
                 check_depth(depth(conn, Some(target))? + height(conn, child)?)?;
+                let position = next_position(conn, Some(target))?;
                 conn.execute(
-                    "UPDATE topics SET parent_id = ?1 WHERE id = ?2",
-                    params![target, child],
+                    "UPDATE topics SET parent_id = ?1, position = ?2 WHERE id = ?3",
+                    params![target, position, child],
                 )?;
             }
         }

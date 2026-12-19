@@ -195,7 +195,7 @@ impl Db {
         let mut children: HashMap<Option<i64>, Vec<(i64, String)>> = HashMap::new();
         let mut stmt = self
             .conn
-            .prepare("SELECT id, parent_id, name FROM topics ORDER BY name_fold")?;
+            .prepare("SELECT id, parent_id, name FROM topics ORDER BY position, name_fold")?;
         let rows = stmt.query_map([], |r| {
             Ok((
                 r.get::<_, i64>(0)?,

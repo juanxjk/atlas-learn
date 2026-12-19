@@ -9,6 +9,8 @@ Topics group study content, for example Engineering > Calculus > Differentials.
 - Notes, cards and questions can be attached at any level.
 - Drilling a topic includes everything under it, with questions and cards from all subtopics mixed together.
 - An import that names a missing topic is rejected, listing similar existing paths, unless it explicitly allows creating topics.
+- Siblings have a manual order: `topics.position`, ordered `position, name_fold` so topics that share a position fall back to alphabetical. A new, moved, merged-in or imported-and-created topic goes last among its siblings. A database made before the column existed gets it when opened. `Db::reorder_topic(id, Direction)` renumbers the siblings 0..n in the order shown and swaps the topic with its neighbour in one write transaction (the Tauri command `reorder_topic`, menu items Move up and Move down). The MCP topic listing follows the same order. Agents cannot reorder.
+- Folding a topic in the sidebar is interface state, not study data: the folded topic ids are kept per profile in the webview's `localStorage` (`atlas-learn.collapsed.<profile>`). Choosing a topic opens the ones above it.
 
 ## Changing the tree
 
