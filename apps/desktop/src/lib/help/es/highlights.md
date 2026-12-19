@@ -11,6 +11,7 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 
 - Un resaltado marca solo el lugar que seleccionaste. En su panel puedes hacer que valga en todos los lugares donde aparece el texto (mira abajo).
 - Un resaltado que tiene nota muestra una pequeña insignia redonda con tres puntos en su esquina, y la nota aparece cuando dejas el ratón encima.
+- Si cambias las palabras de un resaltado en la nota, pasa al grupo «No están en el texto» de la lista. Ábrelo ahí y elige **Renombrar resaltado** para apuntarlo a las palabras nuevas, manteniendo la nota.
 - Las mayúsculas no importan, pero los acentos sí: dos palabras que se diferencian por un acento son palabras distintas.
 - También puedes resaltar mientras editas una nota guardada, en la pestaña **Vista previa**, una vez guardados los cambios.
 - Las fórmulas y el código no se pueden resaltar, así que resalta las palabras de alrededor.
@@ -29,7 +30,7 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 
 ## Cambiar o quitar un resaltado
 
-- Haz clic en una frase resaltada para escribir o editar su nota, darle un **Color**, elegir **Renombrar resaltado** (para cambiar su texto, manteniendo la nota), elegir **Dividir en palabras** (un resaltado por palabra; un resaltado hecho en un solo lugar se divide solo allí), o elegir **Quitar resaltado**. Si tiene nota, haz clic otra vez para confirmar.
+- Haz clic en una frase resaltada para escribir o editar su nota, darle un **Color**, elegir **Dividir en palabras** (un resaltado por palabra; un resaltado hecho en un solo lugar se divide solo allí), o elegir **Quitar resaltado**. Si tiene nota, haz clic otra vez para confirmar.
 - Para un texto que aparece más de una vez, el panel también ofrece **Este lugar** o En todas partes: un resaltado puede marcar solo el lugar donde hiciste clic, o todos los lugares donde aparece el texto.
 - Donde los resaltados se superponen, un resaltado más grande y más nuevo que marca solo algunos lugares cubre al más pequeño que está debajo; en todos los demás casos el más pequeño queda encima.
 

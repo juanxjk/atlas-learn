@@ -1430,7 +1430,9 @@
             </div>
           {/if}
           {#if renameDraft === null}
+            {#if absent.has(phrase)}
             <button class="btn w-full justify-start" onclick={() => (renameDraft = entryOf(phrase)?.shown ?? phrase)}><Pencil size={16} /> {t("phrases.rename")}</button>
+            {/if}
           {:else}
             <div class="flex gap-1.5">
               <input

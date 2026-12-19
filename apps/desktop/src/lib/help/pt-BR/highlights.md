@@ -11,6 +11,7 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use o marcador
 
 - Um destaque marca só o lugar que você selecionou. No painel dele, você pode fazê-lo valer em todo lugar onde o texto aparece (veja abaixo).
 - Um destaque que tem nota mostra um pequeno selo redondo com três pontos no canto dele, e a nota aparece quando você segura o mouse sobre ele.
+- Se você muda as palavras de um destaque na nota, ele vai para o grupo “Não estão no texto” da lista. Abra-o ali e escolha **Renomear destaque** para apontá-lo para as palavras novas, mantendo a nota.
 - Letras maiúsculas não importam, mas acentos sim: duas palavras que diferem por um acento são palavras diferentes.
 - Você também pode destacar enquanto edita uma nota salva, na aba **Prévia**, depois de salvar as mudanças.
 - Fórmulas e código não podem ser destacados, então destaque as palavras ao redor deles.
@@ -29,7 +30,7 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use o marcador
 
 ## Mudar ou remover um destaque
 
-- Clique em uma frase destacada para escrever ou editar a nota dela, dar uma **Cor** a ela, escolher **Renomear destaque** (para mudar o texto dele, mantendo a nota), escolher **Dividir em palavras** (um destaque por palavra; um destaque feito em um só lugar é dividido só ali), ou escolher **Remover destaque**. Se ela tiver nota, clique de novo para confirmar.
+- Clique em uma frase destacada para escrever ou editar a nota dela, dar uma **Cor** a ela, escolher **Dividir em palavras** (um destaque por palavra; um destaque feito em um só lugar é dividido só ali), ou escolher **Remover destaque**. Se ela tiver nota, clique de novo para confirmar.
 - Para um texto que aparece mais de uma vez, o painel também oferece **Este lugar** ou Em todo lugar: um destaque pode marcar só o lugar em que você clicou, ou todos os lugares onde o texto aparece.
 - Onde destaques se sobrepõem, um destaque maior e mais novo que marca só alguns lugares cobre o menor que está embaixo; em todos os outros casos o menor fica por cima.
 

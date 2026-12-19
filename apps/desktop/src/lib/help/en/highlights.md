@@ -11,6 +11,7 @@ Every note can be highlighted: open a note, select some text and use the highlig
 
 - A highlight marks only the place you selected. In its panel you can make it apply everywhere the text appears (see below).
 - A highlight that has a note shows a small round badge with three dots floating at its corner, and its note appears when you hold the mouse over it.
+- If you change the words of a highlight in the note, it moves to the “Not in the text” group of the list. Open it there and choose **Rename highlight** to point it at the new words, keeping its note.
 - Capital letters do not matter, but accents do: two words that differ by an accent are different words.
 - You can also highlight while editing a saved note, in the **Preview** tab, once the changes are saved.
 - Formulas and code cannot be highlighted, so highlight the words around them.
@@ -29,7 +30,7 @@ Every note can be highlighted: open a note, select some text and use the highlig
 
 ## Change or remove a highlight
 
-- Click a highlighted phrase to write or edit its note, to give it a **Color**, to choose **Rename highlight** (to change its text, keeping its note), to choose **Split into words** (one highlight per word; a highlight you made in one place splits only in that place), or to choose **Remove highlight**. If it has a note, click again to confirm.
+- Click a highlighted phrase to write or edit its note, to give it a **Color**, to choose **Split into words** (one highlight per word; a highlight you made in one place splits only in that place), or to choose **Remove highlight**. If it has a note, click again to confirm.
 - For text that appears more than once, the panel also offers **This place** or Everywhere: a highlight can mark only the place you clicked, or every place where that text appears.
 - Where highlights overlap, a bigger, newer highlight that marks only some places covers the smaller one under it; in every other case the smaller one stays on top.
 

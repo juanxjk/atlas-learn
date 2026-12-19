@@ -876,12 +876,24 @@ describe("note phrases", () => {
 
   describe("renaming a highlight", () => {
     const renameField = (target: HTMLElement) => toolbar(target)!.querySelector<HTMLInputElement>("input[aria-label='New text for this highlight']")!;
+    // Rename is only offered for a highlight whose text is no longer in the note, opened from the list.
+    const openLost = (target: HTMLElement, at = 0) => {
+      target.querySelectorAll<HTMLElement>("details li button[title='Open the highlight']")[at].click();
+      flushSync();
+    };
 
-    it("opens a field with the text, stores the new one and keeps the panel on the renamed highlight", async () => {
-      api.notePhrases.mockImplementation(async () => [phrase("colour", "nota")]);
+    it("is not offered for a highlight whose text is in the note", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("colour")]);
       const target = await open("The colour is red.");
       target.querySelector<HTMLElement>("mark.phrase-mark")!.click();
       flushSync();
+      expect([...toolbar(target)!.querySelectorAll("button")].some((b) => b.textContent?.includes("Rename highlight"))).toBe(false);
+    });
+
+    it("opens a field with the text, stores the new one and keeps the panel on the renamed highlight", async () => {
+      api.notePhrases.mockImplementation(async () => [phrase("colour", "nota")]);
+      const target = await open("The color is red.");
+      openLost(target);
       named(target, "Rename highlight").click();
       flushSync();
       expect(renameField(target).value).toBe("colour");
@@ -898,10 +910,9 @@ describe("note phrases", () => {
     });
 
     it("does nothing for the same text, and shows the refusal when the text is already highlighted", async () => {
-      api.notePhrases.mockImplementation(async () => [phrase("alpha"), phrase("beta")]);
+      api.notePhrases.mockImplementation(async () => [phrase("alpha"), phrase("gone")]);
       const target = await open("alpha beta");
-      target.querySelector<HTMLElement>("mark.phrase-mark")!.click();
-      flushSync();
+      openLost(target, 1);
       named(target, "Rename highlight").click();
       flushSync();
       renameField(target).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -914,7 +925,7 @@ describe("note phrases", () => {
       api.renamePhrase.mockImplementationOnce(async () => {
         throw { message: "a phrase with that text is already highlighted in this note", code: "rejected" };
       });
-      write(renameField(target), "beta");
+      write(renameField(target), "alpha");
       renameField(target).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       await settle();
       flushSync();
