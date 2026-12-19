@@ -51,7 +51,6 @@
 {/snippet}
 
 <div>
-  <header class="flex flex-wrap items-center justify-between gap-4"><h2>{t("workspace.about")}</h2></header>
   <article class="panel">
     <h3>Atlas Learn</h3>
     <p>{t("about.tagline")}</p>

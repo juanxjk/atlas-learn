@@ -516,6 +516,8 @@ export const en = {
   "picker.goTo": "Go to {name}",
   "picker.importInto": "Import into {name}",
   "settings.title": "Settings",
+  "settings.tabs": "Settings sections",
+  "settings.general": "General",
   "settings.appearance": "Appearance",
   "settings.language": "Language",
   "browse.newCode": "New code",
