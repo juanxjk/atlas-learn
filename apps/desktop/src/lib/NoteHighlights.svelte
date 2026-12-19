@@ -170,6 +170,8 @@
     const before = source;
     try {
       await change(edit.body);
+      // The result is the thing to look at: a selection left over would hide it.
+      window.getSelection()?.removeAllRanges();
       clearTimeout(undoTimer);
       undo = { body: before, count, kind };
       undoTimer = setTimeout(() => (undo = null), 10_000);
