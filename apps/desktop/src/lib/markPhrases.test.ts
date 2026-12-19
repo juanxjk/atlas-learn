@@ -581,3 +581,38 @@ describe("punctuation next to a word, only part of it kept", () => {
     expect(marks[1].dataset.join).toBe("prev");
   });
 });
+
+describe("a place after the text around it was edited", () => {
+  const original = "The customer at the counter says: I would like tea with sugar.\n\nThe customer at the counter says: I would like tea with milk.";
+  const placeOf = (source: string, phrase: string, nth: number) => {
+    const box = show(source);
+    const text = box.textContent ?? "";
+    let from = -1;
+    for (let i = 0; i <= nth; i++) from = text.indexOf(phrase, from + 1);
+    return placeAt(box, phrase, "en", from, from + phrase.length)!;
+  };
+  const markedAfter = (edited: string, place: ReturnType<typeof placeOf>) => {
+    const box = show(edited);
+    markPhrases(box, ["tea"], "en", new Map([["tea", [place]]]));
+    return [...box.querySelectorAll("mark")].map((m) => m.parentElement?.textContent?.slice(-20));
+  };
+
+  it("does not jump to another line that shares the text before it when its own word is changed", () => {
+    const place = placeOf(original, "tea", 0);
+    expect(markedAfter(original.replace("tea with sugar", "coffee with sugar"), place)).toEqual([]);
+  });
+
+  it("does not jump to another line that shares the text after it", () => {
+    const text = "Anna orders tea with lemon today.\n\nBob orders tea with lemon today.";
+    const place = placeOf(text, "tea", 1);
+    // Bob's line changed before the word, Anna's line is the only one left with the same words after it.
+    expect(markedAfter("Anna orders tea with lemon today.\n\nBob orders coffee with lemon today.", place)).toEqual([]);
+  });
+
+  it("still follows the word when only the text next to it was edited, and the text is not repeated", () => {
+    const text = "The old customer at the counter says: I would like tea with sugar.\n\nThe waiter in the kitchen writes: two cakes for table nine.";
+    const place = placeOf(text, "tea", 0);
+    expect(markedAfter(text.replace("with sugar", "with brown sugar"), place)).toEqual(["ea with brown sugar."]);
+    expect(markedAfter(text.replace("I would", "we would"), place).length).toBe(1);
+  });
+});

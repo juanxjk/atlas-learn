@@ -229,7 +229,11 @@ function collect(root: HTMLElement, nodes: Text[], phrases: string[], lang: stri
  * alone never decides: after an edit it could be another passage. A place with no such match is lost.
  * Returns match index to place index.
  */
-export function assign(places: Place[], matches: { nth: number; before: string; after: string }[]): Map<number, number> {
+export function assign(
+  places: Place[],
+  matches: { nth: number; before: string; after: string }[],
+  repeated: (side: string) => boolean = () => false,
+): Map<number, number> {
   const pairs: { place: number; match: number; score: number; distance: number }[] = [];
   places.forEach((place, p) =>
     matches.forEach((match, m) => {
@@ -238,7 +242,10 @@ export function assign(places: Place[], matches: { nth: number; before: string; 
       // Both sides the same is a match. One side alone is a match only if it says something: an empty side
       // (the start or end of the note) or a few characters are shared by other copies, and could take a copy
       // that was deleted for another one.
-      const score = sameBefore && sameAfter ? 2 : (sameBefore && place.before.length >= ONE_SIDE) || (sameAfter && place.after.length >= ONE_SIDE) ? 1 : 0;
+      // A side that is found more than once in the whole note does not tell which passage it belonged to: it may be
+      // another line that happens to share it (`repeated`), so it is not enough alone. The place is lost instead.
+      const alone = (side: string, kept: boolean) => kept && side.length >= ONE_SIDE && !repeated(side);
+      const score = sameBefore && sameAfter ? 2 : (sameBefore && alone(place.before, true)) || (sameAfter && alone(place.after, true)) ? 1 : 0;
       if (score > 0) pairs.push({ place: p, match: m, score, distance: Math.abs(match.nth - place.nth) });
     }),
   );
@@ -329,10 +336,16 @@ export function markPhrases(
   const slot = (index: number, match: { start: number; phrase: string }) => `${index}:${match.start}:${match.phrase}`;
   if (places && places.size > 0) {
     const full = root.textContent ?? "";
+    // The whole text folded the same way as the surroundings, to tell whether a side is found in one passage only.
+    const all = full.replace(/\s+/g, " ").replace(/[\p{Cc}\p{Cf}]/gu, "").normalize("NFKC").toLowerCase();
+    const repeated = (side: string) => {
+      const first = all.indexOf(side);
+      return first >= 0 && all.indexOf(side, first + 1) >= 0;
+    };
     for (const [phrase, list] of collect(root, nodes, [...places.keys()], lang)) {
       const around = list.map((c) => ({ nth: c.nth, ...contextAround(full, c.from, c.to) }));
       const stored = places.get(phrase) ?? [];
-      for (const [m, p] of assign(stored, around)) {
+      for (const [m, p] of assign(stored, around, repeated)) {
         placed.set(slot(list[m].node, { start: list[m].start, phrase }), p);
         const next = { nth: list[m].nth, before: around[m].before, after: around[m].after };
         const old = stored[p];
