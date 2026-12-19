@@ -58,6 +58,14 @@ Each row: the checklist item or check that covers it, or `n/a: <reason>`.
 | Supply chain | `Cargo.lock` and `pnpm-lock.yaml` committed; versions pinned; no `curl \| sh`; package install scripts not allowed by default; toolchain from `.tool-versions` | |
 | CI | `permissions: contents: read`, actions pinned by commit SHA, no `pull_request_target`, no secrets in PR jobs. Confirmed only after an approved push | |
 
+## Edge cases
+
+From the Opus `xhigh` review (`create-plan`, step 5). Each row is covered by a named test in an item's check, or says `skipped: <reason>`.
+
+| Scenario (input or steps) | Expected result | Test layer | Covered by |
+| --- | --- | --- | --- |
+| | | | |
+
 ## Assumptions and open questions
 
 - Assumption: <value used until decided>.

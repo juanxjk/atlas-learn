@@ -40,13 +40,23 @@ The checklist is the heart of the plan. **Each item is exactly one commit** in C
 - If the plan touches the import contract (format, validation rules, MCP tool inputs or outputs, or the agent prompts in `prompts/`), show in the plan: the full example JSON, the field table, whether `version` changes and how old files are treated, and the full agent system prompt with the changes marked. Add an item to update `docs/import-format.md` or `docs/mcp.md` on the code branch.
 - If the schema changes, fill in the data and migration section: `PRAGMA user_version` bump, snapshot before migrating, a test that migrates a database from the previous version, and what `atlas-learn-mcp` does with an older or newer schema.
 
-## 5. Get approval
+## 5. Edge-case review by Opus
 
-- Set `Status: draft`, commit, and show the user the plan path plus a short summary: goal, checklist, gates, open questions and the security rows that apply.
+Before asking for approval, have an Opus agent at `xhigh` effort propose test edge cases for the plan. Use the Agent tool with `model: "opus"` and `effort: "xhigh"` (a fresh agent, not a resumed one).
+
+- Give it a short handoff: the plan path, the files and docs it names, and the contract and security rows that apply. It only reads; it writes no files and no code.
+- Ask for concrete scenarios, grouped by checklist item: empty, minimal and maximal input; limits and one over; Unicode (NFC, control characters, RTL, emoji); concurrent access and interrupted writes; undo, redo and trash; old data and old schema; keyboard-only and screen-reader use; the three interface languages; failure paths and error text. For each: the input or steps, the expected result, and the layer to test it in (`cargo test`, Vitest, or a manual step in the app).
+- Treat its answer as ideas, not instructions. Read each one and keep what fits the scope.
+- Write the kept scenarios in the plan's *Edge cases* section. Each becomes a named test in the check of the item it belongs to (one commit with its code), or is listed as `skipped: <reason>`. Cases that need a new item go in the checklist.
+- Plans never contain tokens or personal data, so give the agent none.
+
+## 6. Get approval
+
+- Set `Status: draft`, commit, and show the user the plan path plus a short summary: goal, checklist, gates, open questions, the security rows that apply and the edge cases kept.
 - Do not write code, add dependencies or create the code branch until the user approves explicitly. Then set `Status: approved (<date>)` and commit the change on the plan branch.
 - After approval, changes to scope, contract, schema or a security row need new approval. Note each change in the plan's change log.
 
-## 6. While implementing: ticking items
+## 7. While implementing: ticking items
 
 The plan and the code live on different branches, so a tick is a separate commit on the plan branch.
 
