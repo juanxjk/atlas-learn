@@ -11,9 +11,10 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 .editor { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 .md { overflow-wrap: anywhere; }
 .md pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .8rem; }
-/* A highlight in a note: tinted, with an underline so color is not the only cue. */
+/* A highlight in a note: tinted. Only one with a note has an underline, so the line also tells which ones carry a note. */
 .md mark.phrase-mark { color: inherit; border-radius: 2px; cursor: pointer; }
-.md mark.phrase-mark { background: color-mix(in srgb, var(--accent) 22%, transparent); border-bottom: 2px solid var(--accent); }
+.md mark.phrase-mark { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.md mark.phrase-mark[data-note] { border-bottom: 2px solid var(--accent); }
 /* A highlight with a color: a bright Tailwind 300 fill behind the text, with dark text, and the 500 shade for the
    underline, the swatch edge and the dot edge. The same in light and dark themes. The status stays in the
    underline, so the color is never the only cue. */
@@ -23,7 +24,8 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 :is(.hl-color, .md mark.phrase-mark)[data-color="pink"] { --hl: #ec4899; --tint: #f9a8d4; }
 :is(.hl-color, .md mark.phrase-mark)[data-color="orange"] { --hl: #f97316; --tint: #fdba74; }
 :is(.hl-color, .md mark.phrase-mark)[data-color="purple"] { --hl: #a855f7; --tint: #d8b4fe; }
-.md mark.phrase-mark[data-color] { background: var(--tint); color: #14171f; border-bottom-color: var(--hl); }
+.md mark.phrase-mark[data-color] { background: var(--tint); color: #14171f; }
+.md mark.phrase-mark[data-color][data-note] { border-bottom-color: var(--hl); }
 /* A highlight with a note: a small round badge with three dots, like an ellipsis, floating at the top right corner of its
    last piece. It is out of the text flow (it takes no room and moves nothing) and cannot be clicked, so the highlight is
    still the click target and shows the note as its tooltip. A ring in the page color cuts it out of any fill and of the
