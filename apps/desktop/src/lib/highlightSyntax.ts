@@ -30,7 +30,7 @@ const WORD = /^(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script
 const SPACE = /\s/;
 
 /** The characters of the source that are code, formulas or escaped, where `==` means nothing. */
-function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
+export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
   const n = body.length;
   const code = new Uint8Array(n);
   const escaped = new Uint8Array(n);
@@ -95,6 +95,10 @@ function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
       }
     }
   }
+  // Link addresses, `<autolinks>` and bare addresses: `==` in them is part of the address.
+  for (const re of [/\]\([^)\n]*\)/g, /<[a-z][a-z0-9+.-]*:[^>\s]*>/gi, /\bhttps?:\/\/[^\s<>)]*/gi]) {
+    for (const m of body.matchAll(re)) code.fill(1, m.index, m.index + m[0].length);
+  }
   // A backslash escapes the next character: `\==` is not a marker.
   for (let i = 0; i < n - 1; i++) {
     if (code[i]) continue;
@@ -127,7 +131,7 @@ function attributes(body: string, at: number): { end: number; color: HighlightCo
         if (c === undefined || c === "\n") return null;
         if (c === "\\") {
           const next = body[i + 1];
-          if (next !== '"' && next !== "\\") return null;
+          if (next !== '"' && next !== "\\" && next !== "|") return null;
           text += next;
           i += 2;
         } else if (c === '"') {
@@ -217,7 +221,7 @@ export function formatAttributes(color: HighlightColor, note: string): string {
   const parts: string[] = [];
   if (color) parts.push(color);
   const clean = note.replace(/\s+/g, " ").trim();
-  if (clean) parts.push(`note="${clean.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`);
+  if (clean) parts.push(`note="${clean.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\|/g, "\\|")}"`);
   return parts.length ? `{${parts.join(" ")}}` : "";
 }
 

@@ -91,6 +91,17 @@ describe("writing attributes and copying without notes", () => {
     expect(parseMarkers(body)[0].note).toBe('say "hi" \\');
   });
 
+  it("keeps a pipe in a note safe for a table cell", () => {
+    expect(formatAttributes("", "a|b")).toBe('{note="a\\|b"}');
+    expect(parseMarkers(`| ==x=={note="a\\|b"} | y |`)[0].note).toBe("a|b");
+  });
+
+  it("does not read equals signs in link addresses or autolinks", () => {
+    expect(texts("==see [l](http://x/?a==b) here==")).toEqual([]);
+    expect(texts("[l](http://x/?a==b) and ==ok==")).toEqual(["ok"]);
+    expect(texts("<https://x.com/a==b> ==ok== http://y.com/c==d")).toEqual(["ok"]);
+  });
+
   it("takes every note out and keeps text, markers and colors", () => {
     const body = '# T\n\n==a=={blue note="n1"} and ==b=={note="n \\"2\\""} and ==c=={pink} and ==d==\n\n```\n==e=={note="in code"}\n```\n';
     expect(stripNotes(body)).toBe('# T\n\n==a=={blue} and ==b== and ==c=={pink} and ==d==\n\n```\n==e=={note="in code"}\n```\n');
