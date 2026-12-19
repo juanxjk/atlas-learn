@@ -10,7 +10,7 @@
   import { tick, untrack } from "svelte";
   import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightColor } from "./api";
   import { defaultColor, setDefaultColor } from "./defaultColor.svelte";
-  import { type Edit, changeMarker, erase, paint, removeMarker, removeMarkers } from "./highlightEdits";
+  import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, removeMarker, removeMarkers } from "./highlightEdits";
   import { type Marker, parseMarkers, stripNotes } from "./highlightSyntax";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
@@ -31,7 +31,7 @@
   const markers = $derived(parseMarkers(source));
 
   // Where the buttons float, and the panel of a highlight when `index` is given.
-  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[] } | null>(null);
+  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string } | null>(null);
   let draft = $state("");
   let pickingColor = $state(false);
   let colorBox = $state<HTMLElement>();
@@ -227,6 +227,14 @@
     }
   }
 
+  /** Highlights every occurrence of the selected words in the note, in the pen's color. */
+  async function highlightEvery() {
+    const text = pop?.text;
+    pop = null;
+    if (!text) return;
+    await apply(paintEvery(source, text, defaultColor.value), "added", 1);
+  }
+
   async function eraseSelection() {
     const chosen = selected();
     if (!chosen) return;
@@ -278,7 +286,9 @@
       }
     }
     const where = box ? sourceRange(rendered(), source, range) : null;
-    pop = placed(range.getBoundingClientRect(), { overlapping: where ? overlapping(where.from, where.to) : [] });
+    const text = where ? source.slice(where.from, where.to) : "";
+    const every = text && !text.includes("\n") ? countOccurrences(source, text) : 0;
+    pop = placed(range.getBoundingClientRect(), { overlapping: where ? overlapping(where.from, where.to) : [], every: every > 1 ? every : undefined, text });
   }
 
   function openPanel(index: number, rect: DOMRect) {
@@ -614,6 +624,11 @@
         <button class="btn" title={t("phrases.noteTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
           <MessageSquare size={16} /> {t("phrases.noteBtn")}
         </button>
+        {#if pop.every}
+          <button class="btn" title={t("phrases.everyTitle")} onmousedown={(e) => e.preventDefault()} onclick={highlightEvery}>
+            <Highlighter size={16} /> {t("phrases.every", { count: pop.every })}
+          </button>
+        {/if}
         {#if pop.overlapping?.length}
           <button class="btn" title={t("phrases.removeInTitle", { count: pop.overlapping.length })} onmousedown={(e) => e.preventDefault()} onclick={removeSelected} aria-keyshortcuts="Delete">
             <Eraser size={16} /> {pop.overlapping.length === 1 ? t("phrases.removeInOne") : t("phrases.removeIn", { count: pop.overlapping.length })}

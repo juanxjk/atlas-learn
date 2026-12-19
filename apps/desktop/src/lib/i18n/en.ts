@@ -596,6 +596,8 @@ export const en = {
   "note.untitled": "Untitled note",
   "note.views": "Editor view",
   "phrases.key": "Select a word or phrase, then choose Highlight or Note (H, N).",
+  "phrases.every": "Highlight all ({count})",
+  "phrases.everyTitle": "Highlight every place these words appear in the note",
   "phrases.cannotHere": "This text can't be highlighted here. Select plain text, in whole paragraphs or lines, outside code and formulas.",
   "phrases.tooMany": "A note can have at most 2,000 highlights.",
   "phrases.touching": "Leave a space between highlights of different colors.",

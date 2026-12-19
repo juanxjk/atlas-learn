@@ -206,6 +206,28 @@ describe("the panel of a highlight", () => {
   });
 });
 
+describe("every occurrence", () => {
+  it("offers to highlight every place the selected words appear", async () => {
+    const target = await open("Tea is nice. I like tea. Teas differ.");
+    const box = target.querySelector("[role=region] p")!.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(box, 20);
+    range.setEnd(box, 23);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    finish();
+    named(target, "Highlight all (2)").click();
+    await settle();
+    expect(lastBody()).toBe("==Tea== is nice. I like ==tea==. Teas differ.");
+  });
+
+  it("is not offered for words that appear once", async () => {
+    const target = await open("one two three");
+    selectText(target, "two");
+    expect([...toolbar(target)!.querySelectorAll("button")].some((b) => b.textContent?.includes("Highlight all"))).toBe(false);
+  });
+});
+
 describe("the pen, the eraser and the list", () => {
   it("highlights at once with the pen on, in its color", async () => {
     const target = await open("alpha beta gamma");

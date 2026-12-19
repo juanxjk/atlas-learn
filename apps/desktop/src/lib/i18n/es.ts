@@ -596,6 +596,8 @@ export const es: Record<Entry, string> = {
   "note.untitled": "Nota sin título",
   "note.views": "Vista del editor",
   "phrases.key": "Selecciona una palabra o frase y elige Resaltar o Nota (H, N).",
+  "phrases.every": "Resaltar todos ({count})",
+  "phrases.everyTitle": "Resalta todos los lugares de la nota en que aparecen estas palabras",
   "phrases.cannotHere": "Este texto no se puede resaltar aquí. Selecciona texto simple, en párrafos o líneas completas, fuera de código y fórmulas.",
   "phrases.tooMany": "Una nota puede tener como máximo 2.000 resaltados.",
   "phrases.touching": "Deja un espacio entre resaltados de colores distintos.",

@@ -596,6 +596,8 @@ export const ptBR: Record<Entry, string> = {
   "note.untitled": "Nota sem título",
   "note.views": "Modo do editor",
   "phrases.key": "Selecione uma palavra ou frase e escolha Destacar ou Nota (H, N).",
+  "phrases.every": "Destacar todos ({count})",
+  "phrases.everyTitle": "Destaca todos os lugares da nota em que estas palavras aparecem",
   "phrases.cannotHere": "Este texto não pode ser destacado aqui. Selecione texto simples, em parágrafos ou linhas inteiras, fora de código e fórmulas.",
   "phrases.tooMany": "Uma nota pode ter no máximo 2.000 destaques.",
   "phrases.touching": "Deixe um espaço entre destaques de cores diferentes.",
