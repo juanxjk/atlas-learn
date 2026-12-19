@@ -20,6 +20,41 @@ pub(crate) const MOVED_MARK: i64 = 0x4d4f_5645;
 /// The oldest schema this build still migrates (and the oldest it will list or add as a profile).
 pub(crate) const OLDEST_SCHEMA_VERSION: i64 = 1;
 
+/// Adds `topics.position` to a database made before it existed (the shape is not released, so no version
+/// bump). Checked again inside the write, in case another connection added it first.
+fn ensure_topic_position(conn: &Connection) -> Result<()> {
+    let has = |conn: &Connection| -> Result<bool> {
+        Ok(conn.query_row(
+            "SELECT count(*) FROM pragma_table_info('topics') WHERE name = 'position'",
+            [],
+            |r| r.get::<_, i64>(0),
+        )? > 0)
+    };
+    if has(conn)? {
+        return Ok(());
+    }
+    conn.execute_batch("BEGIN IMMEDIATE")?;
+    let done = match has(conn) {
+        Ok(true) => Ok(()),
+        Ok(false) => {
+            conn.execute_batch("ALTER TABLE topics ADD COLUMN position INTEGER NOT NULL DEFAULT 0")
+        }
+        Err(e) => {
+            return conn
+                .execute_batch("ROLLBACK")
+                .map_err(Into::into)
+                .and(Err(e));
+        }
+    };
+    match done {
+        Ok(()) => Ok(conn.execute_batch("COMMIT")?),
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            Err(e.into())
+        }
+    }
+}
+
 const SCHEMA: &str = "
 CREATE TABLE topics (
   id INTEGER PRIMARY KEY,
@@ -324,6 +359,7 @@ impl Db {
                 )));
             }
         }
+        ensure_topic_position(&conn)?;
         Ok(Self {
             conn,
             shared: false,
@@ -1323,5 +1359,30 @@ mod migrate_tests {
             )
             .unwrap();
         assert_ne!(ours.data_version().unwrap(), seen);
+    }
+}
+
+#[cfg(test)]
+mod topic_position_tests {
+    use super::*;
+
+    #[test]
+    fn a_database_without_the_position_column_gets_it() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(&SCHEMA.replace(",\n  position INTEGER NOT NULL DEFAULT 0", ""))
+            .unwrap();
+        conn.pragma_update(None, "user_version", SCHEMA_VERSION)
+            .unwrap();
+        conn.execute(
+            "INSERT INTO topics (name, name_fold) VALUES ('B', 'b'), ('A', 'a')",
+            [],
+        )
+        .unwrap();
+        let mut db = Db::init(conn, None).unwrap();
+        let names: Vec<String> = db.topics(0).unwrap().into_iter().map(|t| t.name).collect();
+        assert_eq!(names, ["A", "B"]);
+        db.create_topic(None, "C").unwrap();
+        // Running it again changes nothing.
+        ensure_topic_position(&db.conn).unwrap();
     }
 }

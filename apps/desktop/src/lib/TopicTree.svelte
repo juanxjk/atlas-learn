@@ -51,7 +51,11 @@
 
   async function reorder(id: number, direction: "up" | "down") {
     closeTreeUi();
-    await api.reorderTopic(id, direction);
+    try {
+      await api.reorderTopic(id, direction);
+    } catch {
+      // The tree changed under us (an import, another window): the refresh below shows how it is now.
+    }
     await changed();
   }
 

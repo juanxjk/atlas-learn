@@ -279,9 +279,10 @@ fn merge(
             Some(twin) => merge(conn, child, twin, now, report)?,
             None => {
                 check_depth(depth(conn, Some(target))? + height(conn, child)?)?;
+                let position = next_position(conn, Some(target))?;
                 conn.execute(
-                    "UPDATE topics SET parent_id = ?1 WHERE id = ?2",
-                    params![target, child],
+                    "UPDATE topics SET parent_id = ?1, position = ?2 WHERE id = ?3",
+                    params![target, position, child],
                 )?;
             }
         }

@@ -33,3 +33,11 @@ export function setCollapsed(id: number, collapsed: boolean) {
 export function reveal(ancestorIds: number[]) {
   for (const id of ancestorIds) setCollapsed(id, false);
 }
+
+/** Forgets folds of topics that no longer exist, so a reused id does not start out folded. */
+export function pruneCollapsed(existing: Set<number>) {
+  const kept = treeUi.collapsed.filter((id) => existing.has(id));
+  if (kept.length === treeUi.collapsed.length) return;
+  treeUi.collapsed = kept;
+  saveCollapsed(treeUi.profile, kept);
+}

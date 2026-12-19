@@ -29,7 +29,7 @@
   import { isPickerChord, type Command } from "./commandPicker";
   import { surroundings } from "./shortcuts";
   import { ancestors, flatten } from "./tree";
-  import { reveal, useCollapsed } from "./tree-ui.svelte";
+  import { pruneCollapsed, reveal, useCollapsed } from "./tree-ui.svelte";
   import ChallengeRunner from "./ChallengeRunner.svelte";
   import Challenges from "./Challenges.svelte";
   import Drill from "./Drill.svelte";
@@ -87,6 +87,7 @@
   async function refresh() {
     try {
       topics = await api.topics();
+      pruneCollapsed(new Set(flatten(topics).map((e) => e.id)));
       selected ??= topics[0]?.id ?? null;
       error = "";
     } catch (e) {

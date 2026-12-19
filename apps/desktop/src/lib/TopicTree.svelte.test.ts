@@ -82,3 +82,14 @@ describe("topic tree order", () => {
     expect((button(target, "Move up") as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe("forgotten folds", () => {
+  it("drops folds of topics that are gone", async () => {
+    const { pruneCollapsed } = await import("./tree-ui.svelte");
+    setCollapsed(1, true);
+    setCollapsed(50, true);
+    pruneCollapsed(new Set([1, 2]));
+    expect(treeUi.collapsed).toEqual([1]);
+    expect(localStorage.getItem("atlas-learn.collapsed.p")).toBe("[1]");
+  });
+});
