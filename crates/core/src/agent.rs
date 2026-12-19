@@ -425,9 +425,9 @@ mod tests {
             paths,
             [
                 "Math",
+                "Math/Calculus",
                 "Math/Algebra",
-                "Math/Algebra/Groups",
-                "Math/Calculus"
+                "Math/Algebra/Groups"
             ]
         );
         assert_eq!(all.topics[0].cards, 2);

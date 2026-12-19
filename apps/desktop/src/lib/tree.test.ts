@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Topic } from "./api";
-import { destinations, flatten, paths } from "./tree";
+import { ancestors, destinations, flatten, paths } from "./tree";
 
 const topic = (id: number, name: string, children: Topic[] = []): Topic => ({
   id, name, notes: 0, cards: 0, questions: 0, challenges: 0, code: 0, due: 0, learned: 0, children,
@@ -27,5 +27,17 @@ describe("topic tree", () => {
       { id: 2, names: ["A > B", "C"] },
     ]);
     expect(paths(tree).map((p) => p.names.join("/"))).toEqual(["A", "A/B", "A/B/C", "D"]);
+  });
+});
+
+describe("ancestors", () => {
+  it("lists the topics above one, outermost first", () => {
+    expect(ancestors(tree, 3)).toEqual([1, 2]);
+    expect(ancestors(tree, 2)).toEqual([1]);
+  });
+
+  it("is empty at the top level or for an unknown topic", () => {
+    expect(ancestors(tree, 4)).toEqual([]);
+    expect(ancestors(tree, 99)).toEqual([]);
   });
 });

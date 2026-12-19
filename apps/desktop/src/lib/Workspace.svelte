@@ -10,8 +10,8 @@
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import Terminal from "@lucide/svelte/icons/terminal";
   import Upload from "@lucide/svelte/icons/upload";
-  import { onMount } from "svelte";
-    import Help from "./Help.svelte";
+  import { onMount, untrack } from "svelte";
+  import Help from "./Help.svelte";
   import { appVersion, failure, type Topic } from "./api";
   import { provideApi } from "./context";
   import { warningText } from "./errors";
@@ -28,7 +28,8 @@
   import CommandPicker from "./CommandPicker.svelte";
   import { isPickerChord, type Command } from "./commandPicker";
   import { surroundings } from "./shortcuts";
-  import { flatten } from "./tree";
+  import { ancestors, flatten } from "./tree";
+  import { pruneCollapsed, reveal, useCollapsed } from "./tree-ui.svelte";
   import ChallengeRunner from "./ChallengeRunner.svelte";
   import Challenges from "./Challenges.svelte";
   import Drill from "./Drill.svelte";
@@ -62,6 +63,8 @@
   let { profile }: { profile: string } = $props();
   // svelte-ignore state_referenced_locally
   const api = provideApi(profile);
+  // svelte-ignore state_referenced_locally
+  useCollapsed(profile);
 
   let topics = $state<Topic[]>([]);
   let selected = $state<number | null>(null);
@@ -84,6 +87,7 @@
   async function refresh() {
     try {
       topics = await api.topics();
+      pruneCollapsed(new Set(flatten(topics).map((e) => e.id)));
       selected ??= topics[0]?.id ?? null;
       error = "";
     } catch (e) {
@@ -91,6 +95,13 @@
     }
   }
   refresh();
+  // A topic chosen from the picker, a link or a new subtopic is never left hidden inside a folded one.
+  // Only a change in where the topic sits reopens its parents, so folding one by hand sticks across refreshes.
+  let above = $derived(selected === null ? "" : ancestors(topics, selected).join(","));
+  $effect(() => {
+    const ids = above ? above.split(",").map(Number) : [];
+    untrack(() => reveal(ids));
+  });
   // An agent may add content while the app is open: read the topics and their counts again.
   onMount(() => listenForOutsideWrites(refresh));
 

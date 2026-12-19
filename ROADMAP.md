@@ -17,6 +17,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 ## Organizing and writing
 
 - [x] Topics inside topics: create, rename, move, merge and delete
+- [x] Fold topics in the sidebar and put them in your own order
 - [x] Markdown note editor with a preview tab and code highlighting
 - [x] Notes without a title get a placeholder, an edit and preview tab, and tags shown as labels
 - [x] Separate profiles

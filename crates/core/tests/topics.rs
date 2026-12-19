@@ -141,3 +141,69 @@ fn deletes_only_by_moving_content() {
     db.delete_topic(empty, None, NOW).unwrap();
     assert_eq!(db.topics(NOW).unwrap().len(), 1);
 }
+
+#[test]
+fn reorders_among_siblings() {
+    use atlas_core::topics::Direction;
+    let mut db = Db::in_memory().unwrap();
+    let root = db.create_topic(None, "Root").unwrap();
+    let names = ["Charlie", "Alpha", "Bravo"];
+    let ids: Vec<i64> = names
+        .iter()
+        .map(|n| db.create_topic(Some(root), n).unwrap())
+        .collect();
+    let order = |db: &Db| -> Vec<String> {
+        find(&db.topics(NOW).unwrap(), "Root")
+            .unwrap()
+            .children
+            .iter()
+            .map(|t| t.name.clone())
+            .collect()
+    };
+    // New topics go last, not alphabetical.
+    assert_eq!(order(&db), ["Charlie", "Alpha", "Bravo"]);
+    db.reorder_topic(ids[2], Direction::Up).unwrap();
+    assert_eq!(order(&db), ["Charlie", "Bravo", "Alpha"]);
+    db.reorder_topic(ids[0], Direction::Up).unwrap();
+    db.reorder_topic(ids[1], Direction::Down).unwrap();
+    assert_eq!(
+        order(&db),
+        ["Charlie", "Bravo", "Alpha"],
+        "ends do not move"
+    );
+    // A moved topic goes last in its new parent.
+    let other = db.create_topic(None, "Other").unwrap();
+    db.create_topic(Some(other), "First").unwrap();
+    db.move_topic(ids[1], Some(other)).unwrap();
+    let tree = db.topics(NOW).unwrap();
+    let kids: Vec<_> = find(&tree, "Other")
+        .unwrap()
+        .children
+        .iter()
+        .map(|t| t.name.as_str())
+        .collect();
+    assert_eq!(kids, ["First", "Alpha"]);
+    assert!(db.reorder_topic(999, Direction::Up).is_err());
+}
+
+#[test]
+fn merged_subtopics_go_after_the_targets_own() {
+    let mut db = Db::in_memory().unwrap();
+    let target = db.create_topic(None, "Target").unwrap();
+    let source = db.create_topic(None, "Source").unwrap();
+    for n in ["C", "B", "A"] {
+        db.create_topic(Some(target), n).unwrap();
+    }
+    for n in ["Y", "X"] {
+        db.create_topic(Some(source), n).unwrap();
+    }
+    db.merge_topic(source, target, NOW).unwrap();
+    let tree = db.topics(NOW).unwrap();
+    let kids: Vec<_> = find(&tree, "Target")
+        .unwrap()
+        .children
+        .iter()
+        .map(|t| t.name.as_str())
+        .collect();
+    assert_eq!(kids, ["C", "B", "A", "Y", "X"]);
+}

@@ -183,6 +183,7 @@ export const apiFor = (profile: string) => ({
   createTopic: (parent: number | null, name: string) => invoke<number>("create_topic", { profile, parent, name }),
   renameTopic: (id: number, name: string) => invoke<void>("rename_topic", { profile, id, name }),
   moveTopic: (id: number, parent: number | null) => invoke<void>("move_topic", { profile, id, parent }),
+  reorderTopic: (id: number, direction: "up" | "down") => invoke<void>("reorder_topic", { profile, id, direction }),
   mergeTopic: (source: number, target: number) =>
     invoke<MergeReport>("merge_topic", { profile, source, target }),
   deleteTopic: (id: number, destination: number | null) =>
