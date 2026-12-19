@@ -18,7 +18,7 @@ use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::prompt;
 use atlas_core::study::Pool;
 use atlas_core::study::{Feedback, ListedItem, Prompt, StoredItem, Topic};
-use atlas_core::topics::MergeReport;
+use atlas_core::topics::{Direction, MergeReport};
 use atlas_core::{Db, ImportOptions, ImportReport};
 use atlas_runner::judge::{self, Case, Limits, Report, Task};
 use atlas_runner::{Language, Outcome, process};
@@ -190,6 +190,11 @@ fn rename_topic(app: State<App>, profile: String, id: i64, name: String) -> Repl
 #[tauri::command(async)]
 fn move_topic(app: State<App>, profile: String, id: i64, parent: Option<i64>) -> Reply<()> {
     app.with(&profile, |db| db.move_topic(id, parent))
+}
+
+#[tauri::command(async)]
+fn reorder_topic(app: State<App>, profile: String, id: i64, direction: Direction) -> Reply<()> {
+    app.with(&profile, |db| db.reorder_topic(id, direction))
 }
 
 #[tauri::command(async)]
@@ -783,6 +788,7 @@ fn main() {
             create_topic,
             rename_topic,
             move_topic,
+            reorder_topic,
             merge_topic,
             delete_topic,
             items,
