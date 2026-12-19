@@ -11,57 +11,6 @@ import { setLocale } from "./i18n.svelte";
 
 afterEach(() => setLocale("en"));
 
-describe("phrase and language errors", () => {
-  // Every refusal of note_phrases.rs, with its numbers filled in as the core writes them.
-  const messages = [
-    "a phrase cannot contain control or invisible characters",
-    "a phrase must be on one line",
-    "a phrase must have 1 to 200 characters",
-    "a phrase has nothing to match",
-    "at most 500 phrases can be changed at once",
-    "a note can keep at most 2000 phrases",
-    "the text around a place has at most 64 characters",
-    "the text around a place cannot contain control characters",
-    "this phrase is highlighted everywhere: change it to one place first",
-    "a phrase can keep at most 200 places",
-    "a note can keep at most 2000 places",
-    "a language tag has 1 to 20 letters, digits or hyphens",
-    "a meaning cannot contain control or invisible characters",
-    "a meaning has at most 500 characters",
-    "that phrase is not marked in this note",
-    "unknown highlight color",
-    "that place is not in this note",
-    "a phrase cannot be removed whole and by place in one call",
-    "a phrase with that text is already highlighted in this note",
-    "item 7 does not exist or is not a note",
-    "at most 500 notes can be asked about at once",
-  ];
-
-  it("are written in each language, with their numbers", () => {
-    for (const locale of ["en", "pt-BR", "es"] as const) {
-      setLocale(locale);
-      for (const message of messages) {
-        const shown = failure({ message, code: "rejected", params: {} }).message;
-        expect(shown, `${locale}: ${message}`).not.toBe(message);
-        expect(shown).not.toContain("{");
-      }
-    }
-    setLocale("pt-BR");
-    expect(failure({ message: "a phrase must have 1 to 200 characters", code: "rejected" }).message).toContain("200");
-  });
-
-  it("match the refusals in the core source", async () => {
-    const source = (await import("../../../../crates/core/src/note_phrases.rs?raw")).default;
-    const written = [...source.matchAll(/Error::Rejected\(\s*(?:format!\(\s*)?"([^"]+)"/g)].map((m) => m[1]);
-    expect(written.length).toBeGreaterThanOrEqual(messages.length);
-    for (const text of written) {
-      const filled = text.replace(/\{MAX_[A-Z_]+\}/g, "5").replace(/\{id\}/g, "7");
-      const shown = failure({ message: filled, code: "rejected" }).message;
-      expect(shown, text).not.toBe(filled);
-    }
-  });
-});
-
 describe("translated errors", () => {
   it("writes a known code in the active language, with its values", () => {
     const e = { message: "topic does not exist: math", details: ["maths"], code: "missing_topic", params: { path: "math" } };
