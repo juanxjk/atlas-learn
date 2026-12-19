@@ -2,6 +2,7 @@
 import DOMPurify from "dompurify";
 import katex from "katex";
 import { Marked, type TokenizerAndRendererExtension } from "marked";
+import { type Marker, parseMarkers } from "./highlightSyntax";
 
 const escape = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -53,9 +54,41 @@ const marked = new Marked({
   },
 });
 
+// Private-use characters carry a highlight through the Markdown renderer: `\uE000 index \uE002` opens, `\uE001` closes.
+const OPEN = "\uE000";
+const CLOSE = "\uE001";
+const END = "\uE002";
+
+/** The source with each highlight marker replaced by placeholders, so its text is still rendered as Markdown. */
+function withPlaceholders(source: string): { text: string; markers: Marker[] } {
+  // The placeholders cannot come from the text itself.
+  const clean = source.replace(/[\uE000-\uE002]/g, "\uFFFD");
+  const markers = parseMarkers(clean);
+  if (markers.length === 0) return { text: clean, markers };
+  let text = "";
+  let at = 0;
+  markers.forEach((m, i) => {
+    text += clean.slice(at, m.from) + OPEN + i + END + clean.slice(m.textFrom, m.textTo) + CLOSE;
+    at = m.to;
+  });
+  return { text: text + clean.slice(at), markers };
+}
+
+/** The opening tag of a highlight: its index in the note, its color and its note, all escaped. */
+function openTag(m: Marker, index: number): string {
+  const color = m.color ? ` data-color="${m.color}"` : "";
+  const note = m.note ? ` data-note="" data-note-text="${escape(m.note)}"` : "";
+  return `<mark class="hl" data-i="${index}"${color}${note}>`;
+}
+
 export function render(source: string): string {
   try {
-    const html = marked.parse(source, { async: false });
+    const { text, markers } = withPlaceholders(source);
+    let html = marked.parse(text, { async: false });
+    html = html
+      .replace(/\uE000(\d+)\uE002/g, (_, i: string) => (markers[Number(i)] ? openTag(markers[Number(i)], Number(i)) : ""))
+      .replace(/\uE001/g, "</mark>")
+      .replace(/[\uE000-\uE002]/g, "");
     return DOMPurify.sanitize(html, { FORBID_TAGS: ["img", "iframe", "a", "form", "style"] });
   } catch {
     // Extreme nesting: show the text rather than leave the screen broken.

@@ -59,3 +59,69 @@ describe("render", () => {
     expect(dom("$\\definitely$").textContent).toBeTruthy();
   });
 });
+
+describe("highlight markers", () => {
+  const html = (source: string) => {
+    const box = document.createElement("div");
+    box.innerHTML = render(source);
+    return box;
+  };
+
+  it("renders a marker as a mark with its color and note", () => {
+    const box = html('A ==cup of tea=={blue note="a hot drink"} please. ==Plain==');
+    const [first, second] = [...box.querySelectorAll("mark")];
+    expect(first.textContent).toBe("cup of tea");
+    expect(first.getAttribute("data-color")).toBe("blue");
+    expect(first.getAttribute("data-note-text")).toBe("a hot drink");
+    expect(first.hasAttribute("data-note")).toBe(true);
+    expect(first.getAttribute("data-i")).toBe("0");
+    expect(second.textContent).toBe("Plain");
+    expect(second.hasAttribute("data-color")).toBe(false);
+    expect(second.getAttribute("data-i")).toBe("1");
+    // The attribute block is not shown.
+    expect(box.textContent).not.toContain("{");
+  });
+
+  it("keeps the Markdown inside a marker, in one mark", () => {
+    const box = html("==**Anna:** A *cup* of tea==");
+    expect(box.querySelectorAll("mark").length).toBe(1);
+    expect(box.querySelector("mark strong")?.textContent).toBe("Anna:");
+    expect(box.querySelector("mark")?.textContent).toBe("Anna: A cup of tea");
+  });
+
+  it("works in lists, tables, headings and quotes", () => {
+    const box = html("# ==Head==\n\n- ==item==\n\n> ==quote==\n\n| a | b |\n|---|---|\n| ==x== | y |");
+    expect([...box.querySelectorAll("mark")].map((m) => m.textContent)).toEqual(["Head", "item", "quote", "x"]);
+  });
+
+  it("leaves equals signs that are not highlights, code and formulas alone", () => {
+    const box = html("x == y and `==c==` and $a==b$\n\n```\n==d==\n```");
+    expect(box.querySelectorAll("mark").length).toBe(0);
+    expect(box.textContent).toContain("x == y");
+    expect(box.textContent).toContain("==c==");
+    expect(box.textContent).toContain("==d==");
+  });
+
+  it("is inert with hostile text in the note or elsewhere", () => {
+    const box = html('==a=={note="<script>alert(1)</script><img src=x onerror=alert(1)> \\" onclick=\\"x"} ==<img src=x onerror=alert(1)>== [x](javascript:alert(1))');
+    expect(box.querySelector("script, img, a")).toBeNull();
+    const names = [...box.querySelectorAll("mark")].flatMap((m) => [...m.attributes].map((a) => a.name));
+    expect(names.every((n) => ["class", "data-i", "data-color", "data-note", "data-note-text"].includes(n))).toBe(true);
+    expect(box.innerHTML).not.toMatch(/<[^>]+ on\w+=/i);
+    // A note with quotes and angle brackets that is harmless keeps its text.
+    const plain = html('==a=={note="1 < 2 and \\"quoted\\" & more"}').querySelector("mark")!;
+    expect(plain.getAttribute("data-note-text")).toBe('1 < 2 and "quoted" & more');
+  });
+
+  it("cannot be spoofed with the private placeholder characters", () => {
+    const box = html("0 text  ==real==");
+    expect([...box.querySelectorAll("mark")].map((m) => m.textContent)).toEqual(["real"]);
+    expect(box.innerHTML).not.toMatch(/[-]/);
+  });
+
+  it("renders overlapping Markdown that does not nest without breaking the page", () => {
+    const box = html("==a **b== c**");
+    expect(box.textContent).toContain("a b c");
+    expect(box.querySelector("script")).toBeNull();
+  });
+});
