@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cases from "./highlightCases.json";
-import { parseMarkers, stripNotes } from "./highlightSyntax";
+import { parseMarkers, stripIds } from "./highlightSyntax";
 
 // The same cases are checked against the Rust core (crates/core/src/highlights.rs), so both read
 // highlights the same way.
@@ -12,7 +12,7 @@ describe("shared highlight cases", () => {
   for (const c of cases) {
     it(c.name, () => {
       const markers = parseMarkers(c.body);
-      expect(markers.map((m) => ({ text: c.body.slice(m.textFrom, m.textTo), color: m.color, note: m.note }))).toEqual(c.markers);
+      expect(markers.map((m) => ({ text: c.body.slice(m.textFrom, m.textTo), color: m.color, id: m.id }))).toEqual(c.markers);
       let plain = "";
       let at = 0;
       for (const m of markers) {
@@ -20,7 +20,7 @@ describe("shared highlight cases", () => {
         at = m.to;
       }
       expect(plain + c.body.slice(at)).toBe(c.plain);
-      expect(stripNotes(c.body)).toBe(c.stripped);
+      expect(stripIds(c.body)).toBe(c.stripped);
     });
   }
 });

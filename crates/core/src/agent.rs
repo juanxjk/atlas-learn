@@ -559,13 +559,13 @@ mod tests {
     fn search_reads_a_note_without_its_highlights() {
         let mut db = Db::in_memory().unwrap();
         db.import(
-            r#"{"version":1,"topic":["T"],"items":[{"type":"note","title":"Tea","body":"A ==cup=={blue note=\"a mug\"} of tea, x == y."}]}"#,
+            r#"{"version":1,"topic":["T"],"items":[{"type":"note","title":"Tea","body":"A ==cup=={blue id=m7g2abcd} of tea, x == y."}]}"#,
             "t",
             create(),
             1,
         )
         .unwrap();
-        for hidden in ["blue", "mug", "note", "=={"] {
+        for hidden in ["blue", "m7g2abcd", "id=", "=={"] {
             assert!(
                 db.search_items(hidden, None, 5).unwrap().hits.is_empty(),
                 "{hidden}"

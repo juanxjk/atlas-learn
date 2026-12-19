@@ -67,13 +67,15 @@ describe("highlight markers", () => {
     return box;
   };
 
-  it("renders a marker as a mark with its color and note", () => {
-    const box = html('A ==cup of tea=={blue note="a hot drink"} please. ==Plain==');
+  it("renders a marker as a mark with its color, and the id of its note", () => {
+    const box = html("A ==cup of tea=={blue id=abcd1234} please. ==Plain==");
     const [first, second] = [...box.querySelectorAll("mark")];
     expect(first.textContent).toBe("cup of tea");
     expect(first.getAttribute("data-color")).toBe("blue");
-    expect(first.getAttribute("data-note-text")).toBe("a hot drink");
+    // The note itself is not in the text: only its key is, and the badge.
+    expect(first.getAttribute("data-id")).toBe("abcd1234");
     expect(first.hasAttribute("data-note")).toBe(true);
+    expect(first.hasAttribute("data-note-text")).toBe(false);
     expect(first.getAttribute("data-i")).toBe("0");
     expect(second.textContent).toBe("Plain");
     expect(second.hasAttribute("data-color")).toBe(false);
@@ -103,14 +105,13 @@ describe("highlight markers", () => {
   });
 
   it("is inert with hostile text in the note or elsewhere", () => {
-    const box = html('==a=={note="<script>alert(1)</script><img src=x onerror=alert(1)> \\" onclick=\\"x"} ==<img src=x onerror=alert(1)>== [x](javascript:alert(1))');
+    const box = html('==a=={blue id=abcd1234 note="<script>alert(1)</script>"} ==b=={id=<img>} ==<img src=x onerror=alert(1)>== [x](javascript:alert(1))');
     expect(box.querySelector("script, img, a")).toBeNull();
     const names = [...box.querySelectorAll("mark")].flatMap((m) => [...m.attributes].map((a) => a.name));
-    expect(names.every((n) => ["class", "data-i", "data-color", "data-note", "data-note-text"].includes(n))).toBe(true);
+    expect(names.every((n) => ["class", "data-i", "data-color", "data-note", "data-id"].includes(n))).toBe(true);
     expect(box.innerHTML).not.toMatch(/<[^>]+ on\w+=/i);
-    // A note with quotes and angle brackets that is harmless keeps its text.
-    const plain = html('==a=={note="1 < 2 and \\"quoted\\" & more"}').querySelector("mark")!;
-    expect(plain.getAttribute("data-note-text")).toBe('1 < 2 and "quoted" & more');
+    // A block with a note in it is not valid any more: it shows as text, and the marker has no id.
+    expect(box.querySelector("mark")?.hasAttribute("data-id")).toBe(false);
   });
 
   it("cannot be spoofed with the private placeholder characters", () => {

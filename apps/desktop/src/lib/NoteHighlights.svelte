@@ -5,13 +5,16 @@
   import Copy from "@lucide/svelte/icons/copy";
   import Eraser from "@lucide/svelte/icons/eraser";
   import Highlighter from "@lucide/svelte/icons/highlighter";
+  import ListIcon from "@lucide/svelte/icons/list";
   import MessageSquare from "@lucide/svelte/icons/message-square";
+  import WholeWord from "@lucide/svelte/icons/whole-word";
   import X from "@lucide/svelte/icons/x";
   import { tick, untrack } from "svelte";
-  import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightColor } from "./api";
+  import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightColor, type HighlightNote } from "./api";
+  import { useApi } from "./context";
   import { defaultColor, setDefaultColor } from "./defaultColor.svelte";
-  import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, plainPosition, removeMarker, removeMarkers } from "./highlightEdits";
-  import { type Marker, parseMarkers, stripNotes } from "./highlightSyntax";
+  import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, plainPosition, removeMarker, removeMarkers, splitMarker, wordCount } from "./highlightEdits";
+  import { type Marker, newHighlightId, parseMarkers, stripIds } from "./highlightSyntax";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
   import { render } from "./markdown";
@@ -19,7 +22,10 @@
 
   // A note's text with its highlights. A highlight is part of the Markdown (`==text==`), so every change here is
   // a new text for the note, which `change` stores (and the parent then gives back as `source`).
-  let { source, change }: { source: string; change: (body: string) => Promise<void> } = $props();
+  // `itemId` is the saved note: its highlights' notes are kept in the database under the ids in the text, so they never
+  // leave with the text. A new note that is not saved yet has none, and gets no notes until it is.
+  let { source, change, itemId }: { source: string; change: (body: string) => Promise<void>; itemId?: number } = $props();
+  const api = useApi();
 
   /** The most characters a note has (`MAX_TEXT` in core): markers and notes count. */
   const MAX_BODY = 20_000;
@@ -29,6 +35,53 @@
   let hint = $state<string | null>(null);
   let busy = false;
   const markers = $derived(parseMarkers(source));
+  // The notes by highlight id, read when the note opens and kept in step with what is stored.
+  let notes = $state<Map<string, string>>(new Map());
+  $effect(() => {
+    const id = itemId;
+    if (id === undefined) {
+      notes = new Map();
+      return;
+    }
+    let current = true;
+    api
+      .highlightNotes(id)
+      .then((list) => {
+        if (current) notes = new Map(list.map((n) => [n.id, n.note]));
+      })
+      .catch((e) => {
+        if (current) problem = failure(e);
+      });
+    return () => {
+      current = false;
+    };
+  });
+  const noteOf = (m: Marker | undefined) => (m?.id ? (notes.get(m.id) ?? "") : "");
+  // A removal that would lose a note asks twice: the key says which button asked.
+  let confirming = $state<string | null>(null);
+  let filter = $state("");
+  // The list of highlights is a window of its own, opened from the buttons above the text.
+  let listOpen = $state(false);
+  /** Opens the window as a modal dialog and closes it with the element. */
+  function modal(node: HTMLDialogElement) {
+    if (!node.open) node.showModal();
+    return {
+      destroy() {
+        if (node.open) node.close();
+      },
+    };
+  }
+  $effect(() => {
+    if (markers.length === 0) listOpen = false;
+  });
+  /** Goes to a highlight from the list: the window closes and its panel opens on the highlight. */
+  async function openFromList(index: number) {
+    listOpen = false;
+    await tick();
+    const mark = box?.querySelector<HTMLElement>(`mark[data-i="${index}"]`);
+    mark?.scrollIntoView?.({ block: "center" });
+    if (mark) openPanel(index, mark.getBoundingClientRect());
+  }
 
   // Where the buttons float, and the panel of a highlight when `index` is given.
   let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string } | null>(null);
@@ -52,6 +105,11 @@
   } as const;
   const COLOR_CHOICES: HighlightColor[] = ["", ...HIGHLIGHT_COLORS];
   const colorName = (color: HighlightColor) => (color === "" ? t("phrases.colorNone") : t(COLOR_NAMES[color]));
+  /** Whether a highlight shows with the filter: its text or its note has the words typed. */
+  const matching = (m: Marker) => {
+    const wanted = filter.trim().toLowerCase();
+    return !wanted || textOf(m).toLowerCase().includes(wanted) || noteOf(m).toLowerCase().includes(wanted);
+  };
   const textOf = (m: Marker) => source.slice(m.textFrom, m.textTo);
   const short = (text: string) => (text.length > 40 ? `${text.slice(0, 39)}…` : text);
   const focusOnMount = (node: HTMLElement) => node.focus({ preventScroll: true });
@@ -149,7 +207,7 @@
   };
 
   /** Stores an edit: refused ones say why, and one that would change the visible text is never stored. */
-  async function apply(edit: Edit, kind: "removed" | "added" | "changed", count: number): Promise<boolean> {
+  async function apply(edit: Edit, kind: "removed" | "added" | "changed", count: number, written: HighlightNote[] = []): Promise<boolean> {
     if (busy) return false;
     problem = null;
     hint = null;
@@ -161,14 +219,25 @@
       hint = t("phrases.tooLarge");
       return false;
     }
-    if (edit.body === source) return true;
-    if (visibleText(edit.body) !== visibleText(source)) {
+    if (edit.body !== source && visibleText(edit.body) !== visibleText(source)) {
       hint = t("phrases.cannotHere");
       return false;
     }
+    // A highlight cut in two: the new piece gets a copy of the note, stored before the text that names it.
+    const stored = [...written, ...edit.copies.map((c) => ({ id: c.to, note: notes.get(c.from) ?? "" })).filter((n) => n.note)];
     busy = true;
     const before = source;
     try {
+      if (stored.length > 0 && itemId !== undefined) {
+        await api.setHighlightNotes(itemId, stored);
+        const next = new Map(notes);
+        for (const n of stored) {
+          if (n.note) next.set(n.id, n.note);
+          else next.delete(n.id);
+        }
+        notes = next;
+      }
+      if (edit.body === source) return true;
       await change(edit.body);
       // The result is the thing to look at: a selection left over would hide it.
       window.getSelection()?.removeAllRanges();
@@ -251,8 +320,13 @@
 
   async function removeSelected() {
     const chosen = pop?.overlapping;
-    pop = null;
     if (!chosen?.length) return;
+    if (chosen.some((i) => noteOf(markers[i])) && confirming !== "selection") {
+      confirming = "selection";
+      return;
+    }
+    confirming = null;
+    pop = null;
     await apply(removeMarkers(source, chosen), "removed", chosen.length);
   }
 
@@ -300,7 +374,8 @@
   function openPanel(index: number, rect: DOMRect) {
     const m = markers[index];
     if (!m) return;
-    draft = m.note;
+    draft = noteOf(m);
+    confirming = null;
     pop = placed(rect, { index });
   }
 
@@ -312,10 +387,22 @@
 
   async function saveNote() {
     const index = pop?.index;
-    const note = draft;
+    const text = draft.trim();
     pop = null;
-    if (index === undefined || !markers[index] || note.trim() === markers[index].note) return;
-    await apply(changeMarker(source, index, { note }), "changed", 1);
+    const marker = index === undefined ? undefined : markers[index];
+    if (index === undefined || !marker || text === noteOf(marker)) return;
+    if (itemId === undefined) {
+      hint = t("phrases.saveNoteFirst");
+      return;
+    }
+    // No note: the highlight forgets its id too. A note: the highlight gets an id the first time.
+    if (!text) {
+      await apply(changeMarker(source, index, { id: "" }), "changed", 1, [{ id: marker.id, note: "" }]);
+      return;
+    }
+    const id = marker.id || newHighlightId(new Set(markers.map((m) => m.id).filter(Boolean)));
+    const edit: Edit = marker.id ? { ok: true, body: source, count: markers.length, copies: [] } : changeMarker(source, index, { id });
+    await apply(edit, "changed", 1, [{ id, note: text }]);
   }
 
   async function setColor(index: number, color: HighlightColor) {
@@ -324,13 +411,31 @@
     if (await apply(changeMarker(source, index, { color }), "changed", 1)) pop = keep;
   }
 
-  async function removeHere(index: number) {
+  async function removeHere(index: number, key = "panel") {
+    // A highlight with a note is removed on a second click, so the note is not lost by accident.
+    if (noteOf(markers[index]) && confirming !== key) {
+      confirming = key;
+      return;
+    }
+    confirming = null;
     pop = null;
     await apply(removeMarker(source, index), "removed", 1);
   }
 
+  async function splitHere(index: number) {
+    pop = null;
+    const edit = splitMarker(source, index);
+    const words = edit.ok ? edit.count - (markers.length - 1) : 0;
+    if (await apply(edit, "changed", 1)) hint = t("phrases.splitDone", { count: words });
+  }
+
   async function removeTicked() {
     const list = [...ticked];
+    if (list.some((i) => noteOf(markers[i])) && confirming !== "ticked") {
+      confirming = "ticked";
+      return;
+    }
+    confirming = null;
     ticked = new Set();
     await apply(removeMarkers(source, list), "removed", list.length);
   }
@@ -342,12 +447,17 @@
     ticked = next;
   }
 
+  // "Copied" is a small tooltip on the button for a moment, not a message in the page.
+  let copied = $state(false);
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
   async function copyWithoutNotes() {
     hint = null;
     problem = null;
     try {
-      await navigator.clipboard.writeText(stripNotes(source));
-      hint = t("phrases.copied");
+      await navigator.clipboard.writeText(stripIds(source));
+      copied = true;
+      clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => (copied = false), 1600);
     } catch (e) {
       problem = failure(e);
     }
@@ -367,13 +477,13 @@
   };
 
   // The note of a highlight, shown next to it while the mouse is over it.
-  const noted = (event: Event) => (event.target instanceof Element ? event.target.closest<HTMLElement>("mark.hl[data-note-text]") : null);
+  const noted = (event: Event) => (event.target instanceof Element ? event.target.closest<HTMLElement>("mark.hl[data-id]") : null);
   function hover(event: MouseEvent) {
     const mark = noted(event);
     if (!mark) return;
     clearTimeout(tipTimer);
     tipTimer = setTimeout(() => {
-      const text = mark.dataset.noteText;
+      const text = notes.get(mark.dataset.id ?? "");
       if (!text || !mark.isConnected) return;
       const rect = mark.getBoundingClientRect();
       const below = rect.top < 96;
@@ -381,8 +491,8 @@
     }, 90);
   }
   function unhover(event: MouseEvent) {
-    const to = event.relatedTarget instanceof Element ? event.relatedTarget.closest<HTMLElement>("mark.hl[data-note-text]") : null;
-    if (to && to.dataset.i === noted(event)?.dataset.i) return;
+    const to = event.relatedTarget instanceof Element ? event.relatedTarget.closest<HTMLElement>("mark.hl[data-id]") : null;
+    if (to && to.dataset.id === noted(event)?.dataset.id) return;
     clearTimeout(tipTimer);
     tip = null;
   }
@@ -453,6 +563,7 @@
   $effect(() => {
     void signature;
     untrack(() => {
+      confirming = null;
       if (ticked.size > 0) ticked = new Set();
       if (pop?.index !== undefined) pop = null;
     });
@@ -467,6 +578,7 @@
       return;
     }
     const action = KEYS[event.key.toLowerCase()];
+    if (action === "note" && itemId === undefined) return;
     if (!action || event.repeat || event.isComposing || event.defaultPrevented) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (event.target instanceof Element && event.target.closest("input, textarea, select, .cm-editor")) return;
@@ -538,9 +650,19 @@
         </div>
       {/if}
     </div>
-    <button class="btn !px-2 !py-1.5" title={t("phrases.copyNoNotesTitle")} onclick={copyWithoutNotes}>
-      <Copy size={16} /> {t("phrases.copyNoNotes")}
-    </button>
+    {#if markers.length}
+      <button class="btn !gap-1.5 !px-2 !py-1.5 text-[.85rem]" aria-haspopup="dialog" onclick={() => (listOpen = true)}>
+        <ListIcon size={16} /> {t("phrases.list", { count: markers.length })}
+      </button>
+    {/if}
+    <span class="relative inline-flex">
+      <button class="btn !px-2 !py-1.5" aria-label={t("phrases.copyNoNotes")} title={t("phrases.copyNoNotesTitle")} onclick={copyWithoutNotes}>
+        <Copy size={16} />
+      </button>
+      {#if copied}
+        <span role="status" class="phrase-tip pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 w-max max-w-[16rem] -translate-x-1/2 rounded-lg border border-line px-2.5 py-1 text-[.85rem] shadow-lg" style="background: var(--panel); color: var(--text);">{t("phrases.copied")}</span>
+      {/if}
+    </span>
   </div>
   <p class="text-muted m-0 text-[.8rem]">{t("phrases.key")}</p>
   {#if hint}<p class="text-muted" role="status">{hint}</p>{/if}
@@ -570,7 +692,16 @@
     onclick={(event) => {
       hideTip();
       const alt = event.altKey && event.target instanceof Element ? event.target.closest<HTMLElement>("mark.hl") : null;
-      if (alt?.dataset.i) return void removeHere(Number(alt.dataset.i));
+      if (alt?.dataset.i) {
+        const i = Number(alt.dataset.i);
+        // With a note, its panel opens with the confirmation ready.
+        if (noteOf(markers[i])) {
+          openPanel(i, alt.getBoundingClientRect());
+          confirming = "panel";
+          return;
+        }
+        return void removeHere(i);
+      }
       clicked(event);
     }}
     onmouseover={hover}
@@ -620,10 +751,20 @@
           </label>
           <div class="text-[.8rem] text-muted" id="phrase-color-label">{t("phrases.colorLabel")}</div>
           {@render swatches(marker?.color ?? "", (color) => setColor(index, color), "phrase-color-label")}
+          {#if marker && wordCount(textOf(marker)) > 1}
+            <button class="btn w-full justify-start" title={t("phrases.splitTitle")} onclick={() => splitHere(index)}>
+              <WholeWord size={16} /> {t("phrases.split")}
+            </button>
+          {/if}
           <div class="flex gap-1.5">
-            <button class="btn-primary" disabled={draft.trim() === (marker?.note ?? "")} onclick={saveNote}><Check size={16} /> {t("common.save")}</button>
-            <button class="btn ml-auto" title={t("phrases.remove", { phrase: short(marker ? textOf(marker) : "") })} onclick={() => removeHere(index)}>
-              <X size={16} /> {t("phrases.unmarkShort")}
+            <button class="btn-primary" disabled={draft.trim() === noteOf(marker)} onclick={saveNote}><Check size={16} /> {t("common.save")}</button>
+            <button
+              class="btn ml-auto"
+              class:text-bad={confirming === "panel"}
+              title={confirming === "panel" ? t("phrases.unmarkConfirm") : t("phrases.remove", { phrase: short(marker ? textOf(marker) : "") })}
+              onclick={() => removeHere(index)}
+            >
+              <X size={16} /> {confirming === "panel" ? t("phrases.confirmShort") : t("phrases.unmarkShort")}
             </button>
           </div>
         </div>
@@ -631,26 +772,49 @@
         <button class="btn" title={t("phrases.highlightTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("highlight")} aria-keyshortcuts="H">
           <Highlighter size={16} /> {t("phrases.highlight")}
         </button>
-        <button class="btn" title={t("phrases.noteTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
-          <MessageSquare size={16} /> {t("phrases.noteBtn")}
-        </button>
+        {#if itemId !== undefined}
+          <button class="btn" title={t("phrases.noteTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
+            <MessageSquare size={16} /> {t("phrases.noteBtn")}
+          </button>
+        {/if}
         {#if pop.every}
           <button class="btn" title={t("phrases.everyTitle")} onmousedown={(e) => e.preventDefault()} onclick={highlightEvery}>
             <Highlighter size={16} /> {t("phrases.every", { count: pop.every })}
           </button>
         {/if}
         {#if pop.overlapping?.length}
-          <button class="btn" title={t("phrases.removeInTitle", { count: pop.overlapping.length })} onmousedown={(e) => e.preventDefault()} onclick={removeSelected} aria-keyshortcuts="Delete">
-            <Eraser size={16} /> {pop.overlapping.length === 1 ? t("phrases.removeInOne") : t("phrases.removeIn", { count: pop.overlapping.length })}
+          {@const noted = pop.overlapping.filter((i) => noteOf(markers[i])).length}
+          <button
+            class="btn"
+            class:text-bad={confirming === "selection"}
+            title={confirming === "selection" ? t("phrases.removeInConfirm", { count: pop.overlapping.length, notes: noted }) : t("phrases.removeInTitle", { count: pop.overlapping.length })}
+            onmousedown={(e) => e.preventDefault()}
+            onclick={removeSelected}
+            aria-keyshortcuts="Delete"
+          >
+            <Eraser size={16} /> {confirming === "selection" ? t("phrases.confirmShort") : pop.overlapping.length === 1 ? t("phrases.removeInOne") : t("phrases.removeIn", { count: pop.overlapping.length })}
           </button>
         {/if}
       {/if}
     </div>
   {/if}
 
-  {#if markers.length}
-    <details class="mt-2">
-      <summary>{t("phrases.list", { count: markers.length })}</summary>
+  {#if listOpen}
+    <!-- The list of highlights: a window over the note, closed with the X, Escape or a click outside it. -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+    <dialog
+      use:modal
+      class="w-[min(36rem,92vw)] rounded-xl border border-line bg-panel px-5 py-4 text-ink backdrop:bg-black/45"
+      aria-label={t("phrases.list", { count: markers.length })}
+      onclose={() => (listOpen = false)}
+      onclick={(e) => {
+        if (e.target === e.currentTarget) listOpen = false;
+      }}
+    >
+      <div class="flex items-center gap-2">
+        <h3 class="m-0 flex-1 text-base">{t("phrases.list", { count: markers.length })}</h3>
+        <button class="tool-btn" aria-label={t("phrases.listClose")} onclick={() => (listOpen = false)}><X size={16} /></button>
+      </div>
       <div class="mt-1.5 flex flex-wrap items-center gap-2">
         <label class="m-0 inline-flex items-center gap-1.5 text-[.85rem]">
           <input
@@ -661,35 +825,42 @@
           />
           {t("phrases.selectAll")}
         </label>
+        <input class="field !w-40 !py-0.5 text-[.85rem]" type="search" bind:value={filter} placeholder={t("phrases.filter")} aria-label={t("phrases.filter")} />
         {#if ticked.size > 0}
-          <button class="btn !px-2 !py-0.5 text-[.85rem]" onclick={removeTicked}><Eraser size={14} /> {t("phrases.removeSelected", { count: ticked.size })}</button>
+          <button class="btn !px-2 !py-0.5 text-[.85rem]" class:text-bad={confirming === "ticked"} onclick={removeTicked}>
+            <Eraser size={14} /> {confirming === "ticked" ? t("phrases.confirmShort") : t("phrases.removeSelected", { count: ticked.size })}
+          </button>
         {/if}
       </div>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <ul class="m-0 mt-1.5 flex max-h-48 list-none flex-col overflow-y-auto [scrollbar-gutter:stable] p-0 pr-1" tabindex="0" aria-label={t("phrases.list", { count: markers.length })}>
+      <ul class="m-0 mt-1.5 flex max-h-[60vh] list-none flex-col overflow-y-auto [scrollbar-gutter:stable] p-0 pr-1" tabindex="0" aria-label={t("phrases.list", { count: markers.length })}>
         {#each markers as marker, index (index)}
+          {#if matching(marker)}
           <li class="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0">
             <input type="checkbox" class="shrink-0" checked={ticked.has(index)} aria-label={t("phrases.selectRow", { phrase: short(textOf(marker)) })} onchange={(e) => tickRow(index, e.currentTarget.checked)} />
             <button
               class="m-0 min-w-0 flex-1 cursor-pointer break-words border-0 bg-transparent p-0 text-left text-inherit"
               data-panel-opener
               title={t("phrases.openPanel")}
-              onclick={(event) => {
-                const mark = box?.querySelector<HTMLElement>(`mark[data-i="${index}"]`);
-                mark?.scrollIntoView({ block: "center" });
-                openPanel(index, (mark ?? event.currentTarget).getBoundingClientRect());
-              }}
+              onclick={() => openFromList(index)}
             >
               {#if marker.color}<span class="hl-color dot" data-color={marker.color} role="img" aria-label={colorName(marker.color)}></span>{/if}
               {textOf(marker)}
-              {#if marker.note}<span class="text-muted"> — {marker.note}</span>{/if}
+              {#if noteOf(marker)}<span class="text-muted"> — {noteOf(marker)}</span>{/if}
             </button>
-            <button class="tool-btn shrink-0" aria-label={t("phrases.remove", { phrase: short(textOf(marker)) })} title={t("phrases.remove", { phrase: textOf(marker) })} onclick={() => removeHere(index)}>
+            <button
+              class="tool-btn shrink-0"
+              class:text-bad={confirming === `row${index}`}
+              aria-label={t("phrases.remove", { phrase: short(textOf(marker)) })}
+              title={confirming === `row${index}` ? t("phrases.unmarkConfirm") : t("phrases.remove", { phrase: textOf(marker) })}
+              onclick={() => removeHere(index, `row${index}`)}
+            >
               <X size={14} />
             </button>
           </li>
+          {/if}
         {/each}
       </ul>
-    </details>
+    </dialog>
   {/if}
 </div>

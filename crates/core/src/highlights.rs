@@ -1,4 +1,7 @@
-//! Highlights written in the text of a note: `==text==`, or `==text=={blue note="a hot drink"}`.
+//! Highlights written in the text of a note: `==text==`, or `==text=={blue id=k7f2m9qa}`.
+//!
+//! The text holds only the color and an opaque id; the note of a highlight is kept in the
+//! database under that id (see `highlight_notes`), so it never leaves with the text.
 //!
 //! A port of `apps/desktop/src/lib/highlightSyntax.ts`, which is the reference: the same masks
 //! (fenced code, inline code, formulas, link addresses, autolinks, bare addresses, backslash
@@ -20,8 +23,9 @@ use regex::Regex;
 
 /// The colors a highlight may have.
 pub const COLORS: [&str; 6] = ["yellow", "green", "blue", "pink", "orange", "purple"];
-/// The most characters of a note on a highlight.
-pub const MAX_NOTE: usize = 500;
+/// The fewest and most characters of a highlight id.
+pub const MIN_ID: usize = 4;
+pub const MAX_ID: usize = 16;
 /// How far a `$formula$` may reach, in UTF-16 code units, as in the interface.
 const FORMULA_WINDOW: usize = 2100;
 
@@ -39,8 +43,8 @@ pub struct Marker {
     pub attr_to: usize,
     /// One of [`COLORS`], or `None`.
     pub color: Option<&'static str>,
-    /// The note on the highlight, unescaped; empty when there is none.
-    pub note: String,
+    /// The key of the highlight's note, which is kept in the database; empty when there is none.
+    pub id: String,
 }
 
 /// A whitespace character as JavaScript's `\s` sees it.
@@ -399,59 +403,53 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
     (code, escaped)
 }
 
-/// The attribute block that starts at `at` (a `{`): where it ends, its color and its note.
+/// Whether `id` is a valid highlight id: `[a-z0-9]{4,16}`, the key of the highlight's note.
+pub fn is_highlight_id(id: &str) -> bool {
+    (MIN_ID..=MAX_ID).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+}
+
+/// The attribute block that starts at `at` (a `{`): where it ends, its color and its id.
 fn attributes(t: &Text, at: usize) -> Option<(usize, Option<&'static str>, String)> {
     if t.at(at) != Some('{') {
         return None;
     }
     let mut i = at + 1;
     let mut color = None;
-    let mut note = None;
+    let mut id: Option<String> = None;
     loop {
         while t.at(i) == Some(' ') {
             i += 1;
         }
         if t.at(i) == Some('}') {
-            return Some((i + 1, color, note.unwrap_or_default()));
+            return Some((i + 1, color, id.unwrap_or_default()));
         }
-        if t.starts_with(i, "note=\"") {
-            if note.is_some() {
+        if t.starts_with(i, "id=") {
+            if id.is_some() {
                 return None;
             }
-            i += 6;
-            let mut text = String::new();
-            let mut count = 0;
-            loop {
-                match t.at(i)? {
-                    '\n' => return None,
-                    '\\' => {
-                        let next = t.at(i + 1)?;
-                        if !matches!(next, '"' | '\\' | '|') {
-                            return None;
-                        }
-                        text.push(next);
-                        i += 2;
-                    }
-                    '"' => {
-                        i += 1;
-                        break;
-                    }
-                    c => {
-                        text.push(c);
-                        i += 1;
-                    }
-                }
-                count += 1;
-                // Too long a note is no note, whatever follows: stop reading.
-                if count > MAX_NOTE {
-                    return None;
-                }
+            // Read at most one character past the longest id, as the interface does.
+            let start = i + 3;
+            let mut j = start;
+            while j - start <= MAX_ID
+                && t.at(j)
+                    .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+            {
+                j += 1;
             }
-            note = Some(text);
+            let token: String = t.chars[start..j].iter().collect();
+            if !is_highlight_id(&token) {
+                return None;
+            }
+            id = Some(token);
+            i = j;
             continue;
         }
+        // A color name; the interface looks at no more than 12 letters.
         let start = i;
-        while t.at(i).is_some_and(|c| c.is_ascii_lowercase()) {
+        while i - start < 12 && t.at(i).is_some_and(|c| c.is_ascii_lowercase()) {
             i += 1;
         }
         let word: String = t.chars[start..i].iter().collect();
@@ -525,7 +523,7 @@ pub fn parse_markers(body: &str) -> Vec<Marker> {
         };
         let attrs = attributes(&t, close + 2);
         let end = attrs.as_ref().map_or(close + 2, |a| a.0);
-        let (color, note) = attrs.map_or((None, String::new()), |a| (a.1, a.2));
+        let (color, id) = attrs.map_or((None, String::new()), |a| (a.1, a.2));
         found.push(Marker {
             from: t.bytes[i],
             to: t.bytes[end],
@@ -534,7 +532,7 @@ pub fn parse_markers(body: &str) -> Vec<Marker> {
             attr_from: t.bytes[close + 2],
             attr_to: t.bytes[end],
             color,
-            note,
+            id,
         });
         i = end;
     }
@@ -558,11 +556,11 @@ pub fn plain_text(body: &str) -> String {
     out
 }
 
-/// The body with every highlight note taken out: the markers, their text and colors stay.
-pub fn strip_notes(body: &str) -> String {
+/// The body with every highlight id taken out, for copying: the markers, their text and colors stay.
+pub fn strip_ids(body: &str) -> String {
     let mut out = String::with_capacity(body.len());
     let mut at = 0;
-    for m in parse_markers(body).iter().filter(|m| !m.note.is_empty()) {
+    for m in parse_markers(body).iter().filter(|m| !m.id.is_empty()) {
         out.push_str(&body[at..m.attr_from]);
         if let Some(color) = m.color {
             out.push('{');
@@ -592,7 +590,7 @@ mod tests {
     struct Expected {
         text: String,
         color: String,
-        note: String,
+        id: String,
     }
 
     #[test]
@@ -609,19 +607,19 @@ mod tests {
                     (
                         case.body[m.text_from..m.text_to].to_string(),
                         m.color.unwrap_or("").to_string(),
-                        m.note,
+                        m.id,
                     )
                 })
                 .collect();
             let expected: Vec<(String, String, String)> = case
                 .markers
                 .iter()
-                .map(|m| (m.text.clone(), m.color.clone(), m.note.clone()))
+                .map(|m| (m.text.clone(), m.color.clone(), m.id.clone()))
                 .collect();
             assert_eq!(found, expected, "markers of {}", case.name);
             assert_eq!(plain_text(&case.body), case.plain, "plain of {}", case.name);
             assert_eq!(
-                strip_notes(&case.body),
+                strip_ids(&case.body),
                 case.stripped,
                 "stripped of {}",
                 case.name
@@ -631,11 +629,12 @@ mod tests {
 
     #[test]
     fn positions_cover_the_marker_and_its_block() {
-        let body = "é ==three=={blue note=\"a hot drink\"} x";
+        let body = "é ==three=={blue id=k7f2m9qa} x";
         let m = &parse_markers(body)[0];
-        assert_eq!(&body[m.from..m.to], "==three=={blue note=\"a hot drink\"}");
+        assert_eq!(&body[m.from..m.to], "==three=={blue id=k7f2m9qa}");
         assert_eq!(&body[m.text_from..m.text_to], "three");
-        assert_eq!(&body[m.attr_from..m.attr_to], "{blue note=\"a hot drink\"}");
+        assert_eq!(&body[m.attr_from..m.attr_to], "{blue id=k7f2m9qa}");
+        assert_eq!(m.id, "k7f2m9qa");
     }
 
     #[test]
@@ -646,7 +645,7 @@ mod tests {
                 serde_json::to_string(body).unwrap()
             ))
         };
-        assert!(payload(r#"A ==cup=={blue note="a "mug" \ | {x}"} of tea."#).is_ok());
+        assert!(payload("A ==cup=={blue id=k7f2m9qa} of tea.").is_ok());
         let marked = format!("=={}==", "a".repeat(crate::format::MAX_TEXT - 4));
         assert!(payload(&marked).is_ok());
         // The marks count: the same text with one more highlight is over the limit.
@@ -670,7 +669,8 @@ mod tests {
             "](".repeat(100_000),
             "<a:".repeat(70_000),
             "$a".repeat(100_000),
-            "==a=={note=\"".repeat(20_000),
+            "==a=={id=".repeat(20_000),
+            "==a=={blue id=abcd ".repeat(20_000),
             "==a==={".repeat(30_000),
         ];
         for body in &hostile {

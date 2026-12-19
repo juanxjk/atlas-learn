@@ -14,6 +14,7 @@ use atlas_core::challenges::{ChallengeSummary, ChallengeTests, ChallengeView};
 use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::folders;
 use atlas_core::format::{self, Item};
+use atlas_core::highlight_notes::HighlightNote;
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::prompt;
 use atlas_core::study::Pool;
@@ -324,6 +325,23 @@ fn update_note(
     app.with(&profile, |db| {
         db.update_note(id, revision, &title, &body, tags, now())
     })
+}
+
+/// The notes of a note's highlights, kept apart from its text.
+#[tauri::command(async)]
+fn highlight_notes(app: State<App>, profile: String, item_id: i64) -> Reply<Vec<HighlightNote>> {
+    app.with(&profile, |db| db.highlight_notes(item_id))
+}
+
+/// Writes or removes (with an empty note) the notes of some highlights of a note.
+#[tauri::command(async)]
+fn set_highlight_notes(
+    app: State<App>,
+    profile: String,
+    item_id: i64,
+    notes: Vec<HighlightNote>,
+) -> Reply<()> {
+    app.with(&profile, |db| db.set_highlight_notes(item_id, &notes))
 }
 
 #[tauri::command(async)]
@@ -803,6 +821,8 @@ fn main() {
             import_content,
             create_note,
             update_note,
+            highlight_notes,
+            set_highlight_notes,
             create_drawing,
             import_excalidraw,
             drawing,

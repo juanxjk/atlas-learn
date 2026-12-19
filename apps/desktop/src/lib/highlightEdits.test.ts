@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeMarker, colorMarkers, countOccurrences, erase, paint, paintAll, paintEvery, removeMarker, removeMarkers } from "./highlightEdits";
+import { changeMarker, colorMarkers, countOccurrences, erase, paint, paintAll, paintEvery, removeMarker, removeMarkers, splitMarker } from "./highlightEdits";
 import { MAX_MARKERS, parseMarkers } from "./highlightSyntax";
 
 const at = (body: string, text: string, nth = 0) => {
@@ -13,10 +13,20 @@ const ok = (e: ReturnType<typeof paint>) => {
 };
 
 describe("painting a highlight", () => {
-  it("wraps the selected text, in a color and with a note", () => {
-    const body = "A cup of tea, please.";
-    expect(ok(paint(body, ...at(body, "cup of tea")))).toBe("A ==cup of tea==, please.");
-    expect(ok(paint(body, ...at(body, "cup of tea"), "blue", 'a "hot" drink'))).toBe('A ==cup of tea=={blue note="a \\"hot\\" drink"}, please.');
+  it("wraps the selected text, in a color", () => {
+    const body = "A cup of tea please.";
+    expect(ok(paint(body, ...at(body, "cup of tea")))).toBe("A ==cup of tea== please.");
+    expect(ok(paint(body, ...at(body, "cup of tea"), "blue"))).toBe("A ==cup of tea=={blue} please.");
+  });
+
+  it("takes in the punctuation that touches the selection, but not a mark inside a word", () => {
+    const body = 'He said: "A cup of tea, please?" It costs 3.5 e.g. now.';
+    expect(ok(paint(body, ...at(body, "tea")))).toBe('He said: "A cup of ==tea,== please?" It costs 3.5 e.g. now.');
+    expect(ok(paint(body, ...at(body, "please")))).toBe('He said: "A cup of tea, ==please?"== It costs 3.5 e.g. now.');
+    expect(ok(paint(body, ...at(body, "A cup")))).toBe('He said: =="A cup== of tea, please?" It costs 3.5 e.g. now.');
+    expect(ok(paint(body, ...at(body, "3")))).toBe('He said: "A cup of tea, please?" It costs ==3==.5 e.g. now.');
+    expect(ok(paint("see (tea)!", 5, 8))).toBe("see ==(tea)!==");
+    expect(ok(paint("¿qué tal?", 1, 4))).toBe("==¿qué== tal?");
   });
 
   it("trims spaces and takes the right copy of a repeated word", () => {
@@ -74,11 +84,11 @@ describe("painting a highlight", () => {
 
   it("round-trips: what is written reads back", () => {
     let body = "The quick brown fox jumps over the lazy dog.";
-    body = ok(paint(body, ...at(body, "quick brown"), "yellow", "fast"));
+    body = ok(paint(body, ...at(body, "quick brown"), "yellow"));
     body = ok(paint(body, ...at(body, "lazy dog"), "pink"));
-    expect(parseMarkers(body).map((m) => [body.slice(m.textFrom, m.textTo), m.color, m.note])).toEqual([
-      ["quick brown", "yellow", "fast"],
-      ["lazy dog", "pink", ""],
+    expect(parseMarkers(body).map((m) => [body.slice(m.textFrom, m.textTo), m.color])).toEqual([
+      ["quick brown", "yellow"],
+      ["lazy dog.", "pink"],
     ]);
   });
 
@@ -101,27 +111,43 @@ describe("painting a highlight", () => {
 
 describe("erasing and changing highlights", () => {
   it("takes part of a highlight off and keeps what is left, with its look", () => {
-    const body = '==one two three=={blue note="n"}';
-    expect(ok(erase(body, ...at(body, "two")))).toBe('==one=={blue note="n"} two ==three=={blue note="n"}');
+    const body = "==one two three=={blue}";
+    expect(ok(erase(body, ...at(body, "two")))).toBe("==one=={blue} two ==three=={blue}");
     expect(ok(erase(body, ...at(body, "one two three")))).toBe("one two three");
     expect(erase("plain", 0, 5)).toEqual({ ok: false, reason: "none" });
   });
 
-  it("removes, recolors and notes a highlight by number", () => {
+  it("removes, recolors and keys the note of a highlight by number", () => {
     const body = "==a== and ==b=={blue} and ==c==";
     expect(ok(removeMarker(body, 1))).toBe("==a== and b and ==c==");
     expect(ok(removeMarkers(body, [0, 2]))).toBe("a and ==b=={blue} and c");
-    expect(ok(changeMarker(body, 0, { color: "pink", note: "first" }))).toBe('==a=={pink note="first"} and ==b=={blue} and ==c==');
-    expect(ok(changeMarker(body, 1, { note: "" }))).toBe("==a== and ==b=={blue} and ==c==");
+    expect(ok(changeMarker(body, 0, { color: "pink", id: "abcd1234" }))).toBe("==a=={pink id=abcd1234} and ==b=={blue} and ==c==");
+    expect(ok(changeMarker("==a=={id=abcd1234}", 0, { id: "" }))).toBe("==a==");
     expect(ok(changeMarker(body, 1, { color: "" }))).toBe("==a== and ==b== and ==c==");
     expect(ok(colorMarkers(body, [0, 2], "green"))).toBe("==a=={green} and ==b=={blue} and ==c=={green}");
     expect(removeMarker(body, 9)).toEqual({ ok: false, reason: "none" });
   });
 
-  it("cuts a note at the limit", () => {
-    const long = "x".repeat(600);
-    const body = ok(changeMarker("==a==", 0, { note: long }));
-    expect(parseMarkers(body)[0].note.length).toBe(500);
+  it("gives the second piece of a cut highlight a new id, and says which note to copy", () => {
+    const body = "==one two three=={blue id=abcd1234}";
+    const edit = erase(body, ...at(body, "two"));
+    if (!edit.ok) throw new Error(edit.reason);
+    const markers = parseMarkers(edit.body);
+    expect(markers.map((m) => [edit.body.slice(m.textFrom, m.textTo), m.color])).toEqual([["one", "blue"], ["three", "blue"]]);
+    expect(markers[0].id).toBe("abcd1234");
+    expect(markers[1].id).not.toBe("abcd1234");
+    expect(markers[1].id).toMatch(/^[a-z0-9]{8}$/);
+    expect(edit.copies).toEqual([{ from: "abcd1234", to: markers[1].id }]);
+  });
+
+  it("splits a highlight into one per word, the note staying with the first", () => {
+    const body = "A ==cup of tea=={blue id=abcd1234} please";
+    const edit = splitMarker(body, 0);
+    expect(ok(edit)).toBe("A ==cup=={blue id=abcd1234} ==of=={blue} ==tea=={blue} please");
+    expect(splitMarker("==one==", 0)).toEqual({ ok: false, reason: "none" });
+    expect(ok(splitMarker("==well-known words==", 0))).toBe("==well-known== ==words==");
+    // Chinese, Japanese and Korean have no spaces to split at: one word, nothing to split.
+    expect(splitMarker("私は==学校に行く==", 0)).toEqual({ ok: false, reason: "none" });
   });
 });
 
@@ -129,7 +155,7 @@ describe("every occurrence", () => {
   it("counts and highlights whole words, outside code and formulas, ignoring case", () => {
     const body = "Tea, tea and teas.\n\n`tea` and $tea$ and (tea)";
     expect(countOccurrences(body, "tea")).toBe(3);
-    expect(ok(paintEvery(body, "tea", "green"))).toBe("==Tea=={green}, ==tea=={green} and teas.\n\n`tea` and $tea$ and (==tea=={green})");
+    expect(ok(paintEvery(body, "tea", "green"))).toBe("==Tea,=={green} ==tea=={green} and teas.\n\n`tea` and $tea$ and ==(tea)=={green}");
   });
 
   it("finds words next to combining marks and in notes with a dotted capital I", () => {

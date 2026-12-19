@@ -8,7 +8,8 @@ vi.mock("./context", () => ({
   useApi: () => ({
     createNote,
     updateNote: vi.fn(),
-    notePhrases: async () => [],
+    highlightNotes: async () => [],
+    setHighlightNotes: vi.fn(),
     setNotePhrases: vi.fn(),
   }),
 }));

@@ -9,7 +9,7 @@ Every note can be highlighted: open a note, select some text and use the buttons
 1. Read the note and select a word, a term or a phrase, or a whole line.
 2. Choose a button that appears next to the selection: **Highlight** to highlight it (press it inside a highlight to take it off), or **Note** to highlight it and add a note. You can also press `H` or `N`.
 
-- A selection that starts or ends inside a word takes the whole word in, and one that crosses paragraphs, list items or table cells highlights each line on its own. A line with a bold name is one highlight.
+- A selection that starts or ends inside a word takes the whole word in, and a comma, full stop, question mark, bracket or quote that touches it is drawn in too, and one that crosses paragraphs, list items or table cells highlights each line on its own. A line with a bold name is one highlight.
 - A highlight that has a note shows a small round badge with three dots floating at its corner and is underlined; its note appears when you hold the mouse over it.
 - Highlighting changes the text of the note, so it is saved with the note, and each change is a version in the note's history. If the note changed somewhere else meanwhile, the highlight is refused instead of overwriting it.
 - You can also highlight in the **Preview** tab while editing, even before saving.
@@ -25,11 +25,11 @@ Every note can be highlighted: open a note, select some text and use the buttons
 - Select text that contains highlights: a button appears with how many are inside it (or press `Delete`). Right after, **Undo** brings everything back for ten seconds.
 - Turn on the **Eraser**, the button next to the Highlighter, and select text: the highlights in it go at once. If you cover only part of a highlight, it is cut short: what is left on each side stays highlighted.
 - Hold `Alt` and click a highlight to remove just that one.
-- Under the text, tick rows in the list (or choose Select all) and remove them together.
+- Under the text, tick rows in the list (or choose Select all, or narrow the list with the filter) and remove them together.
 
 ## Change a highlight
 
-- Click a highlight to write or edit its note and choose **Save**, to give it a **Color**, or to choose **Remove highlight**.
+- Click a highlight to write or edit its note and choose **Save**, to give it a **Color**, to choose **Split into words** (one highlight per word, the note stays with the first), or to choose **Remove highlight**. If it has a note, click again to confirm.
 - A new highlight over an old one replaces what it covers, like a marker pen: the old one keeps the rest. Two highlights of different colors cannot touch: leave a space between them.
 - When the words you select appear more than once, a button “Highlight all” with their number highlights every place at once.
 
@@ -40,10 +40,10 @@ Every note can be highlighted: open a note, select some text and use the buttons
 
 ## Copy your note
 
-- Choose **Copy Markdown without notes** to copy the note's Markdown with its highlights and colors, but without the notes written on them, to share or reuse it.
+- The notes you write on highlights are kept apart from the text, so they never leave with a copy, an export or a search. Choose **Copy Markdown without notes** to copy the note's Markdown with its highlights and colors.
 
 ## Good to know
 
 - Highlights work for any subject: a term in chemistry, a date in history, a word in another language.
 - For Chinese, Japanese and Korean the app works with characters, so a short phrase can be highlighted inside a longer word.
-- A note can have at most 2,000 highlights, and the note's size limit counts the highlights and their notes.
+- A note can have at most 2,000 highlights, and the note's size limit counts the highlights. A new note must be saved before you can add notes to its highlights.

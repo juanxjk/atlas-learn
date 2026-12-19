@@ -186,7 +186,7 @@
     class:hidden={view !== "preview"}
     tabindex="0"
     class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
-  >{#if view === "preview"}<NoteHighlights source={body} change={changeBody} />{/if}</div>
+  >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} change={changeBody} />{/if}</div>
   <div>{t("editor.tags")} <TagInput bind:tags /></div>
   {#if problem}
     <p class="text-bad">{problem.message}</p>

@@ -1,15 +1,18 @@
 // Changing the highlights of a note by changing its Markdown source. Every function takes the source and
-// returns the new source; none touches the page. A highlight is `==text==` with an optional `{color note="…"}`.
-import { type HighlightColor, MAX_MARKERS, MAX_NOTE, formatAttributes, masks, parseMarkers } from "./highlightSyntax";
+// returns the new source; none touches the page. A highlight is `==text==` with an optional `{color id=…}`; its note
+// is kept elsewhere under the id.
+import { type HighlightColor, MAX_MARKERS, formatAttributes, masks, newHighlightId, parseMarkers } from "./highlightSyntax";
 
-export type Edit = { ok: true; body: string; count: number } | { ok: false; reason: "none" | "limit" | "touching" | "invalid" };
+/** A highlight cut in two keeps its id on the first piece; the second gets a new one, and its note is a copy of the first one's. */
+export type Copy = { from: string; to: string };
+export type Edit = { ok: true; body: string; count: number; copies: Copy[] } | { ok: false; reason: "none" | "limit" | "touching" | "invalid" };
 
 /** A highlight in the "plain" text: the source with every marker's `==` and attribute block taken out. */
 interface Span {
   a: number;
   b: number;
   color: HighlightColor;
-  note: string;
+  id: string;
 }
 
 /** The plain text of a source, its highlights as spans of it, and a way to carry a source position over to it. */
@@ -32,7 +35,7 @@ function toPlain(body: string) {
     }
     return index - removed;
   };
-  const spans: Span[] = markers.map((m) => ({ a: map(m.textFrom), b: map(m.textTo), color: m.color, note: m.note }));
+  const spans: Span[] = markers.map((m) => ({ a: map(m.textFrom), b: map(m.textTo), color: m.color, id: m.id }));
   return { plain, map, spans };
 }
 
@@ -90,9 +93,33 @@ function pieces(plain: string, from: number, to: number): [number, number][] {
     while (b > a && /\s/.test(plain[b - 1])) b--;
     // A hard break written as a backslash at the end of a line is not text.
     if (b > a && plain[b - 1] === "\\" && (b === plain.length || plain[b] === "\n" || plain[b] === "\r")) b--;
-    if (b > a) trimmedPieces.push(hoist(plain, a, b));
+    if (b > a) trimmedPieces.push(hoist(plain, ...reach(plain, a, b)));
   }
   return trimmedPieces;
+}
+
+const WORD_CHAR = /[\p{L}\p{N}\p{M}]/u;
+const CLOSING = /^[\p{Pe}\p{Pf}.,;:!?…。，、！？；："'’”]$/u;
+const OPENING = /^[\p{Ps}\p{Pi}¿¡"'“‘]$/u;
+
+/**
+ * Takes in the punctuation that touches a piece: a closing mark right after its last word (`tea,`, `tea?`, `(tea)`)
+ * and an opening one right before its first (`"tea`, `¿tea`). A mark inside a word (`3.5`, `e.g`) is left out.
+ */
+function reach(plain: string, from: number, to: number): [number, number] {
+  let a = from;
+  let b = to;
+  if (WORD_CHAR.test(plain[b - 1] ?? "")) {
+    let e = b;
+    while (e < plain.length && CLOSING.test(plain[e])) e++;
+    if (e > b && !WORD_CHAR.test(plain[e] ?? "")) b = e;
+  }
+  if (WORD_CHAR.test(plain[a] ?? "")) {
+    let s = a;
+    while (s > 0 && OPENING.test(plain[s - 1])) s--;
+    if (s < a && !WORD_CHAR.test(plain[s - 1] ?? "")) a = s;
+  }
+  return [a, b];
 }
 
 const count = (text: string, part: string) => (part ? text.split(part).length - 1 : 0);
@@ -121,9 +148,6 @@ function hoist(plain: string, from: number, to: number): [number, number] {
   return [a, b];
 }
 
-const clean = (note: string) => note.replace(/\s+/g, " ").trim();
-const noteOf = (note: string) => [...clean(note)].slice(0, MAX_NOTE).join("");
-
 /** The source again from the plain text and the highlights of it, or why it cannot be. */
 function build(plain: string, spans: Span[]): Edit {
   const ordered = spans.filter((s) => s.b > s.a).sort((x, y) => x.a - y.a || x.b - y.b);
@@ -133,7 +157,7 @@ function build(plain: string, spans: Span[]): Edit {
     if (last && span.a < last.b) return { ok: false, reason: "invalid" };
     if (last && span.a === last.b) {
       // Two highlights with nothing between cannot be written; with the same look they are one.
-      if (last.color === span.color && last.note === span.note) {
+      if (last.color === span.color && last.id === span.id) {
         last.b = span.b;
         continue;
       }
@@ -142,10 +166,24 @@ function build(plain: string, spans: Span[]): Edit {
     merged.push({ ...span });
   }
   if (merged.length > MAX_MARKERS) return { ok: false, reason: "limit" };
+  // An id belongs to one highlight: a second piece of a cut one gets a new id, and a copy of the note.
+  const taken = new Set(merged.map((span) => span.id).filter(Boolean));
+  const seen = new Set<string>();
+  const copies: Copy[] = [];
+  for (const span of merged) {
+    if (!span.id) continue;
+    if (seen.has(span.id)) {
+      const id = newHighlightId(taken);
+      taken.add(id);
+      copies.push({ from: span.id, to: id });
+      span.id = id;
+    }
+    seen.add(span.id);
+  }
   let body = "";
   let at = 0;
   for (const span of merged) {
-    body += plain.slice(at, span.a) + "==" + plain.slice(span.a, span.b) + "==" + formatAttributes(span.color, span.note);
+    body += plain.slice(at, span.a) + "==" + plain.slice(span.a, span.b) + "==" + formatAttributes(span.color, span.id);
     at = span.b;
   }
   body += plain.slice(at);
@@ -153,8 +191,8 @@ function build(plain: string, spans: Span[]): Edit {
   const back = parseMarkers(body);
   const same =
     back.length === merged.length &&
-    back.every((m, i) => body.slice(m.textFrom, m.textTo) === plain.slice(merged[i].a, merged[i].b) && m.color === merged[i].color && m.note === clean(merged[i].note));
-  return same ? { ok: true, body, count: merged.length } : { ok: false, reason: "invalid" };
+    back.every((m, i) => body.slice(m.textFrom, m.textTo) === plain.slice(merged[i].a, merged[i].b) && m.color === merged[i].color && m.id === merged[i].id);
+  return same ? { ok: true, body, count: merged.length, copies } : { ok: false, reason: "invalid" };
 }
 
 /** The highlights with the part [a, b) taken out of them: a highlight it cuts through becomes two. */
@@ -182,11 +220,11 @@ function tidy(plain: string, spans: Span[]): Span[] {
   return out;
 }
 
-function paintPlain(plain: string, spans: Span[], ranges: [number, number][], color: HighlightColor, note: string): Edit {
+function paintPlain(plain: string, spans: Span[], ranges: [number, number][], color: HighlightColor): Edit {
   let next = spans;
   const fresh: Span[] = [];
   for (const [from, to] of ranges) {
-    for (const [a, b] of pieces(plain, from, to)) fresh.push({ a, b, color, note: noteOf(note) });
+    for (const [a, b] of pieces(plain, from, to)) fresh.push({ a, b, color, id: "" });
   }
   fresh.sort((x, y) => x.a - y.a);
   if (fresh.length === 0) return { ok: false, reason: "none" };
@@ -198,17 +236,17 @@ function paintPlain(plain: string, spans: Span[], ranges: [number, number][], co
 }
 
 /**
- * Highlights the source range [from, to) in a color and with a note. What it covers of other highlights is
+ * Highlights the source range [from, to) in a color. What it covers of other highlights is
  * taken from them, as a marker pen paints: the new one wins and the old one keeps the rest.
  */
-export function paint(body: string, from: number, to: number, color: HighlightColor = "", note = ""): Edit {
-  return paintAll(body, [[from, to]], color, note);
+export function paint(body: string, from: number, to: number, color: HighlightColor = ""): Edit {
+  return paintAll(body, [[from, to]], color);
 }
 
 /** The same for several ranges at once. */
-export function paintAll(body: string, ranges: [number, number][], color: HighlightColor = "", note = ""): Edit {
+export function paintAll(body: string, ranges: [number, number][], color: HighlightColor = ""): Edit {
   const { plain, map, spans } = toPlain(body);
-  return paintPlain(plain, spans, ranges.map(([from, to]) => [map(from), map(to)] as [number, number]), color, note);
+  return paintPlain(plain, spans, ranges.map(([from, to]) => [map(from), map(to)] as [number, number]), color);
 }
 
 /** Takes the highlighting off the source range [from, to): a highlight it cuts through keeps what is outside. */
@@ -233,11 +271,11 @@ export function removeMarkers(body: string, indexes: number[]): Edit {
   return build(plain, spans.filter((_, i) => !gone.has(i)));
 }
 
-/** Changes the color and the note of a highlight, by its number. `undefined` leaves one as it is. */
-export function changeMarker(body: string, index: number, change: { color?: HighlightColor; note?: string }): Edit {
+/** Changes the color or the id (its note's key) of a highlight, by its number. `undefined` leaves one as it is. */
+export function changeMarker(body: string, index: number, change: { color?: HighlightColor; id?: string }): Edit {
   const { plain, spans } = toPlain(body);
   if (!spans[index]) return { ok: false, reason: "none" };
-  const next = spans.map((s, i) => (i === index ? { ...s, color: change.color ?? s.color, note: change.note === undefined ? s.note : noteOf(change.note) } : s));
+  const next = spans.map((s, i) => (i === index ? { ...s, color: change.color ?? s.color, id: change.id ?? s.id } : s));
   return build(plain, next);
 }
 
@@ -289,7 +327,46 @@ export function countOccurrences(body: string, text: string): number {
 }
 
 /** Highlights every occurrence of `text` in the note (whole words, outside code and formulas). */
-export function paintEvery(body: string, text: string, color: HighlightColor = "", note = ""): Edit {
+export function paintEvery(body: string, text: string, color: HighlightColor = ""): Edit {
   const { plain, spans } = toPlain(body);
-  return paintPlain(plain, spans, matchesIn(plain, text), color, note);
+  return paintPlain(plain, spans, matchesIn(plain, text), color);
+}
+
+/** The words of a text, as ranges of it: by the segmenter where there is one (so Chinese and Japanese split too). */
+function wordRanges(text: string): [number, number][] {
+  const found: [number, number][] = [];
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    for (const part of new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)) {
+      if (!part.isWordLike) continue;
+      const last = found[found.length - 1];
+      // `well-known` and `don't` are one word: a single hyphen or apostrophe between letters joins them.
+      if (last && part.index === last[1] + 1 && /['’-]/.test(text[last[1]])) last[1] = part.index + part.segment.length;
+      else found.push([part.index, part.index + part.segment.length]);
+    }
+    return found;
+  }
+  for (const m of text.matchAll(/[\p{L}\p{N}\p{M}]+(?:['’-][\p{L}\p{N}\p{M}]+)*/gu)) found.push([m.index, m.index + m[0].length]);
+  return found;
+}
+
+/** How many words a text has. */
+export function wordCount(text: string): number {
+  return wordRanges(text).length;
+}
+
+/** Replaces a highlight of several words with one highlight per word, in its color; the id (its note) stays with the first. */
+export function splitMarker(body: string, index: number): Edit {
+  const { plain, spans } = toPlain(body);
+  const span = spans[index];
+  if (!span) return { ok: false, reason: "none" };
+  const words = wordRanges(plain.slice(span.a, span.b));
+  if (words.length < 2) return { ok: false, reason: "none" };
+  const pieces: Span[] = words.map(([a, b], i) => {
+    const [x, y] = hoist(plain, span.a + a, span.a + b);
+    return { a: Math.max(span.a, x), b: Math.min(span.b, y), color: span.color, id: i === 0 ? span.id : "" };
+  });
+  // A mark between two words (`a-b`, a comma) is left out of the highlights; the words keep a space or mark between them.
+  const edit = build(plain, [...spans.filter((_, i) => i !== index), ...pieces]);
+  // Words with nothing between them (Chinese, Japanese) join back into the same highlight: nothing was split.
+  return edit.ok && edit.body === body ? { ok: false, reason: "none" } : edit;
 }

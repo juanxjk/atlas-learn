@@ -4,14 +4,39 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_COLOR_KEY, defaultColor, setDefaultColor } from "./defaultColor.svelte";
 import NoteHighlights from "./NoteHighlights.svelte";
 
+// The notes of the highlights are kept in the database under the id each one has in the text.
+const api = {
+  highlightNotes: vi.fn(async () => [] as { id: string; note: string }[]),
+  setHighlightNotes: vi.fn(async (_itemId: number, _notes: { id: string; note: string }[]) => {}),
+};
+vi.mock("./context", () => ({ useApi: () => api }));
+
 // jsdom has no layout: a selection sits at the top left of the window.
 Range.prototype.getBoundingClientRect = () => new DOMRect(300, 200, 60, 18);
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+Element.prototype.scrollIntoView ??= () => {};
+// jsdom has no modal dialogs.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute("open");
+  this.dispatchEvent(new Event("close"));
+};
 const mounted: ReturnType<typeof mount>[] = [];
+/** Opens the window with the list of highlights. */
+const openList = (target: HTMLElement) => {
+  ([...target.querySelectorAll("button")].find((b) => /^\s*Highlights: \d+/.test(b.textContent ?? "")) as HTMLElement).click();
+  flushSync();
+};
 let host: { source: string } = { source: "" };
 const change = vi.fn(async (_body: string) => {});
 
 beforeEach(() => {
+  api.highlightNotes.mockReset();
+  api.highlightNotes.mockImplementation(async () => []);
+  api.setHighlightNotes.mockReset();
+  api.setHighlightNotes.mockImplementation(async () => {});
   change.mockReset();
   change.mockImplementation(async () => {});
   setDefaultColor("");
@@ -25,10 +50,11 @@ afterEach(() => {
   window.getSelection()?.removeAllRanges();
 });
 
-async function open(source: string) {
+async function open(source: string, itemId: number | null = 5) {
   const target = document.body.appendChild(document.createElement("div"));
   // Like a real parent: what is stored comes back as the new text.
   const props = $state({
+    itemId: itemId ?? undefined,
     source,
     change: async (body: string) => {
       await change(body);
@@ -77,7 +103,8 @@ const lastBody = () => change.mock.calls.at(-1)?.[0];
 
 describe("highlighting in the preview", () => {
   it("shows the highlights written in the text, with colors and a note badge", async () => {
-    const target = await open('A ==cup of tea=={blue note="hot"} and ==cake==.');
+    api.highlightNotes.mockImplementation(async () => [{ id: "abcd1234", note: "hot" }]);
+    const target = await open("A ==cup of tea=={blue id=abcd1234} and ==cake==.");
     expect([...target.querySelectorAll("mark.hl")].map((m) => m.textContent)).toEqual(["cup of tea", "cake"]);
     expect(mark(target).getAttribute("data-color")).toBe("blue");
     expect(mark(target).hasAttribute("data-note")).toBe(true);
@@ -90,7 +117,8 @@ describe("highlighting in the preview", () => {
     expect([...toolbar(target)!.querySelectorAll("button")].map((b) => b.textContent!.trim())).toEqual(["Highlight", "Note"]);
     named(target, "Highlight").click();
     await settle();
-    expect(lastBody()).toBe("A ==cup of tea==, please.");
+    // The comma that touches the words is drawn in.
+    expect(lastBody()).toBe("A ==cup of tea,== please.");
   });
 
   it("uses the default color, snaps to whole words and keeps one bar across bold text", async () => {
@@ -139,7 +167,7 @@ describe("highlighting in the preview", () => {
     change.mockImplementation(async () => {});
     named(mounted2, "Note").click();
     await settle();
-    expect(lastBody()).toBe("A cup of ==tea==, please.");
+    expect(lastBody()).toBe("A cup of ==tea,== please.");
   });
 
   it("refuses text it cannot place and says so", async () => {
@@ -165,7 +193,7 @@ describe("highlighting in the preview", () => {
 });
 
 describe("the panel of a highlight", () => {
-  it("saves a note and changes the color, in the text", async () => {
+  it("stores a note in the database under a new id, and the text only gets the id", async () => {
     const target = await open("A ==cup of tea== please");
     mark(target).click();
     flushSync();
@@ -177,19 +205,71 @@ describe("the panel of a highlight", () => {
     flushSync();
     named(target, "Save").click();
     await settle();
-    expect(lastBody()).toBe('A ==cup of tea=={note="hot \\"and\\" sweet"} please');
+    const stored = api.setHighlightNotes.mock.calls.at(-1)!;
+    expect(stored[0]).toBe(5);
+    expect(stored[1]).toEqual([{ id: expect.stringMatching(/^[a-z0-9]{8}$/), note: 'hot "and" sweet' }]);
+    // The note is stored before the text that names it, and never goes into the text.
+    expect(lastBody()).toBe(`A ==cup of tea=={id=${stored[1][0].id}} please`);
+    expect(lastBody()).not.toContain("hot");
+  });
+
+  it("changes a note under its own id, and clears it by taking the id off", async () => {
+    api.highlightNotes.mockImplementation(async () => [{ id: "abcd1234", note: "old" }]);
+    const target = await open("A ==cup of tea=={id=abcd1234} please");
+    mark(target).click();
+    flushSync();
+    const field = toolbar(target)!.querySelector<HTMLInputElement>("input")!;
+    expect(field.value).toBe("old");
+    field.value = "new";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    named(target, "Save").click();
+    await settle();
+    expect(api.setHighlightNotes).toHaveBeenLastCalledWith(5, [{ id: "abcd1234", note: "new" }]);
+    expect(change).not.toHaveBeenCalled();
+    mark(target).click();
+    flushSync();
+    const again = toolbar(target)!.querySelector<HTMLInputElement>("input")!;
+    again.value = "";
+    again.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    named(target, "Save").click();
+    await settle();
+    expect(api.setHighlightNotes).toHaveBeenLastCalledWith(5, [{ id: "abcd1234", note: "" }]);
+    expect(lastBody()).toBe("A ==cup of tea== please");
+  });
+
+  it("does not store a note for a note that is not saved yet", async () => {
+    const target = await open("A ==cup== please", null);
+    expect([...target.querySelectorAll("button")].some((b) => b.title === "Add a note to this phrase")).toBe(false);
+    mark(target).click();
+    flushSync();
+    const field = toolbar(target)!.querySelector<HTMLInputElement>("input")!;
+    field.value = "x";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    named(target, "Save").click();
+    await settle();
+    expect(api.setHighlightNotes).not.toHaveBeenCalled();
+    expect(change.mock.calls).toEqual([]);
+    expect(target.textContent).toContain("Save the note before adding notes");
   });
 
   it("changes the color and removes the highlight", async () => {
-    const target = await open('A ==cup of tea=={note="n"} please');
+    api.highlightNotes.mockImplementation(async () => [{ id: "abcd1234", note: "n" }]);
+    const target = await open("A ==cup of tea=={id=abcd1234} please");
     mark(target).click();
     flushSync();
     toolbar(target)!.querySelector<HTMLElement>('[aria-label="Green"]')!.click();
     await settle();
-    expect(lastBody()).toBe('A ==cup of tea=={green note="n"} please');
+    expect(lastBody()).toBe("A ==cup of tea=={green id=abcd1234} please");
     mark(target).click();
     flushSync();
+    // The highlight has a note, so removing it asks twice.
     named(target, "Remove highlight").click();
+    await settle();
+    expect(lastBody()).toBe("A ==cup of tea=={green id=abcd1234} please");
+    named(target, "Confirm").click();
     await settle();
     expect(lastBody()).toBe("A cup of tea please");
   });
@@ -233,7 +313,8 @@ describe("the panel of a highlight", () => {
 describe("what is open when the text changes under it", () => {
   it("lets go of ticked rows and the panel when the highlights change, but not for a color", async () => {
     const target = await open("==a== and ==b== and ==c==");
-    const boxes = target.querySelectorAll<HTMLInputElement>("details li input[type=checkbox]");
+    openList(target);
+    const boxes = target.querySelectorAll<HTMLInputElement>("dialog li input[type=checkbox]");
     boxes[2].click();
     flushSync();
     expect(target.textContent).toContain("Remove selected (1)");
@@ -260,6 +341,110 @@ describe("what is open when the text changes under it", () => {
   });
 });
 
+describe("the list window", () => {
+  it("is a window opened from a button, and a row opens the panel of its highlight", async () => {
+    const target = await open("==a== and ==b==");
+    expect(target.querySelector("dialog")).toBeNull();
+    openList(target);
+    expect(target.querySelector("dialog")).not.toBeNull();
+    expect(target.querySelector("dialog")!.getAttribute("aria-label")).toBe("Highlights: 2");
+    target.querySelectorAll<HTMLElement>("dialog li button[data-panel-opener]")[1].click();
+    await settle();
+    flushSync();
+    expect(target.querySelector("dialog")).toBeNull();
+    expect(toolbar(target)).not.toBeNull();
+  });
+
+  it("closes with its X and has no button when there are no highlights", async () => {
+    const target = await open("==a==");
+    openList(target);
+    (target.querySelector('dialog button[aria-label="Close the list"]') as HTMLElement).click();
+    flushSync();
+    expect(target.querySelector("dialog")).toBeNull();
+    const none = await open("nothing here");
+    expect([...none.querySelectorAll("button")].some((b) => /Highlights: \d/.test(b.textContent ?? ""))).toBe(false);
+  });
+});
+
+describe("the restored features", () => {
+  it("splits a highlight into words from its panel, keeping the color and the note on the first", async () => {
+    const target = await open("A ==cup of tea=={blue id=abcd1234} please");
+    mark(target).click();
+    flushSync();
+    named(target, "Split into words").click();
+    await settle();
+    expect(lastBody()).toBe("A ==cup=={blue id=abcd1234} ==of=={blue} ==tea=={blue} please");
+    expect(target.textContent).toContain("Split into 3 words");
+  });
+
+  it("does not offer to split a single word", async () => {
+    const target = await open("A ==cup== please");
+    mark(target).click();
+    flushSync();
+    expect([...toolbar(target)!.querySelectorAll("button")].some((b) => b.textContent?.includes("Split into words"))).toBe(false);
+  });
+
+  it("narrows the list with the filter, by text or by note", async () => {
+    api.highlightNotes.mockImplementation(async () => [{ id: "abcd1234", note: "a hot drink" }]);
+    const target = await open("==cup=={id=abcd1234} and ==cake== and ==lemon==");
+    openList(target);
+    const rows = () => target.querySelectorAll("dialog li").length;
+    expect(rows()).toBe(3);
+    const field = target.querySelector<HTMLInputElement>('input[type="search"]')!;
+    field.value = "lem";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(rows()).toBe(1);
+    field.value = "HOT";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(rows()).toBe(1);
+    expect(target.querySelector("dialog li")?.textContent).toContain("cup");
+  });
+
+  it("asks twice before removing highlights that carry notes, in the selection, the list and the ticked rows", async () => {
+    api.highlightNotes.mockImplementation(async () => [{ id: "abcd1234", note: "n" }]);
+    const target = await open("==cup=={id=abcd1234} and ==cake==");
+    openList(target);
+    // The list's X.
+    const x = () => target.querySelector<HTMLElement>('dialog li button[aria-label^="Remove the highlight"]')!;
+    x().click();
+    await settle();
+    flushSync();
+    expect(change).not.toHaveBeenCalled();
+    expect(x().title).toBe("Click again to remove the highlight and its note");
+    x().click();
+    await settle();
+    expect(lastBody()).toBe("cup and ==cake==");
+    // Ticked rows, one with a note.
+    change.mockClear();
+    const again = await open("==cup=={id=abcd1234} and ==cake==");
+    openList(again);
+    again.querySelector<HTMLInputElement>('dialog li input[type="checkbox"]')!.click();
+    flushSync();
+    const removeTicked = () => [...again.querySelectorAll("dialog button")].find((b) => /Remove selected|Confirm/.test(b.textContent ?? "")) as HTMLElement;
+    removeTicked().click();
+    await settle();
+    expect(change).not.toHaveBeenCalled();
+    expect(removeTicked().textContent).toContain("Confirm");
+    removeTicked().click();
+    await settle();
+    expect(lastBody()).toBe("cup and ==cake==");
+  });
+
+  it("copies the note when a highlight with one is cut in two", async () => {
+    api.highlightNotes.mockImplementation(async () => [{ id: "abcd1234", note: "hot" }]);
+    const target = await open("==one two three=={blue id=abcd1234}");
+    defaultColor.eraser = true;
+    selectText(target, "two");
+    await settle();
+    const stored = api.setHighlightNotes.mock.calls.at(-1)!;
+    expect(stored[1]).toEqual([{ id: expect.stringMatching(/^[a-z0-9]{8}$/), note: "hot" }]);
+    expect(stored[1][0].id).not.toBe("abcd1234");
+    expect(lastBody()).toBe(`==one=={blue id=abcd1234} two ==three=={blue id=${stored[1][0].id}}`);
+  });
+});
+
 describe("every occurrence", () => {
   it("offers to highlight every place the selected words appear", async () => {
     const target = await open("Tea is nice. I like tea. Teas differ.");
@@ -272,7 +457,7 @@ describe("every occurrence", () => {
     finish();
     named(target, "Highlight all (2)").click();
     await settle();
-    expect(lastBody()).toBe("==Tea== is nice. I like ==tea==. Teas differ.");
+    expect(lastBody()).toBe("==Tea== is nice. I like ==tea.== Teas differ.");
   });
 
   it("is not offered for words that appear once", async () => {
@@ -303,11 +488,12 @@ describe("the pen, the eraser and the list", () => {
 
   it("removes ticked rows of the list in one change", async () => {
     const target = await open("==a== and ==b== and ==c==");
-    const boxes = target.querySelectorAll<HTMLInputElement>("details li input[type=checkbox]");
+    openList(target);
+    const boxes = target.querySelectorAll<HTMLInputElement>("dialog li input[type=checkbox]");
     boxes[0].click();
     boxes[2].click();
     flushSync();
-    ([...target.querySelectorAll("details button")].find((b) => b.textContent?.includes("Remove selected (2)")) as HTMLElement).click();
+    ([...target.querySelectorAll("dialog button")].find((b) => b.textContent?.includes("Remove selected (2)")) as HTMLElement).click();
     await settle();
     expect(lastBody()).toBe("a and ==b== and c");
   });
@@ -315,11 +501,12 @@ describe("the pen, the eraser and the list", () => {
   it("copies the Markdown without the notes", async () => {
     const writeText = vi.fn(async (_text: string) => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    const target = await open('A ==cup=={blue note="secret"} and ==tea==');
-    ([...target.querySelectorAll("button")].find((b) => b.textContent?.includes("Copy Markdown without notes")) as HTMLElement).click();
+    const target = await open("A ==cup=={blue id=abcd1234} and ==tea==");
+    (target.querySelector('button[aria-label="Copy Markdown without notes"]') as HTMLElement).click();
     await settle();
     expect(writeText).toHaveBeenCalledWith("A ==cup=={blue} and ==tea==");
-    expect(target.textContent).toContain("Markdown copied");
+    // A small tooltip on the button, not a message in the page.
+    expect(target.querySelector(".phrase-tip[role=status]")?.textContent).toBe("Copied");
   });
 
   it("does not add highlights to a note that is already at the size limit", async () => {

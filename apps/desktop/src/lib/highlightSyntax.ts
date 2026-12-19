@@ -1,4 +1,5 @@
-// Highlights written in the text of a note: `==text==`, or `==text=={blue note="a hot drink"}`.
+// Highlights written in the text of a note: `==text==`, or `==text=={blue id=k7f2m9qa}`. The note of a highlight is not
+// in the text: it is kept in the database under the id, so it never leaves with the text.
 // Pure functions on the Markdown source; nothing here touches the page. See docs/editor.md.
 
 export const HIGHLIGHT_COLORS = ["yellow", "green", "blue", "pink", "orange", "purple"] as const;
@@ -21,7 +22,8 @@ export interface Marker {
   attrFrom: number;
   attrTo: number;
   color: HighlightColor;
-  note: string;
+  /** The key of the note of this highlight, kept in the database; empty when it has none. */
+  id: string;
 }
 
 const COLOR_NAME = new RegExp(`^(?:${HIGHLIGHT_COLORS.join("|")})$`);
@@ -137,40 +139,27 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
   return { code, escaped };
 }
 
+/** An id is a short opaque key for the note of a highlight, which is kept apart from the text. */
+export const HIGHLIGHT_ID = /^[a-z0-9]{4,16}$/;
+
 /** The attribute block that starts at `at` (a `{`), or `null` when it is not a valid one. */
-function attributes(body: string, at: number): { end: number; color: HighlightColor; note: string } | null {
+function attributes(body: string, at: number): { end: number; color: HighlightColor; id: string } | null {
   if (body[at] !== "{") return null;
   let i = at + 1;
   let color: HighlightColor = "";
-  let note = "";
+  let id = "";
   let seenColor = false;
-  let seenNote = false;
+  let seenId = false;
   for (;;) {
     while (body[i] === " ") i++;
-    if (body[i] === "}") return { end: i + 1, color, note };
-    if (body.startsWith('note="', i)) {
-      if (seenNote) return null;
-      i += 6;
-      let text = "";
-      for (;;) {
-        const c = body[i];
-        if (c === undefined || c === "\n") return null;
-        if (c === "\\") {
-          const next = body[i + 1];
-          if (next !== '"' && next !== "\\" && next !== "|") return null;
-          text += next;
-          i += 2;
-        } else if (c === '"') {
-          i++;
-          break;
-        } else {
-          text += c;
-          i++;
-        }
-      }
-      if ([...text].length > MAX_NOTE) return null;
-      note = text;
-      seenNote = true;
+    if (body[i] === "}") return { end: i + 1, color, id };
+    if (body.startsWith("id=", i)) {
+      if (seenId) return null;
+      const token = /^[a-z0-9]+/.exec(body.slice(i + 3, i + 3 + 17))?.[0] ?? "";
+      if (!HIGHLIGHT_ID.test(token)) return null;
+      id = token;
+      seenId = true;
+      i += 3 + token.length;
       continue;
     }
     const word = /^[a-z]+/.exec(body.slice(i, i + 12))?.[0];
@@ -235,25 +224,24 @@ export function parseMarkers(body: string): Marker[] {
       attrFrom: close + 2,
       attrTo: end,
       color: attrs?.color ?? "",
-      note: attrs?.note ?? "",
+      id: attrs?.id ?? "",
     });
     i = end;
   }
   return found;
 }
 
-/** `{blue note="…"}` for a color and a note, or an empty string when there is neither. */
-export function formatAttributes(color: HighlightColor, note: string): string {
+/** `{blue id=k7f2m9qa}` for a color and an id, or an empty string when there is neither. */
+export function formatAttributes(color: HighlightColor, id: string): string {
   const parts: string[] = [];
   if (color) parts.push(color);
-  const clean = note.replace(/\s+/g, " ").trim();
-  if (clean) parts.push(`note="${clean.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\|/g, "\\|")}"`);
+  if (id) parts.push(`id=${id}`);
   return parts.length ? `{${parts.join(" ")}}` : "";
 }
 
-/** The source of a note with every highlight note taken out: the markers, their text and colors stay. */
-export function stripNotes(body: string): string {
-  const markers = parseMarkers(body).filter((m) => m.note !== "");
+/** The source of a note with every id taken out, for copying: the markers, their text and colors stay. */
+export function stripIds(body: string): string {
+  const markers = parseMarkers(body).filter((m) => m.id !== "");
   if (markers.length === 0) return body;
   let out = "";
   let at = 0;
@@ -262,4 +250,14 @@ export function stripNotes(body: string): string {
     at = m.attrTo;
   }
   return out + body.slice(at);
+}
+
+/** A new id that no highlight of the note uses yet. */
+export function newHighlightId(taken: ReadonlySet<string>): string {
+  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  for (;;) {
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    const id = [...bytes].map((b) => alphabet[b % alphabet.length]).join("");
+    if (!taken.has(id)) return id;
+  }
 }

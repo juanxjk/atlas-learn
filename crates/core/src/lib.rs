@@ -9,6 +9,7 @@ pub mod exam;
 pub mod export;
 pub mod folders;
 pub mod format;
+pub mod highlight_notes;
 pub mod highlights;
 pub mod learned;
 pub mod notes;
