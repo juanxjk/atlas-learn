@@ -1,50 +1,49 @@
-# Resaltar tus notas
+# Resalta tus notas
 
-## Los resaltados siempre están activos
+## Los resaltados son parte de tu nota
 
-Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa el marcador que aparece sobre el texto. No hay nada que activar.
+Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa los botones que aparecen junto a él. Un resaltado se escribe en el propio texto de la nota (como `==texto==`), así que se queda en las mismas palabras cuando editas, mueves o pegas el texto alrededor. No hay nada que activar.
 
-## Resaltar lo que lees
+## Resalta lo que lees
 
-1. Lee la nota y selecciona una palabra, un término o una frase.
-2. Elige un botón que aparece junto a la selección: **Resaltar** para resaltar solo ese lugar, o **Nota** para añadirle una nota. También puedes pulsar `H` o `N`.
+1. Lee la nota y selecciona una palabra, un término, una frase o una línea entera.
+2. Elige un botón que aparece junto a la selección: **Resaltar** para resaltarla (púlsalo dentro de un resaltado para quitarlo), o **Nota** para resaltarla y escribir una nota. También puedes pulsar `H` o `N`.
 
-- Un resaltado marca solo el lugar que seleccionaste. En su panel puedes hacer que valga en todos los lugares donde aparece el texto (mira abajo).
-- Un resaltado que tiene nota muestra una pequeña insignia redonda con tres puntos en su esquina, y la nota aparece cuando dejas el ratón encima.
-- Si cambias las palabras de un resaltado en la nota, pasa al grupo «No están en el texto» de la lista. Ábrelo ahí y elige **Renombrar resaltado** para apuntarlo a las palabras nuevas, manteniendo la nota.
-- Las mayúsculas no importan, pero los acentos sí: dos palabras que se diferencian por un acento son palabras distintas.
-- También puedes resaltar mientras editas una nota guardada, en la pestaña **Vista previa**, una vez guardados los cambios.
-- Las fórmulas y el código no se pueden resaltar, así que resalta las palabras de alrededor.
-- Si seleccionas un texto que cruza párrafos o palabras en negrita, o es más largo que una frase, **Resaltar** marca cada trozo de texto por separado (un nombre en negrita y la línea después son dos trozos), y **Deshacer** los quita todos otra vez.
+- Una selección que empieza o termina en medio de una palabra toma la palabra entera, y una que cruza párrafos, elementos de lista o celdas de tabla resalta cada línea por separado. Una línea con un nombre en negrita es un solo resaltado.
+- Un resaltado con nota muestra una pequeña insignia redonda con tres puntos en la esquina y está subrayado; la nota aparece al pasar el ratón por encima.
+- Resaltar cambia el texto de la nota, así que se guarda con la nota, y cada cambio es una versión en su historial. Si la nota cambió en otro sitio mientras tanto, el resaltado se rechaza en vez de sobrescribirla.
+- También puedes resaltar en la pestaña **Vista previa** mientras editas, incluso antes de guardar.
+- El código y las fórmulas no se pueden resaltar; resalta las palabras de alrededor.
 
-## Usar el marcador
+## Usa el marcador
 
-- Encima del texto, el lápiz **Marcador** funciona como el marcador de cualquier app de notas. Elige un color con la flecha junto a él, y cada nuevo resaltado empieza en ese color. La elección vale para todas tus notas y se queda en este equipo.
-- Con un texto seleccionado, pulsa el lápiz para resaltarlo. Sin selección, púlsalo para encender el marcador: todo lo que selecciones se resalta al instante, hasta que vuelvas a pulsar el lápiz o pulses `Esc`.
+- Sobre el texto, el lápiz **Marcador** funciona como el marcador de cualquier app de notas. Elige un color con la flecha de al lado, y cada resaltado nuevo empieza en ese color. La elección es la misma para todas tus notas y se queda en este ordenador.
+- Con un texto seleccionado, pulsa el lápiz para resaltarlo. Sin nada seleccionado, púlsalo para encender el marcador: todo lo que selecciones se resalta al instante, hasta que pulses el lápiz otra vez o `Esc`.
 
-## Quitar varios resaltados a la vez
+## Quita resaltados
 
-- Selecciona un texto que contiene resaltados, como una frase que dividiste en palabras: aparece un botón con cuántos resaltados hay dentro (o pulsa `Supr`). Un resaltado que la selección solo corta se mantiene. Si se perderían notas, púlsalo una segunda vez para confirmar.
-- Justo después, un enlace **Deshacer** lo devuelve todo durante diez segundos.
-- Para limpiar rápido, activa el Borrador, el botón junto al Marcador, y selecciona texto: los resaltados que tenga desaparecen al instante (los que tienen nota se quedan). Si cubres solo una parte de un resaltado, se recorta: lo que queda a cada lado sigue resaltado, y Deshacer lo devuelve entero. Mantén `Alt` y haz clic en un resaltado para quitar solo ese.
+- Selecciona un texto que tenga resaltados: aparece un botón con cuántos hay en él (o pulsa `Delete`). Justo después, **Deshacer** lo devuelve todo durante diez segundos.
+- Enciende el **Borrador**, el botón junto al marcador, y selecciona un texto: los resaltados en él desaparecen al instante. Si cubres solo parte de un resaltado, se acorta: lo que queda a cada lado sigue resaltado.
+- Mantén `Alt` y haz clic en un resaltado para quitar solo ese.
+- Debajo del texto, marca filas de la lista (o elige Seleccionar todos) y quítalas juntas.
 
-## Cambiar o quitar un resaltado
+## Cambia un resaltado
 
-- Haz clic en una frase resaltada para escribir o editar su nota, darle un **Color**, elegir **Dividir en palabras** (un resaltado por palabra; un resaltado hecho en un solo lugar se divide solo allí), o elegir **Quitar resaltado**. Si tiene nota, haz clic otra vez para confirmar.
-- Para un texto que aparece más de una vez, el panel también ofrece **Este lugar** o En todas partes: un resaltado puede marcar solo el lugar donde hiciste clic, o todos los lugares donde aparece el texto.
-- Donde los resaltados se superponen, un resaltado más grande y más nuevo que marca solo algunos lugares cubre al más pequeño que está debajo; en todos los demás casos el más pequeño queda encima.
+- Haz clic en un resaltado para escribir o editar su nota y elegir **Guardar**, para darle un **Color**, o para elegir **Quitar resaltado**.
+- Un resaltado nuevo sobre uno antiguo reemplaza lo que cubre, como un marcador: el antiguo conserva el resto. Dos resaltados de colores distintos no pueden tocarse: deja un espacio entre ellos.
+- Cuando las palabras que seleccionas aparecen más de una vez, un botón “Resaltar todos” con su número resalta todos los lugares de una vez.
 
 ## Cuando editas el texto
 
-- Un resaltado sigue a sus palabras. Si cambias las palabras de un resaltado, o las borras, se queda en la lista en No están en el texto con su nota, y puedes quitarlo o conservarlo. Para un resaltado hecho en un solo lugar, **Resaltar en todas partes** lo trae de vuelta donde el texto todavía aparece. **Quitar los que no tienen nota** limpia los que no necesitas.
-- Los resaltados quedan ligados a la nota guardada: mientras una nota tiene cambios sin guardar, no se pueden añadir resaltados nuevos en ella.
+- Los resaltados son parte del texto, así que editar dentro de uno, añadirle palabras, moverlo o pegarlo lo mantiene: nunca pierdes un resaltado por editar.
+- Si borras las palabras resaltadas, el resaltado se va con ellas. Si editas el texto de la nota en un editor de Markdown fuera de la app, `==texto==` es como se escriben los resaltados.
 
-## Ver tus resaltados
+## Copia tu nota
 
-- Debajo del texto, una lista muestra tus resaltados con sus notas. Elige la frase para abrir su panel, o la X para quitarla. Las frases que ya no están en el texto lo indican. Para quitar varias, marca sus casillas (mantén Shift para marcar un intervalo, o marca Seleccionar todos), si quieres reduce la lista con el filtro, y elige Quitar seleccionados; **Deshacer** lo devuelve todo.
+- Elige **Copiar Markdown sin notas** para copiar el Markdown de la nota con los resaltados y los colores, pero sin las notas escritas en ellos, para compartirlo o reutilizarlo.
 
-## Conviene saber
+## Bueno saber
 
-- Los resaltados sirven para cualquier materia: un término de química, una fecha de historia, una palabra de otro idioma.
-- Para chino, japonés y coreano la app compara caracteres, no palabras, así que una frase corta puede resaltarse dentro de una palabra más larga.
-- Resaltar nunca cambia el texto de la nota.
+- Los resaltados sirven para cualquier tema: un término de química, una fecha de historia, una palabra de otro idioma.
+- Para chino, japonés y coreano la app trabaja con caracteres, así que una frase corta se puede resaltar dentro de una palabra más larga.
+- Una nota puede tener como máximo 2.000 resaltados, y el límite de tamaño de la nota cuenta los resaltados y sus notas.

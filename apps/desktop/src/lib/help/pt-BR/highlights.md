@@ -1,50 +1,49 @@
-# Destacar suas notas
+# Destaque suas notas
 
-## Os destaques estão sempre ativos
+## Os destaques fazem parte da sua nota
 
-Toda nota pode ter destaques: abra uma nota, selecione um texto e use o marcador que aparece acima do texto. Não há nada para ativar.
+Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões que aparecem ao lado dele. Um destaque é escrito no próprio texto da nota (como `==texto==`), então ele continua nas mesmas palavras quando você edita, move ou cola o texto ao redor. Não há nada para ativar.
 
-## Destacar o que você lê
+## Destaque o que você lê
 
-1. Leia a nota e selecione uma palavra, um termo ou uma frase.
-2. Escolha um botão que aparece ao lado da seleção: **Destacar** para destacar só aquele lugar, ou **Nota** para adicionar uma nota. Você também pode apertar `H` ou `N`.
+1. Leia a nota e selecione uma palavra, um termo, uma frase ou uma linha inteira.
+2. Escolha um botão que aparece ao lado da seleção: **Destacar** para destacá-la (aperte dentro de um destaque para tirá-lo), ou **Nota** para destacá-la e escrever uma nota. Você também pode apertar `H` ou `N`.
 
-- Um destaque marca só o lugar que você selecionou. No painel dele, você pode fazê-lo valer em todo lugar onde o texto aparece (veja abaixo).
-- Um destaque que tem nota mostra um pequeno selo redondo com três pontos no canto dele, e a nota aparece quando você segura o mouse sobre ele.
-- Se você muda as palavras de um destaque na nota, ele vai para o grupo “Não estão no texto” da lista. Abra-o ali e escolha **Renomear destaque** para apontá-lo para as palavras novas, mantendo a nota.
-- Letras maiúsculas não importam, mas acentos sim: duas palavras que diferem por um acento são palavras diferentes.
-- Você também pode destacar enquanto edita uma nota salva, na aba **Prévia**, depois de salvar as mudanças.
-- Fórmulas e código não podem ser destacados, então destaque as palavras ao redor deles.
-- Se você selecionar um texto que cruza parágrafos ou palavras em negrito, ou é maior que uma frase, **Destacar** marca cada pedaço de texto separadamente (um nome em negrito e a linha depois dele são dois pedaços), e **Desfazer** tira todos de volta.
+- Uma seleção que começa ou termina no meio de uma palavra leva a palavra inteira, e uma que cruza parágrafos, itens de lista ou células de tabela destaca cada linha separadamente. Uma linha com um nome em negrito é um só destaque.
+- Um destaque com nota mostra um pequeno selo redondo com três pontos no canto e fica sublinhado; a nota aparece quando você passa o mouse sobre ele.
+- Destacar muda o texto da nota, então fica salvo com a nota, e cada mudança é uma versão no histórico dela. Se a nota mudou em outro lugar nesse meio tempo, o destaque é recusado em vez de sobrescrevê-la.
+- Você também pode destacar na aba **Prévia** enquanto edita, mesmo antes de salvar.
+- Código e fórmulas não podem ser destacados; destaque as palavras ao redor.
 
-## Usar o marca-texto
+## Use o marca-texto
 
-- Acima do texto, a caneta **Marca-texto** funciona como o marcador de qualquer app de notas. Escolha uma cor na seta ao lado dela, e todo novo destaque começa nessa cor. A escolha vale para todas as suas notas e fica neste computador.
-- Com um texto selecionado, aperte a caneta para destacá-lo. Sem seleção, aperte-a para ligar o marca-texto: tudo o que você selecionar é destacado na hora, até você apertar a caneta de novo ou apertar `Esc`.
+- Acima do texto, a caneta **Marca-texto** funciona como o marca-texto de qualquer app de notas. Escolha uma cor com a seta ao lado, e todo novo destaque começa nessa cor. A escolha vale para todas as suas notas e fica neste computador.
+- Com um texto selecionado, aperte a caneta para destacá-lo. Sem nada selecionado, aperte-a para ligar o marca-texto: tudo o que você selecionar é destacado na hora, até apertar a caneta de novo ou `Esc`.
 
-## Remover vários destaques de uma vez
+## Remova destaques
 
-- Selecione um texto que contém destaques, como uma frase que você dividiu em palavras: aparece um botão com quantos destaques estão dentro dele (ou aperte `Delete`). Um destaque que a seleção só corta é mantido. Se notas forem perdidas, aperte uma segunda vez para confirmar.
-- Logo depois, um link **Desfazer** traz tudo de volta por dez segundos.
-- Para limpar rápido, ligue a Borracha, o botão ao lado do Marca-texto, e selecione texto: os destaques dele somem na hora (os que têm nota ficam). Se você cobrir só uma parte de um destaque, ele é cortado: o que sobra de cada lado continua destacado, e Desfazer o traz de volta inteiro. Segure `Alt` e clique em um destaque para remover só aquele.
+- Selecione um texto que tenha destaques: aparece um botão com quantos há nele (ou aperte `Delete`). Logo depois, **Desfazer** traz tudo de volta por dez segundos.
+- Ligue a **Borracha**, o botão ao lado do marca-texto, e selecione um texto: os destaques nele somem na hora. Se você cobrir só parte de um destaque, ele é encurtado: o que sobra de cada lado continua destacado.
+- Segure `Alt` e clique em um destaque para remover só ele.
+- Embaixo do texto, marque linhas da lista (ou escolha Selecionar todos) e remova-as juntas.
 
-## Mudar ou remover um destaque
+## Altere um destaque
 
-- Clique em uma frase destacada para escrever ou editar a nota dela, dar uma **Cor** a ela, escolher **Dividir em palavras** (um destaque por palavra; um destaque feito em um só lugar é dividido só ali), ou escolher **Remover destaque**. Se ela tiver nota, clique de novo para confirmar.
-- Para um texto que aparece mais de uma vez, o painel também oferece **Este lugar** ou Em todo lugar: um destaque pode marcar só o lugar em que você clicou, ou todos os lugares onde o texto aparece.
-- Onde destaques se sobrepõem, um destaque maior e mais novo que marca só alguns lugares cobre o menor que está embaixo; em todos os outros casos o menor fica por cima.
+- Clique em um destaque para escrever ou editar a nota dele e escolher **Salvar**, para dar uma **Cor** a ele, ou para escolher **Remover destaque**.
+- Um destaque novo sobre um antigo substitui o que cobre, como um marca-texto: o antigo fica com o resto. Dois destaques de cores diferentes não podem se tocar: deixe um espaço entre eles.
+- Quando as palavras que você seleciona aparecem mais de uma vez, um botão “Destacar todos” com o número delas destaca todos os lugares de uma vez.
 
 ## Quando você edita o texto
 
-- Um destaque acompanha as palavras dele. Se você muda as palavras de um destaque, ou as apaga, ele fica na lista em Não estão no texto com a nota dele, e você pode removê-lo ou mantê-lo. Para um destaque feito em um só lugar, **Destacar em todo lugar** traz o destaque de volta onde o texto ainda aparecer. **Remover os sem nota** limpa os que você não precisa.
-- Os destaques ficam ligados à nota salva: enquanto uma nota tem mudanças que você não salvou, não dá para adicionar destaques novos nela.
+- Os destaques fazem parte do texto, então editar dentro de um, acrescentar palavras, movê-lo ou colá-lo o mantém: você nunca perde um destaque por editar.
+- Se você apaga as palavras destacadas, o destaque vai junto. Se você edita o texto da nota em um editor de Markdown fora do app, `==texto==` é como os destaques são escritos.
 
-## Ver seus destaques
+## Copie sua nota
 
-- Embaixo do texto, uma lista mostra seus destaques com as notas. Escolha a frase para abrir o painel dela, ou o X para removê-la. As frases que não estão mais no texto avisam isso. Para remover várias, marque as caixas (segure Shift para marcar um intervalo, ou marque Selecionar todos), se quiser reduza a lista com o filtro, e escolha Remover selecionados; **Desfazer** traz tudo de volta.
+- Escolha **Copiar Markdown sem notas** para copiar o Markdown da nota com os destaques e as cores, mas sem as notas escritas neles, para compartilhar ou reutilizar.
 
 ## Bom saber
 
 - Os destaques servem para qualquer assunto: um termo de química, uma data de história, uma palavra de outro idioma.
-- Para chinês, japonês e coreano o app compara caracteres, não palavras, então uma frase curta pode ser destacada dentro de uma palavra maior.
-- Destacar nunca muda o texto da nota.
+- Para chinês, japonês e coreano o app trabalha com caracteres, então uma frase curta pode ser destacada dentro de uma palavra maior.
+- Uma nota pode ter no máximo 2.000 destaques, e o limite de tamanho da nota conta os destaques e as notas deles.
