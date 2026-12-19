@@ -1430,7 +1430,7 @@
             </button>
           {/if}
           <div class="flex gap-1.5">
-            <button class="btn-primary" onclick={saveNote}><Check size={16} /> {t("common.save")}</button>
+            <button class="btn-primary" disabled={draft.trim() === (entryOf(phrase)?.meaning ?? "")} onclick={saveNote}><Check size={16} /> {t("common.save")}</button>
             <button
               class="btn ml-auto"
               class:text-bad={confirming === phrase}
