@@ -12,6 +12,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 ### Added
 
 - Tags on notes are now pills: type a tag and press Enter or comma to add it, click × or press Backspace to remove it.
+- Fold and unfold topics with the arrow in the sidebar, and put topics in your own order with Move up and Move down in a topic's menu. New topics go last.
 - A command picker, opened with Cmd+K or Ctrl+K or the search button above the topics: type to jump to a topic or screen, or start an action such as Drill or Import.
 - Skip an item during a drill with the Skip button or the S key. It comes back at the end of the session, and nothing is recorded for it.
 - The window remembers its size, position and maximized state, so it opens as you left it.
