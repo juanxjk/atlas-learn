@@ -52,7 +52,8 @@ function pieces(plain: string, from: number, to: number): [number, number][] {
     const line = plain.slice(lineStart, lineEnd).replace(/\r$/, "");
     const lineTo = lineStart + line.length;
     const isTable = /^\s*\|/.test(line);
-    const separator = isTable && /^[\s|:-]+$/.test(line) && line.includes("-");
+    // Rows that hold no text: a table's separator, a rule, a setext underline.
+    const separator = (/^[\s|:-]+$/.test(line) && line.includes("-") && (line.includes("|") || /^\s*-{3,}\s*$/.test(line))) || /^\s*([-*_]\s*){3,}$/.test(line) || /^\s*(=+|-+)\s*$/.test(line);
     if (!separator && lineStart < to && lineTo >= from) {
       let a = Math.max(from, lineStart);
       if (a === lineStart) a += PREFIX.exec(line)?.[0].length ?? 0;
@@ -248,26 +249,38 @@ export function colorMarkers(body: string, indexes: number[], color: HighlightCo
   return build(plain, spans.map((s, i) => (chosen.has(i) ? { ...s, color } : s)));
 }
 
-const WORDISH = /[\p{L}\p{N}]/u;
+const WORDISH = /[\p{L}\p{N}\p{M}]/u;
 const SCRIPTLESS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
 /** Where `text` is in the plain text, as whole words, outside code and formulas, on one line. */
 function matchesIn(plain: string, text: string): [number, number][] {
-  const needle = text.trim().toLowerCase();
+  const needle = text.trim();
   if (!needle || needle.includes("\n")) return [];
   const { code } = masks(plain);
-  const haystack = plain.toLowerCase();
-  if (haystack.length !== plain.length) return [];
   const found: [number, number][] = [];
   const word = (c: string | undefined) => c !== undefined && WORDISH.test(c) && !SCRIPTLESS.test(c);
-  for (let at = haystack.indexOf(needle); at >= 0; at = haystack.indexOf(needle, at + 1)) {
-    const end = at + needle.length;
+  // Case-insensitive without changing lengths (lowercasing "İ" would).
+  const finder = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
+  for (const hit of plain.matchAll(finder)) {
+    const at = hit.index;
+    const end = at + hit[0].length;
     if (word(plain[at - 1]) && word(plain[at])) continue;
     if (word(plain[end]) && word(plain[end - 1])) continue;
     if (code.subarray(at, end).some((c) => c)) continue;
     found.push([at, end]);
   }
   return found;
+}
+
+/** Where a source position is in the plain text (the source without any marker syntax): it does not move when a highlight is added before it. */
+export function plainPosition(body: string, index: number): number {
+  let removed = 0;
+  for (const m of parseMarkers(body)) {
+    for (const [from, to] of [[m.from, m.textFrom], [m.textTo, m.to]]) {
+      if (index > from) removed += Math.min(index, to) - from;
+    }
+  }
+  return index - removed;
 }
 
 /** How many times `text` is in the note as whole words outside code and formulas, highlighted or not. */

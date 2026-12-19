@@ -47,7 +47,7 @@ const marked = new Marked({
     // Raw HTML is shown as text, images and links are not followed.
     html: ({ text }) => escape(text),
     code: ({ text, lang }) =>
-      `<pre><code data-lang="${escape(lang?.trim().split(/\s+/)[0] ?? "")}">${escape(text)}\n</code></pre>`,
+      `<pre><code data-lang="${escape((lang ?? "").replace(/[\uE000-\uE002]/g, "").trim().split(/\s+/)[0] ?? "")}">${escape(text.replace(/[\uE000-\uE002]/g, ""))}\n</code></pre>`,
     image: ({ text }) => escape(text),
     // The address sits in its own span so that counting and marking learned phrases can skip it.
     link: ({ text, href }) => `${escape(text)} <span class="md-href">(${escape(href)})</span>`,

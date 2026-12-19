@@ -52,6 +52,32 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
     }
     at = end + 1;
   }
+  // Indented code: four spaces or a tab after a blank line, unless the text above is a list, whose items are indented too.
+  {
+    let inList = false;
+    let previousBlank = true;
+    let inCode = false;
+    let at = 0;
+    while (at <= n) {
+      let end = body.indexOf("\n", at);
+      if (end < 0) end = n;
+      const line = body.slice(at, end);
+      const blank = line.trim() === "";
+      const indented = /^( {4}|\t)/.test(line);
+      if (!blank && !indented) {
+        inList = /^ {0,3}(?:[-*+]|\d{1,9}[.)])\s/.test(line);
+        inCode = false;
+      } else if (!blank && indented && !inList && (previousBlank || inCode) && !code[at]) {
+        inCode = true;
+        code.fill(1, at, Math.min(n, end + 1));
+      } else if (blank && inCode) {
+        // A blank line inside indented code belongs to it when more code follows; harmless to mask either way.
+        code.fill(1, at, Math.min(n, end + 1));
+      }
+      previousBlank = blank;
+      at = end + 1;
+    }
+  }
   // Inline code, then formulas (`$$...$$` and `$...$`), outside what is already code.
   for (let i = 0; i < n; i++) {
     if (code[i]) continue;

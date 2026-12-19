@@ -8,6 +8,7 @@ import NoteHighlights from "./NoteHighlights.svelte";
 Range.prototype.getBoundingClientRect = () => new DOMRect(300, 200, 60, 18);
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const mounted: ReturnType<typeof mount>[] = [];
+let host: { source: string } = { source: "" };
 const change = vi.fn(async (_body: string) => {});
 
 beforeEach(() => {
@@ -26,7 +27,16 @@ afterEach(() => {
 
 async function open(source: string) {
   const target = document.body.appendChild(document.createElement("div"));
-  mounted.push(mount(NoteHighlights, { target, props: { source, change } }));
+  // Like a real parent: what is stored comes back as the new text.
+  const props = $state({
+    source,
+    change: async (body: string) => {
+      await change(body);
+      props.source = body;
+    },
+  });
+  host = props;
+  mounted.push(mount(NoteHighlights, { target, props }));
   await settle();
   flushSync();
   return target;
@@ -198,11 +208,55 @@ describe("the panel of a highlight", () => {
     expect(lastBody()).toBe("A ==cup== please");
   });
 
+  it("does not offer Undo once the note has changed some other way", async () => {
+    const target = await open("A ==cup== please");
+    mark(target).click();
+    flushSync();
+    named(target, "Remove highlight").click();
+    await settle();
+    flushSync();
+    expect(target.querySelector(".phrase-undo")).not.toBeNull();
+    // The note is changed elsewhere (the editor, an agent): the old text must not come back over it.
+    host.source = "A cup please, edited";
+    flushSync();
+    expect(target.querySelector(".phrase-undo")).toBeNull();
+  });
+
   it("Alt+click removes one highlight at once", async () => {
     const target = await open("A ==cup== and ==tea==");
     mark(target, 1).dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true }));
     await settle();
     expect(lastBody()).toBe("A ==cup== and tea");
+  });
+});
+
+describe("what is open when the text changes under it", () => {
+  it("lets go of ticked rows and the panel when the highlights change, but not for a color", async () => {
+    const target = await open("==a== and ==b== and ==c==");
+    const boxes = target.querySelectorAll<HTMLInputElement>("details li input[type=checkbox]");
+    boxes[2].click();
+    flushSync();
+    expect(target.textContent).toContain("Remove selected (1)");
+    // Another highlight is removed meanwhile (by number, the ticked row would now be another one).
+    host.source = "==a== and b and ==c==";
+    flushSync();
+    expect(target.textContent).not.toContain("Remove selected");
+    // A color only changes attributes: the panel stays.
+    mark(target).click();
+    flushSync();
+    host.source = "==a=={blue} and b and ==c==";
+    flushSync();
+    expect(toolbar(target)).not.toBeNull();
+  });
+
+  it("opens the panel of the highlight made with Note", async () => {
+    const target = await open("A cup of tea, please.");
+    selectText(target, "tea");
+    named(target, "Note").click();
+    await settle();
+    flushSync();
+    expect(toolbar(target)!.querySelector("input")).not.toBeNull();
+    expect(toolbar(target)!.querySelector("input")!.maxLength).toBe(500);
   });
 });
 

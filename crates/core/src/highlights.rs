@@ -167,6 +167,59 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
         at = end + 1;
     }
 
+    // Indented code: four spaces or a tab after a blank line, unless the text above is a list, whose items
+    // are indented too.
+    {
+        let is_list = |line: &[char]| {
+            let spaces = line.iter().take_while(|&&c| c == ' ').count();
+            if spaces > 3 {
+                return false;
+            }
+            match line.get(spaces) {
+                Some('-' | '*' | '+') => line.get(spaces + 1).is_some_and(|&c| is_space(c)),
+                Some(c) if c.is_ascii_digit() => {
+                    let digits = line[spaces..]
+                        .iter()
+                        .take_while(|c| c.is_ascii_digit())
+                        .count();
+                    (1..=9).contains(&digits)
+                        && matches!(line.get(spaces + digits), Some('.' | ')'))
+                        && line.get(spaces + digits + 1).is_some_and(|&c| is_space(c))
+                }
+                _ => false,
+            }
+        };
+        let mut in_list = false;
+        let mut previous_blank = true;
+        let mut in_code = false;
+        let mut at = 0;
+        while at <= n {
+            let end = s[at..]
+                .iter()
+                .position(|&c| c == '\n')
+                .map_or(n, |p| at + p);
+            let line = &s[at..end];
+            let blank = line.iter().all(|&c| is_space(c));
+            let indented = line.starts_with(&[' ', ' ', ' ', ' ']) || line.first() == Some(&'\t');
+            if !blank && !indented {
+                in_list = is_list(line);
+                in_code = false;
+            } else if !blank
+                && indented
+                && !in_list
+                && (previous_blank || in_code)
+                && !code.get(at).copied().unwrap_or(false)
+            {
+                in_code = true;
+                fill(&mut code, at, end + 1);
+            } else if blank && in_code {
+                fill(&mut code, at, end + 1);
+            }
+            previous_blank = blank;
+            at = end + 1;
+        }
+    }
+
     // Every maximal run of backticks, by length, for finding where inline code closes.
     let mut runs: HashMap<usize, Vec<usize>> = HashMap::new();
     let mut k = 0;

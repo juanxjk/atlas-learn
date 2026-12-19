@@ -1015,5 +1015,93 @@
     ],
     "plain": "# T **b**",
     "stripped": "# ==T== **==b==**"
+  },
+  {
+    "name": "indented code is not a highlight",
+    "body": "Intro ==a==\n\n    ==code==\n\n==b==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "note": ""
+      },
+      {
+        "text": "b",
+        "color": "",
+        "note": ""
+      }
+    ],
+    "plain": "Intro a\n\n    ==code==\n\nb",
+    "stripped": "Intro ==a==\n\n    ==code==\n\n==b=="
+  },
+  {
+    "name": "indented text in a list is not code",
+    "body": "- item\n\n    ==in list==\n",
+    "markers": [
+      {
+        "text": "in list",
+        "color": "",
+        "note": ""
+      }
+    ],
+    "plain": "- item\n\n    in list\n",
+    "stripped": "- item\n\n    ==in list==\n"
+  },
+  {
+    "name": "a tab starts code too",
+    "body": "\t==tabbed code==\n\n==ok==",
+    "markers": [
+      {
+        "text": "ok",
+        "color": "",
+        "note": ""
+      }
+    ],
+    "plain": "\t==tabbed code==\n\nok",
+    "stripped": "\t==tabbed code==\n\n==ok=="
+  },
+  {
+    "name": "indented line under a paragraph is not code",
+    "body": "text\n    ==continues the paragraph==",
+    "markers": [
+      {
+        "text": "continues the paragraph",
+        "color": "",
+        "note": ""
+      }
+    ],
+    "plain": "text\n    continues the paragraph",
+    "stripped": "text\n    ==continues the paragraph=="
+  },
+  {
+    "name": "code on the first line",
+    "body": "    ==code first line==\n==x==",
+    "markers": [
+      {
+        "text": "x",
+        "color": "",
+        "note": ""
+      }
+    ],
+    "plain": "    ==code first line==\nx",
+    "stripped": "    ==code first line==\n==x=="
+  },
+  {
+    "name": "code after a numbered list ended",
+    "body": "1. one\n\n    ==nested==\n\npara\n\n    ==code==\n\n==ok==",
+    "markers": [
+      {
+        "text": "nested",
+        "color": "",
+        "note": ""
+      },
+      {
+        "text": "ok",
+        "color": "",
+        "note": ""
+      }
+    ],
+    "plain": "1. one\n\n    nested\n\npara\n\n    ==code==\n\nok",
+    "stripped": "1. one\n\n    ==nested==\n\npara\n\n    ==code==\n\n==ok=="
   }
 ]

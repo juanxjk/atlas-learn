@@ -44,6 +44,15 @@ describe("painting a highlight", () => {
     expect(ok(paint("*a* and ~~b~~", 1, 12))).toBe("==*a* and ~~b~~==");
   });
 
+  it("never writes into indented code and skips rows that hold no text", () => {
+    const code = "Intro.\n\n    let a = 1;\n\nOutro.";
+    expect(ok(paint(code, 0, code.length))).toBe("==Intro.==\n\n    let a = 1;\n\n==Outro.==");
+    // Indented text under a list item is not code.
+    expect(ok(paint("- item\n\n    more of it", 2, 22))).toBe("- ==item==\n\n    ==more of it==");
+    expect(ok(paint("Title\n-----\nText\n\n***\n\nEnd", 0, 28))).toBe("==Title==\n-----\n==Text==\n\n***\n\n==End==");
+    expect(ok(paint("a | b\n--|--\nc | d", 0, 17))).toContain("==a");
+  });
+
   it("is refused when there is nothing to highlight", () => {
     expect(paint("   ", 0, 3)).toEqual({ ok: false, reason: "none" });
     expect(paint("`code`", 0, 6)).toEqual({ ok: false, reason: "none" });
@@ -121,6 +130,11 @@ describe("every occurrence", () => {
     const body = "Tea, tea and teas.\n\n`tea` and $tea$ and (tea)";
     expect(countOccurrences(body, "tea")).toBe(3);
     expect(ok(paintEvery(body, "tea", "green"))).toBe("==Tea=={green}, ==tea=={green} and teas.\n\n`tea` and $tea$ and (==tea=={green})");
+  });
+
+  it("finds words next to combining marks and in notes with a dotted capital I", () => {
+    expect(countOccurrences("İstanbul tea and tea", "tea")).toBe(2);
+    expect(countOccurrences("caf\u0065\u0301 and cafe", "cafe")).toBe(1);
   });
 
   it("skips what is already highlighted the same and handles CJK without spaces", () => {

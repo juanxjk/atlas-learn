@@ -10,7 +10,7 @@
   import { tick, untrack } from "svelte";
   import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightColor } from "./api";
   import { defaultColor, setDefaultColor } from "./defaultColor.svelte";
-  import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, removeMarker, removeMarkers } from "./highlightEdits";
+  import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, plainPosition, removeMarker, removeMarkers } from "./highlightEdits";
   import { type Marker, parseMarkers, stripNotes } from "./highlightSyntax";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
@@ -36,7 +36,7 @@
   let pickingColor = $state(false);
   let colorBox = $state<HTMLElement>();
   // What the last change replaced, kept for ten seconds so Undo can put it back.
-  let undo = $state<{ body: string; count: number; kind: "removed" | "added" | "changed" } | null>(null);
+  let undo = $state<{ body: string; wrote: string; count: number; kind: "removed" | "added" | "changed" } | null>(null);
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
   let ticked = $state<Set<number>>(new Set());
   let tip = $state<{ x: number; y: number; bottom: number; below: boolean; text: string } | null>(null);
@@ -173,7 +173,7 @@
       // The result is the thing to look at: a selection left over would hide it.
       window.getSelection()?.removeAllRanges();
       clearTimeout(undoTimer);
-      undo = { body: before, count, kind };
+      undo = { body: before, wrote: edit.body, count, kind };
       undoTimer = setTimeout(() => (undo = null), 10_000);
       return true;
     } catch (e) {
@@ -186,7 +186,8 @@
 
   async function undoLast() {
     const last = undo;
-    if (!last || busy) return;
+    // Only while the note is still as this change left it: older text never replaces a newer change.
+    if (!last || busy || last.wrote !== source) return;
     busy = true;
     problem = null;
     try {
@@ -212,6 +213,7 @@
     }
     const { from, to } = chosen;
     const covering = markers.findIndex((m) => m.textFrom <= from && to <= m.textTo);
+    const before = source;
     pop = null;
     if (action === "highlight" && covering >= 0) {
       await apply(erase(source, from, to), "removed", 1);
@@ -223,7 +225,9 @@
     }
     if (action === "note") {
       await tick();
-      const index = parseMarkers(source).findIndex((m) => m.textFrom <= from && from < m.textTo + 1);
+      // The highlight that now holds the position the selection started at (the markers moved the text on).
+      const start = plainPosition(before, from);
+      const index = parseMarkers(source).findIndex((m) => plainPosition(source, m.textFrom) <= start && start < plainPosition(source, m.textTo));
       const mark = index >= 0 ? box?.querySelector<HTMLElement>(`mark[data-i="${index}"]`) : null;
       if (mark) openPanel(index, mark.getBoundingClientRect());
     }
@@ -442,11 +446,15 @@
     };
   });
 
-  // The rows ticked go when the text changes under them.
+  // Highlights are known by their number in the note, which any change of the text can shift: what was ticked or
+  // opened under the old text is let go, so no action lands on another highlight.
+  // A color or a note leaves them as they are: only a change in which highlights there are, or their text, counts.
+  const signature = $derived(markers.map((m) => source.slice(m.textFrom, m.textTo)).join("\u0000"));
   $effect(() => {
-    const count = markers.length;
+    void signature;
     untrack(() => {
-      if ([...ticked].some((i) => i >= count)) ticked = new Set([...ticked].filter((i) => i < count));
+      if (ticked.size > 0) ticked = new Set();
+      if (pop?.index !== undefined) pop = null;
     });
   });
 
@@ -536,7 +544,7 @@
   </div>
   <p class="text-muted m-0 text-[.8rem]">{t("phrases.key")}</p>
   {#if hint}<p class="text-muted" role="status">{hint}</p>{/if}
-  {#if undo}
+  {#if undo && undo.wrote === source}
     <div
       class="phrase-undo fixed bottom-5 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-line px-4 py-2.5 shadow-lg"
       style="background: var(--panel); color: var(--text);"
