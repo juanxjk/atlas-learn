@@ -619,17 +619,24 @@ impl Db {
     }
 }
 
-/// Whether stored content and new content are the same item. A note counts as the same when
-/// only its highlights differ: its fields match once both bodies go through
-/// [`highlights::plain_text`]. Any other kind must match exactly.
+/// Whether stored content and new content are the same item. A note counts as the same when the
+/// incoming one has no highlights of its own and its fields match the stored one once the stored
+/// body goes through [`highlights::plain_text`]: importing the plain text of a note again keeps the
+/// highlights the person made. An incoming note that carries highlights is a change (an agent can
+/// fix or remove a highlight it wrote). Any other kind must match exactly.
 pub(crate) fn same_content(old: &str, new: &str) -> Result<bool> {
     if old == new {
         return Ok(true);
     }
-    match (without_highlights(old)?, without_highlights(new)?) {
-        (Some(old), Some(new)) => Ok(old == new),
-        _ => Ok(false),
+    let (Some(old), Some(new_plain)) = (without_highlights(old)?, without_highlights(new)?) else {
+        return Ok(false);
+    };
+    // The incoming note has highlights of its own: it is not the plain text of the stored one.
+    let incoming: serde_json::Value = serde_json::from_str(new)?;
+    if incoming != new_plain {
+        return Ok(false);
     }
+    Ok(old == new_plain)
 }
 
 /// Whether stored content is a note. Items are stored as serialized by [`Item`], tag first.
@@ -1500,17 +1507,16 @@ mod highlight_tests {
             assert_eq!((report.unchanged, report.updated), (1, 0));
             assert_eq!(body_of(&db, id), marked);
         }
-        // Other highlights on the same text change nothing either.
-        let report = db
-            .import(
-                &note_json(Some("tea"), "A cup ==of tea==."),
-                "t",
-                options(false),
-                4,
-            )
-            .unwrap();
-        assert_eq!(report.unchanged, 1);
-        assert_eq!(body_of(&db, id), marked);
+        // A note that arrives with highlights of its own is a change: an agent can fix or remove a
+        // highlight it wrote (and it needs update_existing like any other change).
+        let theirs = note_json(Some("tea"), "A cup ==of tea==.");
+        assert!(matches!(
+            db.import(&theirs, "t", options(false), 4),
+            Err(Error::ExistingKeys(_))
+        ));
+        let report = db.import(&theirs, "t", options(true), 4).unwrap();
+        assert_eq!((report.updated, report.unchanged), (1, 0));
+        assert_eq!(body_of(&db, id), "A cup ==of tea==.");
     }
 
     #[test]
