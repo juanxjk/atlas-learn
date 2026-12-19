@@ -18,6 +18,7 @@
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
   import { codeLanguages } from "./languages";
   import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
+  import TagInput from "./TagInput.svelte";
   import { leave, unsaved } from "./unsaved.svelte";
 
   const api = useApi();
@@ -32,7 +33,7 @@
   const start = note;
   let title = $state(start?.title ?? "");
   let body = $state(start?.body ?? "");
-  let tags = $state(start?.tags.join(", ") ?? "");
+  let tags = $state<string[]>(start?.tags ?? []);
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
   let editor = $state<EditorView>();
@@ -105,12 +106,11 @@
     if (busy) return;
     busy = true;
     problem = null;
-    const list = tags.split(",").map((tag) => tag.trim()).filter(Boolean);
     // A title left empty is made from the note, so saving never fails for want of one.
     const name = noteTitle(title, body, t("note.untitled"));
     try {
-      if (start) await api.updateNote(start.id, start.revision, name, body, list);
-      else await api.createNote(topic, name, body, list);
+      if (start) await api.updateNote(start.id, start.revision, name, body, tags);
+      else await api.createNote(topic, name, body, tags);
       unsaved.dirty = false;
       close(true);
     } catch (e) {
@@ -169,7 +169,7 @@
     tabindex="0"
     class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
   >{#if view === "preview"}<Markdown source={body} />{/if}</div>
-  <label>{t("editor.tags")} <input class="field" type="text" bind:value={tags} /></label>
+  <div>{t("editor.tags")} <TagInput bind:tags /></div>
   {#if problem}
     <p class="text-bad">{problem.message}</p>
     <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
