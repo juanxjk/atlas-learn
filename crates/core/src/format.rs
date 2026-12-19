@@ -7,6 +7,8 @@ use serde_json::Value;
 use unicode_normalization::UnicodeNormalization;
 
 // Provisional limits: the design has not fixed these values yet.
+/// Characters of a text field. A note's body is counted as written, highlights included: the
+/// `==`, colors and notes of `==text=={blue note="…"}` count toward it (see `highlights`).
 pub const MAX_TEXT: usize = 20_000;
 pub const MAX_ITEMS: usize = 500;
 pub const MAX_DEPTH: usize = 16;

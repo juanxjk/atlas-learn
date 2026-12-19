@@ -309,7 +309,7 @@ fn a_profile_with_another_schema_stops_the_program_at_start() {
         .resolve_shared(Some(&s.id))
         .unwrap();
     let conn = rusqlite::Connection::open(&profile.db).unwrap();
-    for version in [1, 2, 4] {
+    for version in [1, 3, 4] {
         conn.pragma_update(None, "user_version", version).unwrap();
         let out = Command::new(env!("CARGO_BIN_EXE_atlas-learn-mcp"))
             .args(["--profile-id", &s.id])

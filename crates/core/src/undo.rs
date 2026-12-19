@@ -105,8 +105,7 @@ impl Db {
             let used: bool = tx.query_row(
                 "SELECT EXISTS (SELECT 1 FROM review_log WHERE item_id = ?1 AND revision >= ?2)
                      OR EXISTS (SELECT 1 FROM exam_questions WHERE item_id = ?1 AND revision >= ?2)
-                     OR EXISTS (SELECT 1 FROM learned WHERE item_id = ?1)
-                     OR EXISTS (SELECT 1 FROM note_phrases WHERE item_id = ?1)",
+                     OR EXISTS (SELECT 1 FROM learned WHERE item_id = ?1)",
                 params![item, revision],
                 |r| r.get(0),
             )?;
@@ -263,26 +262,38 @@ mod tests {
     }
 
     #[test]
-    fn notes_with_marked_phrases_are_kept() {
+    fn a_note_highlighted_after_the_batch_is_kept_with_its_highlights() {
         let mut db = Db::in_memory().unwrap();
-        let notes = r#"{"version":1,"topic":["T"],"items":[
-            {"type":"note","key":"phrases","title":"p","body":"hello world"},
-            {"type":"note","key":"plain","title":"n","body":"hello world"}]}"#;
-        db.import(notes, "mcp:test", options(false), 1).unwrap();
+        let json = r#"{"version":1,"topic":["T"],"items":[{"type":"note","key":"tea","title":"Tea","body":"A cup of tea."}]}"#;
+        db.import(json, "mcp:test", options(false), 1).unwrap();
         let batch = last_batch(&db);
-        let id = |db: &Db, key: &str| -> i64 {
-            db.conn
-                .query_row("SELECT id FROM items WHERE key = ?1", [key], |r| r.get(0))
-                .unwrap()
-        };
-        let phrases = id(&db, "phrases");
-        db.set_note_phrases(phrases, &["hello".to_string()], true, 1)
+        let (id, revision): (i64, i64) = db
+            .conn
+            .query_row(
+                "SELECT id, revision FROM items WHERE kind = 'note'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .unwrap();
-
+        db.update_note(
+            id,
+            revision,
+            "Tea",
+            "A ==cup=={blue} of tea.",
+            Vec::new(),
+            2,
+        )
+        .unwrap();
+        // A highlight is the person's work: undoing the import never takes it away.
         let report = db.undo_batch(batch).unwrap();
-
-        assert_eq!((report.removed, report.kept), (1, 1), "{report:?}");
-        assert_eq!(db.note_phrases(phrases).unwrap().len(), 1);
+        assert_eq!((report.removed, report.kept), (0, 1));
+        let body: String = db
+            .conn
+            .query_row("SELECT content FROM items WHERE id = ?1", [id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert!(body.contains("==cup=={blue}"), "{body}");
     }
 
     #[test]

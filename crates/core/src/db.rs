@@ -10,9 +10,10 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
 use crate::format::{self, Item};
+use crate::highlights;
 use crate::{Error, Result};
 
-pub(crate) const SCHEMA_VERSION: i64 = 3;
+pub(crate) const SCHEMA_VERSION: i64 = 2;
 /// Written to `PRAGMA application_id` in the old database of a profile that has been moved, while
 /// the write lock is held, so a program still connected to it (the MCP server) sees the change
 /// and stops writing there. The app ignores it, so the kept old copy still opens.
@@ -88,24 +89,6 @@ CREATE TABLE learned (
   item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
   at INTEGER NOT NULL
 );
-CREATE TABLE note_phrases (
-  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  norm TEXT NOT NULL,
-  shown TEXT NOT NULL,
-  at INTEGER NOT NULL,
-  meaning TEXT NOT NULL DEFAULT '',
-  color TEXT NOT NULL DEFAULT '' CHECK (color IN ('', 'yellow', 'green', 'blue', 'pink', 'orange', 'purple')),
-  PRIMARY KEY (item_id, norm)
-);
-CREATE TABLE note_phrase_places (
-  item_id INTEGER NOT NULL,
-  norm TEXT NOT NULL,
-  nth INTEGER NOT NULL CHECK (nth >= 0),
-  before TEXT NOT NULL,
-  after TEXT NOT NULL,
-  PRIMARY KEY (item_id, norm, nth, before, after),
-  FOREIGN KEY (item_id, norm) REFERENCES note_phrases(item_id, norm) ON DELETE CASCADE ON UPDATE CASCADE
-);
 ";
 
 /// What schema 1 lacked. Run in one transaction with the version bump. Safe to run twice, for
@@ -114,28 +97,6 @@ const MIGRATE_1_TO_2: &str = "
 CREATE TABLE IF NOT EXISTS learned (
   item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
   at INTEGER NOT NULL
-);
-";
-
-/// What schema 2 lacked. Run in one transaction with the version bump. Safe to run twice.
-const MIGRATE_2_TO_3: &str = "
-CREATE TABLE IF NOT EXISTS note_phrases (
-  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  norm TEXT NOT NULL,
-  shown TEXT NOT NULL,
-  at INTEGER NOT NULL,
-  meaning TEXT NOT NULL DEFAULT '',
-  color TEXT NOT NULL DEFAULT '' CHECK (color IN ('', 'yellow', 'green', 'blue', 'pink', 'orange', 'purple')),
-  PRIMARY KEY (item_id, norm)
-);
-CREATE TABLE IF NOT EXISTS note_phrase_places (
-  item_id INTEGER NOT NULL,
-  norm TEXT NOT NULL,
-  nth INTEGER NOT NULL CHECK (nth >= 0),
-  before TEXT NOT NULL,
-  after TEXT NOT NULL,
-  PRIMARY KEY (item_id, norm, nth, before, after),
-  FOREIGN KEY (item_id, norm) REFERENCES note_phrases(item_id, norm) ON DELETE CASCADE ON UPDATE CASCADE
 );
 ";
 
@@ -332,7 +293,7 @@ impl Db {
                 "BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
             ))?,
             SCHEMA_VERSION => {}
-            1 | 2 => {
+            1 => {
                 // Copy first, outside the transaction (a copy cannot run inside one). If the
                 // copy fails nothing is changed. A database in memory has nothing to copy.
                 if let Some(path) = path {
@@ -355,13 +316,8 @@ impl Db {
                 }
                 // One transaction from the version found to the current one. Each step is safe
                 // to run twice, for a connection that lost the race for the lock.
-                let steps = if version == 1 {
-                    format!("{MIGRATE_1_TO_2} {MIGRATE_2_TO_3}")
-                } else {
-                    MIGRATE_2_TO_3.to_string()
-                };
                 conn.execute_batch(&format!(
-                    "BEGIN IMMEDIATE; {steps} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
+                    "BEGIN IMMEDIATE; {MIGRATE_1_TO_2} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
                 ))?;
             }
             other => {
@@ -467,7 +423,8 @@ impl Db {
                 None => None,
             };
             match existing {
-                Some((_, old, _, _)) if old == content => report.unchanged += 1,
+                // A note the person highlighted is the same note: it stays as it is, highlights and all.
+                Some((_, old, _, _)) if same_content(&old, &content)? => report.unchanged += 1,
                 Some((_, _, _, kind)) if kind != item.kind() => {
                     return Err(Error::Rejected(format!(
                         "key \"{}\" belongs to a {kind} and cannot become a {}",
@@ -598,7 +555,9 @@ impl Db {
                 _ => None,
             };
             match existing {
-                Some((old, _)) if old == content => preview.would_leave_unchanged += 1,
+                Some((old, _)) if same_content(&old, &content)? => {
+                    preview.would_leave_unchanged += 1
+                }
                 Some((_, kind)) if kind != item.kind() => preview.problems.push(format!(
                     "items[{i}]: key \"{}\" belongs to a {kind} and cannot become a {}",
                     item.key().unwrap_or_default(),
@@ -614,6 +573,49 @@ impl Db {
         }
         tx.commit()?;
         Ok(preview)
+    }
+}
+
+/// Whether stored content and new content are the same item. A note counts as the same when
+/// only its highlights differ: its fields match once both bodies go through
+/// [`highlights::plain_text`]. Any other kind must match exactly.
+pub(crate) fn same_content(old: &str, new: &str) -> Result<bool> {
+    if old == new {
+        return Ok(true);
+    }
+    match (without_highlights(old)?, without_highlights(new)?) {
+        (Some(old), Some(new)) => Ok(old == new),
+        _ => Ok(false),
+    }
+}
+
+/// Whether stored content is a note. Items are stored as serialized by [`Item`], tag first.
+pub(crate) fn is_stored_note(content: &str) -> bool {
+    content.starts_with(r#"{"type":"note","#)
+}
+
+/// A stored note with the highlights taken out of its body, or `None` for any other kind.
+/// Items are stored as serialized by [`Item`], with the tag first, so other kinds (a large
+/// drawing, say) are told apart without being parsed.
+fn without_highlights(content: &str) -> Result<Option<serde_json::Value>> {
+    if !is_stored_note(content) {
+        return Ok(None);
+    }
+    let mut value: serde_json::Value = serde_json::from_str(content)?;
+    plain_note(&mut value);
+    Ok(Some(value))
+}
+
+/// Takes the highlights out of the body of a note, given as JSON. Anything else is left alone.
+fn plain_note(value: &mut serde_json::Value) {
+    let Some(object) = value.as_object_mut() else {
+        return;
+    };
+    if object.get("type").and_then(|t| t.as_str()) != Some("note") {
+        return;
+    }
+    if let Some(serde_json::Value::String(body)) = object.get_mut("body") {
+        *body = highlights::plain_text(body);
     }
 }
 
@@ -678,6 +680,8 @@ impl Contents {
         if let Some(object) = value.as_object_mut() {
             object.remove("key");
         }
+        // A note with highlights repeats the same note without them.
+        plain_note(&mut value);
         let mut text = String::with_capacity(json.len());
         canonical(&value, &mut text)?;
         Ok(hasher.hash_one(text))
@@ -1079,21 +1083,6 @@ mod migrate_tests {
         .unwrap();
     }
 
-    /// Writes a database as schema 2 built it, with one topic, one item and one learned mark.
-    fn version_two(path: &Path) {
-        let v2 = SCHEMA.split("CREATE TABLE note_phrases").next().unwrap();
-        let conn = Connection::open(path).unwrap();
-        conn.execute_batch(&format!(
-            "BEGIN; {v2} PRAGMA user_version = 2;
-             INSERT INTO topics (id, name, name_fold) VALUES (1, 'Rust', 'rust');
-             INSERT INTO items (id, topic_id, kind, content, revision)
-               VALUES (7, 1, 'note', '{{}}', 1);
-             INSERT INTO learned (item_id, at) VALUES (7, 5);
-             COMMIT;"
-        ))
-        .unwrap();
-    }
-
     fn scratch(label: &str) -> PathBuf {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1117,7 +1106,7 @@ mod migrate_tests {
 
         let db = Db::open(&path).unwrap();
 
-        assert_eq!(version(&db), 3);
+        assert_eq!(version(&db), 2);
         let items: i64 = db
             .conn
             .query_row("SELECT count(*) FROM items WHERE id = 7", [], |r| r.get(0))
@@ -1154,104 +1143,7 @@ mod migrate_tests {
         version_one(&path);
         drop(Db::open(&path).unwrap());
         let db = Db::open(&path).unwrap();
-        assert_eq!(version(&db), 3);
-        let count = std::fs::read_dir(path.parent().unwrap().join("backups"))
-            .unwrap()
-            .count();
-        assert_eq!(count, 1);
-        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
-    }
-
-    #[test]
-    fn a_version_2_database_keeps_its_rows_gains_the_tables_and_leaves_a_snapshot_at_v2() {
-        let path = scratch("v2");
-        version_two(&path);
-
-        let db = Db::open(&path).unwrap();
-
-        assert_eq!(version(&db), 3);
-        let count = |sql: &str| -> i64 { db.conn.query_row(sql, [], |r| r.get(0)).unwrap() };
-        assert_eq!(count("SELECT count(*) FROM items WHERE id = 7"), 1);
-        assert_eq!(count("SELECT count(*) FROM learned WHERE item_id = 7"), 1);
-        assert_eq!(count("SELECT count(*) FROM note_phrases"), 0);
-        // The migrated tables take a color and a place, and refuse a color that is not in the palette.
-        db.conn
-            .execute(
-                "INSERT INTO note_phrases (item_id, norm, shown, at, color) VALUES (7, 'a', 'a', 1, 'yellow')",
-                [],
-            )
-            .unwrap();
-        assert!(db
-            .conn
-            .execute(
-                "INSERT INTO note_phrases (item_id, norm, shown, at, color) VALUES (7, 'b', 'b', 1, 'red')",
-                [],
-            )
-            .is_err());
-        db.conn
-            .execute(
-                "INSERT INTO note_phrase_places (item_id, norm, nth, before, after) VALUES (7, 'a', 0, '', '')",
-                [],
-            )
-            .unwrap();
-
-        let backups: Vec<_> = std::fs::read_dir(path.parent().unwrap().join("backups"))
-            .unwrap()
-            .map(|e| e.unwrap().path())
-            .collect();
-        assert_eq!(backups.len(), 1);
-        assert!(
-            backups[0].to_str().unwrap().contains("-v2-"),
-            "{:?}",
-            backups[0]
-        );
-        let copy = Connection::open(&backups[0]).unwrap();
-        let old: i64 = copy
-            .pragma_query_value(None, "user_version", |r| r.get(0))
-            .unwrap();
-        let tables: i64 = copy
-            .query_row(
-                "SELECT count(*) FROM sqlite_master WHERE name IN ('note_phrases')",
-                [],
-                |r| r.get(0),
-            )
-            .unwrap();
-        assert_eq!((old, tables), (2, 0));
-        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
-    }
-
-    #[test]
-    fn a_version_1_database_migrates_straight_to_3() {
-        let path = scratch("v1-v3");
-        version_one(&path);
-        let db = Db::open(&path).unwrap();
-        assert_eq!(version(&db), 3);
-        assert!(db.conn.prepare("SELECT item_id, at FROM learned").is_ok());
-        assert!(
-            db.conn
-                .prepare("SELECT item_id, norm, shown, at FROM note_phrases")
-                .is_ok()
-        );
-        let backups = std::fs::read_dir(path.parent().unwrap().join("backups"))
-            .unwrap()
-            .count();
-        assert_eq!(backups, 1);
-        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
-    }
-
-    #[test]
-    fn migrating_a_version_2_database_twice_is_harmless() {
-        let path = scratch("v2-twice");
-        version_two(&path);
-        drop(Db::open(&path).unwrap());
-        let db = Db::open(&path).unwrap();
-        assert_eq!(version(&db), 3);
-        // A connection that lost the race runs the step again.
-        db.conn
-            .execute_batch(&format!(
-                "BEGIN IMMEDIATE; {MIGRATE_2_TO_3} PRAGMA user_version = 3; COMMIT;"
-            ))
-            .unwrap();
+        assert_eq!(version(&db), 2);
         let count = std::fs::read_dir(path.parent().unwrap().join("backups"))
             .unwrap()
             .count();
@@ -1282,10 +1174,10 @@ mod migrate_tests {
         // A second connection that read version 1 before the first finished runs it again.
         db.conn
             .execute_batch(&format!(
-                "BEGIN IMMEDIATE; {MIGRATE_1_TO_2} {MIGRATE_2_TO_3} PRAGMA user_version = 3; COMMIT;"
+                "BEGIN IMMEDIATE; {MIGRATE_1_TO_2} PRAGMA user_version = 2; COMMIT;"
             ))
             .unwrap();
-        assert_eq!(version(&db), 3);
+        assert_eq!(version(&db), 2);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1294,7 +1186,7 @@ mod migrate_tests {
         let path = scratch("newer");
         Connection::open(&path)
             .unwrap()
-            .pragma_update(None, "user_version", 4)
+            .pragma_update(None, "user_version", 3)
             .unwrap();
         assert!(Db::open(&path).is_err());
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
@@ -1304,13 +1196,8 @@ mod migrate_tests {
     fn a_new_database_has_the_learned_table_and_no_snapshot() {
         let path = scratch("fresh");
         let db = Db::open(&path).unwrap();
-        assert_eq!(version(&db), 3);
+        assert_eq!(version(&db), 2);
         assert!(db.conn.prepare("SELECT item_id, at FROM learned").is_ok());
-        assert!(
-            db.conn
-                .prepare("SELECT item_id, norm, shown, at FROM note_phrases")
-                .is_ok()
-        );
         assert!(!path.parent().unwrap().join("backups").exists());
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
@@ -1332,21 +1219,16 @@ mod migrate_tests {
         assert_eq!(v, 1);
         assert!(!path.parent().unwrap().join("backups").exists());
         // A newer schema is refused.
-        conn.pragma_update(None, "user_version", 4).unwrap();
+        conn.pragma_update(None, "user_version", 3).unwrap();
         drop(conn);
         let error = Db::open_shared(&path).err().unwrap().to_string();
         assert!(error.contains("newer"), "{error}");
-        // Schema 2, the one before this build's, is refused as older.
-        let two = scratch("shared-v2");
-        version_two(&two);
-        let error = Db::open_shared(&two).err().unwrap().to_string();
-        assert!(error.contains("older"), "{error}");
         // The current schema opens.
         let current = scratch("shared-ok");
         drop(Db::open(&current).unwrap());
         assert_eq!(
             Db::open_shared(&current).unwrap().schema_version().unwrap(),
-            3
+            2
         );
     }
 
@@ -1447,9 +1329,9 @@ mod migrate_tests {
             .to_string();
         assert!(error.contains("changed while it was open"), "{error}");
         other.pragma_update(None, "application_id", 0).unwrap();
-        other.pragma_update(None, "user_version", 4).unwrap();
-        assert!(shared.import_payload(&payload, "t", create, 1).is_err());
         other.pragma_update(None, "user_version", 3).unwrap();
+        assert!(shared.import_payload(&payload, "t", create, 1).is_err());
+        other.pragma_update(None, "user_version", 2).unwrap();
         assert!(shared.import_payload(&payload, "t", create, 1).is_ok());
         assert!(shared.check_integrity().is_ok());
     }
@@ -1485,5 +1367,164 @@ mod migrate_tests {
             )
             .unwrap();
         assert_ne!(ours.data_version().unwrap(), seen);
+    }
+}
+
+/// Highlights inside a note's body do not make it another note.
+#[cfg(test)]
+mod highlight_tests {
+    use super::*;
+
+    fn note_json(key: Option<&str>, body: &str) -> String {
+        let key = key.map_or(String::new(), |k| format!(r#""key":"{k}","#));
+        format!(
+            r#"{{"version":1,"topic":["T"],"items":[{{"type":"note",{key}"title":"Tea","body":{}}}]}}"#,
+            serde_json::to_string(body).unwrap()
+        )
+    }
+
+    fn options(update_existing: bool) -> ImportOptions {
+        ImportOptions {
+            create_topics: true,
+            update_existing,
+        }
+    }
+
+    /// Highlights the first note as the reader would, and returns its id.
+    fn highlight(db: &mut Db, body: &str) -> i64 {
+        let (id, revision): (i64, i64) = db
+            .conn
+            .query_row(
+                "SELECT id, revision FROM items WHERE kind = 'note' ORDER BY id LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        db.update_note(id, revision, "Tea", body, Vec::new(), 2)
+            .unwrap();
+        id
+    }
+
+    fn body_of(db: &Db, id: i64) -> String {
+        let content: String = db
+            .conn
+            .query_row("SELECT content FROM items WHERE id = ?1", [id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        serde_json::from_str::<serde_json::Value>(&content).unwrap()["body"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    #[test]
+    fn a_stored_item_starts_with_its_type() {
+        let item: Item = serde_json::from_str(
+            r#"{"body":"b","title":"t","type":"note","tags":["x"],"key":"k"}"#,
+        )
+        .unwrap();
+        assert!(
+            serde_json::to_string(&item)
+                .unwrap()
+                .starts_with(r#"{"type":"note","#)
+        );
+    }
+
+    #[test]
+    fn importing_a_note_again_keeps_its_highlights() {
+        let mut db = Db::in_memory().unwrap();
+        db.import(
+            &note_json(Some("tea"), "A cup of tea."),
+            "t",
+            options(false),
+            1,
+        )
+        .unwrap();
+        let marked = r#"A ==cup=={blue note="a mug"} of tea."#;
+        let id = highlight(&mut db, marked);
+        // The agent sends the note it wrote, without the highlights.
+        let again = note_json(Some("tea"), "A cup of tea.");
+        let preview = db
+            .preview_import(&format::parse(&again).unwrap(), options(false))
+            .unwrap();
+        assert_eq!(
+            (preview.would_leave_unchanged, preview.problems.len()),
+            (1, 0)
+        );
+        for update in [false, true] {
+            let report = db.import(&again, "t", options(update), 3).unwrap();
+            assert_eq!((report.unchanged, report.updated), (1, 0));
+            assert_eq!(body_of(&db, id), marked);
+        }
+        // Other highlights on the same text change nothing either.
+        let report = db
+            .import(
+                &note_json(Some("tea"), "A cup ==of tea==."),
+                "t",
+                options(false),
+                4,
+            )
+            .unwrap();
+        assert_eq!(report.unchanged, 1);
+        assert_eq!(body_of(&db, id), marked);
+    }
+
+    #[test]
+    fn importing_a_changed_note_replaces_it_as_before() {
+        let mut db = Db::in_memory().unwrap();
+        db.import(
+            &note_json(Some("tea"), "A cup of tea."),
+            "t",
+            options(false),
+            1,
+        )
+        .unwrap();
+        let id = highlight(&mut db, "A ==cup== of tea.");
+        let changed = note_json(Some("tea"), "A cup of coffee.");
+        assert!(matches!(
+            db.import(&changed, "t", options(false), 3),
+            Err(Error::ExistingKeys(_))
+        ));
+        let report = db.import(&changed, "t", options(true), 3).unwrap();
+        assert_eq!(report.updated, 1);
+        assert_eq!(body_of(&db, id), "A cup of coffee.");
+    }
+
+    #[test]
+    fn a_highlighted_note_is_counted_as_a_repeat() {
+        let mut db = Db::in_memory().unwrap();
+        db.import(&note_json(None, "A cup of tea."), "t", options(false), 1)
+            .unwrap();
+        highlight(&mut db, "A ==cup=={pink} of tea.");
+        let report = db
+            .import(&note_json(None, "A cup of tea."), "t", options(false), 3)
+            .unwrap();
+        assert_eq!((report.added, report.duplicates), (1, 1));
+        let report = db
+            .import(&note_json(None, "A mug of tea."), "t", options(false), 4)
+            .unwrap();
+        assert_eq!((report.added, report.duplicates), (1, 0));
+    }
+
+    #[test]
+    fn only_notes_ignore_highlight_marks() {
+        let card = |front: &str| {
+            format!(
+                r#"{{"type":"card","front":{},"back":"b"}}"#,
+                serde_json::to_string(front).unwrap()
+            )
+        };
+        assert!(!same_content(&card("a ==b=="), &card("a b")).unwrap());
+        let note = |body: &str| {
+            format!(
+                r#"{{"type":"note","tags":[],"title":"t","body":{}}}"#,
+                serde_json::to_string(body).unwrap()
+            )
+        };
+        assert!(same_content(&note("a ==b=={blue}"), &note("a b")).unwrap());
+        assert!(!same_content(&note("a ==b=="), &note("a c")).unwrap());
+        // Equals signs that are not a highlight are text.
+        assert!(!same_content(&note("x == y"), &note("x  y")).unwrap());
     }
 }

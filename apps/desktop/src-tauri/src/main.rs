@@ -14,9 +14,6 @@ use atlas_core::challenges::{ChallengeSummary, ChallengeTests, ChallengeView};
 use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::folders;
 use atlas_core::format::{self, Item};
-use atlas_core::note_phrases::{
-    NotePhrase, PhraseMeaning, PhrasePlace, PlaceUpdate, Removal, RemovedPhrase, RestoreReport,
-};
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::prompt;
 use atlas_core::study::Pool;
@@ -233,149 +230,6 @@ fn drill_pool(app: State<App>, profile: String, topic: i64) -> Reply<Pool> {
 #[tauri::command(async)]
 fn set_learned(app: State<App>, profile: String, ids: Vec<i64>, learned: bool) -> Reply<()> {
     app.with(&profile, |db| db.set_learned(&ids, learned, now()))
-}
-
-#[tauri::command(async)]
-fn note_phrases(app: State<App>, profile: String, item_id: i64) -> Reply<Vec<NotePhrase>> {
-    app.with(&profile, |db| db.note_phrases(item_id))
-}
-
-#[tauri::command(async)]
-fn set_note_phrases(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    phrases: Vec<String>,
-    mark: bool,
-) -> Reply<()> {
-    app.with(&profile, |db| {
-        db.set_note_phrases(item_id, &phrases, mark, now())
-    })
-}
-
-#[tauri::command(async)]
-fn set_phrase_meanings(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    meanings: Vec<PhraseMeaning>,
-) -> Reply<()> {
-    app.with(&profile, |db| db.set_phrase_meanings(item_id, &meanings))
-}
-
-#[tauri::command(async)]
-fn set_phrase_meaning(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    norm: String,
-    meaning: String,
-) -> Reply<()> {
-    app.with(&profile, |db| {
-        db.set_phrase_meaning(item_id, &norm, &meaning)
-    })
-}
-
-#[tauri::command(async)]
-fn set_phrase_color(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    norm: String,
-    color: String,
-) -> Reply<()> {
-    app.with(&profile, |db| db.set_phrase_color(item_id, &norm, &color))
-}
-
-#[tauri::command(async)]
-fn set_phrase_colors(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    norms: Vec<String>,
-    color: String,
-) -> Reply<()> {
-    app.with(&profile, |db| db.set_phrase_colors(item_id, &norms, &color))
-}
-
-#[tauri::command(async)]
-fn reanchor_places(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    updates: Vec<PlaceUpdate>,
-) -> Reply<()> {
-    app.with(&profile, |db| db.reanchor_places(item_id, &updates))
-}
-
-#[tauri::command(async)]
-fn rename_phrase(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    norm: String,
-    new_text: String,
-) -> Reply<()> {
-    app.with(&profile, |db| db.rename_phrase(item_id, &norm, &new_text))
-}
-
-#[tauri::command(async)]
-fn remove_highlights(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    items: Vec<Removal>,
-) -> Reply<Vec<RemovedPhrase>> {
-    app.with(&profile, |db| db.remove_highlights(item_id, &items))
-}
-
-#[tauri::command(async)]
-fn restore_phrases(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    removed: Vec<RemovedPhrase>,
-) -> Reply<RestoreReport> {
-    app.with(&profile, |db| db.restore_phrases(item_id, &removed))
-}
-
-#[tauri::command(async)]
-fn add_phrase_place(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    phrase: String,
-    place: PhrasePlace,
-) -> Reply<()> {
-    app.with(&profile, |db| {
-        db.add_phrase_place(item_id, &phrase, &place, now())
-    })
-}
-
-#[tauri::command(async)]
-fn remove_phrase_place(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    norm: String,
-    place: PhrasePlace,
-) -> Reply<()> {
-    app.with(&profile, |db| {
-        db.remove_phrase_place(item_id, &norm, &place)
-    })
-}
-
-#[tauri::command(async)]
-fn set_phrase_scope(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    norm: String,
-    place: Option<PhrasePlace>,
-) -> Reply<()> {
-    app.with(&profile, |db| {
-        db.set_phrase_scope(item_id, &norm, place.as_ref())
-    })
 }
 
 #[tauri::command(async)]
@@ -935,19 +789,6 @@ fn main() {
             drill,
             drill_pool,
             set_learned,
-            note_phrases,
-            set_note_phrases,
-            set_phrase_meaning,
-            set_phrase_meanings,
-            set_phrase_color,
-            set_phrase_colors,
-            reanchor_places,
-            rename_phrase,
-            remove_highlights,
-            restore_phrases,
-            add_phrase_place,
-            remove_phrase_place,
-            set_phrase_scope,
             answer_card,
             answer_choice,
             start_exam,
