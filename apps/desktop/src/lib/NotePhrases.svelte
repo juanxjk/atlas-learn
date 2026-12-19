@@ -58,6 +58,8 @@
     at?: { from: number; to: number };
     place?: number;
     count?: number;
+    // Highlights drawn as one bar with this one (a line with a bold name): they go with it.
+    joined?: Removal[];
   } | null>(null);
   // The note being typed for the phrase the panel is showing, and the phrase that was asked to be
   // removed once already (it has a note, so a second click confirms).
@@ -642,7 +644,7 @@
     pop = null;
     const id = itemId;
     try {
-      const removed = await api.removeHighlights(id, [{ norm: entry.norm, place }]);
+      const removed = await api.removeHighlights(id, [{ norm: entry.norm, place }, ...(place ? joinedWith(mark) : [])]);
       await reload(id);
       if (id === itemId) offerUndo(id, removed, removed.length);
     } catch (e) {
@@ -722,6 +724,33 @@
     openFromMark(highlight);
   }
 
+  /**
+   * The other highlights drawn as one bar with this mark (see joinAcrossFormatting): a line with a bold name is two
+   * highlights that look like one, so removing one must not leave the other behind. Only places of one phrase that are
+   * not the same highlight, and that lose no note by going.
+   */
+  function joinedWith(mark: HTMLElement): Removal[] {
+    if (!box) return [];
+    const marks = [...box.querySelectorAll<HTMLElement>("mark.phrase-mark")];
+    const at = marks.indexOf(mark);
+    if (at < 0) return [];
+    const links = (m: HTMLElement, side: string) => (m.dataset.join ?? "").split(" ").includes(side);
+    let first = at;
+    while (first > 0 && links(marks[first], "prev")) first--;
+    let last = at;
+    while (last < marks.length - 1 && links(marks[last], "next")) last++;
+    const found = new Map<string, Removal>();
+    for (const other of marks.slice(first, last + 1)) {
+      if (other.dataset.phrase === mark.dataset.phrase && other.dataset.place === mark.dataset.place) continue;
+      const entry = entryOf(other.dataset.phrase ?? "");
+      if (!entry || other.dataset.place === undefined) continue;
+      const place = entry.places[Number(other.dataset.place)];
+      if (!place || (entry.meaning && entry.places.length <= 1)) continue;
+      found.set(`${entry.norm}\u0000${other.dataset.place}`, { norm: entry.norm, place });
+    }
+    return [...found.values()];
+  }
+
   /** Opens the panel of the highlight a mark shows, for the whole stretch of text it covers, not only the piece that shows. */
   function openFromMark(mark: HTMLElement) {
     if (!mark.dataset.phrase || !box) return;
@@ -731,6 +760,7 @@
     openPanel(mark.dataset.phrase, mark.getBoundingClientRect(), {
       at: mark.dataset.from !== undefined && mark.dataset.to !== undefined ? { from: Number(mark.dataset.from), to: Number(mark.dataset.to) } : shown,
       place: mark.dataset.place === undefined ? undefined : Number(mark.dataset.place),
+      joined: joinedWith(mark),
     });
   }
 
@@ -740,7 +770,7 @@
     openPanel(phrase, rect);
   }
 
-  function openPanel(phrase: string, rect: DOMRect, extra: { at?: { from: number; to: number }; place?: number } = {}) {
+  function openPanel(phrase: string, rect: DOMRect, extra: { at?: { from: number; to: number }; place?: number; joined?: Removal[] } = {}) {
     draft = entryOf(phrase)?.meaning ?? "";
     confirming = null;
     splitting = null;
@@ -951,10 +981,17 @@
       return;
     }
     problem = null;
+    const joined = pop?.joined ?? [];
     pop = null;
     confirming = null;
     const id = itemId;
     try {
+      if (joined.length > 0) {
+        const removed = await api.removeHighlights(id, [{ norm: entry.norm, place }, ...joined]);
+        await reload(id);
+        if (id === itemId) offerUndo(id, removed, removed.length);
+        return;
+      }
       await api.removePhrasePlace(id, entry.norm, place);
       await reload(id);
     } catch (e) {

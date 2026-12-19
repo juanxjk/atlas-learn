@@ -247,6 +247,44 @@ describe("note phrases", () => {
       expect(removed.every((r) => r.place !== null && typeof r.place === "object")).toBe(true);
     });
 
+    it("removes both halves of a line again when the whole line is selected", async () => {
+      storing();
+      const target = await open("**Anna:** A cup of tea, please, and a slice of lemon cake.");
+      selectAll(target);
+      popupButton(target, 0).click();
+      await settle();
+      flushSync();
+      expect(target.querySelectorAll("mark.phrase-mark").length).toBeGreaterThan(1);
+      const line = target.querySelector("[role=region] p")!;
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      const chosen = window.getSelection()!;
+      chosen.removeAllRanges();
+      chosen.addRange(range);
+      finish();
+      const button = [...toolbar(target)!.querySelectorAll<HTMLButtonElement>("button")].find((b) => /Remove highlight/.test(b.textContent ?? ""))!;
+      expect(button.textContent).toContain("(2)");
+    });
+
+    it("takes off the whole bar when one half of a line is removed from its panel, with one Undo", async () => {
+      storing();
+      const target = await open("**Anna:** A cup of tea, please, and a slice of lemon cake.");
+      selectAll(target);
+      popupButton(target, 0).click();
+      await settle();
+      flushSync();
+      const marks = [...target.querySelectorAll<HTMLElement>("mark.phrase-mark")];
+      expect(marks.map((m) => m.dataset.join).filter(Boolean).length).toBe(2);
+      api.removeHighlights.mockImplementation(async () => []);
+      marks[marks.length - 1].click();
+      flushSync();
+      named(target, "Remove highlight").click();
+      await settle();
+      const sent = (api.removeHighlights.mock.calls.at(-1) as unknown[])[1] as { norm: string; place: unknown }[];
+      expect(sent.map((r) => r.norm).sort()).toEqual(["a cup of tea, please, and a slice of lemon cake", "anna"]);
+      expect(api.removePhrasePlace).not.toHaveBeenCalled();
+    });
+
     it("leaves a part that is already highlighted alone", async () => {
       api.notePhrases.mockImplementation(async () => [phrase("Of course")]);
       const target = await open(dialogue);
