@@ -25,7 +25,8 @@ CREATE TABLE topics (
   id INTEGER PRIMARY KEY,
   parent_id INTEGER REFERENCES topics(id),
   name TEXT NOT NULL,
-  name_fold TEXT NOT NULL
+  name_fold TEXT NOT NULL,
+  position INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX topics_sibling ON topics (ifnull(parent_id, 0), name_fold);
 CREATE TABLE import_batches (
@@ -383,8 +384,14 @@ impl Db {
                 Some(id) => id,
                 None if options.create_topics => {
                     tx.execute(
-                        "INSERT INTO topics (parent_id, name, name_fold) VALUES (?1, ?2, ?3)",
-                        params![parent, name, fold],
+                        "INSERT INTO topics (parent_id, name, name_fold, position)
+                         VALUES (?1, ?2, ?3, ?4)",
+                        params![
+                            parent,
+                            name,
+                            fold,
+                            crate::topics::next_position(&tx, parent)?
+                        ],
                     )?;
                     tx.last_insert_rowid()
                 }
