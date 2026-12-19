@@ -56,8 +56,6 @@ export type NotePhrase = {
   color: HighlightColor;
   places: PhrasePlace[];
 };
-/** A note with highlights on; `lang` is empty when it has no language. */
-export type NoteHighlights = { item_id: number; lang: string };
 export type Item = { id: number; revision: number; content: Content; learned_at: number | null };
 /** What a review would serve now, and the learned items it leaves out. */
 export type Pool = { available: number; learned_excluded: number };
@@ -243,13 +241,6 @@ export const apiFor = (profile: string) => ({
   /** `null`: everywhere the phrase appears; a place: that one only. */
   setPhraseScope: (itemId: number, norm: string, place: PhrasePlace | null) =>
     invoke<void>("set_phrase_scope", { profile, itemId, norm, place }),
-  /** The notes among `itemIds` with highlights on, and their language ('' when none). */
-  noteHighlightsOf: (itemIds: number[]) => invoke<NoteHighlights[]>("note_highlights_of", { profile, itemIds }),
-  /** `null` when highlights are off, '' when on without a language. */
-  noteHighlights: (itemId: number) => invoke<string | null>("note_highlights", { profile, itemId }),
-  /** `null` switches highlights off, '' on without a language. */
-  setNoteHighlights: (itemId: number, lang: string | null) =>
-    invoke<void>("set_note_highlights", { profile, itemId, lang }),
   answerCard: (id: number, remembered: boolean, ms: number) =>
     invoke<void>("answer_card", { profile, id, remembered, ms }),
   answerChoice: (id: number, chosen: number, guessed: boolean, ms: number) =>

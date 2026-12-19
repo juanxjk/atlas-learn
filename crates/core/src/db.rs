@@ -106,10 +106,6 @@ CREATE TABLE note_phrase_places (
   PRIMARY KEY (item_id, norm, nth, before, after),
   FOREIGN KEY (item_id, norm) REFERENCES note_phrases(item_id, norm) ON DELETE CASCADE ON UPDATE CASCADE
 );
-CREATE TABLE note_highlights (
-  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
-  lang TEXT NOT NULL
-);
 ";
 
 /// What schema 1 lacked. Run in one transaction with the version bump. Safe to run twice, for
@@ -140,10 +136,6 @@ CREATE TABLE IF NOT EXISTS note_phrase_places (
   after TEXT NOT NULL,
   PRIMARY KEY (item_id, norm, nth, before, after),
   FOREIGN KEY (item_id, norm) REFERENCES note_phrases(item_id, norm) ON DELETE CASCADE ON UPDATE CASCADE
-);
-CREATE TABLE IF NOT EXISTS note_highlights (
-  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
-  lang TEXT NOT NULL
 );
 ";
 
@@ -1182,7 +1174,6 @@ mod migrate_tests {
         assert_eq!(count("SELECT count(*) FROM items WHERE id = 7"), 1);
         assert_eq!(count("SELECT count(*) FROM learned WHERE item_id = 7"), 1);
         assert_eq!(count("SELECT count(*) FROM note_phrases"), 0);
-        assert_eq!(count("SELECT count(*) FROM note_highlights"), 0);
         // The migrated tables take a color and a place, and refuse a color that is not in the palette.
         db.conn
             .execute(
@@ -1220,7 +1211,7 @@ mod migrate_tests {
             .unwrap();
         let tables: i64 = copy
             .query_row(
-                "SELECT count(*) FROM sqlite_master WHERE name IN ('note_phrases', 'note_highlights')",
+                "SELECT count(*) FROM sqlite_master WHERE name IN ('note_phrases')",
                 [],
                 |r| r.get(0),
             )
@@ -1318,11 +1309,6 @@ mod migrate_tests {
         assert!(
             db.conn
                 .prepare("SELECT item_id, norm, shown, at FROM note_phrases")
-                .is_ok()
-        );
-        assert!(
-            db.conn
-                .prepare("SELECT item_id, lang FROM note_highlights")
                 .is_ok()
         );
         assert!(!path.parent().unwrap().join("backups").exists());

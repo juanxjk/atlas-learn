@@ -19,11 +19,8 @@
   import { type Cut, type Targets, targetsIn, trimmed } from "./removal";
 
   // A note's text with highlights: phrases the person chose to mark, each with an optional note and color.
-  // Marking never changes the note. Only a note with highlights switched on is shown this way; any other is
-  // plain text.
+  // Marking never changes the note. Every note has highlights; the text is shown plain only until the phrases are read.
   // `locked` is a note shown with text that is not saved yet: highlights are anchored to saved text, so none is added.
-  // `language` is given by a screen that already asked for many notes at once: `null` is a note with
-  // highlights off, `""` one with highlights and no language. Left out, the note asks for its own.
   // The longest highlight the core accepts, in characters (`MAX_PHRASE_CHARS` in note_phrases.rs).
   const MAX_PHRASE = 200;
   const tooLong = (phrase: string) => [...phrase].length > MAX_PHRASE;
@@ -32,11 +29,10 @@
   // The most pieces one Highlight press marks on a selection across paragraphs or formatting.
   const MAX_PARTS = 100;
 
-  let { itemId, source, language, locked = false }: { itemId: number; source: string; language?: string | null; locked?: boolean } = $props();
+  let { itemId, source, locked = false }: { itemId: number; source: string; locked?: boolean } = $props();
   const api = useApi();
 
   let phrases = $state<NotePhrase[]>([]);
-  let lang = $state<string | null>(null);
   let problem = $state<Failure | null>(null);
   let hint = $state<string | null>(null);
   let box = $state<HTMLDivElement>();
@@ -143,10 +139,11 @@
   };
   const focusOnMount = (node: HTMLElement) => node.focus({ preventScroll: true });
 
-  // Set once the note's highlights setting is known.
+  // Set once the phrases of the note are read.
   let ready = $state(false);
-  const on = $derived(ready && lang !== null);
-  const effective = $derived(lang || "und");
+  const on = $derived(ready);
+  // The language is not known: words are told apart by spaces and punctuation, and each character of Chinese, Japanese and Korean.
+  const effective = "und";
   const shown = $derived(phrases.map((p) => p.shown));
   // Phrases marked in some places only; any other is marked wherever it appears.
   const placesMap = $derived(new Map(phrases.filter((p) => p.places.length > 0).map((p) => [p.shown, p.places] as const)));
@@ -222,16 +219,13 @@
   let loaded = 0;
   $effect(() => {
     const id = itemId;
-    const given = language;
     const ticket = ++loaded;
     ready = false;
-    // The phrases are only asked for when the note has highlights.
-    (given !== undefined ? Promise.resolve(given) : api.noteHighlights(id))
-      .then(async (tag) => {
-        const found = tag !== null ? await api.notePhrases(id) : [];
+    api
+      .notePhrases(id)
+      .then((found) => {
         if (ticket !== loaded) return;
         phrases = found;
-        lang = tag;
         ready = true;
       })
       .catch((e) => {

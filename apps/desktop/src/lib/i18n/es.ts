@@ -595,8 +595,6 @@ export const es: Record<Entry, string> = {
   "tags.label": "Etiquetas",
   "note.untitled": "Nota sin título",
   "note.views": "Vista del editor",
-  "note.highlights": "Resaltados",
-  "note.highlightsHelp": "Selecciona texto en la vista previa para resaltarlo, añadir notas y colores.",
   "phrases.key": "Selecciona una palabra o frase y elige Resaltar o Nota (H, N).",
   "phrases.popup": "Acciones para el texto seleccionado",
   "phrases.none": "Primero selecciona una palabra o frase en el texto.",

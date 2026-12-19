@@ -595,8 +595,6 @@ export const ptBR: Record<Entry, string> = {
   "tags.label": "Tags",
   "note.untitled": "Nota sem título",
   "note.views": "Modo do editor",
-  "note.highlights": "Destaques",
-  "note.highlightsHelp": "Selecione texto na prévia para destacá-lo, adicionar notas e cores.",
   "phrases.key": "Selecione uma palavra ou frase e escolha Destacar ou Nota (H, N).",
   "phrases.popup": "Ações para o texto selecionado",
   "phrases.none": "Selecione antes uma palavra ou frase no texto.",

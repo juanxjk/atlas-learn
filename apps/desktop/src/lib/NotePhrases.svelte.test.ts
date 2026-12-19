@@ -15,9 +15,7 @@ const api = {
   setPhraseColors: vi.fn(async (..._args: unknown[]) => {}),
   setPhraseMeaning: vi.fn(async (..._args: unknown[]) => {}),
   setPhraseMeanings: vi.fn(async (..._args: unknown[]) => {}),
-  noteHighlights: vi.fn(async () => "en" as string | null),
   setNotePhrases: vi.fn(async () => {}),
-  setNoteHighlights: vi.fn(async () => {}),
   phraseCardsMade: vi.fn(async () => [] as string[]),
   createPhraseCards: vi.fn(async (..._args: unknown[]) => ({ added: 2, skipped: 0 })),
 };
@@ -34,7 +32,6 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 const mounted: ReturnType<typeof mount>[] = [];
 
 beforeEach(() => {
-  api.noteHighlights.mockImplementation(async () => "en");
   api.notePhrases.mockImplementation(async () => [{ shown: "house", norm: "house", meaning: "", places: [] }]);
   api.addPhrasePlace.mockClear();
   api.removePhrasePlace.mockClear();
@@ -48,12 +45,10 @@ beforeEach(() => {
   setDefaultColor("");
   defaultColor.marker = false;
   defaultColor.eraser = false;
-  api.noteHighlights.mockClear();
   api.notePhrases.mockClear();
   api.setNotePhrases.mockClear();
   api.setPhraseMeaning.mockClear();
   api.setPhraseMeanings.mockClear();
-  api.setNoteHighlights.mockClear();
   api.phraseCardsMade.mockImplementation(async () => []);
   api.createPhraseCards.mockClear();
 });
@@ -72,9 +67,9 @@ afterEach(() => {
   window.getSelection()?.removeAllRanges();
 });
 
-async function open(source: string, language?: string | null) {
+async function open(source: string) {
   const target = document.body.appendChild(document.createElement("div"));
-  mounted.push(mount(NotePhrases, { target, props: { itemId: 5, source, language } }));
+  mounted.push(mount(NotePhrases, { target, props: { itemId: 5, source } }));
   await settle();
   flushSync();
   return target;
@@ -666,30 +661,7 @@ describe("note phrases", () => {
     });
   });
 
-  it("leaves a note without highlights as plain text, with no controls and no phrase lookup", async () => {
-    api.noteHighlights.mockImplementation(async () => null);
-    const target = await open("The house is near the house.");
-    expect(target.querySelector("button, input, [role=region], [role=status], mark")).toBeNull();
-    expect(target.textContent).toContain("The house is near the house.");
-    expect(api.notePhrases).not.toHaveBeenCalled();
-  });
-
-  it("does not ask for the highlights setting when the screen already knows it", async () => {
-    const plain = await open("no highlights here", null);
-    expect(plain.querySelector("button, [role=region]")).toBeNull();
-    const learning = await open("The house is here.", "en");
-    expect(learning.querySelectorAll("mark.phrase-mark").length).toBe(1);
-    expect(api.noteHighlights).not.toHaveBeenCalled();
-  });
-
-  it("works for a note with highlights and no language", async () => {
-    const target = await open("The house is here.", "");
-    expect(target.querySelector("[role=region]")).not.toBeNull();
-    expect(target.querySelectorAll("mark.phrase-mark").length).toBe(1);
-  });
-
-  it("uses the language of the note to match", async () => {
-    api.noteHighlights.mockImplementation(async () => "ja");
+  it("matches Japanese by characters, with no language set", async () => {
     api.notePhrases.mockImplementationOnce(async () => [phrase("学校")]);
     const target = await open("私は学校に行きます。");
     expect([...target.querySelectorAll("mark.phrase-mark")].map((m) => m.textContent)).toEqual(["学校"]);

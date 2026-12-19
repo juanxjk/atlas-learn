@@ -1,12 +1,8 @@
 # Destacar suas notas
 
-## Ativar os destaques em uma nota
+## Os destaques estão sempre ativos
 
-1. Abra uma nota e escolha **Editar**.
-2. Marque **Destaques**.
-3. Escolha **Salvar**.
-
-As notas sem destaques continuam sendo notas comuns: nada muda para elas.
+Toda nota pode ter destaques: abra uma nota, selecione um texto e use o marcador que aparece acima do texto. Não há nada para ativar.
 
 ## Destacar o que você lê
 
@@ -51,4 +47,3 @@ As notas sem destaques continuam sendo notas comuns: nada muda para elas.
 - Os destaques servem para qualquer assunto: um termo de química, uma data de história, uma palavra de outro idioma.
 - Para chinês, japonês e coreano o app compara caracteres, não palavras, então uma frase curta pode ser destacada dentro de uma palavra maior.
 - Destacar nunca muda o texto da nota.
-- Se você desligar os destaques, eles somem, e seus destaques ficam guardados para quando você ligar de novo.

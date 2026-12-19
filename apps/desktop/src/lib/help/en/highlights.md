@@ -1,12 +1,8 @@
 # Highlight your notes
 
-## Turn highlights on for a note
+## Highlights are always on
 
-1. Open a note and choose **Edit**.
-2. Tick **Highlights**.
-3. Choose **Save**.
-
-Notes without highlights stay ordinary notes: nothing changes for them.
+Every note can be highlighted: open a note, select some text and use the highlighter that appears above the text. There is nothing to switch on.
 
 ## Highlight what you read
 
@@ -51,4 +47,3 @@ Notes without highlights stay ordinary notes: nothing changes for them.
 - Highlights work for any subject: a term in chemistry, a date in history, a word in another language.
 - For Chinese, Japanese and Korean the app matches characters, not words, so a short phrase can be highlighted inside a longer word.
 - Highlighting never changes the text of the note.
-- If you switch highlights off, they go away, and your highlights are kept for when you switch them on again.

@@ -15,8 +15,7 @@ use atlas_core::exam::{Exam, ExamResult};
 use atlas_core::folders;
 use atlas_core::format::{self, Item};
 use atlas_core::note_phrases::{
-    NoteHighlights, NotePhrase, PhraseMeaning, PhrasePlace, PlaceUpdate, Removal, RemovedPhrase,
-    RestoreReport,
+    NotePhrase, PhraseMeaning, PhrasePlace, PlaceUpdate, Removal, RemovedPhrase, RestoreReport,
 };
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::prompt;
@@ -376,32 +375,6 @@ fn set_phrase_scope(
 ) -> Reply<()> {
     app.with(&profile, |db| {
         db.set_phrase_scope(item_id, &norm, place.as_ref())
-    })
-}
-
-#[tauri::command(async)]
-fn note_highlights(app: State<App>, profile: String, item_id: i64) -> Reply<Option<String>> {
-    app.with(&profile, |db| db.note_highlights(item_id))
-}
-
-#[tauri::command(async)]
-fn note_highlights_of(
-    app: State<App>,
-    profile: String,
-    item_ids: Vec<i64>,
-) -> Reply<Vec<NoteHighlights>> {
-    app.with(&profile, |db| db.note_highlights_of(&item_ids))
-}
-
-#[tauri::command(async)]
-fn set_note_highlights(
-    app: State<App>,
-    profile: String,
-    item_id: i64,
-    lang: Option<String>,
-) -> Reply<()> {
-    app.with(&profile, |db| {
-        db.set_note_highlights(item_id, lang.as_deref())
     })
 }
 
@@ -975,9 +948,6 @@ fn main() {
             add_phrase_place,
             remove_phrase_place,
             set_phrase_scope,
-            note_highlights,
-            note_highlights_of,
-            set_note_highlights,
             answer_card,
             answer_choice,
             start_exam,

@@ -595,8 +595,6 @@ export const en = {
   "tags.label": "Tags",
   "note.untitled": "Untitled note",
   "note.views": "Editor view",
-  "note.highlights": "Highlights",
-  "note.highlightsHelp": "Select text in the preview to highlight it, add notes and colors.",
   "phrases.key": "Select a word or phrase, then choose Highlight or Note (H, N).",
   "phrases.popup": "Actions for the selected text",
   "phrases.none": "Select a word or phrase in the text first.",

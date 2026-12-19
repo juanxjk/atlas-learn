@@ -18,8 +18,6 @@ pub const MAX_PHRASE_CHARS: usize = 200;
 pub const MAX_PHRASES_PER_NOTE: usize = 2000;
 /// Most phrases one call can change, so a request stays small.
 pub const MAX_PHRASES_PER_CALL: usize = 500;
-/// Longest language tag, in characters.
-pub const MAX_LANG_CHARS: usize = 20;
 /// Longest meaning of a phrase, in characters.
 pub const MAX_MEANING_CHARS: usize = 500;
 
@@ -32,16 +30,6 @@ pub const MAX_PLACES_PER_PHRASE: usize = 200;
 pub const MAX_PLACES_PER_NOTE: usize = 2000;
 /// The most characters of context kept on each side of a place.
 pub const MAX_CONTEXT_CHARS: usize = 64;
-
-/// Most notes one `note_highlights_of` call can ask about.
-pub const MAX_HIGHLIGHT_IDS: usize = 500;
-
-/// A note with phrase highlights switched on, and its language, which is empty when none was set.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct NoteHighlights {
-    pub item_id: i64,
-    pub lang: String,
-}
 
 /// The meaning to set for one marked phrase of a note.
 #[derive(Debug, Clone, serde::Deserialize)]
@@ -183,19 +171,6 @@ fn check_place(place: &PhrasePlace) -> Result<()> {
         }
     }
     Ok(())
-}
-
-fn check_lang(lang: &str) -> Result<()> {
-    let ok = !lang.is_empty()
-        && lang.chars().count() <= MAX_LANG_CHARS
-        && lang.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-    if ok {
-        Ok(())
-    } else {
-        Err(Error::Rejected(format!(
-            "a language tag has 1 to {MAX_LANG_CHARS} letters, digits or hyphens"
-        )))
-    }
 }
 
 fn require_note(tx: &Transaction, id: i64) -> Result<()> {
@@ -874,66 +849,6 @@ impl Db {
         tx.commit()?;
         Ok(())
     }
-
-    /// Switches the phrase highlights of a note on or off. `None` is off, `Some("")` is on without a
-    /// language, and `Some(tag)` is on with that language (such as `ja` or `pt-BR`). Switching off
-    /// keeps the phrases.
-    pub fn set_note_highlights(&mut self, item_id: i64, highlights: Option<&str>) -> Result<()> {
-        if let Some(lang) = highlights.filter(|l| !l.is_empty()) {
-            check_lang(lang)?;
-        }
-        let tx = self
-            .conn
-            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        require_note(&tx, item_id)?;
-        match highlights {
-            Some(lang) => tx.execute(
-                "INSERT INTO note_highlights (item_id, lang) VALUES (?1, ?2)
-                 ON CONFLICT (item_id) DO UPDATE SET lang = excluded.lang",
-                params![item_id, lang],
-            )?,
-            None => tx.execute(
-                "DELETE FROM note_highlights WHERE item_id = ?1",
-                params![item_id],
-            )?,
-        };
-        tx.commit()?;
-        Ok(())
-    }
-
-    /// The notes among `ids` that have highlights on, with their language (empty when none), in one
-    /// query. Items with highlights off, and ids that are not notes, are left out.
-    pub fn note_highlights_of(&self, ids: &[i64]) -> Result<Vec<NoteHighlights>> {
-        if ids.len() > MAX_HIGHLIGHT_IDS {
-            return Err(Error::Rejected(format!(
-                "at most {MAX_HIGHLIGHT_IDS} notes can be asked about at once"
-            )));
-        }
-        let list = serde_json::to_string(ids)?;
-        let mut statement = self.conn.prepare(
-            "SELECT item_id, lang FROM note_highlights
-             WHERE item_id IN (SELECT value FROM json_each(?1)) ORDER BY item_id",
-        )?;
-        let rows = statement.query_map(params![list], |r| {
-            Ok(NoteHighlights {
-                item_id: r.get(0)?,
-                lang: r.get(1)?,
-            })
-        })?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
-    }
-
-    /// The highlights of a note: `None` when off, `Some("")` when on without a language.
-    pub fn note_highlights(&self, item_id: i64) -> Result<Option<String>> {
-        let mut statement = self
-            .conn
-            .prepare("SELECT lang FROM note_highlights WHERE item_id = ?1")?;
-        let mut rows = statement.query(params![item_id])?;
-        Ok(match rows.next()? {
-            Some(row) => Some(row.get(0)?),
-            None => None,
-        })
-    }
 }
 
 #[cfg(test)]
@@ -1571,7 +1486,6 @@ mod tests {
                 .is_err()
         );
         assert!(db.note_phrases(note).unwrap().is_empty());
-        assert!(db.set_note_highlights(card, Some("en")).is_err());
     }
 
     #[test]
@@ -1754,75 +1668,12 @@ mod tests {
     }
 
     #[test]
-    fn highlight_language_tags_are_checked() {
-        let (mut db, note, _) = setup();
-        assert_eq!(db.note_highlights(note).unwrap(), None);
-        db.set_note_highlights(note, Some("pt-BR")).unwrap();
-        assert_eq!(db.note_highlights(note).unwrap().as_deref(), Some("pt-BR"));
-        db.set_note_highlights(note, Some("ja")).unwrap();
-        assert_eq!(db.note_highlights(note).unwrap().as_deref(), Some("ja"));
-        for bad in ["a b", "en_US", "x'y", "é", &"a".repeat(MAX_LANG_CHARS + 1)] {
-            assert!(db.set_note_highlights(note, Some(bad)).is_err(), "{bad:?}");
-        }
-        db.set_note_highlights(note, Some(&"a".repeat(MAX_LANG_CHARS)))
-            .unwrap();
-        db.set_note_highlights(note, None).unwrap();
-        assert_eq!(db.note_highlights(note).unwrap(), None);
-    }
-
-    #[test]
-    fn highlights_can_be_on_without_a_language() {
-        let (mut db, note, card) = setup();
-        db.set_note_highlights(note, Some("")).unwrap();
-        assert_eq!(db.note_highlights(note).unwrap().as_deref(), Some(""));
-        assert_eq!(
-            db.note_highlights_of(&[note]).unwrap(),
-            vec![NoteHighlights {
-                item_id: note,
-                lang: String::new()
-            }]
-        );
-        db.set_note_highlights(note, Some("es")).unwrap();
-        assert_eq!(db.note_highlights(note).unwrap().as_deref(), Some("es"));
-        db.set_note_highlights(note, None).unwrap();
-        assert_eq!(db.note_highlights(note).unwrap(), None);
-        assert!(db.set_note_highlights(card, Some("")).is_err());
-        assert!(db.set_note_highlights(card, Some("en")).is_err());
-        assert!(db.set_note_highlights(999, Some("")).is_err());
-        assert!(db.set_note_highlights(note, Some(" ")).is_err());
-    }
-
-    #[test]
-    fn highlights_of_many_notes_come_in_one_call() {
-        let (mut db, note, card) = setup();
-        assert!(
-            db.note_highlights_of(&[note, card, 999])
-                .unwrap()
-                .is_empty()
-        );
-        db.set_note_highlights(note, Some("ja")).unwrap();
-        assert_eq!(
-            db.note_highlights_of(&[card, note, 999]).unwrap(),
-            vec![NoteHighlights {
-                item_id: note,
-                lang: "ja".into()
-            }]
-        );
-        assert!(db.note_highlights_of(&[]).unwrap().is_empty());
-        let edge: Vec<i64> = (0..MAX_HIGHLIGHT_IDS as i64).collect();
-        assert!(db.note_highlights_of(&edge).is_ok());
-        let over: Vec<i64> = (0..=MAX_HIGHLIGHT_IDS as i64).collect();
-        assert!(db.note_highlights_of(&over).is_err());
-    }
-
-    #[test]
-    fn deleting_a_note_removes_its_phrases_and_language() {
+    fn deleting_a_note_removes_its_phrases() {
         let (mut db, note, _) = setup();
         db.set_note_phrases(note, &words(&["hello"]), true, 1)
             .unwrap();
         db.add_phrase_place(note, "world", &place(0, "a", "b"), 1)
             .unwrap();
-        db.set_note_highlights(note, Some("en")).unwrap();
         // As the undo does: revisions and schedule go first, then the item.
         for sql in [
             "DELETE FROM schedule WHERE item_id = ?1",
@@ -1831,7 +1682,7 @@ mod tests {
         ] {
             db.conn.execute(sql, [note]).unwrap();
         }
-        for table in ["note_phrases", "note_phrase_places", "note_highlights"] {
+        for table in ["note_phrases", "note_phrase_places"] {
             let n: i64 = db
                 .conn
                 .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))

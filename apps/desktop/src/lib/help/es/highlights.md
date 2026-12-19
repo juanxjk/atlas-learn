@@ -1,12 +1,8 @@
 # Resaltar tus notas
 
-## Activar los resaltados en una nota
+## Los resaltados siempre están activos
 
-1. Abre una nota y elige **Editar**.
-2. Marca **Resaltados**.
-3. Elige **Guardar**.
-
-Las notas sin resaltados siguen siendo notas normales: no cambia nada para ellas.
+Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa el marcador que aparece sobre el texto. No hay nada que activar.
 
 ## Resaltar lo que lees
 
@@ -51,4 +47,3 @@ Las notas sin resaltados siguen siendo notas normales: no cambia nada para ellas
 - Los resaltados sirven para cualquier materia: un término de química, una fecha de historia, una palabra de otro idioma.
 - Para chino, japonés y coreano la app compara caracteres, no palabras, así que una frase corta puede resaltarse dentro de una palabra más larga.
 - Resaltar nunca cambia el texto de la nota.
-- Si desactivas los resaltados, desaparecen, y tus resaltados se guardan para cuando los actives de nuevo.
