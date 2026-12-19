@@ -1,6 +1,6 @@
 # Licenses in the app
 
-The About page lists what the app is built from, grouped by license, with a search box. Entries are plain text.
+The About tab of Settings lists what the app is built from, grouped by license, with a search box. Entries are plain text.
 
 ## Where the list comes from
 

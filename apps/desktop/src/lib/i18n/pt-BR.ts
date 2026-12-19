@@ -516,6 +516,8 @@ export const ptBR: Record<Entry, string> = {
   "picker.goTo": "Ir para {name}",
   "picker.importInto": "Importar em {name}",
   "settings.title": "Configurações",
+  "settings.tabs": "Seções das configurações",
+  "settings.general": "Geral",
   "settings.appearance": "Aparência",
   "settings.language": "Idioma",
   "browse.newCode": "Novo código",

@@ -3,7 +3,6 @@
   import Bot from "@lucide/svelte/icons/bot";
   import Code from "@lucide/svelte/icons/code";
   import GraduationCap from "@lucide/svelte/icons/graduation-cap";
-  import Info from "@lucide/svelte/icons/info";
   import LifeBuoy from "@lucide/svelte/icons/life-buoy";
   import Plus from "@lucide/svelte/icons/plus";
   import Repeat from "@lucide/svelte/icons/repeat";
@@ -12,8 +11,7 @@
   import Terminal from "@lucide/svelte/icons/terminal";
   import Upload from "@lucide/svelte/icons/upload";
   import { onMount } from "svelte";
-  import About from "./About.svelte";
-  import Help from "./Help.svelte";
+    import Help from "./Help.svelte";
   import { appVersion, failure, type Topic } from "./api";
   import { provideApi } from "./context";
   import { warningText } from "./errors";
@@ -49,9 +47,16 @@
     }
   });
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "about" | "help" | "profiles" | "settings" | "agents";
+  /** Which tab of Settings is open. */
+  let settingsTab = $state<"general" | "about">("general");
+  function openSettings(tab: "general" | "about") {
+    settingsTab = tab;
+    open("settings");
+  }
+
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "agents";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "about" || v === "help" || v === "profiles" || v === "settings" || v === "agents";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings" || v === "agents";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -174,7 +179,7 @@
     add("import", t("workspace.import"), openImport);
     add("agents", t("workspace.agents"), () => open("agents"));
     add("help", t("workspace.help"), () => open("help"));
-    add("about", t("workspace.about"), () => open("about"));
+    add("about", t("workspace.about"), () => openSettings("about"));
     add("settings", t("workspace.settings"), () => open("settings"));
     add("profiles", t("profile.manage"), () => open("profiles"));
     for (const topic of flatten(topics)) add(`topic-${topic.id}`, t("picker.goTo", { name: topic.path }), () => select(topic.id));
@@ -222,10 +227,9 @@
     <div class="flex flex-wrap items-center justify-between gap-1">
       <div class="flex items-center gap-1.5">
         <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "help"} onclick={() => open("help")}><LifeBuoy size={14} /> {t("workspace.help")}</button>
-        <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "about"} onclick={() => open("about")}><Info size={14} /> {t("workspace.about")}</button>
         {#if version}<span class="text-xs text-muted" title={t("workspace.version", { version })}>v{version}</span>{/if}
       </div>
-      <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "settings"} onclick={() => open("settings")}><SettingsIcon size={14} /> {t("workspace.settings")}</button>
+      <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "settings"} onclick={() => openSettings("general")}><SettingsIcon size={14} /> {t("workspace.settings")}</button>
     </div>
   </aside>
 
@@ -257,8 +261,6 @@
           <ChallengeRunner {profile} id={challenge} back={() => challenges(null)} />
         {/key}
       {/if}
-    {:else if view === "about"}
-      <About />
     {:else if view === "help"}
       <Help />
     {:else if view === "profiles"}
@@ -266,7 +268,7 @@
     {:else if view === "agents"}
       <Agents />
     {:else if view === "settings"}
-      <Settings manage={() => open("profiles")} />
+      {#key settingsTab}<Settings manage={() => open("profiles")} tab={settingsTab} />{/key}
     {:else if current}
       <header class="flex flex-wrap items-center justify-between gap-4">
         <div>

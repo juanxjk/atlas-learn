@@ -516,6 +516,8 @@ export const es: Record<Entry, string> = {
   "picker.goTo": "Ir a {name}",
   "picker.importInto": "Importar en {name}",
   "settings.title": "Ajustes",
+  "settings.tabs": "Secciones de los ajustes",
+  "settings.general": "General",
   "settings.appearance": "Apariencia",
   "settings.language": "Idioma",
   "browse.newCode": "Nuevo código",
