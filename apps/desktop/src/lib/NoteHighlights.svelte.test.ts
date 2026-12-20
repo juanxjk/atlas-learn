@@ -750,6 +750,23 @@ describe("learning status", () => {
     expect(written()).toEqual([{ id: "aaaa1111", status: "known" }]);
   });
 
+  it("takes back the rows written for a new id when the text then fails to save", async () => {
+    const target = await open("A cup of tea.");
+    change.mockImplementationOnce(async () => {
+      throw new Error("the note changed elsewhere");
+    });
+    selectText(target, "cup");
+    named(target, "To learn").click();
+    await settle();
+    flushSync();
+    const calls = api.setHighlightNotes.mock.calls.map((c) => c[1]);
+    expect(calls).toHaveLength(2);
+    const id = (calls[0] as { id: string }[])[0].id;
+    expect(calls[0]).toEqual([{ id, status: "study" }]);
+    expect(calls[1]).toEqual([{ id, note: "", status: "" }]);
+    expect(target.textContent).toContain("the note changed elsewhere");
+  });
+
   it("Words highlights each word of a selection on its own, to learn", async () => {
     const target = await open("Red green blue sky.");
     selectText(target, "green", "blue");

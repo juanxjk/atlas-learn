@@ -307,6 +307,9 @@
     }
     busy = true;
     const before = source;
+    // What was written before the text, and what it replaced: if the text then fails, the rows are put back.
+    let toStore: HighlightChange[] = [];
+    let previous: HighlightChange[] = [];
     try {
       // An edit made at once waits for the notes to be read, so a cut highlight does not lose its note.
       await loading;
@@ -316,12 +319,12 @@
         const row = kept.get(c.from);
         return row && (row.note || row.status) ? [{ id: c.to, note: row.note, status: row.status }] : [];
       });
-      const toStore = [...written, ...copies];
+      toStore = [...written, ...copies];
       // What they were, so Undo can put them back.
       // A highlight the edit takes out of the text loses its note and status when the text is saved, so Undo gets them back too.
       const named = new Set(parseMarkers(edit.body).map((m) => m.id).filter(Boolean));
       const lost = markers.filter((m) => m.id && !named.has(m.id) && (kept.get(m.id)?.note || kept.get(m.id)?.status)).map((m) => m.id);
-      const previous = [...new Set([...toStore.map((x) => x.id), ...lost])].map((id) => ({ id, note: kept.get(id)?.note ?? "", status: kept.get(id)?.status ?? ("" as HighlightStatus) }));
+      previous = [...new Set([...toStore.map((x) => x.id), ...lost])].map((id) => ({ id, note: kept.get(id)?.note ?? "", status: kept.get(id)?.status ?? ("" as HighlightStatus) }));
       await writeNotes(toStore);
       if (edit.body === source) {
         // A note changed and the text did not: Undo puts the old note back.
@@ -341,6 +344,10 @@
       return true;
     } catch (e) {
       problem = failure(e);
+      // The text was not stored, so the rows written for it go back as they were: a new id's row goes, and no stray
+      // note or status is left under an id the text never got.
+      const ids = new Set(toStore.map((x) => x.id));
+      if (ids.size > 0) await writeNotes(previous.filter((p) => ids.has(p.id))).catch(() => {});
       return false;
     } finally {
       busy = false;
