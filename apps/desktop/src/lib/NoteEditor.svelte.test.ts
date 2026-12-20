@@ -4,12 +4,14 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const createNote = vi.fn(async () => 1);
+const updateNote = vi.fn(async (_id: number, revision: number, ..._rest: unknown[]) => revision + 1);
+const setHighlightNotes = vi.fn(async (_id: number, _notes: unknown[]) => {});
 vi.mock("./context", () => ({
   useApi: () => ({
     createNote,
-    updateNote: vi.fn(),
+    updateNote,
     highlightNotes: async () => [],
-    setHighlightNotes: vi.fn(),
+    setHighlightNotes,
     setNotePhrases: vi.fn(),
   }),
 }));
@@ -100,6 +102,60 @@ describe("note editor", () => {
   });
   describe("highlights", () => {
     const saved: Note = { id: 4, revision: 1, title: "T", body: "b", tags: [] };
+
+    /** Selects `text` in the preview and gives it the status "To learn", as the reader would. */
+    function study(target: HTMLElement, text: string) {
+      const box = target.querySelector("[role=region]")!;
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const at = (n as Text).data.indexOf(text);
+        if (at < 0) continue;
+        const range = document.createRange();
+        range.setStart(n, at);
+        range.setEnd(n, at + text.length);
+        window.getSelection()!.removeAllRanges();
+        window.getSelection()!.addRange(range);
+        break;
+      }
+      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      flushSync();
+      const buttons = [...target.querySelectorAll<HTMLButtonElement>("[role=toolbar] button")];
+      buttons.find((b) => b.textContent?.includes("To learn") || b.title.includes("To learn"))!.click();
+    }
+
+    it("stores the held statuses after the text, and after a failed part saves again over the new revision", async () => {
+      localStorage.setItem(NOTE_VIEW_KEY, "preview");
+      updateNote.mockClear();
+      setHighlightNotes.mockClear();
+      setHighlightNotes.mockImplementationOnce(async () => {
+        throw { message: "disk full", code: "database" };
+      });
+      const closed = vi.fn();
+      const target = open({ id: 4, revision: 3, title: "T", body: "A ==cup== of tea.", tags: [] }, closed);
+      await settle();
+      flushSync();
+      study(target, "cup");
+      await settle();
+      flushSync();
+      expect(setHighlightNotes).not.toHaveBeenCalled();
+      const save = [...target.querySelectorAll<HTMLButtonElement>(".actions button")].find((b) => b.textContent?.includes("Save"))!;
+      save.click();
+      await settle();
+      flushSync();
+      const body = updateNote.mock.calls[0][3] as string;
+      const id = /id=([a-z0-9]+)/.exec(body)![1];
+      expect(updateNote.mock.calls[0][1]).toBe(3);
+      expect(setHighlightNotes).toHaveBeenCalledWith(4, [{ id, note: undefined, status: "study" }]);
+      // The text is stored, the status is not: the editor stays open with the error and the status still held.
+      expect(closed).not.toHaveBeenCalled();
+      expect(target.querySelector(".text-bad")).not.toBeNull();
+      save.click();
+      await settle();
+      expect(updateNote.mock.calls[1][1]).toBe(4);
+      expect(setHighlightNotes).toHaveBeenCalledTimes(2);
+      expect(setHighlightNotes.mock.calls[1][1]).toEqual([{ id, note: undefined, status: "study" }]);
+      expect(closed).toHaveBeenCalledWith(true);
+    });
 
     it("has no switch: every note has highlights", async () => {
       const target = open(saved);
