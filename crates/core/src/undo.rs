@@ -57,8 +57,9 @@ impl Db {
     }
 
     /// Removes what an agent batch added and puts back what it replaced, in one transaction.
-    /// An item is left alone when it has a review or an exam answer, is marked as learned, was
-    /// moved to another topic, or was changed after the batch; the batch stays listed while anything is left, so the rest can be dealt with later.
+    /// An item is left alone when it has a review or an exam answer, is marked as learned, has
+    /// highlight notes, was moved to another topic, or was changed after the batch; the batch stays
+    /// listed while anything is left, so the rest can be dealt with later.
     pub fn undo_batch(&mut self, batch: i64) -> Result<UndoReport> {
         let tx = self
             .conn
@@ -105,7 +106,8 @@ impl Db {
             let used: bool = tx.query_row(
                 "SELECT EXISTS (SELECT 1 FROM review_log WHERE item_id = ?1 AND revision >= ?2)
                      OR EXISTS (SELECT 1 FROM exam_questions WHERE item_id = ?1 AND revision >= ?2)
-                     OR EXISTS (SELECT 1 FROM learned WHERE item_id = ?1)",
+                     OR EXISTS (SELECT 1 FROM learned WHERE item_id = ?1)
+                     OR EXISTS (SELECT 1 FROM highlight_notes WHERE item_id = ?1)",
                 params![item, revision],
                 |r| r.get(0),
             )?;
@@ -259,6 +261,68 @@ mod tests {
         );
         // Run again: nothing more can be done, and nothing breaks.
         assert_eq!(db.undo_batch(batch).unwrap().kept, 2);
+    }
+
+    #[test]
+    fn a_note_highlighted_after_the_batch_is_kept_with_its_highlights() {
+        let mut db = Db::in_memory().unwrap();
+        let json = r#"{"version":1,"topic":["T"],"items":[{"type":"note","key":"tea","title":"Tea","body":"A cup of tea."}]}"#;
+        db.import(json, "mcp:test", options(false), 1).unwrap();
+        let batch = last_batch(&db);
+        let (id, revision): (i64, i64) = db
+            .conn
+            .query_row(
+                "SELECT id, revision FROM items WHERE kind = 'note'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        db.update_note(
+            id,
+            revision,
+            "Tea",
+            "A ==cup=={blue} of tea.",
+            Vec::new(),
+            2,
+        )
+        .unwrap();
+        // A highlight is the person's work: undoing the import never takes it away.
+        let report = db.undo_batch(batch).unwrap();
+        assert_eq!((report.removed, report.kept), (0, 1));
+        let body: String = db
+            .conn
+            .query_row("SELECT content FROM items WHERE id = ?1", [id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert!(body.contains("==cup=={blue}"), "{body}");
+    }
+
+    #[test]
+    fn a_note_with_highlight_notes_is_kept_with_them() {
+        let mut db = Db::in_memory().unwrap();
+        // The agent wrote the highlight itself; the person only added a note to it.
+        let json = r#"{"version":1,"topic":["T"],"items":[
+            {"type":"note","key":"tea","title":"Tea","body":"A ==cup=={id=k7f2m9qa} of tea."},
+            {"type":"note","key":"plain","title":"Plain","body":"A ==mug=={id=abcd1234}."}]}"#;
+        db.import(json, "mcp:test", options(false), 1).unwrap();
+        let batch = last_batch(&db);
+        let id: i64 = db
+            .conn
+            .query_row("SELECT id FROM items WHERE key = 'tea'", [], |r| r.get(0))
+            .unwrap();
+        db.set_highlight_notes(
+            id,
+            &[crate::highlight_notes::HighlightNote {
+                id: "k7f2m9qa".into(),
+                note: "a hot drink".into(),
+            }],
+        )
+        .unwrap();
+        let report = db.undo_batch(batch).unwrap();
+        assert_eq!((report.removed, report.kept), (1, 1), "{report:?}");
+        assert_eq!(db.highlight_notes(id).unwrap().len(), 1);
+        assert_eq!(count(&db, "items"), 1);
     }
 
     #[test]

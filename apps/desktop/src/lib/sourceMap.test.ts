@@ -1,0 +1,487 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { render } from "./markdown";
+import { sourceOffset, sourceRange } from "./sourceMap";
+
+const dom = (source: string) => {
+  const box = document.createElement("div");
+  box.innerHTML = render(source);
+  return box;
+};
+
+const textNodes = (box: Node): Text[] => {
+  const out: Text[] = [];
+  const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) out.push(n as Text);
+  return out;
+};
+
+/** The DOM point at a character offset of the box's text: a start belongs to the next node, an end to the previous. */
+function point(box: Node, at: number, end: boolean): [Text, number] {
+  let seen = 0;
+  for (const node of textNodes(box)) {
+    const len = node.data.length;
+    if (end ? at <= seen + len : at < seen + len) return [node, at - seen];
+    seen += len;
+  }
+  throw new Error(`no point at ${at}`);
+}
+
+/** A range over the `nth` occurrence of `text` in the rendered text. */
+function select(box: HTMLElement, text: string, nth = 0): Range {
+  const all = box.textContent ?? "";
+  let at = -1;
+  for (let k = 0; k <= nth; k++) {
+    at = all.indexOf(text, at + 1);
+    if (at < 0) throw new Error(`"${text}" #${nth} not rendered in ${JSON.stringify(all)}`);
+  }
+  const range = document.createRange();
+  range.setStart(...point(box, at, false));
+  range.setEnd(...point(box, at + text.length, true));
+  return range;
+}
+
+/** What a selection of `text` in the rendered note covers in the source, or null. */
+function pick(source: string, text: string, nth = 0): string | null {
+  const box = dom(source);
+  const r = sourceRange(box, source, select(box, text, nth));
+  return r && source.slice(r.from, r.to);
+}
+
+function pickRange(source: string, text: string, nth = 0) {
+  const box = dom(source);
+  return sourceRange(box, source, select(box, text, nth));
+}
+
+describe("sourceRange: plain text", () => {
+  it("maps a word of a paragraph", () => {
+    expect(pick("The quick brown fox", "quick")).toBe("quick");
+  });
+
+  it("maps the whole paragraph", () => {
+    expect(pick("The quick brown fox", "The quick brown fox")).toBe("The quick brown fox");
+  });
+
+  it("maps a repeated word to the occurrence selected", () => {
+    const source = "cat and cat and cat";
+    expect(pickRange(source, "cat", 0)).toEqual({ from: 0, to: 3 });
+    expect(pickRange(source, "cat", 1)).toEqual({ from: 8, to: 11 });
+    expect(pickRange(source, "cat", 2)).toEqual({ from: 16, to: 19 });
+  });
+
+  it("maps a repeated word across paragraphs", () => {
+    const source = "one word\n\nanother word";
+    expect(pickRange(source, "word", 1)).toEqual({ from: 18, to: 22 });
+  });
+
+  it("trims whitespace around the selection", () => {
+    expect(pick("alpha beta gamma", " beta ")).toBe("beta");
+  });
+
+  it("returns null for a selection of only spaces", () => {
+    expect(pick("alpha beta", " ")).toBeNull();
+  });
+
+  it("maps part of a word", () => {
+    expect(pick("unbelievable", "believ")).toBe("believ");
+  });
+});
+
+describe("sourceRange: emphasis", () => {
+  it("maps text inside bold", () => {
+    expect(pickRange("a **bold** b", "bold")).toEqual({ from: 4, to: 8 });
+  });
+
+  it("maps part of bold text", () => {
+    expect(pick("a **boldly** b", "old")).toBe("old");
+  });
+
+  it("maps a selection that starts before bold and ends inside it", () => {
+    expect(pick("a **bold** b", "a bo")).toBe("a **bo");
+  });
+
+  it("maps a selection across bold", () => {
+    expect(pick("x a **bold** b y", "a bold b")).toBe("a **bold** b");
+  });
+
+  it("maps italic with stars and underscores", () => {
+    expect(pick("an *italic* word", "italic")).toBe("italic");
+    expect(pick("an _italic_ word", "talic w")).toBe("talic_ w");
+  });
+
+  it("maps strikethrough", () => {
+    expect(pick("keep ~~gone~~ here", "gone")).toBe("gone");
+  });
+
+  it("maps nested bold and italic", () => {
+    expect(pick("***both*** done", "both done")).toBe("both*** done");
+  });
+
+  it("maps a literal star that is not emphasis", () => {
+    expect(pick("2 * 3 = 6", "3 = 6")).toBe("3 = 6");
+  });
+});
+
+describe("sourceRange: blocks", () => {
+  it("maps heading text without the hashes", () => {
+    expect(pickRange("## Title here\n\nbody", "Title")).toEqual({ from: 3, to: 8 });
+  });
+
+  it("maps a heading with closing hashes", () => {
+    expect(pick("# Head #\n\ntext", "Head")).toBe("Head");
+  });
+
+  it("maps a setext heading", () => {
+    expect(pick("Big title\n=========\n\nnext", "title")).toBe("title");
+  });
+
+  it("maps bullet list items", () => {
+    const source = "- first\n- second\n- third";
+    expect(pickRange(source, "second")).toEqual({ from: 10, to: 16 });
+  });
+
+  it("maps a selection across list items", () => {
+    expect(pick("- first\n- second", "first\nsecond")).toBe("first\n- second");
+  });
+
+  it("maps numbered list items", () => {
+    expect(pick("1. one\n2. two\n10. ten", "ten")).toBe("ten");
+  });
+
+  it("maps a number at the start of a numbered item", () => {
+    expect(pick("1. 2 apples\n2. 3 pears", "3 pears")).toBe("3 pears");
+  });
+
+  it("maps nested lists", () => {
+    const source = "- outer\n  - inner one\n  - inner two\n- last";
+    expect(pick(source, "inner two")).toBe("inner two");
+    expect(pick(source, "last")).toBe("last");
+  });
+
+  it("maps a loose list", () => {
+    expect(pick("- a\n\n- bee\n\n- c", "bee")).toBe("bee");
+  });
+
+  it("maps a task list item", () => {
+    expect(pick("- [ ] todo item\n- [x] done item", "done")).toBe("done");
+  });
+
+  it("maps a blockquote, also across its lines", () => {
+    const source = "> quoted text\n> second line";
+    expect(pick(source, "quoted")).toBe("quoted");
+    expect(pick(source, "text\nsecond")).toBe("text\n> second");
+  });
+
+  it("maps table cells", () => {
+    const source = "| Name | Value |\n| --- | :---: |\n| apple | 10 |\n| pear | 20 |";
+    expect(pick(source, "Value")).toBe("Value");
+    expect(pick(source, "pear")).toBe("pear");
+    expect(pickRange(source, "20")).toEqual({ from: source.indexOf("20"), to: source.indexOf("20") + 2 });
+  });
+
+  it("maps text after a horizontal rule", () => {
+    expect(pick("above\n\n---\n\nbelow", "below")).toBe("below");
+  });
+});
+
+describe("sourceRange: links, code and formulas", () => {
+  it("maps link text but not the address", () => {
+    const source = "see [the docs](https://e.test/docs) now";
+    expect(pick(source, "the docs")).toBe("the docs");
+    expect(pick(source, "https")).toBeNull();
+  });
+
+  it("maps text after a link", () => {
+    const source = "see [docs](https://e.test) now and docs";
+    expect(pickRange(source, "docs", 1)).toEqual({ from: source.lastIndexOf("docs"), to: source.length });
+  });
+
+  it("returns null inside inline code, exact around it", () => {
+    const source = "run `npm test` first";
+    expect(pick(source, "npm")).toBeNull();
+    expect(pick(source, "first")).toBe("first");
+    expect(pick(source, "run")).toBe("run");
+  });
+
+  it("does not confuse a word inside code with the same word outside", () => {
+    const source = "`a b` b";
+    expect(pickRange(source, "b", 1)).toEqual({ from: 6, to: 7 });
+  });
+
+  it("maps both ends of a selection across a code span", () => {
+    expect(pick("run `x` now", "run x now")).toBe("run `x` now");
+  });
+
+  it("returns null inside a fenced code block, exact after it", () => {
+    const source = "```js\nconst x = 1;\n```\n\nafter x";
+    expect(pick(source, "const")).toBeNull();
+    expect(pickRange(source, "x", 1)).toEqual({ from: source.length - 1, to: source.length });
+  });
+
+  it("returns null inside a formula, exact around it", () => {
+    const source = "area $x^2$ of x";
+    const box = dom(source);
+    const katex = box.querySelector(".katex");
+    expect(katex).not.toBeNull();
+    const inner = textNodes(katex!)[0];
+    expect(sourceOffset(box, source, inner, 0)).toBeNull();
+    expect(pick(source, "of x")).toBe("of x");
+    expect(pick(source, "area")).toBe("area");
+  });
+
+  it("returns null inside a display formula", () => {
+    const source = "before\n\n$$\nx + y\n$$\n\nafter";
+    const box = dom(source);
+    const katex = box.querySelector(".katex");
+    expect(sourceOffset(box, source, textNodes(katex!)[0], 0)).toBeNull();
+    expect(pick(source, "after")).toBe("after");
+  });
+
+  it("keeps image descriptions out of the way", () => {
+    const source = "an ![picture](p.png) here";
+    expect(pick(source, "here")).toBe("here");
+    expect(pick(source, "an")).toBe("an");
+  });
+});
+
+describe("sourceRange: escapes and entities", () => {
+  it("maps text around an entity and the entity as a whole", () => {
+    const source = "salt &amp; pepper";
+    expect(pick(source, "pepper")).toBe("pepper");
+    expect(pick(source, "salt")).toBe("salt");
+    expect(pick(source, "& pepper")).toBe("&amp; pepper");
+  });
+
+  it("maps an escaped star without splitting the escape", () => {
+    const source = "a \\*not bold\\* b";
+    expect(pick(source, "*not bold*")).toBe("\\*not bold\\*");
+    expect(pick(source, "not")).toBe("not");
+  });
+
+  it("returns null between an escape and its character", () => {
+    const source = "x\\*y";
+    const box = dom(source);
+    const text = textNodes(box)[0];
+    expect(text.data).toBe("x*y");
+    expect(sourceOffset(box, source, text, 1)).toBe(1);
+    expect(sourceOffset(box, source, text, 2)).toBe(3);
+  });
+
+  it("shows raw HTML as text and maps it", () => {
+    expect(pick("a <b>tag</b> here", "tag")).toBe("tag");
+  });
+});
+
+describe("sourceRange: line breaks", () => {
+  it("maps across a soft line break", () => {
+    expect(pick("first line\nsecond line", "line\nsecond")).toBe("line\nsecond");
+  });
+
+  it("maps across a hard break with two spaces", () => {
+    const source = "first line  \nsecond line";
+    expect(pick(source, "second")).toBe("second");
+    expect(pick(source, "line", 0)).toBe("line");
+  });
+
+  it("maps across a hard break with a backslash", () => {
+    const source = "first\\\nsecond";
+    expect(pick(source, "second")).toBe("second");
+    expect(pick(source, "first")).toBe("first");
+  });
+
+  it("maps with Windows line endings", () => {
+    const source = "# Title\r\n\r\nsome text\r\nmore text";
+    expect(pick(source, "more")).toBe("more");
+    expect(pick(source, "text\nmore")).toBe("text\r\nmore");
+  });
+});
+
+describe("sourceRange: highlights and scripts", () => {
+  it("maps text in and next to an existing highlight", () => {
+    const source = "plain ==marked== plain";
+    expect(pick(source, "marked")).toBe("marked");
+    expect(pickRange(source, "plain", 1)).toEqual({ from: 17, to: 22 });
+  });
+
+  it("maps text after a highlight with attributes", () => {
+    const source = 'a ==hot=={blue note="tea"} drink';
+    expect(pick(source, "drink")).toBe("drink");
+    expect(pick(source, "hot")).toBe("hot");
+  });
+
+  it("maps CJK text", () => {
+    const source = "日本語の**文章**です。日本語";
+    expect(pick(source, "文章")).toBe("文章");
+    expect(pickRange(source, "日本語", 1)).toEqual({ from: source.length - 3, to: source.length });
+  });
+
+  it("maps emoji, which are two code units", () => {
+    const source = "I 😀 love 🍕 pizza";
+    expect(pick(source, "🍕 pizza")).toBe("🍕 pizza");
+    expect(pick(source, "😀")).toBe("😀");
+  });
+
+  it("maps accented text", () => {
+    expect(pick("Ação **rápida** é boa", "rápida é")).toBe("rápida** é");
+  });
+});
+
+describe("sourceOffset", () => {
+  it("maps text node boundaries", () => {
+    const source = "a **bold** b";
+    const box = dom(source);
+    const [a, bold, b] = textNodes(box);
+    expect(sourceOffset(box, source, a, 0)).toBe(0);
+    expect(sourceOffset(box, source, a, 2)).toBe(2);
+    expect(sourceOffset(box, source, bold, 0)).toBe(4);
+    expect(sourceOffset(box, source, bold, 4)).toBe(8);
+    expect(sourceOffset(box, source, b, 1)).toBe(11);
+  });
+
+  it("maps the end of a text node that is followed by code", () => {
+    const source = "run `x` now";
+    const box = dom(source);
+    const [run] = textNodes(box);
+    expect(sourceOffset(box, source, run, 4)).toBe(4);
+  });
+
+  it("maps the end of link text, and not the space added before the address", () => {
+    const source = "[doc](u) x";
+    const box = dom(source);
+    const [text] = textNodes(box);
+    expect(text.data).toBe("doc ");
+    expect(sourceOffset(box, source, text, 3)).toBe(4);
+    expect(sourceOffset(box, source, text, 4)).toBeNull();
+  });
+
+  it("maps element boundary points to the next text", () => {
+    const source = "one\n\ntwo";
+    const box = dom(source);
+    const second = box.querySelectorAll("p")[1];
+    expect(sourceOffset(box, source, second, 0)).toBe(5);
+  });
+
+  it("returns null for a point outside the box", () => {
+    const source = "text";
+    const box = dom(source);
+    expect(sourceOffset(box, source, document.createTextNode("text"), 1)).toBeNull();
+  });
+
+  it("returns null when the box does not hold the source", () => {
+    const box = dom("something else entirely");
+    expect(sourceOffset(box, "different", textNodes(box)[0], 2)).toBeNull();
+  });
+});
+
+describe("sourceRange: size", () => {
+  it("maps a 200 KB note quickly", () => {
+    const para = "Some **bold** words and a [link](https://e.test) with `code` and more text here.\n\n";
+    const source = para.repeat(Math.ceil(200_000 / para.length));
+    expect(source.length).toBeGreaterThanOrEqual(200_000);
+    const box = dom(source);
+    const range = select(box, "more text", 2000);
+    const started = performance.now();
+    const r = sourceRange(box, source, range);
+    const took = performance.now() - started;
+    expect(r).not.toBeNull();
+    expect(source.slice(r!.from, r!.to)).toBe("more text");
+    expect(r!.from).toBe(2000 * para.length + para.indexOf("more text"));
+    expect(took).toBeLessThan(2500);
+  });
+});
+
+describe("sourceRange: never a wrong place", () => {
+  it("maps a list item that starts with a dash exactly or not at all", () => {
+    expect([null, "-a"]).toContain(pick("- -a b", "-a"));
+    expect(pick("- -a b", "b")).toBe("b");
+  });
+
+  it("does not match text against a highlight's attributes", () => {
+    const source = "x ==tea=={blue id=tea12345} tea";
+    expect(pickRange(source, "tea", 0)).toEqual({ from: 4, to: 7 });
+    expect(pickRange(source, "tea", 1)).toEqual({ from: source.length - 3, to: source.length });
+  });
+
+  it("does not match text against a link address", () => {
+    const source = "[e](e) e";
+    expect(pickRange(source, "e", 2)).toEqual({ from: 7, to: 8 });
+  });
+
+  it("maps the first item of a task list", () => {
+    expect(pick("- [ ] todo item\n- [x] done item", "todo")).toBe("todo");
+  });
+});
+
+describe("sourceRange: highlight notes are not Markdown", () => {
+  it.each([
+    'x ==a=={note="costs $5 or $10"} y',
+    'x ==a=={note="run `npm` now"} y',
+    'x ==a=={note="salt &amp; pepper"} y',
+    'x ==a=={note="see [a](b)"} y',
+  ])("maps the text around a highlight whose note looks like syntax: %s", (source) => {
+    expect(pickRange(source, "a")).toEqual({ from: 4, to: 5 });
+    expect(pickRange(source, "y")).toEqual({ from: source.length - 1, to: source.length });
+    expect(pick(source, "x")).toBe("x");
+  });
+});
+
+describe("sourceRange: selections as browsers make them", () => {
+  it("maps a triple-click selection that ends at the start of the next paragraph", () => {
+    const source = "one line\n\ntwo";
+    const box = dom(source);
+    const [first, second] = box.querySelectorAll("p");
+    const range = document.createRange();
+    range.setStart(first.firstChild!, 0);
+    range.setEnd(second, 0);
+    const r = sourceRange(box, source, range);
+    expect(r && source.slice(r.from, r.to)).toBe("one line");
+  });
+
+  it("maps a selection that ends with a child index of a highlight", () => {
+    const source = "a ==marked== b";
+    const box = dom(source);
+    const mark = box.querySelector("mark")!;
+    const range = document.createRange();
+    range.setStart(box.querySelector("p")!.firstChild!, 0);
+    range.setEnd(mark, 1);
+    const r = sourceRange(box, source, range);
+    expect(r && source.slice(r.from, r.to)).toBe("a ==marked");
+  });
+
+  it("maps a selection that spans list items by element points", () => {
+    const source = "- first\n- second\n- third";
+    const box = dom(source);
+    const ul = box.querySelector("ul")!;
+    const items = box.querySelectorAll("li");
+    const range = document.createRange();
+    range.setStart(items[1], 0);
+    range.setEnd(ul, ul.childNodes.length);
+    const r = sourceRange(box, source, range);
+    expect(r && source.slice(r.from, r.to)).toBe("second\n- third");
+  });
+});
+
+describe("sourceRange: one huge block", () => {
+  const item = (k: number) => `- item ${k} with **bold** and \`code\` text\n`;
+  const list = Array.from({ length: 5000 }, (_, k) => item(k)).join("");
+
+  it("maps inside a 200 KB list quickly", () => {
+    expect(list.length).toBeGreaterThanOrEqual(200_000);
+    const box = dom(list);
+    const range = select(box, "item 4321 with");
+    const started = performance.now();
+    const r = sourceRange(box, list, range);
+    expect(performance.now() - started).toBeLessThan(2500);
+    expect(r && list.slice(r.from, r.to)).toBe("item 4321 with");
+  });
+
+  it("gives up quickly on a 200 KB list that does not line up", () => {
+    const source = list + "- ![a &amp; b](p.png) last\n";
+    const box = dom(source);
+    const range = select(box, "item 10 with");
+    const started = performance.now();
+    const r = sourceRange(box, source, range);
+    expect(performance.now() - started).toBeLessThan(2500);
+    expect([null, "item 10 with"]).toContain(r && source.slice(r.from, r.to));
+  });
+});

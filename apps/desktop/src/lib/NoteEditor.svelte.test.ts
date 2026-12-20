@@ -4,7 +4,15 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const createNote = vi.fn(async () => 1);
-vi.mock("./context", () => ({ useApi: () => ({ createNote, updateNote: vi.fn() }) }));
+vi.mock("./context", () => ({
+  useApi: () => ({
+    createNote,
+    updateNote: vi.fn(),
+    highlightNotes: async () => [],
+    setHighlightNotes: vi.fn(),
+    setNotePhrases: vi.fn(),
+  }),
+}));
 
 import NoteEditor from "./NoteEditor.svelte";
 import { NOTE_VIEW_KEY } from "./noteView";
@@ -89,5 +97,24 @@ describe("note editor", () => {
     const target = open();
     await settle();
     expect(hidden(target, "preview")).toBe(false);
+  });
+  describe("highlights", () => {
+    const saved: Note = { id: 4, revision: 1, title: "T", body: "b", tags: [] };
+
+    it("has no switch: every note has highlights", async () => {
+      const target = open(saved);
+      await settle();
+      expect(target.querySelector('input[type="checkbox"]')).toBeNull();
+    });
+
+    it("shows the preview of a saved note and of a new note with the highlight tools", async () => {
+      localStorage.setItem(NOTE_VIEW_KEY, "preview");
+      const saved4 = open(saved);
+      await settle();
+      expect(saved4.querySelector("[role=region]")).not.toBeNull();
+      const fresh = open();
+      await settle();
+      expect(fresh.querySelector("[role=region]")).not.toBeNull();
+    });
   });
 });

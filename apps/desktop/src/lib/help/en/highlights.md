@@ -1,0 +1,49 @@
+# Highlight your notes
+
+## Highlights are part of your note
+
+Every note can be highlighted: open a note, select some text and use the buttons that appear next to it. A highlight is written into the text of the note itself (as `==text==`), so it stays on its words when you edit, move or paste the text around it. There is nothing to switch on.
+
+## Highlight what you read
+
+1. Read the note and select a word, a term or a phrase, or a whole line.
+2. Choose a button that appears next to the selection: **Highlight** to highlight it (press it inside a highlight to take it off), or **Note** to highlight it and add a note. You can also press `H` or `N`.
+
+- A selection that starts or ends inside a word takes the whole word in, and a comma, full stop, question mark, bracket or quote that touches it is drawn in too, and one that crosses paragraphs, list items or table cells highlights each line on its own. A line with a bold name is one highlight.
+- A highlight that has a note shows a small round badge with three dots floating at its corner and is underlined; its note appears when you hold the mouse over it.
+- Highlighting changes the text of the note, so it is saved with the note, and each change is a version in the note's history. If the note changed somewhere else meanwhile, the highlight is refused instead of overwriting it.
+- You can also highlight in the **Preview** tab while editing, even before saving.
+- Code and formulas cannot be highlighted, so highlight the words around them.
+
+## Use the highlighter
+
+- Above the text, the **Highlighter** pen works like the marker in any notes app. Choose a color with the arrow next to it, and every new highlight starts in that color. The choice is the same for all your notes and stays on this computer.
+- With text selected, press the pen to highlight it. With nothing selected, press it to turn the highlighter on: everything you select is then highlighted at once, until you press the pen again or press `Esc`.
+
+## Remove highlights
+
+- Select text that contains highlights: a button appears with how many are inside it (or press `Delete`). Right after, **Undo** brings everything back for ten seconds.
+- Turn on the **Eraser**, the button next to the Highlighter, and select text: the highlights in it go at once. If you cover only part of a highlight, it is cut short: what is left on each side stays highlighted.
+- Hold `Alt` and click a highlight to remove just that one.
+- Under the text, tick rows in the list (or choose Select all, or narrow the list with the filter) and remove them together.
+
+## Change a highlight
+
+- Click a highlight to write or edit its note and choose **Save**, to give it a **Color**, to choose **Split into words** (one highlight per word, the note stays with the first), or to choose **Remove highlight**. If it has a note, click again to confirm.
+- A new highlight over an old one replaces what it covers, like a marker pen: the old one keeps the rest. Two highlights of different colors cannot touch: leave a space between them.
+- When the words you select appear more than once, a button “Highlight all” with their number highlights every place at once.
+
+## When you edit the text
+
+- Highlights are part of the text, so editing inside one, adding words to it, moving it or pasting it keeps it: you never lose a highlight by editing.
+- If you delete the highlighted words, the highlight goes with them. If you edit the note's text in a Markdown editor outside the app, `==text==` is how highlights are written.
+
+## Copy your note
+
+- The notes you write on highlights are kept apart from the text, so they never leave with a copy, an export or a search. Choose **Copy Markdown without notes** to copy the note's Markdown with its highlights and colors.
+
+## Good to know
+
+- Highlights work for any subject: a term in chemistry, a date in history, a word in another language.
+- For Chinese, Japanese and Korean the app works with characters, so a short phrase can be highlighted inside a longer word.
+- A note can have at most 2,000 highlights, and the note's size limit counts the highlights. A new note must be saved before you can add notes to its highlights.

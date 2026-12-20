@@ -39,6 +39,11 @@ export type CodeItem = { id: number; revision: number; content: CodeContent };
 /** The study items `updateItem` saves, beside code. Notes have their own call. */
 export type Editable = Extract<Content, { type: "card" | "multiple_choice" }>;
 
+/** The colors a highlight can have; the empty text is none. */
+export const HIGHLIGHT_COLORS = ["yellow", "green", "blue", "pink", "orange", "purple"] as const;
+export type HighlightColor = "" | (typeof HIGHLIGHT_COLORS)[number];
+/** The note of one highlight, by the id the highlight carries in the text. */
+export type HighlightNote = { id: string; note: string };
 export type Item = { id: number; revision: number; content: Content; learned_at: number | null };
 /** What a review would serve now, and the learned items it leaves out. */
 export type Pool = { available: number; learned_excluded: number };
@@ -193,6 +198,10 @@ export const apiFor = (profile: string) => ({
     invoke<Prompt[]>("drill", { profile, topic, includeLearned }),
   drillPool: (topic: number) => invoke<Pool>("drill_pool", { profile, topic }),
   setLearned: (ids: number[], learned: boolean) => invoke<void>("set_learned", { profile, ids, learned }),
+  /** The notes of the highlights of a note, by the id each highlight carries in the text. */
+  highlightNotes: (itemId: number) => invoke<HighlightNote[]>("highlight_notes", { profile, itemId }),
+  /** Stores or changes notes by id, all or none; an empty note takes the note off. */
+  setHighlightNotes: (itemId: number, notes: HighlightNote[]) => invoke<void>("set_highlight_notes", { profile, itemId, notes }),
   answerCard: (id: number, remembered: boolean, ms: number) =>
     invoke<void>("answer_card", { profile, id, remembered, ms }),
   answerChoice: (id: number, chosen: number, guessed: boolean, ms: number) =>

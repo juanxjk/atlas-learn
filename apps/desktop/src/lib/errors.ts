@@ -115,6 +115,13 @@ const REJECTED: [RegExp, Key][] = [
   [/^a topic named "(?<name>.*)" is already there; merge them instead$/s, "rejected.topicExists"],
   [/^this topic no longer exists$/, "rejected.topicGone"],
   [/^the database has schema version (?<version>\S+), which this app cannot open$/, "rejected.schemaVersion"],
+  [/^at most (?<max>\d+) highlight notes can be changed at once$/, "rejected.highlightNotesPerCall"],
+  [/^item \d+ does not exist or is not a note$/, "rejected.notANote"],
+  [/^a highlight id must have 4 to 16 lowercase letters or digits$/, "rejected.highlightId"],
+  [/^a highlight note must be on one line$/, "rejected.highlightNoteOneLine"],
+  [/^a highlight note cannot contain control or invisible characters$/, "rejected.highlightNoteChars"],
+  [/^a highlight note has at most (?<max>\d+) characters$/, "rejected.highlightNoteLength"],
+  [/^a note can keep at most (?<max>\d+) highlight notes$/, "rejected.highlightNotesPerNote"],
 ];
 
 type Raw = { message: string; details?: string[]; code?: unknown; params?: unknown };

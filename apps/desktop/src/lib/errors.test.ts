@@ -11,6 +11,41 @@ import { setLocale } from "./i18n.svelte";
 
 afterEach(() => setLocale("en"));
 
+describe("highlight note errors", () => {
+  // Every refusal of highlight_notes.rs, with its numbers filled in as the core writes them.
+  const messages = [
+    "at most 500 highlight notes can be changed at once",
+    "item 7 does not exist or is not a note",
+    "a highlight id must have 4 to 16 lowercase letters or digits",
+    "a highlight note must be on one line",
+    "a highlight note cannot contain control or invisible characters",
+    "a highlight note has at most 500 characters",
+    "a note can keep at most 2000 highlight notes",
+  ];
+
+  it("are written in each language, with their numbers", () => {
+    for (const locale of ["en", "pt-BR", "es"] as const) {
+      setLocale(locale);
+      for (const message of messages) {
+        const shown = failure({ message, code: "rejected", params: {} }).message;
+        expect(shown, `${locale}: ${message}`).not.toBe(message);
+        expect(shown).not.toContain("{");
+      }
+    }
+  });
+
+  it("match the refusals in the core source", async () => {
+    const source = (await import("../../../../crates/core/src/highlight_notes.rs?raw")).default;
+    const written = [...source.matchAll(/Error::Rejected\(\s*(?:format!\(\s*)?"([^"]+)"/g)].map((m) => m[1]);
+    expect(written.length).toBeGreaterThanOrEqual(messages.length);
+    for (const text of written) {
+      const filled = text.replace(/\{MAX_[A-Z_]+\}/g, "5").replace(/\{id\}/g, "7");
+      const shown = failure({ message: filled, code: "rejected" }).message;
+      expect(shown, text).not.toBe(filled);
+    }
+  });
+});
+
 describe("translated errors", () => {
   it("writes a known code in the active language, with its values", () => {
     const e = { message: "topic does not exist: math", details: ["maths"], code: "missing_topic", params: { path: "math" } };

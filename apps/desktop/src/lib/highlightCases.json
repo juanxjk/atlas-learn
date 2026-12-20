@@ -1,0 +1,1514 @@
+[
+  {
+    "name": "plain marker",
+    "body": "==one==",
+    "markers": [
+      {
+        "text": "one",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "one",
+    "stripped": "==one=="
+  },
+  {
+    "name": "plain, colored and id markers",
+    "body": "==one== and ==two=={blue} and ==three=={blue id=k7f2m9qa} and ==four=={id=n0te}",
+    "markers": [
+      {
+        "text": "one",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "two",
+        "color": "blue",
+        "id": ""
+      },
+      {
+        "text": "three",
+        "color": "blue",
+        "id": "k7f2m9qa"
+      },
+      {
+        "text": "four",
+        "color": "",
+        "id": "n0te"
+      }
+    ],
+    "plain": "one and two and three and four",
+    "stripped": "==one== and ==two=={blue} and ==three=={blue} and ==four=="
+  },
+  {
+    "name": "color after id",
+    "body": "==a=={id=x1y2 green}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "green",
+        "id": "x1y2"
+      }
+    ],
+    "plain": "a",
+    "stripped": "==a=={green}"
+  },
+  {
+    "name": "every color",
+    "body": "==a=={yellow} ==b=={green} ==c=={blue} ==d=={pink} ==e=={orange} ==f=={purple}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "yellow",
+        "id": ""
+      },
+      {
+        "text": "b",
+        "color": "green",
+        "id": ""
+      },
+      {
+        "text": "c",
+        "color": "blue",
+        "id": ""
+      },
+      {
+        "text": "d",
+        "color": "pink",
+        "id": ""
+      },
+      {
+        "text": "e",
+        "color": "orange",
+        "id": ""
+      },
+      {
+        "text": "f",
+        "color": "purple",
+        "id": ""
+      }
+    ],
+    "plain": "a b c d e f",
+    "stripped": "==a=={yellow} ==b=={green} ==c=={blue} ==d=={pink} ==e=={orange} ==f=={purple}"
+  },
+  {
+    "name": "formatting inside and an id",
+    "body": "==**Anna:** A cup of tea, please.=={orange id=anna2024}",
+    "markers": [
+      {
+        "text": "**Anna:** A cup of tea, please.",
+        "color": "orange",
+        "id": "anna2024"
+      }
+    ],
+    "plain": "**Anna:** A cup of tea, please.",
+    "stripped": "==**Anna:** A cup of tea, please.=={orange}"
+  },
+  {
+    "name": "equality with spaces",
+    "body": "x == y",
+    "markers": [],
+    "plain": "x == y",
+    "stripped": "x == y"
+  },
+  {
+    "name": "equals between letters",
+    "body": "a==b and c==d",
+    "markers": [],
+    "plain": "a==b and c==d",
+    "stripped": "a==b and c==d"
+  },
+  {
+    "name": "triple equals",
+    "body": "1 === 2",
+    "markers": [],
+    "plain": "1 === 2",
+    "stripped": "1 === 2"
+  },
+  {
+    "name": "four equals",
+    "body": "==== line",
+    "markers": [],
+    "plain": "==== line",
+    "stripped": "==== line"
+  },
+  {
+    "name": "space after opener",
+    "body": "==  spaced==",
+    "markers": [],
+    "plain": "==  spaced==",
+    "stripped": "==  spaced=="
+  },
+  {
+    "name": "space before closer",
+    "body": "==a ==",
+    "markers": [],
+    "plain": "==a ==",
+    "stripped": "==a =="
+  },
+  {
+    "name": "escaped opener",
+    "body": "\\==a==",
+    "markers": [],
+    "plain": "\\==a==",
+    "stripped": "\\==a=="
+  },
+  {
+    "name": "escaped closer",
+    "body": "==a\\==",
+    "markers": [],
+    "plain": "==a\\==",
+    "stripped": "==a\\=="
+  },
+  {
+    "name": "opener then space",
+    "body": "== a==",
+    "markers": [],
+    "plain": "== a==",
+    "stripped": "== a=="
+  },
+  {
+    "name": "one marker among letters",
+    "body": "a ==b== c==d",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a b c==d",
+    "stripped": "a ==b== c==d"
+  },
+  {
+    "name": "runs of four",
+    "body": "====a====",
+    "markers": [],
+    "plain": "====a====",
+    "stripped": "====a===="
+  },
+  {
+    "name": "closer followed by letter",
+    "body": "==a==b c==",
+    "markers": [
+      {
+        "text": "a==b c",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a==b c",
+    "stripped": "==a==b c=="
+  },
+  {
+    "name": "closer run of three skipped",
+    "body": "==a=== b==",
+    "markers": [
+      {
+        "text": "a=== b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a=== b",
+    "stripped": "==a=== b=="
+  },
+  {
+    "name": "opener at end",
+    "body": "text ==",
+    "markers": [],
+    "plain": "text ==",
+    "stripped": "text =="
+  },
+  {
+    "name": "only equals",
+    "body": "==",
+    "markers": [],
+    "plain": "==",
+    "stripped": "=="
+  },
+  {
+    "name": "single character",
+    "body": "==x==",
+    "markers": [
+      {
+        "text": "x",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "x",
+    "stripped": "==x=="
+  },
+  {
+    "name": "across a line break",
+    "body": "==one\ntwo==",
+    "markers": [],
+    "plain": "==one\ntwo==",
+    "stripped": "==one\ntwo=="
+  },
+  {
+    "name": "inline code",
+    "body": "`==a==` and ==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "`==a==` and b",
+    "stripped": "`==a==` and ==b=="
+  },
+  {
+    "name": "double backtick code",
+    "body": "``a ` ==b== `` and ==c==",
+    "markers": [
+      {
+        "text": "c",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "``a ` ==b== `` and c",
+    "stripped": "``a ` ==b== `` and ==c=="
+  },
+  {
+    "name": "unclosed backtick",
+    "body": "`==a== and ==b==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "`a and b",
+    "stripped": "`==a== and ==b=="
+  },
+  {
+    "name": "fenced code",
+    "body": "```\n==a==\n```\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "```\n==a==\n```\nb",
+    "stripped": "```\n==a==\n```\n==b=="
+  },
+  {
+    "name": "tilde fence with info",
+    "body": "~~~js\n==a==\n~~~\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "~~~js\n==a==\n~~~\nb",
+    "stripped": "~~~js\n==a==\n~~~\n==b=="
+  },
+  {
+    "name": "indented fence",
+    "body": "   ```\n==a==\n   ```\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "   ```\n==a==\n   ```\nb",
+    "stripped": "   ```\n==a==\n   ```\n==b=="
+  },
+  {
+    "name": "four spaces is no fence",
+    "body": "    ```\n==a==\n",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "    ```\na\n",
+    "stripped": "    ```\n==a==\n"
+  },
+  {
+    "name": "unclosed fence",
+    "body": "```\n==a==\n==b==",
+    "markers": [],
+    "plain": "```\n==a==\n==b==",
+    "stripped": "```\n==a==\n==b=="
+  },
+  {
+    "name": "longer closing fence",
+    "body": "```\n==a==\n`````\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "```\n==a==\n`````\nb",
+    "stripped": "```\n==a==\n`````\n==b=="
+  },
+  {
+    "name": "inline formula",
+    "body": "$a==b$ and ==c==",
+    "markers": [
+      {
+        "text": "c",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "$a==b$ and c",
+    "stripped": "$a==b$ and ==c=="
+  },
+  {
+    "name": "display formula",
+    "body": "$$\nx==y\n$$ and ==c==",
+    "markers": [
+      {
+        "text": "c",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "$$\nx==y\n$$ and c",
+    "stripped": "$$\nx==y\n$$ and ==c=="
+  },
+  {
+    "name": "dollar without close",
+    "body": "$5 and ==c==",
+    "markers": [
+      {
+        "text": "c",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "$5 and c",
+    "stripped": "$5 and ==c=="
+  },
+  {
+    "name": "escaped dollar",
+    "body": "\\$a==b$ ==c==",
+    "markers": [
+      {
+        "text": "c",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "\\$a==b$ c",
+    "stripped": "\\$a==b$ ==c=="
+  },
+  {
+    "name": "code inside a marker",
+    "body": "==a `code` b==",
+    "markers": [],
+    "plain": "==a `code` b==",
+    "stripped": "==a `code` b=="
+  },
+  {
+    "name": "formula inside a marker",
+    "body": "==a $x$ b==",
+    "markers": [],
+    "plain": "==a $x$ b==",
+    "stripped": "==a $x$ b=="
+  },
+  {
+    "name": "broken block: unknown color",
+    "body": "==a=={bluee}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{bluee}",
+    "stripped": "==a=={bluee}"
+  },
+  {
+    "name": "broken block: two colors",
+    "body": "==a=={blue blue}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{blue blue}",
+    "stripped": "==a=={blue blue}"
+  },
+  {
+    "name": "a note is no longer valid: open quote",
+    "body": "==a=={note=\"x}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{note=\"x}",
+    "stripped": "==a=={note=\"x}"
+  },
+  {
+    "name": "a note is no longer valid: escape",
+    "body": "==a=={note=\"a\\n\"}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{note=\"a\\n\"}",
+    "stripped": "==a=={note=\"a\\n\"}"
+  },
+  {
+    "name": "broken block: no close",
+    "body": "==a=={blue",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{blue",
+    "stripped": "==a=={blue"
+  },
+  {
+    "name": "a note is no longer valid: two notes",
+    "body": "==a=={note=\"a\" note=\"b\"}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{note=\"a\" note=\"b\"}",
+    "stripped": "==a=={note=\"a\" note=\"b\"}"
+  },
+  {
+    "name": "empty block with spaces",
+    "body": "==a=={ }x",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "ax",
+    "stripped": "==a=={ }x"
+  },
+  {
+    "name": "empty block",
+    "body": "==a=={}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a",
+    "stripped": "==a=={}"
+  },
+  {
+    "name": "uppercase color",
+    "body": "==a=={Blue}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{Blue}",
+    "stripped": "==a=={Blue}"
+  },
+  {
+    "name": "a note is no longer valid: with a color",
+    "body": "==x=={blue note=\"a hot drink\"} after",
+    "markers": [
+      {
+        "text": "x",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "x{blue note=\"a hot drink\"} after",
+    "stripped": "==x=={blue note=\"a hot drink\"} after"
+  },
+  {
+    "name": "a note is no longer valid: with an id",
+    "body": "==x=={id=abcd1234 note=\"n\"}",
+    "markers": [
+      {
+        "text": "x",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "x{id=abcd1234 note=\"n\"}",
+    "stripped": "==x=={id=abcd1234 note=\"n\"}"
+  },
+  {
+    "name": "a note is no longer valid: alone",
+    "body": "==x=={note=\"n\"} ==y==",
+    "markers": [
+      {
+        "text": "x",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "y",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "x{note=\"n\"} y",
+    "stripped": "==x=={note=\"n\"} ==y=="
+  },
+  {
+    "name": "id in a table",
+    "body": "| ==x=={id=ab12} | y |",
+    "markers": [
+      {
+        "text": "x",
+        "color": "",
+        "id": "ab12"
+      }
+    ],
+    "plain": "| x | y |",
+    "stripped": "| ==x== | y |"
+  },
+  {
+    "name": "id block followed by braces",
+    "body": "==x=={id=ab12}{b} after",
+    "markers": [
+      {
+        "text": "x",
+        "color": "",
+        "id": "ab12"
+      }
+    ],
+    "plain": "x{b} after",
+    "stripped": "==x=={b} after"
+  },
+  {
+    "name": "id then another marker",
+    "body": "==x=={id=ab12} ==y==",
+    "markers": [
+      {
+        "text": "x",
+        "color": "",
+        "id": "ab12"
+      },
+      {
+        "text": "y",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "x y",
+    "stripped": "==x== ==y=="
+  },
+  {
+    "name": "id across a line",
+    "body": "==x=={id=ab\n12}",
+    "markers": [
+      {
+        "text": "x",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "x{id=ab\n12}",
+    "stripped": "==x=={id=ab\n12}"
+  },
+  {
+    "name": "unmatched opener",
+    "body": "==a== ==b== ==c",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a b ==c",
+    "stripped": "==a== ==b== ==c"
+  },
+  {
+    "name": "markers in a list",
+    "body": "==a== text ==b==\n\n- ==c==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "c",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a text b\n\n- c",
+    "stripped": "==a== text ==b==\n\n- ==c=="
+  },
+  {
+    "name": "Japanese",
+    "body": "私は==学校==に行く",
+    "markers": [
+      {
+        "text": "学校",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "私は学校に行く",
+    "stripped": "私は==学校==に行く"
+  },
+  {
+    "name": "Korean",
+    "body": "나는==학교==에",
+    "markers": [
+      {
+        "text": "학교",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "나는학교에",
+    "stripped": "나는==학교==에"
+  },
+  {
+    "name": "Spanish punctuation",
+    "body": "¿==qué tal==?",
+    "markers": [
+      {
+        "text": "qué tal",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "¿qué tal?",
+    "stripped": "¿==qué tal==?"
+  },
+  {
+    "name": "accented letter before",
+    "body": "é==a==",
+    "markers": [],
+    "plain": "é==a==",
+    "stripped": "é==a=="
+  },
+  {
+    "name": "digit before",
+    "body": "1==a==",
+    "markers": [],
+    "plain": "1==a==",
+    "stripped": "1==a=="
+  },
+  {
+    "name": "emoji around",
+    "body": "😀==a==😀",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "😀a😀",
+    "stripped": "😀==a==😀"
+  },
+  {
+    "name": "link address",
+    "body": "==see [l](http://x/?a==b) here==",
+    "markers": [],
+    "plain": "==see [l](http://x/?a==b) here==",
+    "stripped": "==see [l](http://x/?a==b) here=="
+  },
+  {
+    "name": "link then marker",
+    "body": "[l](http://x/?a==b) and ==ok==",
+    "markers": [
+      {
+        "text": "ok",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "[l](http://x/?a==b) and ok",
+    "stripped": "[l](http://x/?a==b) and ==ok=="
+  },
+  {
+    "name": "autolink and bare address",
+    "body": "<https://x.com/a==b> ==ok== http://y.com/c==d",
+    "markers": [
+      {
+        "text": "ok",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "<https://x.com/a==b> ok http://y.com/c==d",
+    "stripped": "<https://x.com/a==b> ==ok== http://y.com/c==d"
+  },
+  {
+    "name": "marker inside link text",
+    "body": "[==a==](http://x) ==b==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "[a](http://x) b",
+    "stripped": "[==a==](http://x) ==b=="
+  },
+  {
+    "name": "ids stripped, code kept",
+    "body": "# T\n\n==a=={blue id=n1n1} and ==b=={id=k7f2m9qa} and ==c=={pink} and ==d==\n\n```\n==e=={id=c0de}\n```\n",
+    "markers": [
+      {
+        "text": "a",
+        "color": "blue",
+        "id": "n1n1"
+      },
+      {
+        "text": "b",
+        "color": "",
+        "id": "k7f2m9qa"
+      },
+      {
+        "text": "c",
+        "color": "pink",
+        "id": ""
+      },
+      {
+        "text": "d",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "# T\n\na and b and c and d\n\n```\n==e=={id=c0de}\n```\n",
+    "stripped": "# T\n\n==a=={blue} and ==b== and ==c=={pink} and ==d==\n\n```\n==e=={id=c0de}\n```\n"
+  },
+  {
+    "name": "no highlights",
+    "body": "plain **text**",
+    "markers": [],
+    "plain": "plain **text**",
+    "stripped": "plain **text**"
+  },
+  {
+    "name": "empty body",
+    "body": "",
+    "markers": [],
+    "plain": "",
+    "stripped": ""
+  },
+  {
+    "name": "id with a space after the equals sign",
+    "body": "==a=={green id= abcd}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{green id= abcd}",
+    "stripped": "==a=={green id= abcd}"
+  },
+  {
+    "name": "equals inside text",
+    "body": "==a = b==",
+    "markers": [
+      {
+        "text": "a = b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a = b",
+    "stripped": "==a = b=="
+  },
+  {
+    "name": "nested looking",
+    "body": "==a ==b== c==",
+    "markers": [
+      {
+        "text": "a ==b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a ==b c==",
+    "stripped": "==a ==b== c=="
+  },
+  {
+    "name": "adjacent markers",
+    "body": "==a====b==",
+    "markers": [
+      {
+        "text": "a====b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a====b",
+    "stripped": "==a====b=="
+  },
+  {
+    "name": "CRLF line",
+    "body": "==a==\r\n==b==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a\r\nb",
+    "stripped": "==a==\r\n==b=="
+  },
+  {
+    "name": "no-break space after opener",
+    "body": "== a==",
+    "markers": [],
+    "plain": "== a==",
+    "stripped": "== a=="
+  },
+  {
+    "name": "astral letter before",
+    "body": "𝐀==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "𝐀a",
+    "stripped": "𝐀==a=="
+  },
+  {
+    "name": "Devanagari vowel sign before",
+    "body": "का==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "काa",
+    "stripped": "का==a=="
+  },
+  {
+    "name": "katakana prolonged mark before",
+    "body": "ー==a==",
+    "markers": [],
+    "plain": "ー==a==",
+    "stripped": "ー==a=="
+  },
+  {
+    "name": "formula inside its window",
+    "body": "$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ==b== $",
+    "markers": [],
+    "plain": "$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ==b== $",
+    "stripped": "$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ==b== $"
+  },
+  {
+    "name": "formula past its window",
+    "body": "$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ==b== $",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b $",
+    "stripped": "$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ==b== $"
+  },
+  {
+    "name": "formula window counts UTF-16 units",
+    "body": "$😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀 ==b== $",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "$😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀 b $",
+    "stripped": "$😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀 ==b== $"
+  },
+  {
+    "name": "escaped backslash before marker",
+    "body": "\\\\==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "\\\\a",
+    "stripped": "\\\\==a=="
+  },
+  {
+    "name": "marker inside a heading and bold",
+    "body": "# ==T== **==b==**",
+    "markers": [
+      {
+        "text": "T",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "# T **b**",
+    "stripped": "# ==T== **==b==**"
+  },
+  {
+    "name": "indented code is not a highlight",
+    "body": "Intro ==a==\n\n    ==code==\n\n==b==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "Intro a\n\n    ==code==\n\nb",
+    "stripped": "Intro ==a==\n\n    ==code==\n\n==b=="
+  },
+  {
+    "name": "indented text in a list is not code",
+    "body": "- item\n\n    ==in list==\n",
+    "markers": [
+      {
+        "text": "in list",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- item\n\n    in list\n",
+    "stripped": "- item\n\n    ==in list==\n"
+  },
+  {
+    "name": "a tab starts code too",
+    "body": "\t==tabbed code==\n\n==ok==",
+    "markers": [
+      {
+        "text": "ok",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "\t==tabbed code==\n\nok",
+    "stripped": "\t==tabbed code==\n\n==ok=="
+  },
+  {
+    "name": "indented line under a paragraph is not code",
+    "body": "text\n    ==continues the paragraph==",
+    "markers": [
+      {
+        "text": "continues the paragraph",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "text\n    continues the paragraph",
+    "stripped": "text\n    ==continues the paragraph=="
+  },
+  {
+    "name": "code on the first line",
+    "body": "    ==code first line==\n==x==",
+    "markers": [
+      {
+        "text": "x",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "    ==code first line==\nx",
+    "stripped": "    ==code first line==\n==x=="
+  },
+  {
+    "name": "code after a numbered list ended",
+    "body": "1. one\n\n    ==nested==\n\npara\n\n    ==code==\n\n==ok==",
+    "markers": [
+      {
+        "text": "nested",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "ok",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "1. one\n\n    nested\n\npara\n\n    ==code==\n\nok",
+    "stripped": "1. one\n\n    ==nested==\n\npara\n\n    ==code==\n\n==ok=="
+  },
+  {
+    "name": "id at the minimum length",
+    "body": "==a=={id=ab12}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": "ab12"
+      }
+    ],
+    "plain": "a",
+    "stripped": "==a=="
+  },
+  {
+    "name": "id at the maximum length",
+    "body": "==a=={id=abcdefgh12345678}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": "abcdefgh12345678"
+      }
+    ],
+    "plain": "a",
+    "stripped": "==a=="
+  },
+  {
+    "name": "id too short",
+    "body": "==a=={id=abc}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abc}",
+    "stripped": "==a=={id=abc}"
+  },
+  {
+    "name": "id too long",
+    "body": "==a=={id=abcdefgh123456789}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abcdefgh123456789}",
+    "stripped": "==a=={id=abcdefgh123456789}"
+  },
+  {
+    "name": "id much too long",
+    "body": "==a=={id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa} b",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa} b",
+    "stripped": "==a=={id=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa} b"
+  },
+  {
+    "name": "id in uppercase",
+    "body": "==a=={id=ABCD1234}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=ABCD1234}",
+    "stripped": "==a=={id=ABCD1234}"
+  },
+  {
+    "name": "id with an uppercase letter",
+    "body": "==a=={id=abcD1234}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abcD1234}",
+    "stripped": "==a=={id=abcD1234}"
+  },
+  {
+    "name": "id with a dash",
+    "body": "==a=={id=abcd-1234}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abcd-1234}",
+    "stripped": "==a=={id=abcd-1234}"
+  },
+  {
+    "name": "id with an underscore",
+    "body": "==a=={id=abcd_1234}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abcd_1234}",
+    "stripped": "==a=={id=abcd_1234}"
+  },
+  {
+    "name": "id with an accented letter",
+    "body": "==a=={id=abcdé123}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abcdé123}",
+    "stripped": "==a=={id=abcdé123}"
+  },
+  {
+    "name": "two ids",
+    "body": "==a=={id=abcd id=efgh}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abcd id=efgh}",
+    "stripped": "==a=={id=abcd id=efgh}"
+  },
+  {
+    "name": "the same id twice",
+    "body": "==a=={id=abcd id=abcd}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abcd id=abcd}",
+    "stripped": "==a=={id=abcd id=abcd}"
+  },
+  {
+    "name": "color then id",
+    "body": "==a=={blue id=abcd1234}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "blue",
+        "id": "abcd1234"
+      }
+    ],
+    "plain": "a",
+    "stripped": "==a=={blue}"
+  },
+  {
+    "name": "id then color",
+    "body": "==a=={id=abcd1234 blue}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "blue",
+        "id": "abcd1234"
+      }
+    ],
+    "plain": "a",
+    "stripped": "==a=={blue}"
+  },
+  {
+    "name": "color, id and color",
+    "body": "==a=={blue id=abcd1234 blue}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{blue id=abcd1234 blue}",
+    "stripped": "==a=={blue id=abcd1234 blue}"
+  },
+  {
+    "name": "id, color and id",
+    "body": "==a=={id=abcd blue id=efgh}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abcd blue id=efgh}",
+    "stripped": "==a=={id=abcd blue id=efgh}"
+  },
+  {
+    "name": "empty id",
+    "body": "==a=={id=}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=}",
+    "stripped": "==a=={id=}"
+  },
+  {
+    "name": "id of three letters",
+    "body": "==a=={id=abc} b",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abc} b",
+    "stripped": "==a=={id=abc} b"
+  },
+  {
+    "name": "id with spaces around",
+    "body": "==a=={  id=abcd1234   pink  }",
+    "markers": [
+      {
+        "text": "a",
+        "color": "pink",
+        "id": "abcd1234"
+      }
+    ],
+    "plain": "a",
+    "stripped": "==a=={pink}"
+  },
+  {
+    "name": "id with no space before the color",
+    "body": "==a=={id=abcd1234blue}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": "abcd1234blue"
+      }
+    ],
+    "plain": "a",
+    "stripped": "==a=="
+  },
+  {
+    "name": "color with no space before the id",
+    "body": "==a=={blueid=abcd1234}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{blueid=abcd1234}",
+    "stripped": "==a=={blueid=abcd1234}"
+  },
+  {
+    "name": "id in quotes",
+    "body": "==a=={id=\"abcd1234\"}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=\"abcd1234\"}",
+    "stripped": "==a=={id=\"abcd1234\"}"
+  },
+  {
+    "name": "id with a space before the equals sign",
+    "body": "==a=={id =abcd1234}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id =abcd1234}",
+    "stripped": "==a=={id =abcd1234}"
+  },
+  {
+    "name": "id key in uppercase",
+    "body": "==a=={ID=abcd1234}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{ID=abcd1234}",
+    "stripped": "==a=={ID=abcd1234}"
+  },
+  {
+    "name": "id of digits only",
+    "body": "==a=={id=12345678}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": "12345678"
+      }
+    ],
+    "plain": "a",
+    "stripped": "==a=="
+  },
+  {
+    "name": "same id on two markers",
+    "body": "==a=={id=abcd} and ==b=={id=abcd}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": "abcd"
+      },
+      {
+        "text": "b",
+        "color": "",
+        "id": "abcd"
+      }
+    ],
+    "plain": "a and b",
+    "stripped": "==a== and ==b=="
+  },
+  {
+    "name": "id on a marker in inline code",
+    "body": "`==a=={id=abcd}` and ==b=={id=efgh}",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": "efgh"
+      }
+    ],
+    "plain": "`==a=={id=abcd}` and b",
+    "stripped": "`==a=={id=abcd}` and ==b=="
+  },
+  {
+    "name": "escaped marker with an id",
+    "body": "\\==a=={id=abcd}",
+    "markers": [],
+    "plain": "\\==a=={id=abcd}",
+    "stripped": "\\==a=={id=abcd}"
+  },
+  {
+    "name": "id block not closed",
+    "body": "==a=={id=abcd1234",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abcd1234",
+    "stripped": "==a=={id=abcd1234"
+  },
+  {
+    "name": "id block cut by a line",
+    "body": "==a=={id=abcd1234\n}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abcd1234\n}",
+    "stripped": "==a=={id=abcd1234\n}"
+  },
+  {
+    "name": "id with a non-breaking space",
+    "body": "==a=={id=abcd blue}",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a{id=abcd blue}",
+    "stripped": "==a=={id=abcd blue}"
+  }
+]

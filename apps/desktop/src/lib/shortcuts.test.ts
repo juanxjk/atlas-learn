@@ -151,7 +151,7 @@ describe("surroundings of a key press", () => {
   });
 
   it("sees an open dialog or menu anywhere on the page", () => {
-    for (const html of ["<dialog open></dialog>", '<div role="alertdialog"></div>', '<div class="menu"></div>'])
+    for (const html of ["<dialog open></dialog>", '<div role="alertdialog"></div>', '<div class="menu"></div>', '<div class="phrase-toolbar"></div>'])
       expect(around(html).overlay, html).toBe(true);
     expect(around("<dialog></dialog>").overlay).toBe(false);
   });

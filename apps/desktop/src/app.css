@@ -11,6 +11,43 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 .editor { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 .md { overflow-wrap: anywhere; }
 .md pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .8rem; }
+/* A highlight in a note: tinted. Only one with a note has an underline, so the line also tells which ones carry a note. */
+.md mark.hl { color: inherit; border-radius: 2px; cursor: pointer; }
+.md mark.hl { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.md mark.hl[data-note] { border-bottom: 2px solid var(--accent); }
+/* A highlight with a color: a bright Tailwind 300 fill behind the text, with dark text, and the 500 shade for the
+   underline, the swatch edge and the dot edge. The same in light and dark themes. The status stays in the
+   underline, so the color is never the only cue. */
+:is(.hl-color, .md mark.hl)[data-color="yellow"] { --hl: #facc15; --tint: #fef08a; }
+:is(.hl-color, .md mark.hl)[data-color="green"] { --hl: #22c55e; --tint: #86efac; }
+:is(.hl-color, .md mark.hl)[data-color="blue"] { --hl: #3b82f6; --tint: #93c5fd; }
+:is(.hl-color, .md mark.hl)[data-color="pink"] { --hl: #ec4899; --tint: #f9a8d4; }
+:is(.hl-color, .md mark.hl)[data-color="orange"] { --hl: #f97316; --tint: #fdba74; }
+:is(.hl-color, .md mark.hl)[data-color="purple"] { --hl: #a855f7; --tint: #d8b4fe; }
+.md mark.hl[data-color] { background: var(--tint); color: #14171f; }
+.md mark.hl[data-color][data-note] { border-bottom-color: var(--hl); }
+/* A highlight with a note: a small round badge with three dots, like an ellipsis, floating at the top right corner of its
+   last piece. It is out of the text flow (it takes no room and moves nothing) and cannot be clicked, so the highlight is
+   still the click target and shows the note as its tooltip. A ring in the page color cuts it out of any fill and of the
+   line above. Pure CSS, in pixels so the dots fall on whole pixels. */
+.md mark.hl[data-note] { position: relative; }
+.md mark.hl[data-note]::after {
+  content: ""; position: absolute; top: -7px; right: -6px; width: 12px; height: 12px; box-sizing: border-box;
+  border-radius: 9999px; pointer-events: none;
+  background: radial-gradient(circle, var(--panel) 0 1px, transparent 1.6px) center / 3.5px 100% repeat-x, var(--accent);
+  box-shadow: 0 0 0 1.5px var(--panel);
+}
+@media (forced-colors: active) {
+  .md mark.hl[data-note]::after { forced-color-adjust: none; background: radial-gradient(circle, Canvas 0 1px, transparent 1.6px) center / 3.5px 100% repeat-x, CanvasText; box-shadow: 0 0 0 1.5px Canvas; }
+}
+/* A round color choice in the highlight panel, and the small dot of a colored highlight in the list: the same
+   bright fill as the highlight, with no border. The chosen swatch is shown by its check mark. */
+.hl-color.swatch { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; flex: none; border-radius: 9999px; border: 0; background: var(--tint, transparent); color: #14171f; cursor: pointer; padding: 0; }
+.hl-color.swatch:not([data-color]) { color: var(--muted); background: var(--line); }
+.hl-color.swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hl-color.pen { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; color: var(--text); }
+.hl-color.pen::after { content: ""; width: 1rem; height: 3px; border-radius: 2px; background: var(--tint, var(--line)); }
+.hl-color.dot { display: inline-block; width: .65rem; height: .65rem; flex: none; border-radius: 9999px; background: var(--tint); }
 
 /* Content is a centered column that uses the window; editors and the scratchpad go wider. */
 .layout > main > * { max-width: 64rem; margin-inline: auto; }

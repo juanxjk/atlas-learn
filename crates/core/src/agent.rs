@@ -3,6 +3,7 @@
 //! Stored text may come from anywhere, so everything returned here is cut to a small size, with
 //! control, line-ordering and zero-width characters removed (an agent reads these as data).
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use unicode_normalization::UnicodeNormalization;
@@ -177,22 +178,31 @@ fn fold(text: &str) -> String {
 }
 
 /// The fields of an item that a search reads, in the order a snippet prefers them.
-fn fields(item: &Item) -> Option<(&'static str, Option<&str>, Vec<&str>)> {
+/// An item's kind, key and the texts a search reads.
+type Fields<'a> = (&'static str, Option<&'a str>, Vec<Cow<'a, str>>);
+
+/// The texts of an item that a search reads. A note's body is read without its highlights, so
+/// `==` and the colors and notes of its highlights are never matched nor shown.
+fn fields(item: &Item) -> Option<Fields<'_>> {
     match item {
         Item::Note {
             key, title, body, ..
-        } => Some(("note", key.as_deref(), vec![title, body])),
+        } => Some((
+            "note",
+            key.as_deref(),
+            vec![title.into(), crate::highlights::plain_text(body).into()],
+        )),
         Item::Card {
             key, front, back, ..
-        } => Some(("card", key.as_deref(), vec![front, back])),
+        } => Some(("card", key.as_deref(), vec![front.into(), back.into()])),
         Item::MultipleChoice {
             key,
             prompt,
             options,
             ..
         } => {
-            let mut all: Vec<&str> = vec![prompt];
-            all.extend(options.iter().map(|o| o.text.as_str()));
+            let mut all: Vec<Cow<'_, str>> = vec![prompt.into()];
+            all.extend(options.iter().map(|o| o.text.as_str().into()));
             Some(("multiple_choice", key.as_deref(), all))
         }
         _ => None,
@@ -324,7 +334,7 @@ impl Db {
             let field = folded
                 .iter()
                 .position(|t| t.contains(first))
-                .map_or(texts[0], |i| texts[i]);
+                .map_or(&texts[0], |i| &texts[i]);
             let topic: Vec<String> = path.iter().map(|n| clean(n, MAX_LABEL)).collect();
             let key_clean = key.map(|k| clean(k, MAX_LABEL));
             let altered = topic.iter().zip(path.iter()).any(|(c, n)| c != n.as_str())
@@ -543,5 +553,27 @@ mod tests {
         assert!(hit.snippet.chars().count() <= MAX_SNIPPET + 2);
         assert!(!hit.snippet.contains('\u{202E}'));
         assert!(hit.snippet.starts_with('…'));
+    }
+
+    #[test]
+    fn search_reads_a_note_without_its_highlights() {
+        let mut db = Db::in_memory().unwrap();
+        db.import(
+            r#"{"version":1,"topic":["T"],"items":[{"type":"note","title":"Tea","body":"A ==cup=={blue id=m7g2abcd} of tea, x == y."}]}"#,
+            "t",
+            create(),
+            1,
+        )
+        .unwrap();
+        for hidden in ["blue", "m7g2abcd", "id=", "=={"] {
+            assert!(
+                db.search_items(hidden, None, 5).unwrap().hits.is_empty(),
+                "{hidden}"
+            );
+        }
+        let hit = &db.search_items("cup of", None, 5).unwrap().hits[0];
+        assert_eq!(hit.snippet, "A cup of tea, x == y.");
+        // Equals signs that are not a highlight are still text.
+        assert_eq!(db.search_items("x == y", None, 5).unwrap().hits.len(), 1);
     }
 }

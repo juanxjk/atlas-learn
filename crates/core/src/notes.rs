@@ -242,6 +242,7 @@ impl Db {
             "UPDATE items SET content = ?1, revision = ?2 WHERE id = ?3",
             params![content, next, id],
         )?;
+        crate::highlight_notes::prune(&tx, id, &content)?;
         tx.execute(
             "INSERT INTO item_revisions (item_id, revision, content, batch_id) VALUES (?1, ?2, ?3, ?4)",
             params![id, next, content, batch],
