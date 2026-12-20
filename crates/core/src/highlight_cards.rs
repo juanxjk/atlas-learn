@@ -126,14 +126,34 @@ fn folded_of(body: &str, marker: &Marker, kept: &HashMap<String, String>) -> Str
     }
 }
 
-fn keep_card_key(tx: &Transaction, item_id: i64, id: &str, folded: &str) -> Result<()> {
+/// Keeps the folded text of a highlight's card in its row. A key already kept stays, unless
+/// `replace` says its card is gone and the highlight now holds another word.
+fn keep_card_key(
+    tx: &Transaction,
+    item_id: i64,
+    id: &str,
+    folded: &str,
+    replace: bool,
+) -> Result<()> {
     tx.execute(
         "INSERT INTO highlight_notes (item_id, hid, note, status, card_key) VALUES (?1, ?2, '', '', ?3)
          ON CONFLICT (item_id, hid) DO UPDATE
-         SET card_key = CASE WHEN card_key = '' THEN excluded.card_key ELSE card_key END",
-        params![item_id, id, folded],
+         SET card_key = CASE WHEN card_key = '' OR ?4 THEN excluded.card_key ELSE card_key END",
+        params![item_id, id, folded, replace],
     )?;
     Ok(())
+}
+
+/// Whether a card with this key is in the topic.
+fn card_exists(conn: &rusqlite::Connection, topic: i64, key: &str) -> Result<bool> {
+    Ok(conn
+        .query_row(
+            "SELECT 1 FROM items WHERE topic_id = ?1 AND kind = 'card' AND key = ?2",
+            params![topic, key],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
 }
 
 /// One highlight that carries a status or a note, with where it is.
@@ -205,7 +225,15 @@ impl Db {
                         .into(),
                 ));
             }
-            let folded = folded_of(&body, marker, &kept);
+            let mut folded = folded_of(&body, marker, &kept);
+            // A kept key whose card is gone, on a highlight that now holds another word, is let go:
+            // the new word gets its own card. While the card exists, a small edit keeps it.
+            let current = fold_text(&body[marker.text_from..marker.text_to]);
+            let replace =
+                folded != current && !card_exists(&tx, topic, &card_key(item_id, &folded))?;
+            if replace {
+                folded = current;
+            }
             if folded.is_empty() {
                 return Err(Error::Rejected("that highlight is not in this note".into()));
             }
@@ -224,7 +252,7 @@ impl Db {
                     |r| r.get(0),
                 )
                 .optional()?;
-            keep_card_key(&tx, item_id, &card.id, &folded)?;
+            keep_card_key(&tx, item_id, &card.id, &folded, replace)?;
             match exists.as_deref() {
                 Some("card") => {
                     report.skipped += 1;
@@ -263,7 +291,9 @@ impl Db {
     }
 
     /// The highlights of a note's stored text whose card exists in the note's topic, by their number
-    /// in the text (from 0, in reading order). One query, whatever the number of highlights.
+    /// in the text (from 0, in reading order): by the key kept for it, or else by its text now (a
+    /// kept key whose card is gone is let go the next time cards are made). One query, whatever the
+    /// number of highlights.
     pub fn highlight_cards_made(&self, item_id: i64) -> Result<Vec<usize>> {
         let (topic, body) = note_body(&self.conn, item_id)?;
         let markers = parse_markers(&body);
@@ -274,7 +304,7 @@ impl Db {
         // A repeated id is not trusted: each of its markers is looked up by its own text.
         let repeated = repeated_ids(&markers);
         let none = HashMap::new();
-        let keys: Vec<String> = markers
+        let keys: Vec<[String; 2]> = markers
             .iter()
             .map(|m| {
                 let kept = if repeated.contains(m.id.as_str()) {
@@ -282,7 +312,10 @@ impl Db {
                 } else {
                     &kept
                 };
-                card_key(item_id, &folded_of(&body, m, kept))
+                [
+                    card_key(item_id, &folded_of(&body, m, kept)),
+                    card_key(item_id, &fold_text(&body[m.text_from..m.text_to])),
+                ]
             })
             .collect();
         let mut found = self.conn.prepare(
@@ -290,12 +323,15 @@ impl Db {
              WHERE topic_id = ?1 AND kind = 'card' AND key IN (SELECT value FROM json_each(?2))",
         )?;
         let have: std::collections::HashSet<String> = found
-            .query_map(params![topic, serde_json::to_string(&keys)?], |r| r.get(0))?
+            .query_map(
+                params![topic, serde_json::to_string(&keys.concat())?],
+                |r| r.get(0),
+            )?
             .collect::<std::result::Result<_, _>>()?;
         Ok(keys
             .iter()
             .enumerate()
-            .filter(|(_, key)| have.contains(*key))
+            .filter(|(_, pair)| pair.iter().any(|key| have.contains(key)))
             .map(|(i, _)| i)
             .collect())
     }
@@ -511,6 +547,47 @@ mod tests {
         assert!(db.highlight_notes(note).unwrap().is_empty());
         assert_eq!(db.highlight_cards_made(note).unwrap(), [0]);
         assert_eq!(cards(&db), 1);
+    }
+
+    #[test]
+    fn a_kept_key_whose_card_is_gone_gives_way_to_the_new_word() {
+        let (mut db, note) = setup("A ==cup=={id=aaaa} of tea.");
+        db.create_highlight_cards(note, &[card("aaaa")], 2).unwrap();
+        update(&mut db, note, "A ==saucer=={id=aaaa} of tea.");
+        // The old card is still there: the highlight keeps it.
+        assert_eq!(db.highlight_cards_made(note).unwrap(), [0]);
+        let again = db.create_highlight_cards(note, &[card("aaaa")], 3).unwrap();
+        assert_eq!((again.added, again.skipped), (0, 1));
+        // The old card is gone from the topic (here its key is changed by hand): the highlight is
+        // not made, and the new word gets its own card.
+        db.conn
+            .execute(
+                "UPDATE items SET key = 'gone' WHERE key = ?1",
+                [card_key(note, "cup")],
+            )
+            .unwrap();
+        assert!(db.highlight_cards_made(note).unwrap().is_empty());
+        let fresh = db.create_highlight_cards(note, &[card("aaaa")], 4).unwrap();
+        assert_eq!((fresh.added, fresh.skipped), (1, 0));
+        let key: String = db
+            .conn
+            .query_row(
+                "SELECT card_key FROM highlight_notes WHERE hid = 'aaaa'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(key, "saucer");
+        let made: i64 = db
+            .conn
+            .query_row(
+                "SELECT count(*) FROM items WHERE key = ?1",
+                [card_key(note, "saucer")],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(made, 1);
+        assert_eq!(db.highlight_cards_made(note).unwrap(), [0]);
     }
 
     #[test]
