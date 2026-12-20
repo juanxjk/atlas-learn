@@ -1,8 +1,11 @@
 // The editable copy of a code item, and what to save from it. Names, sizes and
 // counts are checked by the backend; the limit here only disables a button.
 import type { CodeContent } from "./api";
+import type { Key } from "./i18n/en";
 
 export const MAX_FILES = 20;
+/** Characters, as `core` counts them. */
+export const MAX_FILE_NAME = 100;
 
 /** `id` follows a file through renames; it is not saved. */
 export type DraftFile = { id: number; name: string; content: string };
@@ -97,4 +100,25 @@ export function draftChanged(opened: CodeDraft, draft: CodeDraft): boolean {
     draft.files.length !== opened.files.length ||
     draft.files.some((f) => fileChanged(opened, f))
   );
+}
+
+/** Invisible formatting characters, the same ranges as `invisible` in `crates/core/src/format.rs`. */
+const INVISIBLE =
+  /[\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\u{110bd}\u{110cd}\u{13430}-\u{1343f}\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}]/u;
+
+const same = (a: string, b: string) => a.normalize("NFC").toLowerCase() === b.normalize("NFC").toLowerCase();
+
+/**
+ * Why a name cannot be given to the file `id`, as an interface key, or null when it can.
+ * Early help only: saving goes through the same rules in `core`, which decide.
+ */
+export function checkFileName(name: string, files: DraftFile[], id: number): Key | null {
+  const n = name.normalize("NFC");
+  if (n === "" || n.trim() !== n) return "code.nameEmpty";
+  if ([...n].length > MAX_FILE_NAME) return "code.nameLong";
+  if (/[/\\]/.test(n) || n === "." || n === "..") return "code.namePath";
+  if (/[\p{Cc}\u2028\u2029]/u.test(n)) return "code.nameControl";
+  if (INVISIBLE.test(n)) return "code.nameInvisible";
+  if (files.some((f) => f.id !== id && same(f.name, n))) return "code.nameTaken";
+  return null;
 }

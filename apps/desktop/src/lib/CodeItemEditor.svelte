@@ -1,17 +1,17 @@
 <script lang="ts">
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import Save from "@lucide/svelte/icons/save";
-  import Trash from "@lucide/svelte/icons/trash-2";
-  import X from "@lucide/svelte/icons/x";
+    import X from "@lucide/svelte/icons/x";
   import { onDestroy, onMount, tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { failure, type CodeItem, type Failure, type Outcome } from "./api";
   import { consentKey } from "./codeConsent";
-  import { MAX_FILES, draftChanged, fileChanged, fromDraft, newFile, runLanguage, setFirstLanguage, toDraft, type DraftFile } from "./codeDraft";
+  import { MAX_FILES, checkFileName, draftChanged, fileChanged, fromDraft, newFile, runLanguage, setFirstLanguage, toDraft, type DraftFile } from "./codeDraft";
   import CodeWorkbench from "./CodeWorkbench.svelte";
   import ConsentGate from "./ConsentGate.svelte";
   import { useApi } from "./context";
   import { drafts } from "./drafts.svelte";
+  import type { Key } from "./i18n/en";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
   import { profiles } from "./profiles.svelte";
@@ -37,12 +37,17 @@
   let file = $derived(draft.files.find((f) => f.id === selected) ?? draft.files[0]);
   /** Files whose editor has been opened. Each keeps its own cursor and undo history until the file is deleted. */
   const visited = new SvelteSet<number>([0]);
-  let removing = $state(false);
+  /** The file a close is being confirmed for. */
+  let removing = $state<number | null>(null);
+  /** The file whose name is being edited in its tab, the text so far, the name it had, and why the text is refused. */
+  let renaming = $state<number | null>(null);
+  let renameText = $state("");
+  let renameWas = "";
+  let renameError = $state<Key | null>(null);
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
   let root: HTMLElement;
   let titleInput: HTMLInputElement;
-  let nameInput: HTMLInputElement;
 
   /** The title, description and tags fold away to leave the room to the code. */
   let metaOpen = $state(true);
@@ -87,33 +92,93 @@
   function select(id: number) {
     selected = id;
     visited.add(id);
-    removing = false;
+    removing = null;
   }
+
+  const focusTab = async (id: number) => {
+    await tick();
+    root.querySelector<HTMLElement>(`[data-file="${id}"]`)?.focus();
+  };
 
   /** Moves to the file `step` places away, wrapping round, and focuses its tab when asked. */
   async function move(step: number, focus = false) {
     const at = draft.files.findIndex((f) => f.id === file.id);
     const next = draft.files[(at + step + draft.files.length) % draft.files.length];
     select(next.id);
-    if (focus) {
-      await tick();
-      root.querySelector<HTMLElement>(`[data-file="${next.id}"]`)?.focus();
+    if (focus) focusTab(next.id);
+  }
+
+  async function startRename(id: number, from?: string) {
+    const target = draft.files.find((f) => f.id === id);
+    if (!target) return;
+    if (renaming !== null && renaming !== id && !commitRename()) return;
+    select(id);
+    renaming = id;
+    renameWas = from ?? target.name;
+    renameText = target.name;
+    renameError = null;
+    await tick();
+    const input = root.querySelector<HTMLInputElement>(`input[data-rename="${id}"]`);
+    input?.focus();
+    input?.select();
+  }
+
+  /** Gives the file its new name when it is valid and ends the rename. False when it is refused, and the rename goes on. */
+  function commitRename(): boolean {
+    if (renaming === null) return true;
+    const id = renaming;
+    const why = checkFileName(renameText, draft.files, id);
+    if (why) {
+      renameError = why;
+      return false;
     }
+    const target = draft.files.find((f) => f.id === id);
+    if (target) target.name = renameText.normalize("NFC");
+    renaming = null;
+    renameError = null;
+    return true;
+  }
+
+  function revertRename() {
+    if (renaming === null) return;
+    const id = renaming;
+    const target = draft.files.find((f) => f.id === id);
+    if (target) target.name = renameWas;
+    renaming = null;
+    renameError = null;
   }
 
   async function add() {
+    if (renaming !== null && !commitRename()) return;
     const added = newFile(draft.files);
     draft.files.push(added);
-    select(added.id);
-    await tick();
-    nameInput.focus();
-    nameInput.select();
+    await startRename(added.id);
+  }
+
+  function askClose(id: number) {
+    if (draft.files.length < 2) return;
+    if (renaming !== null && !commitRename()) return;
+    removing = id;
+    tick().then(() => root.querySelector<HTMLElement>(".confirm-file .btn")?.focus());
+  }
+
+  function keepFile() {
+    const id = removing;
+    removing = null;
+    if (id !== null) focusTab(id);
   }
 
   function remove() {
-    const at = draft.files.findIndex((f) => f.id === file.id);
+    const id = removing;
+    removing = null;
+    const at = draft.files.findIndex((f) => f.id === id);
+    if (at < 0 || draft.files.length < 2) return;
+    const wasOpen = draft.files[at].id === file.id;
     draft.files.splice(at, 1);
-    select(draft.files[Math.min(at, draft.files.length - 1)].id);
+    visited.delete(id!);
+    const next = wasOpen ? draft.files[Math.min(at, draft.files.length - 1)] : file;
+    select(next.id);
+    focusTab(next.id);
   }
 
   /** First strong isolate and pop: a right-to-left or odd name cannot reorder the sentence around it. */
@@ -128,6 +193,7 @@
     if (event.ctrlKey && !event.altKey && !event.metaKey && (event.key === "PageDown" || event.key === "PageUp")) {
       if (event.target instanceof Node && root.contains(event.target)) {
         event.preventDefault();
+        if (!commitRename()) return;
         move(event.key === "PageDown" ? 1 : -1);
       }
       return;
@@ -206,28 +272,71 @@
     <div class="files">
       <ul role="tablist" aria-orientation="horizontal" aria-label={t("code.files")}>
         {#each draft.files as f (f.id)}
-          <li role="presentation">
-            <button
-              class="file-tab"
-              class:active={f.id === file.id}
-              role="tab"
-              id="file-tab-{f.id}"
-              data-file={f.id}
-              aria-selected={f.id === file.id}
-              aria-controls="file-panel-{f.id}"
-              tabindex={f.id === file.id ? 0 : -1}
-              title={f.name}
-              onclick={() => select(f.id)}
-              onkeydown={(event) => {
-                if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-                  event.preventDefault();
-                  move(event.key === "ArrowRight" ? 1 : -1, true);
-                }
-              }}
-            >
-              <bdi class="truncate">{f.name || t("code.noName")}</bdi>
-              {#if fileChanged(opened, f)}<span aria-hidden="true">●</span><span class="sr-only">{t("code.fileUnsaved")}</span>{/if}
-            </button>
+          <li role="presentation" class="file-item" class:active={f.id === file.id}>
+            {#if renaming === f.id}
+              <input
+                class="file-rename"
+                type="text"
+                data-rename={f.id}
+                aria-label={t("code.fileName")}
+                aria-invalid={renameError ? "true" : undefined}
+                aria-describedby={renameError ? "file-rename-error" : undefined}
+                spellcheck="false"
+                autocapitalize="off"
+                autocorrect="off"
+                bind:value={renameText}
+                oninput={() => (renameError = null)}
+                onblur={() => {
+                  if (renaming === f.id && !commitRename()) revertRename();
+                }}
+                onkeydown={(event) => {
+                  if (event.isComposing) return;
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    if (commitRename()) focusTab(f.id);
+                  } else if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    revertRename();
+                    focusTab(f.id);
+                  }
+                }}
+              />
+            {:else}
+              <button
+                class="file-tab"
+                class:active={f.id === file.id}
+                role="tab"
+                id="file-tab-{f.id}"
+                data-file={f.id}
+                aria-selected={f.id === file.id}
+                aria-controls="file-panel-{f.id}"
+                tabindex={f.id === file.id ? 0 : -1}
+                title={f.name}
+                onclick={() => select(f.id)}
+                ondblclick={() => startRename(f.id)}
+                onkeydown={(event) => {
+                  if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+                    event.preventDefault();
+                    move(event.key === "ArrowRight" ? 1 : -1, true);
+                  } else if (event.key === "F2") {
+                    event.preventDefault();
+                    startRename(f.id);
+                  } else if (event.key === "Delete") {
+                    event.preventDefault();
+                    askClose(f.id);
+                  }
+                }}
+              >
+                <bdi class="truncate">{f.name || t("code.noName")}</bdi>
+                {#if fileChanged(opened, f)}<span aria-hidden="true">●</span><span class="sr-only">{t("code.fileUnsaved")}</span>{/if}
+              </button>
+            {/if}
+            {#if draft.files.length > 1}
+              <button class="file-close" aria-label={t("code.closeFile", { name: isolate(f.name) })} title={t("code.deleteFile")} onclick={() => askClose(f.id)}>
+                <X size={13} />
+              </button>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -235,17 +344,28 @@
         <FilePlus size={15} /><span class="sr-only">{t("code.addFile")}</span>
       </button>
     </div>
+    {#if renameError}<p id="file-rename-error" class="text-bad my-1 text-[.85rem]" role="alert">{t(renameError)}</p>{/if}
   </div>
   <div class="code-split">
     <div class="file">
-      <div class="file-bar">
-        <label>{t("code.fileName")} <input class="field" type="text" bind:value={file.name} bind:this={nameInput} spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
-        <button class="btn" onclick={() => (removing = true)} disabled={draft.files.length < 2}><Trash size={15} /> {t("code.deleteFile")}</button>
-      </div>
-      {#if removing}
-        <div class="confirm-file" role="alertdialog" aria-label={t("code.deleteFile")}>
-          <span>{t("code.deleteAsk", { name: isolate(file.name) })}</span>
-          <button class="btn" onclick={() => (removing = false)}>{t("code.keep")}</button>
+      {#if removing !== null}
+        {@const doomed = draft.files.find((f) => f.id === removing)}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+        <div
+          class="confirm-file"
+          role="alertdialog"
+          aria-label={t("code.deleteFile")}
+          tabindex="-1"
+          onkeydown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              keepFile();
+            }
+          }}
+        >
+          <span>{t("code.deleteAsk", { name: isolate(doomed?.name ?? "") })}</span>
+          <button class="btn" onclick={keepFile}>{t("code.keep")}</button>
           <button class="btn-primary" onclick={remove}>{t("common.delete")}</button>
         </div>
       {/if}
