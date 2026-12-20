@@ -1,0 +1,746 @@
+//! Video notes: a note that also keeps a YouTube video id, its title and a transcript. The video
+//! belongs to the person's own copy, like a highlight note: it lives in its own table, creates no
+//! revision, is not part of the content hash, is never exported or imported, and never reaches the
+//! MCP server or search. Deleting the item deletes it, and `undo_batch` keeps a note that has one.
+//!
+//! The transcript is plain text only. Its lines are stored as a JSON list of `{t, text}`, where `t`
+//! is the start in seconds or `null` for a line with no time, so a line whose text begins like a
+//! time can never be mistaken for one.
+
+use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
+
+use crate::format::invisible;
+use crate::{Db, Error, Result};
+
+/// Most characters (code points, after NFC) a transcript can hold.
+pub const MAX_TRANSCRIPT_CHARS: usize = 1_000_000;
+/// Most lines a transcript can hold.
+pub const MAX_TRANSCRIPT_LINES: usize = 20_000;
+/// Longest line of a transcript, time apart, in characters.
+pub const MAX_LINE_CHARS: usize = 2_000;
+/// Longest title, in characters.
+pub const MAX_TITLE_CHARS: usize = 300;
+/// Largest start a line can have: 99:59:59.
+pub const MAX_SECONDS: u32 = 99 * 3600 + 59 * 60 + 59;
+/// What a stored transcript may weigh when read back, so a hostile database file cannot fill memory.
+const MAX_STORED_BYTES: i64 = 8_000_000;
+
+/// Where a transcript came from.
+pub const SOURCES: [&str; 2] = ["fetched", "pasted"];
+
+/// One line of a transcript.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Line {
+    /// Start in seconds, or `None` when the line has no time.
+    pub t: Option<u32>,
+    pub text: String,
+}
+
+/// What a video note keeps, as the interface reads it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VideoNote {
+    pub video_id: String,
+    pub title: String,
+    pub lang: String,
+    pub source: String,
+    pub transcript: Vec<Line>,
+}
+
+/// What the interface or the fetch gives to store.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VideoInput {
+    pub video_id: String,
+    pub title: String,
+    #[serde(default)]
+    pub lang: String,
+    pub source: String,
+    pub transcript: Vec<Line>,
+}
+
+/// A YouTube video id: 11 characters of `A-Z a-z 0-9 _ -`.
+pub fn is_video_id(id: &str) -> bool {
+    id.len() == 11
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn is_lang(lang: &str) -> bool {
+    lang.is_empty()
+        || (lang.len() <= 35 && lang.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+}
+
+/// Direction overrides, embeddings and isolates, which can make text read differently from how it
+/// is stored. The other invisible characters (a direction mark in Arabic text, say) are allowed in
+/// a caption.
+fn bidi_control(c: char) -> bool {
+    matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// Formats seconds as `m:ss`, or `h:mm:ss` from an hour on.
+pub fn format_time(t: u32) -> String {
+    let (h, m, s) = (t / 3600, t / 60 % 60, t % 60);
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    }
+}
+
+/// Reads `m:ss` or `h:mm:ss` (ASCII digits only; seconds and, with hours, minutes under 60; minutes
+/// under 60 without hours; hours up to 99). Anything else is not a time.
+pub fn parse_time(text: &str) -> Option<u32> {
+    let parts: Vec<&str> = text.split(':').collect();
+    if !(2..=3).contains(&parts.len()) {
+        return None;
+    }
+    let number = |p: &str, min_len: usize, max_len: usize| -> Option<u32> {
+        if p.len() < min_len || p.len() > max_len || !p.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        p.parse().ok()
+    };
+    let (h, m, s) = if parts.len() == 3 {
+        (
+            number(parts[0], 1, 2)?,
+            number(parts[1], 2, 2)?,
+            number(parts[2], 2, 2)?,
+        )
+    } else {
+        (0, number(parts[0], 1, 2)?, number(parts[1], 2, 2)?)
+    };
+    (m < 60 && s < 60).then_some(h * 3600 + m * 60 + s)
+}
+
+/// Cleans one line of text: NFC, controls and direction overrides refused, trimmed.
+fn clean_text(text: &str, what: &str) -> Result<String> {
+    let text: String = text.nfc().collect();
+    if text
+        .chars()
+        .any(|c| c.is_control() || bidi_control(c) || matches!(c, '\u{2028}' | '\u{2029}'))
+    {
+        return Err(Error::Rejected(format!(
+            "{what} cannot contain control characters"
+        )));
+    }
+    Ok(text.trim().to_string())
+}
+
+/// Turns pasted text into transcript lines. A BOM is dropped, CRLF and CR become line breaks and a
+/// tab becomes a space. A line that starts with a time (`m:ss` or `h:mm:ss`, then a space or the end)
+/// keeps it; any other line has no time. Empty lines are dropped. Anything over a limit, or with a
+/// control character, is refused and nothing is returned.
+pub fn parse_transcript(pasted: &str) -> Result<Vec<Line>> {
+    let pasted = pasted.strip_prefix('\u{feff}').unwrap_or(pasted);
+    let normalized: String = pasted
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .replace('\t', " ");
+    let mut lines = Vec::new();
+    for raw in normalized.split('\n') {
+        let raw = raw.trim();
+        if raw.is_empty() {
+            continue;
+        }
+        let (head, rest) = raw.split_once(' ').unwrap_or((raw, ""));
+        let (t, text) = match parse_time(head) {
+            Some(t) => (Some(t), rest),
+            None => (None, raw),
+        };
+        let text = clean_text(text, "a transcript")?;
+        if text.is_empty() {
+            continue;
+        }
+        lines.push(Line { t, text });
+    }
+    check_lines(&lines)?;
+    Ok(lines)
+}
+
+fn check_lines(lines: &[Line]) -> Result<()> {
+    if lines.len() > MAX_TRANSCRIPT_LINES {
+        return Err(Error::Rejected(format!(
+            "a transcript has at most {MAX_TRANSCRIPT_LINES} lines"
+        )));
+    }
+    let mut total = 0usize;
+    for line in lines {
+        let n = line.text.chars().count();
+        if n > MAX_LINE_CHARS {
+            return Err(Error::Rejected(format!(
+                "a transcript line has at most {MAX_LINE_CHARS} characters"
+            )));
+        }
+        if line.t.is_some_and(|t| t > MAX_SECONDS) {
+            return Err(Error::Rejected("a transcript time is too large".into()));
+        }
+        total += n;
+        if total > MAX_TRANSCRIPT_CHARS {
+            return Err(Error::Rejected(format!(
+                "a transcript has at most {MAX_TRANSCRIPT_CHARS} characters"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Checks lines given by the interface or the fetch, as stored: NFC, one line each, no controls.
+fn clean_lines(lines: &[Line]) -> Result<Vec<Line>> {
+    let cleaned = lines
+        .iter()
+        .map(|l| {
+            let text = clean_text(&l.text, "a transcript")?;
+            Ok(Line { t: l.t, text })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let cleaned: Vec<Line> = cleaned.into_iter().filter(|l| !l.text.is_empty()).collect();
+    check_lines(&cleaned)?;
+    Ok(cleaned)
+}
+
+fn clean_title(title: &str) -> Result<String> {
+    let title: String = title.nfc().collect();
+    if title.chars().any(|c| c.is_control() || invisible(c)) {
+        return Err(Error::Rejected(
+            "a video title cannot contain control or invisible characters".into(),
+        ));
+    }
+    let title = title.trim().to_string();
+    if title.chars().count() > MAX_TITLE_CHARS {
+        return Err(Error::Rejected(format!(
+            "a video title has at most {MAX_TITLE_CHARS} characters"
+        )));
+    }
+    Ok(title)
+}
+
+impl Db {
+    /// The video of a note, or `None` when it has none or the item is not a note. A row of a
+    /// database that was not made by this program (a bad id, source or language, or a transcript
+    /// that is too heavy) is refused, so it never reaches the interface.
+    pub fn video_of(&self, item_id: i64) -> Result<Option<VideoNote>> {
+        let row = self
+            .conn
+            .query_row(
+                "SELECT video_id, title, lang, source, transcript, length(transcript)
+                 FROM note_videos WHERE item_id = ?1",
+                params![item_id],
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, String>(3)?,
+                        r.get::<_, i64>(5)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let Some((video_id, title, lang, source, size)) = row else {
+            return Ok(None);
+        };
+        let bad = || Error::Rejected("the stored video of this note is not valid".into());
+        if !is_video_id(&video_id) || !is_lang(&lang) || !SOURCES.contains(&source.as_str()) {
+            return Err(bad());
+        }
+        if size > MAX_STORED_BYTES {
+            return Err(bad());
+        }
+        let text: String = self.conn.query_row(
+            "SELECT transcript FROM note_videos WHERE item_id = ?1",
+            params![item_id],
+            |r| r.get(0),
+        )?;
+        let transcript: Vec<Line> = serde_json::from_str(&text).map_err(|_| bad())?;
+        let title = clean_title(&title).map_err(|_| bad())?;
+        Ok(Some(VideoNote {
+            video_id,
+            title,
+            lang,
+            source,
+            transcript,
+        }))
+    }
+
+    /// Stores the video of a note, replacing the one it had. All or nothing, in one write
+    /// transaction: the item must be a note, the id, language and source must be valid, and the
+    /// title and lines must pass the checks above.
+    pub fn set_video(&mut self, item_id: i64, input: &VideoInput) -> Result<()> {
+        if !is_video_id(&input.video_id) {
+            return Err(Error::Rejected("that is not a YouTube video id".into()));
+        }
+        if !is_lang(&input.lang) {
+            return Err(Error::Rejected("that is not a language code".into()));
+        }
+        if !SOURCES.contains(&input.source.as_str()) {
+            return Err(Error::Rejected("unknown transcript source".into()));
+        }
+        let title = clean_title(&input.title)?;
+        let lines = clean_lines(&input.transcript)?;
+        let stored = serde_json::to_string(&lines)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        crate::highlight_notes::require_note(&tx, item_id)?;
+        tx.execute(
+            "INSERT INTO note_videos (item_id, video_id, title, lang, source, transcript)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT (item_id) DO UPDATE SET video_id = ?2, title = ?3, lang = ?4,
+               source = ?5, transcript = ?6",
+            params![
+                item_id,
+                input.video_id,
+                title,
+                input.lang,
+                input.source,
+                stored
+            ],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ImportOptions;
+
+    const ID: &str = "abcDEF_12-x";
+
+    fn db_with_note() -> (Db, i64) {
+        let mut db = Db::in_memory().unwrap();
+        let json = r#"{"version":1,"topic":["T"],"items":[
+            {"type":"note","key":"n","title":"Tea","body":"A cup of tea."},
+            {"type":"card","key":"c","front":"f","back":"b"}]}"#;
+        let options = ImportOptions {
+            create_topics: true,
+            update_existing: false,
+        };
+        db.import(json, "mcp:test", options, 1).unwrap();
+        let id = db
+            .conn
+            .query_row("SELECT id FROM items WHERE key = 'n'", [], |r| r.get(0))
+            .unwrap();
+        (db, id)
+    }
+
+    fn card_id(db: &Db) -> i64 {
+        db.conn
+            .query_row("SELECT id FROM items WHERE key = 'c'", [], |r| r.get(0))
+            .unwrap()
+    }
+
+    fn input(lines: Vec<Line>) -> VideoInput {
+        VideoInput {
+            video_id: ID.into(),
+            title: "A talk".into(),
+            lang: "en".into(),
+            source: "pasted".into(),
+            transcript: lines,
+        }
+    }
+
+    fn line(t: Option<u32>, text: &str) -> Line {
+        Line {
+            t,
+            text: text.into(),
+        }
+    }
+
+    fn items_state(db: &Db) -> (i64, String) {
+        db.conn
+            .query_row(
+                "SELECT revision, content FROM items WHERE key = 'n'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn video_limits_hold_at_the_limit_and_fail_one_over() {
+        // 1,000,000 characters in 20,000 lines of 50.
+        let line50 = "a".repeat(50);
+        let at: String = (0..20_000).map(|_| format!("{line50}\n")).collect();
+        assert_eq!(parse_transcript(&at).unwrap().len(), 20_000);
+        let over: String = (0..20_001).map(|_| "a\n").collect();
+        assert!(parse_transcript(&over).is_err(), "20,001 lines");
+        // A line of 2,000 code points, and 2,001.
+        assert!(parse_transcript(&"a".repeat(2_000)).is_ok());
+        assert!(parse_transcript(&"a".repeat(2_001)).is_err());
+        // Emoji count as one character each, not as bytes or UTF-16 units.
+        assert!(parse_transcript(&"😀".repeat(2_000)).is_ok());
+        assert!(parse_transcript(&"😀".repeat(2_001)).is_err());
+        // 500 lines of 2,000 is exactly 1,000,000; one more character is over.
+        let full: String = (0..500)
+            .map(|_| format!("{}\n", "a".repeat(2_000)))
+            .collect();
+        assert_eq!(parse_transcript(&full).unwrap().len(), 500);
+        assert!(parse_transcript(&format!("{full}a")).is_err());
+        // Title: 300 and 301.
+        let (mut db, id) = db_with_note();
+        let mut v = input(vec![]);
+        v.title = "t".repeat(300);
+        db.set_video(id, &v).unwrap();
+        v.title = "t".repeat(301);
+        assert!(db.set_video(id, &v).is_err());
+        assert_eq!(db.video_of(id).unwrap().unwrap().title.len(), 300);
+    }
+
+    #[test]
+    fn the_limit_counts_the_text_after_nfc() {
+        // Two code points that fold to one: 2,000 of them make a 2,000-character line.
+        let text = "e\u{301}".repeat(2_000);
+        let lines = parse_transcript(&text).unwrap();
+        assert_eq!(lines[0].text.chars().count(), 2_000);
+        assert_eq!(lines[0].text, "é".repeat(2_000));
+    }
+
+    #[test]
+    fn empty_and_minimal_transcripts() {
+        assert!(parse_transcript("").unwrap().is_empty());
+        assert!(parse_transcript("  \n\t\n\r\n").unwrap().is_empty());
+        assert_eq!(
+            parse_transcript("0:00 a\n").unwrap(),
+            vec![line(Some(0), "a")]
+        );
+        assert_eq!(
+            parse_transcript("hello").unwrap(),
+            vec![line(None, "hello")]
+        );
+        // A time alone is a line with no text, so it is dropped.
+        assert!(parse_transcript("1:30").unwrap().is_empty());
+    }
+
+    #[test]
+    fn controls_are_refused_and_line_endings_are_normalized() {
+        for bad in [
+            "a\u{0}b",
+            "a\u{1b}[31m",
+            "a\u{85}b",
+            "a\u{2028}b",
+            "a\u{202e}b",
+            "a\u{2067}b",
+        ] {
+            assert!(parse_transcript(bad).is_err(), "{bad:?}");
+        }
+        let lines = parse_transcript("\u{feff}0:01 one\r\n0:02\ttwo\r0:03 three").unwrap();
+        assert_eq!(
+            lines,
+            vec![
+                line(Some(1), "one"),
+                line(Some(2), "two"),
+                line(Some(3), "three")
+            ]
+        );
+        // A zero-width space or a direction mark is allowed in a caption, not in a title.
+        assert!(parse_transcript("a\u{200f}b").is_ok());
+        let (mut db, id) = db_with_note();
+        let mut v = input(vec![]);
+        v.title = "a\u{202e}b".into();
+        assert!(db.set_video(id, &v).is_err());
+        v.title = "a\u{200b}b".into();
+        assert!(db.set_video(id, &v).is_err());
+        v.title = "a\nb".into();
+        assert!(db.set_video(id, &v).is_err());
+    }
+
+    #[test]
+    fn times_are_pinned() {
+        for (text, want) in [
+            ("0:00", Some(0)),
+            ("00:00", Some(0)),
+            ("59:59", Some(3599)),
+            ("1:02:03", Some(3723)),
+            ("99:59:59", Some(MAX_SECONDS)),
+            ("60:00", None),
+            ("1:60", None),
+            ("1:5", None),
+            ("-1:00", None),
+            ("100:00:00", None),
+            ("1:02:03.500", None),
+            ("99999999999:00", None),
+            ("١:٠٠", None),
+            ("１:００", None),
+        ] {
+            assert_eq!(parse_time(text), want, "{text}");
+        }
+        assert_eq!(format_time(0), "0:00");
+        assert_eq!(format_time(90), "1:30");
+        assert_eq!(format_time(3600), "1:00:00");
+        // A stored time round-trips, and text that looks like a time stays text.
+        let lines = parse_transcript("1:30 12:30 is lunch\n12:30 is lunch").unwrap();
+        assert_eq!(
+            lines,
+            vec![
+                line(Some(90), "12:30 is lunch"),
+                line(Some(750), "is lunch")
+            ]
+        );
+        let (mut db, id) = db_with_note();
+        db.set_video(id, &input(vec![line(None, "12:30 is lunch")]))
+            .unwrap();
+        let back = db.video_of(id).unwrap().unwrap();
+        assert_eq!(back.transcript, vec![line(None, "12:30 is lunch")]);
+    }
+
+    #[test]
+    fn hostile_text_is_stored_as_text_and_changes_nothing_else() {
+        let (mut db, id) = db_with_note();
+        let before = items_state(&db);
+        let hostile = [
+            "<script>alert(1)</script>",
+            "<img src=x onerror=alert(1)>",
+            "javascript:alert(1)",
+            "[x](javascript:alert(1))",
+            "==w=={id=abcd}",
+            r"$\def\x{}$",
+        ];
+        let lines: Vec<Line> = hostile.iter().map(|t| line(Some(1), t)).collect();
+        let mut v = input(lines.clone());
+        v.title = "<b>t</b> ==w=={id=abcd}".into();
+        db.set_video(id, &v).unwrap();
+        let back = db.video_of(id).unwrap().unwrap();
+        assert_eq!(back.transcript, lines);
+        assert_eq!(back.title, v.title);
+        assert_eq!(
+            items_state(&db),
+            before,
+            "no revision, no change to the item"
+        );
+        assert!(db.highlight_notes(id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn only_a_note_can_have_a_video() {
+        let (mut db, note) = db_with_note();
+        let card = card_id(&db);
+        for bad in [card, 0, -1, 9999] {
+            assert!(db.set_video(bad, &input(vec![])).is_err(), "{bad}");
+        }
+        assert!(db.video_of(card).unwrap().is_none());
+        assert!(db.video_of(note).unwrap().is_none());
+        let rows: i64 = db
+            .conn
+            .query_row("SELECT count(*) FROM note_videos", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
+    }
+
+    #[test]
+    fn a_bad_id_language_or_source_is_refused() {
+        let (mut db, id) = db_with_note();
+        for bad_id in [
+            "abc",
+            "abcDEF_12-xy",
+            "abcDEF_12-?",
+            "abc?list=PL",
+            "a/../../xyz",
+            "",
+        ] {
+            let mut v = input(vec![]);
+            v.video_id = bad_id.into();
+            assert!(db.set_video(id, &v).is_err(), "{bad_id:?}");
+        }
+        let mut v = input(vec![]);
+        v.lang = "en\"><x".into();
+        assert!(db.set_video(id, &v).is_err());
+        v.lang = "x".repeat(36);
+        assert!(db.set_video(id, &v).is_err());
+        v.lang = "pt-BR".into();
+        v.source = "evil".into();
+        assert!(db.set_video(id, &v).is_err());
+        assert!(db.video_of(id).unwrap().is_none(), "nothing was written");
+    }
+
+    #[test]
+    fn deleting_the_item_deletes_its_video_and_a_new_note_does_not_inherit_it() {
+        let (mut db, id) = db_with_note();
+        db.set_video(id, &input(vec![line(Some(1), "a")])).unwrap();
+        db.conn.execute("PRAGMA foreign_keys = ON", []).unwrap();
+        // As undo does: the item's schedule and revisions go first.
+        for sql in [
+            "DELETE FROM schedule WHERE item_id = ?1",
+            "DELETE FROM item_revisions WHERE item_id = ?1",
+            "DELETE FROM items WHERE id = ?1",
+        ] {
+            db.conn.execute(sql, [id]).unwrap();
+        }
+        let rows: i64 = db
+            .conn
+            .query_row("SELECT count(*) FROM note_videos", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
+        // The id is free again for the next note, which starts with no video.
+        let json = r#"{"version":1,"topic":["T"],"items":[
+            {"type":"note","key":"m","title":"M","body":"b"}]}"#;
+        let options = ImportOptions {
+            create_topics: true,
+            update_existing: false,
+        };
+        db.import(json, "mcp:test", options, 2).unwrap();
+        let new: i64 = db
+            .conn
+            .query_row("SELECT id FROM items WHERE key = 'm'", [], |r| r.get(0))
+            .unwrap();
+        assert!(db.video_of(new).unwrap().is_none());
+    }
+
+    #[test]
+    fn undoing_a_batch_keeps_a_note_with_a_video_and_removes_the_other() {
+        let mut db = Db::in_memory().unwrap();
+        let json = r#"{"version":1,"topic":["T"],"items":[
+            {"type":"note","key":"a","title":"A","body":"x"},
+            {"type":"note","key":"b","title":"B","body":"y"}]}"#;
+        let options = ImportOptions {
+            create_topics: true,
+            update_existing: false,
+        };
+        db.import(json, "mcp:test", options, 1).unwrap();
+        let batch = db.agent_batches().unwrap()[0].id;
+        let a: i64 = db
+            .conn
+            .query_row("SELECT id FROM items WHERE key = 'a'", [], |r| r.get(0))
+            .unwrap();
+        db.set_video(a, &input(vec![line(Some(1), "a")])).unwrap();
+        let report = db.undo_batch(batch).unwrap();
+        assert_eq!((report.removed, report.kept), (1, 1), "{report:?}");
+        assert!(db.video_of(a).unwrap().is_some());
+        let left: i64 = db
+            .conn
+            .query_row("SELECT count(*) FROM items", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, 1);
+    }
+
+    #[test]
+    fn an_update_by_key_leaves_the_video_alone_and_a_second_run_is_unchanged() {
+        let (mut db, id) = db_with_note();
+        db.set_video(id, &input(vec![line(Some(1), "a")])).unwrap();
+        let json = r#"{"version":1,"topic":["T"],"items":[
+            {"type":"note","key":"n","title":"Tea","body":"A new body."}]}"#;
+        let options = ImportOptions {
+            create_topics: true,
+            update_existing: true,
+        };
+        let first = db.import(json, "mcp:test", options, 2).unwrap();
+        assert_eq!(first.updated, 1);
+        assert!(db.video_of(id).unwrap().is_some());
+        let second = db.import(json, "mcp:test", options, 3).unwrap();
+        assert_eq!((second.updated, second.unchanged), (0, 1));
+        assert_eq!(db.video_of(id).unwrap().unwrap().transcript.len(), 1);
+    }
+
+    #[test]
+    fn search_never_reads_the_video() {
+        let (mut db, id) = db_with_note();
+        let mut v = input(vec![line(Some(1), "zebrafish")]);
+        v.title = "quokka".into();
+        db.set_video(id, &v).unwrap();
+        for word in ["zebrafish", "quokka"] {
+            assert!(db.search_items(word, None, 10).unwrap().hits.is_empty());
+        }
+        assert_eq!(db.search_items("tea", None, 10).unwrap().hits.len(), 1);
+    }
+
+    #[test]
+    fn a_failed_write_changes_nothing_and_a_replace_works() {
+        let (mut db, id) = db_with_note();
+        db.set_video(id, &input(vec![line(Some(1), "first")]))
+            .unwrap();
+        let mut bad = input(vec![line(Some(1), "second")]);
+        bad.title = "a\u{0}b".into();
+        assert!(db.set_video(id, &bad).is_err());
+        assert_eq!(
+            db.video_of(id).unwrap().unwrap().transcript,
+            vec![line(Some(1), "first")]
+        );
+        let mut next = input(vec![line(Some(2), "second")]);
+        next.source = "fetched".into();
+        db.set_video(id, &next).unwrap();
+        let back = db.video_of(id).unwrap().unwrap();
+        assert_eq!(back.source, "fetched");
+        assert_eq!(back.transcript, vec![line(Some(2), "second")]);
+    }
+
+    #[test]
+    fn a_hostile_database_row_never_reaches_the_interface() {
+        let (db, id) = db_with_note();
+        let put = |video_id: &str, source: &str, lang: &str, transcript: &str| {
+            db.conn.execute("DELETE FROM note_videos", []).unwrap();
+            db.conn
+                .execute(
+                    "INSERT INTO note_videos (item_id, video_id, title, lang, source, transcript)
+                     VALUES (?1, ?2, 't', ?3, ?4, ?5)",
+                    params![id, video_id, lang, source, transcript],
+                )
+                .unwrap();
+        };
+        put(ID, "pasted", "en", "[]");
+        assert!(db.video_of(id).unwrap().is_some());
+        // 11 characters, but not an id.
+        for bad in ["abc?list=PL", "a/../../xyz", "<script>xx>"] {
+            put(bad, "pasted", "en", "[]");
+            assert!(db.video_of(id).is_err(), "{bad}");
+        }
+        put(ID, "pasted", "en\"><x", "[]");
+        assert!(db.video_of(id).is_err());
+        put(ID, "pasted", "en", "not json");
+        assert!(db.video_of(id).is_err());
+        // The table itself refuses a source it does not know and an id of the wrong length.
+        assert!(
+            db.conn
+                .execute(
+                    "INSERT INTO note_videos (item_id, video_id, source) VALUES (?1, ?2, 'evil')",
+                    params![id + 100, ID],
+                )
+                .is_err()
+        );
+        // A transcript too heavy to read back.
+        let heavy = format!("[{{\"t\":1,\"text\":\"{}\"}}]", "a".repeat(8_100_000));
+        put(ID, "pasted", "en", &heavy);
+        assert!(db.video_of(id).is_err());
+    }
+
+    #[test]
+    fn a_schema_3_file_without_the_table_gets_it_once_on_open() {
+        let dir = std::env::temp_dir().join(format!("atlas-video-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("p.db");
+        {
+            let db = Db::open(&path).unwrap();
+            db.conn.execute("DROP TABLE note_videos", []).unwrap();
+        }
+        for _ in 0..2 {
+            let mut db = Db::open(&path).unwrap();
+            let (db_ref, id) = {
+                let json = r#"{"version":1,"topic":["T"],"items":[
+                    {"type":"note","key":"n","title":"N","body":"b"}]}"#;
+                let options = ImportOptions {
+                    create_topics: true,
+                    update_existing: true,
+                };
+                db.import(json, "app", options, 1).unwrap();
+                let id: i64 = db
+                    .conn
+                    .query_row("SELECT id FROM items WHERE key = 'n'", [], |r| r.get(0))
+                    .unwrap();
+                (&mut db, id)
+            };
+            db_ref
+                .set_video(id, &input(vec![line(Some(1), "a")]))
+                .unwrap();
+            assert!(db_ref.video_of(id).unwrap().is_some());
+        }
+        // The shared open never adds it, and still opens either shape.
+        {
+            let db = Db::open(&path).unwrap();
+            db.conn.execute("DROP TABLE note_videos", []).unwrap();
+        }
+        assert!(Db::open_shared(&path).is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

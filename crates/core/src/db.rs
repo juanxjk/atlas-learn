@@ -184,6 +184,14 @@ CREATE TABLE highlight_notes (
   card_key TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (item_id, hid)
 );
+CREATE TABLE note_videos (
+  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  video_id TEXT NOT NULL CHECK (length(video_id) = 11),
+  title TEXT NOT NULL DEFAULT '',
+  lang TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
+  transcript TEXT NOT NULL DEFAULT '[]'
+);
 ";
 
 /// What schema 1 lacked. Run in one transaction with the version bump. Safe to run twice, for
@@ -205,6 +213,14 @@ CREATE TABLE IF NOT EXISTS highlight_notes (
   status TEXT NOT NULL DEFAULT '' CHECK (status IN ('', 'study', 'known')),
   card_key TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (item_id, hid)
+);
+CREATE TABLE IF NOT EXISTS note_videos (
+  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  video_id TEXT NOT NULL CHECK (length(video_id) = 11),
+  title TEXT NOT NULL DEFAULT '',
+  lang TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
+  transcript TEXT NOT NULL DEFAULT '[]'
 );
 ";
 
@@ -441,6 +457,7 @@ impl Db {
         }
         ensure_topic_position(&conn)?;
         ensure_highlight_columns(&conn)?;
+        conn.execute_batch(MIGRATE_2_TO_3)?;
         Ok(Self {
             conn,
             shared: false,
