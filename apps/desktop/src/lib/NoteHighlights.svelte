@@ -831,6 +831,8 @@
       confirming = null;
       if (ticked.size > 0) ticked = new Set();
       if (pop?.index !== undefined) pop = null;
+      // The cards dialog knows its words by their number too: it closes rather than act on other words.
+      cardsFor = null;
     });
   });
 

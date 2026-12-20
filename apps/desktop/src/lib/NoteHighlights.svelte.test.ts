@@ -828,6 +828,19 @@ describe("cards from the list", () => {
     expect(target.textContent).toContain("Cards created: 1. Already there: 0.");
   });
 
+  it("closes the cards dialog when the highlights change under it, so it never acts on other words", async () => {
+    const target = await open("I drink ==tea== and ==milk== today.");
+    openList(target);
+    ([...document.querySelectorAll("dialog button")].find((b) => b.textContent?.includes("Make cards")) as HTMLElement).click();
+    await settle();
+    flushSync();
+    expect(document.body.textContent).toContain("Cards from highlighted words");
+    host.source = "I drink ==coffee== and ==milk== today.";
+    await settle();
+    flushSync();
+    expect(document.body.textContent).not.toContain("Cards from highlighted words");
+  });
+
   it("offers no cards in the editor's draft", async () => {
     const target = document.body.appendChild(document.createElement("div"));
     const props = $state({ source: "A ==cup==", itemId: 5, change: async (b: string) => void (props.source = b), draftNotes: new Map(), onNotes: () => {} });
