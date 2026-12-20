@@ -1289,6 +1289,7 @@
           {/if}
         {/each}
       </ul>
+      {#if !markers.some(matching)}<p class="text-muted m-0 mt-2 text-[.85rem]">{t("phrases.noMatch")}</p>{/if}
     </dialog>
   {/if}
   {#if cardsFor && itemId !== undefined}

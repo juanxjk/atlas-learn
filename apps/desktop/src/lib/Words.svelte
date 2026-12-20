@@ -94,6 +94,10 @@
       </li>
     {/each}
   </ul>
+  {#if shown.length === 0}
+    <!-- With more pages to read, the filter has seen only part of the words, so it says so. -->
+    <p class="text-muted m-0 mt-2">{next ? t("words.noMatchMore") : t("words.noMatch")}</p>
+  {/if}
   {#if next}
     <button class="btn mt-3" disabled={busy} onclick={more}>{t("words.more")}</button>
   {/if}

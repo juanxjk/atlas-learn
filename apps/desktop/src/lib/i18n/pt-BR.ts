@@ -692,5 +692,8 @@ export const ptBR: Record<Entry, string> = {
   "words.empty": "Ainda não há palavras. Em uma nota, destaque uma palavra e escolha A aprender, Já sei ou Nota.",
   "words.open": "Abrir o tópico {topic}",
   "words.more": "Mostrar mais",
+  "words.noMatch": "Nenhum destaque corresponde.",
+  "words.noMatchMore": "Nenhum destaque corresponde entre os carregados até agora. Escolha Mostrar mais para procurar mais.",
+  "phrases.noMatch": "Nenhum destaque corresponde.",
   "phrases.wordsTooMany": "Escolha no máximo {max} destaques de cada vez.",
 };

@@ -74,6 +74,20 @@ describe("the Words screen", () => {
     expect(texts(target)).toEqual(["tea", "cup"]);
   });
 
+  it("says when the filter matches nothing, and that more may match after Show more", async () => {
+    const { target } = await open();
+    const filter = target.querySelector<HTMLInputElement>("input[type=search]")!;
+    filter.value = "nothing like this";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(target.textContent).toContain("No highlights match among those loaded so far.");
+    ([...target.querySelectorAll("button")].find((b) => b.textContent?.includes("Show more")) as HTMLElement).click();
+    await settle();
+    flushSync();
+    expect(target.textContent).toContain("No highlights match.");
+    expect(target.textContent).not.toContain("loaded so far");
+  });
+
   it("says how to start when there are none", async () => {
     api.highlightWords.mockImplementationOnce(async () => ({ words: [], next: null }));
     const { target } = await open();

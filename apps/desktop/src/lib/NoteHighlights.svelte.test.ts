@@ -770,6 +770,17 @@ describe("learning status", () => {
     expect(written()).toEqual([{ id: "aaaa1111", status: "known" }]);
   });
 
+  it("says so when the list's filter matches nothing", async () => {
+    const target = await open("A ==cup== of ==tea== today.");
+    openList(target);
+    expect(document.querySelector("dialog")!.textContent).not.toContain("No highlights match.");
+    const filter = document.querySelector<HTMLInputElement>("dialog input[type=search]")!;
+    filter.value = "coffee";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(document.querySelector("dialog")!.textContent).toContain("No highlights match.");
+  });
+
   it("puts a row's note on a line of its own, with the whole note in its title", async () => {
     api.highlightNotes.mockImplementation(async () => [{ id: "aaaa1111", note: "a small bowl for drinks" }]);
     const target = await open("A ==cup=={id=aaaa1111} of tea.");
