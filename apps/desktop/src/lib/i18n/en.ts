@@ -509,6 +509,7 @@ export const en = {
   "rejected.highlightCards": "At most {max} cards can be made at once.",
   "rejected.highlightGone": "That highlight is no longer in this note. Close the window and try again.",
   "rejected.highlightCardKey": "Another item already uses the key of that card.",
+  "rejected.highlightRepeated": "That highlight is in this note more than once. Edit the note and save it again.",
   "about.licensesTitle": "Open-source licenses",
   "about.licensesIntro": "Atlas Learn is built on {count} packages, crates and fonts by other people, grouped here by license. Fonts marked “not verified” still need their license confirmed from the font's own project.",
   "about.licensesSearch": "Search by name or license",

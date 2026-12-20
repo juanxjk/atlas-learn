@@ -480,7 +480,7 @@ impl Db {
         let mut blocked = Vec::new();
         let mut contents = Contents::default();
         for item in &payload.items {
-            let content = serde_json::to_string(item)?;
+            let content = stored_content(item)?;
             let existing: Option<(i64, String, i64, String)> = match item.key() {
                 Some(key) => tx
                     .query_row(
@@ -613,7 +613,7 @@ impl Db {
             ));
         }
         for (i, item) in payload.items.iter().enumerate() {
-            let content = serde_json::to_string(item)?;
+            let content = stored_content(item)?;
             let existing: Option<(String, String)> = match (item.key(), parent, found_all) {
                 (Some(key), Some(topic_id), true) => tx
                     .query_row(
@@ -664,6 +664,22 @@ pub(crate) fn same_content(old: &str, new: &str) -> Result<bool> {
         return Ok(false);
     }
     Ok(old == new_plain)
+}
+
+/// The JSON an item is stored as. A note's body keeps each highlight id on its first marker only
+/// ([`highlights::dedupe_ids`]), so two highlights never share a note, a status or a card. Done
+/// before any comparison with what is stored, so importing the same note again stays unchanged.
+pub(crate) fn stored_content(item: &Item) -> Result<String> {
+    if let Item::Note { body, .. } = item
+        && let std::borrow::Cow::Owned(fixed) = highlights::dedupe_ids(body)
+    {
+        let mut item = item.clone();
+        if let Item::Note { body, .. } = &mut item {
+            *body = fixed;
+        }
+        return Ok(serde_json::to_string(&item)?);
+    }
+    Ok(serde_json::to_string(item)?)
 }
 
 /// Whether stored content is a note. Items are stored as serialized by [`Item`], tag first.
@@ -1638,6 +1654,67 @@ mod highlight_tests {
                 .unwrap()
                 .starts_with(r#"{"type":"note","#)
         );
+    }
+
+    #[test]
+    fn an_imported_or_created_note_keeps_each_id_once_and_imports_again_unchanged() {
+        let mut db = Db::in_memory().unwrap();
+        let body = "==cup=={id=aaaa} and ==cup=={green id=aaaa} ==tea=={id=aaaa}";
+        let deduped = "==cup=={id=aaaa} and ==cup=={green} ==tea==";
+        let report = db
+            .import(&note_json(Some("tea"), body), "t", options(false), 1)
+            .unwrap();
+        assert_eq!(report.added, 1);
+        let id: i64 = db
+            .conn
+            .query_row("SELECT id FROM items WHERE key = 'tea'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(body_of(&db, id), deduped);
+        // The same payload again is the same note, in the preview and in the import.
+        let payload = format::parse(&note_json(Some("tea"), body)).unwrap();
+        let preview = db.preview_import(&payload, options(false)).unwrap();
+        assert_eq!(preview.would_leave_unchanged, 1);
+        let again = db
+            .import(&note_json(Some("tea"), body), "t", options(false), 2)
+            .unwrap();
+        assert_eq!((again.unchanged, again.updated), (1, 0));
+        // An update with a repeat is stored without it too.
+        db.import(
+            &note_json(Some("tea"), "==x=={id=bbbb} ==y=={id=bbbb}"),
+            "t",
+            options(true),
+            3,
+        )
+        .unwrap();
+        assert_eq!(body_of(&db, id), "==x=={id=bbbb} ==y==");
+        // A note made in the app as well.
+        let topic: i64 = db
+            .conn
+            .query_row("SELECT id FROM topics", [], |r| r.get(0))
+            .unwrap();
+        let made = db.create_note(topic, "N", body, Vec::new(), 4).unwrap();
+        assert_eq!(body_of(&db, made), deduped);
+    }
+
+    #[test]
+    fn saving_the_same_text_with_a_repeat_again_makes_no_revision() {
+        let mut db = Db::in_memory().unwrap();
+        db.import(&note_json(Some("tea"), "x"), "t", options(false), 1)
+            .unwrap();
+        let body = "==a=={id=aaaa} ==a=={id=aaaa}";
+        let id = highlight(&mut db, body);
+        let revision: i64 = db
+            .conn
+            .query_row("SELECT revision FROM items WHERE id = ?1", [id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(
+            db.update_note(id, revision, "Tea", body, Vec::new(), 3)
+                .unwrap(),
+            revision
+        );
+        assert_eq!(body_of(&db, id), "==a=={id=aaaa} ==a==");
     }
 
     #[test]

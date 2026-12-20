@@ -62,6 +62,18 @@ describe("the Words screen", () => {
     expect(openTopic).toHaveBeenCalledWith(2);
   });
 
+  it("lists a word once when a page gives it again", async () => {
+    api.highlightWords
+      .mockImplementationOnce(async () => ({ words: [word(1, "aaaa", "tea", "study"), word(1, "aaaa", "tea", "study")], next: { item_id: 1, skip: 1 } }))
+      .mockImplementationOnce(async () => ({ words: [word(1, "aaaa", "tea", "study"), word(2, "bbbb", "cup", "known")], next: null }));
+    const { target } = await open();
+    expect(texts(target)).toEqual(["tea"]);
+    ([...target.querySelectorAll("button")].find((b) => b.textContent?.includes("Show more")) as HTMLElement).click();
+    await settle();
+    flushSync();
+    expect(texts(target)).toEqual(["tea", "cup"]);
+  });
+
   it("says how to start when there are none", async () => {
     api.highlightWords.mockImplementationOnce(async () => ({ words: [], next: null }));
     const { target } = await open();

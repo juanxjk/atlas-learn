@@ -25,6 +25,7 @@ describe("highlight note errors", () => {
     "at most 500 cards can be made at once",
     "that highlight is not in this note",
     "the key of that card is taken by another item",
+    "that highlight is in this note more than once; edit the note and save it again",
   ];
 
   it("are written in each language, with their numbers", () => {

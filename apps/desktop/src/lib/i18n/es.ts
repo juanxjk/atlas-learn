@@ -509,6 +509,7 @@ export const es: Record<Entry, string> = {
   "rejected.highlightCards": "Se pueden crear como máximo {max} tarjetas a la vez.",
   "rejected.highlightGone": "Ese resaltado ya no está en esta nota. Cierra la ventana e inténtalo de nuevo.",
   "rejected.highlightCardKey": "Otro elemento ya usa la clave de esa tarjeta.",
+  "rejected.highlightRepeated": "Ese resaltado aparece más de una vez en esta nota. Edita la nota y guárdala de nuevo.",
   "about.licensesTitle": "Licencias de código abierto",
   "about.licensesIntro": "Atlas Learn se basa en {count} paquetes, crates y fuentes de otras personas, agrupados aquí por licencia. Las fuentes marcadas como “sin verificar” todavía necesitan que su licencia se confirme en el proyecto original de la fuente.",
   "about.licensesSearch": "Buscar por nombre o licencia",

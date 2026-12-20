@@ -509,6 +509,7 @@ export const ptBR: Record<Entry, string> = {
   "rejected.highlightCards": "No máximo {max} cartões podem ser criados de uma vez.",
   "rejected.highlightGone": "Esse destaque não está mais nesta nota. Feche a janela e tente de novo.",
   "rejected.highlightCardKey": "Outro item já usa a chave desse cartão.",
+  "rejected.highlightRepeated": "Esse destaque aparece mais de uma vez nesta nota. Edite a nota e salve de novo.",
   "about.licensesTitle": "Licenças de código aberto",
   "about.licensesIntro": "O Atlas Learn é feito com {count} pacotes, crates e fontes de outras pessoas, agrupados aqui por licença. Fontes marcadas como “não verificada” ainda precisam ter a licença confirmada pelo projeto próprio da fonte.",
   "about.licensesSearch": "Buscar por nome ou licença",

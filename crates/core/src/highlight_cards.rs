@@ -14,7 +14,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::db::add_revision;
 use crate::format::{Item, invisible};
 use crate::highlight_notes::{MAX_HIGHLIGHT_NOTES_PER_NOTE, require_note};
-use crate::highlights::{Marker, parse_markers};
+use crate::highlights::{Marker, parse_markers, repeated_ids};
 use crate::notes::{edit_batch, validate};
 use crate::{Db, Error, Result};
 
@@ -185,6 +185,9 @@ impl Db {
         require_note(&tx, item_id)?;
         let (topic, body) = note_body(&tx, item_id)?;
         let markers = parse_markers(&body);
+        // Saving a note keeps each id on one marker; a body stored otherwise never keys a card by
+        // the wrong word.
+        let repeated = repeated_ids(&markers);
         let kept = card_keys(&tx, item_id)?;
         let mut batch = None;
         let mut report = HighlightCards {
@@ -196,6 +199,12 @@ impl Db {
                 .iter()
                 .find(|m| !card.id.is_empty() && m.id == card.id)
                 .ok_or_else(|| Error::Rejected("that highlight is not in this note".into()))?;
+            if repeated.contains(card.id.as_str()) {
+                return Err(Error::Rejected(
+                    "that highlight is in this note more than once; edit the note and save it again"
+                        .into(),
+                ));
+            }
             let folded = folded_of(&body, marker, &kept);
             if folded.is_empty() {
                 return Err(Error::Rejected("that highlight is not in this note".into()));
@@ -262,9 +271,19 @@ impl Db {
             return Ok(Vec::new());
         }
         let kept = card_keys(&self.conn, item_id)?;
+        // A repeated id is not trusted: each of its markers is looked up by its own text.
+        let repeated = repeated_ids(&markers);
+        let none = HashMap::new();
         let keys: Vec<String> = markers
             .iter()
-            .map(|m| card_key(item_id, &folded_of(&body, m, &kept)))
+            .map(|m| {
+                let kept = if repeated.contains(m.id.as_str()) {
+                    &none
+                } else {
+                    &kept
+                };
+                card_key(item_id, &folded_of(&body, m, kept))
+            })
             .collect();
         let mut found = self.conn.prepare(
             "SELECT key FROM items
@@ -323,9 +342,18 @@ impl Db {
             let kept: HashMap<String, (String, String)> = rows
                 .query_map(params![id], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
                 .collect::<std::result::Result<_, _>>()?;
-            let listed = parse_markers(body)
+            let markers = parse_markers(body);
+            // An id written on more than one marker is not listed: which word it belongs to is unclear.
+            let repeated: std::collections::HashSet<String> = repeated_ids(&markers)
+                .into_iter()
+                .map(str::to_string)
+                .collect();
+            let listed = markers
                 .into_iter()
                 .filter_map(|m| {
+                    if repeated.contains(&m.id) {
+                        return None;
+                    }
                     let (note, status) = kept.get(&m.id)?.clone();
                     Some((m, note, status))
                 })
@@ -679,6 +707,66 @@ mod tests {
         assert_eq!(rest.words.last().unwrap().text, "later");
         assert_eq!(rest.words[0].text, "w500");
         assert_eq!(rest.next, None);
+    }
+
+    /// Writes a body straight into the stored note, as a build before the dedupe could have left it.
+    fn store_raw(db: &Db, id: i64, body: &str) {
+        let content =
+            serde_json::json!({"type":"note","key":"n","tags":[],"title":"Tea","body":body});
+        db.conn
+            .execute(
+                "UPDATE items SET content = ?1 WHERE id = ?2",
+                params![content.to_string(), id],
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn saving_a_copied_highlight_keeps_its_id_on_the_first_only() {
+        let (mut db, note) = setup("A ==cup=={id=aaaa} of tea.");
+        db.set_highlight_notes(note, &[st("aaaa", "study", "taza")])
+            .unwrap();
+        update(
+            &mut db,
+            note,
+            "A ==cup=={id=aaaa} of tea. A ==cup=={blue id=aaaa}.",
+        );
+        let content: String = db
+            .conn
+            .query_row("SELECT content FROM items WHERE id = ?1", [note], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert!(content.contains("A ==cup=={id=aaaa} of tea. A ==cup=={blue}."));
+        let words = db.highlight_words(None, None, 500).unwrap().words;
+        assert_eq!(words.len(), 1);
+        assert_eq!(words[0].note, "taza");
+    }
+
+    #[test]
+    fn a_stored_repeated_id_makes_no_card_and_no_word() {
+        let (mut db, note) = setup("A ==cup=={id=aaaa} of ==tea=={id=bbbb}.");
+        db.set_highlight_notes(
+            note,
+            &[st("aaaa", "study", "taza"), st("bbbb", "known", "")],
+        )
+        .unwrap();
+        store_raw(
+            &db,
+            note,
+            "A ==cup=={id=aaaa} of ==tea=={id=bbbb} and ==milk=={id=aaaa}.",
+        );
+        assert_eq!(
+            message(db.create_highlight_cards(note, &[card("bbbb"), card("aaaa")], 2)),
+            "that highlight is in this note more than once; edit the note and save it again"
+        );
+        assert_eq!(cards(&db), 0);
+        db.create_highlight_cards(note, &[card("bbbb")], 2).unwrap();
+        let words = db.highlight_words(None, None, 500).unwrap().words;
+        let ids: Vec<&str> = words.iter().map(|w| w.id.as_str()).collect();
+        assert_eq!(ids, ["bbbb"]);
+        // Only "tea" has a card; "cup" and "milk" are looked up by their own text.
+        assert_eq!(db.highlight_cards_made(note).unwrap(), [1]);
     }
 
     #[test]

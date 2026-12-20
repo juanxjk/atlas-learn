@@ -20,13 +20,22 @@
   let filter = $state("");
   let status = $state<"all" | HighlightStatus>("all");
 
+  const wordKey = (w: HighlightWord) => `${w.item_id}:${w.id}`;
+
   async function more() {
     if (busy) return;
     busy = true;
     error = "";
     try {
       const page = await api.highlightWords(null, loaded ? next : null);
-      words = loaded ? [...words, ...page.words] : page.words;
+      // A note edited between two pages can give a word again: each word is listed once, so the list keys stay unique.
+      const seen = new Set<string>();
+      words = (loaded ? [...words, ...page.words] : page.words).filter((w) => {
+        const key = wordKey(w);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
       next = page.next;
       loaded = true;
     } catch (e) {
@@ -66,7 +75,7 @@
   <p>{t("words.empty")}</p>
 {:else if loaded}
   <ul class="m-0 list-none p-0">
-    {#each shown as word (`${word.item_id}:${word.id}`)}
+    {#each shown as word (wordKey(word))}
       <li class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-line py-1.5">
         <strong class="break-words">{word.text}</strong>
         {#if word.status}
