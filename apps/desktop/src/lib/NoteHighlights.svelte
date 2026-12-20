@@ -19,7 +19,7 @@
   import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, paintWords, plainPosition, removeMarker, removeMarkers, setIds, splitMarker, wordCount } from "./highlightEdits";
   import HighlightCardsDialog from "./HighlightCardsDialog.svelte";
   import { type CardWord, cardWords, countByStatus } from "./highlightWords";
-  import { sentenceOfMark } from "./sentences";
+  import { sentencesOfMarks } from "./sentences";
   import { type Marker, newHighlightId, parseMarkers, stripIds } from "./highlightSyntax";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
@@ -612,10 +612,15 @@
   async function openCards(index?: number) {
     listOpen = false;
     await tick();
+    // Every mark at once, and each block cut into sentences once: a long note with many highlights stays quick.
+    const marks = new Map<number, Element>();
+    for (const mark of box?.querySelectorAll<HTMLElement>("mark.hl[data-i]") ?? []) if (!marks.has(Number(mark.dataset.i))) marks.set(Number(mark.dataset.i), mark);
+    const found = [...marks.values()];
+    const sentence = new Map(sentencesOfMarks(found).map((text, k) => [found[k], text]));
     cardsFor = cardWords(
       markers.map((m, i) => {
-        const mark = box?.querySelector(`mark[data-i="${i}"]`);
-        return { text: textOf(m), id: m.id, note: noteOf(m), status: statusOf(m), sentence: mark ? sentenceOfMark(mark) : "" };
+        const mark = marks.get(i);
+        return { text: textOf(m), id: m.id, note: noteOf(m), status: statusOf(m), sentence: mark ? (sentence.get(mark) ?? "") : "" };
       }),
       index === undefined ? undefined : new Set([index]),
     );
