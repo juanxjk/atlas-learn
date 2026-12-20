@@ -55,7 +55,8 @@
   let box = $state<HTMLDivElement>();
   let problem = $state<Failure | null>(null);
   let hint = $state<string | null>(null);
-  let busy = false;
+  // Set while a change is stored: the buttons that change highlights wait, so a quick second click is not lost.
+  let busy = $state(false);
   const markers = $derived(parseMarkers(source));
   // What is kept for each highlight by its id (note, learning status, whether a card was made), read when the note opens
   // and kept in step with what is stored.
@@ -775,6 +776,13 @@
     }
   }
 
+  /** A status switched in a row of the list; the toggle keeps the focus, which it lost while it waited. */
+  async function toggleStatus(index: number, status: HighlightStatus, button: "study" | "known") {
+    if (!(await setStatus([index], status))) return;
+    await tick();
+    document.querySelector<HTMLElement>(`li[data-row="${index}"] [data-status-toggle="${button}"]`)?.focus();
+  }
+
   /** The status chosen for the ticked rows of the list. */
   async function statusTicked(status: HighlightStatus) {
     const list = [...ticked];
@@ -1039,6 +1047,7 @@
                 <button
                   class="btn !px-2 !py-1 text-[.85rem]"
                   class:active={on}
+                  disabled={busy}
                   role="radio"
                   aria-checked={on}
                   data-status-choice={choice}
@@ -1060,7 +1069,7 @@
             </button>
           {/if}
           <div class="flex gap-1.5">
-            <button class="btn-primary" disabled={draft.trim() === noteOf(marker)} onclick={saveNote}><Check size={16} /> {t("common.save")}</button>
+            <button class="btn-primary" disabled={busy || draft.trim() === noteOf(marker)} onclick={saveNote}><Check size={16} /> {t("common.save")}</button>
             <button
               class="btn ml-auto"
               class:text-bad={confirming === "panel"}
@@ -1072,28 +1081,28 @@
           </div>
         </div>
       {:else}
-        <button class="btn" title={t("phrases.highlightTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("highlight")} aria-keyshortcuts="H">
+        <button class="btn" disabled={busy} title={t("phrases.highlightTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("highlight")} aria-keyshortcuts="H">
           <Highlighter size={16} /> {t("phrases.highlight")}
         </button>
         {#if itemId !== undefined}
-          <button class="btn" title={t("phrases.noteTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
+          <button class="btn" disabled={busy} title={t("phrases.noteTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
             <MessageSquare size={16} /> {t("phrases.noteBtn")}
           </button>
           <span class="mx-0.5 w-px self-stretch bg-line" aria-hidden="true"></span>
-          <button class="btn" class:active={pop.status === "study"} aria-pressed={pop.status === "study"} title={t("phrases.studyTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("study")} aria-keyshortcuts="L">
+          <button class="btn" disabled={busy} class:active={pop.status === "study"} aria-pressed={pop.status === "study"} title={t("phrases.studyTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("study")} aria-keyshortcuts="L">
             <BookOpen size={16} /> {t("phrases.statusStudy")}
           </button>
-          <button class="btn" class:active={pop.status === "known"} aria-pressed={pop.status === "known"} title={t("phrases.knownTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("known")} aria-keyshortcuts="K">
+          <button class="btn" disabled={busy} class:active={pop.status === "known"} aria-pressed={pop.status === "known"} title={t("phrases.knownTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("known")} aria-keyshortcuts="K">
             <CircleCheck size={16} /> {t("phrases.knownBtn")}
           </button>
           {#if pop.words}
-            <button class="btn" title={t("phrases.wordsTitle")} onmousedown={(e) => e.preventDefault()} onclick={markWords} aria-keyshortcuts="W">
+            <button class="btn" disabled={busy} title={t("phrases.wordsTitle")} onmousedown={(e) => e.preventDefault()} onclick={markWords} aria-keyshortcuts="W">
               <WholeWord size={16} /> {t("phrases.words")}
             </button>
           {/if}
         {/if}
         {#if pop.every}
-          <button class="btn" title={t("phrases.everyTitle")} onmousedown={(e) => e.preventDefault()} onclick={highlightEvery}>
+          <button class="btn" disabled={busy} title={t("phrases.everyTitle")} onmousedown={(e) => e.preventDefault()} onclick={highlightEvery}>
             <Highlighter size={16} /> {t("phrases.every", { count: pop.every })}
           </button>
         {/if}
@@ -1101,6 +1110,7 @@
           {@const noted = pop.overlapping.filter((i) => noteOf(markers[i])).length}
           <button
             class="btn"
+            disabled={busy}
             class:text-bad={confirming === "selection"}
             title={confirming === "selection" ? t("phrases.removeInConfirm", { count: pop.overlapping.length, notes: noted }) : t("phrases.removeInTitle", { count: pop.overlapping.length })}
             onmousedown={(e) => e.preventDefault()}
@@ -1151,6 +1161,7 @@
         {#if ticked.size > 0 && itemId !== undefined}
           <select
             class="field !w-auto !py-0.5 text-[.85rem]"
+            disabled={busy}
             aria-label={t("phrases.statusTicked", { count: ticked.size })}
             value="-"
             onchange={(e) => {
@@ -1164,7 +1175,7 @@
           </select>
         {/if}
         {#if ticked.size > 0}
-          <button class="btn !px-2 !py-0.5 text-[.85rem]" class:text-bad={confirming === "ticked"} onclick={removeTicked}>
+          <button class="btn !px-2 !py-0.5 text-[.85rem]" disabled={busy} class:text-bad={confirming === "ticked"} onclick={removeTicked}>
             <Eraser size={14} /> {confirming === "ticked" ? t("phrases.confirmShort") : t("phrases.removeSelected", { count: ticked.size })}
           </button>
         {/if}
@@ -1173,7 +1184,7 @@
       <ul class="m-0 mt-1.5 flex max-h-[60vh] list-none flex-col overflow-y-auto [scrollbar-gutter:stable] p-0 pr-1" tabindex="0" aria-label={t("phrases.list", { count: markers.length })}>
         {#each markers as marker, index (index)}
           {#if matching(marker)}
-          <li class="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0">
+          <li class="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0" data-row={index}>
             <input type="checkbox" class="shrink-0" checked={ticked.has(index)} aria-label={t("phrases.selectRow", { phrase: short(textOf(marker)) })} onchange={(e) => tickRow(index, e.currentTarget.checked)} />
             <button
               class="m-0 min-w-0 flex-1 cursor-pointer break-words border-0 bg-transparent p-0 text-left text-inherit"
@@ -1201,9 +1212,10 @@
                   <button
                     class="relative z-10 inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full border-0 bg-transparent px-2 py-0.5 text-[.8rem] transition-colors hover:text-accent {status === choice ? 'font-medium text-accent' : 'text-muted'}"
                     aria-pressed={status === choice}
+                    disabled={busy}
                     data-status-toggle={choice}
                     title={status === choice ? t("phrases.statusNoneTitle") : choice === "study" ? t("phrases.studyTitle") : t("phrases.knownTitle")}
-                    onclick={() => setStatus([index], status === choice ? "" : choice)}
+                    onclick={() => toggleStatus(index, status === choice ? "" : choice, choice)}
                   >
                     {#if choice === "study"}<BookOpen size={14} />{:else}<CircleCheck size={14} />{/if}
                     {statusName(choice)}

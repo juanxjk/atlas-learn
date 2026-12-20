@@ -750,6 +750,24 @@ describe("learning status", () => {
     expect(written()).toEqual([{ id: "aaaa1111", status: "known" }]);
   });
 
+  it("holds the status toggles while a change is stored, so a second click is not lost", async () => {
+    let release = () => {};
+    api.setHighlightNotes.mockImplementationOnce(() => new Promise<void>((done) => (release = done)));
+    const target = await open("A ==cup=={id=aaaa1111} of tea.");
+    openList(target);
+    const study = () => document.querySelector<HTMLButtonElement>('dialog [data-status-toggle="study"]')!;
+    study().click();
+    await settle();
+    flushSync();
+    expect(study().disabled).toBe(true);
+    expect(document.querySelector<HTMLButtonElement>('dialog [data-status-toggle="known"]')!.disabled).toBe(true);
+    release();
+    await settle();
+    flushSync();
+    expect(study().disabled).toBe(false);
+    expect(study().getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("takes back the rows written for a new id when the text then fails to save", async () => {
     const target = await open("A cup of tea.");
     change.mockImplementationOnce(async () => {
