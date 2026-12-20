@@ -9,7 +9,7 @@ use crate::{Db, Error, Result};
 
 /// Runs one item through the import validation and returns it normalized.
 /// `key` replaces whatever the item carries.
-fn validate(item: &Item, key: Option<String>) -> Result<Item> {
+pub(crate) fn validate(item: &Item, key: Option<String>) -> Result<Item> {
     let mut value = serde_json::to_value(item)?;
     if let Value::Object(fields) = &mut value {
         match key {
