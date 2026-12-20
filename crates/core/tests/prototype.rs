@@ -17,7 +17,13 @@ fn question(answer: &str) -> String {
 fn seeded() -> (Db, i64) {
     let mut db = Db::in_memory().unwrap();
     assert!(db.seed_if_empty(NOW).unwrap());
-    let math = db.topics(NOW).unwrap()[0].id;
+    let math = db
+        .topics(NOW)
+        .unwrap()
+        .iter()
+        .find(|t| t.name == "Math")
+        .unwrap()
+        .id;
     (db, math)
 }
 
@@ -37,12 +43,14 @@ fn seeds_follow_the_contract() {
     assert!(!db.seed_if_empty(NOW).unwrap(), "seeding happens once");
     let tree = db.topics(NOW).unwrap();
     let names: Vec<&str> = tree.iter().map(|t| t.name.as_str()).collect();
-    assert_eq!(names, ["Math", "Programming", "Welcome"]);
+    assert_eq!(names, ["Math", "Programming", "Languages", "Welcome"]);
     assert_eq!(tree[0].children.len(), 4);
     assert_eq!(tree[1].children.len(), 5);
     assert!(tree[1].notes == 8 && tree[1].questions == 20);
     assert_eq!((tree[0].challenges, tree[1].challenges), (0, 31));
     assert!(tree[0].notes == 4 && tree[0].questions >= 10);
+    assert_eq!(tree[2].children.len(), 2);
+    assert!(tree[2].notes == 6 && tree[2].questions == 0);
     assert!(db.items(math).unwrap().len() > 20);
 }
 
@@ -153,7 +161,13 @@ fn exam_scores_and_only_answered_mistakes_are_scheduled() {
     assert_eq!(result.review[2].chosen, None);
     assert!(db.submit_exam(exam.id, &[None, None, None], NOW).is_err());
     // Exactly the one answered mistake was scheduled, and it is due within the hour.
-    let all = db.topics(NOW + 3_600).unwrap()[0].due;
+    let all = db
+        .topics(NOW + 3_600)
+        .unwrap()
+        .iter()
+        .find(|t| t.id == math)
+        .unwrap()
+        .due;
     assert_eq!(all, NEW_PER_DAY as usize + 1);
 
     let big = db.start_exam(&[math], 1_000, NOW).unwrap();

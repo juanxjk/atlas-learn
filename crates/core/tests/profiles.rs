@@ -110,7 +110,7 @@ fn profiles_do_not_share_data_and_only_the_default_is_seeded() {
     let folder = Folder::new();
     let store = folder.store();
     let seeded = topic_names(&store.open(DEFAULT_ID, NOW).unwrap());
-    assert_eq!(seeded, ["Math", "Programming", "Welcome"]);
+    assert_eq!(seeded, ["Math", "Programming", "Languages", "Welcome"]);
 
     let ana = store.create("  Ana  ").unwrap();
     assert_eq!(ana.name, "Ana");
