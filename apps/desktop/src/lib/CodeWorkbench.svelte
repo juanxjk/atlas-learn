@@ -1,0 +1,106 @@
+<script lang="ts">
+  import Play from "@lucide/svelte/icons/play";
+  import Square from "@lucide/svelte/icons/square";
+  import type { Snippet } from "svelte";
+  import type { Language } from "./api";
+  import { runLanguage } from "./codeDraft";
+  import { MAX_RUN_BYTES, MAX_SAVE_BYTES, type EditorStatus } from "./codeStatus";
+  import { editorPrefs, setWrap } from "./editorPrefs.svelte";
+  import { formatNumber, t } from "./i18n.svelte";
+  import type { createRunSession } from "./runSession.svelte";
+  import ScriptEditor from "./ScriptEditor.svelte";
+
+  let {
+    initial,
+    language = "",
+    filename = "",
+    label,
+    change,
+    active = true,
+    session,
+    run,
+    runLabel,
+    runTitle,
+    runBlocked = "",
+    primary = true,
+    compact = false,
+    saved = false,
+    lead,
+    before,
+    after,
+  }: {
+    initial: string;
+    language?: string;
+    filename?: string;
+    label?: string;
+    change: (text: string) => void;
+    active?: boolean;
+    session: ReturnType<typeof createRunSession>;
+    /** What the Run button and Mod-Enter do. Nothing runs unless the user presses one of them. */
+    run: () => void;
+    runLabel?: string;
+    runTitle?: string;
+    /** Why Run is off, in words for the reader: the code is not allowed to run yet, or this file cannot. */
+    runBlocked?: string;
+    primary?: boolean;
+    compact?: boolean;
+    /** True for text that will be saved as a file, so the saved size limit is shown too. */
+    saved?: boolean;
+    /** The toolbar's left side, and what goes before and after the Stop and Run buttons. */
+    lead?: Snippet;
+    before?: Snippet;
+    after?: Snippet;
+  } = $props();
+
+  const names: Record<Language, string> = { lua: "Lua", javascript: "JavaScript" };
+
+  let status = $state<EditorStatus | null>(null);
+  let language_ = $derived(filename ? runLanguage(filename) : language === "lua" || language === "javascript" ? language : null);
+  let languageName = $derived(language_ ? names[language_] : t("status.plain"));
+  let tooBigToRun = $derived((status?.bytes ?? 0) > MAX_RUN_BYTES);
+  let tooBigToSave = $derived(saved && (status?.bytes ?? 0) > MAX_SAVE_BYTES);
+  let blocked = $derived(runBlocked || (tooBigToRun ? t("status.tooBigToRun", { limit: formatNumber(MAX_RUN_BYTES) }) : ""));
+  let canRun = $derived(!session.running && !blocked);
+</script>
+
+<div class="workbench flex min-h-0 flex-1 flex-col">
+  <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center gap-2">{@render lead?.()}</div>
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      {@render before?.()}
+      <button class={compact ? "btn-sm" : "btn"} onclick={() => session.stop()} disabled={!session.running}><Square size={15} /> {t("scratch.stop")}</button>
+      <button class={primary ? "btn-primary" : compact ? "btn-sm" : "btn"} onclick={run} disabled={!canRun} title={runTitle ?? t("scratch.runTitle")}>
+        <Play size={15} /> {session.running ? t("scratch.running") : (runLabel ?? t("scratch.run"))}
+      </button>
+      {@render after?.()}
+    </div>
+  </div>
+  {#if blocked}<p class="mt-0 mb-2 text-muted text-[.85rem]" role="note">{blocked}</p>{/if}
+  <ScriptEditor
+    {initial}
+    {language}
+    {filename}
+    {label}
+    {change}
+    {active}
+    wrap={editorPrefs.wrap}
+    status={(next) => (status = next)}
+    run={canRun ? run : undefined}
+  >
+    {#snippet below()}
+      <div class="statusbar" role="group" aria-label={t("status.region")}>
+        <span>{languageName}</span>
+        {#if status}
+          <span>{t("status.line", { line: formatNumber(status.line), column: formatNumber(status.column) })}</span>
+          <span>{status.lineBreak === "mixed" ? t("status.mixed") : status.lineBreak}</span>
+          <span class={tooBigToRun || tooBigToSave ? "text-bad" : ""}>{t("status.size", { bytes: formatNumber(status.bytes) })}</span>
+          {#if tooBigToSave}<span class="text-bad">{t("status.tooBigToSave", { limit: formatNumber(MAX_SAVE_BYTES) })}</span>{/if}
+        {/if}
+        <label class="ml-auto inline-flex items-center gap-1.5">
+          <input type="checkbox" checked={editorPrefs.wrap} onchange={(event) => setWrap(event.currentTarget.checked)} />
+          {t("status.wrap")}
+        </label>
+      </div>
+    {/snippet}
+  </ScriptEditor>
+</div>

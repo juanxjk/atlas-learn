@@ -4,8 +4,9 @@
   import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
   import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
   import { classHighlighter } from "@lezer/highlight";
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { lineBreak, runLanguage } from "./codeDraft";
+  import { describeText, type EditorStatus } from "./codeStatus";
   import { editorPhrases, editorSetup, leaveHint } from "./editorSetup";
   import { t } from "./i18n.svelte";
   import { sandboxCompletion } from "./sandboxCompletion";
@@ -18,6 +19,9 @@
     change,
     run,
     active = true,
+    wrap = false,
+    status,
+    below,
   }: {
     initial: string;
     /** The language to highlight, or else a file name to guess it from. A new file name changes the highlighting in place. */
@@ -29,6 +33,12 @@
     run?: () => void;
     /** False while the editor is kept out of sight, as for another file's tab. Showing it again re-measures it. */
     active?: boolean;
+    /** Long lines wrap instead of scrolling sideways. It can change while the editor is open. */
+    wrap?: boolean;
+    /** Told the cursor, the size and the line break whenever they change, for a status bar. */
+    status?: (status: EditorStatus) => void;
+    /** Shown between the editor and the hint under it, such as a status bar. */
+    below?: Snippet;
   } = $props();
 
   const hintId = $props.id();
@@ -39,6 +49,7 @@
   const words = new Compartment();
   const syntax = new Compartment();
   const sandbox = new Compartment();
+  const wrapping = new Compartment();
   // One source per language for the life of the editor: completion matches sources by identity, and a new one each time would close the list.
   const sources = { lua: sandboxCompletion("lua"), javascript: sandboxCompletion("javascript") };
   /** The names the runner really has, for a script by its language or for a file by its name; nothing for a file it cannot run. */
@@ -87,6 +98,11 @@
   });
 
   $effect(() => {
+    const next = wrap ? EditorView.lineWrapping : [];
+    view?.dispatch({ effects: wrapping.reconfigure(next) });
+  });
+
+  $effect(() => {
     if (active) view?.requestMeasure();
   });
 
@@ -96,6 +112,7 @@
     locked = filename !== "" && exact === null;
     const separator = exact ?? (initial.includes("\r\n") ? "\r\n" : "\n");
     let closed = false;
+    const report = (doc: EditorView["state"]["doc"], head: number) => status?.(describeText(doc, head, locked ? null : (separator as "\r\n" | "\n")));
     support(filename, language).then((loaded) => {
       if (closed) return;
       view = new EditorView({
@@ -110,15 +127,18 @@
           foldGutter({ openText: "⌄", closedText: "›" }),
           syntax.of(loaded),
           sandbox.of(completion()),
+          wrapping.of(wrap ? EditorView.lineWrapping : []),
           syntaxHighlighting(classHighlighter),
           words.of(wording()),
           locked ? EditorState.readOnly.of(true) : [],
           EditorView.updateListener.of((update) => {
             const { doc } = update.state;
             if (update.docChanged && !locked) change(doc.sliceString(0, doc.length, separator));
+            if (update.docChanged || update.selectionSet) report(update.state.doc, update.state.selection.main.head);
           }),
         ],
       });
+      report(view.state.doc, view.state.selection.main.head);
     });
     return () => {
       closed = true;
@@ -131,4 +151,5 @@
   <p id={noteId} class="mt-0 mb-1 text-[.85rem]" role="note">{t("script.mixedBreaks")}</p>
 {/if}
 <div class="editor code" bind:this={host}></div>
+{@render below?.()}
 <p id={hintId} class="mt-1 mb-0 text-[.8rem] text-muted">{leaveHint()}</p>

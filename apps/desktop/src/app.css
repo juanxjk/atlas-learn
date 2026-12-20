@@ -97,3 +97,7 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 .saving { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; overflow-wrap: anywhere; }
 .file-names { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; padding: 0; }
 .file-names li { border: 1px solid var(--line); border-radius: 6px; padding: 0 .5rem; overflow-wrap: anywhere; font: .85rem ui-monospace, monospace; }
+
+/* The line under a code editor: language, cursor, size, and the wrap switch. */
+.statusbar { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem 1rem; padding: .3rem .1rem 0; font-size: .8rem; color: var(--muted); }
+.statusbar label { margin: 0; }
