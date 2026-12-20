@@ -701,6 +701,7 @@ export const ptBR: Record<Entry, string> = {
   "words.empty": "Ainda não há destaques. Em uma nota, selecione um texto e escolha Destacar.",
   "words.open": "Abrir o tópico {topic}",
   "words.makeCards": "Criar cartões ({count})",
+  "words.openNote": "Abrir a nota {title}",
   "words.more": "Mostrar mais",
   "words.tabAll": "Todos",
   "words.tabs": "Destaques por status de aprendizado",

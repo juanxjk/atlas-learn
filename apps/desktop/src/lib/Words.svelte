@@ -12,7 +12,7 @@
   // (and counted) once for each, with its own note and status. The core reads only the notes that hold highlights, a page
   // at a time; the list is read when the screen opens and filtered here, so typing in
   // the filter never asks the core again.
-  let { topicPath, openTopic }: { topicPath: (id: number) => string; openTopic: (id: number) => void } = $props();
+  let { topicPath, openTopic, openNote }: { topicPath: (id: number) => string; openTopic: (id: number) => void; openNote: (topicId: number, itemId: number) => void } = $props();
   const api = useApi();
 
   let words = $state<HighlightWord[]>([]);
@@ -150,8 +150,8 @@
           {#if word.card}
             <span class="inline-flex items-center gap-1 text-muted"><Layers size={14} />{t("phrases.cardsMade")}</span>
           {/if}
-          <span class="text-muted break-words">{word.title}</span>
-          <!-- The app opens a topic, not a note: the link is the topic's, and says so. -->
+          <!-- The note's title opens the note, in its topic; the topic's path opens the topic. -->
+          <button class="cursor-pointer border-0 bg-transparent p-0 text-left text-ink hover:text-accent hover:underline" title={t("words.openNote", { title: word.title })} onclick={() => openNote(word.topic_id, word.item_id)}>{word.title}</button>
           <button class="cursor-pointer border-0 bg-transparent p-0 text-accent hover:underline" title={t("words.open", { topic: path })} onclick={() => openTopic(word.topic_id)}>{path}</button>
         </span>
       </li>

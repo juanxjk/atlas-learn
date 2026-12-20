@@ -53,7 +53,7 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 
 ## Ve todas tus palabras
 
-- Elige **Herramientas de estudio** en la barra lateral y luego **Resaltados** para ver todos los resaltados de todas tus notas, con su nota y su estado de aprendizaje. Cada resaltado es una fila, así que una palabra resaltada en varios lugares aparece una vez por cada uno. Elige una pestaña para ver **Todos**, **Por aprender**, **Ya sé** o **Sin estado**, filtra por palabra o nota, y elige un tema para abrirlo.
+- Elige **Herramientas de estudio** en la barra lateral y luego **Resaltados** para ver todos los resaltados de todas tus notas, con su nota y su estado de aprendizaje. Cada resaltado es una fila, así que una palabra resaltada en varios lugares aparece una vez por cada uno. Elige una pestaña para ver **Todos**, **Por aprender**, **Ya sé** o **Sin estado**, filtra por palabra o nota, y elige el título de una nota para abrirla o su tema para abrir el tema.
 
 ## Cuando editas el texto
 

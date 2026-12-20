@@ -701,6 +701,7 @@ export const es: Record<Entry, string> = {
   "words.empty": "Todavía no hay resaltados. En una nota, selecciona un texto y elige Resaltar.",
   "words.open": "Abrir el tema {topic}",
   "words.makeCards": "Crear tarjetas ({count})",
+  "words.openNote": "Abrir la nota {title}",
   "words.more": "Mostrar más",
   "words.tabAll": "Todos",
   "words.tabs": "Resaltados por estado de aprendizaje",

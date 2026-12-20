@@ -5,7 +5,7 @@
   import PenLine from "@lucide/svelte/icons/pen-line";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { failure, type CodeItem, type Drawing, type Item } from "./api";
   import CodeItemEditor from "./CodeItemEditor.svelte";
   import { useApi } from "./context";
@@ -27,7 +27,8 @@
     topic,
     done,
     openChallenge,
-  }: { topic: number; done: () => void; openChallenge: (id: number) => void } = $props();
+    focus = null,
+  }: { topic: number; done: () => void; openChallenge: (id: number) => void; focus?: number | null } = $props();
   let items = $state<Item[] | null>(null);
   let error = $state("");
   /** The item being edited, "new" for a new note, or nothing. */
@@ -114,6 +115,20 @@
   onMount(() => {
     load();
   });
+  // A note asked for by a link (from the Highlights screen) is brought into view once the list is there, and marked for a
+  // moment so it is easy to find.
+  let flashed = $state<number | null>(null);
+  let focused = false;
+  $effect(() => {
+    if (focused || focus === null || items === null) return;
+    focused = true;
+    const wanted = focus;
+    void tick().then(() => {
+      document.querySelector(`[data-item="${wanted}"]`)?.scrollIntoView({ block: "start" });
+      flashed = wanted;
+      setTimeout(() => (flashed = null), 2500);
+    });
+  });
   // Items an agent added to this topic appear without a restart. While something is being edited
   // the list stays as it is and is read again when the editor closes, saved or not.
   let seen = outside.count;
@@ -189,7 +204,7 @@
 </div>
 {#each shown as item (item.id)}
   {@const content = item.content}
-  <article class="panel relative pr-12">
+  <article class="panel relative pr-12" class:ring-2={flashed === item.id} class:ring-accent={flashed === item.id} data-item={item.id}>
     {#if content.type === "note" || content.type === "card" || content.type === "multiple_choice"}
       <LearnedButton learned={isLearned(item)} toggle={() => toggleLearned(item)} />
     {/if}

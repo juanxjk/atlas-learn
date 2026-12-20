@@ -68,6 +68,8 @@
   let topics = $state<Topic[]>([]);
   let selected = $state<number | null>(null);
   let view = $state<View>("browse");
+  // The note a link from the Highlights screen asked for: the topic opens with that note in view.
+  let focusItem = $state<number | null>(null);
   /** The challenge shown on the Challenges screen, or its list. */
   let challenge = $state<number | null>(null);
   /** The topic the Import screen opens with, when it was opened from a topic. */
@@ -204,6 +206,16 @@
   // The path of each topic by its id, built once per change of the tree, for the rows of the Words screen.
   const topicPaths = $derived(new Map(flatten(topics).map((e) => [e.id, e.path])));
 
+  /** Opens the topic of a note and brings the note into view. */
+  function openNote(topicId: number, itemId: number) {
+    leave(() => {
+      notice = "";
+      selected = topicId;
+      view = "browse";
+      focusItem = itemId;
+    });
+  }
+
   function select(id: number) {
     if (id === selected && !standalone(view)) return;
     leave(() => {
@@ -280,7 +292,7 @@
         {/key}
       {/if}
     {:else if view === "words"}
-      <Words topicPath={(id) => topicPaths.get(id) ?? ""} openTopic={select} />
+      <Words topicPath={(id) => topicPaths.get(id) ?? ""} openTopic={select} {openNote} />
     {:else if view === "help"}
       <Help />
     {:else if view === "profiles"}
@@ -304,7 +316,7 @@
       </header>
       {#key `${view}:${current.id}`}
         {#if view === "browse"}
-          <Browse topic={current.id} done={refresh} openChallenge={challenges} />
+          <Browse topic={current.id} done={refresh} openChallenge={challenges} focus={focusItem} />
         {:else if view === "drill"}
           <Drill topic={current.id} done={refresh} />
         {:else}

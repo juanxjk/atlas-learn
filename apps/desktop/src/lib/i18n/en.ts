@@ -701,6 +701,7 @@ export const en = {
   "words.empty": "No highlights yet. In a note, select some text and choose Highlight.",
   "words.open": "Open the topic {topic}",
   "words.makeCards": "Create cards ({count})",
+  "words.openNote": "Open the note {title}",
   "words.more": "Show more",
   "words.tabAll": "All",
   "words.tabs": "Highlights by learning status",

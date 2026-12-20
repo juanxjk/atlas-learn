@@ -23,18 +23,19 @@ afterEach(() => {
 
 async function open() {
   const openTopic = vi.fn();
+  const openNote = vi.fn();
   const target = document.body.appendChild(document.createElement("div"));
-  mounted.push(mount(Words, { target, props: { topicPath: () => "Languages > English", openTopic } }));
+  mounted.push(mount(Words, { target, props: { topicPath: () => "Languages > English", openTopic, openNote } }));
   await settle();
   flushSync();
-  return { target, openTopic };
+  return { target, openTopic, openNote };
 }
 const texts = (target: HTMLElement) => [...target.querySelectorAll("li strong")].map((s) => s.textContent);
 
 describe("the Words screen", () => {
   it("lists the words of every note once, filters them here, and loads more on request", async () => {
     api.highlightWords.mockClear();
-    const { target, openTopic } = await open();
+    const { target, openTopic, openNote } = await open();
     expect(api.highlightWords).toHaveBeenCalledTimes(1);
     expect(texts(target)).toEqual(["tea", "cup", "milk", "plain"]);
     const tab = (name: string) => [...target.querySelectorAll<HTMLElement>("[role=tab]")].find((b) => b.textContent?.startsWith(name))!;
@@ -59,13 +60,18 @@ describe("the Words screen", () => {
     expect(api.highlightWords).toHaveBeenLastCalledWith(null, { item_id: 9, skip: 0 });
     expect(texts(target)).toEqual(["tea", "cup", "milk", "plain", "later"]);
     expect(target.textContent).not.toContain("Show more");
-    // The link is the topic's: the note's title is plain text beside it.
+    // The topic link opens the topic.
     const link = target.querySelector<HTMLElement>("li button[title^=\"Open the topic\"]")!;
     expect(link.textContent).toBe("Languages > English");
     expect(link.title).toBe("Open the topic Languages > English");
     expect(target.textContent).toContain("Highlights shown: 5");
     link.click();
     expect(openTopic).toHaveBeenCalledWith(2);
+    // The note's title opens the note itself, in its topic.
+    const note = target.querySelector<HTMLElement>('li button[title^="Open the note"]')!;
+    expect(note.textContent).toBe("Note 1");
+    note.click();
+    expect(openNote).toHaveBeenCalledWith(2, 1);
   });
 
   it("lists a word once when a page gives it again", async () => {
