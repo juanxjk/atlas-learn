@@ -13,7 +13,7 @@ Notes can be created and edited in the app.
 
 ## Editor setup (notes and scripts)
 
-`editorSetup.ts` is the one CodeMirror setup shared by the note editor (`CodeEditor.svelte`) and the script editor (`ScriptEditor.svelte`, used by the scratchpad and the challenge runner).
+`editorSetup.ts` is the one CodeMirror setup shared by the note editor (`CodeEditor.svelte`) and the script editor (`ScriptEditor.svelte`, used through `CodeWorkbench.svelte` by the scratchpad, the challenge runner and code items). Run, the completion language and the wrap switch follow props through compartments, so a renamed file keeps its editor, text and undo.
 
 - Tab and Shift-Tab indent and dedent. Brackets and quotes close, matching brackets show, Mod-F searches. Esc then Tab leaves the editor; the hint names Ctrl-M, or Shift-Alt-M on a Mac, for turning Tab focus on and off.
 - Suggestions: Tab takes the highlighted one, Enter always inserts a new line (the completion's own keymap is off, because typing `end` then Enter must not take a suggestion).

@@ -92,8 +92,12 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 .file-tab.active { color: var(--text); border-bottom-color: var(--accent); background: color-mix(in srgb, var(--text) 4%, transparent); }
 .file-tab:focus-visible, .file-add:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .file-add:disabled { opacity: .4; cursor: default; }
-.file-bar { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin-bottom: .5rem; }
-.file-bar label { flex: 1; min-width: 12rem; margin: 0; }
+.file-item { display: inline-flex; align-items: stretch; }
+.file-close { display: inline-flex; align-items: center; background: transparent; color: var(--muted); border: 0; border-radius: 4px; padding: 0 .3rem; margin: .35rem .2rem .35rem -.5rem; cursor: pointer; opacity: .6; }
+.file-item:hover .file-close, .file-close:focus-visible { opacity: 1; }
+.file-close:hover { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
+.file-close:focus-visible { outline: 2px solid var(--accent); }
+.file-rename { font: inherit; font-size: .88rem; margin: .25rem .4rem; min-width: 9rem; }
 .confirm-file { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; padding: .35rem .6rem; border: 1px solid var(--bad); border-radius: 6px; overflow-wrap: anywhere; }
 .saving { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; overflow-wrap: anywhere; }
 .file-names { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; padding: 0; }

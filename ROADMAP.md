@@ -46,6 +46,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 ## Code practice
 
 - [x] Lua and JavaScript scratchpad
+- [x] Run the code of a saved code item, with files as tabs in a real code editor
 - [x] Coding challenges that check your answer and time it
 - [ ] Stronger isolation for running code from other people
 - [ ] Python

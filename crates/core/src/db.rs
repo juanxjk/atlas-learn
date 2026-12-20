@@ -475,6 +475,13 @@ impl Db {
         options: ImportOptions,
         now: i64,
     ) -> Result<ImportReport> {
+        // `edit` marks what the user wrote in the app, which code items run without being asked about.
+        // No import may claim it, or imported code would pass for the user's own.
+        if source == crate::notes::APP_EDIT {
+            return Err(Error::Rejected(
+                "an import cannot use the source of the user's own edits".into(),
+            ));
+        }
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;

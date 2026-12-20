@@ -110,4 +110,14 @@ describe("scratchpad", () => {
     expect(invoke).toHaveBeenCalledWith("stop_script");
     target.remove();
   });
+
+  it("gives the language choice the focus back after the editor is rebuilt", async () => {
+    const target = await open();
+    const select = target.querySelector("select")!;
+    select.focus();
+    select.value = "javascript";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(document.activeElement).toBe(target.querySelector("select"));
+  });
 });

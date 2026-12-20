@@ -8,7 +8,7 @@ use crate::{Db, Error, Result};
 
 /// The batch source of what the user writes in the app. Imports, seeds, GitHub studies and agents
 /// each have a source of their own, and `import` is never given this one by a caller.
-const APP_EDIT: &str = "edit";
+pub(crate) const APP_EDIT: &str = "edit";
 
 /// A code item as the editor opens it.
 #[derive(Debug, serde::Serialize)]
@@ -150,13 +150,13 @@ impl Db {
             .optional()?;
         let (content, revision) =
             found.ok_or_else(|| Error::Rejected("this code item no longer exists".into()))?;
-        // Only the batch the item was first saved with counts, so editing imported code never makes
+        // Only the batch of revision 1, the one the item was first saved with, counts, so editing imported code never makes
         // it the user's. A missing or dangling revision row is not the user's either.
         let first: Option<String> = self
             .conn
             .query_row(
                 "SELECT b.source FROM item_revisions r JOIN import_batches b ON b.id = r.batch_id \
-                 WHERE r.item_id = ?1 ORDER BY r.revision LIMIT 1",
+                 WHERE r.item_id = ?1 AND r.revision = 1",
                 params![id],
                 |r| r.get(0),
             )

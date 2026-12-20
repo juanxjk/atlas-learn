@@ -62,6 +62,27 @@ const runButton = (target: HTMLElement) => panel(target).querySelector<HTMLButto
 const visible = (target: HTMLElement) => (target.textContent ?? "").replace(/[\u2068\u2069]/g, "");
 const tab = (target: HTMLElement, name: string) => [...target.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent?.includes(name))!;
 const editorOf = (el: HTMLElement) => EditorView.findFromDOM(el.querySelector<HTMLElement>(".cm-editor")!)!;
+const key = (el: Element, k: string, init: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init });
+  el.dispatchEvent(event);
+  flushSync();
+  return event;
+};
+const renameInput = (target: HTMLElement) => target.querySelector<HTMLInputElement>("input.file-rename");
+const typeName = (input: HTMLInputElement, value: string) => {
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  flushSync();
+};
+async function rename(target: HTMLElement, from: string, to: string) {
+  key(tab(target, from), "F2");
+  await settle();
+  typeName(renameInput(target)!, to);
+  key(renameInput(target)!, "Enter");
+  await settle();
+}
+const closeButton = (target: HTMLElement, name: string) => target.querySelector<HTMLButtonElement>(`button.file-close[aria-label*="${name}"]`)!;
+const names = (target: HTMLElement) => [...target.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim().replace("unsaved", "").replace("●", "").trim());
 const runCalls = () => invoke.mock.calls.filter(([cmd]) => cmd === "run_script");
 const modEnter = (view: EditorView) => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
 
@@ -88,6 +109,17 @@ describe("running a code item", () => {
     expect(unsaved.dirty).toBe(true);
   });
 
+  it("does not run a hidden file when the key is pressed in its editor", async () => {
+    const { target } = await open();
+    tab(target, "util.js").click();
+    flushSync();
+    await settle();
+    const hidden = target.querySelector<HTMLElement>('[role="tabpanel"][hidden]')!;
+    modEnter(editorOf(hidden));
+    await settle();
+    expect(runCalls()).toHaveLength(0);
+  });
+
   it("runs on Mod-Enter, once", async () => {
     const { target } = await open();
     modEnter(editorOf(panel(target)));
@@ -111,15 +143,9 @@ describe("running a code item", () => {
     tab(target, "notes.md").click();
     flushSync();
     await settle();
-    const name = target.querySelector<HTMLInputElement>(".file-bar input")!;
-    name.value = "notes.lua";
-    name.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    await settle();
+    await rename(target, "notes.md", "notes.lua");
     expect(runButton(target).disabled).toBe(false);
-    name.value = "notes.txt";
-    name.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
+    await rename(target, "notes.lua", "notes.txt");
     expect(runButton(target).disabled).toBe(true);
   });
 
@@ -129,9 +155,7 @@ describe("running a code item", () => {
     const { target } = await open();
     runButton(target).click();
     await settle();
-    const name = target.querySelector<HTMLInputElement>(".file-bar input")!;
-    name.value = "renamed.lua";
-    name.dispatchEvent(new Event("input", { bubbles: true }));
+    await rename(target, "main.lua", "renamed.lua");
     finish(done);
     await settle();
     expect(visible(target)).toContain("Output of main.lua");
@@ -264,5 +288,209 @@ describe("the details header", () => {
     [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save")!.click();
     await settle();
     expect(target.querySelector<HTMLElement>("#code-details")!.hidden).toBe(true);
+  });
+});
+
+describe("closing a file from its tab", () => {
+  it("closes a tab that is not active, naming that file, and nothing is saved", async () => {
+    const { target } = await open();
+    closeButton(target, "util.js").click();
+    flushSync();
+    const ask = target.querySelector('[role="alertdialog"]')!;
+    expect(visible(ask as HTMLElement)).toContain("util.js");
+    expect(tab(target, "main.lua").getAttribute("aria-selected")).toBe("true");
+    [...ask.querySelectorAll("button")].find((b) => b.textContent === "Delete")!.click();
+    await settle();
+    expect(names(target)).toEqual(["main.lua", "notes.md"]);
+    expect(tab(target, "main.lua").getAttribute("aria-selected")).toBe("true");
+    expect(api.updateItem).not.toHaveBeenCalled();
+  });
+
+  it("keeps the file on Escape in the confirm, focuses its tab, and does not cancel the editor", async () => {
+    const { target, close } = await open();
+    closeButton(target, "util.js").click();
+    flushSync();
+    await settle();
+    const keep = target.querySelector<HTMLElement>(".confirm-file .btn")!;
+    expect(document.activeElement).toBe(keep);
+    key(keep, "Escape");
+    await settle();
+    expect(target.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(names(target)).toHaveLength(3);
+    expect(document.activeElement).toBe(tab(target, "util.js"));
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("asks on Delete in a focused tab", async () => {
+    const { target } = await open();
+    key(tab(target, "notes.md"), "Delete");
+    await settle();
+    expect(visible(target.querySelector<HTMLElement>('[role="alertdialog"]')!)).toContain("notes.md");
+  });
+
+  it("has no close button on the last file", async () => {
+    const one = item();
+    one.content.files = [one.content.files[0]];
+    const { target } = await open(one);
+    expect(target.querySelector(".file-close")).toBeNull();
+    key(tab(target, "main.lua"), "Delete");
+    expect(target.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it("puts the close button next to the tab, reachable by keyboard, and keeps one tab stop among tabs", async () => {
+    const { target } = await open();
+    const close = closeButton(target, "main.lua");
+    expect(close.closest('[role="tab"]')).toBeNull();
+    expect(close.tabIndex).toBe(0);
+    expect(close.getAttribute("aria-label")).toBe(`Close ${String.fromCharCode(0x2068)}main.lua${String.fromCharCode(0x2069)}`);
+    expect([...target.querySelectorAll<HTMLElement>('[role="tab"]')].map((t) => t.tabIndex)).toEqual([0, -1, -1]);
+  });
+
+  it("does not bring a deleted file back when the highest id is deleted and another is added", async () => {
+    const { target } = await open();
+    closeButton(target, "notes.md").click();
+    flushSync();
+    [...target.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent === "Delete")!.click();
+    await settle();
+    target.querySelector<HTMLButtonElement>(".file-add")!.click();
+    await settle();
+    key(renameInput(target)!, "Enter");
+    await settle();
+    expect(editorOf(panel(target)).state.doc.toString()).toBe("");
+  });
+});
+
+describe("renaming a file in its tab", () => {
+  it("starts on F2 and on double-click", async () => {
+    const { target } = await open();
+    key(tab(target, "main.lua"), "F2");
+    await settle();
+    expect(renameInput(target)!.value).toBe("main.lua");
+    expect(document.activeElement).toBe(renameInput(target));
+    key(renameInput(target)!, "Escape");
+    await settle();
+    tab(target, "util.js").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    await settle();
+    expect(renameInput(target)!.value).toBe("util.js");
+  });
+
+  it("reverts on Escape, and a second Escape leaves the editor", async () => {
+    const { target, close } = await open();
+    key(tab(target, "main.lua"), "F2");
+    await settle();
+    typeName(renameInput(target)!, "other.lua");
+    key(renameInput(target)!, "Escape");
+    await settle();
+    expect(renameInput(target)).toBeNull();
+    expect(names(target)[0]).toBe("main.lua");
+    expect(close).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(tab(target, "main.lua"));
+    key(document.activeElement!, "Escape");
+    await settle();
+    expect(close).toHaveBeenCalledWith(false);
+  });
+
+  it("commits on Enter, keeps the id so the content stays, and marks it unsaved", async () => {
+    const { target } = await open();
+    await rename(target, "main.lua", "start.lua");
+    expect(names(target)[0]).toContain("start.lua");
+    expect(unsaved.dirty).toBe(true);
+    expect(editorOf(panel(target)).state.doc.toString()).toBe("print('a')");
+  });
+
+  it("commits on Ctrl-PageDown first, then moves; stays when invalid", async () => {
+    const { target } = await open();
+    key(tab(target, "main.lua"), "F2");
+    await settle();
+    typeName(renameInput(target)!, "bad/name");
+    key(renameInput(target)!, "PageDown", { ctrlKey: true });
+    await settle();
+    expect(renameInput(target)).not.toBeNull();
+    typeName(renameInput(target)!, "first.lua");
+    key(renameInput(target)!, "PageDown", { ctrlKey: true });
+    await settle();
+    expect(renameInput(target)).toBeNull();
+    expect(names(target)[0]).toContain("first.lua");
+    expect(tab(target, "util.js").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("commits on blur when valid and reverts when not", async () => {
+    const { target } = await open();
+    key(tab(target, "main.lua"), "F2");
+    await settle();
+    typeName(renameInput(target)!, "blur.lua");
+    renameInput(target)!.dispatchEvent(new FocusEvent("blur"));
+    await settle();
+    expect(names(target)[0]).toContain("blur.lua");
+    key(tab(target, "blur.lua"), "F2");
+    await settle();
+    typeName(renameInput(target)!, "");
+    renameInput(target)!.dispatchEvent(new FocusEvent("blur"));
+    await settle();
+    expect(names(target)[0]).toContain("blur.lua");
+    expect(target.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it.each([
+    ["", "is empty"],
+    ["a/b", "cannot contain"],
+    ["MAIN.lua", "already has this name"],
+    ["util.js", "already has this name"],
+  ])("refuses %j with a message and stays in rename", async (value, message) => {
+    const { target } = await open();
+    key(tab(target, "main.lua"), "F2");
+    await settle();
+    typeName(renameInput(target)!, value);
+    if (value === "MAIN.lua") typeName(renameInput(target)!, "UTIL.js");
+    key(renameInput(target)!, "Enter");
+    await settle();
+    expect(target.querySelector('[role="alert"]')!.textContent).toContain(message);
+    expect(renameInput(target)).not.toBeNull();
+  });
+
+  it("compares names after NFC", async () => {
+    const it = item();
+    it.content.files[1].name = "caf\u00e9.lua";
+    const { target } = await open(it);
+    key(tab(target, "main.lua"), "F2");
+    await settle();
+    typeName(renameInput(target)!, "cafe\u0301.lua");
+    key(renameInput(target)!, "Enter");
+    await settle();
+    expect(target.querySelector('[role="alert"]')!.textContent).toContain("already has this name");
+  });
+
+  it("shows the error in the interface language", async () => {
+    setLocale("es");
+    const { target } = await open();
+    key(tab(target, "main.lua"), "F2");
+    await settle();
+    typeName(renameInput(target)!, "");
+    key(renameInput(target)!, "Enter");
+    await settle();
+    expect(target.querySelector('[role="alert"]')!.textContent).toContain("vacío");
+  });
+
+  it("does not disturb a run in progress", async () => {
+    let finish!: (v: unknown) => void;
+    invoke.mockImplementation(() => new Promise((r) => (finish = r)));
+    const { target } = await open();
+    runButton(target).click();
+    await settle();
+    await rename(target, "main.lua", "later.lua");
+    finish({ output: "fine", error: null, truncated: false });
+    await settle();
+    expect(visible(target)).toContain("fine");
+    expect(visible(target)).toContain("Output of main.lua");
+  });
+
+  it("adding a file starts its rename", async () => {
+    const { target } = await open();
+    target.querySelector<HTMLButtonElement>(".file-add")!.click();
+    await settle();
+    const input = renameInput(target)!;
+    expect(input.value).toBe("untitled.lua");
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(input.value.length);
   });
 });

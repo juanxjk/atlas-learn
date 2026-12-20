@@ -38,6 +38,8 @@ Challenges are never drilled or examined and never get a schedule.
 
 ## Imported code
 
+The challenge page uses the same workbench, run session and consent gate (`ConsentGate.svelte`) as the scratchpad and code items; a challenge's tick is kept per profile, revision and language.
+
 Nothing runs on import, preview or opening a challenge. **There is no operating-system sandbox**: code runs with the limits above and nothing stronger. For that reason a challenge that did not ship with the app shows a warning, and Run and Submit stay disabled until the user ticks that they read the code. The warning is part of the interface, not a boundary.
 
 "Shipped" means the current revision came from an import batch with the source `seed`, which only the app's code sets. A shipped challenge replaced by an import, or whose key a topic merge renamed, counts as not shipped.
