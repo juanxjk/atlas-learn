@@ -11,6 +11,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Run the code of a code item with Run or Cmd/Ctrl+Enter, one Lua or JavaScript file at a time, with its output beside the editor. Code that did not start in the app runs only after you tick that you read it.
+- A Help guide on writing and running code.
 - Track what you are learning with your highlights: mark a word to learn or known (or every word of a selection at once), see how many words you know, list all your words across notes on a new Words screen, and make cards from highlighted words with their notes, never twice for the same word.
 - Example reading texts for language learning, in English and in Spanish, under a new Languages topic. Only a new database gets them.
 - Highlights for any subject, written into the note's own text (`==text==`) so editing around or inside them never breaks them: select words or whole lines to highlight them, add notes and colors, use a highlighter pen with a default color, erase part of one, highlight every occurrence of a word, remove many at once with an Undo, highlight a draft in the editor's preview, and copy the Markdown without the notes.
@@ -68,7 +70,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
-- The files of a code item are tabs along the top of the editor, as in a code editor, instead of a list beside it.
+- The Scratchpad, challenges and code items share one editor with a status bar (line, column, size), a wrap switch and text size keys. In a code item the files are tabs you can close and rename in place, the details fold away, new items start as `main.lua` with a title already filled in, and tags are pills.
 - The script and code editors look like a code editor: roomier text, a shaded line-number gutter, a highlighted current line, matching brackets and fold arrows.
 - About is now a tab of Settings, next to General, instead of a separate screen.
 - The note editor shows the editor or the preview in two tabs instead of side by side, and remembers your choice.
