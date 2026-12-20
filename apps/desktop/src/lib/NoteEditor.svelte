@@ -7,7 +7,7 @@
   import Sigma from "@lucide/svelte/icons/sigma";
   import SquareCode from "@lucide/svelte/icons/square-code";
   import X from "@lucide/svelte/icons/x";
-  import { failure, type Failure } from "./api";
+  import { failure, type Failure, type HighlightChange } from "./api";
   import { useApi } from "./context";
   import { i18n, t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
@@ -36,11 +36,15 @@
   let tags = $state<string[]>(start?.tags ?? []);
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
-  // The notes written on highlights while editing: stored with the note when it is saved, dropped when it is cancelled.
-  let draftNotes = $state<Map<string, string>>(new Map());
-  function holdNotes(list: { id: string; note: string }[]) {
+  // The notes and learning statuses given to highlights while editing: stored with the note when it is saved, dropped
+  // when it is cancelled. A later change of a field replaces the earlier one; a field never changed stays out.
+  let draftNotes = $state<Map<string, HighlightChange>>(new Map());
+  function holdNotes(list: HighlightChange[]) {
     const next = new Map(draftNotes);
-    for (const n of list) next.set(n.id, n.note);
+    for (const n of list) {
+      const was = next.get(n.id);
+      next.set(n.id, { id: n.id, note: n.note ?? was?.note, status: n.status ?? was?.status });
+    }
     draftNotes = next;
   }
   let editor = $state<EditorView>();
@@ -137,7 +141,9 @@
       if (start) {
         await api.updateNote(start.id, start.revision, name, body, tags);
         // The text names the notes' ids now, so the notes are stored with it.
-        if (draftNotes.size > 0) await api.setHighlightNotes(start.id, [...draftNotes].map(([id, note]) => ({ id, note })));
+        // At most 500 a call, as the core takes them.
+        const held = [...draftNotes.values()];
+        for (let at = 0; at < held.length; at += 500) await api.setHighlightNotes(start.id, held.slice(at, at + 500));
       }
       else await api.createNote(topic, name, body, tags);
       unsaved.dirty = false;

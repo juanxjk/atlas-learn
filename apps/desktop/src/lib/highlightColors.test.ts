@@ -25,5 +25,6 @@ describe("highlight statuses", () => {
     const checks = [...db.matchAll(/CHECK \(status IN \(''((?:, '\w+')*)\)\)/g)].map((m) => m[1].match(/\w+/g));
     expect(checks.length).toBe(2);
     for (const check of checks) expect(check).toEqual([...HIGHLIGHT_STATUSES]);
+    for (const status of HIGHLIGHT_STATUSES) expect(css).toContain(`[data-status="${status}"]`);
   });
 });

@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { countByStatus, foldWord } from "./highlightWords";
+
+describe("foldWord", () => {
+  it("folds a highlight's text as the core does for a card's key", () => {
+    // The same cases as `the_folded_text_and_key_are_stable` in highlight_cards.rs.
+    expect(foldWord("  Caf\u00e9  **au** lait ")).toBe("café au lait");
+    expect(foldWord("CAFE\u0301")).toBe("café");
+    expect(foldWord("don\u2019t")).toBe("don't");
+    expect(foldWord("a\u200bb")).toBe("ab");
+    expect(foldWord("\\*star\\*")).toBe("*star*");
+  });
+});
+
+describe("countByStatus", () => {
+  it("counts each word once, known if any of its highlights is, and leaves out highlights with no status", () => {
+    expect(
+      countByStatus([
+        { text: "Tea", status: "study" },
+        { text: "tea", status: "known" },
+        { text: "cup", status: "study" },
+        { text: "Cup", status: "study" },
+        { text: "cake", status: "" },
+        { text: "milk", status: "known" },
+      ]),
+    ).toEqual({ known: 2, study: 1 });
+    expect(countByStatus([])).toEqual({ known: 0, study: 0 });
+  });
+});

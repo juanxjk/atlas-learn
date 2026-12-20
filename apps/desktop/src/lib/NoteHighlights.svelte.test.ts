@@ -114,7 +114,7 @@ describe("highlighting in the preview", () => {
   it("writes == around the selected words when Highlight is pressed", async () => {
     const target = await open("A cup of tea, please.");
     selectText(target, "cup of tea");
-    expect([...toolbar(target)!.querySelectorAll("button")].map((b) => b.textContent!.trim())).toEqual(["Highlight", "Note"]);
+    expect([...toolbar(target)!.querySelectorAll("button")].map((b) => b.textContent!.trim())).toEqual(["Highlight", "Note", "To learn", "Known", "Words"]);
     named(target, "Highlight").click();
     await settle();
     // The comma that touches the words is drawn in.
@@ -353,9 +353,9 @@ describe("what the review found", () => {
   });
 
   it("holds the notes of a draft until the editor stores them", async () => {
-    const held: { id: string; note: string }[][] = [];
+    const held: { id: string; note?: string }[][] = [];
     const target = document.body.appendChild(document.createElement("div"));
-    const props = $state({ source: "A ==cup==", itemId: 5, change: async (b: string) => void (props.source = b), draftNotes: new Map<string, string>(), onNotes: (l: { id: string; note: string }[]) => void held.push(l) });
+    const props = $state({ source: "A ==cup==", itemId: 5, change: async (b: string) => void (props.source = b), draftNotes: new Map<string, { id: string; note?: string }>(), onNotes: (l: { id: string; note?: string }[]) => void held.push(l) });
     mounted.push(mount(NoteHighlights, { target, props }));
     await settle();
     flushSync();
@@ -387,7 +387,7 @@ describe("what the review found", () => {
     expect(api.setHighlightNotes).toHaveBeenLastCalledWith(5, [{ id: "abcd1234", note: "" }]);
     ([...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo") as HTMLElement).click();
     await settle();
-    expect(api.setHighlightNotes).toHaveBeenLastCalledWith(5, [{ id: "abcd1234", note: "keep me" }]);
+    expect(api.setHighlightNotes).toHaveBeenLastCalledWith(5, [{ id: "abcd1234", note: "keep me", status: "" }]);
     expect(lastBody()).toBe("A ==cup=={id=abcd1234} please");
   });
 
@@ -406,7 +406,7 @@ describe("what the review found", () => {
     change.mockClear();
     ([...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo") as HTMLElement).click();
     await settle();
-    expect(api.setHighlightNotes).toHaveBeenCalledWith(5, [{ id: "abcd1234", note: "keep me" }]);
+    expect(api.setHighlightNotes).toHaveBeenCalledWith(5, [{ id: "abcd1234", note: "keep me", status: "" }]);
     expect(lastBody()).toBe("A ==cup=={id=abcd1234} please");
   });
 
@@ -521,7 +521,7 @@ describe("the restored features", () => {
     selectText(target, "two");
     await settle();
     const stored = api.setHighlightNotes.mock.calls.at(-1)!;
-    expect(stored[1]).toEqual([{ id: expect.stringMatching(/^[a-z0-9]{8}$/), note: "hot" }]);
+    expect(stored[1]).toEqual([{ id: expect.stringMatching(/^[a-z0-9]{8}$/), note: "hot", status: "" }]);
     expect(stored[1][0].id).not.toBe("abcd1234");
     expect(lastBody()).toBe(`==one=={blue id=abcd1234} two ==three=={blue id=${stored[1][0].id}}`);
   });
@@ -598,5 +598,202 @@ describe("the pen, the eraser and the list", () => {
     await settle();
     expect(change).not.toHaveBeenCalled();
     expect(target.textContent).toContain("too long");
+  });
+});
+
+describe("learning status", () => {
+  type Row = { id: string; note: string; status?: string; card?: boolean };
+  const rows = (list: Row[]) => api.highlightNotes.mockImplementation(async () => list as { id: string; note: string }[]);
+  const written = () => api.setHighlightNotes.mock.calls.at(-1)?.[1] as { id: string; note?: string; status?: string }[];
+  const idIn = (body: string | undefined, index = 0) => [...(body ?? "").matchAll(/id=([a-z0-9]+)/g)][index]?.[1];
+
+  it("draws the stored status on the mark, never in the text, and counts words by status", async () => {
+    rows([
+      { id: "aaaa1111", note: "", status: "study" },
+      { id: "bbbb2222", note: "x", status: "known" },
+      { id: "cccc3333", note: "", status: "known" },
+    ]);
+    const target = await open("==tea=={id=aaaa1111} ==Tea=={id=cccc3333} ==cup=={id=bbbb2222} ==cake==");
+    await settle();
+    expect(mark(target, 0).getAttribute("data-status")).toBe("study");
+    expect(mark(target, 2).getAttribute("data-status")).toBe("known");
+    expect(mark(target, 3).hasAttribute("data-status")).toBe(false);
+    // "tea" is one word, known because one of its highlights is.
+    expect(target.textContent).toContain("2 known · 0 to learn");
+  });
+
+  it("shows no counter when nothing has a status", async () => {
+    const target = await open("A ==cup== of tea.");
+    expect(target.textContent).not.toContain("known ·");
+  });
+
+  it("To learn highlights the selection with an id and stores the status before the text", async () => {
+    const order: string[] = [];
+    api.setHighlightNotes.mockImplementation(async () => void order.push("status"));
+    change.mockImplementation(async () => void order.push("text"));
+    const target = await open("A cup of tea, please.");
+    selectText(target, "tea");
+    named(target, "To learn").click();
+    await settle();
+    const id = idIn(lastBody());
+    expect(lastBody()).toBe(`A cup of ==tea,=={id=${id}} please.`);
+    expect(written()).toEqual([{ id, status: "study" }]);
+    expect(order).toEqual(["status", "text"]);
+  });
+
+  it("pressing the status a highlight has takes it off, and the id goes when nothing else is kept", async () => {
+    rows([{ id: "aaaa1111", note: "", status: "known" }]);
+    const target = await open("A ==cup=={id=aaaa1111} of tea.");
+    selectText(target, "cup");
+    expect(named(target, "Known").getAttribute("aria-pressed")).toBe("true");
+    named(target, "Known").click();
+    await settle();
+    expect(written()).toEqual([{ id: "aaaa1111", status: "" }]);
+    expect(lastBody()).toBe("A ==cup== of tea.");
+  });
+
+  it("keeps the id when the status goes but a note or a card stays", async () => {
+    rows([{ id: "aaaa1111", note: "hot", status: "known" }, { id: "bbbb2222", note: "", status: "study", card: true }]);
+    const target = await open("A ==cup=={id=aaaa1111} of ==tea=={id=bbbb2222}.");
+    selectText(target, "cup");
+    named(target, "Known").click();
+    await settle();
+    expect(written()).toEqual([{ id: "aaaa1111", status: "" }]);
+    expect(change).not.toHaveBeenCalled();
+    selectText(target, "tea");
+    named(target, "To learn").click();
+    await settle();
+    expect(written()).toEqual([{ id: "bbbb2222", status: "" }]);
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it("clearing the note of a highlight with a status keeps its id", async () => {
+    rows([{ id: "aaaa1111", note: "hot", status: "study" }]);
+    const target = await open("A ==cup=={id=aaaa1111} please");
+    mark(target).click();
+    flushSync();
+    const field = toolbar(target)!.querySelector<HTMLInputElement>("input")!;
+    field.value = "";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    named(target, "Save").click();
+    await settle();
+    expect(written()).toEqual([{ id: "aaaa1111", note: "" }]);
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it("chooses a status in the panel, which stays open", async () => {
+    const target = await open("A ==cup== please");
+    mark(target).click();
+    flushSync();
+    const group = toolbar(target)!.querySelector<HTMLElement>("[role=radiogroup][aria-labelledby=phrase-status-label]")!;
+    expect([...group.querySelectorAll("[role=radio]")].map((b) => b.textContent!.trim())).toEqual(["None", "To learn", "Known"]);
+    group.querySelector<HTMLElement>('[data-status-choice="known"]')!.click();
+    await settle();
+    flushSync();
+    const id = idIn(lastBody());
+    expect(lastBody()).toBe(`A ==cup=={id=${id}} please`);
+    expect(written()).toEqual([{ id, status: "known" }]);
+    expect(toolbar(target)).not.toBeNull();
+  });
+
+  it("Undo of a removal brings the status back", async () => {
+    rows([{ id: "aaaa1111", note: "", status: "study" }]);
+    const target = await open("A ==cup=={id=aaaa1111} please");
+    mark(target).click();
+    flushSync();
+    named(target, "Remove highlight").click();
+    await settle();
+    expect(lastBody()).toBe("A cup please");
+    api.setHighlightNotes.mockClear();
+    ([...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo") as HTMLElement).click();
+    await settle();
+    expect(api.setHighlightNotes).toHaveBeenCalledWith(5, [{ id: "aaaa1111", note: "", status: "study" }]);
+    expect(lastBody()).toBe("A ==cup=={id=aaaa1111} please");
+  });
+
+  it("sets the status of the ticked rows in one change and one write", async () => {
+    const target = await open("==one== ==two== ==three==");
+    openList(target);
+    const boxes = [...document.querySelectorAll<HTMLInputElement>("dialog li input[type=checkbox]")];
+    boxes[0].click();
+    boxes[2].click();
+    flushSync();
+    const choose = document.querySelector<HTMLSelectElement>('dialog select[aria-label^="Set status"]')!;
+    choose.value = "known";
+    choose.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(change).toHaveBeenCalledTimes(1);
+    const [a, b] = [idIn(lastBody(), 0), idIn(lastBody(), 1)];
+    expect(lastBody()).toBe(`==one=={id=${a}} ==two== ==three=={id=${b}}`);
+    expect(written()).toEqual([
+      { id: a, status: "known" },
+      { id: b, status: "known" },
+    ]);
+  });
+
+  it("filters the list by status and cycles a row's status", async () => {
+    rows([{ id: "aaaa1111", note: "", status: "study" }]);
+    const target = await open("==one=={id=aaaa1111} ==two==");
+    openList(target);
+    const filter = document.querySelector<HTMLSelectElement>('dialog select[aria-label="Show highlights by learning status"]')!;
+    filter.value = "study";
+    filter.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+    expect([...document.querySelectorAll("dialog li")].map((li) => li.textContent)).toEqual([expect.stringContaining("one")]);
+    document.querySelector<HTMLElement>('dialog [data-status-cycle="study"]')!.click();
+    await settle();
+    expect(written()).toEqual([{ id: "aaaa1111", status: "known" }]);
+  });
+
+  it("Words highlights each word of a selection on its own, to learn", async () => {
+    const target = await open("Red green blue sky.");
+    selectText(target, "green", "blue");
+    named(target, "Words").click();
+    await settle();
+    const ids = [0, 1].map((i) => idIn(lastBody(), i));
+    expect(lastBody()).toBe(`Red ==green=={id=${ids[0]}} ==blue=={id=${ids[1]}} sky.`);
+    expect(written()).toEqual(ids.map((id) => ({ id, status: "study" })));
+    expect(target.textContent).toContain("2 words marked to learn");
+  });
+
+  it("offers no Words for a selection that touches a highlight or has one word", async () => {
+    const target = await open("Red ==green== blue sky.");
+    selectText(target, "green", "blue");
+    expect(toolbar(target)!.textContent).not.toContain("Words");
+    selectText(target, "sky");
+    expect(toolbar(target)!.textContent).not.toContain("Words");
+  });
+
+  it("splitting keeps the status on every word", async () => {
+    rows([{ id: "aaaa1111", note: "", status: "study" }]);
+    const target = await open("==hot tea=={id=aaaa1111}");
+    mark(target).click();
+    flushSync();
+    named(target, "Split into words").click();
+    await settle();
+    const second = idIn(lastBody(), 1);
+    expect(lastBody()).toBe(`==hot=={id=aaaa1111} ==tea=={id=${second}}`);
+    expect(written()).toEqual([{ id: second, status: "study" }]);
+  });
+
+  it("holds a status set in the editor's preview until the note is saved", async () => {
+    const held: { id: string; status?: string }[][] = [];
+    const target = document.body.appendChild(document.createElement("div"));
+    const props = $state({ source: "A ==cup==", itemId: 5, change: async (b: string) => void (props.source = b), draftNotes: new Map<string, { id: string; status?: "" | "study" | "known" }>(), onNotes: (l: { id: string; status?: string }[]) => void held.push(l) });
+    mounted.push(mount(NoteHighlights, { target, props }));
+    await settle();
+    flushSync();
+    selectText(target, "cup");
+    named(target, "To learn").click();
+    await settle();
+    expect(api.setHighlightNotes).not.toHaveBeenCalled();
+    expect(held.at(-1)).toEqual([{ id: expect.stringMatching(/^[a-z0-9]{8}$/), status: "study" }]);
+  });
+
+  it("offers no status for a note that is not saved yet", async () => {
+    const target = await open("A cup of tea.", null);
+    selectText(target, "cup");
+    expect(toolbar(target)!.textContent).not.toContain("To learn");
   });
 });

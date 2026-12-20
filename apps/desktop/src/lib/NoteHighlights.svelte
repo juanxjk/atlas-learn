@@ -1,5 +1,7 @@
 <script lang="ts">
+  import BookOpen from "@lucide/svelte/icons/book-open";
   import Check from "@lucide/svelte/icons/check";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import CircleDashed from "@lucide/svelte/icons/circle-dashed";
   import Copy from "@lucide/svelte/icons/copy";
@@ -10,10 +12,11 @@
   import WholeWord from "@lucide/svelte/icons/whole-word";
   import X from "@lucide/svelte/icons/x";
   import { tick, untrack } from "svelte";
-  import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightColor, type HighlightNote } from "./api";
+  import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightChange, type HighlightColor, type HighlightStatus } from "./api";
   import { useApi } from "./context";
   import { defaultColor, setDefaultColor } from "./defaultColor.svelte";
-  import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, plainPosition, removeMarker, removeMarkers, splitMarker, wordCount } from "./highlightEdits";
+  import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, paintWords, plainPosition, removeMarker, removeMarkers, setIds, splitMarker, wordCount } from "./highlightEdits";
+  import { countByStatus } from "./highlightWords";
   import { type Marker, newHighlightId, parseMarkers, stripIds } from "./highlightSyntax";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
@@ -34,10 +37,10 @@
     source: string;
     change: (body: string) => Promise<void>;
     itemId?: number;
-    // In the editor the text is a draft, so notes are not stored until the note is saved: they are handed to `onNotes`
-    // and shown from `draftNotes` over what is stored.
-    draftNotes?: ReadonlyMap<string, string>;
-    onNotes?: (list: HighlightNote[]) => void;
+    // In the editor the text is a draft, so notes and statuses are not stored until the note is saved: they are handed
+    // to `onNotes` and shown from `draftNotes` over what is stored.
+    draftNotes?: ReadonlyMap<string, HighlightChange>;
+    onNotes?: (list: HighlightChange[]) => void;
   } = $props();
   const api = useApi();
 
@@ -49,17 +52,24 @@
   let hint = $state<string | null>(null);
   let busy = false;
   const markers = $derived(parseMarkers(source));
-  // The notes by highlight id, read when the note opens and kept in step with what is stored.
-  let stored = $state<Map<string, string>>(new Map());
-  // What the notes are now: the stored ones, with the draft's changes over them.
-  const notes = $derived.by(() => {
-    const all = new Map(stored);
-    for (const [id, note] of draftNotes ?? []) {
-      if (note) all.set(id, note);
-      else all.delete(id);
+  // What is kept for each highlight by its id (note, learning status, whether a card was made), read when the note opens
+  // and kept in step with what is stored.
+  type Kept = { note: string; status: HighlightStatus; card: boolean };
+  let stored = $state<Map<string, Kept>>(new Map());
+  /** The rows with some changes over them: a field left out stays, and a row left with nothing goes. */
+  function merged(base: ReadonlyMap<string, Kept>, changes: Iterable<HighlightChange>): Map<string, Kept> {
+    const all = new Map(base);
+    for (const c of changes) {
+      const was = all.get(c.id) ?? { note: "", status: "" as HighlightStatus, card: false };
+      const next = { note: c.note ?? was.note, status: c.status ?? was.status, card: was.card };
+      if (next.note || next.status || next.card) all.set(c.id, next);
+      else all.delete(c.id);
     }
     return all;
-  });
+  }
+  // What is kept now: the stored rows, with the draft's changes over them.
+  const kept = $derived(merged(stored, draftNotes?.values() ?? []));
+  const notes = $derived(new Map([...kept].filter(([, k]) => k.note).map(([id, k]) => [id, k.note])));
   // Set while the notes are being read, so an edit made at once waits for them.
   let loading: Promise<void> = Promise.resolve();
   $effect(() => {
@@ -72,7 +82,7 @@
     loading = api
       .highlightNotes(id)
       .then((list) => {
-        if (current) stored = new Map(list.map((n) => [n.id, n.note]));
+        if (current) stored = new Map(list.map((n) => [n.id, { note: n.note ?? "", status: n.status ?? "", card: !!n.card }]));
       })
       .catch((e) => {
         if (current) problem = failure(e);
@@ -81,33 +91,40 @@
       current = false;
     };
   });
-  // The badge of a highlight is for the ones whose note exists, which only this component knows.
+  // The badge of a highlight is for the ones whose note exists, and its learning status is drawn from what is kept,
+  // which only this component knows: neither is in the text.
   $effect(() => {
     void source;
-    void notes;
+    void kept;
     void tick().then(() => {
-      for (const m of box?.querySelectorAll<HTMLElement>("mark.hl[data-id]") ?? []) {
-        if (notes.get(m.dataset.id ?? "")) m.setAttribute("data-note", "");
+      for (const m of box?.querySelectorAll<HTMLElement>("mark.hl") ?? []) {
+        const row = kept.get(m.dataset.id ?? "");
+        if (row?.note) m.setAttribute("data-note", "");
         else m.removeAttribute("data-note");
+        if (row?.status) m.setAttribute("data-status", row.status);
+        else m.removeAttribute("data-status");
       }
     });
   });
-  /** Stores notes, or hands them to the editor, which keeps them until the note is saved. */
-  async function writeNotes(list: HighlightNote[]) {
+  /** Stores notes and statuses, or hands them to the editor, which keeps them until the note is saved. */
+  async function writeNotes(list: HighlightChange[]) {
     if (itemId === undefined || list.length === 0) return;
     if (onNotes) {
       onNotes(list);
       return;
     }
     await api.setHighlightNotes(itemId, list);
-    const next = new Map(stored);
-    for (const n of list) {
-      if (n.note) next.set(n.id, n.note);
-      else next.delete(n.id);
-    }
-    stored = next;
+    stored = merged(stored, list);
   }
   const noteOf = (m: Marker | undefined) => (m?.id ? (notes.get(m.id) ?? "") : "");
+  const statusOf = (m: Marker | undefined): HighlightStatus => (m?.id ? (kept.get(m.id)?.status ?? "") : "");
+  /** Whether anything is kept for a highlight besides `except`, so its id must stay in the text. */
+  const holds = (m: Marker | undefined, except: "note" | "status") => {
+    const row = m?.id ? kept.get(m.id) : undefined;
+    return !!row && (row.card || (except !== "note" && !!row.note) || (except !== "status" && !!row.status));
+  };
+  // Known and to learn, by word: a word counts once, as known if any of its highlights is.
+  const counts = $derived(countByStatus(markers.map((m) => ({ text: source.slice(m.textFrom, m.textTo), status: statusOf(m) }))));
   // A removal that would lose a note asks twice: the key says which button asked.
   let confirming = $state<string | null>(null);
   let filter = $state("");
@@ -135,12 +152,12 @@
   }
 
   // Where the buttons float, and the panel of a highlight when `index` is given.
-  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string } | null>(null);
+  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string; words?: boolean; status?: HighlightStatus } | null>(null);
   let draft = $state("");
   let pickingColor = $state(false);
   let colorBox = $state<HTMLElement>();
   // What the last change replaced, kept for ten seconds so Undo can put it back.
-  let undo = $state<{ body: string; wrote: string; count: number; kind: "removed" | "added" | "changed"; notes: HighlightNote[] } | null>(null);
+  let undo = $state<{ body: string; wrote: string; count: number; kind: "removed" | "added" | "changed"; notes: HighlightChange[] } | null>(null);
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
   let ticked = $state<Set<number>>(new Set());
   let tip = $state<{ x: number; y: number; bottom: number; below: boolean; text: string } | null>(null);
@@ -155,10 +172,17 @@
     purple: "phrases.colorPurple",
   } as const;
   const COLOR_CHOICES: HighlightColor[] = ["", ...HIGHLIGHT_COLORS];
+  const STATUS_CHOICES: HighlightStatus[] = ["", "study", "known"];
+  const statusName = (status: HighlightStatus) => (status === "study" ? t("phrases.statusStudy") : status === "known" ? t("phrases.knownBtn") : t("phrases.statusNone"));
+  // A highlight goes round the statuses: none, to learn, known, none.
+  const nextStatus = (status: HighlightStatus): HighlightStatus => (status === "" ? "study" : status === "study" ? "known" : "");
+  // Which highlights the list shows, by status.
+  let statusFilter = $state<"all" | HighlightStatus>("all");
   const colorName = (color: HighlightColor) => (color === "" ? t("phrases.colorNone") : t(COLOR_NAMES[color]));
   /** Whether a highlight shows with the filter: its text or its note has the words typed. */
   const matching = (m: Marker) => {
     const wanted = filter.trim().toLowerCase();
+    if (statusFilter !== "all" && statusOf(m) !== statusFilter) return false;
     return !wanted || textOf(m).toLowerCase().includes(wanted) || noteOf(m).toLowerCase().includes(wanted);
   };
   const textOf = (m: Marker) => source.slice(m.textFrom, m.textTo);
@@ -258,7 +282,7 @@
   };
 
   /** Stores an edit: refused ones say why, and one that would change the visible text is never stored. */
-  async function apply(edit: Edit, kind: "removed" | "added" | "changed", count: number, written: HighlightNote[] = []): Promise<boolean> {
+  async function apply(edit: Edit, kind: "removed" | "added" | "changed", count: number, written: HighlightChange[] = []): Promise<boolean> {
     if (busy) return false;
     problem = null;
     hint = null;
@@ -279,15 +303,18 @@
     try {
       // An edit made at once waits for the notes to be read, so a cut highlight does not lose its note.
       await loading;
-      // A highlight cut in two: the new piece gets a copy of the note, stored before the text that names it.
-      const toStore = [...written, ...edit.copies.map((c) => ({ id: c.to, note: notes.get(c.from) ?? "" })).filter((n) => n.note)];
+      // A highlight cut in two: the new piece gets a copy of the note and the status (never of the card), stored before
+      // the text that names it.
+      const copies = edit.copies.flatMap((c) => {
+        const row = kept.get(c.from);
+        return row && (row.note || row.status) ? [{ id: c.to, note: row.note, status: row.status }] : [];
+      });
+      const toStore = [...written, ...copies];
       // What they were, so Undo can put them back.
-      // A highlight the edit takes out of the text loses its note when the text is saved, so Undo gets it back too.
+      // A highlight the edit takes out of the text loses its note and status when the text is saved, so Undo gets them back too.
       const named = new Set(parseMarkers(edit.body).map((m) => m.id).filter(Boolean));
-      const lost = markers.filter((m) => m.id && !named.has(m.id) && notes.get(m.id)).map((m) => ({ id: m.id, note: notes.get(m.id) ?? "" }));
-      const wanted = new Map<string, string>();
-      for (const n of [...toStore.map((x) => ({ id: x.id, note: notes.get(x.id) ?? "" })), ...lost]) if (!wanted.has(n.id)) wanted.set(n.id, n.note);
-      const previous = [...wanted].map(([id, note]) => ({ id, note }));
+      const lost = markers.filter((m) => m.id && !named.has(m.id) && (kept.get(m.id)?.note || kept.get(m.id)?.status)).map((m) => m.id);
+      const previous = [...new Set([...toStore.map((x) => x.id), ...lost])].map((id) => ({ id, note: kept.get(id)?.note ?? "", status: kept.get(id)?.status ?? ("" as HighlightStatus) }));
       await writeNotes(toStore);
       if (edit.body === source) {
         // A note changed and the text did not: Undo puts the old note back.
@@ -364,6 +391,32 @@
     }
   }
 
+  /**
+   * To learn or Known on a selection: the highlight it is in gets that status (pressing the one it has takes it off, the
+   * highlight stays); a selection outside any highlight is highlighted with that status, in one change.
+   */
+  async function actStatus(status: "study" | "known") {
+    const chosen = selected();
+    if (!chosen) return void (hint = t("phrases.cannotHere"));
+    if (itemId === undefined) return void (hint = t("phrases.saveNoteFirst"));
+    pop = null;
+    const { from, to } = chosen;
+    const covering = markers.findIndex((m) => m.textFrom <= from && to <= m.textTo);
+    if (covering >= 0) {
+      await setStatus([covering], statusOf(markers[covering]) === status ? "" : status);
+      return;
+    }
+    const painted = paint(source, from, to, defaultColor.value);
+    if (!painted.ok) return void (await apply(painted, "added", 1));
+    // The new highlight is the one that holds where the selection started; it gets an id and the status at once.
+    const start = plainPosition(source, from);
+    const after = parseMarkers(painted.body);
+    const index = after.findIndex((m) => !m.id && plainPosition(painted.body, m.textFrom) <= start && start < plainPosition(painted.body, m.textTo));
+    if (index < 0) return void (await apply(painted, "added", 1));
+    const id = newHighlightId(new Set(after.map((m) => m.id).filter(Boolean)));
+    await apply(setIds(painted.body, new Map([[index, id]])), "added", 1, [{ id, status }]);
+  }
+
   /** Highlights every occurrence of the selected words in the note, in the pen's color. */
   async function highlightEvery() {
     const text = pop?.text;
@@ -430,7 +483,10 @@
     const where = box ? sourceRange(rendered(), source, range) : null;
     const text = where ? source.slice(where.from, where.to) : "";
     const every = text && !text.includes("\n") ? countOccurrences(source, text) : 0;
-    pop = placed(range.getBoundingClientRect(), { overlapping: where ? overlapping(where.from, where.to) : [], every: every > 1 ? every : undefined, text });
+    const touching = where ? overlapping(where.from, where.to) : [];
+    // The status of the highlight the selection is in, which To learn and Known show as pressed.
+    const inside = where ? markers.find((m) => m.textFrom <= where.from && where.to <= m.textTo) : undefined;
+    pop = placed(range.getBoundingClientRect(), { overlapping: touching, every: every > 1 ? every : undefined, text, words: !!where && touching.length === 0 && wordCount(range.toString()) > 1, status: statusOf(inside) });
   }
 
   function openPanel(index: number, rect: DOMRect) {
@@ -457,9 +513,11 @@
       hint = t("phrases.saveNoteFirst");
       return;
     }
-    // No note: the highlight forgets its id too. A note: the highlight gets an id the first time.
+    // No note: the highlight forgets its id too, unless it still has a status or a card. A note: the highlight gets an
+    // id the first time.
     if (!text) {
-      await apply(changeMarker(source, index, { id: "" }), "changed", 1, [{ id: marker.id, note: "" }]);
+      const edit: Edit = holds(marker, "note") ? { ok: true, body: source, count: markers.length, copies: [] } : changeMarker(source, index, { id: "" });
+      await apply(edit, "changed", 1, [{ id: marker.id, note: "" }]);
       return;
     }
     const id = marker.id || newHighlightId(new Set(markers.map((m) => m.id).filter(Boolean)));
@@ -471,6 +529,34 @@
     if (!markers[index] || markers[index].color === color) return;
     const keep = pop;
     if (await apply(changeMarker(source, index, { color }), "changed", 1)) pop = keep;
+  }
+
+  /**
+   * Gives highlights a learning status, or takes it off with "". A status needs an id, which the text gets the first time;
+   * a highlight left with nothing kept loses its id again. One change of the text and one write, all or none.
+   */
+  async function setStatus(indexes: number[], status: HighlightStatus): Promise<boolean> {
+    const chosen = indexes.filter((i) => markers[i] && statusOf(markers[i]) !== status);
+    if (chosen.length === 0) return true;
+    if (itemId === undefined) {
+      hint = t("phrases.saveNoteFirst");
+      return false;
+    }
+    const taken = new Set(markers.map((m) => m.id).filter(Boolean));
+    const ids = new Map<number, string>();
+    const written: HighlightChange[] = [];
+    for (const i of chosen) {
+      const m = markers[i];
+      let id = m.id;
+      if (status && !id) {
+        id = newHighlightId(taken);
+        taken.add(id);
+        ids.set(i, id);
+      } else if (!status && !holds(m, "status")) ids.set(i, "");
+      written.push({ id, status });
+    }
+    const edit: Edit = ids.size ? setIds(source, ids) : { ok: true, body: source, count: markers.length, copies: [] };
+    return apply(edit, "changed", chosen.length, written);
   }
 
   async function removeHere(index: number, key = "panel") {
@@ -486,9 +572,42 @@
 
   async function splitHere(index: number) {
     pop = null;
-    const edit = splitMarker(source, index);
+    let edit = splitMarker(source, index);
     const words = edit.ok ? edit.count - (markers.length - 1) : 0;
-    if (await apply(edit, "changed", 1)) hint = t("phrases.splitDone", { count: words });
+    // Each word keeps the status of the highlight it came from, so each needs an id of its own.
+    const status = statusOf(markers[index]);
+    const written: HighlightChange[] = [];
+    if (edit.ok && status) {
+      const after = parseMarkers(edit.body);
+      const taken = new Set(after.map((m) => m.id).filter(Boolean));
+      const ids = new Map<number, string>();
+      for (let i = index; i < index + words; i++) {
+        if (after[i].id) continue;
+        const id = newHighlightId(taken);
+        taken.add(id);
+        ids.set(i, id);
+        written.push({ id, status });
+      }
+      if (ids.size) edit = setIds(edit.body, ids);
+    }
+    if (await apply(edit, "changed", 1, written)) hint = t("phrases.splitDone", { count: words });
+  }
+
+  /** Marks every word of the selection as something to learn: one highlight per word. */
+  async function markWords() {
+    const chosen = selected();
+    pop = null;
+    if (!chosen) return void (hint = t("phrases.cannotHere"));
+    if (itemId === undefined) return void (hint = t("phrases.saveNoteFirst"));
+    const taken = new Set(markers.map((m) => m.id).filter(Boolean));
+    const written: HighlightChange[] = [];
+    const edit = paintWords(source, chosen.from, chosen.to, defaultColor.value, () => {
+      const id = newHighlightId(taken);
+      taken.add(id);
+      written.push({ id, status: "study" });
+      return id;
+    });
+    if (await apply(edit, "added", written.length, written)) hint = t("phrases.wordsDone", { count: written.length });
   }
 
   async function removeTicked() {
@@ -571,6 +690,30 @@
     pick(COLOR_CHOICES[(at + step + COLOR_CHOICES.length) % COLOR_CHOICES.length]);
   }
 
+  function statusKey(event: KeyboardEvent, index: number) {
+    const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const at = STATUS_CHOICES.indexOf(statusOf(markers[index]));
+    void pickStatus(index, STATUS_CHOICES[(at + step + STATUS_CHOICES.length) % STATUS_CHOICES.length]);
+  }
+
+  /** A status chosen in the panel: stored at once, and the panel stays open on the same highlight. */
+  async function pickStatus(index: number, status: HighlightStatus) {
+    const keep = pop;
+    if (await setStatus([index], status)) {
+      pop = keep;
+      await tick();
+      document.querySelector<HTMLElement>(`[data-status-choice="${status}"]`)?.focus();
+    }
+  }
+
+  /** The status chosen for the ticked rows of the list. */
+  async function statusTicked(status: HighlightStatus) {
+    const list = [...ticked];
+    if (await setStatus(list, status)) ticked = new Set();
+  }
+
   $effect(() => {
     const hideIfEmpty = () => {
       const chosen = window.getSelection();
@@ -631,7 +774,7 @@
     });
   });
 
-  const KEYS: Record<string, "highlight" | "note"> = { h: "highlight", n: "note" };
+  const KEYS: Record<string, "highlight" | "note" | "study" | "known" | "words"> = { h: "highlight", n: "note", l: "study", k: "known", w: "words" };
   function onkey(event: KeyboardEvent) {
     if ((event.key === "Delete" || event.key === "Backspace") && pop?.overlapping?.length && pop.index === undefined) {
       if (event.repeat || event.isComposing || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -640,12 +783,15 @@
       return;
     }
     const action = KEYS[event.key.toLowerCase()];
-    if (action === "note" && itemId === undefined) return;
+    if (action !== "highlight" && itemId === undefined) return;
+    if (action === "words" && !pop?.words) return;
     if (!action || event.repeat || event.isComposing || event.defaultPrevented) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     if (event.target instanceof Element && event.target.closest("input, textarea, select, .cm-editor")) return;
     event.preventDefault();
-    void act(action);
+    if (action === "words") void markWords();
+    else if (action === "study" || action === "known") void actStatus(action);
+    else void act(action);
   }
 </script>
 
@@ -727,6 +873,10 @@
     </span>
   </div>
   <p class="text-muted m-0 text-[.8rem]">{t("phrases.key")}</p>
+  {#if counts.known || counts.study}
+    <!-- Your own highlights, counted by word: never a share of the text, which would call everything not highlighted unknown. -->
+    <p class="m-0 mt-1 text-[.85rem]" role="status" aria-live="polite">{t("phrases.known", { count: counts.known })} · {t("phrases.toLearn", { count: counts.study })}</p>
+  {/if}
   {#if hint}<p class="text-muted" role="status">{hint}</p>{/if}
   {#if undo && undo.wrote === source}
     <div
@@ -811,6 +961,28 @@
               }}
             />
           </label>
+          {#if itemId !== undefined}
+            <div class="text-[.8rem] text-muted" id="phrase-status-label">{t("phrases.statusLabel")}</div>
+            <!-- svelte-ignore a11y_interactive_supports_focus -->
+            <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="phrase-status-label" onkeydown={(e) => statusKey(e, index)}>
+              {#each STATUS_CHOICES as choice (choice)}
+                {@const on = statusOf(marker) === choice}
+                <button
+                  class="btn !px-2 !py-1 text-[.85rem]"
+                  class:active={on}
+                  role="radio"
+                  aria-checked={on}
+                  data-status-choice={choice}
+                  tabindex={on ? 0 : -1}
+                  title={choice === "study" ? t("phrases.studyTitle") : choice === "known" ? t("phrases.knownTitle") : t("phrases.statusNoneTitle")}
+                  onclick={() => pickStatus(index, choice)}
+                >
+                  {#if choice === "study"}<BookOpen size={14} />{:else if choice === "known"}<CircleCheck size={14} />{:else}<CircleDashed size={14} />{/if}
+                  {statusName(choice)}
+                </button>
+              {/each}
+            </div>
+          {/if}
           <div class="text-[.8rem] text-muted" id="phrase-color-label">{t("phrases.colorLabel")}</div>
           {@render swatches(marker?.color ?? "", (color) => setColor(index, color), "phrase-color-label")}
           {#if marker && wordCount(textOf(marker)) > 1}
@@ -838,6 +1010,18 @@
           <button class="btn" title={t("phrases.noteTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
             <MessageSquare size={16} /> {t("phrases.noteBtn")}
           </button>
+          <span class="mx-0.5 w-px self-stretch bg-line" aria-hidden="true"></span>
+          <button class="btn" class:active={pop.status === "study"} aria-pressed={pop.status === "study"} title={t("phrases.studyTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("study")} aria-keyshortcuts="L">
+            <BookOpen size={16} /> {t("phrases.statusStudy")}
+          </button>
+          <button class="btn" class:active={pop.status === "known"} aria-pressed={pop.status === "known"} title={t("phrases.knownTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("known")} aria-keyshortcuts="K">
+            <CircleCheck size={16} /> {t("phrases.knownBtn")}
+          </button>
+          {#if pop.words}
+            <button class="btn" title={t("phrases.wordsTitle")} onmousedown={(e) => e.preventDefault()} onclick={markWords} aria-keyshortcuts="W">
+              <WholeWord size={16} /> {t("phrases.words")}
+            </button>
+          {/if}
         {/if}
         {#if pop.every}
           <button class="btn" title={t("phrases.everyTitle")} onmousedown={(e) => e.preventDefault()} onclick={highlightEvery}>
@@ -888,6 +1072,25 @@
           {t("phrases.selectAll")}
         </label>
         <input class="field !w-40 !py-0.5 text-[.85rem]" type="search" bind:value={filter} placeholder={t("phrases.filter")} aria-label={t("phrases.filter")} />
+        <select class="field !w-auto !py-0.5 text-[.85rem]" bind:value={statusFilter} aria-label={t("phrases.statusFilter")} onchange={() => (ticked = new Set())}>
+          <option value="all">{t("phrases.statusAll")}</option>
+          {#each STATUS_CHOICES as choice (choice)}<option value={choice}>{statusName(choice)}</option>{/each}
+        </select>
+        {#if ticked.size > 0 && itemId !== undefined}
+          <select
+            class="field !w-auto !py-0.5 text-[.85rem]"
+            aria-label={t("phrases.statusTicked", { count: ticked.size })}
+            value="-"
+            onchange={(e) => {
+              const value = e.currentTarget.value;
+              e.currentTarget.value = "-";
+              if (value !== "-") void statusTicked(value as HighlightStatus);
+            }}
+          >
+            <option value="-" disabled>{t("phrases.statusTicked", { count: ticked.size })}</option>
+            {#each STATUS_CHOICES as choice (choice)}<option value={choice}>{statusName(choice)}</option>{/each}
+          </select>
+        {/if}
         {#if ticked.size > 0}
           <button class="btn !px-2 !py-0.5 text-[.85rem]" class:text-bad={confirming === "ticked"} onclick={removeTicked}>
             <Eraser size={14} /> {confirming === "ticked" ? t("phrases.confirmShort") : t("phrases.removeSelected", { count: ticked.size })}
@@ -910,6 +1113,19 @@
               {textOf(marker)}
               {#if noteOf(marker)}<span class="text-muted"> — {noteOf(marker)}</span>{/if}
             </button>
+            {#if itemId !== undefined}
+              {@const status = statusOf(marker)}
+              {@const next = nextStatus(status)}
+              <button
+                class="tool-btn shrink-0 !w-auto gap-1 px-1.5 text-[.8rem]"
+                data-status-cycle={status}
+                aria-label={t("phrases.statusCycle", { phrase: short(textOf(marker)), status: statusName(status), next: statusName(next) })}
+                title={next === "study" ? t("phrases.studyTitle") : next === "known" ? t("phrases.knownTitle") : t("phrases.statusNoneTitle")}
+                onclick={() => setStatus([index], next)}
+              >
+                {#if status === "study"}<BookOpen size={14} /> {statusName(status)}{:else if status === "known"}<CircleCheck size={14} /> {statusName(status)}{:else}<CircleDashed size={14} />{/if}
+              </button>
+            {/if}
             <button
               class="tool-btn shrink-0"
               class:text-bad={confirming === `row${index}`}
