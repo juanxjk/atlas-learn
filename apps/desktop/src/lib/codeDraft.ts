@@ -46,6 +46,13 @@ export function newFile(files: DraftFile[]): DraftFile {
   return { id: Math.max(-1, ...files.map((f) => f.id)) + 1, name: freeName(files, "untitled", ext), content: "" };
 }
 
+/** The language a file name can run in, by its extension, or null. Nothing else is guessed: a look-alike name is not run. */
+export function runLanguage(name: string): "lua" | "javascript" | null {
+  const ext = extension(name).toLowerCase();
+  if (ext === ".lua") return "lua";
+  return ext === ".js" || ext === ".mjs" || ext === ".cjs" ? "javascript" : null;
+}
+
 /** Makes the first file of a new item the given language: `main.lua` or `main.js`. A name already taken gets `-2`. */
 export function setFirstLanguage(files: DraftFile[], language: "lua" | "javascript") {
   const first = files[0];

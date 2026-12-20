@@ -1,7 +1,7 @@
 import { Text } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import type { CodeContent } from "./api";
-import { draftChanged, fileChanged, fromDraft, lineBreak, newFile, setFirstLanguage, toDraft } from "./codeDraft";
+import { draftChanged, fileChanged, fromDraft, lineBreak, newFile, runLanguage, setFirstLanguage, toDraft } from "./codeDraft";
 
 const stored: CodeContent = {
   type: "code",
@@ -68,6 +68,24 @@ describe("code drafts", () => {
     expect(files.map((f) => f.name)).toEqual(["main-2.js", "Main.JS"]);
     setFirstLanguage(files, "lua");
     expect(files[0].name).toBe("main.lua");
+  });
+});
+
+describe("runLanguage", () => {
+  it("knows the files the runner can run", () => {
+    expect(runLanguage("main.lua")).toBe("lua");
+    expect(runLanguage("MAIN.LUA")).toBe("lua");
+    expect(runLanguage("ملف.lua")).toBe("lua");
+    for (const name of ["a.js", "a.mjs", "a.cjs", "A.JS"]) expect(runLanguage(name)).toBe("javascript");
+  });
+
+  it("does not guess for any other name", () => {
+    const names = ["a.jsx", "a.ts", "a.py", "main.lua.", "main\uFF0Elua", "main.lua\u200B", ".lua", "lua", "", "a.lua "];
+    for (const name of names) expect(runLanguage(name), JSON.stringify(name)).toBeNull();
+  });
+
+  it("goes by the real extension of a name with a direction override", () => {
+    expect(runLanguage("main\u202Eaul.js")).toBe("javascript");
   });
 });
 
