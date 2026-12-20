@@ -1,0 +1,15 @@
+inside the block
+close b
+close a
+close work
+result
+close risky after error: oops
+false	oops
+close loop1
+close loop2
+nil and false are fine
+false	script:43: variable 'bad' got a non-closable value
+6	const
+true	paused
+close in-coroutine
+true

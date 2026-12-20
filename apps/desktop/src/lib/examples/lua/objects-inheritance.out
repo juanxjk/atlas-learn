@@ -1,0 +1,6 @@
+Thing says ...
+Rex says woof (and wags)
+animal:Thing	dog:Rex
+true	nil	true
+{name=Rex;sound=woof}
+20	nil

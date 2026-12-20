@@ -1,0 +1,63 @@
+// One run of the user's code at a time, as the scratchpad, the challenge page and code items all need it:
+// the state of the button, the text of a refusal, and not leaving a script behind when the screen is left.
+import { failure, runnerApi, type Language, type Outcome } from "./api";
+import { t } from "./i18n.svelte";
+
+/** The runner's own English messages that mean the same everywhere, in the interface's language. Any other text is the user's code speaking. */
+export function runnerError(error: string): string {
+  if (error === "stopped") return t("run.stopped");
+  if (error === "took too long and was stopped") return t("run.timedOut");
+  if (error === "the script is too long") return t("run.tooLong");
+  return error;
+}
+
+/** Call from `onDestroy` (see `dispose`). `start` is for a Run or Submit button only: nothing here runs by itself. */
+export function createRunSession() {
+  let running = $state(false);
+  let error = $state("");
+  let closed = false;
+
+  /** Runs `call` unless one is already running. Returns its result, or nothing if it was refused, failed or the screen was left. */
+  async function start<T>(call: () => Promise<T>): Promise<T | undefined> {
+    if (running || closed) return undefined;
+    running = true;
+    error = "";
+    try {
+      const result = await call();
+      return closed ? undefined : result;
+    } catch (e) {
+      if (!closed) error = failure(e).message;
+      return undefined;
+    } finally {
+      if (!closed) running = false;
+    }
+  }
+
+  return {
+    get running() {
+      return running;
+    },
+    /** The text of a refused or failed run, empty when there is none. */
+    get error() {
+      return error;
+    },
+    start,
+    /** Runs a script in the scratchpad's runner. The outcome comes back with the runner's own messages translated. */
+    async script(language: Language, source: string): Promise<Outcome | undefined> {
+      const outcome = await start(() => runnerApi.run(language, source));
+      return outcome && { ...outcome, error: outcome.error === null ? null : runnerError(outcome.error) };
+    },
+    /** Stops the running script. It does nothing when this session has none: a script that another screen runs is not ours to stop. */
+    stop() {
+      if (running) void runnerApi.stop();
+    },
+    clearError() {
+      error = "";
+    },
+    /** Leaving the screen: a running script stops, and a result that arrives late is dropped. */
+    dispose() {
+      if (running) void runnerApi.stop();
+      closed = true;
+    },
+  };
+}

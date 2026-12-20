@@ -1,0 +1,11 @@
+(8, 11)	(-1, -2)	true	true
+true	true	false	2	(1, 2)(7, 9)	2
+(3, 4)	(3, 1)
+red	5	nil
+16	144
+a,b	3
+2	tue	false	script:47: table is read-only
+pairs	1	mon
+pairs	2	tue
+locked	false	cannot change a protected metatable
+true

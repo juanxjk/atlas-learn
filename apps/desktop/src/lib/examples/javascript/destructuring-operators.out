@@ -1,0 +1,19 @@
+1 default [4,5]
+1 2 30 {"x":8,"y":9}
+deep none
+2 1
+9 12
+one 1
+two 2
+{"a":1,"b":3,"c1":4} [1,2,3]
+9 ["h","e","y"]
+{"key":"dyn","dyn_2":2}
+0 undefined undefined undefined
+8080 0
+filled fallback still ready
+1024 -8 1 -1 2 -6 2 15
+true true undefined 3 undefined
+5 7 7 5 5
+["","[object Object]","12",2,4,1,true]
+true {"b":2} false
+big true n

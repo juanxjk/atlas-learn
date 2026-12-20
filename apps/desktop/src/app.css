@@ -74,7 +74,8 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 @media (min-width: 900px) {
   /* The editor takes what is left, so the buttons above it stay in view. */
   .solution > * { flex: none; }
-  .solution > .editor { flex: 1; min-height: 6rem; display: flex; flex-direction: column; }
+  .solution > .workbench { flex: 1; min-height: 6rem; }
+  .solution .workbench > .editor { flex: 1; min-height: 6rem; display: flex; flex-direction: column; }
 }
 
 .layout > main > .profiles-page { max-width: 96rem; }
@@ -82,17 +83,36 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 
 /* Code items: the file list beside the editor, or above it in a narrow window. */
 .layout > main > .code-page { max-width: 96rem; }
-.code-work { display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr); gap: .75rem; margin: .75rem 0; }
+.code-work { margin: .75rem 0; }
 .files, .file { min-width: 0; }
-.files ul { list-style: none; margin: 0 0 .5rem; padding: 0; max-height: 60vh; overflow: auto; }
-.files li button { width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: .25rem; }
-.file-bar { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin-bottom: .5rem; }
-.file-bar label { flex: 1; min-width: 12rem; margin: 0; }
+/* The files are tabs along the top of the editor, as in a code editor. */
+.files { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); margin-bottom: .5rem; }
+.files ul { display: flex; list-style: none; margin: 0; padding: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex: 0 1 auto; min-width: 0; }
+.files li { flex: none; }
+.file-tab, .file-add { display: inline-flex; align-items: center; gap: .4rem; background: transparent; color: var(--muted); border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; padding: .45rem .85rem; font: inherit; font-size: .88rem; cursor: pointer; white-space: nowrap; }
+.file-tab { max-width: 14rem; }
+.file-tab:hover, .file-add:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.file-tab.active { color: var(--text); border-bottom-color: var(--accent); background: color-mix(in srgb, var(--text) 4%, transparent); }
+.file-tab:focus-visible, .file-add:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.file-add:disabled { opacity: .4; cursor: default; }
+.file-item { display: inline-flex; align-items: stretch; }
+.file-close { display: inline-flex; align-items: center; background: transparent; color: var(--muted); border: 0; border-radius: 4px; padding: 0 .3rem; margin: .35rem .2rem .35rem -.5rem; cursor: pointer; opacity: .6; }
+.file-item:hover .file-close, .file-close:focus-visible { opacity: 1; }
+.file-close:hover { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
+.file-close:focus-visible { outline: 2px solid var(--accent); }
+.file-rename { font: inherit; font-size: .88rem; margin: .25rem .4rem; min-width: 9rem; }
 .confirm-file { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; padding: .35rem .6rem; border: 1px solid var(--bad); border-radius: 6px; overflow-wrap: anywhere; }
 .saving { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; overflow-wrap: anywhere; }
 .file-names { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; padding: 0; }
 .file-names li { border: 1px solid var(--line); border-radius: 6px; padding: 0 .5rem; overflow-wrap: anywhere; font: .85rem ui-monospace, monospace; }
-@media (max-width: 900px) {
-  .code-work { grid-template-columns: minmax(0, 1fr); }
-  .files ul { max-height: 9rem; }
+
+/* The line under a code editor: language, cursor, size, and the wrap switch. */
+.statusbar { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem 1rem; padding: .3rem .1rem 0; font-size: .8rem; color: var(--muted); }
+.statusbar label { margin: 0; }
+
+/* A code item: the files and their editor, with the output beside it when the window is wide and below it when not. */
+.code-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin: .75rem 0; }
+@media (min-width: 1100px) {
+  .code-split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; }
 }
+.code-page [hidden] { display: none; }

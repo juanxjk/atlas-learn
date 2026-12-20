@@ -34,7 +34,8 @@ export type Drawing = { id: number; revision: number; title: string; scene: stri
 
 export type CodeFile = { name: string; content: string };
 export type CodeContent = { type: "code"; title: string; description: string; files: CodeFile[]; tags: string[] };
-export type CodeItem = { id: number; revision: number; content: CodeContent };
+/** `own` is true only for code the user made in the app; other code runs after the user says they read it. */
+export type CodeItem = { id: number; revision: number; content: CodeContent; own?: boolean };
 
 /** The study items `updateItem` saves, beside code. Notes have their own call. */
 export type Editable = Extract<Content, { type: "card" | "multiple_choice" }>;

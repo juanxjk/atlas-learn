@@ -11,6 +11,9 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- An Examples menu in the Scratchpad and in code items with ready-made Lua and JavaScript programs, from the basics to coroutines, classes and generators. Picking one fills the editor, and Undo brings your text back.
+- Run the code of a code item with Run or Cmd/Ctrl+Enter, one Lua or JavaScript file at a time, with its output beside the editor. Code that did not start in the app runs only after you tick that you read it.
+- A Help guide on writing and running code.
 - Development builds show their git branch in the window title, with "not committed" while it has uncommitted changes.
 - Track what you are learning with your highlights: mark a word to learn or known (or every word of a selection at once), see how many words you know, list all your highlights across notes on a new Highlights screen, and make cards from highlighted words with their notes, never twice for the same word.
 - Example reading texts for language learning, in English and in Spanish, under a new Languages topic. Only a new database gets them.
@@ -69,6 +72,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- The Scratchpad, challenges and code items share one editor with a status bar (line, column, size), a wrap switch and text size keys. In a code item the files are tabs you can close and rename in place, the details fold away, new items start as `main.lua` with a title already filled in, and tags are pills.
 - Challenges, Scratchpad and Words now sit together on a new Study tools page, grouped by Programming and Languages. Import stays in the sidebar.
 - The script and code editors look like a code editor: roomier text, a shaded line-number gutter, a highlighted current line, matching brackets and fold arrows.
 - About and AI agents are now tabs of Settings, next to General, instead of separate screens.

@@ -49,6 +49,10 @@ See [Studies shared in a GitHub repository](import-format.md#studies-shared-in-a
 
 Challenge tests are data. Solutions run only on Run or Submit, and expected values are never given to the process that runs them. Starter code of an imported challenge is imported code: with no operating-system sandbox, the app only warns and asks for a tick before running it. See [coding challenges](challenges.md#imported-code).
 
+## Code items
+
+A code item can be run with Run or Mod-Enter, one open file at a time, through the same runner as the scratchpad (see [code files](code-files.md#running)). Nothing runs on open, save, import or preview. Code that did not start in the app (anything but a new item or a script saved from the scratchpad: seeds, GitHub studies, pasted or file imports, unknown sources) runs only after the user ticks that they read it; `own` is judged by the item's first revision, so editing imported code does not make it the user's. The tick is interface only and in memory (keyed by profile, item, revision and a hash of the files), as for challenges: with no operating-system sandbox, the app warns and asks. Agents cannot add code items, and the MCP server cannot run anything. Edit batches read from a profile opened from someone else's folder are not told apart from the user's own, the same gap challenges have.
+
 ## Drawings
 
 A drawing scene is untrusted data for a canvas. The core refuses images, embedded pages, links, files and AI elements, and limits size, elements, points and coordinates. The preview SVG is sanitized, and the editor's menu, links, embeds, AI and pasted pictures are turned off. The content security policy is not loosened for it. See [drawings](drawings.md).

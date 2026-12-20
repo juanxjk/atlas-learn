@@ -30,7 +30,7 @@
 
 /* Code editors (scripts and code files): roomy like an IDE, with a visible active line and gutter. */
 .editor.code { overflow: hidden; }
-.editor.code .cm-editor { font-size: .92rem; }
+.editor.code .cm-editor { font-size: var(--code-size, 14px); }
 .editor.code .cm-scroller { font-family: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; line-height: 1.65; }
 .editor.code .cm-content { padding: 0; }
 .editor.code .cm-line { padding: 0 1rem 0 .75rem; }
@@ -44,3 +44,7 @@
 .editor.code .cm-nonmatchingBracket { background: color-mix(in srgb, var(--bad) 25%, transparent); }
 .editor.code .cm-foldPlaceholder { background: color-mix(in srgb, var(--text) 10%, transparent); border: 0; color: var(--muted); border-radius: 4px; padding: 0 .4rem; }
 .editor.code .cm-selectionMatch { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* The code of a code item takes the height of the window, less what is around it; a folded header leaves more room. */
+.code-page .editor .cm-editor { height: max(18rem, calc(100vh - 31rem)); max-height: none; }
+.code-page.folded .editor .cm-editor { height: max(18rem, calc(100vh - 21rem)); }

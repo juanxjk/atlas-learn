@@ -4,8 +4,10 @@
   import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
   import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
   import { classHighlighter } from "@lezer/highlight";
-  import { onMount } from "svelte";
-  import { lineBreak } from "./codeDraft";
+  import { onMount, type Snippet } from "svelte";
+  import { lineBreak, runLanguage } from "./codeDraft";
+  import { byteSize, statusFor, type EditorStatus } from "./codeStatus";
+  import { editorPrefs, setFontSize, SIZE_DEFAULT } from "./editorPrefs.svelte";
   import { editorPhrases, editorSetup, leaveHint } from "./editorSetup";
   import { t } from "./i18n.svelte";
   import { sandboxCompletion } from "./sandboxCompletion";
@@ -18,6 +20,9 @@
     change,
     run,
     active = true,
+    wrap = false,
+    status,
+    below,
   }: {
     initial: string;
     /** The language to highlight, or else a file name to guess it from. A new file name changes the highlighting in place. */
@@ -29,6 +34,12 @@
     run?: () => void;
     /** False while the editor is kept out of sight, as for another file's tab. Showing it again re-measures it. */
     active?: boolean;
+    /** Long lines wrap instead of scrolling sideways. It can change while the editor is open. */
+    wrap?: boolean;
+    /** Told the cursor, the size and the line break whenever they change, for a status bar. */
+    status?: (status: EditorStatus) => void;
+    /** Shown between the editor and the hint under it, such as a status bar. */
+    below?: Snippet;
   } = $props();
 
   const hintId = $props.id();
@@ -38,7 +49,18 @@
   // The text, cursor and undo history live as long as this component. The label and language follow their props.
   const words = new Compartment();
   const syntax = new Compartment();
+  const sandbox = new Compartment();
+  const wrapping = new Compartment();
+  // One source per language for the life of the editor: completion matches sources by identity, and a new one each time would close the list.
+  const sources = { lua: sandboxCompletion("lua"), javascript: sandboxCompletion("javascript") };
+  /** The names the runner really has, for a script by its language or for a file by its name; nothing for a file it cannot run. */
+  const completion = (): Extension => {
+    const runs = filename ? runLanguage(filename) : language === "lua" ? "lua" : "javascript";
+    return runs ? EditorState.languageData.of(() => [{ autocomplete: sources[runs] }]) : [];
+  };
   let view: EditorView | undefined;
+  /** The line break the text is read back with. The editor's own document holds lines only. */
+  let separator: "\r\n" | "\n" = "\n";
   /** A code file with mixed or lone-carriage-return line breaks is only shown: saving it would change every break. */
   let locked = $state(false);
   const wording = () => [
@@ -54,6 +76,26 @@
     } catch {
       return [];
     }
+  }
+
+  /** The text as it is saved or run: with the file's own line break. */
+  export function getText(): string {
+    return view ? view.state.doc.sliceString(0, view.state.doc.length, locked ? "\n" : separator) : "";
+  }
+
+  /**
+   * Puts `text` in place of everything, as one undoable change that leaves the cursor at the start.
+   * The editor keeps lines only, so the text comes back out with the file's own line break. False when it cannot: no editor yet, or a locked file.
+   */
+  export function replaceText(text: string): boolean {
+    if (!view || locked) return false;
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: text },
+      selection: { anchor: 0 },
+      scrollIntoView: true,
+      userEvent: "input.example",
+    });
+    return true;
   }
 
   $effect(() => {
@@ -72,6 +114,23 @@
     });
   });
 
+  // The file name can change under an open editor, and with it what can be run and completed.
+  $effect(() => {
+    const next = completion();
+    view?.dispatch({ effects: sandbox.reconfigure(next) });
+  });
+
+  $effect(() => {
+    const next = wrap ? EditorView.lineWrapping : [];
+    view?.dispatch({ effects: wrapping.reconfigure(next) });
+  });
+
+  // A new size changes every line's height, so the editor measures itself again.
+  $effect(() => {
+    void editorPrefs.fontSize;
+    view?.requestMeasure();
+  });
+
   $effect(() => {
     if (active) view?.requestMeasure();
   });
@@ -80,33 +139,51 @@
     // Only saved code files (those with a name) must keep every byte; scripts and solutions may have their breaks made even.
     const exact = lineBreak(initial);
     locked = filename !== "" && exact === null;
-    const separator = exact ?? (initial.includes("\r\n") ? "\r\n" : "\n");
+    separator = (exact ?? (initial.includes("\r\n") ? "\r\n" : "\n")) as "\r\n" | "\n";
     let closed = false;
-    // One source for the life of the editor: completion matches sources by identity, and a new one each time would close the list.
-    const names = sandboxCompletion(language === "lua" ? "lua" : "javascript");
+    // The size is measured when the text changes, not on every move of the cursor.
+    let bytes = 0;
+    const report = (doc: EditorView["state"]["doc"], head: number) => status?.(statusFor(doc, head, bytes, locked ? null : separator));
     support(filename, language).then((loaded) => {
       if (closed) return;
       view = new EditorView({
         parent: host,
         doc: initial,
         extensions: [
-          run ? Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (run?.(), true) }])) : [],
+          // Zoom works only inside an editor, so the fields around it are left alone. Both plus keys, as keyboards differ.
+          Prec.high(
+            keymap.of([
+              { key: "Mod-=", run: () => (setFontSize(editorPrefs.fontSize + 1), true) },
+              { key: "Mod-+", run: () => (setFontSize(editorPrefs.fontSize + 1), true) },
+              { key: "Mod--", run: () => (setFontSize(editorPrefs.fontSize - 1), true) },
+              { key: "Mod-0", run: () => (setFontSize(SIZE_DEFAULT), true) },
+            ]),
+          ),
+          // Read when pressed: a screen can start offering Run, or stop, while the editor stays open.
+          Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (run ? (run(), true) : false) }])),
           editorSetup({ words: true }),
           lineNumbers(),
           highlightActiveLineGutter(),
           foldGutter({ openText: "⌄", closedText: "›" }),
           syntax.of(loaded),
-          // Sandbox globals only make sense for scripts the runner runs, not for saved code files.
-          filename ? [] : EditorState.languageData.of(() => [{ autocomplete: names }]),
+          sandbox.of(completion()),
+          wrapping.of(wrap ? EditorView.lineWrapping : []),
           syntaxHighlighting(classHighlighter),
           words.of(wording()),
           locked ? EditorState.readOnly.of(true) : [],
           EditorView.updateListener.of((update) => {
             const { doc } = update.state;
-            if (update.docChanged && !locked) change(doc.sliceString(0, doc.length, separator));
+            if (update.docChanged) {
+              const text = doc.sliceString(0, doc.length, locked ? "\n" : separator);
+              bytes = byteSize(text);
+              if (!locked) change(text);
+            }
+            if (update.docChanged || update.selectionSet) report(update.state.doc, update.state.selection.main.head);
           }),
         ],
       });
+      bytes = byteSize(view.state.doc.sliceString(0, view.state.doc.length, locked ? "\n" : separator));
+      report(view.state.doc, view.state.selection.main.head);
     });
     return () => {
       closed = true;
@@ -118,5 +195,6 @@
 {#if locked}
   <p id={noteId} class="mt-0 mb-1 text-[.85rem]" role="note">{t("script.mixedBreaks")}</p>
 {/if}
-<div class="editor code" bind:this={host}></div>
+<div class="editor code" style="--code-size: {editorPrefs.fontSize}px" bind:this={host}></div>
+{@render below?.()}
 <p id={hintId} class="mt-1 mb-0 text-[.8rem] text-muted">{leaveHint()}</p>

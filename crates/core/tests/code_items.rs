@@ -409,3 +409,105 @@ fn lists_file_names_in_order_whatever_they_hold() {
     let listed = db.listed_items(topic).unwrap();
     assert_eq!(listed[1].content["files"], json!(names));
 }
+
+/// Imports one code item with the given batch source and returns its id.
+fn imported_from(db: &mut Db, source: &str) -> i64 {
+    let key = source.replace(|c: char| !c.is_ascii_alphanumeric(), "-");
+    let json =
+        payload(&code(vec![file("a.lua", "return 1")])).replace("\"stack\"", &format!("\"{key}\""));
+    db.import(&json, source, CREATE, NOW).unwrap();
+    let topic = db.topics(NOW).unwrap()[0].id;
+    db.items(topic)
+        .unwrap()
+        .iter()
+        .find(|i| i.content.key() == Some(key.as_str()))
+        .unwrap()
+        .id
+}
+
+#[test]
+fn code_item_own_is_true_only_for_code_made_in_the_app() {
+    let (mut db, topic) = setup();
+    let made = db
+        .create_code(topic, item("Mine", &[("a.lua", "x")]), NOW)
+        .unwrap();
+    assert!(db.code_item(made).unwrap().own);
+    db.update_item(made, 1, item("Mine", &[("a.lua", "y")]), NOW)
+        .unwrap();
+    assert!(
+        db.code_item(made).unwrap().own,
+        "an edit of own code stays own"
+    );
+
+    for source in ["seed", "github", "app", "mcp:x", "foo"] {
+        let id = imported_from(&mut db, source);
+        assert!(!db.code_item(id).unwrap().own, "{source}");
+    }
+}
+
+#[test]
+fn editing_imported_code_does_not_make_it_own() {
+    let (mut db, _) = setup();
+    let id = imported_from(&mut db, "github");
+    db.update_item(id, 1, item("Edited", &[("a.lua", "changed")]), NOW)
+        .unwrap();
+    let got = db.code_item(id).unwrap();
+    assert_eq!(got.revision, 2);
+    assert!(!got.own);
+}
+
+#[test]
+fn code_item_own_is_false_without_a_revision_row_and_never_fails() {
+    let path = std::env::temp_dir().join(format!("atlas-own-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut db = Db::open(&path).unwrap();
+    let json = payload(&code(vec![file("a.lua", "x")]));
+    db.import(&json, "t", CREATE, NOW).unwrap();
+    let topic = db.topics(NOW).unwrap()[0].id;
+    let id = db
+        .create_code(topic, item("Mine", &[("a.lua", "x")]), NOW)
+        .unwrap();
+    assert!(db.code_item(id).unwrap().own);
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute("DELETE FROM item_revisions WHERE item_id = ?1", [id])
+        .unwrap();
+    assert!(!db.code_item(id).unwrap().own);
+    drop(db);
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn code_item_own_needs_revision_one_from_the_app() {
+    let path = std::env::temp_dir().join(format!("atlas-own1-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut db = Db::open(&path).unwrap();
+    let json = payload(&code(vec![file("a.lua", "x")]));
+    db.import(&json, "github", CREATE, NOW).unwrap();
+    let topic = db.topics(NOW).unwrap()[0].id;
+    let id = db.items(topic).unwrap()[0].id;
+    db.update_item(id, 1, item("Edited", &[("a.lua", "y")]), NOW)
+        .unwrap();
+    // Revision 1 (the import) goes missing: the edit left at revision 2 must not make the item the user's.
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute(
+            "DELETE FROM item_revisions WHERE item_id = ?1 AND revision = 1",
+            [id],
+        )
+        .unwrap();
+    assert!(!db.code_item(id).unwrap().own);
+    drop(db);
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn an_import_cannot_use_the_source_of_the_users_own_edits() {
+    let (mut db, _) = setup();
+    let json = payload(&code(vec![file("a.lua", "x")])).replace("\"stack\"", "\"other\"");
+    assert!(matches!(
+        db.import(&json, "edit", CREATE, NOW),
+        Err(Error::Rejected(_))
+    ));
+    assert!(db.import(&json, "app", CREATE, NOW).is_ok());
+}

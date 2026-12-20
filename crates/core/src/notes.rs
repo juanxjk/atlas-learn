@@ -4,8 +4,22 @@ use rusqlite::{OptionalExtension, TransactionBehavior, params};
 use serde_json::{Value, json};
 
 use crate::format::{self, Item};
-use crate::study::StoredItem;
 use crate::{Db, Error, Result};
+
+/// The batch source of what the user writes in the app. Imports, seeds, GitHub studies and agents
+/// each have a source of their own, and `import` is never given this one by a caller.
+pub(crate) const APP_EDIT: &str = "edit";
+
+/// A code item as the editor opens it.
+#[derive(Debug, serde::Serialize)]
+pub struct CodeItem {
+    pub id: i64,
+    pub revision: i64,
+    pub content: Item,
+    /// True only when the user made it in the app (a new item or a script saved from the
+    /// scratchpad). Code that came in any other way runs only after the user says they read it.
+    pub own: bool,
+}
 
 /// Runs one item through the import validation and returns it normalized.
 /// `key` replaces whatever the item carries.
@@ -124,8 +138,8 @@ impl Db {
         self.create(topic, &item, now)
     }
 
-    /// A code item with its files, which listings leave out.
-    pub fn code_item(&self, id: i64) -> Result<StoredItem> {
+    /// A code item with its files, which listings leave out, and whether it started in the app.
+    pub fn code_item(&self, id: i64) -> Result<CodeItem> {
         let found = self
             .conn
             .query_row(
@@ -136,10 +150,22 @@ impl Db {
             .optional()?;
         let (content, revision) =
             found.ok_or_else(|| Error::Rejected("this code item no longer exists".into()))?;
-        Ok(StoredItem {
+        // Only the batch of revision 1, the one the item was first saved with, counts, so editing imported code never makes
+        // it the user's. A missing or dangling revision row is not the user's either.
+        let first: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT b.source FROM item_revisions r JOIN import_batches b ON b.id = r.batch_id \
+                 WHERE r.item_id = ?1 AND r.revision = 1",
+                params![id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(CodeItem {
             id,
             revision,
             content: serde_json::from_str(&content)?,
+            own: first.as_deref() == Some(APP_EDIT),
         })
     }
 
@@ -298,8 +324,8 @@ fn note(title: &str, body: &str, tags: Vec<String>) -> Item {
 
 pub(crate) fn edit_batch(conn: &rusqlite::Connection, now: i64) -> Result<i64> {
     conn.execute(
-        "INSERT INTO import_batches (source, format_version, created_at) VALUES ('edit', 1, ?1)",
-        params![now],
+        "INSERT INTO import_batches (source, format_version, created_at) VALUES (?1, 1, ?2)",
+        params![APP_EDIT, now],
     )?;
     Ok(conn.last_insert_rowid())
 }
