@@ -545,6 +545,7 @@ export const en = {
   "code.new": "New code",
   "code.intro": "Saved to read and edit. Nothing here is run.",
   "code.title": "Title",
+  "code.titlePlaceholder": "e.g. Binary search in Lua",
   "code.description": "Description, optional, in Markdown",
   "code.descriptionPreview": "Description preview",
   "code.files": "Files",

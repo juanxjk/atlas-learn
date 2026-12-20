@@ -545,6 +545,7 @@ export const es: Record<Entry, string> = {
   "code.new": "Nuevo código",
   "code.intro": "Se guarda para leer y editar. Nada de esto se ejecuta.",
   "code.title": "Título",
+  "code.titlePlaceholder": "p. ej.: Búsqueda binaria en Lua",
   "code.description": "Descripción, opcional, en Markdown",
   "code.descriptionPreview": "Vista previa de la descripción",
   "code.files": "Archivos",
