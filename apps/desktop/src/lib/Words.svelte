@@ -75,6 +75,17 @@
     void more();
   });
 
+  // A tab or a text filter narrows the list, so the pages still to come are read too: it searches every highlight, not only
+  // the ones loaded so far. (At most 40 pages, 20,000 highlights, so a huge library cannot read on forever.)
+  let pages = 0;
+  $effect(() => {
+    const narrowed = status !== "all" || filter.trim() !== "";
+    if (narrowed && loaded && next && !busy && pages < 40) {
+      pages += 1;
+      untrack(() => void more());
+    }
+  });
+
   const shown = $derived.by(() => {
     const wanted = filter.trim().toLowerCase();
     return words.filter(
@@ -87,7 +98,8 @@
   // call). The word is on the front and its note on the back; the sentence is in the note's text, which this screen does
   // not read, so the note's own cards dialog is the way to get it on the front.
   let making = $state(false);
-  const makeable = $derived(shown.filter((w) => !w.card && w.note.trim() !== ""));
+  // A text of 200 characters or more arrives cut short, so its card would have a cut-off front: it is made from the note.
+  const makeable = $derived(shown.filter((w) => !w.card && w.note.trim() !== "" && [...w.text].length < 200));
   async function makeCards() {
     if (making || makeable.length === 0) return;
     making = true;
