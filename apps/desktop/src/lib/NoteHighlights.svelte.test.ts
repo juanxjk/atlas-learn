@@ -836,3 +836,39 @@ describe("cards from the list", () => {
     expect(document.querySelector("dialog")!.textContent).not.toContain("Make cards");
   });
 });
+
+describe("many highlights at once", () => {
+  it("Undo restores more than 500 statuses in parts of 500, before the text", async () => {
+    const ids = Array.from({ length: 600 }, (_, i) => `id${String(i).padStart(4, "0")}`);
+    api.highlightNotes.mockImplementation(async () => ids.map((id) => ({ id, note: "", status: "study" })) as { id: string; note: string }[]);
+    const source = ids.map((id, i) => `==w${i}=={id=${id}}`).join(" ");
+    const target = await open(source);
+    openList(target);
+    document.querySelector<HTMLInputElement>("dialog label input[type=checkbox]")!.click();
+    flushSync();
+    ([...document.querySelectorAll("dialog button")].find((b) => b.textContent?.includes("Remove selected")) as HTMLElement).click();
+    await settle();
+    expect(lastBody()).toBe(ids.map((_, i) => `w${i}`).join(" "));
+    api.setHighlightNotes.mockClear();
+    ([...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo") as HTMLElement).click();
+    await settle();
+    expect(api.setHighlightNotes.mock.calls.map((c) => c[1].length)).toEqual([500, 100]);
+    expect(lastBody()).toBe(source);
+  });
+
+  it("refuses to set the status of more than 500 highlights in one go", async () => {
+    const source = Array.from({ length: 501 }, (_, i) => `==w${i}==`).join(" ");
+    const target = await open(source);
+    openList(target);
+    document.querySelector<HTMLInputElement>("dialog label input[type=checkbox]")!.click();
+    flushSync();
+    const choose = document.querySelector<HTMLSelectElement>('dialog select[aria-label^="Set status"]')!;
+    choose.value = "known";
+    choose.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    flushSync();
+    expect(api.setHighlightNotes).not.toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
+    expect(target.textContent).toContain("Choose at most 500 highlights at a time.");
+  });
+});

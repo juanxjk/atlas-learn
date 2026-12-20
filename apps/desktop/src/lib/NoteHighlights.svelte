@@ -47,6 +47,8 @@
   } = $props();
   const api = useApi();
 
+  /** The most highlights one write changes (`MAX_HIGHLIGHT_NOTES_PER_CALL` in core). */
+  const PER_CALL = 500;
   /** The most characters a note has (`MAX_TEXT` in core): markers and notes count. */
   const MAX_BODY = 20_000;
 
@@ -116,8 +118,12 @@
       onNotes(list);
       return;
     }
-    await api.setHighlightNotes(itemId, list);
-    stored = merged(stored, list);
+    // At most 500 a call, as the core takes them: a restore by Undo can be larger. Each part is kept as soon as it is stored.
+    for (let at = 0; at < list.length; at += PER_CALL) {
+      const part = list.slice(at, at + PER_CALL);
+      await api.setHighlightNotes(itemId, part);
+      stored = merged(stored, part);
+    }
   }
   const noteOf = (m: Marker | undefined) => (m?.id ? (notes.get(m.id) ?? "") : "");
   const statusOf = (m: Marker | undefined): HighlightStatus => (m?.id ? (kept.get(m.id)?.status ?? "") : "");
@@ -541,6 +547,11 @@
   async function setStatus(indexes: number[], status: HighlightStatus): Promise<boolean> {
     const chosen = indexes.filter((i) => markers[i] && statusOf(markers[i]) !== status);
     if (chosen.length === 0) return true;
+    // One write, all or none, so never more than the core takes at once.
+    if (chosen.length > PER_CALL) {
+      hint = t("phrases.wordsTooMany", { max: PER_CALL });
+      return false;
+    }
     if (itemId === undefined) {
       hint = t("phrases.saveNoteFirst");
       return false;
@@ -652,6 +663,7 @@
       written.push({ id, status: "study" });
       return id;
     });
+    if (written.length > PER_CALL) return void (hint = t("phrases.wordsTooMany", { max: PER_CALL }));
     if (await apply(edit, "added", written.length, written)) hint = t("phrases.wordsDone", { count: written.length });
   }
 

@@ -128,7 +128,7 @@ fn folded_of(body: &str, marker: &Marker, kept: &HashMap<String, String>) -> Str
 
 fn keep_card_key(tx: &Transaction, item_id: i64, id: &str, folded: &str) -> Result<()> {
     tx.execute(
-        "INSERT INTO highlight_notes (item_id, hid, card_key) VALUES (?1, ?2, ?3)
+        "INSERT INTO highlight_notes (item_id, hid, note, status, card_key) VALUES (?1, ?2, '', '', ?3)
          ON CONFLICT (item_id, hid) DO UPDATE
          SET card_key = CASE WHEN card_key = '' THEN excluded.card_key ELSE card_key END",
         params![item_id, id, folded],
@@ -679,5 +679,39 @@ mod tests {
         assert_eq!(rest.words.last().unwrap().text, "later");
         assert_eq!(rest.words[0].text, "w500");
         assert_eq!(rest.next, None);
+    }
+
+    #[test]
+    fn a_development_table_altered_by_hand_works() {
+        // A profile made at schema 3 before these columns: `note` has no default, and the two columns were added with
+        // ALTER TABLE, as the plan says to do after a backup.
+        let (mut db, note) = setup("A ==cup=={id=aaaa} of ==tea=={id=bbbb}.");
+        db.conn
+            .execute_batch(
+                "DROP TABLE highlight_notes;
+                 CREATE TABLE highlight_notes (
+                   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+                   hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
+                   note TEXT NOT NULL,
+                   PRIMARY KEY (item_id, hid));
+                 ALTER TABLE highlight_notes ADD COLUMN status TEXT NOT NULL DEFAULT '' CHECK (status IN ('', 'study', 'known'));
+                 ALTER TABLE highlight_notes ADD COLUMN card_key TEXT NOT NULL DEFAULT '';",
+            )
+            .unwrap();
+        db.set_highlight_notes(note, &[st("aaaa", "study", "")])
+            .unwrap();
+        db.set_highlight_notes(
+            note,
+            &[HighlightChange {
+                id: "bbbb".into(),
+                note: None,
+                status: Some("known".into()),
+            }],
+        )
+        .unwrap();
+        db.create_highlight_cards(note, &[card("aaaa"), card("bbbb")], 2)
+            .unwrap();
+        assert_eq!(db.highlight_words(None, None, 500).unwrap().words.len(), 2);
+        assert!(db.highlight_notes(note).unwrap().iter().all(|r| r.card));
     }
 }

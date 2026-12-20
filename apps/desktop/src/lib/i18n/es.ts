@@ -689,4 +689,5 @@ export const es: Record<Entry, string> = {
   "words.empty": "Todavía no hay palabras. En una nota, resalta una palabra y elige Por aprender, Ya sé o Nota.",
   "words.open": "Abrir el tema {topic}",
   "words.more": "Mostrar más",
+  "phrases.wordsTooMany": "Elige como máximo {max} resaltados a la vez.",
 };

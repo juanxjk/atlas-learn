@@ -689,6 +689,7 @@ export const en = {
   "words.empty": "No words yet. In a note, highlight a word and choose To learn, Known or Note.",
   "words.open": "Open the topic {topic}",
   "words.more": "Show more",
+  "phrases.wordsTooMany": "Choose at most {max} highlights at a time.",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */
