@@ -4,7 +4,7 @@ Los agentes que admiten MCP, como Claude Code, pueden trabajar directamente con 
 
 ## Conecta uno
 
-1. Elige **Agentes de IA** en la barra lateral.
+1. Abre **Ajustes** y elige la pestaña **Agentes de IA**.
 2. Elige **Copiar** en el comando de Claude Code y ejecútalo en tu terminal. Para otros agentes, copia la entrada de configuración.
 3. Pide al agente que prepare material. Aparece en Atlas Learn a medida que se añade.
 

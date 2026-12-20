@@ -2,7 +2,7 @@
 
 Agents that support the [Model Context Protocol](https://modelcontextprotocol.io), such as Claude Code, can read, search and add content directly, with no copying and pasting. The server is the `atlas-mcp` crate (`crates/mcp`), built on the official Rust SDK ([`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) 3.13.0, Apache-2.0, pinned with `=`, only the `server` and `transport-io` features), over stdio.
 
-It ships inside the app: `"Atlas Learn" --mcp --profile-id <id>` runs it with no window. There is no sidecar. The same code builds as a small `atlas-learn-mcp` program, used by tests and development. The AI agents screen (its own item in the sidebar) shows the command for Claude Code and the entry for other agents' settings files, with the real path (the AppImage itself on Linux, and `ATLAS_LEARN_DB` when set).
+It ships inside the app: `"Atlas Learn" --mcp --profile-id <id>` runs it with no window. There is no sidecar. The same code builds as a small `atlas-learn-mcp` program, used by tests and development. The AI agents tab of Settings shows the command for Claude Code and the entry for other agents' settings files, with the real path (the AppImage itself on Linux, and `ATLAS_LEARN_DB` when set).
 
 ## Tools
 
@@ -42,7 +42,7 @@ The server does not take the profile's owner lock, which only means "one copy of
 
 ## Access and undo
 
-- The user switches agent reading and writing off per profile on the AI agents screen. The switches live in the app database (`meta`, see `profiles.md`); the server reads them on every call through `resolve_shared`, so a change holds from the next call and no tool can set one.
+- The user switches agent reading and writing off per profile on the AI agents tab of Settings. The switches live in the app database (`meta`, see `profiles.md`); the server reads them on every call through `resolve_shared`, so a change holds from the next call and no tool can set one.
 - Writing off: `import_content` answers `agents_disabled`. Reading off: `list_topics` and `search_items` answer `agents_disabled`, and `validate_content` checks the format only (`checked_against_profile: false`), because a preview reveals which topics and keys exist. With reading off, `import_content` gives one generic refusal for any failure that would say what exists (existing keys, missing topic, kind clash) and leaves `unchanged` and `duplicates` out of its answer. A switch changed while a call is running applies from the next call. `get_format` always works. The instructions tell the agent to stop and tell the user.
 - No access key or token: the server is stdio only, so any process that can start it runs as the same user and could open the database file itself.
 - The app lists the newest 50 `mcp:` batches and undoes one on request (`agent_batches`, `undo_batch`; rules in `data-model.md`). The client name shown is cleaned and cut like every other agent-written text.
