@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { outside } from "./outside.svelte";
 import Words from "./Words.svelte";
 
 let at = 0;
@@ -151,5 +152,18 @@ describe("the Words screen", () => {
     expect(bulk()).toBeUndefined();
     expect(target.querySelector("li")!.textContent).toContain("card made");
     expect(target.querySelector("li button[aria-label^='Make a card']")).toBeNull();
+  });
+
+  it("reads the list again from the start when another program writes to the profile", async () => {
+    api.highlightWords.mockClear();
+    const { target } = await open();
+    expect(api.highlightWords).toHaveBeenCalledTimes(1);
+    outside.count += 1;
+    flushSync();
+    await settle();
+    flushSync();
+    expect(api.highlightWords).toHaveBeenCalledTimes(2);
+    expect(api.highlightWords).toHaveBeenLastCalledWith(null, null);
+    expect(texts(target)).toEqual(["tea", "cup", "milk", "plain"]);
   });
 });

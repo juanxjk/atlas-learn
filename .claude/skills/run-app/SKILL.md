@@ -32,6 +32,14 @@ ATLAS_LEARN_DB=<temp dir>/atlas-dev.db pnpm tauri dev > <temp dir>/tauri-dev.log
 
 Run it in the background. Svelte and CSS changes hot reload; Rust changes rebuild and restart the app (in-memory state such as the current screen is lost, data stays).
 
+**An alternative app for a branch.** When asked to run an alternative app for a specific branch, the person only wants to know which branch the app came from, and to run it beside the others. Start it from that branch's worktree, on its own port and with its own copy of the database, and leave every other running app alone:
+
+```sh
+ATLAS_LEARN_DB=<temp dir>/<branch>/atlas-dev.db pnpm tauri dev --config '{"build":{"devUrl":"http://localhost:<free port>","beforeDevCommand":"pnpm exec vite --port <free port>"}}'
+```
+
+Check the port is free first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`). Say in the reply which branch, worktree and port it runs from, and add nothing else to the app to identify it. Planned: a development build names its branch in the window title, with "not committed" while tracked files have changes (branch `feat/dev-window-title`); then the title is how the branch is told apart.
+
 To move to another worktree: stop the old one (only if it is yours or you were told to), then start from the new worktree with the same `ATLAS_LEARN_DB`.
 
 ## 4. Check the log

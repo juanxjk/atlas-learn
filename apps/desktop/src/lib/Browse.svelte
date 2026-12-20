@@ -28,7 +28,8 @@
     done,
     openChallenge,
     focus = null,
-  }: { topic: number; done: () => void; openChallenge: (id: number) => void; focus?: number | null } = $props();
+    focusDone,
+  }: { topic: number; done: () => void; openChallenge: (id: number) => void; focus?: number | null; focusDone?: () => void } = $props();
   let items = $state<Item[] | null>(null);
   let error = $state("");
   /** The item being edited, "new" for a new note, or nothing. */
@@ -112,8 +113,10 @@
       },
       (e) => (error = failure(e).message),
     );
+  let flashTimer: ReturnType<typeof setTimeout> | undefined;
   onMount(() => {
     load();
+    return () => clearTimeout(flashTimer);
   });
   // A note asked for by a link (from the Highlights screen) is brought into view once the list is there, and marked for a
   // moment so it is easy to find.
@@ -126,7 +129,8 @@
     void tick().then(() => {
       document.querySelector(`[data-item="${wanted}"]`)?.scrollIntoView({ block: "start" });
       flashed = wanted;
-      setTimeout(() => (flashed = null), 2500);
+      focusDone?.();
+      flashTimer = setTimeout(() => (flashed = null), 2500);
     });
   });
   // Items an agent added to this topic appear without a restart. While something is being edited
