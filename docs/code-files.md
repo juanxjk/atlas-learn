@@ -32,6 +32,15 @@ Each save stores a full copy of the item, all files included, as a revision. Up 
 - The output panel sits beside the editor (below it in a narrow window) and is labelled with the file name the run started with.
 - **Code from outside.** `code_item` returns `own`: true only when the item's first revision came from a batch with source `edit`, the source of `create_code` and of a script saved from the scratchpad. Seeds, GitHub studies, pasted and file imports (`app`), agents and unknown sources are false, and so is a missing or dangling revision. Editing imported code never makes it own. Code that is not own runs only after the user ticks "I have read this code". The tick is the screen's, kept in memory, keyed by profile, item, revision and a hash of the files, so another item that reuses a number, a saved edit or swapped text is not covered. It is never saved, and nothing enforces it below the interface (as for challenges).
 
+## Examples
+
+The Scratchpad and code items offer an **Examples** menu (`ExamplePicker.svelte`) of short programs for Lua and JavaScript, from basic values to coroutines, metatables, classes, generators, async and more.
+
+- The text of each example is a plain file in `apps/desktop/src/lib/examples/<language>/<id>.lua|.js`, original to this project, with an `<id>.out` sidecar holding the exact output. `examples.ts` is the index (titles and descriptions are dictionary keys in all three interface languages) and loads one text on demand as its own chunk. Folders hold only those two languages.
+- `crates/runner/tests/example_files.rs` runs every file through the real runner and compares the output with the sidecar, so an example that stops working in the sandbox fails the build. Examples use no clock or randomness, no timers, modules or `Intl`.
+- Picking replaces the whole editor text in one undoable transaction (Undo brings the old text back) and never runs anything, renames the file or changes its language. If the text was changed from its starting text, one confirm step comes first (Escape cancels). The example's line breaks follow the file's.
+- In a code item the list follows the open file's extension (`runLanguage`); the menu is off for other file types, for a read-only file and while a script runs. In the Scratchpad it follows the language select.
+
 ## Layout and the shared editor
 
 The Scratchpad, the challenge page and code items use one `CodeWorkbench`: the editor, a language label, a status bar (line and column in characters, UTF-8 size, LF/CRLF/mixed, a wrap switch), Run and Stop, and the consent gate. They share one run session (`runSession.svelte.ts`: one run at a time, refusals as text, stop on leaving, late results dropped, the runner's own messages translated). Wrap and font size (Mod-plus, Mod-minus, Mod-0 inside an editor) are stored per device. The title, description and tags of a code item fold away under a button; a save error about them opens them again.
