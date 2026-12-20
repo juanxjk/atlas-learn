@@ -663,6 +663,7 @@ export const en = {
   "phrases.statusNone": "None",
   "phrases.studyTitle": "Mark as something to learn",
   "phrases.knownTitle": "Mark as known",
+  "phrases.statusRow": "{phrase}: learning status",
   "phrases.statusNoneTitle": "Keep it highlighted, with no learning status",
   "phrases.words": "Words",
   "phrases.wordsTitle": "Highlight each word of the selection on its own, as something to learn",

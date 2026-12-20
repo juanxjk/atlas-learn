@@ -1178,12 +1178,21 @@
             {/if}
             {#if itemId !== undefined}
               {@const status = statusOf(marker)}
-              {#if status}
-                <span class="inline-flex shrink-0 items-center gap-1 text-[.8rem] text-muted" data-status-label={status}>
-                  {#if status === "study"}<BookOpen size={14} />{:else}<CircleCheck size={14} />{/if}
-                  {statusName(status)}
-                </span>
-              {/if}
+              <div class="inline-flex shrink-0" role="group" aria-label={t("phrases.statusRow", { phrase: short(textOf(marker)) })}>
+                {#each ["study", "known"] as const as choice (choice)}
+                  <button
+                    class="btn !gap-1 !px-2 !py-1 text-[.8rem] {choice === 'study' ? '!rounded-r-none' : '!rounded-l-none !border-l-0'}"
+                    class:active={status === choice}
+                    aria-pressed={status === choice}
+                    data-status-toggle={choice}
+                    title={status === choice ? t("phrases.statusNoneTitle") : choice === "study" ? t("phrases.studyTitle") : t("phrases.knownTitle")}
+                    onclick={() => setStatus([index], status === choice ? "" : choice)}
+                  >
+                    {#if choice === "study"}<BookOpen size={14} />{:else}<CircleCheck size={14} />{/if}
+                    {statusName(choice)}
+                  </button>
+                {/each}
+              </div>
             {/if}
             <button
               class="tool-btn shrink-0"

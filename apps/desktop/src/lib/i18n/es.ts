@@ -663,6 +663,7 @@ export const es: Record<Entry, string> = {
   "phrases.statusNone": "Ninguno",
   "phrases.studyTitle": "Marcar como algo por aprender",
   "phrases.knownTitle": "Marcar como sabida",
+  "phrases.statusRow": "{phrase}: estado de aprendizaje",
   "phrases.statusNoneTitle": "Mantener resaltado, sin estado de aprendizaje",
   "phrases.words": "Palabras",
   "phrases.wordsTitle": "Resaltar cada palabra de la selección por separado, como algo por aprender",

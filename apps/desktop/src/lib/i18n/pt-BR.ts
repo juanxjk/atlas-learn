@@ -663,6 +663,7 @@ export const ptBR: Record<Entry, string> = {
   "phrases.statusNone": "Nenhum",
   "phrases.studyTitle": "Marcar como algo a aprender",
   "phrases.knownTitle": "Marcar como já sabida",
+  "phrases.statusRow": "{phrase}: status de aprendizado",
   "phrases.statusNoneTitle": "Manter destacado, sem status de aprendizado",
   "phrases.words": "Palavras",
   "phrases.wordsTitle": "Destacar cada palavra da seleção separadamente, como algo a aprender",
