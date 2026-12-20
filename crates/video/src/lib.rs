@@ -5,10 +5,12 @@
 //! is built from a checked 11-character video id and always names a fixed host; text from the
 //! server or from the libraries is never kept, so every failure is one of a few fixed kinds.
 
+pub mod fetch;
 mod http;
 pub mod link;
 pub mod transport;
 
+pub use fetch::{FetchError, fetch};
 pub use http::Https;
 pub use link::{LinkError, parse_link};
 pub use transport::{MAX_BODY_BYTES, Response, Transport, TransportError};

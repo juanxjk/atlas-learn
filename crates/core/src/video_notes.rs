@@ -67,7 +67,7 @@ pub fn is_video_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-fn is_lang(lang: &str) -> bool {
+pub fn is_lang(lang: &str) -> bool {
     lang.is_empty()
         || (lang.len() <= 35 && lang.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
 }
@@ -75,7 +75,7 @@ fn is_lang(lang: &str) -> bool {
 /// Direction overrides, embeddings and isolates, which can make text read differently from how it
 /// is stored. The other invisible characters (a direction mark in Arabic text, say) are allowed in
 /// a caption.
-fn bidi_control(c: char) -> bool {
+pub fn bidi_control(c: char) -> bool {
     matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
@@ -187,7 +187,7 @@ fn check_lines(lines: &[Line]) -> Result<()> {
 }
 
 /// Checks lines given by the interface or the fetch, as stored: NFC, one line each, no controls.
-fn clean_lines(lines: &[Line]) -> Result<Vec<Line>> {
+pub fn clean_lines(lines: &[Line]) -> Result<Vec<Line>> {
     let cleaned = lines
         .iter()
         .map(|l| {

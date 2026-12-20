@@ -26,4 +26,6 @@ pub enum TransportError {
 /// Fetches an address. The real one is [`crate::Https`]; tests use fakes.
 pub trait Transport {
     fn get(&self, url: &str) -> Result<Response, TransportError>;
+    /// Sends a small JSON body.
+    fn post_json(&self, url: &str, body: &str) -> Result<Response, TransportError>;
 }

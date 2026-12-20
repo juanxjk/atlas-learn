@@ -55,18 +55,18 @@ impl Default for Https {
     }
 }
 
-impl Transport for Https {
-    fn get(&self, url: &str) -> Result<Response, TransportError> {
+impl Https {
+    fn check(&self, url: &str) -> Result<(), TransportError> {
         if self.fixed_host && !url.starts_with(&format!("https://{HOST}/")) {
             return Err(TransportError::Insecure);
         }
-        let mut response = self
-            .agent
-            .get(url)
-            .header("User-Agent", USER_AGENT)
-            .header("Accept", ACCEPT)
-            .call()
-            .map_err(classify)?;
+        Ok(())
+    }
+
+    fn read(
+        &self,
+        mut response: ureq::http::Response<ureq::Body>,
+    ) -> Result<Response, TransportError> {
         let status = response.status().as_u16();
         // Only a 200 has a body worth reading; the rest is dropped unread.
         let body = if status == 200 {
@@ -80,6 +80,33 @@ impl Transport for Https {
             Vec::new()
         };
         Ok(Response { status, body })
+    }
+}
+
+impl Transport for Https {
+    fn get(&self, url: &str) -> Result<Response, TransportError> {
+        self.check(url)?;
+        let response = self
+            .agent
+            .get(url)
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", ACCEPT)
+            .call()
+            .map_err(classify)?;
+        self.read(response)
+    }
+
+    fn post_json(&self, url: &str, body: &str) -> Result<Response, TransportError> {
+        self.check(url)?;
+        let response = self
+            .agent
+            .post(url)
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", ACCEPT)
+            .header("Content-Type", "application/json")
+            .send(body)
+            .map_err(classify)?;
+        self.read(response)
     }
 }
 
@@ -204,6 +231,41 @@ mod tests {
             );
         }
         assert!(request.contains("user-agent: atlas-learn\r\n"));
+    }
+
+    #[test]
+    fn a_post_sends_the_body_and_only_the_fixed_headers() {
+        let (url, server) = serve(reply("200 OK", "", b"{}"));
+        let response = local(1000, SECOND)
+            .post_json(&url, r#"{"videoId":"abcDEF_12-x"}"#)
+            .unwrap();
+        assert_eq!(response.status, 200);
+        let request = server.join().unwrap().to_lowercase();
+        assert!(request.starts_with("post /oembed http/1.1"));
+        assert!(request.contains("content-type: application/json\r\n"));
+        let names: Vec<&str> = request
+            .lines()
+            .skip(1)
+            .take_while(|line| !line.is_empty())
+            .filter_map(|line| line.split_once(':').map(|(name, _)| name))
+            .collect();
+        for name in &names {
+            assert!(
+                [
+                    "host",
+                    "user-agent",
+                    "accept",
+                    "content-type",
+                    "content-length"
+                ]
+                .contains(name),
+                "extra header {name}"
+            );
+        }
+        assert_eq!(
+            Https::new().post_json("https://example.com/", "{}").err(),
+            Some(TransportError::Insecure)
+        );
     }
 
     #[test]

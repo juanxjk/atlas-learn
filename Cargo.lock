@@ -161,6 +161,7 @@ dependencies = [
 name = "atlas-video"
 version = "0.1.0"
 dependencies = [
+ "atlas-core",
  "serde",
  "serde_json",
  "unicode-normalization",
