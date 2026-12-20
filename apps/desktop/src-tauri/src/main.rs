@@ -16,10 +16,11 @@ use atlas_core::folders;
 use atlas_core::format::{self, Item};
 use atlas_core::highlight_cards::{HighlightCard, HighlightCards, WordsCursor, WordsPage};
 use atlas_core::highlight_notes::{HighlightChange, HighlightNote};
+use atlas_core::notes::CodeItem;
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::prompt;
 use atlas_core::study::Pool;
-use atlas_core::study::{Feedback, ListedItem, Prompt, StoredItem, Topic};
+use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::{Direction, MergeReport};
 use atlas_core::{Db, ImportOptions, ImportReport};
 use atlas_runner::judge::{self, Case, Limits, Report, Task};
@@ -427,7 +428,7 @@ fn update_item(app: State<App>, profile: String, id: i64, revision: i64, item: I
 }
 
 #[tauri::command(async)]
-fn code_item(app: State<App>, profile: String, id: i64) -> Reply<StoredItem> {
+fn code_item(app: State<App>, profile: String, id: i64) -> Reply<CodeItem> {
     app.with(&profile, |db| db.code_item(id))
 }
 
