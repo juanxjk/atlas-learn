@@ -198,6 +198,9 @@
     return list;
   });
 
+  // The path of each topic by its id, built once per change of the tree, for the rows of the Words screen.
+  const topicPaths = $derived(new Map(flatten(topics).map((e) => [e.id, e.path])));
+
   function select(id: number) {
     if (id === selected && !standalone(view)) return;
     leave(() => {
@@ -274,7 +277,7 @@
         {/key}
       {/if}
     {:else if view === "words"}
-      <Words topicPath={(id) => flatten(topics).find((e) => e.id === id)?.path ?? ""} openTopic={select} />
+      <Words topicPath={(id) => topicPaths.get(id) ?? ""} openTopic={select} />
     {:else if view === "help"}
       <Help />
     {:else if view === "profiles"}

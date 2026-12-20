@@ -58,7 +58,12 @@ describe("the Words screen", () => {
     expect(api.highlightWords).toHaveBeenLastCalledWith(null, { item_id: 9, skip: 0 });
     expect(texts(target)).toEqual(["tea", "cup", "milk", "later"]);
     expect(target.textContent).not.toContain("Show more");
-    target.querySelector<HTMLElement>("li button")!.click();
+    // The link is the topic's: the note's title is plain text beside it.
+    const link = target.querySelector<HTMLElement>("li button")!;
+    expect(link.textContent).toBe("Languages > English");
+    expect(link.title).toBe("Open the topic Languages > English");
+    expect(target.textContent).toContain("Highlights shown: 4");
+    link.click();
     expect(openTopic).toHaveBeenCalledWith(2);
   });
 

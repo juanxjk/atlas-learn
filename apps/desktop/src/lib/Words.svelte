@@ -6,7 +6,8 @@
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
 
-  // The highlights of every note that carry a learning status or a note, in one list. The core reads only the notes
+  // The highlights of every note that carry a learning status or a note, in one list: one row per highlight, so a word
+  // highlighted in several places is listed (and counted) once for each, with its own note and status. The core reads only the notes
   // that have such highlights, a page at a time; the list is read when the screen opens and filtered here, so typing in
   // the filter never asks the core again.
   let { topicPath, openTopic }: { topicPath: (id: number) => string; openTopic: (id: number) => void } = $props();
@@ -76,6 +77,7 @@
 {:else if loaded}
   <ul class="m-0 list-none p-0">
     {#each shown as word (wordKey(word))}
+      {@const path = topicPath(word.topic_id)}
       <li class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-line py-1.5">
         <strong class="break-words">{word.text}</strong>
         {#if word.status}
@@ -84,13 +86,11 @@
           </span>
         {/if}
         {#if word.note}<span class="text-muted break-words">{word.note}</span>{/if}
-        <button
-          class="ml-auto cursor-pointer border-0 bg-transparent p-0 text-[.85rem] text-accent hover:underline"
-          title={t("words.open", { topic: topicPath(word.topic_id) })}
-          onclick={() => openTopic(word.topic_id)}
-        >
-          {word.title} · {topicPath(word.topic_id)}
-        </button>
+        <span class="ml-auto inline-flex items-baseline gap-1.5 text-[.85rem]">
+          <span class="text-muted break-words">{word.title}</span>
+          <!-- The app opens a topic, not a note: the link is the topic's, and says so. -->
+          <button class="cursor-pointer border-0 bg-transparent p-0 text-accent hover:underline" title={t("words.open", { topic: path })} onclick={() => openTopic(word.topic_id)}>{path}</button>
+        </span>
       </li>
     {/each}
   </ul>
