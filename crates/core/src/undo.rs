@@ -313,9 +313,10 @@ mod tests {
             .unwrap();
         db.set_highlight_notes(
             id,
-            &[crate::highlight_notes::HighlightNote {
+            &[crate::highlight_notes::HighlightChange {
                 id: "k7f2m9qa".into(),
-                note: "a hot drink".into(),
+                note: Some("a hot drink".into()),
+                status: None,
             }],
         )
         .unwrap();

@@ -128,7 +128,9 @@ CREATE TABLE learned (
 CREATE TABLE highlight_notes (
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
-  note TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '' CHECK (status IN ('', 'study', 'known')),
+  card_key TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (item_id, hid)
 );
 ";
@@ -148,7 +150,9 @@ const MIGRATE_2_TO_3: &str = "
 CREATE TABLE IF NOT EXISTS highlight_notes (
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
-  note TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '' CHECK (status IN ('', 'study', 'known')),
+  card_key TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (item_id, hid)
 );
 ";
@@ -1262,6 +1266,21 @@ mod migrate_tests {
             db.conn
                 .execute(
                     "INSERT INTO highlight_notes (item_id, hid, note) VALUES (7, 'abc', 'n')",
+                    [],
+                )
+                .is_err()
+        );
+        // It keeps a learning status and refuses any other.
+        db.conn
+            .execute(
+                "INSERT INTO highlight_notes (item_id, hid, status) VALUES (7, 'efgh', 'known')",
+                [],
+            )
+            .unwrap();
+        assert!(
+            db.conn
+                .execute(
+                    "INSERT INTO highlight_notes (item_id, hid, status) VALUES (7, 'ijkl', 'plain')",
                     [],
                 )
                 .is_err()
