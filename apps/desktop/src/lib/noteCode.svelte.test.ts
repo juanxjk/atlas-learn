@@ -17,7 +17,8 @@ vi.mock("./context", () => ({ useApi: () => api }));
 import { defaultColor } from "./defaultColor.svelte";
 import { drafts } from "./drafts.svelte";
 import { setLocale, t } from "./i18n.svelte";
-import { createNoteCode, runBlocked, type NoteCode } from "./noteCode.svelte";
+import type { CodeBlock } from "./markdown";
+import { createNoteCode, fileNameFor, runBlocked, type NoteCode } from "./noteCode.svelte";
 import NoteHighlights from "./NoteHighlights.svelte";
 import { sentenceOfMark } from "./sentences";
 
@@ -55,6 +56,7 @@ function hold() {
 
 let code: NoteCode;
 let own: ReturnType<typeof vi.fn<(id: number) => Promise<boolean>>>;
+const opened = vi.fn((_block: CodeBlock) => {});
 const mounted: ReturnType<typeof mount>[] = [];
 const change = vi.fn(async (_body: string) => {});
 
@@ -64,7 +66,8 @@ beforeEach(() => {
   change.mockReset();
   change.mockImplementation(async () => {});
   own = vi.fn(async () => true);
-  code = createNoteCode({ noteOwn: (id) => own(id), profile: () => "p" });
+  opened.mockReset();
+  code = createNoteCode({ noteOwn: (id) => own(id), profile: () => "p", open: (block) => opened(block) });
   for (const key of Object.keys(drafts.accepted)) delete drafts.accepted[key];
   defaultColor.marker = false;
   defaultColor.eraser = false;
@@ -116,6 +119,7 @@ async function open(...sources: string[]) {
 }
 const tools = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>("[data-note-ui]")];
 const runOf = (root: ParentNode, at = 0) => tools(root)[at].querySelector<HTMLButtonElement>("[data-part=run]")!;
+const openOf = (root: ParentNode, at = 0) => tools(root)[at].querySelector<HTMLButtonElement>("[data-part=open]")!;
 const press = async (button: HTMLElement) => {
   button.click();
   await settle();
@@ -175,7 +179,12 @@ describe("running a code block of a note", () => {
 
   it("runs JavaScript in JavaScript, and gives no Run to other languages or to indented code", async () => {
     const { target } = await open("```js\nconsole.log(1)\n```\n\n```python\nprint(1)\n```\n\n    indented\n\n```\nplain\n```");
-    expect(tools(target)).toHaveLength(1);
+    // Every fenced block can be opened; only the JavaScript one runs, and the others say nothing about running.
+    expect(tools(target)).toHaveLength(3);
+    expect(tools(target).map((t) => !!t.querySelector("[data-part=run]"))).toEqual([true, false, false]);
+    expect(tools(target)[1].textContent).not.toContain(t("run.notRunnable"));
+    expect(tools(target)[1].querySelector("[role=group]")?.getAttribute("aria-label")).toBe(t("noteCode.tools", { language: "Python" }));
+    expect(tools(target)[2].querySelector("[role=group]")?.getAttribute("aria-label")).toBe(t("noteCode.toolsPlain"));
     expect(tools(target)[0].querySelector("[role=group]")?.getAttribute("aria-label")).toBe(t("noteCode.tools", { language: "JavaScript" }));
     await press(runOf(target));
     expect(runs()).toEqual([["run_script", { language: "javascript", source: "console.log(1)" }]]);
@@ -490,5 +499,70 @@ describe("the tools and highlights", () => {
     flushSync();
     expect(target.querySelector("pre")).not.toBeNull();
     expect(tools(target)).toEqual([]);
+  });
+});
+
+describe("opening a block in an editor", () => {
+  it("hands Lua and JavaScript to the Scratchpad and other code to a new draft, and runs nothing", async () => {
+    const { target } = await open("```lua\nprint(1)\n```\n\n```js\nlog()\n```\n\n```python\nprint('p')\n```");
+    await press(openOf(target, 0));
+    await press(openOf(target, 1));
+    await press(openOf(target, 2));
+    expect(opened.mock.calls.map(([block]) => [block.run, block.lang, block.text])).toEqual([
+      ["lua", "lua", "print(1)"],
+      ["javascript", "js", "log()"],
+      [null, "python", "print('p')"],
+    ]);
+    expect(runs()).toEqual([]);
+  });
+
+  it("asks for the tick first for code of a note that is not own, and opens nothing until then", async () => {
+    own.mockImplementation(async () => false);
+    const { target } = await open("```python\nprint(1)\n```");
+    await press(openOf(target));
+    expect(opened).not.toHaveBeenCalled();
+    const tick = tools(target)[0].querySelector<HTMLInputElement>("input[type=checkbox]")!;
+    expect(document.activeElement).toBe(tick);
+    tick.click();
+    flushSync();
+    expect(opened).not.toHaveBeenCalled();
+    await press(openOf(target));
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(runs()).toEqual([]);
+  });
+
+  it("stops a run going on when a block is opened, and drops its late output", async () => {
+    const held = hold();
+    const { target } = await open("```lua\nwhile true do end\n```\n\n```python\nx\n```");
+    await press(runOf(target, 0));
+    await press(openOf(target, 1));
+    expect(stops()).toBe(1);
+    expect(opened).toHaveBeenCalledTimes(1);
+    await held.finish(ok("late"));
+    expect(target.textContent).not.toContain("late");
+  });
+
+  it("names the new file by a fixed choice per language, never by the word after the fence", () => {
+    const block = (lang: string) => ({ lang, run: null });
+    for (const [lang, name] of [
+      ["python", "example.py"],
+      ["ts", "example.ts"],
+      ["typescript", "example.ts"],
+      ["rust", "example.rs"],
+      ["c++", "example.cpp"],
+      ["latex", "example.tex"],
+      ["html", "example.html"],
+      ["dockerfile", "snippet.txt"],
+      ["text", "snippet.txt"],
+      ["", "snippet.txt"],
+      ['"><img', "snippet.txt"],
+      ["a".repeat(5000), "snippet.txt"],
+      [`py${RLO}`, "snippet.txt"],
+      ["../../etc/passwd", "snippet.txt"],
+    ]) {
+      expect(fileNameFor(block(lang)), lang.slice(0, 20)).toBe(name);
+    }
+    expect(fileNameFor({ lang: "mjs", run: "javascript" })).toBe("example.js");
+    expect(fileNameFor({ lang: "lua", run: "lua" })).toBe("example.lua");
   });
 });

@@ -10,7 +10,7 @@
   import Wrench from "@lucide/svelte/icons/wrench";
   import { onMount, untrack } from "svelte";
   import Help from "./Help.svelte";
-  import { appVersion, failure, type Topic } from "./api";
+  import { appVersion, failure, type Language, type Topic } from "./api";
   import { provideApi } from "./context";
   import { warningText } from "./errors";
   import { t } from "./i18n.svelte";
@@ -213,6 +213,18 @@
   // The path of each topic by its id, built once per change of the tree, for the rows of the Words screen.
   const topicPaths = $derived(new Map(flatten(topics).map((e) => [e.id, e.path])));
 
+  /** The code of a note on its way to the Scratchpad, until the Scratchpad has taken it. */
+  let scratchCode = $state<{ language: Language; text: string } | null>(null);
+  /** Opens the Scratchpad with the code of a block of a note. Nothing runs. */
+  function openScratchpad(code: { language: Language; text: string }) {
+    leave(() => {
+      notice = "";
+      scratchCode = code;
+      view = "run";
+      refresh();
+    });
+  }
+
   /** Opens the topic of a note and brings the note into view. */
   function openNote(topicId: number, itemId: number) {
     leave(() => {
@@ -289,7 +301,7 @@
     {:else if view === "tools"}
       <StudyTools challenges={() => challenges(null)} scratchpad={() => open("run")} words={() => open("words")} />
     {:else if view === "run"}
-      <Scratchpad saved={refresh} />
+      <Scratchpad saved={refresh} incoming={scratchCode} taken={() => (scratchCode = null)} />
     {:else if view === "challenges"}
       {#if challenge === null}
         <Challenges open={challenges} added={refresh} />
@@ -323,7 +335,7 @@
       </header>
       {#key `${view}:${current.id}`}
         {#if view === "browse"}
-          <Browse topic={current.id} done={refresh} openChallenge={challenges} focus={focusItem} focusDone={() => (focusItem = null)} />
+          <Browse topic={current.id} done={refresh} openChallenge={challenges} focus={focusItem} focusDone={() => (focusItem = null)} {openScratchpad} />
         {:else if view === "drill"}
           <Drill topic={current.id} done={refresh} />
         {:else}

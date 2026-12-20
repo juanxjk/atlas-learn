@@ -4,7 +4,7 @@
     import X from "@lucide/svelte/icons/x";
   import { onDestroy, onMount, tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import { failure, type CodeItem, type Failure, type Outcome } from "./api";
+  import { failure, type CodeContent, type CodeFile, type CodeItem, type Failure, type Outcome } from "./api";
   import { consentKey } from "./codeConsent";
   import { MAX_FILES, checkFileName, draftChanged, fileChanged, fromDraft, newFile, runLanguage, setFirstLanguage, toDraft, type DraftFile } from "./codeDraft";
   import CodeWorkbench from "./CodeWorkbench.svelte";
@@ -23,14 +23,27 @@
 
   const api = useApi();
 
-  let { topic, item = null, close }: { topic: number; item?: CodeItem | null; close: (saved: boolean) => void } =
-    $props();
+  let {
+    topic,
+    item = null,
+    files,
+    close,
+  }: {
+    topic: number;
+    item?: CodeItem | null;
+    /** For a new item: the files it starts with (the code of a note's block), as if it had been opened with them. */
+    files?: CodeFile[];
+    close: (saved: boolean) => void;
+  } = $props();
 
   // The editor works on a copy taken when it opens.
   // svelte-ignore state_referenced_locally
   const start = item;
-  let draft = $state(toDraft(start?.content));
-  const opened = toDraft(start?.content);
+  // svelte-ignore state_referenced_locally
+  const given: CodeContent | undefined = !start && files?.length ? { type: "code", title: "", description: "", tags: [], files: files.map((f) => ({ ...f })) } : undefined;
+  let draft = $state(toDraft(start?.content ?? given));
+  // What it was opened with: given files are not an edit, so Cancel asks nothing until they change.
+  const opened = toDraft(start?.content ?? given);
   // A new item starts with a title, so a quick snippet needs none typed. It is not an edit, and typing replaces it.
   if (!start) opened.title = draft.title = t("code.defaultTitle");
   let selected = $state(0);
@@ -245,7 +258,7 @@
       <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("code.descriptionPreview")}><Markdown source={draft.description} /></section>
     {/if}
     <div>{t("editor.tags")} <TagInput bind:tags={draft.tags} /></div>
-    {#if !start}
+    {#if !start && !given}
       <label class="inline-block">
         {t("code.language")}
         <select

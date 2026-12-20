@@ -1,10 +1,11 @@
-// The Run button under the code blocks of the notes of a Browse page. One run at a time for the whole page; nothing runs
-// unless Run is pressed. The buttons sit in the rendered note, in a `data-note-ui` subtree that the highlight code skips,
+// The Run and Open buttons under the code blocks of the notes of a Browse page. One run at a time for the whole page;
+// nothing runs unless Run is pressed, and Open only hands the text to an editor. The buttons sit in the rendered note, in a `data-note-ui` subtree that the highlight code skips,
 // and are drawn again after every render; what they show (a run, its output, the tick) lives here, by block.
 import { LanguageDescription } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { mount, unmount } from "svelte";
 import type { Outcome } from "./api";
+import { checkFileName } from "./codeDraft";
 import { byteSize, MAX_RUN_BYTES } from "./codeStatus";
 import { formatNumber, t } from "./i18n.svelte";
 import { codeBlocks, pairCodeBlocks, type CodeBlock } from "./markdown";
@@ -28,6 +29,24 @@ export function languageName(block: Pick<CodeBlock, "lang" | "run">): string | n
   return block.lang ? (LanguageDescription.matchLanguageName(languages, block.lang, false)?.name ?? null) : null;
 }
 
+/** Extensions a language is better known by than the first one language-data lists for it. */
+const PREFERRED: Record<string, string> = { Python: "py", LaTeX: "tex" };
+
+/**
+ * The name a block gets as a new file: `example.<extension>` for a language the app knows, from a fixed choice per
+ * language, or `snippet.txt`. Never made from the word after the fence.
+ */
+export function fileNameFor(block: Pick<CodeBlock, "lang" | "run">): string {
+  if (block.run) return block.run === "lua" ? "example.lua" : "example.js";
+  const language = block.lang ? LanguageDescription.matchLanguageName(languages, block.lang, false) : null;
+  const extension = language
+    ? (PREFERRED[language.name] ??
+      language.extensions.find((e) => /^[a-z0-9]{1,10}$/.test(e) && LanguageDescription.matchFilename(languages, `example.${e}`) === language))
+    : undefined;
+  const name = extension ? `example.${extension}` : "snippet.txt";
+  return checkFileName(name, [], -1) === null ? name : "snippet.txt";
+}
+
 /** What the buttons of one block show. */
 export type BlockView = {
   /** This block's run is going on: its button is Stop. */
@@ -40,8 +59,11 @@ export type BlockView = {
   result: { outcome: Outcome | null; error: string } | null;
 };
 
-/** Call while a component starts (it holds a run session); `dispose` when the page is left. */
-export function createNoteCode(options: { noteOwn: (id: number) => Promise<boolean>; profile: () => string }) {
+/**
+ * Call while a component starts (it holds a run session); `dispose` when the page is left. `open` takes a block to an
+ * editor; the page is left for it, so a run going on stops.
+ */
+export function createNoteCode(options: { noteOwn: (id: number) => Promise<boolean>; profile: () => string; open?: (block: CodeBlock) => void }) {
   const session = createRunSession();
   const ownership = createOwnership(options.noteOwn);
   /** The block whose run is going on, by `stateKey`. */
@@ -84,17 +106,13 @@ export function createNoteCode(options: { noteOwn: (id: number) => Promise<boole
 
   /** Draws the tools of a note's code blocks into `root`, which holds `render(source)`, and takes them away again. */
   function attach(root: HTMLElement, note: NoteRef, source: string): () => void {
-    const pairs = pairCodeBlocks(root, codeBlocks(source)).filter(({ block }) => block.run !== null);
+    const pairs = pairCodeBlocks(root, codeBlocks(source)).filter(({ block }) => block.fenced);
     const keys = new Set(pairs.map(({ block }) => stateKey(note.id, block)));
     // What belonged to blocks of this note that are gone (its text was saved changed) goes with them.
     const prefix = `${note.id}\u0000`;
     for (const list of [results, gates]) for (const key of Object.keys(list)) if (key.startsWith(prefix) && !keys.has(key)) delete list[key];
     // A run of a block that is gone can no longer be seen or stopped.
-    if (running?.startsWith(prefix) && !keys.has(running)) {
-      ticket++;
-      running = null;
-      session.stop();
-    }
+    if (running?.startsWith(prefix) && !keys.has(running)) leave();
     shown.set(note.id, keys);
     if (pairs.length > 0) ownership.want(note.id, note.revision);
     const hosts: HTMLElement[] = [];
@@ -128,9 +146,30 @@ export function createNoteCode(options: { noteOwn: (id: number) => Promise<boole
     };
   }
 
+  /** The list of notes was left for an editor: a run stops, and its result is dropped when it comes. */
+  function leave() {
+    if (running === null) return;
+    ticket++;
+    running = null;
+    session.stop();
+  }
+
+  /** Takes a block to an editor, on its Open button only; nothing runs. "gated" when the tick is asked for first. */
+  function open(note: NoteRef, block: CodeBlock): "opened" | "gated" | "refused" {
+    if (closed || !block.fenced || !options.open) return "refused";
+    if (!allowed(note, block)) {
+      gates[stateKey(note.id, block)] = true;
+      return "gated";
+    }
+    leave();
+    options.open(block);
+    return "opened";
+  }
+
   const controller = {
     attach,
     run,
+    open,
     view(note: NoteRef, block: CodeBlock): BlockView {
       const key = stateKey(note.id, block);
       return {
@@ -148,13 +187,7 @@ export function createNoteCode(options: { noteOwn: (id: number) => Promise<boole
     stop() {
       session.stop();
     },
-    /** The list of notes was left for an editor: a run stops, and its result is dropped when it comes. */
-    leave() {
-      if (running === null) return;
-      ticket++;
-      running = null;
-      session.stop();
-    },
+    leave,
     /** The page was left: the run stops, and nothing that arrives later is shown. */
     dispose() {
       closed = true;

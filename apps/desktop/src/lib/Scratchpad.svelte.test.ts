@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Pins what the scratchpad does today, so that moving it onto a shared editor changes none of it.
+import { undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,8 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 
+import { t } from "./i18n.svelte";
 import Scratchpad from "./Scratchpad.svelte";
-import { scratch } from "./scratch.svelte";
+import { scratch, STARTER } from "./scratch.svelte";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect = () => new DOMRect();
@@ -143,5 +145,67 @@ describe("scratchpad", () => {
     expect(target.querySelector('[data-example="classes"]')).not.toBeNull();
     expect(target.querySelector('[data-example="coroutines"]')).toBeNull();
     expect(scratch.source.javascript).toBe(defaults.javascript);
+  });
+});
+
+describe("code opened from a note", () => {
+  async function openWith(language: "lua" | "javascript", text: string) {
+    const target = document.body.appendChild(document.createElement("div"));
+    const taken = vi.fn();
+    mounted.push(mount(Scratchpad, { target, props: { saved: () => {}, incoming: { language, text }, taken } }));
+    await settle();
+    flushSync();
+    return { target, taken };
+  }
+  const confirm = (target: HTMLElement) => target.querySelector<HTMLElement>("[role=alertdialog]");
+
+  it("replaces the starting text once the editor is there, in one change Undo takes back, and runs nothing", async () => {
+    const { target, taken } = await openWith("lua", "print('from the note')");
+    expect(view(target).state.doc.toString()).toBe("print('from the note')");
+    expect(scratch.source.lua).toBe("print('from the note')");
+    expect(confirm(target)).toBeNull();
+    expect(taken).toHaveBeenCalledTimes(1);
+    undo(view(target));
+    expect(view(target).state.doc.toString()).toBe(STARTER.lua);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("asks before replacing text the user changed, and Escape changes nothing", async () => {
+    scratch.source.lua = "-- my own work\n";
+    const { target } = await openWith("lua", "print(2)");
+    expect(view(target).state.doc.toString()).toBe("-- my own work\n");
+    const box = confirm(target)!;
+    expect(box.textContent).toContain(t("noteCode.replaceAsk"));
+    expect(document.activeElement).toBe(box.querySelector("[data-cancel]"));
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    flushSync();
+    expect(confirm(target)).toBeNull();
+    expect(scratch.source.lua).toBe("-- my own work\n");
+  });
+
+  it("replaces changed text after Replace, and Undo brings it back", async () => {
+    scratch.source.lua = "-- my own work\n";
+    const { target } = await openWith("lua", "print(3)");
+    confirm(target)!.querySelector<HTMLButtonElement>("[data-replace]")!.click();
+    flushSync();
+    expect(scratch.source.lua).toBe("print(3)");
+    undo(view(target));
+    expect(scratch.source.lua).toBe("-- my own work\n");
+  });
+
+  it("asks nothing when the editor already holds the same code", async () => {
+    scratch.source.lua = "print(4)";
+    const { target } = await openWith("lua", "print(4)");
+    expect(confirm(target)).toBeNull();
+    expect(view(target).state.doc.toString()).toBe("print(4)");
+  });
+
+  it("switches to JavaScript for JavaScript code and leaves the Lua text alone", async () => {
+    scratch.source.lua = "-- keep me\n";
+    const { target } = await openWith("javascript", "console.log(5)");
+    expect(scratch.language).toBe("javascript");
+    expect(target.querySelector("select")!.value).toBe("javascript");
+    expect(scratch.source.javascript).toBe("console.log(5)");
+    expect(scratch.source.lua).toBe("-- keep me\n");
   });
 });
