@@ -17,7 +17,7 @@ A drill key records a review, so doubtful presses do nothing: in a field or edit
 
 The mapping is in `apps/desktop/src/lib/shortcuts.ts`. A new dialog or menu must be a `<dialog>`, have `role="dialog"`, `"alertdialog"` or `"menu"`, or use the `.menu` class, or keys will act behind it.
 
-The command picker (`CommandPicker.svelte`, filtering in `commandPicker.ts`) lists the screens (Study tools, and Challenges, Words and the Scratchpad directly), the theme and language settings, the actions of the open topic, creating a topic and every topic. Typing narrows the list: every word must match, as a run of letters or spread out, ignoring case and accents. It does not open over another dialog or menu, and it is a `<dialog>`, so drill keys stay off behind it. Running a command asks first when there are unsaved changes, like the sidebar does.
+The command picker (`CommandPicker.svelte`, filtering in `commandPicker.ts`) lists the screens (Study tools, and Challenges, Highlights and the Scratchpad directly), the theme and language settings, the actions of the open topic, creating a topic and every topic. Typing narrows the list: every word must match, as a run of letters or spread out, ignoring case and accents. It does not open over another dialog or menu, and it is a `<dialog>`, so drill keys stay off behind it. Running a command asks first when there are unsaved changes, like the sidebar does.
 
 Limits: digits are read from the typed character, so layouts that need Shift for digits use the number pad or the buttons. Exams have no shortcuts. Keys cannot be changed.
 

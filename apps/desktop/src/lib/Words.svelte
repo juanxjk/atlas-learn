@@ -2,11 +2,12 @@
   import BookOpen from "@lucide/svelte/icons/book-open";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Layers from "@lucide/svelte/icons/layers";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { failure, type HighlightStatus, type HighlightWord, type WordsCursor } from "./api";
   import { useApi } from "./context";
   import { escapeMarkdown, phraseFront } from "./escapeMarkdown";
   import { t } from "./i18n.svelte";
+  import { outside } from "./outside.svelte";
 
   // The highlights of every note that carry a learning status or a note, in one list: one row per highlight, so a word
   // highlighted in several places is listed (and counted) once for each, with its own note and status. The core reads only the notes
@@ -24,6 +25,26 @@
   let status = $state<"all" | HighlightStatus>("all");
 
   const wordKey = (w: HighlightWord) => `${w.item_id}:${w.id}`;
+
+  // Another program (an AI agent) wrote to the profile: the list is read again from the start, so a card is never made
+  // from a word or note that has changed since it was loaded. A write that lands while a page is being read waits for it.
+  let again = false;
+  async function reload() {
+    if (busy) {
+      again = true;
+      return;
+    }
+    loaded = false;
+    next = null;
+    await more();
+  }
+  let seenOutside = outside.count;
+  $effect(() => {
+    const now = outside.count;
+    if (now === seenOutside) return;
+    seenOutside = now;
+    untrack(() => void reload());
+  });
 
   async function more() {
     if (busy) return;
@@ -45,26 +66,14 @@
       error = failure(e).message;
     }
     busy = false;
+    if (again) {
+      again = false;
+      void reload();
+    }
   }
   onMount(() => {
     void more();
   });
-
-  // The word's card: the word on the front, its note on the back (the sentence is in the note's text, which this screen
-  // does not read; the note's cards dialog adds it). Made once; a word that has its card shows that instead.
-  let making = $state<string | null>(null);
-  async function makeCard(word: HighlightWord) {
-    if (making || word.card || !word.note.trim()) return;
-    making = wordKey(word);
-    error = "";
-    try {
-      await api.createHighlightCards(word.item_id, [{ id: word.id, front: phraseFront(word.text, ""), back: escapeMarkdown(word.note) }]);
-      words = words.map((w) => (w.item_id === word.item_id && w.id === word.id ? { ...w, card: true } : w));
-    } catch (e) {
-      error = failure(e).message;
-    }
-    making = null;
-  }
 
   const shown = $derived.by(() => {
     const wanted = filter.trim().toLowerCase();
@@ -74,6 +83,32 @@
         (!wanted || w.text.toLowerCase().includes(wanted) || w.note.toLowerCase().includes(wanted) || w.title.toLowerCase().includes(wanted)),
     );
   });
+  // The cards of the To learn tab: one per shown word that has a note and no card yet, made note by note (500 at most per
+  // call). The word is on the front and its note on the back; the sentence is in the note's text, which this screen does
+  // not read, so the note's own cards dialog is the way to get it on the front.
+  let making = $state(false);
+  const makeable = $derived(shown.filter((w) => !w.card && w.note.trim() !== ""));
+  async function makeCards() {
+    if (making || makeable.length === 0) return;
+    making = true;
+    error = "";
+    const byNote = new Map<number, HighlightWord[]>();
+    for (const w of makeable) byNote.set(w.item_id, [...(byNote.get(w.item_id) ?? []), w]);
+    try {
+      for (const [itemId, group] of byNote) {
+        for (let at = 0; at < group.length; at += 500) {
+          const part = group.slice(at, at + 500);
+          await api.createHighlightCards(itemId, part.map((w) => ({ id: w.id, front: phraseFront(w.text, ""), back: escapeMarkdown(w.note) })));
+          const done = new Set(part.map(wordKey));
+          words = words.map((w) => (done.has(wordKey(w)) ? { ...w, card: true } : w));
+        }
+      }
+    } catch (e) {
+      error = failure(e).message;
+    }
+    making = false;
+  }
+
   // The status tabs, each with how many of the loaded words it holds (the text filter applies within a tab).
   const TABS: ("all" | HighlightStatus)[] = ["all", "study", "known", ""];
   const tabName = (tab: "all" | HighlightStatus) => (tab === "all" ? t("words.tabAll") : tab === "study" ? t("phrases.statusStudy") : tab === "known" ? t("phrases.knownBtn") : t("words.noStatus"));
@@ -116,6 +151,9 @@
   </div>
   <input class="field !w-56 mb-1.5" type="search" bind:value={filter} placeholder={t("words.filter")} aria-label={t("words.filter")} />
   {#if loaded}<small class="text-muted" role="status">{t("words.count", { count: shown.length })}</small>{/if}
+  {#if status === "study" && makeable.length > 0}
+    <button class="btn !gap-1 !px-2 !py-0.5 mb-1.5 text-[.85rem]" disabled={making} onclick={makeCards}><Layers size={14} />{t("words.makeCards", { count: makeable.length })}</button>
+  {/if}
 </div>
 {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
 <div role="tabpanel" id="words-panel" aria-labelledby="words-tab-{TABS.indexOf(status)}">
@@ -136,16 +174,6 @@
         <span class="ml-auto inline-flex items-center gap-1.5 text-[.85rem]">
           {#if word.card}
             <span class="inline-flex items-center gap-1 text-muted"><Layers size={14} />{t("phrases.cardsMade")}</span>
-          {:else}
-            <button
-              class="tool-btn !size-7 shrink-0"
-              aria-label={t("phrases.cardOne", { phrase: word.text })}
-              title={word.note.trim() ? t("phrases.cardOne", { phrase: word.text }) : t("words.cardNeedsNote")}
-              disabled={!word.note.trim() || making !== null}
-              onclick={() => makeCard(word)}
-            >
-              <Layers size={14} />
-            </button>
           {/if}
           <span class="text-muted break-words">{word.title}</span>
           <!-- The app opens a topic, not a note: the link is the topic's, and says so. -->

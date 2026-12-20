@@ -28,4 +28,4 @@ The main window's size, position and maximized state are saved by `tauri-plugin-
 
 ## Sidebar
 
-Below the topic tree the sidebar holds **Study tools** and **Import**. Study tools (`StudyTools.svelte`, view `tools` in `Workspace.svelte`) is a page of cards grouped by area: Programming (Challenges, Scratchpad) and Languages (Words). Each card opens that tool's own screen; the Study tools row stays current while the page or any of its tools is open. A new tool is a new card. Import stays in the sidebar because it serves every topic.
+Below the topic tree the sidebar holds **Study tools** and **Import**. Study tools (`StudyTools.svelte`, view `tools` in `Workspace.svelte`) is a page of cards grouped by area: Programming (Challenges, Scratchpad) and Languages (Highlights). Each card opens that tool's own screen; the Study tools row stays current while the page or any of its tools is open. A new tool is a new card. Import stays in the sidebar because it serves every topic.
