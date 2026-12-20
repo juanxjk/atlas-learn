@@ -809,4 +809,12 @@ export const es: Record<Entry, string> = {
   "video.player.consentTitle": "¿Cargar el reproductor de video?",
   "video.player.consentBody": "El reproductor viene de YouTube. Al cargarlo, la app se conecta a YouTube y a Google, que pueden ver tu dirección de red y que abriste este video. Si cancelas, no se envía nada.",
   "rejected.videoStored": "El video guardado con esta nota no es válido, así que no se muestra.",
+  "video.transcript": "Transcripción",
+  "video.transcript.empty": "Este video aún no tiene transcripción.",
+  "video.transcript.filter": "Buscar en la transcripción",
+  "video.transcript.count": "{shown} de {total} líneas",
+  "video.transcript.noMatch": "Ninguna línea coincide.",
+  "video.transcript.more": "Mostrar más líneas (faltan {count})",
+  "video.seekTo": "Ir a {time} en el video",
+  "video.insertTime": "Insertar el tiempo del video",
 };

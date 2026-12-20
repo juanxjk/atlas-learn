@@ -3,6 +3,7 @@ import DOMPurify from "dompurify";
 import katex from "katex";
 import { Marked, type TokenizerAndRendererExtension } from "marked";
 import { type Marker, parseMarkers } from "./highlightSyntax";
+import { parseTime, TIME_TOKEN } from "./videoTime";
 
 const escape = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -38,8 +39,24 @@ function math(name: string, level: "block" | "inline", rule: RegExp, display: bo
   };
 }
 
+/**
+ * A time in a note, `[1:30]`, is marked with a span so that a player can make it a button afterwards. It is only a
+ * marker: with no player the text is just text. Code, links and an escaped bracket never reach this rule.
+ */
+const time: TokenizerAndRendererExtension = {
+  name: "videoTime",
+  level: "inline",
+  start: (src) => src.indexOf("["),
+  tokenizer(src) {
+    const match = TIME_TOKEN.exec(src);
+    if (match && parseTime(match[1]) !== null) return { type: "videoTime", raw: match[0], time: match[1] };
+  },
+  renderer: (token) => `<span class="md-time">[${escape(token.time)}]</span>`,
+};
+
 const marked = new Marked({
   extensions: [
+    time,
     math("blockMath", "block", /^\$\$([\s\S]+?)\$\$(?:\n|$)/, true),
     math("inlineMath", "inline", /^\$((?:\\.|[^$\\\n])+?)\$/, false),
   ],

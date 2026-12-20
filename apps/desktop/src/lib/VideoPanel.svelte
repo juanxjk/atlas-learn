@@ -4,15 +4,18 @@
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import { outside } from "./outside.svelte";
+  import Transcript from "./Transcript.svelte";
   import VideoPlayer from "./VideoPlayer.svelte";
 
-  /** The video of a note: its title and the player. A note with no video shows nothing. */
+  /** The video of a note: its title, the player and the transcript. A note with no video shows nothing. */
   let { itemId, ready = $bindable(false), has = $bindable(false) }: { itemId: number; ready?: boolean; has?: boolean } = $props();
 
   const api = useApi();
   let video = $state<VideoNote | null>(null);
   let error = $state("");
   let player = $state<VideoPlayer>();
+  /** The time the player last reported, which marks the line of the transcript being said. */
+  let now = $state<number | null>(null);
 
   async function load() {
     try {
@@ -47,6 +50,7 @@
 {#if video}
   <section class="mb-3" aria-label={t("video.panel")}>
     <p class="mb-2 mt-0"><strong>{video.title}</strong></p>
-    <VideoPlayer bind:this={player} {itemId} videoId={video.video_id} bind:ready />
+    <VideoPlayer bind:this={player} {itemId} videoId={video.video_id} bind:ready ontime={(seconds) => (now = seconds)} />
+    <Transcript lines={video.transcript} {now} seek={seek} />
   </section>
 {/if}

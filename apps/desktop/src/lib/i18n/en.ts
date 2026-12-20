@@ -809,6 +809,14 @@ export const en = {
   "video.player.consentTitle": "Load the video player?",
   "video.player.consentBody": "The player comes from YouTube. Loading it connects to YouTube and Google, which can see your network address and that you opened this video. If you cancel, nothing is sent.",
   "rejected.videoStored": "The video saved with this note is not valid, so it is not shown.",
+  "video.transcript": "Transcript",
+  "video.transcript.empty": "This video has no transcript yet.",
+  "video.transcript.filter": "Find in the transcript",
+  "video.transcript.count": "{shown} of {total} lines",
+  "video.transcript.noMatch": "No line matches.",
+  "video.transcript.more": "Show more lines ({count} left)",
+  "video.seekTo": "Go to {time} in the video",
+  "video.insertTime": "Insert the video's time",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

@@ -7,6 +7,7 @@
   import Sigma from "@lucide/svelte/icons/sigma";
   import SquareCode from "@lucide/svelte/icons/square-code";
   import X from "@lucide/svelte/icons/x";
+  import Clock from "@lucide/svelte/icons/clock";
   import { failure, type Failure, type HighlightChange } from "./api";
   import { useApi } from "./context";
   import { storeHeld, without } from "./heldNotes";
@@ -19,6 +20,7 @@
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
   import { codeLanguages } from "./languages";
   import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
+  import { insertTimeChange } from "./videoTime";
   import TagInput from "./TagInput.svelte";
   import VideoPanel from "./VideoPanel.svelte";
   import { leave, unsaved } from "./unsaved.svelte";
@@ -70,6 +72,19 @@
     }
     editor.dispatch({ changes: { from, to: end, insert: next.slice(from, nextEnd) } });
     body = next;
+  }
+  // The video of the note being edited, if it has one: its player gives the time to write into the text.
+  let panel = $state<VideoPanel>();
+  let has = $state(false);
+  let ready = $state(false);
+  // One function for the life of the editor, so the buttons made from the preview never keep an old one.
+  const seek = (seconds: number) => void panel?.seek(seconds);
+  /** Writes the player's time, `[m:ss]`, after the cursor, as one step of the editor's undo. */
+  function insertTime() {
+    if (!editor || !ready) return;
+    const change = insertTimeChange(editor.state, panel?.currentTime() ?? null);
+    if (change) editor.dispatch(change);
+    editor.focus();
   }
   const uid = $props.id();
   let view = $state<NoteView>(loadNoteView());
@@ -170,7 +185,7 @@
 <article class="panel" bind:this={root}>
   <h3>{start ? t("note.edit") : t("note.new")}</h3>
   <label>{t("note.title")} <input class="field" type="text" bind:value={title} placeholder={noteTitle("", body, t("note.untitled"))} /></label>
-  {#if start}<div class="mt-3"><VideoPanel itemId={start.id} /></div>{/if}
+  {#if start}<div class="mt-3"><VideoPanel bind:this={panel} bind:has bind:ready itemId={start.id} /></div>{/if}
   <div class="mb-2 mt-3 flex flex-wrap items-center gap-1.5">
     <div class="flex gap-1.5" role="tablist" aria-label={t("note.views")}>
       {#each views as id}
@@ -195,6 +210,9 @@
           {#if Icon}<Icon size={16} />{:else}<strong>B</strong>{/if}
         </button>
       {/each}
+      {#if has}
+        <button class="tool-btn" type="button" aria-label={t("video.insertTime")} title={t("video.insertTime")} disabled={!ready} onclick={insertTime}><Clock size={16} /></button>
+      {/if}
       <select class="select-field" aria-label={t("note.insertCode")} onchange={insertBlock}>
         <option value="" disabled selected>{t("note.codeBlock")}</option>
         {#each codeLanguages as { name, tag }}
@@ -214,7 +232,7 @@
     class:hidden={view !== "preview"}
     tabindex="0"
     class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
-  >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} change={changeBody} {draftNotes} onNotes={holdNotes} />{/if}</div>
+  >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} change={changeBody} {draftNotes} onNotes={holdNotes} seek={has ? seek : undefined} />{/if}</div>
   <div>{t("editor.tags")} <TagInput bind:tags /></div>
   {#if problem}
     <p class="text-bad">{problem.message}</p>

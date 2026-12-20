@@ -116,3 +116,13 @@ pre { white-space: pre-wrap; font-size: .85rem; }
   .code-split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; }
 }
 .code-page [hidden] { display: none; }
+
+/* A line of a video's transcript: a button when it has a time, plain text when it has none. */
+.tl { display: flex; gap: .6rem; align-items: baseline; width: 100%; box-sizing: border-box; padding: .2rem .45rem; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; }
+button.tl { cursor: pointer; }
+button.tl:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.tl[aria-current="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.tl-time { flex: none; color: var(--accent); font-variant-numeric: tabular-nums; }
+/* A time written in a note, made a button when a player is on the page. */
+.md-time-btn { display: inline; padding: 0 .15em; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.md-time-btn:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }

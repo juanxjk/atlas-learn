@@ -6,17 +6,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const createNote = vi.fn(async () => 1);
 const updateNote = vi.fn(async (_id: number, revision: number, ..._rest: unknown[]) => revision + 1);
 const setHighlightNotes = vi.fn(async (_id: number, _notes: unknown[]) => {});
+let video: unknown = null;
 vi.mock("./context", () => ({
   useApi: () => ({
     createNote,
     updateNote,
     highlightNotes: async () => [],
+    videoOf: async () => video,
     setHighlightNotes,
     setNotePhrases: vi.fn(),
   }),
 }));
 
 import NoteEditor from "./NoteEditor.svelte";
+import { forgetConsent } from "./videoConsent";
 import { NOTE_VIEW_KEY } from "./noteView";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
@@ -26,6 +29,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 const mounted: ReturnType<typeof mount>[] = [];
 
 beforeEach(() => {
+  video = null;
   localStorage.clear();
   createNote.mockClear();
 });
@@ -172,5 +176,53 @@ describe("note editor", () => {
       await settle();
       expect(fresh.querySelector("[role=region]")).not.toBeNull();
     });
+  });
+});
+
+describe("note editor with a video", () => {
+  const note = { id: 9, revision: 1, title: "t", body: "start", tags: [] };
+  const saved = { video_id: "dQw4w9WgXcQ", title: "A talk", lang: "en", source: "pasted", transcript: [{ t: 3, text: "hi" }] };
+  const insert = (target: HTMLElement) => target.querySelector<HTMLButtonElement>('button[aria-label="Insert the video\'s time"]');
+
+  // jsdom has no modal dialogs.
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    if (!this.hasAttribute("open")) return;
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+
+  it("has no Insert time button for a note with no video", async () => {
+    const target = open(note);
+    await settle();
+    expect(insert(target)).toBeNull();
+  });
+
+  it("has the button, disabled until the player is loaded, and writes the time as one undo step", async () => {
+    forgetConsent();
+    video = saved;
+    const target = open(note);
+    await settle();
+    const button = insert(target)!;
+    expect(button.disabled).toBe(true);
+    // The player is loaded after the user agrees.
+    target.querySelector<HTMLButtonElement>("section button.btn-primary")!.click();
+    flushSync();
+    [...document.querySelectorAll<HTMLButtonElement>("dialog button")].at(-1)!.click();
+    flushSync();
+    expect(button.disabled).toBe(false);
+    const frame = target.querySelector("iframe")!;
+    // Before the player has said any time there is nothing to write.
+    button.click();
+    const view = EditorView.findFromDOM(target.querySelector<HTMLElement>(".cm-editor")!)!;
+    expect(view.state.doc.toString()).toBe("start");
+    window.dispatchEvent(
+      new MessageEvent("message", { origin: "https://www.youtube-nocookie.com", source: frame.contentWindow, data: JSON.stringify({ event: "infoDelivery", info: { currentTime: 3723.9 } }) }),
+    );
+    view.dispatch({ selection: { anchor: 5 } });
+    button.click();
+    expect(view.state.doc.toString()).toBe("start[1:02:03]");
   });
 });

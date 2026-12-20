@@ -743,4 +743,23 @@ mod tests {
         assert!(Db::open_shared(&path).is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// The same table is read by `videoTime.test.ts`, so both languages read a time the same way.
+    #[test]
+    fn times_match_the_shared_table() {
+        let table: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/video_time_cases.json")).unwrap();
+        let parse = table["parse"].as_array().unwrap();
+        assert!(parse.len() >= 30);
+        for case in parse {
+            let text = case["text"].as_str().unwrap();
+            let want = case["seconds"].as_u64().map(|s| s as u32);
+            assert_eq!(parse_time(text), want, "parse {text:?}");
+        }
+        for case in table["format"].as_array().unwrap() {
+            let seconds = case["seconds"].as_u64().unwrap() as u32;
+            assert_eq!(format_time(seconds), case["text"].as_str().unwrap());
+            assert_eq!(parse_time(&format_time(seconds)), Some(seconds));
+        }
+    }
 }

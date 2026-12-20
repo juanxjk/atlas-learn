@@ -809,4 +809,12 @@ export const ptBR: Record<Entry, string> = {
   "video.player.consentTitle": "Carregar o player de vídeo?",
   "video.player.consentBody": "O player vem do YouTube. Ao carregá-lo, o app se conecta ao YouTube e ao Google, que podem ver seu endereço de rede e que você abriu este vídeo. Se você cancelar, nada é enviado.",
   "rejected.videoStored": "O vídeo salvo com esta nota não é válido, então não é mostrado.",
+  "video.transcript": "Transcrição",
+  "video.transcript.empty": "Este vídeo ainda não tem transcrição.",
+  "video.transcript.filter": "Buscar na transcrição",
+  "video.transcript.count": "{shown} de {total} linhas",
+  "video.transcript.noMatch": "Nenhuma linha corresponde.",
+  "video.transcript.more": "Mostrar mais linhas (faltam {count})",
+  "video.seekTo": "Ir para {time} no vídeo",
+  "video.insertTime": "Inserir o tempo do vídeo",
 };
