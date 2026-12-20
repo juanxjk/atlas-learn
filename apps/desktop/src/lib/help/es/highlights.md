@@ -36,7 +36,7 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 ## Sigue lo que sabes
 
 - Para hacer seguimiento de una palabra, selecciónala y elige **Por aprender** para algo que todavía quieres aprender, o **Ya sé** para algo que ya sabes (o pulsa `L` o `K`). Un texto que todavía no está resaltado se resalta con ese estado. Elegir el estado que el resaltado ya tiene lo quita, y el resaltado se queda.
-- Para marcar varias palabras a la vez, selecciónalas y elige **Palabras** (o pulsa `W`): cada palabra recibe un resaltado propio, marcado por aprender. El botón aparece cuando la selección tiene dos o más palabras y ningún resaltado todavía.
+- Para marcar varias palabras a la vez, selecciónalas y elige **Palabra por palabra** (o pulsa `W`): cada palabra recibe un resaltado propio, marcado por aprender. El botón aparece cuando la selección tiene dos o más palabras y ningún resaltado todavía.
 - En el panel de un resaltado, elige su **Estado de aprendizaje**: **Ninguno**, **Por aprender** o **Ya sé**. Una línea discontinua bajo las palabras significa que todavía las estás aprendiendo, y una línea doble significa que ya las sabes.
 - Encima del texto, la nota cuenta tus palabras: cuántas ya sabes y cuántas faltan por aprender. Una palabra resaltada más de una vez cuenta una sola vez.
 - En la lista de resaltados, muestra solo un estado, cambia el estado de una fila con el botón que tiene al lado, o marca filas y cambia su estado juntas.

@@ -665,7 +665,7 @@ export const es: Record<Entry, string> = {
   "phrases.knownTitle": "Marcar como sabida",
   "phrases.statusRow": "{phrase}: estado de aprendizaje",
   "phrases.statusNoneTitle": "Mantener resaltado, sin estado de aprendizaje",
-  "phrases.words": "Palabras",
+  "phrases.words": "Palabra por palabra",
   "phrases.wordsTitle": "Resaltar cada palabra de la selección por separado, como algo por aprender",
   "phrases.wordsDone": "{count} palabras marcadas por aprender",
   "phrases.statusFilter": "Mostrar resaltados por estado de aprendizaje",

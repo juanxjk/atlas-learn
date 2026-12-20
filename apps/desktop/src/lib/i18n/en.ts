@@ -665,7 +665,7 @@ export const en = {
   "phrases.knownTitle": "Mark as known",
   "phrases.statusRow": "{phrase}: learning status",
   "phrases.statusNoneTitle": "Keep it highlighted, with no learning status",
-  "phrases.words": "Words",
+  "phrases.words": "Each word",
   "phrases.wordsTitle": "Highlight each word of the selection on its own, as something to learn",
   "phrases.wordsDone": "{count} words marked to learn",
   "phrases.statusFilter": "Show highlights by learning status",

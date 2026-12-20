@@ -116,7 +116,7 @@ describe("highlighting in the preview", () => {
   it("writes == around the selected words when Highlight is pressed", async () => {
     const target = await open("A cup of tea, please.");
     selectText(target, "cup of tea");
-    expect([...toolbar(target)!.querySelectorAll("button")].map((b) => b.textContent!.trim())).toEqual(["Highlight", "Note", "To learn", "Known", "Words"]);
+    expect([...toolbar(target)!.querySelectorAll("button")].map((b) => b.textContent!.trim())).toEqual(["Highlight", "Note", "To learn", "Known", "Each word"]);
     named(target, "Highlight").click();
     await settle();
     // The comma that touches the words is drawn in.
@@ -805,10 +805,10 @@ describe("learning status", () => {
     expect(target.textContent).toContain("the note changed elsewhere");
   });
 
-  it("Words highlights each word of a selection on its own, to learn", async () => {
+  it("Each word highlights each word of a selection on its own, to learn", async () => {
     const target = await open("Red green blue sky.");
     selectText(target, "green", "blue");
-    named(target, "Words").click();
+    named(target, "Each word").click();
     await settle();
     const ids = [0, 1].map((i) => idIn(lastBody(), i));
     expect(lastBody()).toBe(`Red ==green=={id=${ids[0]}} ==blue=={id=${ids[1]}} sky.`);
@@ -819,12 +819,12 @@ describe("learning status", () => {
     expect(pill.textContent).toContain("Undo");
   });
 
-  it("offers no Words for a selection that touches a highlight or has one word", async () => {
+  it("offers no Each word for a selection that touches a highlight or has one word", async () => {
     const target = await open("Red ==green== blue sky.");
     selectText(target, "green", "blue");
-    expect(toolbar(target)!.textContent).not.toContain("Words");
+    expect(toolbar(target)!.textContent).not.toContain("Each word");
     selectText(target, "sky");
-    expect(toolbar(target)!.textContent).not.toContain("Words");
+    expect(toolbar(target)!.textContent).not.toContain("Each word");
   });
 
   it("splitting keeps the status on every word", async () => {
