@@ -1,0 +1,14 @@
+{5, 10, 20, 30, 40, 50}	6
+50	5	{10, 20, 30, 40}
+Ana	Ana B.	js	2
+nil	30
+ipairs:	2	pairs:	4
+banana fig kiwi pear
+fig kiwi pear banana
+3	a	nil	c
+2	3
+{9, 9, 1, 2, 3}
+nil	1	7
+v	3	true
+99	true	false
+true	true
