@@ -5,12 +5,13 @@
   import Send from "@lucide/svelte/icons/send";
   import Square from "@lucide/svelte/icons/square";
   import { onDestroy, onMount } from "svelte";
-  import { failure, runnerApi, type Challenge, type ChallengeRun, type Language } from "./api";
+  import { failure, type Challenge, type ChallengeRun, type Language } from "./api";
   import { useApi } from "./context";
   import { draftKey, drafts } from "./drafts.svelte";
   import { codeSpans, t } from "./i18n.svelte";
   import { difficultyText, formatTime, statusText, summary } from "./judging";
   import Markdown from "./Markdown.svelte";
+  import { createRunSession, runnerError } from "./runSession.svelte";
   import ScriptEditor from "./ScriptEditor.svelte";
 
   const api = useApi();
@@ -20,13 +21,14 @@
   const names: Record<Language, string> = { lua: "Lua", javascript: "JavaScript" };
 
   let challenge = $state<Challenge | null>(null);
-  let running = $state<"run" | "submit" | null>(null);
+  const session = createRunSession();
+  let mode = $state<"run" | "submit" | null>(null);
+  let running = $derived(session.running ? mode : null);
   let result = $state<{ run: ChallengeRun; submitted: boolean } | null>(null);
   let error = $state("");
   /** Bumped to rebuild the editor after a reset. */
   let version = $state(0);
   let resetting = $state(false);
-  let closed = false;
 
   let offered = $derived(
     (Object.keys(names) as Language[]).filter((l) => challenge?.starter[l] !== undefined),
@@ -44,26 +46,18 @@
   });
 
   // Leaving the screen does not leave a script behind.
-  onDestroy(() => {
-    closed = true;
-    if (running) runnerApi.stop();
-  });
+  onDestroy(() => session.dispose());
 
   async function run(submit: boolean) {
-    if (running || !challenge || !allowed) return;
-    running = submit ? "submit" : "run";
+    if (session.running || !challenge || !allowed) return;
+    mode = submit ? "submit" : "run";
     result = null;
     error = "";
     resetting = false;
-    try {
-      const done = await api.runChallenge(challenge.id, challenge.revision, language, source, submit);
-      if (closed) return;
-      result = { run: done, submitted: submit };
-      if (submit && !done.unsaved && summary(done, true).good) challenge.solved = true;
-    } catch (e) {
-      error = failure(e).message;
-    }
-    running = null;
+    const done = await session.start(() => api.runChallenge(challenge!.id, challenge!.revision, language, source, submit));
+    if (!done) return;
+    result = { run: done, submitted: submit };
+    if (submit && !done.unsaved && summary(done, true).good) challenge!.solved = true;
   }
 
   function choose(next: Language) {
@@ -149,7 +143,7 @@
             <button class="btn-sm" onclick={reset} onblur={() => (resetting = false)} disabled={running !== null || source === starter}>
               {resetting ? t("runner.discard") : t("runner.reset")}
             </button>
-            <button class="btn-sm" onclick={() => runnerApi.stop()} disabled={!running}><Square size={15} /> {t("scratch.stop")}</button>
+            <button class="btn-sm" onclick={() => session.stop()} disabled={!running}><Square size={15} /> {t("scratch.stop")}</button>
             <button class="btn-sm" onclick={() => run(false)} disabled={running !== null || !allowed} title={t("runner.runTitle")}>
               <Play size={15} /> {running === "run" ? t("scratch.running") : t("runner.runExamples")}
             </button>
@@ -170,13 +164,13 @@
       </section>
 
       <section class="panel m-0 min-[900px]:min-h-0 min-[900px]:overflow-auto min-[900px]:[grid-area:results] [&>p:first-child]:mt-0" aria-label={t("runner.results")} aria-live="polite">
-        {#if error}<p class="text-bad">{error}</p>{/if}
+        {#if error || session.error}<p class="text-bad">{error || session.error}</p>{/if}
         {#if running}
           <p class="text-muted">{t("scratch.running")}</p>
         {:else if result && headline}
           <h3 class={["m-0", headline.good ? "text-good" : "text-bad"]}>{headline.text}</h3>
           <p class="text-muted">{t("runner.time", { time: formatTime(result.run.total_ms) })}</p>
-          {#if result.run.error && result.run.error !== "stopped"}<pre class="my-2 max-h-[40vh] overflow-auto whitespace-pre-wrap font-mono text-[.85rem] text-bad">{result.run.error}</pre>{/if}
+          {#if result.run.error && result.run.error !== "stopped"}<pre class="my-2 max-h-[40vh] overflow-auto whitespace-pre-wrap font-mono text-[.85rem] text-bad">{runnerError(result.run.error)}</pre>{/if}
           {#if result.run.unsaved}<p class="text-bad">{t("runner.unsaved", { reason: result.run.unsaved })}</p>{/if}
           {#if result.run.truncated}<p class="text-muted">{t("runner.cut")}</p>{/if}
           <ol class="m-0 mt-2 list-none p-0">
