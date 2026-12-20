@@ -1,9 +1,11 @@
 <script lang="ts">
   import BookOpen from "@lucide/svelte/icons/book-open";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
+  import Layers from "@lucide/svelte/icons/layers";
   import { onMount } from "svelte";
   import { failure, type HighlightStatus, type HighlightWord, type WordsCursor } from "./api";
   import { useApi } from "./context";
+  import { escapeMarkdown, phraseFront } from "./escapeMarkdown";
   import { t } from "./i18n.svelte";
 
   // The highlights of every note that carry a learning status or a note, in one list: one row per highlight, so a word
@@ -47,6 +49,22 @@
   onMount(() => {
     void more();
   });
+
+  // The word's card: the word on the front, its note on the back (the sentence is in the note's text, which this screen
+  // does not read; the note's cards dialog adds it). Made once; a word that has its card shows that instead.
+  let making = $state<string | null>(null);
+  async function makeCard(word: HighlightWord) {
+    if (making || word.card || !word.note.trim()) return;
+    making = wordKey(word);
+    error = "";
+    try {
+      await api.createHighlightCards(word.item_id, [{ id: word.id, front: phraseFront(word.text, ""), back: escapeMarkdown(word.note) }]);
+      words = words.map((w) => (w.item_id === word.item_id && w.id === word.id ? { ...w, card: true } : w));
+    } catch (e) {
+      error = failure(e).message;
+    }
+    making = null;
+  }
 
   const shown = $derived.by(() => {
     const wanted = filter.trim().toLowerCase();
@@ -115,7 +133,20 @@
           </span>
         {/if}
         {#if word.note}<span class="text-muted break-words">{word.note}</span>{/if}
-        <span class="ml-auto inline-flex items-baseline gap-1.5 text-[.85rem]">
+        <span class="ml-auto inline-flex items-center gap-1.5 text-[.85rem]">
+          {#if word.card}
+            <span class="inline-flex items-center gap-1 text-muted"><Layers size={14} />{t("phrases.cardsMade")}</span>
+          {:else}
+            <button
+              class="tool-btn !size-7 shrink-0"
+              aria-label={t("phrases.cardOne", { phrase: word.text })}
+              title={word.note.trim() ? t("phrases.cardOne", { phrase: word.text }) : t("words.cardNeedsNote")}
+              disabled={!word.note.trim() || making !== null}
+              onclick={() => makeCard(word)}
+            >
+              <Layers size={14} />
+            </button>
+          {/if}
           <span class="text-muted break-words">{word.title}</span>
           <!-- The app opens a topic, not a note: the link is the topic's, and says so. -->
           <button class="cursor-pointer border-0 bg-transparent p-0 text-accent hover:underline" title={t("words.open", { topic: path })} onclick={() => openTopic(word.topic_id)}>{path}</button>

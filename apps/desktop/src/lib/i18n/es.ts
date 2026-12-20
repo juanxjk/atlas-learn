@@ -693,6 +693,7 @@ export const es: Record<Entry, string> = {
   "words.count": "Resaltados mostrados: {count}",
   "words.empty": "Todavía no hay palabras. En una nota, resalta una palabra y elige Por aprender, Ya sé o Nota.",
   "words.open": "Abrir el tema {topic}",
+  "words.cardNeedsNote": "Añade primero una nota: es el reverso de la tarjeta",
   "words.more": "Mostrar más",
   "words.tabAll": "Todos",
   "words.tabs": "Palabras por estado de aprendizaje",

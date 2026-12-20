@@ -693,6 +693,7 @@ export const en = {
   "words.count": "Highlights shown: {count}",
   "words.empty": "No words yet. In a note, highlight a word and choose To learn, Known or Note.",
   "words.open": "Open the topic {topic}",
+  "words.cardNeedsNote": "Add a note first: it is the back of the card",
   "words.more": "Show more",
   "words.tabAll": "All",
   "words.tabs": "Words by learning status",

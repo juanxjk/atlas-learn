@@ -3,8 +3,9 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Words from "./Words.svelte";
 
-const word = (item_id: number, id: string, text: string, status: "" | "study" | "known", note = "") => ({ item_id, topic_id: 2, title: `Note ${item_id}`, id, text, note, status });
+const word = (item_id: number, id: string, text: string, status: "" | "study" | "known", note = "") => ({ item_id, topic_id: 2, title: `Note ${item_id}`, id, text, note, status, card: false });
 const api = {
+  createHighlightCards: vi.fn(async (_item: number, cards: unknown[]) => ({ added: cards.length, skipped: 0 })),
   highlightWords: vi.fn(async (_topic: number | null, after: { item_id: number; skip: number } | null) =>
     after
       ? { words: [word(9, "zzzz", "later", "known")], next: null }
@@ -58,7 +59,7 @@ describe("the Words screen", () => {
     expect(texts(target)).toEqual(["tea", "cup", "milk", "later"]);
     expect(target.textContent).not.toContain("Show more");
     // The link is the topic's: the note's title is plain text beside it.
-    const link = target.querySelector<HTMLElement>("li button")!;
+    const link = target.querySelector<HTMLElement>("li button[title^=\"Open the topic\"]")!;
     expect(link.textContent).toBe("Languages > English");
     expect(link.title).toBe("Open the topic Languages > English");
     expect(target.textContent).toContain("Highlights shown: 4");
@@ -119,5 +120,18 @@ describe("the Words screen", () => {
     api.highlightWords.mockImplementationOnce(async () => ({ words: [], next: null }));
     const { target } = await open();
     expect(target.textContent).toContain("No words yet.");
+  });
+
+  it("makes a card from a word with a note, once, and holds the button when there is no note", async () => {
+    api.createHighlightCards.mockClear();
+    const { target } = await open();
+    const rowOf = (text: string) => [...target.querySelectorAll("li")].find((li) => li.querySelector("strong")?.textContent === text)!;
+    expect(rowOf("cup").querySelector<HTMLButtonElement>("button[aria-label^='Make a card']")!.disabled).toBe(true);
+    rowOf("tea").querySelector<HTMLButtonElement>("button[aria-label^='Make a card']")!.click();
+    await settle();
+    flushSync();
+    expect(api.createHighlightCards).toHaveBeenCalledWith(1, [{ id: "aaaa", front: "**tea**", back: "chá" }]);
+    expect(rowOf("tea").textContent).toContain("card made");
+    expect(rowOf("tea").querySelector("button[aria-label^='Make a card']")).toBeNull();
   });
 });
