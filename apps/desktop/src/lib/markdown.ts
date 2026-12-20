@@ -77,8 +77,8 @@ function withPlaceholders(source: string): { text: string; markers: Marker[] } {
 /** The opening tag of a highlight: its index in the note, its color and its note, all escaped. */
 function openTag(m: Marker, index: number): string {
   const color = m.color ? ` data-color="${m.color}"` : "";
-  // The note itself is not in the text: a highlight with an id has one, kept in the database under that id.
-  const note = m.id ? ` data-note="" data-id="${m.id}"` : "";
+  // The note itself is not in the text: a highlight with an id may have one, kept in the database under that id.
+  const note = m.id ? ` data-id="${m.id}"` : "";
   return `<mark class="hl" data-i="${index}"${color}${note}>`;
 }
 

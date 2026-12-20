@@ -341,6 +341,69 @@ describe("what is open when the text changes under it", () => {
   });
 });
 
+describe("what the review found", () => {
+  it("shows the note badge only for a highlight whose note exists", async () => {
+    api.highlightNotes.mockImplementation(async () => [{ id: "abcd1234", note: "hot" }]);
+    const target = await open("==a=={id=abcd1234} ==b=={id=zzzz9999} ==c==");
+    await settle();
+    const marks = target.querySelectorAll("mark.hl");
+    expect(marks[0].hasAttribute("data-note")).toBe(true);
+    expect(marks[1].hasAttribute("data-note")).toBe(false);
+    expect(marks[2].hasAttribute("data-note")).toBe(false);
+  });
+
+  it("holds the notes of a draft until the editor stores them", async () => {
+    const held: { id: string; note: string }[][] = [];
+    const target = document.body.appendChild(document.createElement("div"));
+    const props = $state({ source: "A ==cup==", itemId: 5, change: async (b: string) => void (props.source = b), draftNotes: new Map<string, string>(), onNotes: (l: { id: string; note: string }[]) => void held.push(l) });
+    mounted.push(mount(NoteHighlights, { target, props }));
+    await settle();
+    flushSync();
+    mark(target).click();
+    flushSync();
+    const field = toolbar(target)!.querySelector<HTMLInputElement>("input")!;
+    field.value = "draft note";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    named(target, "Save").click();
+    await settle();
+    // Nothing stored: the editor holds it.
+    expect(api.setHighlightNotes).not.toHaveBeenCalled();
+    expect(held.at(-1)).toEqual([{ id: expect.stringMatching(/^[a-z0-9]{8}$/), note: "draft note" }]);
+  });
+
+  it("Undo brings back a note that was cleared", async () => {
+    api.highlightNotes.mockImplementation(async () => [{ id: "abcd1234", note: "keep me" }]);
+    const target = await open("A ==cup=={id=abcd1234} please");
+    mark(target).click();
+    flushSync();
+    const field = toolbar(target)!.querySelector<HTMLInputElement>("input")!;
+    field.value = "";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    named(target, "Save").click();
+    await settle();
+    flushSync();
+    expect(api.setHighlightNotes).toHaveBeenLastCalledWith(5, [{ id: "abcd1234", note: "" }]);
+    ([...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo") as HTMLElement).click();
+    await settle();
+    expect(api.setHighlightNotes).toHaveBeenLastCalledWith(5, [{ id: "abcd1234", note: "keep me" }]);
+    expect(lastBody()).toBe("A ==cup=={id=abcd1234} please");
+  });
+
+  it("Select all ticks only the rows the filter shows", async () => {
+    const target = await open("==cup== and ==cake== and ==lemon==");
+    openList(target);
+    const field = target.querySelector<HTMLInputElement>('input[type="search"]')!;
+    field.value = "ca";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    (target.querySelector('dialog input[type="checkbox"]') as HTMLInputElement).click();
+    flushSync();
+    expect(target.textContent).toContain("Remove selected (1)");
+  });
+});
+
 describe("the list window", () => {
   it("is a window opened from a button, and a row opens the panel of its highlight", async () => {
     const target = await open("==a== and ==b==");

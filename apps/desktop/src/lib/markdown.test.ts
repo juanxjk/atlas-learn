@@ -72,9 +72,9 @@ describe("highlight markers", () => {
     const [first, second] = [...box.querySelectorAll("mark")];
     expect(first.textContent).toBe("cup of tea");
     expect(first.getAttribute("data-color")).toBe("blue");
-    // The note itself is not in the text: only its key is, and the badge.
+    // The note itself is not in the text: only its key is. The badge is up to the page, which knows if the note exists.
     expect(first.getAttribute("data-id")).toBe("abcd1234");
-    expect(first.hasAttribute("data-note")).toBe(true);
+    expect(first.hasAttribute("data-note")).toBe(false);
     expect(first.hasAttribute("data-note-text")).toBe(false);
     expect(first.getAttribute("data-i")).toBe("0");
     expect(second.textContent).toBe("Plain");

@@ -24,7 +24,21 @@
   // a new text for the note, which `change` stores (and the parent then gives back as `source`).
   // `itemId` is the saved note: its highlights' notes are kept in the database under the ids in the text, so they never
   // leave with the text. A new note that is not saved yet has none, and gets no notes until it is.
-  let { source, change, itemId }: { source: string; change: (body: string) => Promise<void>; itemId?: number } = $props();
+  let {
+    source,
+    change,
+    itemId,
+    draftNotes,
+    onNotes,
+  }: {
+    source: string;
+    change: (body: string) => Promise<void>;
+    itemId?: number;
+    // In the editor the text is a draft, so notes are not stored until the note is saved: they are handed to `onNotes`
+    // and shown from `draftNotes` over what is stored.
+    draftNotes?: ReadonlyMap<string, string>;
+    onNotes?: (list: HighlightNote[]) => void;
+  } = $props();
   const api = useApi();
 
   /** The most characters a note has (`MAX_TEXT` in core): markers and notes count. */
@@ -36,18 +50,29 @@
   let busy = false;
   const markers = $derived(parseMarkers(source));
   // The notes by highlight id, read when the note opens and kept in step with what is stored.
-  let notes = $state<Map<string, string>>(new Map());
+  let stored = $state<Map<string, string>>(new Map());
+  // What the notes are now: the stored ones, with the draft's changes over them.
+  const notes = $derived.by(() => {
+    const all = new Map(stored);
+    for (const [id, note] of draftNotes ?? []) {
+      if (note) all.set(id, note);
+      else all.delete(id);
+    }
+    return all;
+  });
+  // Set while the notes are being read, so an edit made at once waits for them.
+  let loading: Promise<void> = Promise.resolve();
   $effect(() => {
     const id = itemId;
     if (id === undefined) {
-      notes = new Map();
+      stored = new Map();
       return;
     }
     let current = true;
-    api
+    loading = api
       .highlightNotes(id)
       .then((list) => {
-        if (current) notes = new Map(list.map((n) => [n.id, n.note]));
+        if (current) stored = new Map(list.map((n) => [n.id, n.note]));
       })
       .catch((e) => {
         if (current) problem = failure(e);
@@ -56,6 +81,32 @@
       current = false;
     };
   });
+  // The badge of a highlight is for the ones whose note exists, which only this component knows.
+  $effect(() => {
+    void source;
+    void notes;
+    void tick().then(() => {
+      for (const m of box?.querySelectorAll<HTMLElement>("mark.hl[data-id]") ?? []) {
+        if (notes.get(m.dataset.id ?? "")) m.setAttribute("data-note", "");
+        else m.removeAttribute("data-note");
+      }
+    });
+  });
+  /** Stores notes, or hands them to the editor, which keeps them until the note is saved. */
+  async function writeNotes(list: HighlightNote[]) {
+    if (itemId === undefined || list.length === 0) return;
+    if (onNotes) {
+      onNotes(list);
+      return;
+    }
+    await api.setHighlightNotes(itemId, list);
+    const next = new Map(stored);
+    for (const n of list) {
+      if (n.note) next.set(n.id, n.note);
+      else next.delete(n.id);
+    }
+    stored = next;
+  }
   const noteOf = (m: Marker | undefined) => (m?.id ? (notes.get(m.id) ?? "") : "");
   // A removal that would lose a note asks twice: the key says which button asked.
   let confirming = $state<string | null>(null);
@@ -89,7 +140,7 @@
   let pickingColor = $state(false);
   let colorBox = $state<HTMLElement>();
   // What the last change replaced, kept for ten seconds so Undo can put it back.
-  let undo = $state<{ body: string; wrote: string; count: number; kind: "removed" | "added" | "changed" } | null>(null);
+  let undo = $state<{ body: string; wrote: string; count: number; kind: "removed" | "added" | "changed"; notes: HighlightNote[] } | null>(null);
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
   let ticked = $state<Set<number>>(new Set());
   let tip = $state<{ x: number; y: number; bottom: number; below: boolean; text: string } | null>(null);
@@ -223,26 +274,30 @@
       hint = t("phrases.cannotHere");
       return false;
     }
-    // A highlight cut in two: the new piece gets a copy of the note, stored before the text that names it.
-    const stored = [...written, ...edit.copies.map((c) => ({ id: c.to, note: notes.get(c.from) ?? "" })).filter((n) => n.note)];
     busy = true;
     const before = source;
     try {
-      if (stored.length > 0 && itemId !== undefined) {
-        await api.setHighlightNotes(itemId, stored);
-        const next = new Map(notes);
-        for (const n of stored) {
-          if (n.note) next.set(n.id, n.note);
-          else next.delete(n.id);
+      // An edit made at once waits for the notes to be read, so a cut highlight does not lose its note.
+      await loading;
+      // A highlight cut in two: the new piece gets a copy of the note, stored before the text that names it.
+      const toStore = [...written, ...edit.copies.map((c) => ({ id: c.to, note: notes.get(c.from) ?? "" })).filter((n) => n.note)];
+      // What they were, so Undo can put them back.
+      const previous = toStore.map((n) => ({ id: n.id, note: notes.get(n.id) ?? "" }));
+      await writeNotes(toStore);
+      if (edit.body === source) {
+        // A note changed and the text did not: Undo puts the old note back.
+        if (previous.length > 0) {
+          clearTimeout(undoTimer);
+          undo = { body: source, wrote: source, count, kind, notes: previous };
+          undoTimer = setTimeout(() => (undo = null), 10_000);
         }
-        notes = next;
+        return true;
       }
-      if (edit.body === source) return true;
       await change(edit.body);
       // The result is the thing to look at: a selection left over would hide it.
       window.getSelection()?.removeAllRanges();
       clearTimeout(undoTimer);
-      undo = { body: before, wrote: edit.body, count, kind };
+      undo = { body: before, wrote: edit.body, count, kind, notes: previous };
       undoTimer = setTimeout(() => (undo = null), 10_000);
       return true;
     } catch (e) {
@@ -260,7 +315,9 @@
     busy = true;
     problem = null;
     try {
-      await change(last.body);
+      // The notes go back first: the text names them.
+      await writeNotes(last.notes);
+      if (last.body !== source) await change(last.body);
       clearTimeout(undoTimer);
       undo = null;
     } catch (e) {
@@ -819,9 +876,9 @@
         <label class="m-0 inline-flex items-center gap-1.5 text-[.85rem]">
           <input
             type="checkbox"
-            checked={ticked.size === markers.length}
-            indeterminate={ticked.size > 0 && ticked.size < markers.length}
-            onchange={(e) => (ticked = e.currentTarget.checked ? new Set(markers.map((_, i) => i)) : new Set())}
+            checked={ticked.size > 0 && ticked.size === markers.filter(matching).length}
+            indeterminate={ticked.size > 0 && ticked.size < markers.filter(matching).length}
+            onchange={(e) => (ticked = e.currentTarget.checked ? new Set(markers.flatMap((m, i) => (matching(m) ? [i] : []))) : new Set())}
           />
           {t("phrases.selectAll")}
         </label>

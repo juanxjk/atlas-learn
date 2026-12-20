@@ -54,6 +54,11 @@ describe("painting a highlight", () => {
     expect(ok(paint("*a* and ~~b~~", 1, 12))).toBe("==*a* and ~~b~~==");
   });
 
+  it("does not take square brackets in, so a highlight in link text stays possible", () => {
+    const body = "see [tea](http://x) now";
+    expect(ok(paint(body, ...at(body, "tea")))).toBe("see [==tea==](http://x) now");
+  });
+
   it("never writes into indented code and skips rows that hold no text", () => {
     const code = "Intro.\n\n    let a = 1;\n\nOutro.";
     expect(ok(paint(code, 0, code.length))).toBe("==Intro.==\n\n    let a = 1;\n\n==Outro.==");

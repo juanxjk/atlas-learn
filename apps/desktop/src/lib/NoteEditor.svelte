@@ -36,6 +36,13 @@
   let tags = $state<string[]>(start?.tags ?? []);
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
+  // The notes written on highlights while editing: stored with the note when it is saved, dropped when it is cancelled.
+  let draftNotes = $state<Map<string, string>>(new Map());
+  function holdNotes(list: { id: string; note: string }[]) {
+    const next = new Map(draftNotes);
+    for (const n of list) next.set(n.id, n.note);
+    draftNotes = next;
+  }
   let editor = $state<EditorView>();
   /** A highlight made in the preview is an edit of the text in the editor, so it is one step of its undo and the note is saved as usual. */
   async function changeBody(next: string) {
@@ -98,7 +105,7 @@
   // svelte-ignore state_referenced_locally
   const initial = JSON.stringify([title, body, tags]);
   $effect(() => {
-    unsaved.dirty = JSON.stringify([title, body, tags]) !== initial;
+    unsaved.dirty = JSON.stringify([title, body, tags]) !== initial || draftNotes.size > 0;
   });
   $effect(() => () => {
     unsaved.dirty = false;
@@ -127,7 +134,11 @@
     // A title left empty is made from the note, so saving never fails for want of one.
     const name = noteTitle(title, body, t("note.untitled"));
     try {
-      if (start) await api.updateNote(start.id, start.revision, name, body, tags);
+      if (start) {
+        await api.updateNote(start.id, start.revision, name, body, tags);
+        // The text names the notes' ids now, so the notes are stored with it.
+        if (draftNotes.size > 0) await api.setHighlightNotes(start.id, [...draftNotes].map(([id, note]) => ({ id, note })));
+      }
       else await api.createNote(topic, name, body, tags);
       unsaved.dirty = false;
       close(true);
@@ -186,7 +197,7 @@
     class:hidden={view !== "preview"}
     tabindex="0"
     class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
-  >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} change={changeBody} />{/if}</div>
+  >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} change={changeBody} {draftNotes} onNotes={holdNotes} />{/if}</div>
   <div>{t("editor.tags")} <TagInput bind:tags /></div>
   {#if problem}
     <p class="text-bad">{problem.message}</p>

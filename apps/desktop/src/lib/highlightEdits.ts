@@ -111,12 +111,12 @@ function reach(plain: string, from: number, to: number): [number, number] {
   let b = to;
   if (WORD_CHAR.test(plain[b - 1] ?? "")) {
     let e = b;
-    while (e < plain.length && CLOSING.test(plain[e])) e++;
+    while (e < plain.length && CLOSING.test(plain[e]) && plain[e] !== "]") e++;
     if (e > b && !WORD_CHAR.test(plain[e] ?? "")) b = e;
   }
   if (WORD_CHAR.test(plain[a] ?? "")) {
     let s = a;
-    while (s > 0 && OPENING.test(plain[s - 1])) s--;
+    while (s > 0 && OPENING.test(plain[s - 1]) && plain[s - 1] !== "[") s--;
     if (s < a && !WORD_CHAR.test(plain[s - 1] ?? "")) a = s;
   }
   return [a, b];
