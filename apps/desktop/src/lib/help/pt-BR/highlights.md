@@ -53,7 +53,7 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 
 ## Veja todas as suas palavras
 
-- Escolha **Palavras** na barra lateral para ver todos os destaques que você marcou como a aprender ou já sei, ou em que escreveu uma nota, em todas as suas notas. Cada destaque é uma linha, então uma palavra destacada em vários lugares aparece uma vez para cada um. Escolha uma aba para ver **Todos**, **A aprender**, **Já sei** ou **Só nota**, filtre por palavra ou nota, e escolha um tópico para abri-lo.
+- Escolha **Ferramentas de estudo** na barra lateral e depois **Palavras** para ver todos os destaques que você marcou como a aprender ou já sei, ou em que escreveu uma nota, em todas as suas notas. Cada destaque é uma linha, então uma palavra destacada em vários lugares aparece uma vez para cada um. Escolha uma aba para ver **Todos**, **A aprender**, **Já sei** ou **Só nota**, filtre por palavra ou nota, e escolha um tópico para abri-lo.
 
 ## Quando você edita o texto
 
