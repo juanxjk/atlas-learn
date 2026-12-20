@@ -42,8 +42,19 @@ export type Editable = Extract<Content, { type: "card" | "multiple_choice" }>;
 /** The colors a highlight can have; the empty text is none. */
 export const HIGHLIGHT_COLORS = ["yellow", "green", "blue", "pink", "orange", "purple"] as const;
 export type HighlightColor = "" | (typeof HIGHLIGHT_COLORS)[number];
-/** The note of one highlight, by the id the highlight carries in the text. */
-export type HighlightNote = { id: string; note: string };
+/** A learning status of a highlight; the empty text is none. */
+export const HIGHLIGHT_STATUSES = ["study", "known"] as const;
+export type HighlightStatus = "" | (typeof HIGHLIGHT_STATUSES)[number];
+/** What is kept for one highlight, by the id it carries in the text: its note, its status, whether a card was made. */
+export type HighlightNote = { id: string; note: string; status: HighlightStatus; card: boolean };
+/** A change to one highlight: a field left out stays as it is. */
+export type HighlightChange = { id: string; note?: string; status?: HighlightStatus };
+/** A card to make from a highlight, by its id. */
+export type HighlightCard = { id: string; front: string; back: string };
+/** A highlight that carries a status or a note, with its note's title and topic. */
+export type HighlightWord = { item_id: number; topic_id: number; title: string; id: string; text: string; note: string; status: HighlightStatus };
+export type WordsCursor = { item_id: number; skip: number };
+export type WordsPage = { words: HighlightWord[]; next: WordsCursor | null };
 export type Item = { id: number; revision: number; content: Content; learned_at: number | null };
 /** What a review would serve now, and the learned items it leaves out. */
 export type Pool = { available: number; learned_excluded: number };
@@ -200,8 +211,16 @@ export const apiFor = (profile: string) => ({
   setLearned: (ids: number[], learned: boolean) => invoke<void>("set_learned", { profile, ids, learned }),
   /** The notes of the highlights of a note, by the id each highlight carries in the text. */
   highlightNotes: (itemId: number) => invoke<HighlightNote[]>("highlight_notes", { profile, itemId }),
-  /** Stores or changes notes by id, all or none; an empty note takes the note off. */
-  setHighlightNotes: (itemId: number, notes: HighlightNote[]) => invoke<void>("set_highlight_notes", { profile, itemId, notes }),
+  /** Stores or changes notes and statuses by id, all or none; an empty one takes it off, and one left out stays. */
+  setHighlightNotes: (itemId: number, notes: HighlightChange[]) => invoke<void>("set_highlight_notes", { profile, itemId, notes }),
+  /** Makes a card from each highlight given, once; those whose card exists are skipped. */
+  createHighlightCards: (itemId: number, cards: HighlightCard[]) =>
+    invoke<{ added: number; skipped: number }>("create_highlight_cards", { profile, itemId, cards }),
+  /** The numbers (in the stored text) of the highlights whose card exists. */
+  highlightCardsMade: (itemId: number) => invoke<number[]>("highlight_cards_made", { profile, itemId }),
+  /** A page of the highlights that carry a status or a note, across notes. */
+  highlightWords: (topic: number | null, after: WordsCursor | null, limit = 500) =>
+    invoke<WordsPage>("highlight_words", { profile, topic, after, limit }),
   answerCard: (id: number, remembered: boolean, ms: number) =>
     invoke<void>("answer_card", { profile, id, remembered, ms }),
   answerChoice: (id: number, chosen: number, guessed: boolean, ms: number) =>

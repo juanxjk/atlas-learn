@@ -122,6 +122,10 @@ const REJECTED: [RegExp, Key][] = [
   [/^a highlight note cannot contain control or invisible characters$/, "rejected.highlightNoteChars"],
   [/^a highlight note has at most (?<max>\d+) characters$/, "rejected.highlightNoteLength"],
   [/^a note can keep at most (?<max>\d+) highlight notes$/, "rejected.highlightNotesPerNote"],
+  [/^unknown learning status$/, "rejected.highlightStatus"],
+  [/^at most (?<max>\d+) cards can be made at once$/, "rejected.highlightCards"],
+  [/^that highlight is not in this note$/, "rejected.highlightGone"],
+  [/^the key of that card is taken by another item$/, "rejected.highlightCardKey"],
 ];
 
 type Raw = { message: string; details?: string[]; code?: unknown; params?: unknown };

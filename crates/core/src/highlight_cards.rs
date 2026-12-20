@@ -97,8 +97,9 @@ fn note_body(conn: &rusqlite::Connection, item_id: i64) -> Result<(i64, String)>
         )
         .optional()?;
     let Some((topic, content)) = found else {
+        let id = item_id;
         return Err(Error::Rejected(format!(
-            "item {item_id} does not exist or is not a note"
+            "item {id} does not exist or is not a note"
         )));
     };
     let value: serde_json::Value = serde_json::from_str(&content)?;
