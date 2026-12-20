@@ -194,6 +194,8 @@
     return !wanted || textOf(m).toLowerCase().includes(wanted) || noteOf(m).toLowerCase().includes(wanted);
   };
   const textOf = (m: Marker) => source.slice(m.textFrom, m.textTo);
+  // The ticked rows the list shows: an action never reaches a row the filters hide.
+  const tickedShown = $derived([...ticked].filter((i) => markers[i] && matching(markers[i])));
   const short = (text: string) => (text.length > 40 ? `${text.slice(0, 39)}…` : text);
   const focusOnMount = (node: HTMLElement) => node.focus({ preventScroll: true });
 
@@ -679,7 +681,7 @@
   }
 
   async function removeTicked() {
-    const list = [...ticked];
+    const list = tickedShown;
     if (list.some((i) => noteOf(markers[i])) && confirming !== "ticked") {
       confirming = "ticked";
       return;
@@ -785,8 +787,7 @@
 
   /** The status chosen for the ticked rows of the list. */
   async function statusTicked(status: HighlightStatus) {
-    const list = [...ticked];
-    if (await setStatus(list, status)) ticked = new Set();
+    if (await setStatus(tickedShown, status)) ticked = new Set();
   }
 
   $effect(() => {
@@ -1147,22 +1148,22 @@
         <label class="m-0 inline-flex items-center gap-1.5 text-[.85rem]">
           <input
             type="checkbox"
-            checked={ticked.size > 0 && ticked.size === markers.filter(matching).length}
-            indeterminate={ticked.size > 0 && ticked.size < markers.filter(matching).length}
+            checked={tickedShown.length > 0 && tickedShown.length === markers.filter(matching).length}
+            indeterminate={tickedShown.length > 0 && tickedShown.length < markers.filter(matching).length}
             onchange={(e) => (ticked = e.currentTarget.checked ? new Set(markers.flatMap((m, i) => (matching(m) ? [i] : []))) : new Set())}
           />
           {t("phrases.selectAll")}
         </label>
-        <input class="field !w-40 !py-0.5 text-[.85rem]" type="search" bind:value={filter} placeholder={t("phrases.filter")} aria-label={t("phrases.filter")} />
+        <input class="field !w-40 !py-0.5 text-[.85rem]" type="search" bind:value={filter} oninput={() => (ticked = new Set())} placeholder={t("phrases.filter")} aria-label={t("phrases.filter")} />
         <select class="field !w-auto !py-0.5 text-[.85rem]" bind:value={statusFilter} aria-label={t("phrases.statusFilter")} onchange={() => (ticked = new Set())}>
           <option value="all">{t("phrases.statusAll")}</option>
           {#each STATUS_CHOICES as choice (choice)}<option value={choice}>{statusName(choice)}</option>{/each}
         </select>
-        {#if ticked.size > 0 && itemId !== undefined}
+        {#if tickedShown.length > 0 && itemId !== undefined}
           <select
             class="field !w-auto !py-0.5 text-[.85rem]"
             disabled={busy}
-            aria-label={t("phrases.statusTicked", { count: ticked.size })}
+            aria-label={t("phrases.statusTicked", { count: tickedShown.length })}
             value="-"
             onchange={(e) => {
               const value = e.currentTarget.value;
@@ -1170,13 +1171,13 @@
               if (value !== "-") void statusTicked(value as HighlightStatus);
             }}
           >
-            <option value="-" disabled>{t("phrases.statusTicked", { count: ticked.size })}</option>
+            <option value="-" disabled>{t("phrases.statusTicked", { count: tickedShown.length })}</option>
             {#each STATUS_CHOICES as choice (choice)}<option value={choice}>{statusName(choice)}</option>{/each}
           </select>
         {/if}
-        {#if ticked.size > 0}
+        {#if tickedShown.length > 0}
           <button class="btn !px-2 !py-0.5 text-[.85rem]" disabled={busy} class:text-bad={confirming === "ticked"} onclick={removeTicked}>
-            <Eraser size={14} /> {confirming === "ticked" ? t("phrases.confirmShort") : t("phrases.removeSelected", { count: ticked.size })}
+            <Eraser size={14} /> {confirming === "ticked" ? t("phrases.confirmShort") : t("phrases.removeSelected", { count: tickedShown.length })}
           </button>
         {/if}
       </div>

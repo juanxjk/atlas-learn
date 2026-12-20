@@ -750,6 +750,24 @@ describe("learning status", () => {
     expect(written()).toEqual([{ id: "aaaa1111", status: "known" }]);
   });
 
+  it("lets go of the ticked rows when the filter changes, so a hidden row is never removed", async () => {
+    const target = await open("A ==cup== of ==tea== today.");
+    openList(target);
+    document.querySelector<HTMLInputElement>('dialog li input[type=checkbox]')!.click();
+    flushSync();
+    expect(document.querySelector("dialog")!.textContent).toContain("Remove selected (1)");
+    const filter = document.querySelector<HTMLInputElement>("dialog input[type=search]")!;
+    filter.value = "tea";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(document.querySelector("dialog")!.textContent).not.toContain("Remove selected");
+    filter.value = "";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect([...document.querySelectorAll<HTMLInputElement>("dialog li input[type=checkbox]")].map((c) => c.checked)).toEqual([false, false]);
+    expect(change).not.toHaveBeenCalled();
+  });
+
   it("holds the status toggles while a change is stored, so a second click is not lost", async () => {
     let release = () => {};
     api.setHighlightNotes.mockImplementationOnce(() => new Promise<void>((done) => (release = done)));
