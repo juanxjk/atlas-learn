@@ -7,6 +7,7 @@
   import { onMount, type Snippet } from "svelte";
   import { lineBreak, runLanguage } from "./codeDraft";
   import { describeText, type EditorStatus } from "./codeStatus";
+  import { editorPrefs, setFontSize, SIZE_DEFAULT } from "./editorPrefs.svelte";
   import { editorPhrases, editorSetup, leaveHint } from "./editorSetup";
   import { t } from "./i18n.svelte";
   import { sandboxCompletion } from "./sandboxCompletion";
@@ -102,6 +103,12 @@
     view?.dispatch({ effects: wrapping.reconfigure(next) });
   });
 
+  // A new size changes every line's height, so the editor measures itself again.
+  $effect(() => {
+    void editorPrefs.fontSize;
+    view?.requestMeasure();
+  });
+
   $effect(() => {
     if (active) view?.requestMeasure();
   });
@@ -119,6 +126,15 @@
         parent: host,
         doc: initial,
         extensions: [
+          // Zoom works only inside an editor, so the fields around it are left alone. Both plus keys, as keyboards differ.
+          Prec.high(
+            keymap.of([
+              { key: "Mod-=", run: () => (setFontSize(editorPrefs.fontSize + 1), true) },
+              { key: "Mod-+", run: () => (setFontSize(editorPrefs.fontSize + 1), true) },
+              { key: "Mod--", run: () => (setFontSize(editorPrefs.fontSize - 1), true) },
+              { key: "Mod-0", run: () => (setFontSize(SIZE_DEFAULT), true) },
+            ]),
+          ),
           // Read when pressed: a screen can start offering Run, or stop, while the editor stays open.
           Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (run ? (run(), true) : false) }])),
           editorSetup({ words: true }),
@@ -150,6 +166,6 @@
 {#if locked}
   <p id={noteId} class="mt-0 mb-1 text-[.85rem]" role="note">{t("script.mixedBreaks")}</p>
 {/if}
-<div class="editor code" bind:this={host}></div>
+<div class="editor code" style="--code-size: {editorPrefs.fontSize}px" bind:this={host}></div>
 {@render below?.()}
 <p id={hintId} class="mt-1 mb-0 text-[.8rem] text-muted">{leaveHint()}</p>

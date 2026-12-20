@@ -30,7 +30,7 @@
 
 /* Code editors (scripts and code files): roomy like an IDE, with a visible active line and gutter. */
 .editor.code { overflow: hidden; }
-.editor.code .cm-editor { font-size: .92rem; }
+.editor.code .cm-editor { font-size: var(--code-size, 14px); }
 .editor.code .cm-scroller { font-family: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; line-height: 1.65; }
 .editor.code .cm-content { padding: 0; }
 .editor.code .cm-line { padding: 0 1rem 0 .75rem; }

@@ -4,6 +4,7 @@ import { CompletionContext } from "@codemirror/autocomplete";
 import { EditorView } from "@codemirror/view";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
+import { editorPrefs, setFontSize, SIZE_DEFAULT, SIZE_KEY, SIZE_MAX, SIZE_MIN, parseSize } from "./editorPrefs.svelte";
 import ScriptEditor from "./ScriptEditor.svelte";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
@@ -154,5 +155,47 @@ describe("script editor", () => {
     flushSync();
     press();
     expect(runs).toBe(1);
+  });
+
+  it("zooms with Mod-plus, Mod-equals and Mod-minus inside the editor, keeps its text and undo, and resets with Mod-0", async () => {
+    setFontSize(SIZE_DEFAULT);
+    const target = open({ initial: "x" });
+    await settle();
+    const v = viewOf(target);
+    v.dispatch({ changes: { from: 1, insert: "y" }, userEvent: "input.type" });
+    const press = (key: string) =>
+      v.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: true, bubbles: true, cancelable: true }));
+    press("=");
+    press("+");
+    expect(editorPrefs.fontSize).toBe(SIZE_DEFAULT + 2);
+    flushSync();
+    expect(target.querySelector<HTMLElement>(".editor")!.style.getPropertyValue("--code-size")).toBe(`${SIZE_DEFAULT + 2}px`);
+    expect(localStorage.getItem(SIZE_KEY)).toBe(String(SIZE_DEFAULT + 2));
+    press("-");
+    expect(editorPrefs.fontSize).toBe(SIZE_DEFAULT + 1);
+    expect(viewOf(target)).toBe(v);
+    undo(v);
+    expect(v.state.doc.toString()).toBe("x");
+    press("0");
+    expect(editorPrefs.fontSize).toBe(SIZE_DEFAULT);
+  });
+
+  it("keeps the size within range however far it is pushed", () => {
+    setFontSize(1000);
+    expect(editorPrefs.fontSize).toBe(SIZE_MAX);
+    setFontSize(-5);
+    expect(editorPrefs.fontSize).toBe(SIZE_MIN);
+    setFontSize(SIZE_DEFAULT);
+  });
+
+  it("trusts only a stored size that is a number, and brings it into range", () => {
+    expect(parseSize("abc")).toBe(SIZE_DEFAULT);
+    expect(parseSize(null)).toBe(SIZE_DEFAULT);
+    expect(parseSize("")).toBe(SIZE_DEFAULT);
+    expect(parseSize("1e9")).toBe(SIZE_DEFAULT);
+    expect(parseSize("-5")).toBe(SIZE_MIN);
+    expect(parseSize("500")).toBe(SIZE_MAX);
+    expect(parseSize("16")).toBe(16);
+    expect(parseSize("16.6")).toBe(17);
   });
 });

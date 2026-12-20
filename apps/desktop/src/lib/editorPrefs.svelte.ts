@@ -21,7 +21,24 @@ function write(key: string, value: string) {
   }
 }
 
-export const editorPrefs = $state({ wrap: parseWrap(read(WRAP_KEY)) });
+export const SIZE_KEY = "atlas-learn.codeSize";
+export const SIZE_DEFAULT = 14;
+export const SIZE_MIN = 10;
+export const SIZE_MAX = 28;
+
+/** A stored size is a whole number of pixels; anything else is the default, and a size outside the range is brought into it. */
+export function parseSize(value: unknown): number {
+  if (typeof value !== "string" || !/^-?\d+(\.\d+)?$/.test(value.trim())) return SIZE_DEFAULT;
+  return Math.min(SIZE_MAX, Math.max(SIZE_MIN, Math.round(Number(value))));
+}
+
+export const editorPrefs = $state({ wrap: parseWrap(read(WRAP_KEY)), fontSize: parseSize(read(SIZE_KEY)) });
+
+/** Sets the size, kept within range, and remembers it. */
+export function setFontSize(px: number) {
+  editorPrefs.fontSize = Math.min(SIZE_MAX, Math.max(SIZE_MIN, Math.round(px)));
+  write(SIZE_KEY, String(editorPrefs.fontSize));
+}
 
 export function setWrap(on: boolean) {
   editorPrefs.wrap = on;
