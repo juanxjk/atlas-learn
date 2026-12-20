@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Development builds show their git branch in the window title, with "not committed" while it has uncommitted changes.
 - Track what you are learning with your highlights: mark a word to learn or known (or every word of a selection at once), see how many words you know, list all your highlights across notes on a new Highlights screen, and make cards from highlighted words with their notes, never twice for the same word.
 - Example reading texts for language learning, in English and in Spanish, under a new Languages topic. Only a new database gets them.
 - Highlights for any subject, written into the note's own text (`==text==`) so editing around or inside them never breaks them: select words or whole lines to highlight them, add notes and colors, use a highlighter pen with a default color, erase part of one, highlight every occurrence of a word, remove many at once with an Undo, highlight a draft in the editor's preview, and copy the Markdown without the notes.
