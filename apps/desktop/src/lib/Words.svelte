@@ -138,13 +138,13 @@
             <span class="inline-flex items-center gap-1 text-muted"><Layers size={14} />{t("phrases.cardsMade")}</span>
           {:else}
             <button
-              class="tool-btn !size-7 shrink-0"
+              class="btn !gap-1 !px-2 !py-0.5 shrink-0 text-[.85rem]"
               aria-label={t("phrases.cardOne", { phrase: word.text })}
               title={word.note.trim() ? t("phrases.cardOne", { phrase: word.text }) : t("words.cardNeedsNote")}
               disabled={!word.note.trim() || making !== null}
               onclick={() => makeCard(word)}
             >
-              <Layers size={14} />
+              <Layers size={14} />{t("words.makeCard")}
             </button>
           {/if}
           <span class="text-muted break-words">{word.title}</span>

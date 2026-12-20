@@ -694,6 +694,7 @@ export const ptBR: Record<Entry, string> = {
   "words.empty": "Ainda não há palavras. Em uma nota, destaque uma palavra e escolha A aprender, Já sei ou Nota.",
   "words.open": "Abrir o tópico {topic}",
   "words.cardNeedsNote": "Adicione uma nota primeiro: ela é o verso do cartão",
+  "words.makeCard": "Criar cartão",
   "words.more": "Mostrar mais",
   "words.tabAll": "Todos",
   "words.tabs": "Palavras por status de aprendizado",
