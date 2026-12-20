@@ -109,6 +109,17 @@ describe("running a code item", () => {
     expect(unsaved.dirty).toBe(true);
   });
 
+  it("does not run a hidden file when the key is pressed in its editor", async () => {
+    const { target } = await open();
+    tab(target, "util.js").click();
+    flushSync();
+    await settle();
+    const hidden = target.querySelector<HTMLElement>('[role="tabpanel"][hidden]')!;
+    modEnter(editorOf(hidden));
+    await settle();
+    expect(runCalls()).toHaveLength(0);
+  });
+
   it("runs on Mod-Enter, once", async () => {
     const { target } = await open();
     modEnter(editorOf(panel(target)));

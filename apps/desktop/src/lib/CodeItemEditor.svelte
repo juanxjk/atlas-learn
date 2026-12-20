@@ -65,7 +65,8 @@
 
   async function runFile(f: DraftFile) {
     const language = runLanguage(f.name);
-    if (!language || !ticked || session.running) return;
+    // Only the file on show runs: a key pressed while focus is still in a hidden editor must not run that one.
+    if (!language || !ticked || session.running || f.id !== file.id) return;
     ranFile = f.name;
     outcome = null;
     outcome = (await session.script(language, f.content)) ?? null;

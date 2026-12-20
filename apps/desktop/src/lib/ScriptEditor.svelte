@@ -6,7 +6,7 @@
   import { classHighlighter } from "@lezer/highlight";
   import { onMount, type Snippet } from "svelte";
   import { lineBreak, runLanguage } from "./codeDraft";
-  import { describeText, type EditorStatus } from "./codeStatus";
+  import { byteSize, statusFor, type EditorStatus } from "./codeStatus";
   import { editorPrefs, setFontSize, SIZE_DEFAULT } from "./editorPrefs.svelte";
   import { editorPhrases, editorSetup, leaveHint } from "./editorSetup";
   import { t } from "./i18n.svelte";
@@ -119,7 +119,9 @@
     locked = filename !== "" && exact === null;
     const separator = exact ?? (initial.includes("\r\n") ? "\r\n" : "\n");
     let closed = false;
-    const report = (doc: EditorView["state"]["doc"], head: number) => status?.(describeText(doc, head, locked ? null : (separator as "\r\n" | "\n")));
+    // The size is measured when the text changes, not on every move of the cursor.
+    let bytes = 0;
+    const report = (doc: EditorView["state"]["doc"], head: number) => status?.(statusFor(doc, head, bytes, locked ? null : (separator as "\r\n" | "\n")));
     support(filename, language).then((loaded) => {
       if (closed) return;
       view = new EditorView({
@@ -149,11 +151,16 @@
           locked ? EditorState.readOnly.of(true) : [],
           EditorView.updateListener.of((update) => {
             const { doc } = update.state;
-            if (update.docChanged && !locked) change(doc.sliceString(0, doc.length, separator));
+            if (update.docChanged) {
+              const text = doc.sliceString(0, doc.length, locked ? "\n" : separator);
+              bytes = byteSize(text);
+              if (!locked) change(text);
+            }
             if (update.docChanged || update.selectionSet) report(update.state.doc, update.state.selection.main.head);
           }),
         ],
       });
+      bytes = byteSize(view.state.doc.sliceString(0, view.state.doc.length, locked ? "\n" : separator));
       report(view.state.doc, view.state.selection.main.head);
     });
     return () => {

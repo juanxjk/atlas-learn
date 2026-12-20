@@ -60,6 +60,8 @@
   }
 
   function choose(next: Language) {
+    // The editor and its toolbar are rebuilt, so the choice gets the focus back.
+    setTimeout(() => document.getElementById("challenge-language")?.focus(), 0);
     drafts.language = next;
     result = null;
     resetting = false;
@@ -70,6 +72,8 @@
     delete drafts.source[key];
     resetting = false;
     version += 1;
+    // The Reset button is rebuilt (and off now), so the code gets the focus.
+    setTimeout(() => document.querySelector<HTMLElement>(".solution .cm-content")?.focus(), 0);
   }
 
   const call = (args: string[]) => `${challenge?.function}(${args.join(", ")})`;
@@ -145,7 +149,7 @@
             {#snippet lead()}
               <label>
                 {t("scratch.language")}
-                <select class="select-field ml-1.5" value={language} onchange={(e) => choose(e.currentTarget.value as Language)} disabled={running !== null}>
+                <select id="challenge-language" class="select-field ml-1.5" value={language} onchange={(e) => choose(e.currentTarget.value as Language)} disabled={running !== null}>
                   {#each offered as l}<option value={l}>{names[l]}</option>{/each}
                 </select>
               </label>

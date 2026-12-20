@@ -23,6 +23,9 @@
     outcome = (await session.script(scratch.language, scratch.source[scratch.language])) ?? null;
   }
 
+  // Changing the language rebuilds the editor and its toolbar, so the choice gets the focus back.
+  const refocus = () => setTimeout(() => document.getElementById("scratch-language")?.focus(), 0);
+
   // Leaving the screen does not leave a script behind.
   onDestroy(() => session.dispose());
 </script>
@@ -51,7 +54,7 @@
       {#snippet lead()}
         <label>
           {t("scratch.language")}
-          <select class="select-field ml-1.5" bind:value={scratch.language} disabled={session.running}>
+          <select id="scratch-language" class="select-field ml-1.5" bind:value={scratch.language} disabled={session.running} onchange={refocus}>
             <option value="lua">Lua</option>
             <option value="javascript">JavaScript</option>
           </select>
