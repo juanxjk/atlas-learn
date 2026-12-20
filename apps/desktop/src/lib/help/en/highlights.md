@@ -53,7 +53,7 @@ Every note can be highlighted: open a note, select some text and use the buttons
 
 ## See all your words
 
-- Choose **Highlights** in the sidebar to see every highlight in all your notes, with its note and learning status. Each highlight is one row, so a word highlighted in several places shows once for each. Choose a tab to see **All**, **To learn**, **Known** or **No status**, filter by word or note, and choose a topic to open it.
+- Choose **Study tools** in the sidebar, then **Highlights**, to see every highlight in all your notes, with its note and learning status. Each highlight is one row, so a word highlighted in several places shows once for each. Choose a tab to see **All**, **To learn**, **Known** or **No status**, filter by word or note, and choose a topic to open it.
 
 ## When you edit the text
 

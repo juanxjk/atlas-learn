@@ -68,6 +68,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- Challenges, Scratchpad and Words now sit together on a new Study tools page, grouped by Programming and Languages. Import stays in the sidebar.
 - The script and code editors look like a code editor: roomier text, a shaded line-number gutter, a highlighted current line, matching brackets and fold arrows.
 - About and AI agents are now tabs of Settings, next to General, instead of separate screens.
 - The note editor shows the editor or the preview in two tabs instead of side by side, and remembers your choice.
