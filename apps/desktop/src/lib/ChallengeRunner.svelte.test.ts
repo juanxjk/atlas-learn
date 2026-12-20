@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+// Pins what the challenge page does today, so that moving it onto a shared editor changes none of it.
+import { EditorView } from "@codemirror/view";
+import { flushSync, mount, unmount } from "svelte";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Challenge, ChallengeRun } from "./api";
+
+const invoke = vi.fn();
+vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
+
+const base: Challenge = {
+  id: 7,
+  title: "Add",
+  difficulty: "easy",
+  tags: [],
+  topic: "Code",
+  solved: false,
+  shipped: true,
+  revision: 1,
+  prompt: "Add two numbers",
+  function: "add",
+  starter: { lua: "function add(a, b)\nend\n", javascript: "function add(a, b) {}\n" },
+  any_order: false,
+  examples: [{ args: ["1", "2"], expected: "3" }],
+  hidden: 2,
+};
+let challenge: Challenge = base;
+const report = (over: Partial<ChallengeRun> = {}): ChallengeRun => ({
+  tests: [{ status: "passed", hidden: false, ms: 1, args: ["1", "2"], expected: "3", got: "3", output: "", error: null }],
+  passed: 1,
+  total_ms: 3,
+  error: null,
+  truncated: false,
+  unsaved: null,
+  ...over,
+});
+const api = {
+  challenge: vi.fn(async () => structuredClone(challenge)),
+  runChallenge: vi.fn(async () => report()),
+};
+vi.mock("./context", () => ({ useApi: () => api }));
+
+import ChallengeRunner from "./ChallengeRunner.svelte";
+import { draftKey, drafts } from "./drafts.svelte";
+
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect = () => new DOMRect();
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
+const mounted: ReturnType<typeof mount>[] = [];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  invoke.mockResolvedValue(undefined);
+  challenge = base;
+  drafts.language = "lua";
+  drafts.source = {};
+  drafts.accepted = {};
+});
+afterEach(() => {
+  for (const m of mounted.splice(0)) unmount(m);
+  document.body.innerHTML = "";
+});
+
+async function open(profile = "p1") {
+  const target = document.body.appendChild(document.createElement("div"));
+  mounted.push(mount(ChallengeRunner, { target, props: { profile, id: 7, back: () => {} } }));
+  await settle();
+  return target;
+}
+const button = (target: HTMLElement, label: string) =>
+  [...target.querySelectorAll("button")].find((b) => b.textContent?.trim().startsWith(label));
+const view = (target: HTMLElement) => EditorView.findFromDOM(target.querySelector<HTMLElement>(".cm-editor")!)!;
+
+describe("challenge page", () => {
+  it("starts with the starter code and runs the examples with the text in the editor", async () => {
+    const target = await open();
+    expect(view(target).state.doc.toString()).toBe(base.starter.lua);
+    button(target, "Run examples")!.click();
+    await settle();
+    expect(api.runChallenge).toHaveBeenCalledWith(7, 1, "lua", base.starter.lua, false);
+  });
+
+  it("submits all tests with submit set, and never sends expected values to the run call", async () => {
+    const target = await open();
+    button(target, "Submit all tests")!.click();
+    await settle();
+    expect(api.runChallenge).toHaveBeenCalledWith(7, 1, "lua", base.starter.lua, true);
+    const sent = JSON.stringify(api.runChallenge.mock.calls[0]);
+    expect(sent).not.toContain('"3"');
+  });
+
+  it("keeps the solution per profile, challenge revision and language", async () => {
+    const target = await open();
+    view(target).dispatch({ changes: { from: 0, insert: "-- mine\n" } });
+    expect(drafts.source[draftKey("p1", 7, 1, "lua")]?.startsWith("-- mine\n")).toBe(true);
+    expect(drafts.source[draftKey("p2", 7, 1, "lua")]).toBeUndefined();
+    expect(drafts.source[draftKey("p1", 7, 2, "lua")]).toBeUndefined();
+    expect(drafts.source[draftKey("p1", 7, 1, "javascript")]).toBeUndefined();
+  });
+
+  it("asks twice before discarding the solution", async () => {
+    const target = await open();
+    view(target).dispatch({ changes: { from: 0, insert: "-- mine\n" } });
+    flushSync();
+    button(target, "Reset")!.click();
+    flushSync();
+    expect(view(target).state.doc.toString().startsWith("-- mine")).toBe(true);
+    button(target, "Discard my code?")!.click();
+    await settle();
+    expect(view(target).state.doc.toString()).toBe(base.starter.lua);
+  });
+
+  it("holds a challenge that did not ship until the user ticks, for Run and for Submit", async () => {
+    challenge = { ...base, shipped: false };
+    const target = await open();
+    expect(button(target, "Run examples")!.disabled).toBe(true);
+    expect(button(target, "Submit all tests")!.disabled).toBe(true);
+    const tick = target.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    tick.click();
+    flushSync();
+    expect(drafts.accepted[draftKey("p1", 7, 1, "lua")]).toBe(true);
+    expect(button(target, "Run examples")!.disabled).toBe(false);
+    expect(button(target, "Submit all tests")!.disabled).toBe(false);
+  });
+
+  it("does not carry a tick to another profile or language", async () => {
+    challenge = { ...base, shipped: false };
+    drafts.accepted[draftKey("p1", 7, 1, "lua")] = true;
+    const other = await open("p2");
+    expect(button(other, "Run examples")!.disabled).toBe(true);
+  });
+
+  it("stops a running challenge when the screen is left", async () => {
+    api.runChallenge.mockImplementationOnce(() => new Promise(() => {}));
+    const target = await open();
+    button(target, "Run examples")!.click();
+    flushSync();
+    unmount(mounted.pop()!);
+    expect(invoke).toHaveBeenCalledWith("stop_script");
+    target.remove();
+  });
+
+  it("shows a refused run as text", async () => {
+    api.runChallenge.mockRejectedValueOnce({ message: "another script is running" });
+    const target = await open();
+    button(target, "Run examples")!.click();
+    await settle();
+    expect(target.textContent).toContain("another script is running");
+  });
+});
