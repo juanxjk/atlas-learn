@@ -412,8 +412,15 @@ impl Db {
                     .chars()
                     .take(MAX_WORD_CHARS)
                     .collect();
-                let card =
-                    !key.is_empty() && card_exists(&self.conn, topic_id, &card_key(id, &key))?;
+                // Made by the key kept for it, or by its text now (as `highlight_cards_made` does): two highlights
+                // of one word share their card.
+                let card = (!key.is_empty()
+                    && card_exists(&self.conn, topic_id, &card_key(id, &key))?)
+                    || card_exists(
+                        &self.conn,
+                        topic_id,
+                        &card_key(id, &fold_text(&body[m.text_from..m.text_to])),
+                    )?;
                 words.push(HighlightWord {
                     item_id: id,
                     topic_id,
@@ -758,6 +765,25 @@ mod tests {
                 .words
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn two_highlights_of_one_word_share_their_card_in_the_words_list() {
+        let (mut db, note) = setup("==cup=={id=aaaa} and ==cup=={id=bbbb}.");
+        db.set_highlight_notes(
+            note,
+            &[st("aaaa", "study", "taza"), st("bbbb", "study", "taza")],
+        )
+        .unwrap();
+        db.create_highlight_cards(note, &[card("aaaa")], 2).unwrap();
+        let made: Vec<(String, bool)> = db
+            .highlight_words(None, None, 500)
+            .unwrap()
+            .words
+            .into_iter()
+            .map(|w| (w.id, w.card))
+            .collect();
+        assert_eq!(made, [("aaaa".into(), true), ("bbbb".into(), true)]);
     }
 
     #[test]

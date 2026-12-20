@@ -2,11 +2,12 @@
   import BookOpen from "@lucide/svelte/icons/book-open";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Layers from "@lucide/svelte/icons/layers";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { failure, type HighlightStatus, type HighlightWord, type WordsCursor } from "./api";
   import { useApi } from "./context";
   import { escapeMarkdown, phraseFront } from "./escapeMarkdown";
   import { t } from "./i18n.svelte";
+  import { outside } from "./outside.svelte";
 
   // The highlights of every note that carry a learning status or a note, in one list: one row per highlight, so a word
   // highlighted in several places is listed (and counted) once for each, with its own note and status. The core reads only the notes
@@ -24,6 +25,26 @@
   let status = $state<"all" | HighlightStatus>("all");
 
   const wordKey = (w: HighlightWord) => `${w.item_id}:${w.id}`;
+
+  // Another program (an AI agent) wrote to the profile: the list is read again from the start, so a card is never made
+  // from a word or note that has changed since it was loaded. A write that lands while a page is being read waits for it.
+  let again = false;
+  async function reload() {
+    if (busy) {
+      again = true;
+      return;
+    }
+    loaded = false;
+    next = null;
+    await more();
+  }
+  let seenOutside = outside.count;
+  $effect(() => {
+    const now = outside.count;
+    if (now === seenOutside) return;
+    seenOutside = now;
+    untrack(() => void reload());
+  });
 
   async function more() {
     if (busy) return;
@@ -45,6 +66,10 @@
       error = failure(e).message;
     }
     busy = false;
+    if (again) {
+      again = false;
+      void reload();
+    }
   }
   onMount(() => {
     void more();
