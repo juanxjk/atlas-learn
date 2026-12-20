@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- An Examples menu in the Scratchpad and in code items with ready-made Lua and JavaScript programs, from the basics to coroutines, classes and generators. Picking one fills the editor, and Undo brings your text back.
 - Run the code of a code item with Run or Cmd/Ctrl+Enter, one Lua or JavaScript file at a time, with its output beside the editor. Code that did not start in the app runs only after you tick that you read it.
 - A Help guide on writing and running code.
 - Track what you are learning with your highlights: mark a word to learn or known (or every word of a selection at once), see how many words you know, list all your words across notes on a new Words screen, and make cards from highlighted words with their notes, never twice for the same word.
