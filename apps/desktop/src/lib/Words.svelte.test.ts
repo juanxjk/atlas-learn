@@ -40,8 +40,15 @@ describe("the Words screen", () => {
     expect(api.highlightWords).toHaveBeenCalledTimes(1);
     expect(texts(target)).toEqual(["tea", "cup", "milk", "plain"]);
     const tab = (name: string) => [...target.querySelectorAll<HTMLElement>("[role=tab]")].find((b) => b.textContent?.startsWith(name))!;
+    // Without a tab or a filter, more pages come on request.
+    expect(target.textContent).toContain("Show more");
+    // A tab or a filter searches every page: the rest is read for it.
     tab("To learn").click();
     flushSync();
+    await settle();
+    flushSync();
+    expect(api.highlightWords).toHaveBeenCalledTimes(2);
+    expect(api.highlightWords).toHaveBeenLastCalledWith(null, { item_id: 9, skip: 0 });
     expect(texts(target)).toEqual(["tea"]);
     tab("All").click();
     flushSync();
@@ -50,15 +57,11 @@ describe("the Words screen", () => {
     filter.dispatchEvent(new Event("input", { bubbles: true }));
     flushSync();
     expect(texts(target)).toEqual(["milk"]);
-    // Filtering never asks the core again.
-    expect(api.highlightWords).toHaveBeenCalledTimes(1);
+    // Everything is loaded now, so filtering again asks the core for nothing more.
+    expect(api.highlightWords).toHaveBeenCalledTimes(2);
     filter.value = "";
     filter.dispatchEvent(new Event("input", { bubbles: true }));
     flushSync();
-    ([...target.querySelectorAll("button")].find((b) => b.textContent?.includes("Show more")) as HTMLElement).click();
-    await settle();
-    flushSync();
-    expect(api.highlightWords).toHaveBeenLastCalledWith(null, { item_id: 9, skip: 0 });
     expect(texts(target)).toEqual(["tea", "cup", "milk", "plain", "later"]);
     expect(target.textContent).not.toContain("Show more");
     // The topic link opens the topic.
@@ -165,5 +168,14 @@ describe("the Words screen", () => {
     expect(api.highlightWords).toHaveBeenCalledTimes(2);
     expect(api.highlightWords).toHaveBeenLastCalledWith(null, null);
     expect(texts(target)).toEqual(["tea", "cup", "milk", "plain"]);
+  });
+
+  it("does not offer a card for a highlight that arrives cut short", async () => {
+    const long = "x".repeat(200);
+    api.highlightWords.mockImplementationOnce(async () => ({ words: [word(1, "aaaa", long, "study", "note"), word(1, "bbbb", "tea", "study", "chá")], next: null }));
+    const { target } = await open();
+    [...target.querySelectorAll<HTMLElement>("[role=tab]")].find((b) => b.textContent?.startsWith("To learn"))!.click();
+    flushSync();
+    expect([...target.querySelectorAll("button")].find((b) => b.textContent?.includes("Create cards"))!.textContent).toContain("Create cards (1)");
   });
 });
