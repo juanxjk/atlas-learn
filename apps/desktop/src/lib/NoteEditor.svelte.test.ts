@@ -94,6 +94,14 @@ describe("note editor", () => {
     expect(target.querySelector(".cm-content")?.textContent).toBe("**bold**");
   });
 
+  it("shows code blocks in the preview without Run or any other tool", async () => {
+    localStorage.setItem(NOTE_VIEW_KEY, "preview");
+    const target = open({ id: 1, revision: 1, title: "t", body: "```lua\nprint(1)\n```", tags: [] });
+    await settle();
+    expect(target.querySelector("[id$=-preview] pre")?.textContent).toBe("print(1)\n");
+    expect(target.querySelector("[data-note-ui]")).toBeNull();
+  });
+
   it("opens on the remembered view", async () => {
     localStorage.setItem(NOTE_VIEW_KEY, "preview");
     const target = open();

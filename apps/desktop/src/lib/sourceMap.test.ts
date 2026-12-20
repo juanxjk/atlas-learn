@@ -485,3 +485,43 @@ describe("sourceRange: one huge block", () => {
     expect([null, "item 10 with"]).toContain(r && source.slice(r.from, r.to));
   });
 });
+
+describe("code blocks in lists and quotes, and the tools under code", () => {
+  it("maps the text of a list or a quote that holds a code block", () => {
+    expect(pick("- Use this:\n\n  ```lua\n  print(1)\n  ```\n\n- Then that one.", "Use")).toBe("Use");
+    expect(pick("- Use this:\n\n  ```lua\n  print(1)\n  ```\n\n- Then that one.", "that one")).toBe("that one");
+    expect(pick("> Quote this\n> ```js\n> x\n> ```\n> after", "after")).toBe("after");
+    expect(pick("1. step\n\n    ~~~\n    code\n    ~~~\n\n2. two", "two")).toBe("two");
+    // The code itself stays out of reach.
+    expect(pick("- Use this:\n\n  ```lua\n  print(1)\n  ```", "print")).toBeNull();
+  });
+
+  /** The rendered note with the app's tools after each code block, as the note view draws them. */
+  function withTools(source: string): HTMLElement {
+    const box = dom(source);
+    for (const pre of box.querySelectorAll("pre")) {
+      const tools = document.createElement("div");
+      tools.dataset.noteUi = "";
+      tools.innerHTML = "<div><button>Run</button></div><section><pre>output text</pre></section>";
+      pre.after(tools);
+    }
+    return box;
+  }
+
+  it("ignores the tools, at the top and inside a list, and refuses a point in them", () => {
+    for (const source of ["Before text\n\n```lua\nprint(1)\n```\n\nAfter text", "- Before text\n\n  ```lua\n  print(1)\n  ```\n\n- After text"]) {
+      const box = withTools(source);
+      const r = sourceRange(box, source, select(box, "After"));
+      expect(r && source.slice(r.from, r.to), source).toBe("After");
+      const across = document.createRange();
+      across.setStart(...point(box, box.textContent!.indexOf("Before"), false));
+      across.setEnd(...point(box, box.textContent!.indexOf("After") + 5, true));
+      const both = sourceRange(box, source, across);
+      expect(both && source.slice(both.from, both.to), source).toMatch(/^Before[\s\S]*After$/);
+      const run = box.querySelector("button")!.firstChild as Text;
+      expect(sourceOffset(box, source, run, 1), source).toBeNull();
+      const output = box.querySelector("[data-note-ui] pre")!.firstChild as Text;
+      expect(sourceOffset(box, source, output, 2), source).toBeNull();
+    }
+  });
+});

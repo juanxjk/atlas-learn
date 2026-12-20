@@ -11,6 +11,12 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 .editor { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 .md { overflow-wrap: anywhere; }
 .md pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .8rem; }
+/* The tools the app adds under a code block of a note (Run, the tick, the output) are not the note's text: they are not
+   selected with it, so a highlight never takes them. The output can still be selected and copied. */
+.md [data-note-ui] { -webkit-user-select: none; user-select: none; margin: -.5rem 0 1rem; }
+.md [data-note-ui] .note-code-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.md [data-note-ui] pre { -webkit-user-select: text; user-select: text; }
+.md [data-note-ui] .panel { margin: .5rem 0 0; }
 /* A highlight in a note: tinted. Only one with a note has an underline, so the line also tells which ones carry a note. */
 .md mark.hl { color: inherit; border-radius: 2px; cursor: pointer; }
 .md mark.hl { background: color-mix(in srgb, var(--accent) 22%, transparent); }

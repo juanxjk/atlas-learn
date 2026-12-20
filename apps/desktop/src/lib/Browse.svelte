@@ -5,7 +5,7 @@
   import PenLine from "@lucide/svelte/icons/pen-line";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
-  import { onMount, tick, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { failure, type CodeItem, type Drawing, type Item } from "./api";
   import CodeItemEditor from "./CodeItemEditor.svelte";
   import { useApi } from "./context";
@@ -18,8 +18,10 @@
   import Markdown from "./Markdown.svelte";
   import NoteHighlights from "./NoteHighlights.svelte";
   import NoteEditor from "./NoteEditor.svelte";
+  import { createNoteCode } from "./noteCode.svelte";
   import TagList from "./TagList.svelte";
   import { outside } from "./outside.svelte";
+  import { profiles } from "./profiles.svelte";
 
   const api = useApi();
 
@@ -69,6 +71,14 @@
       error = [f.message, ...f.details].join(" ");
     }
   }
+
+  // The Run buttons under the code blocks of the notes: one run at a time for the whole page, and none left behind when
+  // the page is left or an editor takes the place of the list.
+  const noteCode = createNoteCode({ noteOwn: (id) => api.noteOwn(id), profile: () => profiles.list?.active ?? "" });
+  onDestroy(() => noteCode.dispose());
+  $effect(() => {
+    if (editing || drawing || code) untrack(() => noteCode.leave());
+  });
 
   /** Learned items stay in the list, dimmed and below the others, unless hidden. */
   let showLearned = $state(true);
@@ -217,7 +227,7 @@
       <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <h3>{content.title}</h3>
       <TagList tags={content.tags ?? []} />
-      <NoteHighlights itemId={item.id} source={content.body} change={(body) => changeNoteBody(item, body)} />
+      <NoteHighlights itemId={item.id} revision={item.revision} source={content.body} change={(body) => changeNoteBody(item, body)} code={noteCode} />
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}
       <small>{t("browse.card")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
