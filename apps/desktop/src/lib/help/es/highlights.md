@@ -29,9 +29,31 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 
 ## Cambia un resaltado
 
-- Haz clic en un resaltado para escribir o editar su nota y elegir **Guardar**, para darle un **Color**, para elegir **Dividir en palabras** (un resaltado por palabra, la nota se queda con la primera), o para elegir **Quitar resaltado**. Si tiene nota, haz clic otra vez para confirmar.
+- Haz clic en un resaltado para escribir o editar su nota y elegir **Guardar**, para darle un **Color**, para elegir **Dividir en palabras** (un resaltado por palabra, cada uno con el mismo estado de aprendizaje; la nota se queda con la primera), o para elegir **Quitar resaltado**. Si tiene nota, haz clic otra vez para confirmar.
 - Un resaltado nuevo sobre uno antiguo reemplaza lo que cubre, como un marcador: el antiguo conserva el resto. Dos resaltados de colores distintos no pueden tocarse: deja un espacio entre ellos.
 - Cuando las palabras que seleccionas aparecen más de una vez, un botón “Resaltar todos” con su número resalta todos los lugares de una vez.
+
+## Sigue lo que sabes
+
+- Para hacer seguimiento de una palabra, selecciónala y elige **Por aprender** para algo que todavía quieres aprender, o **Ya sé** para algo que ya sabes (o pulsa `L` o `K`). Un texto que todavía no está resaltado se resalta con ese estado. Elegir el estado que el resaltado ya tiene lo quita, y el resaltado se queda.
+- Para marcar varias palabras a la vez, selecciónalas y elige **Palabras** (o pulsa `W`): cada palabra recibe un resaltado propio, marcado por aprender. El botón aparece cuando la selección tiene dos o más palabras y ningún resaltado todavía.
+- En el panel de un resaltado, elige su **Estado de aprendizaje**: **Ninguno**, **Por aprender** o **Ya sé**. Una línea discontinua bajo las palabras significa que todavía las estás aprendiendo, y una línea doble significa que ya las sabes.
+- Encima del texto, la nota cuenta tus palabras: cuántas ya sabes y cuántas faltan por aprender. Una palabra resaltada más de una vez cuenta una sola vez.
+- En la lista de resaltados, muestra solo un estado, cambia el estado de una fila con el botón que tiene al lado, o marca filas y cambia su estado juntas.
+- El estado se guarda con la nota en este ordenador, nunca en su texto, así que no sale con una copia ni con una exportación.
+
+## Crea tarjetas de tus resaltados
+
+1. Abre la lista de resaltados. Elige **Hacer tarjetas** para revisar todas tus palabras resaltadas, o el botón de tarjeta junto a un resaltado para crear una tarjeta solo de esa palabra.
+2. Marca las palabras que quieres y escribe una nota para las que no tienen. La nota es el reverso de la tarjeta, y las palabras que ya sabes empiezan sin marcar.
+3. Elige Crear tarjetas. El anverso muestra la palabra con la oración de donde salió.
+
+- Una palabra resaltada más de una vez da una sola tarjeta, y una palabra que ya tiene su tarjeta aparece como creada y nunca se crea dos veces, así que puedes volver después de resaltar más.
+- Las tarjetas se crean desde una nota guardada: en el editor, guarda primero y créalas desde la nota.
+
+## Ve todas tus palabras
+
+- Elige **Palabras** en la barra lateral para ver todos los resaltados que marcaste como por aprender o ya sé, o en los que escribiste una nota, en todas tus notas. Fíltralos por palabra, nota o estado, y elige el nombre de una nota para abrir su tema.
 
 ## Cuando editas el texto
 

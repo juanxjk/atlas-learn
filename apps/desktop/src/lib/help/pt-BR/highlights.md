@@ -29,9 +29,31 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 
 ## Altere um destaque
 
-- Clique em um destaque para escrever ou editar a nota dele e escolher **Salvar**, para dar uma **Cor** a ele, para escolher **Dividir em palavras** (um destaque por palavra, a nota fica com a primeira), ou para escolher **Remover destaque**. Se ele tem nota, clique de novo para confirmar.
+- Clique em um destaque para escrever ou editar a nota dele e escolher **Salvar**, para dar uma **Cor** a ele, para escolher **Dividir em palavras** (um destaque por palavra, cada um com o mesmo status de aprendizado; a nota fica com a primeira), ou para escolher **Remover destaque**. Se ele tem nota, clique de novo para confirmar.
 - Um destaque novo sobre um antigo substitui o que cobre, como um marca-texto: o antigo fica com o resto. Dois destaques de cores diferentes não podem se tocar: deixe um espaço entre eles.
 - Quando as palavras que você seleciona aparecem mais de uma vez, um botão “Destacar todos” com o número delas destaca todos os lugares de uma vez.
+
+## Acompanhe o que você sabe
+
+- Para acompanhar uma palavra, selecione-a e escolha **A aprender** para algo que você ainda quer aprender, ou **Já sei** para algo que você já sabe (ou aperte `L` ou `K`). Um texto que ainda não está destacado é destacado com esse status. Escolher o status que o destaque já tem tira o status, e o destaque fica.
+- Para marcar várias palavras de uma vez, selecione-as e escolha **Palavras** (ou aperte `W`): cada palavra ganha um destaque próprio, marcado para aprender. O botão aparece quando a seleção tem duas ou mais palavras e nenhum destaque ainda.
+- No painel de um destaque, escolha o **Status de aprendizado**: **Nenhum**, **A aprender** ou **Já sei**. Uma linha tracejada sob as palavras quer dizer que você ainda está aprendendo, e uma linha dupla quer dizer que você já sabe.
+- Acima do texto, a nota conta as suas palavras: quantas você já sabe e quantas ainda estão para aprender. Uma palavra destacada mais de uma vez conta uma vez só.
+- Na lista de destaques, mostre só um status, mude o status de uma linha com o botão ao lado dela, ou marque linhas e defina o status delas juntas.
+- O status fica guardado com a nota neste computador, nunca no texto, então não sai com uma cópia ou uma exportação.
+
+## Crie cartões dos seus destaques
+
+1. Abra a lista de destaques. Escolha **Fazer cartões** para revisar todas as palavras destacadas, ou o botão de cartão ao lado de um destaque para criar um cartão só daquela palavra.
+2. Marque as palavras que você quer e escreva uma nota para as que não têm. A nota vira o verso do cartão, e as palavras que você já sabe começam desmarcadas.
+3. Escolha Criar cartões. A frente mostra a palavra com a frase de onde ela veio.
+
+- Uma palavra destacada mais de uma vez vira um só cartão, e uma palavra que já tem cartão aparece como criada e nunca é criada duas vezes, então você pode voltar depois de destacar mais.
+- Os cartões são criados de uma nota salva: no editor, salve antes e crie os cartões pela nota.
+
+## Veja todas as suas palavras
+
+- Escolha **Palavras** na barra lateral para ver todos os destaques que você marcou como a aprender ou já sei, ou em que escreveu uma nota, em todas as suas notas. Filtre por palavra, nota ou status, e escolha o nome de uma nota para abrir o tópico dela.
 
 ## Quando você edita o texto
 

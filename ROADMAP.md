@@ -9,11 +9,12 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Notes, quick cards and multiple-choice questions, with formulas
 - [x] Drilling with spaced repetition, with an explanation when you get one wrong
 - [x] Exam mode with a score and review at the end
-- [x] Example studies: basic math, and Python, JavaScript, Rust and Lua for beginners
+- [x] Example studies: basic math, Python, JavaScript, Rust and Lua for beginners, and reading texts in English and Spanish
 - [ ] Exam time limit, pass mark, score history and breakdown by subtopic
 - [x] Keyboard shortcuts for drilling and editing
 - [x] Skip an item during a drill
 - [x] Highlights for any subject: highlight terms and phrases in a note, in colors, with notes, and keep them when the text is edited
+- [x] Vocabulary from highlights: mark words to learn or known, count them, see all your words, and make cards from them
 - [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
 
 ## Organizing and writing

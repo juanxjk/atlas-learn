@@ -29,9 +29,31 @@ Every note can be highlighted: open a note, select some text and use the buttons
 
 ## Change a highlight
 
-- Click a highlight to write or edit its note and choose **Save**, to give it a **Color**, to choose **Split into words** (one highlight per word, the note stays with the first), or to choose **Remove highlight**. If it has a note, click again to confirm.
+- Click a highlight to write or edit its note and choose **Save**, to give it a **Color**, to choose **Split into words** (one highlight per word, each with the same learning status; the note stays with the first), or to choose **Remove highlight**. If it has a note, click again to confirm.
 - A new highlight over an old one replaces what it covers, like a marker pen: the old one keeps the rest. Two highlights of different colors cannot touch: leave a space between them.
 - When the words you select appear more than once, a button “Highlight all” with their number highlights every place at once.
+
+## Track what you know
+
+- To keep track of a word, select it and choose **To learn** for something you still want to learn, or **Known** for something you already know (or press `L` or `K`). Text that is not highlighted yet is highlighted with that status. Choosing the status a highlight already has takes it off, and the highlight stays.
+- To mark several words at once, select them and choose **Words** (or press `W`): each word gets a highlight of its own, marked to learn. It is offered when the selection has two or more words and no highlight yet.
+- In a highlight's panel, choose its **Learning status**: **None**, **To learn** or **Known**. A dashed line under the words means you are still learning them, and a double line means you know them.
+- Above the text, the note counts your words: how many are known and how many are still to learn. A word highlighted more than once counts once.
+- In the list of highlights, show only one status, change the status of a row with the button next to it, or tick rows and set their status together.
+- The status is kept with the note on this computer, never in its text, so it does not leave with a copy or an export.
+
+## Make cards from your highlights
+
+1. Open the list of highlights. Choose **Make cards** to review all your highlighted words, or the card button next to one highlight to make a card from just that word.
+2. Tick the words you want, and write a note for any that has none. The note becomes the back of the card, and words you already know start unticked.
+3. Choose Create cards. The front shows the word with the sentence it came from.
+
+- A word highlighted more than once makes one card, and a word that already has its card is marked as made and is never made twice, so you can come back after highlighting more.
+- Cards are made from a saved note: in the editor, save first and make them from the note.
+
+## See all your words
+
+- Choose **Words** in the sidebar to see every highlight you marked to learn or known, or wrote a note on, in all your notes. Filter them by word, note or status, and choose a note's name to open its topic.
 
 ## When you edit the text
 
