@@ -5,7 +5,7 @@
   import { t } from "./i18n.svelte";
   import { createRunSession } from "./runSession.svelte";
   import SaveScript from "./SaveScript.svelte";
-  import { scratch } from "./scratch.svelte";
+  import { scratch, STARTER } from "./scratch.svelte";
   import CodeWorkbench from "./CodeWorkbench.svelte";
   import RunOutput from "./RunOutput.svelte";
 
@@ -50,6 +50,7 @@
       change={(text) => (scratch.source[scratch.language] = text)}
       {session}
       {run}
+      examples={{ starter: STARTER[scratch.language] }}
     >
       {#snippet lead()}
         <label>

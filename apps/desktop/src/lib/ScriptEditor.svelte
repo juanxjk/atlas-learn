@@ -59,6 +59,8 @@
     return runs ? EditorState.languageData.of(() => [{ autocomplete: sources[runs] }]) : [];
   };
   let view: EditorView | undefined;
+  /** The line break the text is read back with. The editor's own document holds lines only. */
+  let separator: "\r\n" | "\n" = "\n";
   /** A code file with mixed or lone-carriage-return line breaks is only shown: saving it would change every break. */
   let locked = $state(false);
   const wording = () => [
@@ -74,6 +76,26 @@
     } catch {
       return [];
     }
+  }
+
+  /** The text as it is saved or run: with the file's own line break. */
+  export function getText(): string {
+    return view ? view.state.doc.sliceString(0, view.state.doc.length, locked ? "\n" : separator) : "";
+  }
+
+  /**
+   * Puts `text` in place of everything, as one undoable change that leaves the cursor at the start.
+   * The editor keeps lines only, so the text comes back out with the file's own line break. False when it cannot: no editor yet, or a locked file.
+   */
+  export function replaceText(text: string): boolean {
+    if (!view || locked) return false;
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: text },
+      selection: { anchor: 0 },
+      scrollIntoView: true,
+      userEvent: "input.example",
+    });
+    return true;
   }
 
   $effect(() => {
@@ -117,11 +139,11 @@
     // Only saved code files (those with a name) must keep every byte; scripts and solutions may have their breaks made even.
     const exact = lineBreak(initial);
     locked = filename !== "" && exact === null;
-    const separator = exact ?? (initial.includes("\r\n") ? "\r\n" : "\n");
+    separator = (exact ?? (initial.includes("\r\n") ? "\r\n" : "\n")) as "\r\n" | "\n";
     let closed = false;
     // The size is measured when the text changes, not on every move of the cursor.
     let bytes = 0;
-    const report = (doc: EditorView["state"]["doc"], head: number) => status?.(statusFor(doc, head, bytes, locked ? null : (separator as "\r\n" | "\n")));
+    const report = (doc: EditorView["state"]["doc"], head: number) => status?.(statusFor(doc, head, bytes, locked ? null : separator));
     support(filename, language).then((loaded) => {
       if (closed) return;
       view = new EditorView({

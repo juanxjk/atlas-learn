@@ -6,6 +6,7 @@
   import { runLanguage } from "./codeDraft";
   import { MAX_RUN_BYTES, MAX_SAVE_BYTES, type EditorStatus } from "./codeStatus";
   import { editorPrefs, setWrap } from "./editorPrefs.svelte";
+  import ExamplePicker from "./ExamplePicker.svelte";
   import { formatNumber, t } from "./i18n.svelte";
   import type { createRunSession } from "./runSession.svelte";
   import ScriptEditor from "./ScriptEditor.svelte";
@@ -25,6 +26,7 @@
     primary = true,
     compact = false,
     saved = false,
+    examples,
     lead,
     before,
     after,
@@ -46,6 +48,8 @@
     compact?: boolean;
     /** True for text that will be saved as a file, so the saved size limit is shown too. */
     saved?: boolean;
+    /** Shows the Examples picker, after `lead`. `starter` is the text the screen begins with, which may be replaced without asking. Omitted, as on the challenge page, there is none. */
+    examples?: { starter?: string };
     /** The toolbar's left side, and what goes before and after the Stop and Run buttons. */
     lead?: Snippet;
     before?: Snippet;
@@ -55,6 +59,7 @@
   const names: Record<Language, string> = { lua: "Lua", javascript: "JavaScript" };
 
   let status = $state<EditorStatus | null>(null);
+  let editor: ScriptEditor | undefined = $state();
   let language_ = $derived(filename ? runLanguage(filename) : language === "lua" || language === "javascript" ? language : null);
   let languageName = $derived(language_ ? names[language_] : t("status.plain"));
   let tooBigToRun = $derived((status?.bytes ?? 0) > MAX_RUN_BYTES);
@@ -65,7 +70,20 @@
 
 <div class="workbench flex min-h-0 flex-1 flex-col">
   <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-    <div class="flex flex-wrap items-center gap-2">{@render lead?.()}</div>
+    <div class="flex flex-wrap items-center gap-2">{@render lead?.()}
+      {#if examples}
+        <ExamplePicker
+          language={language_}
+          starter={examples.starter}
+          getText={() => editor?.getText() ?? ""}
+          replace={(text) => editor?.replaceText(text) ?? false}
+          busy={session.running}
+          locked={status?.lineBreak === "mixed"}
+          inactive={!active}
+          compact={compact}
+        />
+      {/if}
+    </div>
     <div class="flex flex-wrap items-center justify-end gap-2">
       {@render before?.()}
       <button class={compact ? "btn-sm" : "btn"} onclick={() => session.stop()} disabled={!session.running}><Square size={15} /> {t("scratch.stop")}</button>
@@ -77,6 +95,7 @@
   </div>
   {#if blocked}<p class="mt-0 mb-2 text-muted text-[.85rem]" role="note">{blocked}</p>{/if}
   <ScriptEditor
+    bind:this={editor}
     {initial}
     {language}
     {filename}

@@ -120,4 +120,28 @@ describe("scratchpad", () => {
     await settle();
     expect(document.activeElement).toBe(target.querySelector("select"));
   });
+  it("offers the examples of the chosen language, fills the editor from one, and keeps the language and the text kept for it", async () => {
+    const target = await open();
+    const picker = () => target.querySelector<HTMLButtonElement>("[aria-haspopup]")!;
+    picker().click();
+    await settle();
+    expect(target.querySelector('[data-example="coroutines"]')).not.toBeNull();
+    expect(target.querySelector('[data-example="classes"]')).toBeNull();
+    // The starting text is replaced without a question.
+    (target.querySelector('[data-example="coroutines"]') as HTMLButtonElement).click();
+    await settle();
+    expect(target.querySelector("[role=alert]")).toBeNull();
+    expect(scratch.source.lua).toContain("coroutine");
+    expect(scratch.language).toBe("lua");
+    expect(invoke).not.toHaveBeenCalled();
+    const select = target.querySelector("select")!;
+    select.value = "javascript";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    picker().click();
+    await settle();
+    expect(target.querySelector('[data-example="classes"]')).not.toBeNull();
+    expect(target.querySelector('[data-example="coroutines"]')).toBeNull();
+    expect(scratch.source.javascript).toBe(defaults.javascript);
+  });
 });
