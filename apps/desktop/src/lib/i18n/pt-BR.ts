@@ -670,7 +670,6 @@ export const ptBR: Record<Entry, string> = {
   "phrases.statusFilter": "Mostrar destaques por status de aprendizado",
   "phrases.statusAll": "Todos os status",
   "phrases.statusTicked": "Definir status ({count})",
-  "phrases.statusCycle": "{phrase}: {status}. Mudar para {next}",
   "phrases.cardOne": "Criar um cartão de {phrase}",
   "phrases.cardsAllShort": "Fazer cartões",
   "phrases.cardsAll": "Criar cartões de todas as palavras destacadas",

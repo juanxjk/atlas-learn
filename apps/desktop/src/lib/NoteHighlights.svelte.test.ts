@@ -734,7 +734,7 @@ describe("learning status", () => {
     ]);
   });
 
-  it("filters the list by status and cycles a row's status", async () => {
+  it("filters the list by status and shows it as a label, not a button", async () => {
     rows([{ id: "aaaa1111", note: "", status: "study" }]);
     const target = await open("==one=={id=aaaa1111} ==two==");
     openList(target);
@@ -743,9 +743,9 @@ describe("learning status", () => {
     filter.dispatchEvent(new Event("change", { bubbles: true }));
     flushSync();
     expect([...document.querySelectorAll("dialog li")].map((li) => li.textContent)).toEqual([expect.stringContaining("one")]);
-    document.querySelector<HTMLElement>('dialog [data-status-cycle="study"]')!.click();
-    await settle();
-    expect(written()).toEqual([{ id: "aaaa1111", status: "known" }]);
+    const label = document.querySelector<HTMLElement>('dialog [data-status-label="study"]')!;
+    expect(label.tagName).toBe("SPAN");
+    expect(label.textContent).toContain("To learn");
   });
 
   it("Words highlights each word of a selection on its own, to learn", async () => {

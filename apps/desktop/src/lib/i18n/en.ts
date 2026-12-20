@@ -670,7 +670,6 @@ export const en = {
   "phrases.statusFilter": "Show highlights by learning status",
   "phrases.statusAll": "All statuses",
   "phrases.statusTicked": "Set status ({count})",
-  "phrases.statusCycle": "{phrase}: {status}. Change to {next}",
   "phrases.cardOne": "Make a card from {phrase}",
   "phrases.cardsAllShort": "Make cards",
   "phrases.cardsAll": "Create cards from all highlighted words",

@@ -183,8 +183,6 @@
   const COLOR_CHOICES: HighlightColor[] = ["", ...HIGHLIGHT_COLORS];
   const STATUS_CHOICES: HighlightStatus[] = ["", "study", "known"];
   const statusName = (status: HighlightStatus) => (status === "study" ? t("phrases.statusStudy") : status === "known" ? t("phrases.knownBtn") : t("phrases.statusNone"));
-  // A highlight goes round the statuses: none, to learn, known, none.
-  const nextStatus = (status: HighlightStatus): HighlightStatus => (status === "" ? "study" : status === "study" ? "known" : "");
   // Which highlights the list shows, by status.
   let statusFilter = $state<"all" | HighlightStatus>("all");
   const colorName = (color: HighlightColor) => (color === "" ? t("phrases.colorNone") : t(COLOR_NAMES[color]));
@@ -1180,16 +1178,12 @@
             {/if}
             {#if itemId !== undefined}
               {@const status = statusOf(marker)}
-              {@const next = nextStatus(status)}
-              <button
-                class="tool-btn shrink-0 !w-auto gap-1 px-1.5 text-[.8rem]"
-                data-status-cycle={status}
-                aria-label={t("phrases.statusCycle", { phrase: short(textOf(marker)), status: statusName(status), next: statusName(next) })}
-                title={next === "study" ? t("phrases.studyTitle") : next === "known" ? t("phrases.knownTitle") : t("phrases.statusNoneTitle")}
-                onclick={() => setStatus([index], next)}
-              >
-                {#if status === "study"}<BookOpen size={14} /> {statusName(status)}{:else if status === "known"}<CircleCheck size={14} /> {statusName(status)}{:else}<CircleDashed size={14} />{/if}
-              </button>
+              {#if status}
+                <span class="inline-flex shrink-0 items-center gap-1 text-[.8rem] text-muted" data-status-label={status}>
+                  {#if status === "study"}<BookOpen size={14} />{:else}<CircleCheck size={14} />{/if}
+                  {statusName(status)}
+                </span>
+              {/if}
             {/if}
             <button
               class="tool-btn shrink-0"

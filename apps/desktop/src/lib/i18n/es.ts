@@ -670,7 +670,6 @@ export const es: Record<Entry, string> = {
   "phrases.statusFilter": "Mostrar resaltados por estado de aprendizaje",
   "phrases.statusAll": "Todos los estados",
   "phrases.statusTicked": "Cambiar estado ({count})",
-  "phrases.statusCycle": "{phrase}: {status}. Cambiar a {next}",
   "phrases.cardOne": "Crear una tarjeta de {phrase}",
   "phrases.cardsAllShort": "Hacer tarjetas",
   "phrases.cardsAll": "Crear tarjetas de todas las palabras resaltadas",
