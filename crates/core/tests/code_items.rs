@@ -476,3 +476,38 @@ fn code_item_own_is_false_without_a_revision_row_and_never_fails() {
     drop(db);
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn code_item_own_needs_revision_one_from_the_app() {
+    let path = std::env::temp_dir().join(format!("atlas-own1-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut db = Db::open(&path).unwrap();
+    let json = payload(&code(vec![file("a.lua", "x")]));
+    db.import(&json, "github", CREATE, NOW).unwrap();
+    let topic = db.topics(NOW).unwrap()[0].id;
+    let id = db.items(topic).unwrap()[0].id;
+    db.update_item(id, 1, item("Edited", &[("a.lua", "y")]), NOW)
+        .unwrap();
+    // Revision 1 (the import) goes missing: the edit left at revision 2 must not make the item the user's.
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute(
+            "DELETE FROM item_revisions WHERE item_id = ?1 AND revision = 1",
+            [id],
+        )
+        .unwrap();
+    assert!(!db.code_item(id).unwrap().own);
+    drop(db);
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn an_import_cannot_use_the_source_of_the_users_own_edits() {
+    let (mut db, _) = setup();
+    let json = payload(&code(vec![file("a.lua", "x")])).replace("\"stack\"", "\"other\"");
+    assert!(matches!(
+        db.import(&json, "edit", CREATE, NOW),
+        Err(Error::Rejected(_))
+    ));
+    assert!(db.import(&json, "app", CREATE, NOW).is_ok());
+}
