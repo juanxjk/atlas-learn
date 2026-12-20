@@ -119,19 +119,29 @@ describe("the Words screen", () => {
   it("says how to start when there are none", async () => {
     api.highlightWords.mockImplementationOnce(async () => ({ words: [], next: null }));
     const { target } = await open();
-    expect(target.textContent).toContain("No words yet.");
+    expect(target.textContent).toContain("No highlights yet.");
   });
 
-  it("makes a card from a word with a note, once, and holds the button when there is no note", async () => {
+  it("makes the cards of the To learn tab in one click, for the words that have a note and no card", async () => {
     api.createHighlightCards.mockClear();
     const { target } = await open();
-    const rowOf = (text: string) => [...target.querySelectorAll("li")].find((li) => li.querySelector("strong")?.textContent === text)!;
-    expect(rowOf("cup").querySelector<HTMLButtonElement>("button[aria-label^='Make a card']")!.disabled).toBe(true);
-    rowOf("tea").querySelector<HTMLButtonElement>("button[aria-label^='Make a card']")!.click();
+    const tab = (name: string) => [...target.querySelectorAll<HTMLElement>("[role=tab]")].find((b) => b.textContent?.startsWith(name))!;
+    const bulk = () => [...target.querySelectorAll("button")].find((b) => b.textContent?.includes("Create cards"));
+    // Only the To learn tab offers it, and no row has a button of its own.
+    expect(bulk()).toBeUndefined();
+    tab("Known").click();
+    flushSync();
+    expect(bulk()).toBeUndefined();
+    tab("To learn").click();
+    flushSync();
+    expect(bulk()!.textContent).toContain("Create cards (1)");
+    bulk()!.click();
     await settle();
     flushSync();
+    expect(api.createHighlightCards).toHaveBeenCalledTimes(1);
     expect(api.createHighlightCards).toHaveBeenCalledWith(1, [{ id: "aaaa", front: "**tea**", back: "chá" }]);
-    expect(rowOf("tea").textContent).toContain("card made");
-    expect(rowOf("tea").querySelector("button[aria-label^='Make a card']")).toBeNull();
+    expect(bulk()).toBeUndefined();
+    expect(target.querySelector("li")!.textContent).toContain("card made");
+    expect(target.querySelector("li button[aria-label^='Make a card']")).toBeNull();
   });
 });
