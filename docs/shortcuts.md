@@ -21,4 +21,4 @@ The command picker (`CommandPicker.svelte`, filtering in `commandPicker.ts`) lis
 
 Limits: digits are read from the typed character, so layouts that need Shift for digits use the number pad or the buttons. Exams have no shortcuts. Keys cannot be changed.
 
-Inside a text editor (notes, scripts), CodeMirror's keys apply: Tab indent, Mod-F search, Mod-Enter runs a script. Esc then Tab leaves the editor, so Esc inside it never cancels.
+Inside a text editor (notes, scripts, code files), CodeMirror's keys apply: Tab indent, Mod-F search, Mod-Enter runs a script or the open code file (only when Run is allowed), Mod-plus, Mod-equals, Mod-minus and Mod-0 change the code font size. In a code item, Ctrl-PageUp and Ctrl-PageDown switch file, F2 renames the focused file tab and Delete on it asks to close it. Esc then Tab leaves the editor, so Esc inside it never cancels.
