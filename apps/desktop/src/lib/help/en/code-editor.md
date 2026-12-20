@@ -1,0 +1,28 @@
+# Write and run code
+
+## Where to write code
+
+- The **Scratchpad** in the sidebar is a free page to try a script. What you write there is kept until you close the app, and saved only when you press **Save to topic**.
+- **New code** in a topic keeps code with your notes. One code item can hold up to 20 files.
+
+## Run it
+
+1. Choose Lua or JavaScript in **Language**. A new code item starts as `main.lua`; in a code item the file name decides, `.lua` for Lua and `.js` for JavaScript.
+2. Press **Run**, or press Cmd or Ctrl + Enter inside the editor. Press **Stop** to end a script early.
+3. What the script prints appears under **Output**, as plain text.
+
+- Only the file you have open runs, with the text you see, saved or not. The other files are not loaded.
+- A script runs on your computer with no access to your files or the network, and stops after 5 seconds. This is not a full sandbox: only run code you understand.
+- Nothing runs by itself. Code runs only when you press **Run**.
+
+## Code that came from somewhere else
+
+- Code you did not write in the app, such as an imported study or an example, shows a red note above the editor.
+- To run it, read it and tick **I have read this code and want to run it**. Until then **Run** stays off.
+- The tick lasts until you close the app, and it is asked again when the code changes.
+
+## Work with files
+
+- Press **Add file** for another file. Double-click a tab, or press `F2`, to rename it. Use the cross next to a tab, or press `Delete` on it, to close it. You are asked first, and nothing is final until you save.
+- **Hide details** folds the title, description and tags to leave more room for the code, and **Show details** brings them back.
+- Under the editor you see the language, the line and column, the size and a **Wrap lines** switch. Press Cmd or Ctrl with + or - inside the editor to change the size of the text.

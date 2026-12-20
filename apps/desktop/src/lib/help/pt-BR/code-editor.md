@@ -1,0 +1,28 @@
+# Escreva e execute código
+
+## Onde escrever código
+
+- O **Rascunho** na barra lateral é uma página livre para testar um script. O que você escreve ali fica até você fechar o app, e só é salvo quando você aperta **Salvar em um tópico**.
+- **Novo código** em um tópico guarda código junto das suas notas. Um item de código pode ter até 20 arquivos.
+
+## Execute
+
+1. Escolha Lua ou JavaScript em **Linguagem**. Um novo item de código começa como `main.lua`; em um item de código o nome do arquivo decide, `.lua` para Lua e `.js` para JavaScript.
+2. Aperte **Executar**, ou aperte Cmd ou Ctrl + Enter dentro do editor. Aperte **Parar** para encerrar um script antes do fim.
+3. O que o script imprime aparece em **Saída**, como texto simples.
+
+- Só o arquivo que você tem aberto é executado, com o texto que você vê, salvo ou não. Os outros arquivos não são carregados.
+- Um script roda no seu computador sem acesso aos seus arquivos nem à rede, e para depois de 5 segundos. Isto não é um sandbox completo: só execute código que você entende.
+- Nada é executado sozinho. O código só roda quando você aperta **Executar**.
+
+## Código que veio de outro lugar
+
+- Código que você não escreveu no app, como um estudo importado ou um exemplo, mostra um aviso vermelho acima do editor.
+- Para executá-lo, leia-o e marque **Li este código e quero executá-lo**. Até lá, **Executar** fica desligado.
+- A marca dura até você fechar o app, e é pedida de novo quando o código muda.
+
+## Trabalhe com arquivos
+
+- Aperte **Adicionar arquivo** para outro arquivo. Dê um duplo clique em uma aba, ou aperte `F2`, para renomeá-la. Use a cruz ao lado de uma aba, ou aperte `Delete` nela, para fechá-la. O app pergunta antes, e nada é definitivo até você salvar.
+- **Ocultar detalhes** recolhe o título, a descrição e as tags para dar mais espaço ao código, e **Mostrar detalhes** os traz de volta.
+- Embaixo do editor você vê a linguagem, a linha e a coluna, o tamanho e um interruptor **Quebrar linhas**. Aperte Cmd ou Ctrl com + ou - dentro do editor para mudar o tamanho do texto.

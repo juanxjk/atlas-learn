@@ -1,0 +1,28 @@
+# Escribe y ejecuta código
+
+## Dónde escribir código
+
+- El **Borrador** de la barra lateral es una página libre para probar un script. Lo que escribes ahí se conserva hasta que cierras la app, y solo se guarda cuando pulsas **Guardar en un tema**.
+- **Nuevo código** en un tema guarda código junto a tus notas. Un elemento de código puede tener hasta 20 archivos.
+
+## Ejecútalo
+
+1. Elige Lua o JavaScript en **Lenguaje**. Un elemento de código nuevo empieza como `main.lua`; en un elemento de código lo decide el nombre del archivo, `.lua` para Lua y `.js` para JavaScript.
+2. Pulsa **Ejecutar**, o pulsa Cmd o Ctrl + Enter dentro del editor. Pulsa **Detener** para terminar un script antes de tiempo.
+3. Lo que el script imprime aparece en **Salida**, como texto sin formato.
+
+- Solo se ejecuta el archivo que tienes abierto, con el texto que ves, guardado o no. Los demás archivos no se cargan.
+- Un script se ejecuta en tu ordenador sin acceso a tus archivos ni a la red, y se detiene a los 5 segundos. No es un sandbox completo: ejecuta solo código que entiendas.
+- Nada se ejecuta solo. El código solo corre cuando pulsas **Ejecutar**.
+
+## Código que vino de otro lugar
+
+- El código que no escribiste en la app, como un estudio importado o un ejemplo, muestra un aviso rojo sobre el editor.
+- Para ejecutarlo, léelo y marca **He leído este código y quiero ejecutarlo**. Hasta entonces **Ejecutar** sigue apagado.
+- La marca dura hasta que cierras la app, y se pide de nuevo cuando el código cambia.
+
+## Trabaja con archivos
+
+- Pulsa **Añadir archivo** para otro archivo. Haz doble clic en una pestaña, o pulsa `F2`, para renombrarla. Usa la cruz junto a una pestaña, o pulsa `Delete` en ella, para cerrarla. Primero se te pregunta, y nada es definitivo hasta que guardes.
+- **Ocultar detalles** pliega el título, la descripción y las etiquetas para dejar más espacio al código, y **Mostrar detalles** los devuelve.
+- Bajo el editor ves el lenguaje, la línea y la columna, el tamaño y un interruptor **Ajustar líneas**. Pulsa Cmd o Ctrl con + o - dentro del editor para cambiar el tamaño del texto.

@@ -683,6 +683,7 @@ export const ptBR: Record<Entry, string> = {
   "phrases.unmarkShort": "Remover destaque",
   "help.write-notes.title": "Escrever notas",
   "help.highlights.title": "Destacar suas notas",
+  "help.code-editor.title": "Escreva e execute código",
   "drill.skip": "Pular",
   "drill.keys.skip": "S pula este por enquanto.",
   "phrases.known": "{count} já sei",
