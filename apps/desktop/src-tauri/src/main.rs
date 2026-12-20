@@ -1,6 +1,8 @@
 // Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(debug_assertions)]
+mod dev_title;
 mod github;
 mod links;
 
@@ -821,6 +823,12 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             std::thread::spawn(move || watch_for_outside_writes(handle));
+            // Development builds name their branch in the window title.
+            #[cfg(debug_assertions)]
+            {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || dev_title::follow(handle));
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

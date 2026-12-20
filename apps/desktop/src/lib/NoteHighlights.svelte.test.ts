@@ -116,7 +116,7 @@ describe("highlighting in the preview", () => {
   it("writes == around the selected words when Highlight is pressed", async () => {
     const target = await open("A cup of tea, please.");
     selectText(target, "cup of tea");
-    expect([...toolbar(target)!.querySelectorAll("button")].map((b) => b.textContent!.trim())).toEqual(["Highlight", "Note", "To learn", "Known", "Words"]);
+    expect([...toolbar(target)!.querySelectorAll("button")].map((b) => b.textContent!.trim())).toEqual(["Highlight", "Note", "To learn", "Known", "Each word"]);
     named(target, "Highlight").click();
     await settle();
     // The comma that touches the words is drawn in.
@@ -172,13 +172,33 @@ describe("highlighting in the preview", () => {
     expect(lastBody()).toBe("A cup of ==tea,== please.");
   });
 
+  it("shows the shortcut help only before the first highlight, and each shortcut in its button's title", async () => {
+    const empty = await open("A cup of tea.");
+    expect(empty.textContent).toContain("Select a word or phrase");
+    selectText(empty, "cup");
+    expect(named(empty, "Highlight").title).toBe("Highlight this text (H)");
+    expect(named(empty, "Known").title).toMatch(/\(K\)$/);
+    const full = await open("A ==cup== of tea.");
+    expect(full.textContent).not.toContain("Select a word or phrase");
+  });
+
+  it("shows Highlight as pressed when the selection is inside a highlight", async () => {
+    const target = await open("A ==cup of tea== please.");
+    selectText(target, "cup");
+    expect(named(target, "Highlight").getAttribute("aria-pressed")).toBe("true");
+    selectText(target, "please");
+    expect(named(target, "Highlight").getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("refuses text it cannot place and says so", async () => {
     const target = await open("Use `code` here");
     selectText(target, "code");
     named(target, "Highlight").click();
     await settle();
     expect(change).not.toHaveBeenCalled();
-    expect(target.querySelector("[role=status]")?.textContent).toContain("can't be highlighted here");
+    // A tooltip by the selection, never a line pushed into the page.
+    expect(target.querySelector(".phrase-warn[role=status]")?.textContent).toContain("can't be highlighted here");
+    expect(target.querySelector("p[role=status]")).toBeNull();
   });
 
   it("shows a failure to store and does not claim it worked", async () => {
@@ -243,7 +263,7 @@ describe("the panel of a highlight", () => {
 
   it("does not store a note for a note that is not saved yet", async () => {
     const target = await open("A ==cup== please", null);
-    expect([...target.querySelectorAll("button")].some((b) => b.title === "Add a note to this phrase")).toBe(false);
+    expect([...target.querySelectorAll("button")].some((b) => b.title.startsWith("Highlight and add a note"))).toBe(false);
     mark(target).click();
     flushSync();
     const field = toolbar(target)!.querySelector<HTMLInputElement>("input")!;
@@ -621,7 +641,7 @@ describe("learning status", () => {
     expect(mark(target, 2).getAttribute("data-status")).toBe("known");
     expect(mark(target, 3).hasAttribute("data-status")).toBe(false);
     // "tea" is one word, known because one of its highlights is.
-    expect(target.textContent).toContain("2 known · 0 to learn");
+    expect(target.textContent).toContain("Known: 2 · To learn: 0");
   });
 
   it("shows no counter when nothing has a status", async () => {
@@ -750,23 +770,104 @@ describe("learning status", () => {
     expect(written()).toEqual([{ id: "aaaa1111", status: "known" }]);
   });
 
-  it("Words highlights each word of a selection on its own, to learn", async () => {
+  it("says so when the list's filter matches nothing", async () => {
+    const target = await open("A ==cup== of ==tea== today.");
+    openList(target);
+    expect(document.querySelector("dialog")!.textContent).not.toContain("No highlights match.");
+    const filter = document.querySelector<HTMLInputElement>("dialog input[type=search]")!;
+    filter.value = "coffee";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(document.querySelector("dialog")!.textContent).toContain("No highlights match.");
+  });
+
+  it("puts a row's note on a line of its own, with the whole note in its title", async () => {
+    api.highlightNotes.mockImplementation(async () => [{ id: "aaaa1111", note: "a small bowl for drinks" }]);
+    const target = await open("A ==cup=={id=aaaa1111} of tea.");
+    openList(target);
+    const note = document.querySelector<HTMLElement>("dialog li .row-note")!;
+    expect(note.textContent).toBe("a small bowl for drinks");
+    expect(note.title).toBe("a small bowl for drinks");
+    // The remove button is hidden until the row is hovered or focused, and stays in the tab order.
+    const remove = document.querySelector<HTMLButtonElement>('dialog li button[aria-label^="Remove the highlight"]')!;
+    expect(remove.className).toContain("opacity-0");
+    expect(remove.className).toContain("group-focus-within:opacity-100");
+    expect(remove.tabIndex).toBe(0);
+  });
+
+  it("lets go of the ticked rows when the filter changes, so a hidden row is never removed", async () => {
+    const target = await open("A ==cup== of ==tea== today.");
+    openList(target);
+    document.querySelector<HTMLInputElement>('dialog li input[type=checkbox]')!.click();
+    flushSync();
+    expect(document.querySelector("dialog")!.textContent).toContain("Remove selected (1)");
+    const filter = document.querySelector<HTMLInputElement>("dialog input[type=search]")!;
+    filter.value = "tea";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(document.querySelector("dialog")!.textContent).not.toContain("Remove selected");
+    filter.value = "";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect([...document.querySelectorAll<HTMLInputElement>("dialog li input[type=checkbox]")].map((c) => c.checked)).toEqual([false, false]);
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it("holds the status toggles while a change is stored, so a second click is not lost", async () => {
+    let release = () => {};
+    api.setHighlightNotes.mockImplementationOnce(() => new Promise<void>((done) => (release = done)));
+    const target = await open("A ==cup=={id=aaaa1111} of tea.");
+    openList(target);
+    const study = () => document.querySelector<HTMLButtonElement>('dialog [data-status-toggle="study"]')!;
+    study().click();
+    await settle();
+    flushSync();
+    expect(study().disabled).toBe(true);
+    expect(document.querySelector<HTMLButtonElement>('dialog [data-status-toggle="known"]')!.disabled).toBe(true);
+    release();
+    await settle();
+    flushSync();
+    expect(study().disabled).toBe(false);
+    expect(study().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("takes back the rows written for a new id when the text then fails to save", async () => {
+    const target = await open("A cup of tea.");
+    change.mockImplementationOnce(async () => {
+      throw new Error("the note changed elsewhere");
+    });
+    selectText(target, "cup");
+    named(target, "To learn").click();
+    await settle();
+    flushSync();
+    const calls = api.setHighlightNotes.mock.calls.map((c) => c[1]);
+    expect(calls).toHaveLength(2);
+    const id = (calls[0] as { id: string }[])[0].id;
+    expect(calls[0]).toEqual([{ id, status: "study" }]);
+    expect(calls[1]).toEqual([{ id, note: "", status: "" }]);
+    expect(target.textContent).toContain("the note changed elsewhere");
+  });
+
+  it("Each word highlights each word of a selection on its own, to learn", async () => {
     const target = await open("Red green blue sky.");
     selectText(target, "green", "blue");
-    named(target, "Words").click();
+    named(target, "Each word").click();
     await settle();
     const ids = [0, 1].map((i) => idIn(lastBody(), i));
     expect(lastBody()).toBe(`Red ==green=={id=${ids[0]}} ==blue=={id=${ids[1]}} sky.`);
     expect(written()).toEqual(ids.map((id) => ({ id, status: "study" })));
-    expect(target.textContent).toContain("2 words marked to learn");
+    // Said in the Undo pill, never as a line in the page.
+    const pill = target.querySelector(".phrase-undo")!;
+    expect(pill.textContent).toContain("2 words marked to learn");
+    expect(pill.textContent).toContain("Undo");
   });
 
-  it("offers no Words for a selection that touches a highlight or has one word", async () => {
+  it("offers no Each word for a selection that touches a highlight or has one word", async () => {
     const target = await open("Red ==green== blue sky.");
     selectText(target, "green", "blue");
-    expect(toolbar(target)!.textContent).not.toContain("Words");
+    expect(toolbar(target)!.textContent).not.toContain("Each word");
     selectText(target, "sky");
-    expect(toolbar(target)!.textContent).not.toContain("Words");
+    expect(toolbar(target)!.textContent).not.toContain("Each word");
   });
 
   it("splitting keeps the status on every word", async () => {
@@ -825,7 +926,24 @@ describe("cards from the list", () => {
     expect(api.setHighlightNotes).toHaveBeenCalledWith(5, [{ id, note: "chá" }]);
     expect(api.createHighlightCards).toHaveBeenCalledWith(5, [{ id, front: "**tea**\n\n> I drink tea and more Tea today.", back: "chá" }]);
     flushSync();
-    expect(target.textContent).toContain("Cards created: 1. Already there: 0.");
+    // Said in the pill, with no Undo (it would not take the cards back), and with nothing about cards already there.
+    const pill = target.querySelector(".phrase-undo")!;
+    expect(pill.textContent).toContain("Cards created: 1.");
+    expect(pill.textContent).not.toContain("Already there");
+    expect(pill.textContent).not.toContain("Undo");
+  });
+
+  it("closes the cards dialog when the highlights change under it, so it never acts on other words", async () => {
+    const target = await open("I drink ==tea== and ==milk== today.");
+    openList(target);
+    ([...document.querySelectorAll("dialog button")].find((b) => b.textContent?.includes("Make cards")) as HTMLElement).click();
+    await settle();
+    flushSync();
+    expect(document.body.textContent).toContain("Cards from highlighted words");
+    host.source = "I drink ==coffee== and ==milk== today.";
+    await settle();
+    flushSync();
+    expect(document.body.textContent).not.toContain("Cards from highlighted words");
   });
 
   it("offers no cards in the editor's draft", async () => {

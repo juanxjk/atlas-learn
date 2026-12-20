@@ -14,12 +14,13 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - An Examples menu in the Scratchpad and in code items with ready-made Lua and JavaScript programs, from the basics to coroutines, classes and generators. Picking one fills the editor, and Undo brings your text back.
 - Run the code of a code item with Run or Cmd/Ctrl+Enter, one Lua or JavaScript file at a time, with its output beside the editor. Code that did not start in the app runs only after you tick that you read it.
 - A Help guide on writing and running code.
-- Track what you are learning with your highlights: mark a word to learn or known (or every word of a selection at once), see how many words you know, list all your words across notes on a new Words screen, and make cards from highlighted words with their notes, never twice for the same word.
+- Development builds show their git branch in the window title, with "not committed" while it has uncommitted changes.
+- Track what you are learning with your highlights: mark a word to learn or known (or every word of a selection at once), see how many words you know, list all your highlights across notes on a new Highlights screen, and make cards from highlighted words with their notes, never twice for the same word.
 - Example reading texts for language learning, in English and in Spanish, under a new Languages topic. Only a new database gets them.
 - Highlights for any subject, written into the note's own text (`==text==`) so editing around or inside them never breaks them: select words or whole lines to highlight them, add notes and colors, use a highlighter pen with a default color, erase part of one, highlight every occurrence of a word, remove many at once with an Undo, highlight a draft in the editor's preview, and copy the Markdown without the notes.
 - Tags on notes are now pills: type a tag and press Enter or comma to add it, click × or press Backspace to remove it.
 - Fold and unfold topics with the arrow in the sidebar, and put topics in your own order with Move up and Move down in a topic's menu. New topics go last.
-- A command picker, opened with Cmd+K or Ctrl+K or the search button above the topics: type to jump to a topic or screen, or start an action such as Drill or Import.
+- A command picker, opened with Cmd+K or Ctrl+K or the search button above the topics: type to jump to a topic or screen, or start an action such as Drill or Import, or change the theme or language.
 - Skip an item during a drill with the Skip button or the S key. It comes back at the end of the session, and nothing is recorded for it.
 - The window remembers its size, position and maximized state, so it opens as you left it.
 - A note saved without a title is named after the first line of its text, so saving no longer fails.
@@ -72,8 +73,9 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 ### Changed
 
 - The Scratchpad, challenges and code items share one editor with a status bar (line, column, size), a wrap switch and text size keys. In a code item the files are tabs you can close and rename in place, the details fold away, new items start as `main.lua` with a title already filled in, and tags are pills.
+- Challenges, Scratchpad and Words now sit together on a new Study tools page, grouped by Programming and Languages. Import stays in the sidebar.
 - The script and code editors look like a code editor: roomier text, a shaded line-number gutter, a highlighted current line, matching brackets and fold arrows.
-- About is now a tab of Settings, next to General, instead of a separate screen.
+- About and AI agents are now tabs of Settings, next to General, instead of separate screens.
 - The note editor shows the editor or the preview in two tabs instead of side by side, and remembers your choice.
 - For contributors: the technical documentation is now public in `docs/`, and agents and contributors are told to read it first and update it with their code.
 - For contributors: finished plans are now digested into technical docs and in-app help articles, and pull requests ask for the help article of a user-visible change.

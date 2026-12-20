@@ -1,13 +1,15 @@
 <script lang="ts">
-    import About from "./About.svelte";
+  import About from "./About.svelte";
+  import Agents from "./Agents.svelte";
   import { chooseLocale, i18n, t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
   import { LOCALES, parseLocale } from "./locale";
   import { profiles, switchProfile } from "./profiles.svelte";
   import { chooseTheme, currentTheme, parseTheme, THEMES } from "./theme";
 
-  type Tab = "general" | "about";
-  const tabs: Tab[] = ["general", "about"];
+  type Tab = "general" | "agents" | "about";
+  const tabs: Tab[] = ["general", "agents", "about"];
+  const labels: Record<Tab, Key> = { general: "settings.general", agents: "workspace.agents", about: "workspace.about" };
 
   let { manage, tab = "general" }: { manage: () => void; tab?: Tab } = $props();
 
@@ -29,7 +31,7 @@
   let locale = $state<string>(i18n.choice ?? "");
 </script>
 
-<section class="flex flex-col gap-4" class:max-w-xl={current === "general"}>
+<section class="flex flex-col gap-4" class:max-w-xl={current !== "about"}>
   <h2 class="m-0">{t("settings.title")}</h2>
 
   <div class="flex gap-1.5" role="tablist" aria-label={t("settings.tabs")}>
@@ -44,11 +46,13 @@
         tabindex={current === id ? 0 : -1}
         onclick={() => (current = id)}
         onkeydown={tabKey}
-      >{id === "general" ? t("settings.general") : t("workspace.about")}</button>
+      >{t(labels[id])}</button>
     {/each}
   </div>
 
-  {#if current === "about"}
+  {#if current === "agents"}
+    <div role="tabpanel" id="settings-panel-agents" aria-labelledby="settings-tab-agents"><Agents /></div>
+  {:else if current === "about"}
     <div role="tabpanel" id="settings-panel-about" aria-labelledby="settings-tab-about"><About /></div>
   {:else}
   <div class="flex max-w-xl flex-col gap-4" role="tabpanel" id="settings-panel-general" aria-labelledby="settings-tab-general">
@@ -57,7 +61,7 @@
     <h3 class="m-0">{t("settings.appearance")}</h3>
     <label>
       {t("theme.label")}
-      <select class="field" bind:value={theme} onchange={() => chooseTheme(parseTheme(theme))}>
+      <select class="field" id="setting-theme" bind:value={theme} onchange={() => chooseTheme(parseTheme(theme))}>
         {#each THEMES as option (option.id)}
           <option value={option.id}>{t(`theme.${option.id}` as Key)}</option>
         {/each}
@@ -69,7 +73,7 @@
     <h3 class="m-0">{t("settings.language")}</h3>
     <label>
       {t("language.label")}
-      <select class="field" bind:value={locale} onchange={() => chooseLocale(parseLocale(locale))}>
+      <select class="field" id="setting-language" bind:value={locale} onchange={() => chooseLocale(parseLocale(locale))}>
         <option value="">{t("language.system")}</option>
         {#each LOCALES as option (option.id)}
           <option value={option.id}>{option.name}</option>

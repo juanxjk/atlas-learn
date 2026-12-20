@@ -98,7 +98,6 @@
 </script>
 
 <section class="flex max-w-xl flex-col gap-4">
-  <h2 class="m-0">{t("workspace.agents")}</h2>
   <article class="panel flex flex-col gap-3">
 
     <p class="m-0 text-muted">{t("agents.intro")}</p>

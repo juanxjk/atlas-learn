@@ -48,6 +48,7 @@ describe("cards from highlighted words", () => {
     expect([...target.querySelectorAll("li strong")].map((s) => s.textContent)).toEqual(["tea", "cup", "milk"]);
     expect(boxes(target).map((b) => b.checked)).toEqual([true, false, false]);
     expect(create(target).textContent).toContain("Create cards (1)");
+    expect(target.textContent).toContain("Select words with a note");
   });
 
   it("shows words whose card exists as made, never ticked", async () => {
@@ -58,6 +59,14 @@ describe("cards from highlighted words", () => {
       [true, false],
     ]);
     expect(target.textContent).toContain("card made");
+    expect(target.textContent).not.toContain("already has its card");
+  });
+
+  it("says so when every word already has its card", async () => {
+    api.highlightCardsMade.mockImplementation(async () => [1, 2]);
+    const { target } = await open([word(1, "tea", "chá"), word(2, "cup", "xícara")]);
+    expect(target.textContent).toContain("Every word here already has its card.");
+    expect(create(target).disabled).toBe(true);
   });
 
   it("stores the notes, then makes escaped cards by id and reports", async () => {
@@ -75,9 +84,11 @@ describe("cards from highlighted words", () => {
     boxes(target)[0].click();
     flushSync();
     expect(target.textContent).toContain("needs a note");
+    // Create waits for the note, and its title says why.
+    expect(create(target).disabled).toBe(true);
+    expect(create(target).title).toBe("Write a note for each selected word first.");
     create(target).click();
     await settle();
-    expect(target.textContent).toContain("Write a note for each ticked word first.");
     expect(failing).not.toHaveBeenCalled();
     boxes(target)[0].click();
     flushSync();

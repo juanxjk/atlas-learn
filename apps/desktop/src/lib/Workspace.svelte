@@ -1,16 +1,13 @@
 <script lang="ts">
   import BookOpen from "@lucide/svelte/icons/book-open";
-  import Bot from "@lucide/svelte/icons/bot";
-  import Code from "@lucide/svelte/icons/code";
   import GraduationCap from "@lucide/svelte/icons/graduation-cap";
   import LifeBuoy from "@lucide/svelte/icons/life-buoy";
   import Plus from "@lucide/svelte/icons/plus";
   import Repeat from "@lucide/svelte/icons/repeat";
   import Search from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
-  import Terminal from "@lucide/svelte/icons/terminal";
   import Upload from "@lucide/svelte/icons/upload";
-  import WholeWord from "@lucide/svelte/icons/whole-word";
+  import Wrench from "@lucide/svelte/icons/wrench";
   import { onMount, untrack } from "svelte";
   import Help from "./Help.svelte";
   import { appVersion, failure, type Topic } from "./api";
@@ -23,7 +20,7 @@
   import { listenForOutsideWrites } from "./outside.svelte";
   import { profiles } from "./profiles.svelte";
   import Scratchpad from "./Scratchpad.svelte";
-  import Agents from "./Agents.svelte";
+  import StudyTools from "./StudyTools.svelte";
   import Settings from "./Settings.svelte";
   import Browse from "./Browse.svelte";
   import CommandPicker from "./CommandPicker.svelte";
@@ -51,15 +48,20 @@
   });
 
   /** Which tab of Settings is open. */
-  let settingsTab = $state<"general" | "about">("general");
-  function openSettings(tab: "general" | "about") {
+  let settingsTab = $state<"general" | "agents" | "about">("general");
+  function openSettings(tab: "general" | "agents" | "about") {
     settingsTab = tab;
     open("settings");
   }
+  /** Opens General and puts the focus on one of its fields, once the screen has drawn and the picker has closed. */
+  function openSetting(field: string) {
+    openSettings("general");
+    setTimeout(() => document.getElementById(field)?.focus(), 50);
+  }
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "agents" | "words";
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "tools" | "words";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings" || v === "agents" || v === "words";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings" || v === "tools" || v === "words";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -71,6 +73,8 @@
   let topics = $state<Topic[]>([]);
   let selected = $state<number | null>(null);
   let view = $state<View>("browse");
+  // The note a link from the Highlights screen asked for: the topic opens with that note in view.
+  let focusItem = $state<number | null>(null);
   /** The challenge shown on the Challenges screen, or its list. */
   let challenge = $state<number | null>(null);
   /** The topic the Import screen opens with, when it was opened from a topic. */
@@ -165,6 +169,9 @@
     });
   }
 
+  /** The Study tools row is current on the page and on each of its tools. */
+  let inTools = $derived(view === "tools" || view === "challenges" || view === "words" || view === "run");
+
   let picking = $state(false);
   const mac = navigator.platform.startsWith("Mac");
 
@@ -187,18 +194,34 @@
       add("import-into", t("picker.importInto", { name: shown.name }), () => importInto(shown.id));
     }
     add("new-topic", t("workspace.newTopic"), () => (addingTop = true));
+    add("tools", t("workspace.tools"), () => open("tools"));
     add("challenges", t("workspace.challenges"), () => challenges(null));
     add("words", t("workspace.words"), () => open("words"));
     add("run", t("workspace.scratchpad"), () => open("run"));
     add("import", t("workspace.import"), openImport);
-    add("agents", t("workspace.agents"), () => open("agents"));
+    add("agents", t("workspace.agents"), () => openSettings("agents"));
     add("help", t("workspace.help"), () => open("help"));
     add("about", t("workspace.about"), () => openSettings("about"));
     add("settings", t("workspace.settings"), () => open("settings"));
+    add("setting-theme", t("theme.label"), () => openSetting("setting-theme"), t("workspace.settings"));
+    add("setting-language", t("language.label"), () => openSetting("setting-language"), t("workspace.settings"));
     add("profiles", t("profile.manage"), () => open("profiles"));
     for (const topic of flatten(topics)) add(`topic-${topic.id}`, t("picker.goTo", { name: topic.path }), () => select(topic.id));
     return list;
   });
+
+  // The path of each topic by its id, built once per change of the tree, for the rows of the Words screen.
+  const topicPaths = $derived(new Map(flatten(topics).map((e) => [e.id, e.path])));
+
+  /** Opens the topic of a note and brings the note into view. */
+  function openNote(topicId: number, itemId: number) {
+    leave(() => {
+      notice = "";
+      selected = topicId;
+      view = "browse";
+      focusItem = itemId;
+    });
+  }
 
   function select(id: number) {
     if (id === selected && !standalone(view)) return;
@@ -234,11 +257,8 @@
       <NameInput label={t("workspace.newTopic")} save={addTopic} cancel={() => (addingTop = false)} />
     {/if}
     <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} />
-    <button class="nav-item" aria-current={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> {t("workspace.challenges")}</button>
-    <button class="nav-item" aria-current={view === "words"} onclick={() => open("words")}><WholeWord size={16} /> {t("workspace.words")}</button>
-    <button class="nav-item" aria-current={view === "run"} onclick={() => open("run")}><Terminal size={16} /> {t("workspace.scratchpad")}</button>
+    <button class="nav-item" aria-current={inTools} onclick={() => open("tools")}><Wrench size={16} /> {t("workspace.tools")}</button>
     <button class="nav-item" aria-current={view === "import"} onclick={openImport}><Upload size={16} /> {t("workspace.import")}</button>
-    <button class="nav-item" aria-current={view === "agents"} onclick={() => open("agents")}><Bot size={16} /> {t("workspace.agents")}</button>
     <div class="flex flex-wrap items-center justify-between gap-1">
       <div class="flex items-center gap-1.5">
         <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "help"} onclick={() => open("help")}><LifeBuoy size={14} /> {t("workspace.help")}</button>
@@ -266,6 +286,8 @@
       {#key importTopic}
         <Import done={refresh} topic={importTopic} />
       {/key}
+    {:else if view === "tools"}
+      <StudyTools challenges={() => challenges(null)} scratchpad={() => open("run")} words={() => open("words")} />
     {:else if view === "run"}
       <Scratchpad saved={refresh} />
     {:else if view === "challenges"}
@@ -277,13 +299,11 @@
         {/key}
       {/if}
     {:else if view === "words"}
-      <Words topicPath={(id) => flatten(topics).find((e) => e.id === id)?.path ?? ""} openTopic={select} />
+      <Words topicPath={(id) => topicPaths.get(id) ?? ""} openTopic={select} {openNote} />
     {:else if view === "help"}
       <Help />
     {:else if view === "profiles"}
       <ProfileScreen />
-    {:else if view === "agents"}
-      <Agents />
     {:else if view === "settings"}
       {#key settingsTab}<Settings manage={() => open("profiles")} tab={settingsTab} />{/key}
     {:else if current}
@@ -303,7 +323,7 @@
       </header>
       {#key `${view}:${current.id}`}
         {#if view === "browse"}
-          <Browse topic={current.id} done={refresh} openChallenge={challenges} />
+          <Browse topic={current.id} done={refresh} openChallenge={challenges} focus={focusItem} focusDone={() => (focusItem = null)} />
         {:else if view === "drill"}
           <Drill topic={current.id} done={refresh} />
         {:else}

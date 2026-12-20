@@ -14,7 +14,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Keyboard shortcuts for drilling and editing
 - [x] Skip an item during a drill
 - [x] Highlights for any subject: highlight terms and phrases in a note, in colors, with notes, and keep them when the text is edited
-- [x] Vocabulary from highlights: mark words to learn or known, count them, see all your words, and make cards from them
+- [x] Vocabulary from highlights: mark words to learn or known, count them, see all your highlights, and make cards from them
 - [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
 
 ## Organizing and writing

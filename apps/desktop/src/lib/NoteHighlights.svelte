@@ -19,7 +19,7 @@
   import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, paintWords, plainPosition, removeMarker, removeMarkers, setIds, splitMarker, wordCount } from "./highlightEdits";
   import HighlightCardsDialog from "./HighlightCardsDialog.svelte";
   import { type CardWord, cardWords, countByStatus } from "./highlightWords";
-  import { sentenceOfMark } from "./sentences";
+  import { sentencesOfMarks } from "./sentences";
   import { type Marker, newHighlightId, parseMarkers, stripIds } from "./highlightSyntax";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
@@ -54,8 +54,14 @@
 
   let box = $state<HTMLDivElement>();
   let problem = $state<Failure | null>(null);
-  let hint = $state<string | null>(null);
-  let busy = false;
+  // Why an action was refused: a short tooltip next to the selection for a few seconds, never a line that moves the text.
+  let warn = $state<{ x: number; y: number; bottom: number; below: boolean; text: string } | null>(null);
+  let warnTimer: ReturnType<typeof setTimeout> | undefined;
+  // What a finished action did, when there is nothing to undo: shown in the pill where Undo shows.
+  let notice = $state<string | null>(null);
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  // Set while a change is stored: the buttons that change highlights wait, so a quick second click is not lost.
+  let busy = $state(false);
   const markers = $derived(parseMarkers(source));
   // What is kept for each highlight by its id (note, learning status, whether a card was made), read when the note opens
   // and kept in step with what is stored.
@@ -161,12 +167,13 @@
   }
 
   // Where the buttons float, and the panel of a highlight when `index` is given.
-  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string; words?: boolean; status?: HighlightStatus } | null>(null);
+  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string; words?: boolean; status?: HighlightStatus; inside?: boolean } | null>(null);
   let draft = $state("");
   let pickingColor = $state(false);
   let colorBox = $state<HTMLElement>();
   // What the last change replaced, kept for ten seconds so Undo can put it back.
-  let undo = $state<{ body: string; wrote: string; count: number; kind: "removed" | "added" | "changed"; notes: HighlightChange[] } | null>(null);
+  // `label` says what the change did, when it says more than the kind.
+  let undo = $state<{ body: string; wrote: string; count: number; kind: "removed" | "added" | "changed"; notes: HighlightChange[]; label?: string } | null>(null);
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
   let ticked = $state<Set<number>>(new Set());
   let tip = $state<{ x: number; y: number; bottom: number; below: boolean; text: string } | null>(null);
@@ -193,6 +200,8 @@
     return !wanted || textOf(m).toLowerCase().includes(wanted) || noteOf(m).toLowerCase().includes(wanted);
   };
   const textOf = (m: Marker) => source.slice(m.textFrom, m.textTo);
+  // The ticked rows the list shows: an action never reaches a row the filters hide.
+  const tickedShown = $derived([...ticked].filter((i) => markers[i] && matching(markers[i])));
   const short = (text: string) => (text.length > 40 ? `${text.slice(0, 39)}…` : text);
   const focusOnMount = (node: HTMLElement) => node.focus({ preventScroll: true });
 
@@ -268,7 +277,10 @@
     return where ? { range, ...where } : null;
   }
 
+  // Where the last toolbar or panel was placed, for a refusal said after it closed.
+  let anchor: DOMRect | undefined;
   const placed = (rect: DOMRect, extra: Partial<NonNullable<typeof pop>> = {}) => {
+    anchor = rect;
     const below = rect.top < 56;
     const x = Math.min(Math.max(rect.left + rect.width / 2, 100), Math.max(100, window.innerWidth - 100));
     return { x, y: below ? rect.bottom + 8 : rect.top - 8, bottom: rect.bottom, below, ...extra };
@@ -279,6 +291,26 @@
     const holder = document.createElement("div");
     holder.innerHTML = render(body);
     return holder.textContent ?? "";
+  }
+
+  /** Says why an action was refused, in a tooltip by the selection (or the last toolbar), gone after a few seconds. */
+  function refuse(text: string) {
+    const chosen = window.getSelection();
+    const range = chosen && chosen.rangeCount > 0 && !chosen.isCollapsed && box && chosen.getRangeAt(0).intersectsNode(box) ? chosen.getRangeAt(0) : null;
+    const rect = range?.getBoundingClientRect() ?? anchor ?? box?.getBoundingClientRect() ?? new DOMRect(window.innerWidth / 2, 80, 0, 0);
+    const below = rect.top < 56;
+    warn = { x: Math.min(Math.max(rect.left + rect.width / 2, 130), Math.max(130, window.innerWidth - 130)), y: below ? rect.bottom + 8 : rect.top - 8, bottom: rect.bottom, below, text };
+    clearTimeout(warnTimer);
+    warnTimer = setTimeout(() => (warn = null), 4000);
+  }
+
+  /** Says what an action did in the pill, with no Undo; it goes after a few seconds. */
+  function tell(text: string) {
+    clearTimeout(undoTimer);
+    undo = null;
+    notice = text;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => (notice = null), 6000);
   }
 
   const REFUSED: Record<string, string> = {
@@ -292,21 +324,24 @@
   async function apply(edit: Edit, kind: "removed" | "added" | "changed", count: number, written: HighlightChange[] = []): Promise<boolean> {
     if (busy) return false;
     problem = null;
-    hint = null;
+    warn = null;
     if (!edit.ok) {
-      hint = t(REFUSED[edit.reason] as "phrases.cannotHere");
+      refuse(t(REFUSED[edit.reason] as "phrases.cannotHere"));
       return false;
     }
     if ([...edit.body].length > MAX_BODY) {
-      hint = t("phrases.tooLarge");
+      refuse(t("phrases.tooLarge"));
       return false;
     }
     if (edit.body !== source && visibleText(edit.body) !== visibleText(source)) {
-      hint = t("phrases.cannotHere");
+      refuse(t("phrases.cannotHere"));
       return false;
     }
     busy = true;
     const before = source;
+    // What was written before the text, and what it replaced: if the text then fails, the rows are put back.
+    let toStore: HighlightChange[] = [];
+    let previous: HighlightChange[] = [];
     try {
       // An edit made at once waits for the notes to be read, so a cut highlight does not lose its note.
       await loading;
@@ -316,17 +351,18 @@
         const row = kept.get(c.from);
         return row && (row.note || row.status) ? [{ id: c.to, note: row.note, status: row.status }] : [];
       });
-      const toStore = [...written, ...copies];
+      toStore = [...written, ...copies];
       // What they were, so Undo can put them back.
       // A highlight the edit takes out of the text loses its note and status when the text is saved, so Undo gets them back too.
       const named = new Set(parseMarkers(edit.body).map((m) => m.id).filter(Boolean));
       const lost = markers.filter((m) => m.id && !named.has(m.id) && (kept.get(m.id)?.note || kept.get(m.id)?.status)).map((m) => m.id);
-      const previous = [...new Set([...toStore.map((x) => x.id), ...lost])].map((id) => ({ id, note: kept.get(id)?.note ?? "", status: kept.get(id)?.status ?? ("" as HighlightStatus) }));
+      previous = [...new Set([...toStore.map((x) => x.id), ...lost])].map((id) => ({ id, note: kept.get(id)?.note ?? "", status: kept.get(id)?.status ?? ("" as HighlightStatus) }));
       await writeNotes(toStore);
       if (edit.body === source) {
         // A note changed and the text did not: Undo puts the old note back.
         if (previous.length > 0) {
           clearTimeout(undoTimer);
+          notice = null;
           undo = { body: source, wrote: source, count, kind, notes: previous };
           undoTimer = setTimeout(() => (undo = null), 10_000);
         }
@@ -336,11 +372,16 @@
       // The result is the thing to look at: a selection left over would hide it.
       window.getSelection()?.removeAllRanges();
       clearTimeout(undoTimer);
+      notice = null;
       undo = { body: before, wrote: edit.body, count, kind, notes: previous };
       undoTimer = setTimeout(() => (undo = null), 10_000);
       return true;
     } catch (e) {
       problem = failure(e);
+      // The text was not stored, so the rows written for it go back as they were: a new id's row goes, and no stray
+      // note or status is left under an id the text never got.
+      const ids = new Set(toStore.map((x) => x.id));
+      if (ids.size > 0) await writeNotes(previous.filter((p) => ids.has(p.id))).catch(() => {});
       return false;
     } finally {
       busy = false;
@@ -373,7 +414,7 @@
   async function act(action: "highlight" | "note") {
     const chosen = selected();
     if (!chosen) {
-      hint = t("phrases.cannotHere");
+      refuse(t("phrases.cannotHere"));
       return;
     }
     const { from, to } = chosen;
@@ -404,8 +445,8 @@
    */
   async function actStatus(status: "study" | "known") {
     const chosen = selected();
-    if (!chosen) return void (hint = t("phrases.cannotHere"));
-    if (itemId === undefined) return void (hint = t("phrases.saveNoteFirst"));
+    if (!chosen) return refuse(t("phrases.cannotHere"));
+    if (itemId === undefined) return refuse(t("phrases.saveNoteFirst"));
     pop = null;
     const { from, to } = chosen;
     const covering = markers.findIndex((m) => m.textFrom <= from && to <= m.textTo);
@@ -493,7 +534,7 @@
     const touching = where ? overlapping(where.from, where.to) : [];
     // The status of the highlight the selection is in, which To learn and Known show as pressed.
     const inside = where ? markers.find((m) => m.textFrom <= where.from && where.to <= m.textTo) : undefined;
-    pop = placed(range.getBoundingClientRect(), { overlapping: touching, every: every > 1 ? every : undefined, text, words: !!where && touching.length === 0 && wordCount(range.toString()) > 1, status: statusOf(inside) });
+    pop = placed(range.getBoundingClientRect(), { overlapping: touching, every: every > 1 ? every : undefined, text, words: !!where && touching.length === 0 && wordCount(range.toString()) > 1, status: statusOf(inside), inside: !!inside });
   }
 
   function openPanel(index: number, rect: DOMRect) {
@@ -517,7 +558,7 @@
     const marker = index === undefined ? undefined : markers[index];
     if (index === undefined || !marker || text === noteOf(marker)) return;
     if (itemId === undefined) {
-      hint = t("phrases.saveNoteFirst");
+      refuse(t("phrases.saveNoteFirst"));
       return;
     }
     // No note: the highlight forgets its id too, unless it still has a status or a card. A note: the highlight gets an
@@ -547,11 +588,11 @@
     if (chosen.length === 0) return true;
     // One write, all or none, so never more than the core takes at once.
     if (chosen.length > PER_CALL) {
-      hint = t("phrases.wordsTooMany", { max: PER_CALL });
+      refuse(t("phrases.wordsTooMany", { max: PER_CALL }));
       return false;
     }
     if (itemId === undefined) {
-      hint = t("phrases.saveNoteFirst");
+      refuse(t("phrases.saveNoteFirst"));
       return false;
     }
     const taken = new Set(markers.map((m) => m.id).filter(Boolean));
@@ -602,7 +643,7 @@
       }
       if (ids.size) edit = setIds(edit.body, ids);
     }
-    if (await apply(edit, "changed", 1, written)) hint = t("phrases.splitDone", { count: words });
+    if ((await apply(edit, "changed", 1, written)) && undo) undo.label = t("phrases.splitDone", { count: words });
   }
 
   // The cards dialog, with the words it was opened for. Cards are made from a saved text only, so not from a draft.
@@ -612,10 +653,15 @@
   async function openCards(index?: number) {
     listOpen = false;
     await tick();
+    // Every mark at once, and each block cut into sentences once: a long note with many highlights stays quick.
+    const marks = new Map<number, Element>();
+    for (const mark of box?.querySelectorAll<HTMLElement>("mark.hl[data-i]") ?? []) if (!marks.has(Number(mark.dataset.i))) marks.set(Number(mark.dataset.i), mark);
+    const found = [...marks.values()];
+    const sentence = new Map(sentencesOfMarks(found).map((text, k) => [found[k], text]));
     cardsFor = cardWords(
       markers.map((m, i) => {
-        const mark = box?.querySelector(`mark[data-i="${i}"]`);
-        return { text: textOf(m), id: m.id, note: noteOf(m), status: statusOf(m), sentence: mark ? sentenceOfMark(mark) : "" };
+        const mark = marks.get(i);
+        return { text: textOf(m), id: m.id, note: noteOf(m), status: statusOf(m), sentence: mark ? (sentence.get(mark) ?? "") : "" };
       }),
       index === undefined ? undefined : new Set([index]),
     );
@@ -640,19 +686,23 @@
     }
     const edit: Edit = ids.size ? setIds(source, ids) : { ok: true, body: source, count: markers.length, copies: [] };
     if (await apply(edit, "changed", chosen.length, written)) return { ids: out };
-    return { error: problem?.message ?? hint ?? t("phrases.cannotHere") };
+    // The dialog says why, so the tooltip behind it is not needed.
+    const why = problem?.message ?? warn?.text ?? t("phrases.cannotHere");
+    warn = null;
+    return { error: why };
   }
   function cardsClosed(report: { added: number; skipped: number } | null) {
     cardsFor = null;
-    if (report) hint = t("phrases.cardsDone", report);
+    // Undo would take back the ids and notes but not the cards, so the result is said with no Undo.
+    if (report) tell(report.skipped ? t("phrases.cardsDoneSkipped", report) : t("phrases.cardsDone", report));
   }
 
   /** Marks every word of the selection as something to learn: one highlight per word. */
   async function markWords() {
     const chosen = selected();
     pop = null;
-    if (!chosen) return void (hint = t("phrases.cannotHere"));
-    if (itemId === undefined) return void (hint = t("phrases.saveNoteFirst"));
+    if (!chosen) return refuse(t("phrases.cannotHere"));
+    if (itemId === undefined) return refuse(t("phrases.saveNoteFirst"));
     const taken = new Set(markers.map((m) => m.id).filter(Boolean));
     const written: HighlightChange[] = [];
     const edit = paintWords(source, chosen.from, chosen.to, defaultColor.value, () => {
@@ -661,12 +711,12 @@
       written.push({ id, status: "study" });
       return id;
     });
-    if (written.length > PER_CALL) return void (hint = t("phrases.wordsTooMany", { max: PER_CALL }));
-    if (await apply(edit, "added", written.length, written)) hint = t("phrases.wordsDone", { count: written.length });
+    if (written.length > PER_CALL) return refuse(t("phrases.wordsTooMany", { max: PER_CALL }));
+    if ((await apply(edit, "added", written.length, written)) && undo) undo.label = t("phrases.wordsDone", { count: written.length });
   }
 
   async function removeTicked() {
-    const list = [...ticked];
+    const list = tickedShown;
     if (list.some((i) => noteOf(markers[i])) && confirming !== "ticked") {
       confirming = "ticked";
       return;
@@ -687,7 +737,6 @@
   let copied = $state(false);
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
   async function copyWithoutNotes() {
-    hint = null;
     problem = null;
     try {
       await navigator.clipboard.writeText(stripIds(source));
@@ -763,10 +812,16 @@
     }
   }
 
+  /** A status switched in a row of the list; the toggle keeps the focus, which it lost while it waited. */
+  async function toggleStatus(index: number, status: HighlightStatus, button: "study" | "known") {
+    if (!(await setStatus([index], status))) return;
+    await tick();
+    document.querySelector<HTMLElement>(`li[data-row="${index}"] [data-status-toggle="${button}"]`)?.focus();
+  }
+
   /** The status chosen for the ticked rows of the list. */
   async function statusTicked(status: HighlightStatus) {
-    const list = [...ticked];
-    if (await setStatus(list, status)) ticked = new Set();
+    if (await setStatus(tickedShown, status)) ticked = new Set();
   }
 
   $effect(() => {
@@ -826,6 +881,8 @@
       confirming = null;
       if (ticked.size > 0) ticked = new Set();
       if (pop?.index !== undefined) pop = null;
+      // The cards dialog knows its words by their number too: it closes rather than act on other words.
+      cardsFor = null;
     });
   });
 
@@ -927,20 +984,23 @@
       {/if}
     </span>
   </div>
-  <p class="text-muted m-0 text-[.8rem]">{t("phrases.key")}</p>
+  {#if markers.length === 0}<p class="text-muted m-0 text-[.8rem]">{t("phrases.key")}</p>{/if}
   {#if counts.known || counts.study}
     <!-- Your own highlights, counted by word: never a share of the text, which would call everything not highlighted unknown. -->
     <p class="m-0 mt-1 text-[.85rem]" role="status" aria-live="polite">{t("phrases.known", { count: counts.known })} · {t("phrases.toLearn", { count: counts.study })}</p>
   {/if}
-  {#if hint}<p class="text-muted" role="status">{hint}</p>{/if}
-  {#if undo && undo.wrote === source}
+  {#if notice || (undo && undo.wrote === source)}
     <div
       class="phrase-undo fixed bottom-5 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-line px-4 py-2.5 shadow-lg"
       style="background: var(--panel); color: var(--text);"
       role="status"
     >
-      <span>{undo.kind === "removed" ? (undo.count === 1 ? t("phrases.removedOne") : t("phrases.removedN", { count: undo.count })) : undo.kind === "added" ? t("phrases.highlighted") : t("phrases.changed")}</span>
-      <button class="btn-primary !px-3 !py-1 text-[.9rem]" onclick={undoLast}>{t("phrases.undo")}</button>
+      {#if notice || !undo}
+        <span>{notice}</span>
+      {:else}
+        <span>{undo.label ?? (undo.kind === "removed" ? (undo.count === 1 ? t("phrases.removedOne") : t("phrases.removedN", { count: undo.count })) : undo.kind === "added" ? t("phrases.highlighted") : t("phrases.changed"))}</span>
+        <button class="btn-primary !px-3 !py-1 text-[.9rem]" onclick={undoLast}>{t("phrases.undo")}</button>
+      {/if}
     </div>
   {/if}
   {#if problem}<p class="text-bad" role="alert">{problem.message}</p>{/if}
@@ -975,6 +1035,15 @@
     onmouseout={unhover}
     onmouseleave={hideTip}
   ><Markdown {source} /></div>
+
+  {#if warn && !listOpen}
+    <div
+      role="status"
+      class="phrase-tip phrase-warn pointer-events-none fixed z-50 w-max max-w-[min(20rem,calc(100vw-2rem))] rounded-lg border border-line px-2.5 py-1.5 text-[.85rem] leading-snug shadow-lg"
+      use:fit={warn}
+      style="left: {warn.x}px; top: {warn.y}px; transform: translate(-50%, {warn.below ? '0' : '-100%'}); background: var(--panel); color: var(--text);"
+    >{warn.text}</div>
+  {/if}
 
   {#if tip}
     <div
@@ -1025,6 +1094,7 @@
                 <button
                   class="btn !px-2 !py-1 text-[.85rem]"
                   class:active={on}
+                  disabled={busy}
                   role="radio"
                   aria-checked={on}
                   data-status-choice={choice}
@@ -1046,7 +1116,7 @@
             </button>
           {/if}
           <div class="flex gap-1.5">
-            <button class="btn-primary" disabled={draft.trim() === noteOf(marker)} onclick={saveNote}><Check size={16} /> {t("common.save")}</button>
+            <button class="btn-primary" disabled={busy || draft.trim() === noteOf(marker)} onclick={saveNote}><Check size={16} /> {t("common.save")}</button>
             <button
               class="btn ml-auto"
               class:text-bad={confirming === "panel"}
@@ -1058,28 +1128,28 @@
           </div>
         </div>
       {:else}
-        <button class="btn" title={t("phrases.highlightTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("highlight")} aria-keyshortcuts="H">
+        <button class="btn" disabled={busy} class:active={pop.inside} aria-pressed={!!pop.inside} title={t("phrases.withKey", { action: t("phrases.highlightTitle"), key: "H" })} onmousedown={(e) => e.preventDefault()} onclick={() => act("highlight")} aria-keyshortcuts="H">
           <Highlighter size={16} /> {t("phrases.highlight")}
         </button>
         {#if itemId !== undefined}
-          <button class="btn" title={t("phrases.noteTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
+          <button class="btn" disabled={busy} title={t("phrases.withKey", { action: t("phrases.noteTitle"), key: "N" })} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
             <MessageSquare size={16} /> {t("phrases.noteBtn")}
           </button>
           <span class="mx-0.5 w-px self-stretch bg-line" aria-hidden="true"></span>
-          <button class="btn" class:active={pop.status === "study"} aria-pressed={pop.status === "study"} title={t("phrases.studyTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("study")} aria-keyshortcuts="L">
+          <button class="btn" disabled={busy} class:active={pop.status === "study"} aria-pressed={pop.status === "study"} title={t("phrases.withKey", { action: t("phrases.studyTitle"), key: "L" })} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("study")} aria-keyshortcuts="L">
             <BookOpen size={16} /> {t("phrases.statusStudy")}
           </button>
-          <button class="btn" class:active={pop.status === "known"} aria-pressed={pop.status === "known"} title={t("phrases.knownTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("known")} aria-keyshortcuts="K">
+          <button class="btn" disabled={busy} class:active={pop.status === "known"} aria-pressed={pop.status === "known"} title={t("phrases.withKey", { action: t("phrases.knownTitle"), key: "K" })} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("known")} aria-keyshortcuts="K">
             <CircleCheck size={16} /> {t("phrases.knownBtn")}
           </button>
           {#if pop.words}
-            <button class="btn" title={t("phrases.wordsTitle")} onmousedown={(e) => e.preventDefault()} onclick={markWords} aria-keyshortcuts="W">
+            <button class="btn" disabled={busy} title={t("phrases.withKey", { action: t("phrases.wordsTitle"), key: "W" })} onmousedown={(e) => e.preventDefault()} onclick={markWords} aria-keyshortcuts="W">
               <WholeWord size={16} /> {t("phrases.words")}
             </button>
           {/if}
         {/if}
         {#if pop.every}
-          <button class="btn" title={t("phrases.everyTitle")} onmousedown={(e) => e.preventDefault()} onclick={highlightEvery}>
+          <button class="btn" disabled={busy} title={t("phrases.everyTitle")} onmousedown={(e) => e.preventDefault()} onclick={highlightEvery}>
             <Highlighter size={16} /> {t("phrases.every", { count: pop.every })}
           </button>
         {/if}
@@ -1087,6 +1157,7 @@
           {@const noted = pop.overlapping.filter((i) => noteOf(markers[i])).length}
           <button
             class="btn"
+            disabled={busy}
             class:text-bad={confirming === "selection"}
             title={confirming === "selection" ? t("phrases.removeInConfirm", { count: pop.overlapping.length, notes: noted }) : t("phrases.removeInTitle", { count: pop.overlapping.length })}
             onmousedown={(e) => e.preventDefault()}
@@ -1119,25 +1190,29 @@
         {/if}
         <button class="tool-btn" aria-label={t("phrases.listClose")} onclick={() => (listOpen = false)}><X size={16} /></button>
       </div>
-      <div class="mt-1.5 flex flex-wrap items-center gap-2">
+      <div class="relative mt-1.5 flex flex-wrap items-center gap-2">
+        {#if warn}
+          <div role="status" class="phrase-tip pointer-events-none absolute right-0 top-full z-20 mt-1 w-max max-w-[min(20rem,80vw)] rounded-lg border border-line px-2.5 py-1.5 text-[.85rem] leading-snug shadow-lg" style="background: var(--panel); color: var(--text);">{warn.text}</div>
+        {/if}
         <label class="m-0 inline-flex items-center gap-1.5 text-[.85rem]">
           <input
             type="checkbox"
-            checked={ticked.size > 0 && ticked.size === markers.filter(matching).length}
-            indeterminate={ticked.size > 0 && ticked.size < markers.filter(matching).length}
+            checked={tickedShown.length > 0 && tickedShown.length === markers.filter(matching).length}
+            indeterminate={tickedShown.length > 0 && tickedShown.length < markers.filter(matching).length}
             onchange={(e) => (ticked = e.currentTarget.checked ? new Set(markers.flatMap((m, i) => (matching(m) ? [i] : []))) : new Set())}
           />
           {t("phrases.selectAll")}
         </label>
-        <input class="field !w-40 !py-0.5 text-[.85rem]" type="search" bind:value={filter} placeholder={t("phrases.filter")} aria-label={t("phrases.filter")} />
+        <input class="field !w-40 !py-0.5 text-[.85rem]" type="search" bind:value={filter} oninput={() => (ticked = new Set())} placeholder={t("phrases.filter")} aria-label={t("phrases.filter")} />
         <select class="field !w-auto !py-0.5 text-[.85rem]" bind:value={statusFilter} aria-label={t("phrases.statusFilter")} onchange={() => (ticked = new Set())}>
           <option value="all">{t("phrases.statusAll")}</option>
           {#each STATUS_CHOICES as choice (choice)}<option value={choice}>{statusName(choice)}</option>{/each}
         </select>
-        {#if ticked.size > 0 && itemId !== undefined}
+        {#if tickedShown.length > 0 && itemId !== undefined}
           <select
             class="field !w-auto !py-0.5 text-[.85rem]"
-            aria-label={t("phrases.statusTicked", { count: ticked.size })}
+            disabled={busy}
+            aria-label={t("phrases.statusTicked", { count: tickedShown.length })}
             value="-"
             onchange={(e) => {
               const value = e.currentTarget.value;
@@ -1145,13 +1220,13 @@
               if (value !== "-") void statusTicked(value as HighlightStatus);
             }}
           >
-            <option value="-" disabled>{t("phrases.statusTicked", { count: ticked.size })}</option>
+            <option value="-" disabled>{t("phrases.statusTicked", { count: tickedShown.length })}</option>
             {#each STATUS_CHOICES as choice (choice)}<option value={choice}>{statusName(choice)}</option>{/each}
           </select>
         {/if}
-        {#if ticked.size > 0}
-          <button class="btn !px-2 !py-0.5 text-[.85rem]" class:text-bad={confirming === "ticked"} onclick={removeTicked}>
-            <Eraser size={14} /> {confirming === "ticked" ? t("phrases.confirmShort") : t("phrases.removeSelected", { count: ticked.size })}
+        {#if tickedShown.length > 0}
+          <button class="btn !px-2 !py-0.5 text-[.85rem]" disabled={busy} class:text-bad={confirming === "ticked"} onclick={removeTicked}>
+            <Eraser size={14} /> {confirming === "ticked" ? t("phrases.confirmShort") : t("phrases.removeSelected", { count: tickedShown.length })}
           </button>
         {/if}
       </div>
@@ -1159,7 +1234,8 @@
       <ul class="m-0 mt-1.5 flex max-h-[60vh] list-none flex-col overflow-y-auto [scrollbar-gutter:stable] p-0 pr-1" tabindex="0" aria-label={t("phrases.list", { count: markers.length })}>
         {#each markers as marker, index (index)}
           {#if matching(marker)}
-          <li class="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0">
+          <!-- The card and remove buttons show on hover or focus, so a row reads as its words; they stay in the tab order. -->
+          <li class="group flex items-center gap-2 border-b border-line py-1.5 last:border-b-0" data-row={index}>
             <input type="checkbox" class="shrink-0" checked={ticked.has(index)} aria-label={t("phrases.selectRow", { phrase: short(textOf(marker)) })} onchange={(e) => tickRow(index, e.currentTarget.checked)} />
             <button
               class="m-0 min-w-0 flex-1 cursor-pointer break-words border-0 bg-transparent p-0 text-left text-inherit"
@@ -1167,12 +1243,14 @@
               title={t("phrases.openPanel")}
               onclick={() => openFromList(index)}
             >
-              {#if marker.color}<span class="hl-color dot" data-color={marker.color} role="img" aria-label={colorName(marker.color)}></span>{/if}
-              {textOf(marker)}
-              {#if noteOf(marker)}<span class="text-muted"> — {noteOf(marker)}</span>{/if}
+              <span class="block">
+                {#if marker.color}<span class="hl-color dot" data-color={marker.color} role="img" aria-label={colorName(marker.color)}></span>{/if}
+                {textOf(marker)}
+              </span>
+              {#if noteOf(marker)}<span class="row-note text-muted line-clamp-2 block text-[.8rem] leading-snug" title={noteOf(marker)}>{noteOf(marker)}</span>{/if}
             </button>
             {#if canMakeCards}
-              <button class="tool-btn shrink-0" aria-label={t("phrases.cardOne", { phrase: short(textOf(marker)) })} title={t("phrases.cardOne", { phrase: textOf(marker) })} onclick={() => openCards(index)}>
+              <button class="tool-btn shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100" aria-label={t("phrases.cardOne", { phrase: short(textOf(marker)) })} title={t("phrases.cardOne", { phrase: textOf(marker) })} onclick={() => openCards(index)}>
                 <Layers size={14} />
               </button>
             {/if}
@@ -1185,11 +1263,12 @@
                 ></span>
                 {#each ["study", "known"] as const as choice (choice)}
                   <button
-                    class="relative z-10 inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full border-0 bg-transparent px-2 py-0.5 text-[.8rem] transition-colors hover:text-accent {status === choice ? 'font-medium text-accent' : 'text-muted'}"
+                    class="relative z-10 inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full border-0 bg-transparent px-2 py-1 text-[.8rem] transition-colors hover:text-accent {status === choice ? 'font-medium text-accent' : 'text-muted'}"
                     aria-pressed={status === choice}
+                    disabled={busy}
                     data-status-toggle={choice}
                     title={status === choice ? t("phrases.statusNoneTitle") : choice === "study" ? t("phrases.studyTitle") : t("phrases.knownTitle")}
-                    onclick={() => setStatus([index], status === choice ? "" : choice)}
+                    onclick={() => toggleStatus(index, status === choice ? "" : choice, choice)}
                   >
                     {#if choice === "study"}<BookOpen size={14} />{:else}<CircleCheck size={14} />{/if}
                     {statusName(choice)}
@@ -1198,7 +1277,7 @@
               </div>
             {/if}
             <button
-              class="tool-btn shrink-0"
+              class="tool-btn shrink-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 {confirming === `row${index}` ? '' : 'opacity-0'}"
               class:text-bad={confirming === `row${index}`}
               aria-label={t("phrases.remove", { phrase: short(textOf(marker)) })}
               title={confirming === `row${index}` ? t("phrases.unmarkConfirm") : t("phrases.remove", { phrase: textOf(marker) })}
@@ -1210,6 +1289,7 @@
           {/if}
         {/each}
       </ul>
+      {#if !markers.some(matching)}<p class="text-muted m-0 mt-2 text-[.85rem]">{t("phrases.noMatch")}</p>{/if}
     </dialog>
   {/if}
   {#if cardsFor && itemId !== undefined}
