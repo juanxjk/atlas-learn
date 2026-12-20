@@ -4,7 +4,7 @@ Agents that support MCP, such as Claude Code, can work with Atlas Learn directly
 
 ## Connect one
 
-1. Choose **AI agents** in the sidebar.
+1. Open **Settings** and choose the **AI agents** tab.
 2. Choose **Copy** under the command for Claude Code, and run it in your terminal. For other agents, copy the settings entry instead.
 3. Ask your agent to prepare material. It appears in Atlas Learn as it is added.
 

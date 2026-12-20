@@ -66,7 +66,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
-- About is now a tab of Settings, next to General, instead of a separate screen.
+- About and AI agents are now tabs of Settings, next to General, instead of separate screens.
 - The note editor shows the editor or the preview in two tabs instead of side by side, and remembers your choice.
 - For contributors: the technical documentation is now public in `docs/`, and agents and contributors are told to read it first and update it with their code.
 - For contributors: finished plans are now digested into technical docs and in-app help articles, and pull requests ask for the help article of a user-visible change.

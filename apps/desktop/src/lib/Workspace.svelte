@@ -1,6 +1,5 @@
 <script lang="ts">
   import BookOpen from "@lucide/svelte/icons/book-open";
-  import Bot from "@lucide/svelte/icons/bot";
   import Code from "@lucide/svelte/icons/code";
   import GraduationCap from "@lucide/svelte/icons/graduation-cap";
   import LifeBuoy from "@lucide/svelte/icons/life-buoy";
@@ -22,7 +21,6 @@
   import { listenForOutsideWrites } from "./outside.svelte";
   import { profiles } from "./profiles.svelte";
   import Scratchpad from "./Scratchpad.svelte";
-  import Agents from "./Agents.svelte";
   import Settings from "./Settings.svelte";
   import Browse from "./Browse.svelte";
   import CommandPicker from "./CommandPicker.svelte";
@@ -49,15 +47,15 @@
   });
 
   /** Which tab of Settings is open. */
-  let settingsTab = $state<"general" | "about">("general");
-  function openSettings(tab: "general" | "about") {
+  let settingsTab = $state<"general" | "agents" | "about">("general");
+  function openSettings(tab: "general" | "agents" | "about") {
     settingsTab = tab;
     open("settings");
   }
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "agents";
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings" || v === "agents";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -188,7 +186,7 @@
     add("challenges", t("workspace.challenges"), () => challenges(null));
     add("run", t("workspace.scratchpad"), () => open("run"));
     add("import", t("workspace.import"), openImport);
-    add("agents", t("workspace.agents"), () => open("agents"));
+    add("agents", t("workspace.agents"), () => openSettings("agents"));
     add("help", t("workspace.help"), () => open("help"));
     add("about", t("workspace.about"), () => openSettings("about"));
     add("settings", t("workspace.settings"), () => open("settings"));
@@ -234,7 +232,6 @@
     <button class="nav-item" aria-current={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> {t("workspace.challenges")}</button>
     <button class="nav-item" aria-current={view === "run"} onclick={() => open("run")}><Terminal size={16} /> {t("workspace.scratchpad")}</button>
     <button class="nav-item" aria-current={view === "import"} onclick={openImport}><Upload size={16} /> {t("workspace.import")}</button>
-    <button class="nav-item" aria-current={view === "agents"} onclick={() => open("agents")}><Bot size={16} /> {t("workspace.agents")}</button>
     <div class="flex flex-wrap items-center justify-between gap-1">
       <div class="flex items-center gap-1.5">
         <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "help"} onclick={() => open("help")}><LifeBuoy size={14} /> {t("workspace.help")}</button>
@@ -276,8 +273,6 @@
       <Help />
     {:else if view === "profiles"}
       <ProfileScreen />
-    {:else if view === "agents"}
-      <Agents />
     {:else if view === "settings"}
       {#key settingsTab}<Settings manage={() => open("profiles")} tab={settingsTab} />{/key}
     {:else if current}
