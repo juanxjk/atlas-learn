@@ -384,6 +384,7 @@
               run={() => runFile(f)}
               runBlocked={blockedFor(f)}
               saved
+              examples={{}}
             />
           </div>
         {/if}

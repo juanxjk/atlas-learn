@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,13 +12,14 @@ vi.mock("./context", () => ({ useApi: () => api }));
 
 import CodeItemEditor from "./CodeItemEditor.svelte";
 import { drafts } from "./drafts.svelte";
+import { examplesFor, loadExample } from "./examples";
 import { setLocale } from "./i18n.svelte";
 import { unsaved } from "./unsaved.svelte";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect = () => new DOMRect();
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+const settle = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
 const mounted: ReturnType<typeof mount>[] = [];
 const done = { output: "ok", error: null, truncated: false };
 
@@ -492,5 +494,136 @@ describe("renaming a file in its tab", () => {
     expect(input.value).toBe("untitled.lua");
     expect(input.selectionStart).toBe(0);
     expect(input.selectionEnd).toBe(input.value.length);
+  });
+});
+
+describe("examples in a code item", () => {
+  const picker = (target: HTMLElement) => panel(target).querySelector<HTMLButtonElement>("[aria-haspopup]")!;
+  const listed = (target: HTMLElement) => [...panel(target).querySelectorAll<HTMLElement>("[data-example]")].map((b) => b.dataset.example);
+  const pick = async (target: HTMLElement, id: string, sure = false) => {
+    picker(target).click();
+    await settle();
+    panel(target).querySelector<HTMLButtonElement>(`[data-example="${id}"]`)!.click();
+    await settle(250);
+    if (sure) {
+      panel(target).querySelector<HTMLButtonElement>("[data-replace]")!.click();
+      await settle();
+    }
+  };
+  const showTab = async (target: HTMLElement, name: string) => {
+    tab(target, name).click();
+    flushSync();
+    await settle();
+  };
+  const textOf = (target: HTMLElement) => editorOf(panel(target)).state.doc.toString();
+  const dot = (target: HTMLElement, name: string) => tab(target, name).textContent!.includes("●");
+
+  it("lists the examples of the open file's language, and none for a note", async () => {
+    const { target } = await open();
+    picker(target).click();
+    await settle();
+    expect(listed(target)).toEqual(examplesFor("lua").map((e) => e.id));
+    picker(target).click();
+    await showTab(target, "util.js");
+    picker(target).click();
+    await settle();
+    expect(listed(target)).toEqual(examplesFor("javascript").map((e) => e.id));
+    picker(target).click();
+    await showTab(target, "notes.md");
+    expect(picker(target).disabled).toBe(true);
+    expect(picker(target).title).toBe("Examples are for Lua and JavaScript files.");
+  });
+
+  it("changes the list when the file is renamed, without a remount, and never renames it", async () => {
+    const { target } = await open();
+    await showTab(target, "notes.md");
+    await rename(target, "notes.md", "notes.js");
+    const before = panel(target).querySelector(".cm-editor");
+    expect(picker(target).disabled).toBe(false);
+    picker(target).click();
+    await settle();
+    expect(listed(target)).toEqual(examplesFor("javascript").map((e) => e.id));
+    expect(panel(target).querySelector(".cm-editor")).toBe(before);
+    picker(target).click();
+    await settle();
+    await pick(target, "classes", true);
+    expect(tab(target, "notes.js")).toBeTruthy();
+    expect(panel(target).querySelector(".cm-editor")).toBe(before);
+  });
+
+  it("fills the open file, marks it and the item as unsaved, runs nothing, and Undo restores", async () => {
+    const { target } = await open();
+    expect(unsaved.dirty).toBe(false);
+    expect(dot(target, "main.lua")).toBe(false);
+    await pick(target, "tables", true);
+    expect(textOf(target)).not.toBe("print('a')");
+    expect(dot(target, "main.lua")).toBe(true);
+    expect(unsaved.dirty).toBe(true);
+    expect(tab(target, "main.lua")).toBeTruthy();
+    expect(runCalls()).toHaveLength(0);
+    expect(api.updateItem).not.toHaveBeenCalled();
+    undo(editorOf(panel(target)));
+    flushSync();
+    expect(textOf(target)).toBe("print('a')");
+    expect(dot(target, "main.lua")).toBe(false);
+    expect(unsaved.dirty).toBe(false);
+  });
+
+  it("asks before replacing the user's text, and Escape keeps it without leaving the editor", async () => {
+    const { target, close } = await open();
+    await pick(target, "tables");
+    expect(panel(target).querySelector("[data-cancel]")).not.toBeNull();
+    key(panel(target).querySelector("[data-cancel]")!, "Escape");
+    await settle();
+    expect(textOf(target)).toBe("print('a')");
+    expect(close).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(picker(target));
+  });
+
+  it("changes only the file on show, and a hidden tab's picker cannot be used", async () => {
+    const { target } = await open();
+    await showTab(target, "util.js");
+    const second = panel(target);
+    const hiddenFirst = target.querySelector<HTMLElement>('[role="tabpanel"][hidden]')!;
+    expect(hiddenFirst.querySelector<HTMLButtonElement>("[aria-haspopup]")!.disabled).toBe(true);
+    await pick(target, "classes", true);
+    expect(editorOf(second).state.doc.toString()).not.toBe("console.log('b')");
+    expect(editorOf(hiddenFirst).state.doc.toString()).toBe("print('a')");
+    await showTab(target, "main.lua");
+    expect(textOf(target)).toBe("print('a')");
+    expect(dot(target, "main.lua")).toBe(false);
+    expect(dot(target, "util.js")).toBe(true);
+  });
+
+  it("is disabled for a file with mixed line breaks", async () => {
+    const mixed = item();
+    mixed.content.files[0].content = "a\r\nb\nc";
+    const { target } = await open(mixed);
+    expect(picker(target).disabled).toBe(true);
+    expect(picker(target).title).toContain("line breaks");
+  });
+
+  it("is disabled while a script runs", async () => {
+    let finish!: (v: unknown) => void;
+    invoke.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { target } = await open();
+    runButton(target).click();
+    await settle();
+    expect(picker(target).disabled).toBe(true);
+    finish(done);
+    await settle();
+    expect(picker(target).disabled).toBe(false);
+  });
+
+  it("keeps non-ASCII characters of an example, and its CRLF when the file has them", async () => {
+    const accented = item();
+    accented.content.files[0].content = "-- h\u00e9llo\r\nprint('a')\r\n";
+    const { target } = await open(accented);
+    await pick(target, "utf8-text", true);
+    const wanted = (await loadExample({ language: "lua", id: "utf8-text" })).replace(/\r\n/g, "\n");
+    expect(/[^\x00-\x7f]/.test(wanted)).toBe(true);
+    expect(textOf(target)).toBe(wanted);
+    expect(editorOf(panel(target)).state.doc.toString()).toBe(wanted);
+    expect(panel(target).querySelector(".statusbar")!.textContent).toContain("CRLF");
   });
 });
