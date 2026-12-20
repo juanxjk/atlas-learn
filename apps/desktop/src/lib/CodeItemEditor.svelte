@@ -134,11 +134,11 @@
 
   <div class="code-work">
     <div class="files">
-      <ul role="tablist" aria-orientation="vertical" aria-label={t("code.files")}>
+      <ul role="tablist" aria-orientation="horizontal" aria-label={t("code.files")}>
         {#each draft.files as f (f.id)}
           <li role="presentation">
             <button
-              class="btn w-full justify-start"
+              class="file-tab"
               class:active={f.id === file.id}
               role="tab"
               id="file-tab-{f.id}"
@@ -149,9 +149,9 @@
               title={f.name}
               onclick={() => select(f.id)}
               onkeydown={(event) => {
-                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
                   event.preventDefault();
-                  move(event.key === "ArrowDown" ? 1 : -1, true);
+                  move(event.key === "ArrowRight" ? 1 : -1, true);
                 }
               }}
             >
@@ -161,7 +161,9 @@
           </li>
         {/each}
       </ul>
-      <button class="btn" onclick={add} disabled={draft.files.length >= MAX_FILES}><FilePlus size={15} /> {t("code.addFile")}</button>
+      <button class="file-add" onclick={add} disabled={draft.files.length >= MAX_FILES} title={t("code.addFile")}>
+        <FilePlus size={15} /><span class="sr-only">{t("code.addFile")}</span>
+      </button>
     </div>
     <div class="file">
       <div class="file-bar">

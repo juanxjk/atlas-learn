@@ -68,6 +68,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- The files of a code item are tabs along the top of the editor, as in a code editor, instead of a list beside it.
 - The script and code editors look like a code editor: roomier text, a shaded line-number gutter, a highlighted current line, matching brackets and fold arrows.
 - About is now a tab of Settings, next to General, instead of a separate screen.
 - The note editor shows the editor or the preview in two tabs instead of side by side, and remembers your choice.

@@ -16,7 +16,7 @@ A `code` item (`kind = 'code'`) keeps several source files in a [topic](topics.m
 - Highlighting is chosen by file name, among the languages in `@codemirror/language-data`.
 - The scratchpad can save its script as a new item in a topic.
 - Each file opened keeps its own editor, hidden while another file shows, so cursor, scroll and undo history survive switching files and renaming one (a rename only changes the highlighting). Deleting a file drops its editor.
-- The file list is an accessible vertical tab list (arrow keys, `aria-selected`). A file that is new or differs from the opened one shows a dot with a text equivalent. Ctrl-PageUp and Ctrl-PageDown switch file. The unsaved check compares files one by one, not the whole draft as text.
+- The file list is an accessible horizontal tab strip above the editor, with an add-file button at its end (Left and Right arrow keys, `aria-selected`). A file that is new or differs from the opened one shows a dot with a text equivalent. Ctrl-PageUp and Ctrl-PageDown switch file. The unsaved check compares files one by one, not the whole draft as text.
 - A file whose line breaks are mixed, or are lone CR, opens read-only with a notice and is saved unchanged. A file with only CRLF or only LF is edited and saved with the same break. The scratchpad and challenge editors are not locked.
 - Duplicates on import are found by hashing JSON with every object's keys sorted, so field order in stored rows does not matter.
 - Suggestions in saved code are words and the language's own; the sandbox names are offered only in the scratchpad and challenge editors, which run code.
