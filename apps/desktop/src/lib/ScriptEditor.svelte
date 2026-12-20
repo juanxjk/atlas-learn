@@ -5,7 +5,7 @@
   import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
   import { classHighlighter } from "@lezer/highlight";
   import { onMount } from "svelte";
-  import { lineBreak } from "./codeDraft";
+  import { lineBreak, runLanguage } from "./codeDraft";
   import { editorPhrases, editorSetup, leaveHint } from "./editorSetup";
   import { t } from "./i18n.svelte";
   import { sandboxCompletion } from "./sandboxCompletion";
@@ -38,6 +38,14 @@
   // The text, cursor and undo history live as long as this component. The label and language follow their props.
   const words = new Compartment();
   const syntax = new Compartment();
+  const sandbox = new Compartment();
+  // One source per language for the life of the editor: completion matches sources by identity, and a new one each time would close the list.
+  const sources = { lua: sandboxCompletion("lua"), javascript: sandboxCompletion("javascript") };
+  /** The names the runner really has, for a script by its language or for a file by its name; nothing for a file it cannot run. */
+  const completion = (): Extension => {
+    const runs = filename ? runLanguage(filename) : language === "lua" ? "lua" : "javascript";
+    return runs ? EditorState.languageData.of(() => [{ autocomplete: sources[runs] }]) : [];
+  };
   let view: EditorView | undefined;
   /** A code file with mixed or lone-carriage-return line breaks is only shown: saving it would change every break. */
   let locked = $state(false);
@@ -72,6 +80,12 @@
     });
   });
 
+  // The file name can change under an open editor, and with it what can be run and completed.
+  $effect(() => {
+    const next = completion();
+    view?.dispatch({ effects: sandbox.reconfigure(next) });
+  });
+
   $effect(() => {
     if (active) view?.requestMeasure();
   });
@@ -82,22 +96,20 @@
     locked = filename !== "" && exact === null;
     const separator = exact ?? (initial.includes("\r\n") ? "\r\n" : "\n");
     let closed = false;
-    // One source for the life of the editor: completion matches sources by identity, and a new one each time would close the list.
-    const names = sandboxCompletion(language === "lua" ? "lua" : "javascript");
     support(filename, language).then((loaded) => {
       if (closed) return;
       view = new EditorView({
         parent: host,
         doc: initial,
         extensions: [
-          run ? Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (run?.(), true) }])) : [],
+          // Read when pressed: a screen can start offering Run, or stop, while the editor stays open.
+          Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (run ? (run(), true) : false) }])),
           editorSetup({ words: true }),
           lineNumbers(),
           highlightActiveLineGutter(),
           foldGutter({ openText: "⌄", closedText: "›" }),
           syntax.of(loaded),
-          // Sandbox globals only make sense for scripts the runner runs, not for saved code files.
-          filename ? [] : EditorState.languageData.of(() => [{ autocomplete: names }]),
+          sandbox.of(completion()),
           syntaxHighlighting(classHighlighter),
           words.of(wording()),
           locked ? EditorState.readOnly.of(true) : [],
