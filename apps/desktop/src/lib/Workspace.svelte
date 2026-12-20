@@ -1,14 +1,13 @@
 <script lang="ts">
   import BookOpen from "@lucide/svelte/icons/book-open";
-  import Code from "@lucide/svelte/icons/code";
   import GraduationCap from "@lucide/svelte/icons/graduation-cap";
   import LifeBuoy from "@lucide/svelte/icons/life-buoy";
   import Plus from "@lucide/svelte/icons/plus";
   import Repeat from "@lucide/svelte/icons/repeat";
   import Search from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
-  import Terminal from "@lucide/svelte/icons/terminal";
   import Upload from "@lucide/svelte/icons/upload";
+  import Wrench from "@lucide/svelte/icons/wrench";
   import { onMount, untrack } from "svelte";
   import Help from "./Help.svelte";
   import { appVersion, failure, type Topic } from "./api";
@@ -21,6 +20,7 @@
   import { listenForOutsideWrites } from "./outside.svelte";
   import { profiles } from "./profiles.svelte";
   import Scratchpad from "./Scratchpad.svelte";
+  import StudyTools from "./StudyTools.svelte";
   import Settings from "./Settings.svelte";
   import Browse from "./Browse.svelte";
   import CommandPicker from "./CommandPicker.svelte";
@@ -33,6 +33,7 @@
   import Drill from "./Drill.svelte";
   import Exam from "./Exam.svelte";
   import Import from "./Import.svelte";
+  import Words from "./Words.svelte";
   import TopicDialog from "./TopicDialog.svelte";
   import TopicTree from "./TopicTree.svelte";
   import { discard, leave, unsaved } from "./unsaved.svelte";
@@ -53,9 +54,9 @@
     open("settings");
   }
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings";
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "tools" | "words";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings" || v === "tools" || v === "words";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -161,6 +162,9 @@
     });
   }
 
+  /** The Study tools row is current on the page and on each of its tools. */
+  let inTools = $derived(view === "tools" || view === "challenges" || view === "words" || view === "run");
+
   let picking = $state(false);
   const mac = navigator.platform.startsWith("Mac");
 
@@ -183,7 +187,9 @@
       add("import-into", t("picker.importInto", { name: shown.name }), () => importInto(shown.id));
     }
     add("new-topic", t("workspace.newTopic"), () => (addingTop = true));
+    add("tools", t("workspace.tools"), () => open("tools"));
     add("challenges", t("workspace.challenges"), () => challenges(null));
+    add("words", t("workspace.words"), () => open("words"));
     add("run", t("workspace.scratchpad"), () => open("run"));
     add("import", t("workspace.import"), openImport);
     add("agents", t("workspace.agents"), () => openSettings("agents"));
@@ -194,6 +200,9 @@
     for (const topic of flatten(topics)) add(`topic-${topic.id}`, t("picker.goTo", { name: topic.path }), () => select(topic.id));
     return list;
   });
+
+  // The path of each topic by its id, built once per change of the tree, for the rows of the Words screen.
+  const topicPaths = $derived(new Map(flatten(topics).map((e) => [e.id, e.path])));
 
   function select(id: number) {
     if (id === selected && !standalone(view)) return;
@@ -229,8 +238,7 @@
       <NameInput label={t("workspace.newTopic")} save={addTopic} cancel={() => (addingTop = false)} />
     {/if}
     <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} />
-    <button class="nav-item" aria-current={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> {t("workspace.challenges")}</button>
-    <button class="nav-item" aria-current={view === "run"} onclick={() => open("run")}><Terminal size={16} /> {t("workspace.scratchpad")}</button>
+    <button class="nav-item" aria-current={inTools} onclick={() => open("tools")}><Wrench size={16} /> {t("workspace.tools")}</button>
     <button class="nav-item" aria-current={view === "import"} onclick={openImport}><Upload size={16} /> {t("workspace.import")}</button>
     <div class="flex flex-wrap items-center justify-between gap-1">
       <div class="flex items-center gap-1.5">
@@ -259,6 +267,8 @@
       {#key importTopic}
         <Import done={refresh} topic={importTopic} />
       {/key}
+    {:else if view === "tools"}
+      <StudyTools challenges={() => challenges(null)} scratchpad={() => open("run")} words={() => open("words")} />
     {:else if view === "run"}
       <Scratchpad saved={refresh} />
     {:else if view === "challenges"}
@@ -269,6 +279,8 @@
           <ChallengeRunner {profile} id={challenge} back={() => challenges(null)} />
         {/key}
       {/if}
+    {:else if view === "words"}
+      <Words topicPath={(id) => topicPaths.get(id) ?? ""} openTopic={select} />
     {:else if view === "help"}
       <Help />
     {:else if view === "profiles"}

@@ -7,8 +7,9 @@
   import Sigma from "@lucide/svelte/icons/sigma";
   import SquareCode from "@lucide/svelte/icons/square-code";
   import X from "@lucide/svelte/icons/x";
-  import { failure, type Failure } from "./api";
+  import { failure, type Failure, type HighlightChange } from "./api";
   import { useApi } from "./context";
+  import { storeHeld, without } from "./heldNotes";
   import { i18n, t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
   import CodeEditor from "./CodeEditor.svelte";
@@ -35,12 +36,19 @@
   let body = $state(start?.body ?? "");
   let tags = $state<string[]>(start?.tags ?? []);
   let problem = $state<Failure | null>(null);
+  // The revision the next save is made over: a save that stored the text but not all the held notes is tried again
+  // over the revision it made, so the retry is not refused as a change made elsewhere.
+  let revision = start?.revision ?? 0;
   let busy = $state(false);
-  // The notes written on highlights while editing: stored with the note when it is saved, dropped when it is cancelled.
-  let draftNotes = $state<Map<string, string>>(new Map());
-  function holdNotes(list: { id: string; note: string }[]) {
+  // The notes and learning statuses given to highlights while editing: stored with the note when it is saved, dropped
+  // when it is cancelled. A later change of a field replaces the earlier one; a field never changed stays out.
+  let draftNotes = $state<Map<string, HighlightChange>>(new Map());
+  function holdNotes(list: HighlightChange[]) {
     const next = new Map(draftNotes);
-    for (const n of list) next.set(n.id, n.note);
+    for (const n of list) {
+      const was = next.get(n.id);
+      next.set(n.id, { id: n.id, note: n.note ?? was?.note, status: n.status ?? was?.status });
+    }
     draftNotes = next;
   }
   let editor = $state<EditorView>();
@@ -135,9 +143,16 @@
     const name = noteTitle(title, body, t("note.untitled"));
     try {
       if (start) {
-        await api.updateNote(start.id, start.revision, name, body, tags);
-        // The text names the notes' ids now, so the notes are stored with it.
-        if (draftNotes.size > 0) await api.setHighlightNotes(start.id, [...draftNotes].map(([id, note]) => ({ id, note })));
+        const text = body;
+        revision = await api.updateNote(start.id, revision, name, text, tags);
+        // The text names the notes' ids now, so the notes are stored after it. Each part stored leaves what is held, so
+        // after a failure the editor stays open with the rest, and Save tries again.
+        await storeHeld(
+          draftNotes,
+          text,
+          (part) => api.setHighlightNotes(start.id, part),
+          (part) => (draftNotes = without(draftNotes, part)),
+        );
       }
       else await api.createNote(topic, name, body, tags);
       unsaved.dirty = false;

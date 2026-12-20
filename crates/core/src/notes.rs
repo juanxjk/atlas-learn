@@ -9,7 +9,7 @@ use crate::{Db, Error, Result};
 
 /// Runs one item through the import validation and returns it normalized.
 /// `key` replaces whatever the item carries.
-fn validate(item: &Item, key: Option<String>) -> Result<Item> {
+pub(crate) fn validate(item: &Item, key: Option<String>) -> Result<Item> {
     let mut value = serde_json::to_value(item)?;
     if let Value::Object(fields) = &mut value {
         match key {
@@ -144,7 +144,7 @@ impl Db {
     }
 
     fn create(&mut self, topic: i64, item: &Item, now: i64) -> Result<i64> {
-        let content = serde_json::to_string(&validate(item, None)?)?;
+        let content = crate::db::stored_content(&validate(item, None)?)?;
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -232,7 +232,8 @@ impl Db {
             _ => None,
         };
         restore(&mut checked, key, tags);
-        let content = serde_json::to_string(&checked)?;
+        // A highlight copied in the editor loses its repeated id before the text is compared and stored.
+        let content = crate::db::stored_content(&checked)?;
         if content == old {
             return Ok(current);
         }

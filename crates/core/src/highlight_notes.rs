@@ -1,5 +1,6 @@
 //! The notes of highlights. The text of a note marks a highlight as `==text=={id=k7f2m9qa}`; what
-//! the person wrote about it is kept here, under that id, and never in the text.
+//! the person wrote about it, its learning status and the card made from it are kept here, under
+//! that id, and never in the text. A row lives only while it carries one of them.
 //!
 //! Like the learned flag, a highlight note is the user's own work: it lives in its own table,
 //! creates no revision, is never exported and never reaches the import format, the MCP server or
@@ -21,11 +22,39 @@ pub const MAX_HIGHLIGHT_NOTES_PER_CALL: usize = 500;
 /// Most highlight notes one note can keep.
 pub const MAX_HIGHLIGHT_NOTES_PER_NOTE: usize = 2000;
 
-/// The note of one highlight: the id written in the text, and what the person wrote about it.
+/// The learning statuses a highlight can have besides none (the empty text).
+pub const STATUSES: [&str; 2] = ["study", "known"];
+
+/// What is kept for one highlight: the id written in the text, what the person wrote about it,
+/// its learning status (empty, `study` or `known`) and whether a card was made from it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HighlightNote {
     pub id: String,
     pub note: String,
+    #[serde(default)]
+    pub status: String,
+    /// A card was made from it (its key is kept here, and only core writes it).
+    #[serde(default)]
+    pub card: bool,
+}
+
+/// A change to what is kept for one highlight. A field that is absent is left as it is, so writing a
+/// note never changes a status; both given restore a highlight as it was.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HighlightChange {
+    pub id: String,
+    #[serde(default)]
+    pub note: Option<String>,
+    #[serde(default)]
+    pub status: Option<String>,
+}
+
+fn check_status(status: &str) -> Result<()> {
+    if status.is_empty() || STATUSES.contains(&status) {
+        Ok(())
+    } else {
+        Err(Error::Rejected("unknown learning status".into()))
+    }
 }
 
 /// Checks a highlight note and returns it as stored: NFC, trimmed, on one line, within the limit.
@@ -53,7 +82,7 @@ fn clean_note(note: &str) -> Result<String> {
     Ok(text.to_string())
 }
 
-fn require_note(tx: &Transaction, id: i64) -> Result<()> {
+pub(crate) fn require_note(tx: &Transaction, id: i64) -> Result<()> {
     let found: i64 = tx.query_row(
         "SELECT count(*) FROM items WHERE id = ?1 AND kind = 'note'",
         params![id],
@@ -90,25 +119,28 @@ pub(crate) fn prune(tx: &Transaction, item_id: i64, content: &str) -> Result<()>
 }
 
 impl Db {
-    /// The highlight notes of a note, ordered by id. Empty for an item that is not a note.
+    /// What is kept for the highlights of a note, ordered by id. Empty for an item that is not a note.
     pub fn highlight_notes(&self, item_id: i64) -> Result<Vec<HighlightNote>> {
-        let mut statement = self
-            .conn
-            .prepare("SELECT hid, note FROM highlight_notes WHERE item_id = ?1 ORDER BY hid")?;
+        let mut statement = self.conn.prepare(
+            "SELECT hid, note, status, card_key <> '' FROM highlight_notes WHERE item_id = ?1 ORDER BY hid",
+        )?;
         let rows = statement.query_map(params![item_id], |r| {
             Ok(HighlightNote {
                 id: r.get(0)?,
                 note: r.get(1)?,
+                status: r.get(2)?,
+                card: r.get(3)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    /// Writes the notes of some highlights of a note: a note replaces the one kept under its id,
-    /// and an empty note removes it. The other highlight notes stay. All or nothing: an id or a
-    /// note that is not valid, a note that would keep too many, or an item that is not a note
-    /// changes nothing.
-    pub fn set_highlight_notes(&mut self, item_id: i64, notes: &[HighlightNote]) -> Result<()> {
+    /// Writes the notes and statuses of some highlights of a note: a field that is given replaces
+    /// the one kept under the id (an empty one clears it), and one that is absent stays. A highlight
+    /// left with no note, no status and no card loses its row. The other highlights stay. All or
+    /// nothing: an id, a note or a status that is not valid, a note that would keep too many, or an
+    /// item that is not a note changes nothing.
+    pub fn set_highlight_notes(&mut self, item_id: i64, notes: &[HighlightChange]) -> Result<()> {
         if notes.len() > MAX_HIGHLIGHT_NOTES_PER_CALL {
             return Err(Error::Rejected(format!(
                 "at most {MAX_HIGHLIGHT_NOTES_PER_CALL} highlight notes can be changed at once"
@@ -122,26 +154,34 @@ impl Db {
                         "a highlight id must have 4 to 16 lowercase letters or digits".into(),
                     ));
                 }
-                Ok((n.id.as_str(), clean_note(&n.note)?))
+                let note = n.note.as_deref().map(clean_note).transpose()?;
+                if let Some(status) = &n.status {
+                    check_status(status)?;
+                }
+                Ok((n.id.as_str(), note, n.status.as_deref()))
             })
             .collect::<Result<Vec<_>>>()?;
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         require_note(&tx, item_id)?;
-        for (id, note) in cleaned {
-            if note.is_empty() {
-                tx.execute(
-                    "DELETE FROM highlight_notes WHERE item_id = ?1 AND hid = ?2",
-                    params![item_id, id],
-                )?;
-            } else {
-                tx.execute(
-                    "INSERT INTO highlight_notes (item_id, hid, note) VALUES (?1, ?2, ?3)
-                     ON CONFLICT (item_id, hid) DO UPDATE SET note = excluded.note",
-                    params![item_id, id, note],
-                )?;
+        for (id, note, status) in cleaned {
+            if note.is_none() && status.is_none() {
+                continue;
             }
+            tx.execute(
+                "INSERT INTO highlight_notes (item_id, hid, note, status)
+                 VALUES (?1, ?2, COALESCE(?3, ''), COALESCE(?4, ''))
+                 ON CONFLICT (item_id, hid) DO UPDATE
+                 SET note = COALESCE(?3, note), status = COALESCE(?4, status)",
+                params![item_id, id, note, status],
+            )?;
+            // Nothing left to keep: the row goes.
+            tx.execute(
+                "DELETE FROM highlight_notes WHERE item_id = ?1 AND hid = ?2
+                 AND note = '' AND status = '' AND card_key = ''",
+                params![item_id, id],
+            )?;
         }
         let count: i64 = tx.query_row(
             "SELECT count(*) FROM highlight_notes WHERE item_id = ?1",
@@ -163,10 +203,31 @@ mod tests {
     use super::*;
     use crate::ImportOptions;
 
-    fn hn(id: &str, note: &str) -> HighlightNote {
+    /// A change that writes the note of a highlight.
+    fn hn(id: &str, note: &str) -> HighlightChange {
+        HighlightChange {
+            id: id.into(),
+            note: Some(note.into()),
+            status: None,
+        }
+    }
+
+    /// A change that writes the status of a highlight.
+    fn st(id: &str, status: &str) -> HighlightChange {
+        HighlightChange {
+            id: id.into(),
+            note: None,
+            status: Some(status.into()),
+        }
+    }
+
+    /// A row as it is listed, with no status and no card.
+    fn row(id: &str, note: &str) -> HighlightNote {
         HighlightNote {
             id: id.into(),
             note: note.into(),
+            status: String::new(),
+            card: false,
         }
     }
 
@@ -273,7 +334,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             db.highlight_notes(note).unwrap(),
-            [hn("abcd", "first"), hn("k7f2m9qa", "a mug")]
+            [row("abcd", "first"), row("k7f2m9qa", "a mug")]
         );
         // Trimmed, NFC; an empty or blank note removes it; others stay.
         db.set_highlight_notes(
@@ -281,7 +342,7 @@ mod tests {
             &[hn("k7f2m9qa", "  cafe\u{301}  "), hn("abcd", "   ")],
         )
         .unwrap();
-        assert_eq!(db.highlight_notes(note).unwrap(), [hn("k7f2m9qa", "café")]);
+        assert_eq!(db.highlight_notes(note).unwrap(), [row("k7f2m9qa", "café")]);
         db.set_highlight_notes(note, &[hn("zzzz", "")]).unwrap();
         assert_eq!(db.highlight_notes(note).unwrap().len(), 1);
         db.set_highlight_notes(note, &[]).unwrap();
@@ -373,13 +434,13 @@ mod tests {
             db.set_highlight_notes(note, &[hn("abcd", ""), hn("efgh", "new"), hn("x", "bad")])
                 .is_err()
         );
-        assert_eq!(db.highlight_notes(note).unwrap(), [hn("abcd", "kept")]);
+        assert_eq!(db.highlight_notes(note).unwrap(), [row("abcd", "kept")]);
     }
 
     #[test]
     fn calls_and_notes_have_limits() {
         let (mut db, note, _) = setup();
-        let batch = |from: usize, n: usize| -> Vec<HighlightNote> {
+        let batch = |from: usize, n: usize| -> Vec<HighlightChange> {
             (from..from + n)
                 .map(|i| hn(&format!("id{i:05}"), "n"))
                 .collect()
@@ -449,7 +510,10 @@ mod tests {
             5,
         )
         .unwrap();
-        assert_eq!(db.highlight_notes(note).unwrap(), [hn("k7f2m9qa", "a mug")]);
+        assert_eq!(
+            db.highlight_notes(note).unwrap(),
+            [row("k7f2m9qa", "a mug")]
+        );
     }
 
     #[test]
@@ -473,5 +537,130 @@ mod tests {
         let exported = serde_json::to_string(&payloads).unwrap();
         assert!(exported.contains("id=k7f2m9qa"), "{exported}");
         assert!(!exported.contains("secretmugword"), "{exported}");
+    }
+
+    #[test]
+    fn a_status_and_a_note_are_written_apart_and_the_row_goes_when_both_are_empty() {
+        let (mut db, note, _) = setup();
+        db.set_highlight_notes(note, &[st("abcd", "study")])
+            .unwrap();
+        let listed = db.highlight_notes(note).unwrap();
+        assert_eq!(
+            (listed[0].note.as_str(), listed[0].status.as_str()),
+            ("", "study")
+        );
+        // A note leaves the status alone, and a status leaves the note alone.
+        db.set_highlight_notes(note, &[hn("abcd", "a mug")])
+            .unwrap();
+        db.set_highlight_notes(note, &[st("abcd", "known")])
+            .unwrap();
+        let listed = db.highlight_notes(note).unwrap();
+        assert_eq!(
+            (listed[0].note.as_str(), listed[0].status.as_str()),
+            ("a mug", "known")
+        );
+        // Clearing the note keeps the row while it has a status; clearing that too removes it.
+        db.set_highlight_notes(note, &[hn("abcd", "")]).unwrap();
+        assert_eq!(db.highlight_notes(note).unwrap()[0].status, "known");
+        db.set_highlight_notes(note, &[st("abcd", "")]).unwrap();
+        assert!(db.highlight_notes(note).unwrap().is_empty());
+        // Both at once restore a highlight as it was; neither changes nothing.
+        let both = HighlightChange {
+            id: "efgh".into(),
+            note: Some("tea".into()),
+            status: Some("study".into()),
+        };
+        db.set_highlight_notes(
+            note,
+            &[
+                both,
+                HighlightChange {
+                    id: "ijkl".into(),
+                    ..Default::default()
+                },
+            ],
+        )
+        .unwrap();
+        let listed = db.highlight_notes(note).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(
+            (
+                listed[0].note.as_str(),
+                listed[0].status.as_str(),
+                listed[0].card
+            ),
+            ("tea", "study", false)
+        );
+    }
+
+    #[test]
+    fn only_known_statuses_are_kept() {
+        let (mut db, note, _) = setup();
+        for status in ["plain", "Known", "learned", " study", "study\u{200b}"] {
+            assert_eq!(
+                message(db.set_highlight_notes(note, &[st("abcd", status)])),
+                "unknown learning status",
+                "{status:?}"
+            );
+        }
+        // A bad status in a call changes nothing, notes included.
+        assert!(
+            db.set_highlight_notes(note, &[hn("abcd", "kept"), st("abcd", "bad")])
+                .is_err()
+        );
+        assert!(db.highlight_notes(note).unwrap().is_empty());
+        // The table refuses one written around the check too.
+        assert!(
+            db.conn
+                .execute(
+                    "INSERT INTO highlight_notes (item_id, hid, status) VALUES (?1, 'abcd', 'plain')",
+                    [note],
+                )
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn a_status_goes_with_its_highlight_when_the_text_is_saved() {
+        let (mut db, note, _) = setup();
+        db.set_highlight_notes(note, &[st("k7f2m9qa", "known"), st("gone1234", "study")])
+            .unwrap();
+        let revision: i64 = db
+            .conn
+            .query_row("SELECT revision FROM items WHERE id = ?1", [note], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        db.update_note(
+            note,
+            revision,
+            "Tea",
+            "A ==cup=={id=k7f2m9qa} of tea.",
+            Vec::new(),
+            2,
+        )
+        .unwrap();
+        let listed = db.highlight_notes(note).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(
+            (listed[0].id.as_str(), listed[0].status.as_str()),
+            ("k7f2m9qa", "known")
+        );
+    }
+
+    #[test]
+    fn a_status_never_leaves_with_the_note() {
+        let (mut db, note, _) = setup();
+        db.set_highlight_notes(note, &[st("k7f2m9qa", "known")])
+            .unwrap();
+        let payloads = db
+            .export_payloads(crate::export::Limits {
+                max_items: 1000,
+                max_bytes: 1 << 20,
+            })
+            .unwrap();
+        let exported = serde_json::to_string(&payloads).unwrap();
+        assert!(!exported.contains("known"), "{exported}");
+        assert!(!exported.contains("status"), "{exported}");
     }
 }

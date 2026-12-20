@@ -21,6 +21,11 @@ describe("highlight note errors", () => {
     "a highlight note cannot contain control or invisible characters",
     "a highlight note has at most 500 characters",
     "a note can keep at most 2000 highlight notes",
+    "unknown learning status",
+    "at most 500 cards can be made at once",
+    "that highlight is not in this note",
+    "the key of that card is taken by another item",
+    "that highlight is in this note more than once; edit the note and save it again",
   ];
 
   it("are written in each language, with their numbers", () => {
@@ -35,7 +40,8 @@ describe("highlight note errors", () => {
   });
 
   it("match the refusals in the core source", async () => {
-    const source = (await import("../../../../crates/core/src/highlight_notes.rs?raw")).default;
+    const source =
+      (await import("../../../../crates/core/src/highlight_notes.rs?raw")).default + (await import("../../../../crates/core/src/highlight_cards.rs?raw")).default;
     const written = [...source.matchAll(/Error::Rejected\(\s*(?:format!\(\s*)?"([^"]+)"/g)].map((m) => m[1]);
     expect(written.length).toBeGreaterThanOrEqual(messages.length);
     for (const text of written) {

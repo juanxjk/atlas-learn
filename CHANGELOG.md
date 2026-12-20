@@ -11,6 +11,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Track what you are learning with your highlights: mark a word to learn or known (or every word of a selection at once), see how many words you know, list all your words across notes on a new Words screen, and make cards from highlighted words with their notes, never twice for the same word.
+- Example reading texts for language learning, in English and in Spanish, under a new Languages topic. Only a new database gets them.
 - Highlights for any subject, written into the note's own text (`==text==`) so editing around or inside them never breaks them: select words or whole lines to highlight them, add notes and colors, use a highlighter pen with a default color, erase part of one, highlight every occurrence of a word, remove many at once with an Undo, highlight a draft in the editor's preview, and copy the Markdown without the notes.
 - Tags on notes are now pills: type a tag and press Enter or comma to add it, click × or press Backspace to remove it.
 - Fold and unfold topics with the arrow in the sidebar, and put topics in your own order with Move up and Move down in a topic's menu. New topics go last.
@@ -66,6 +68,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- Challenges, Scratchpad and Words now sit together on a new Study tools page, grouped by Programming and Languages. Import stays in the sidebar.
+- The script and code editors look like a code editor: roomier text, a shaded line-number gutter, a highlighted current line, matching brackets and fold arrows.
 - About and AI agents are now tabs of Settings, next to General, instead of separate screens.
 - The note editor shows the editor or the preview in two tabs instead of side by side, and remembers your choice.
 - For contributors: the technical documentation is now public in `docs/`, and agents and contributors are told to read it first and update it with their code.

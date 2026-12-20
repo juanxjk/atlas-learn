@@ -27,3 +27,20 @@
 @media (min-width: 900px) {
   .solution .editor .cm-editor { flex: 1; height: 0; min-height: 6rem; max-height: none; }
 }
+
+/* Code editors (scripts and code files): roomy like an IDE, with a visible active line and gutter. */
+.editor.code { overflow: hidden; }
+.editor.code .cm-editor { font-size: .92rem; }
+.editor.code .cm-scroller { font-family: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; line-height: 1.65; }
+.editor.code .cm-content { padding: 0; }
+.editor.code .cm-line { padding: 0 1rem 0 .75rem; }
+.editor.code .cm-gutters { background: color-mix(in srgb, var(--text) 3%, transparent); border-right: 1px solid var(--line); }
+.editor.code .cm-lineNumbers .cm-gutterElement { padding: 0 .75rem 0 1rem; min-width: 2.5rem; opacity: .7; }
+.editor.code .cm-foldGutter .cm-gutterElement { padding: 0 .2rem; cursor: pointer; opacity: 0; transition: opacity .12s; }
+.editor.code:hover .cm-foldGutter .cm-gutterElement, .editor.code .cm-foldGutter .cm-gutterElement:focus-visible { opacity: .8; }
+.editor.code .cm-activeLine { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.editor.code .cm-activeLineGutter { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); opacity: 1; }
+.editor.code .cm-matchingBracket { background: color-mix(in srgb, var(--accent) 28%, transparent); outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 2px; }
+.editor.code .cm-nonmatchingBracket { background: color-mix(in srgb, var(--bad) 25%, transparent); }
+.editor.code .cm-foldPlaceholder { background: color-mix(in srgb, var(--text) 10%, transparent); border: 0; color: var(--muted); border-radius: 4px; padding: 0 .4rem; }
+.editor.code .cm-selectionMatch { background: color-mix(in srgb, var(--accent) 22%, transparent); }

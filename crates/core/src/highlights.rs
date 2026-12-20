@@ -573,6 +573,73 @@ pub fn strip_ids(body: &str) -> String {
     out
 }
 
+/// The body with each highlight id kept only on its first marker: a later marker with the same id
+/// (a highlighted passage copied in the editor) loses the `id=` and keeps its color, or loses its
+/// block when nothing is left. The visible text and every marker's text and color stay: when
+/// taking a block out would change how the body reads, the later marker keeps an empty `{}` block
+/// instead, and if even that would, the body is left as it is (cards and the list of words then
+/// ignore the repeated id). Linear in the length of the body.
+pub fn dedupe_ids(body: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    if !body.contains("id=") {
+        return Cow::Borrowed(body);
+    }
+    let markers = parse_markers(body);
+    let mut seen = std::collections::HashSet::new();
+    let repeated: Vec<&Marker> = markers
+        .iter()
+        .filter(|m| !m.id.is_empty() && !seen.insert(m.id.as_str()))
+        .collect();
+    if repeated.is_empty() {
+        return Cow::Borrowed(body);
+    }
+    let rewrite = |empty_block: bool| {
+        let mut out = String::with_capacity(body.len());
+        let mut at = 0;
+        for m in &repeated {
+            out.push_str(&body[at..m.attr_from]);
+            match m.color {
+                Some(color) => {
+                    out.push('{');
+                    out.push_str(color);
+                    out.push('}');
+                }
+                None if empty_block => out.push_str("{}"),
+                None => {}
+            }
+            at = m.attr_to;
+        }
+        out.push_str(&body[at..]);
+        out
+    };
+    // What a person sees of each marker, in reading order.
+    let shape = |text: &str, list: &[Marker]| -> Vec<(String, Option<&'static str>)> {
+        list.iter()
+            .map(|m| (text[m.text_from..m.text_to].to_string(), m.color))
+            .collect()
+    };
+    let before = shape(body, &markers);
+    let plain = plain_text(body);
+    for empty_block in [false, true] {
+        let out = rewrite(empty_block);
+        let after = parse_markers(&out);
+        if shape(&out, &after) == before && plain_text(&out) == plain {
+            return Cow::Owned(out);
+        }
+    }
+    Cow::Borrowed(body)
+}
+
+/// The ids written on more than one marker of a body.
+pub fn repeated_ids(markers: &[Marker]) -> std::collections::HashSet<&str> {
+    let mut seen = std::collections::HashSet::new();
+    markers
+        .iter()
+        .filter(|m| !m.id.is_empty() && !seen.insert(m.id.as_str()))
+        .map(|m| m.id.as_str())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -659,6 +726,123 @@ mod tests {
         assert_eq!(parse_markers(&body).len(), 50_000);
         assert_eq!(plain_text(&body).len(), body.len() - 4 * 50_000);
         assert!(start.elapsed().as_secs_f64() < 2.0);
+    }
+
+    fn ids(body: &str) -> Vec<String> {
+        parse_markers(body).into_iter().map(|m| m.id).collect()
+    }
+
+    #[test]
+    fn a_repeated_id_stays_only_on_its_first_marker() {
+        let body = "A ==cup=={blue id=aaaa} and ==tea=={id=bbbb}. Copy: ==cup=={blue id=aaaa}, ==tea=={id=bbbb} and ==cup=={id=aaaa}.";
+        let out = dedupe_ids(body);
+        assert_eq!(
+            out,
+            "A ==cup=={blue id=aaaa} and ==tea=={id=bbbb}. Copy: ==cup=={blue}, ==tea== and ==cup==."
+        );
+        assert_eq!(ids(&out), ["aaaa", "bbbb", "", "", ""]);
+        assert_eq!(plain_text(&out), plain_text(body));
+        // A second pass changes nothing.
+        assert_eq!(dedupe_ids(&out), out);
+    }
+
+    #[test]
+    fn a_body_with_no_repeat_is_returned_as_it_is() {
+        for body in [
+            "",
+            "no marks",
+            "==a=={id=aaaa} ==b=={id=bbbb} ==c==",
+            "id= but no marker",
+        ] {
+            assert!(matches!(dedupe_ids(body), std::borrow::Cow::Borrowed(_)));
+        }
+    }
+
+    #[test]
+    fn the_visible_text_never_changes() {
+        // Taking the block out would let a letter follow the closer (`==cup==s`), so an empty block stays.
+        let body = "==cup=={id=aaaa} ==cup=={id=aaaa}s";
+        let out = dedupe_ids(body);
+        assert_eq!(out, "==cup=={id=aaaa} ==cup=={}s");
+        assert_eq!(plain_text(&out), plain_text(body));
+        assert_eq!(ids(&out), ["aaaa", ""]);
+        // A literal block written after the marker would become its block: an empty block stays too.
+        let body = "==a=={id=aaaa} ==a=={id=aaaa}{blue}";
+        let out = dedupe_ids(body);
+        assert_eq!(out, "==a=={id=aaaa} ==a=={}{blue}");
+        assert_eq!(plain_text(&out), plain_text(body));
+    }
+
+    #[test]
+    fn code_and_escapes_are_left_alone() {
+        let body = "==a=={id=aaaa}\n```\n==a=={id=aaaa}\n```\n`==a=={id=aaaa}` \\==a=={id=aaaa} ==a=={id=aaaa}";
+        let out = dedupe_ids(body);
+        assert_eq!(
+            out,
+            "==a=={id=aaaa}\n```\n==a=={id=aaaa}\n```\n`==a=={id=aaaa}` \\==a=={id=aaaa} ==a=="
+        );
+        assert_eq!(plain_text(&out), plain_text(body));
+    }
+
+    #[test]
+    fn dedupe_follows_the_parser_on_every_shared_case() {
+        let cases: Vec<Case> = serde_json::from_str(include_str!(
+            "../../../apps/desktop/src/lib/highlightCases.json"
+        ))
+        .unwrap();
+        for case in &cases {
+            // Each case twice: every id in the second copy is a repeat.
+            let body = format!("{}\n\n{}", case.body, case.body);
+            let out = dedupe_ids(&body);
+            assert_eq!(
+                plain_text(&out),
+                plain_text(&body),
+                "plain of {}",
+                case.name
+            );
+            let found = ids(&out);
+            assert_eq!(found.len(), ids(&body).len(), "markers of {}", case.name);
+            let named: Vec<&String> = found.iter().filter(|i| !i.is_empty()).collect();
+            let unique: std::collections::HashSet<&&String> = named.iter().collect();
+            if out != body {
+                assert_eq!(named.len(), unique.len(), "repeats left in {}", case.name);
+            }
+        }
+    }
+
+    #[test]
+    fn repeated_ids_are_found() {
+        let markers = parse_markers("==a=={id=aaaa} ==b=={id=bbbb} ==c=={id=aaaa} ==d==");
+        let found = repeated_ids(&markers);
+        assert_eq!(found.len(), 1);
+        assert!(found.contains("aaaa"));
+    }
+
+    #[test]
+    fn dedupe_is_quick_on_many_and_hostile_markers() {
+        let many: String = (0..2000)
+            .map(|i| format!("==w{i}=={{blue id=id{:04}}} ", i % 1000))
+            .collect();
+        let hostile = [
+            many,
+            "==a=={id=aaaa} ".repeat(50_000),
+            "==a=={id=aaaa}a ".repeat(30_000),
+            "==a=={id=aaaa}{blue} ".repeat(30_000),
+            "==a=={id=".repeat(20_000),
+            "$==a=={id=aaaa}".repeat(20_000),
+        ];
+        for body in &hostile {
+            let start = std::time::Instant::now();
+            let out = dedupe_ids(body);
+            assert_eq!(plain_text(&out), plain_text(body));
+            assert!(
+                start.elapsed().as_secs_f64() < 3.0,
+                "slow on {}",
+                &body[..12]
+            );
+        }
+        let out = dedupe_ids(&hostile[0]);
+        assert_eq!(ids(&out).iter().filter(|i| !i.is_empty()).count(), 1000);
     }
 
     #[test]

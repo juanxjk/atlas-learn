@@ -370,3 +370,30 @@ export function splitMarker(body: string, index: number): Edit {
   // Words with nothing between them (Chinese, Japanese) join back into the same highlight: nothing was split.
   return edit.ok && edit.body === body ? { ok: false, reason: "none" } : edit;
 }
+
+/** Changes the ids of several highlights at once, by their numbers: an empty id takes it off. */
+export function setIds(body: string, ids: ReadonlyMap<number, string>): Edit {
+  const { plain, spans } = toPlain(body);
+  if (![...ids.keys()].some((i) => spans[i])) return { ok: false, reason: "none" };
+  return build(plain, spans.map((s, i) => (ids.has(i) ? { ...s, id: ids.get(i)! } : s)));
+}
+
+/**
+ * Highlights each word of the source range [from, to) on its own, in a color, each with a new id from `newId`. Only for a
+ * range that touches no highlight and holds two words or more: a word already highlighted is never painted over.
+ */
+export function paintWords(body: string, from: number, to: number, color: HighlightColor, newId: () => string): Edit {
+  const { plain, map, spans } = toPlain(body);
+  const a = map(from);
+  const b = map(to);
+  if (spans.some((s) => s.a < b && s.b > a)) return { ok: false, reason: "none" };
+  const fresh: Span[] = [];
+  for (const [pa, pb] of pieces(plain, a, b)) {
+    for (const [x, y] of wordRanges(plain.slice(pa, pb))) {
+      const [wa, wb] = hoist(plain, pa + x, pa + y);
+      fresh.push({ a: Math.max(pa, wa), b: Math.min(pb, wb), color, id: newId() });
+    }
+  }
+  if (fresh.length < 2) return { ok: false, reason: "none" };
+  return build(plain, [...spans, ...fresh]);
+}

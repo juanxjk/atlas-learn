@@ -173,3 +173,25 @@ describe("every occurrence", () => {
     expect(ok(paintEvery("私は学校に行く。学校へ", "学校"))).toBe("私は==学校==に行く。==学校==へ");
   });
 });
+
+describe("setIds and paintWords", () => {
+  it("sets and takes off ids of several highlights in one text", async () => {
+    const { setIds } = await import("./highlightEdits");
+    const edit = setIds("==a=={blue} ==b=={id=bbbb} ==c==", new Map([[0, "aaaa"], [1, ""]]));
+    expect(edit).toMatchObject({ ok: true, body: "==a=={blue id=aaaa} ==b== ==c==" });
+    expect(setIds("no highlights", new Map([[0, "aaaa"]]))).toEqual({ ok: false, reason: "none" });
+  });
+
+  it("paints each word apart, with new ids, and refuses a range that touches a highlight or has one word", async () => {
+    const { paintWords } = await import("./highlightEdits");
+    let n = 0;
+    const next = () => `id${String(++n).padStart(4, "0")}`;
+    const text = "Say **well-known** words, please.";
+    const from = text.indexOf("**well");
+    const to = text.indexOf(", please");
+    expect(paintWords(text, from, to, "", next)).toMatchObject({ ok: true, body: "Say **==well-known=={id=id0001}** ==words=={id=id0002}, please." });
+    expect(paintWords("one ==two== three", 0, 17, "", next)).toEqual({ ok: false, reason: "none" });
+    expect(paintWords("one two", 0, 3, "", next)).toEqual({ ok: false, reason: "none" });
+    expect(paintWords("one two", 0, 7, "green", next)).toMatchObject({ ok: true, body: "==one=={green id=id0004} ==two=={green id=id0005}" });
+  });
+});

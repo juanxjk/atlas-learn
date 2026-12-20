@@ -56,6 +56,57 @@ fn ensure_topic_position(conn: &Connection) -> Result<()> {
     }
 }
 
+/// The columns of `highlight_notes` added after the table first shipped in development builds, with
+/// how to add each one.
+const HIGHLIGHT_COLUMNS: [(&str, &str); 2] = [
+    (
+        "status",
+        "ALTER TABLE highlight_notes ADD COLUMN status TEXT NOT NULL DEFAULT '' CHECK (status IN ('', 'study', 'known'))",
+    ),
+    (
+        "card_key",
+        "ALTER TABLE highlight_notes ADD COLUMN card_key TEXT NOT NULL DEFAULT ''",
+    ),
+];
+
+/// Adds `highlight_notes.status` and `card_key` to a schema-3 database made by a development build
+/// before they existed (not released, so no version bump). Like [`ensure_topic_position`], checked
+/// again inside the write in case another connection added them first. The app runs it on open;
+/// [`Db::open_shared`] never does, and needs neither column (it only takes rows by item and id).
+fn ensure_highlight_columns(conn: &Connection) -> Result<()> {
+    let missing = |conn: &Connection| -> Result<Vec<&'static str>> {
+        let mut statement =
+            conn.prepare("SELECT name FROM pragma_table_info('highlight_notes')")?;
+        let names: Vec<String> = statement
+            .query_map([], |r| r.get(0))?
+            .collect::<std::result::Result<_, _>>()?;
+        // No table at all is not this repair's business.
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        Ok(HIGHLIGHT_COLUMNS
+            .iter()
+            .filter(|(name, _)| !names.iter().any(|n| n == name))
+            .map(|(_, add)| *add)
+            .collect())
+    };
+    if missing(conn)?.is_empty() {
+        return Ok(());
+    }
+    conn.execute_batch("BEGIN IMMEDIATE")?;
+    let done = missing(conn).and_then(|adds| {
+        adds.into_iter()
+            .try_for_each(|add| conn.execute_batch(add).map_err(Into::into))
+    });
+    match done {
+        Ok(()) => Ok(conn.execute_batch("COMMIT")?),
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            Err(e)
+        }
+    }
+}
+
 const SCHEMA: &str = "
 CREATE TABLE topics (
   id INTEGER PRIMARY KEY,
@@ -128,7 +179,9 @@ CREATE TABLE learned (
 CREATE TABLE highlight_notes (
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
-  note TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '' CHECK (status IN ('', 'study', 'known')),
+  card_key TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (item_id, hid)
 );
 ";
@@ -148,7 +201,9 @@ const MIGRATE_2_TO_3: &str = "
 CREATE TABLE IF NOT EXISTS highlight_notes (
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
-  note TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '' CHECK (status IN ('', 'study', 'known')),
+  card_key TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (item_id, hid)
 );
 ";
@@ -385,6 +440,7 @@ impl Db {
             }
         }
         ensure_topic_position(&conn)?;
+        ensure_highlight_columns(&conn)?;
         Ok(Self {
             conn,
             shared: false,
@@ -476,7 +532,7 @@ impl Db {
         let mut blocked = Vec::new();
         let mut contents = Contents::default();
         for item in &payload.items {
-            let content = serde_json::to_string(item)?;
+            let content = stored_content(item)?;
             let existing: Option<(i64, String, i64, String)> = match item.key() {
                 Some(key) => tx
                     .query_row(
@@ -609,7 +665,7 @@ impl Db {
             ));
         }
         for (i, item) in payload.items.iter().enumerate() {
-            let content = serde_json::to_string(item)?;
+            let content = stored_content(item)?;
             let existing: Option<(String, String)> = match (item.key(), parent, found_all) {
                 (Some(key), Some(topic_id), true) => tx
                     .query_row(
@@ -660,6 +716,22 @@ pub(crate) fn same_content(old: &str, new: &str) -> Result<bool> {
         return Ok(false);
     }
     Ok(old == new_plain)
+}
+
+/// The JSON an item is stored as. A note's body keeps each highlight id on its first marker only
+/// ([`highlights::dedupe_ids`]), so two highlights never share a note, a status or a card. Done
+/// before any comparison with what is stored, so importing the same note again stays unchanged.
+pub(crate) fn stored_content(item: &Item) -> Result<String> {
+    if let Item::Note { body, .. } = item
+        && let std::borrow::Cow::Owned(fixed) = highlights::dedupe_ids(body)
+    {
+        let mut item = item.clone();
+        if let Item::Note { body, .. } = &mut item {
+            *body = fixed;
+        }
+        return Ok(serde_json::to_string(&item)?);
+    }
+    Ok(serde_json::to_string(item)?)
 }
 
 /// Whether stored content is a note. Items are stored as serialized by [`Item`], tag first.
@@ -1266,6 +1338,21 @@ mod migrate_tests {
                 )
                 .is_err()
         );
+        // It keeps a learning status and refuses any other.
+        db.conn
+            .execute(
+                "INSERT INTO highlight_notes (item_id, hid, status) VALUES (7, 'efgh', 'known')",
+                [],
+            )
+            .unwrap();
+        assert!(
+            db.conn
+                .execute(
+                    "INSERT INTO highlight_notes (item_id, hid, status) VALUES (7, 'ijkl', 'plain')",
+                    [],
+                )
+                .is_err()
+        );
 
         let backups: Vec<_> = std::fs::read_dir(path.parent().unwrap().join("backups"))
             .unwrap()
@@ -1622,6 +1709,67 @@ mod highlight_tests {
     }
 
     #[test]
+    fn an_imported_or_created_note_keeps_each_id_once_and_imports_again_unchanged() {
+        let mut db = Db::in_memory().unwrap();
+        let body = "==cup=={id=aaaa} and ==cup=={green id=aaaa} ==tea=={id=aaaa}";
+        let deduped = "==cup=={id=aaaa} and ==cup=={green} ==tea==";
+        let report = db
+            .import(&note_json(Some("tea"), body), "t", options(false), 1)
+            .unwrap();
+        assert_eq!(report.added, 1);
+        let id: i64 = db
+            .conn
+            .query_row("SELECT id FROM items WHERE key = 'tea'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(body_of(&db, id), deduped);
+        // The same payload again is the same note, in the preview and in the import.
+        let payload = format::parse(&note_json(Some("tea"), body)).unwrap();
+        let preview = db.preview_import(&payload, options(false)).unwrap();
+        assert_eq!(preview.would_leave_unchanged, 1);
+        let again = db
+            .import(&note_json(Some("tea"), body), "t", options(false), 2)
+            .unwrap();
+        assert_eq!((again.unchanged, again.updated), (1, 0));
+        // An update with a repeat is stored without it too.
+        db.import(
+            &note_json(Some("tea"), "==x=={id=bbbb} ==y=={id=bbbb}"),
+            "t",
+            options(true),
+            3,
+        )
+        .unwrap();
+        assert_eq!(body_of(&db, id), "==x=={id=bbbb} ==y==");
+        // A note made in the app as well.
+        let topic: i64 = db
+            .conn
+            .query_row("SELECT id FROM topics", [], |r| r.get(0))
+            .unwrap();
+        let made = db.create_note(topic, "N", body, Vec::new(), 4).unwrap();
+        assert_eq!(body_of(&db, made), deduped);
+    }
+
+    #[test]
+    fn saving_the_same_text_with_a_repeat_again_makes_no_revision() {
+        let mut db = Db::in_memory().unwrap();
+        db.import(&note_json(Some("tea"), "x"), "t", options(false), 1)
+            .unwrap();
+        let body = "==a=={id=aaaa} ==a=={id=aaaa}";
+        let id = highlight(&mut db, body);
+        let revision: i64 = db
+            .conn
+            .query_row("SELECT revision FROM items WHERE id = ?1", [id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(
+            db.update_note(id, revision, "Tea", body, Vec::new(), 3)
+                .unwrap(),
+            revision
+        );
+        assert_eq!(body_of(&db, id), "==a=={id=aaaa} ==a==");
+    }
+
+    #[test]
     fn importing_a_note_again_keeps_its_highlights() {
         let mut db = Db::in_memory().unwrap();
         db.import(
@@ -1740,5 +1888,142 @@ mod topic_position_tests {
         db.create_topic(None, "C").unwrap();
         // Running it again changes nothing.
         ensure_topic_position(&db.conn).unwrap();
+    }
+
+    /// A schema-3 file as an earlier development build made it: `highlight_notes` with a `note`
+    /// that has no default, and no `status` or `card_key`.
+    fn old_highlights_file(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "atlas-columns-{label}-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("profile.db");
+        let before = SCHEMA.split("CREATE TABLE highlight_notes").next().unwrap();
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(&format!(
+            "BEGIN; {before}
+             CREATE TABLE highlight_notes (
+               item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+               hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
+               note TEXT NOT NULL,
+               PRIMARY KEY (item_id, hid));
+             PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
+        ))
+        .unwrap();
+        path
+    }
+
+    fn columns(conn: &Connection) -> Vec<String> {
+        let mut statement = conn
+            .prepare("SELECT name FROM pragma_table_info('highlight_notes') ORDER BY cid")
+            .unwrap();
+        statement
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<std::result::Result<_, _>>()
+            .unwrap()
+    }
+
+    const NOTE: &str = r#"{"version":1,"topic":["T"],"items":[{"type":"note","key":"n","title":"Tea","body":"A ==cup=={id=aaaa} of ==tea=={id=bbbb}."}]}"#;
+    const OPTIONS: ImportOptions = ImportOptions {
+        create_topics: true,
+        update_existing: true,
+    };
+
+    #[test]
+    fn an_old_highlight_table_gets_its_columns_on_open() {
+        let path = old_highlights_file("open");
+        let mut db = Db::open(&path).unwrap();
+        assert_eq!(
+            columns(&db.conn),
+            ["item_id", "hid", "note", "status", "card_key"]
+        );
+        assert_eq!(db.schema_version().unwrap(), SCHEMA_VERSION);
+        db.import(NOTE, "t", OPTIONS, 1).unwrap();
+        let note: i64 = db
+            .conn
+            .query_row("SELECT id FROM items WHERE key = 'n'", [], |r| r.get(0))
+            .unwrap();
+        // A status alone, with the old `note` that has no default, and a card.
+        db.set_highlight_notes(
+            note,
+            &[crate::highlight_notes::HighlightChange {
+                id: "aaaa".into(),
+                note: None,
+                status: Some("study".into()),
+            }],
+        )
+        .unwrap();
+        db.create_highlight_cards(
+            note,
+            &[crate::highlight_cards::HighlightCard {
+                id: "bbbb".into(),
+                front: "tea".into(),
+                back: "chá".into(),
+            }],
+            2,
+        )
+        .unwrap();
+        let kept = db.highlight_notes(note).unwrap();
+        assert_eq!(kept.len(), 2);
+        assert_eq!(kept[0].status, "study");
+        assert!(kept[1].card);
+        // Running it again, or opening the file again, changes nothing.
+        ensure_highlight_columns(&db.conn).unwrap();
+        drop(db);
+        let db = Db::open(&path).unwrap();
+        assert_eq!(columns(&db.conn).len(), 5);
+        assert_eq!(db.highlight_notes(note).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn only_the_missing_column_is_added() {
+        let path = old_highlights_file("one");
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(HIGHLIGHT_COLUMNS[0].1)
+            .unwrap();
+        let db = Db::open(&path).unwrap();
+        assert_eq!(
+            columns(&db.conn),
+            ["item_id", "hid", "note", "status", "card_key"]
+        );
+    }
+
+    #[test]
+    fn a_shared_open_leaves_an_old_highlight_table_as_it_is_and_still_imports() {
+        let path = old_highlights_file("shared");
+        let mut shared = Db::open_shared(&path).unwrap();
+        // An import that replaces a note takes the rows its text no longer names, by item and id only.
+        shared.import(NOTE, "mcp:test", OPTIONS, 1).unwrap();
+        let note: i64 = shared
+            .conn
+            .query_row("SELECT id FROM items WHERE key = 'n'", [], |r| r.get(0))
+            .unwrap();
+        shared
+            .conn
+            .execute(
+                "INSERT INTO highlight_notes (item_id, hid, note) VALUES (?1, 'aaaa', 'x')",
+                [note],
+            )
+            .unwrap();
+        shared
+            .import(
+                &NOTE.replace("==cup=={id=aaaa}", "cup"),
+                "mcp:test",
+                OPTIONS,
+                2,
+            )
+            .unwrap();
+        let left: i64 = shared
+            .conn
+            .query_row("SELECT count(*) FROM highlight_notes", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, 0);
+        assert_eq!(columns(&shared.conn), ["item_id", "hid", "note"]);
     }
 }

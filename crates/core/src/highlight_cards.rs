@@ -1,0 +1,896 @@
+//! Cards made from the highlights of a note, and the list of highlighted words across notes.
+//!
+//! A card is keyed by the folded text of its highlight (`ph-<note id>-<hash>`), so the same word
+//! highlighted twice in a note has one card, and asking again never makes a second one. The folded
+//! text is kept in the highlight's row (`card_key`), so a card stays its highlight's card after the
+//! highlight's text is edited. None of this reaches an export, search or the MCP server.
+
+use std::collections::HashMap;
+
+use rusqlite::{OptionalExtension, Transaction, params};
+use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
+
+use crate::db::add_revision;
+use crate::format::{Item, invisible};
+use crate::highlight_notes::{MAX_HIGHLIGHT_NOTES_PER_NOTE, require_note};
+use crate::highlights::{Marker, parse_markers, repeated_ids};
+use crate::notes::{edit_batch, validate};
+use crate::{Db, Error, Result};
+
+/// Most cards one `create_highlight_cards` call can add.
+pub const MAX_HIGHLIGHT_CARDS: usize = 500;
+/// Most highlighted words one page of `highlight_words` holds.
+pub const MAX_WORDS_PER_PAGE: usize = 500;
+/// The longest text of a highlight a page of words carries, in characters.
+pub const MAX_WORD_CHARS: usize = 200;
+
+/// A card to make from a highlight: the highlight's id in the text, and the two sides.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HighlightCard {
+    pub id: String,
+    pub front: String,
+    pub back: String,
+}
+
+/// What `create_highlight_cards` did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HighlightCards {
+    pub added: usize,
+    pub skipped: usize,
+}
+
+/// The text of a highlight as a person reads it: without the inline formatting marks and escapes.
+pub fn highlight_text(inner: &str) -> String {
+    let mut out = String::with_capacity(inner.len());
+    let mut chars = inner.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                if let Some(next) = chars.next() {
+                    out.push(next);
+                }
+            }
+            '*' | '~' => {}
+            other => out.push(other),
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The key a card is made under for a highlight's text: NFKC, lowercase, one kind of apostrophe and
+/// hyphen, no invisible characters, one space. Two highlights with the same folded text share a card.
+pub fn fold_text(text: &str) -> String {
+    let folded: String = highlight_text(text)
+        .nfkc()
+        .filter(|c| !invisible(*c))
+        .map(|c| match c {
+            '\u{2019}' | '\u{2018}' | '\u{02bc}' => '\'',
+            '\u{2010}' | '\u{2011}' => '-',
+            other => other,
+        })
+        .collect();
+    folded
+        .to_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The key of the card made from a highlight: stable forever, so asking again finds the same card.
+pub fn card_key(item_id: i64, folded: &str) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in folded.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("ph-{item_id}-{hash:016x}")
+}
+
+/// The topic and body of a note, refused for anything else.
+fn note_body(conn: &rusqlite::Connection, item_id: i64) -> Result<(i64, String)> {
+    let found: Option<(i64, String)> = conn
+        .query_row(
+            "SELECT topic_id, content FROM items WHERE id = ?1 AND kind = 'note'",
+            params![item_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((topic, content)) = found else {
+        let id = item_id;
+        return Err(Error::Rejected(format!(
+            "item {id} does not exist or is not a note"
+        )));
+    };
+    let value: serde_json::Value = serde_json::from_str(&content)?;
+    let body = value.get("body").and_then(|b| b.as_str()).unwrap_or("");
+    Ok((topic, body.to_string()))
+}
+
+/// The card keys kept for the highlights of a note, by id.
+fn card_keys(conn: &rusqlite::Connection, item_id: i64) -> Result<HashMap<String, String>> {
+    let mut statement = conn.prepare(
+        "SELECT hid, card_key FROM highlight_notes WHERE item_id = ?1 AND card_key <> ''",
+    )?;
+    let rows = statement
+        .query_map(params![item_id], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<std::result::Result<_, _>>()?;
+    Ok(rows)
+}
+
+/// The folded text a highlight's card is keyed by: the one kept when its card was made, else its text now.
+fn folded_of(body: &str, marker: &Marker, kept: &HashMap<String, String>) -> String {
+    match kept.get(&marker.id) {
+        Some(key) if !marker.id.is_empty() => key.clone(),
+        _ => fold_text(&body[marker.text_from..marker.text_to]),
+    }
+}
+
+/// Keeps the folded text of a highlight's card in its row. A key already kept stays, unless
+/// `replace` says its card is gone and the highlight now holds another word.
+fn keep_card_key(
+    tx: &Transaction,
+    item_id: i64,
+    id: &str,
+    folded: &str,
+    replace: bool,
+) -> Result<()> {
+    tx.execute(
+        "INSERT INTO highlight_notes (item_id, hid, note, status, card_key) VALUES (?1, ?2, '', '', ?3)
+         ON CONFLICT (item_id, hid) DO UPDATE
+         SET card_key = CASE WHEN card_key = '' OR ?4 THEN excluded.card_key ELSE card_key END",
+        params![item_id, id, folded, replace],
+    )?;
+    Ok(())
+}
+
+/// Whether a card with this key is in the topic.
+fn card_exists(conn: &rusqlite::Connection, topic: i64, key: &str) -> Result<bool> {
+    Ok(conn
+        .query_row(
+            "SELECT 1 FROM items WHERE topic_id = ?1 AND kind = 'card' AND key = ?2",
+            params![topic, key],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// One highlight that carries a status or a note, with where it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HighlightWord {
+    pub item_id: i64,
+    pub topic_id: i64,
+    pub title: String,
+    pub id: String,
+    pub text: String,
+    pub note: String,
+    pub status: String,
+    /// Its card exists in the note's topic (a key kept for a card that is gone does not count).
+    pub card: bool,
+}
+
+/// Where the next page of words starts: the note, and how many of its words were already given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WordsCursor {
+    pub item_id: i64,
+    pub skip: usize,
+}
+
+/// A page of highlighted words, and where the next one starts (`None` at the end).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WordsPage {
+    pub words: Vec<HighlightWord>,
+    pub next: Option<WordsCursor>,
+}
+
+impl Db {
+    /// Makes a card for each highlight given, in the topic of the note, keyed by [`card_key`] of the
+    /// highlight's folded text and tagged `phrase`. A highlight whose card exists is skipped, never
+    /// changed, so asking twice is harmless and a card edited in the app is kept. The highlight must
+    /// be in the note's stored text, and keeps the key of its card. The cards go through the same
+    /// checks as any card, and all are added or none.
+    pub fn create_highlight_cards(
+        &mut self,
+        item_id: i64,
+        cards: &[HighlightCard],
+        now: i64,
+    ) -> Result<HighlightCards> {
+        if cards.len() > MAX_HIGHLIGHT_CARDS {
+            return Err(Error::Rejected(format!(
+                "at most {MAX_HIGHLIGHT_CARDS} cards can be made at once"
+            )));
+        }
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        require_note(&tx, item_id)?;
+        let (topic, body) = note_body(&tx, item_id)?;
+        let markers = parse_markers(&body);
+        // Saving a note keeps each id on one marker; a body stored otherwise never keys a card by
+        // the wrong word.
+        let repeated = repeated_ids(&markers);
+        let kept = card_keys(&tx, item_id)?;
+        let mut batch = None;
+        let mut report = HighlightCards {
+            added: 0,
+            skipped: 0,
+        };
+        for card in cards {
+            let marker = markers
+                .iter()
+                .find(|m| !card.id.is_empty() && m.id == card.id)
+                .ok_or_else(|| Error::Rejected("that highlight is not in this note".into()))?;
+            if repeated.contains(card.id.as_str()) {
+                return Err(Error::Rejected(
+                    "that highlight is in this note more than once; edit the note and save it again"
+                        .into(),
+                ));
+            }
+            let mut folded = folded_of(&body, marker, &kept);
+            // A kept key whose card is gone, on a highlight that now holds another word, is let go:
+            // the new word gets its own card. While the card exists, a small edit keeps it.
+            let current = fold_text(&body[marker.text_from..marker.text_to]);
+            let replace =
+                folded != current && !card_exists(&tx, topic, &card_key(item_id, &folded))?;
+            if replace {
+                folded = current;
+            }
+            if folded.is_empty() {
+                return Err(Error::Rejected("that highlight is not in this note".into()));
+            }
+            let key = card_key(item_id, &folded);
+            let item = Item::Card {
+                key: Some(key.clone()),
+                tags: vec!["phrase".into()],
+                front: card.front.clone(),
+                back: card.back.clone(),
+            };
+            let content = serde_json::to_string(&validate(&item, Some(key.clone()))?)?;
+            let exists: Option<String> = tx
+                .query_row(
+                    "SELECT kind FROM items WHERE topic_id = ?1 AND key = ?2",
+                    params![topic, key],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            keep_card_key(&tx, item_id, &card.id, &folded, replace)?;
+            match exists.as_deref() {
+                Some("card") => {
+                    report.skipped += 1;
+                    continue;
+                }
+                Some(_) => {
+                    return Err(Error::Rejected(
+                        "the key of that card is taken by another item".into(),
+                    ));
+                }
+                None => {}
+            }
+            let batch = match batch {
+                Some(b) => b,
+                None => *batch.insert(edit_batch(&tx, now)?),
+            };
+            tx.execute(
+                "INSERT INTO items (topic_id, kind, key, content, revision) VALUES (?1, 'card', ?2, ?3, 1)",
+                params![topic, key, content],
+            )?;
+            add_revision(&tx, tx.last_insert_rowid(), 1, &content, batch)?;
+            report.added += 1;
+        }
+        let count: i64 = tx.query_row(
+            "SELECT count(*) FROM highlight_notes WHERE item_id = ?1",
+            params![item_id],
+            |r| r.get(0),
+        )?;
+        if count as usize > MAX_HIGHLIGHT_NOTES_PER_NOTE {
+            return Err(Error::Rejected(format!(
+                "a note can keep at most {MAX_HIGHLIGHT_NOTES_PER_NOTE} highlight notes"
+            )));
+        }
+        tx.commit()?;
+        Ok(report)
+    }
+
+    /// The highlights of a note's stored text whose card exists in the note's topic, by their number
+    /// in the text (from 0, in reading order): by the key kept for it, or else by its text now (a
+    /// kept key whose card is gone is let go the next time cards are made). One query, whatever the
+    /// number of highlights.
+    pub fn highlight_cards_made(&self, item_id: i64) -> Result<Vec<usize>> {
+        let (topic, body) = note_body(&self.conn, item_id)?;
+        let markers = parse_markers(&body);
+        if markers.is_empty() {
+            return Ok(Vec::new());
+        }
+        let kept = card_keys(&self.conn, item_id)?;
+        // A repeated id is not trusted: each of its markers is looked up by its own text.
+        let repeated = repeated_ids(&markers);
+        let none = HashMap::new();
+        let keys: Vec<[String; 2]> = markers
+            .iter()
+            .map(|m| {
+                let kept = if repeated.contains(m.id.as_str()) {
+                    &none
+                } else {
+                    &kept
+                };
+                [
+                    card_key(item_id, &folded_of(&body, m, kept)),
+                    card_key(item_id, &fold_text(&body[m.text_from..m.text_to])),
+                ]
+            })
+            .collect();
+        let mut found = self.conn.prepare(
+            "SELECT key FROM items
+             WHERE topic_id = ?1 AND kind = 'card' AND key IN (SELECT value FROM json_each(?2))",
+        )?;
+        let have: std::collections::HashSet<String> = found
+            .query_map(
+                params![topic, serde_json::to_string(&keys.concat())?],
+                |r| r.get(0),
+            )?
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(keys
+            .iter()
+            .enumerate()
+            .filter(|(_, pair)| pair.iter().any(|key| have.contains(key)))
+            .map(|(i, _)| i)
+            .collect())
+    }
+
+    /// The highlights that carry a learning status or a note, with their text, across the notes of
+    /// a topic (or of all topics), in note order and then reading order. Only the notes that have
+    /// such highlights are read, one page at a time: at most `limit` words (500 at most), and
+    /// `next` says where the following page starts. A note kept for a highlight whose id is no
+    /// longer in the text is not listed.
+    pub fn highlight_words(
+        &self,
+        topic: Option<i64>,
+        after: Option<WordsCursor>,
+        limit: usize,
+    ) -> Result<WordsPage> {
+        let limit = limit.clamp(1, MAX_WORDS_PER_PAGE);
+        let (start, mut skip) = after.map_or((0, 0), |c| (c.item_id, c.skip));
+        let mut notes = self.conn.prepare(
+            "SELECT DISTINCT h.item_id FROM highlight_notes h JOIN items i ON i.id = h.item_id
+             WHERE h.item_id >= ?1 AND (h.note <> '' OR h.status <> '')
+               AND i.kind = 'note' AND (?2 IS NULL OR i.topic_id = ?2)
+             ORDER BY h.item_id",
+        )?;
+        let ids: Vec<i64> = notes
+            .query_map(params![start, topic], |r| r.get(0))?
+            .collect::<std::result::Result<_, _>>()?;
+        let mut rows = self.conn.prepare(
+            "SELECT hid, note, status, card_key FROM highlight_notes
+             WHERE item_id = ?1 AND (note <> '' OR status <> '')",
+        )?;
+        let mut words = Vec::new();
+        for id in ids {
+            if id != start {
+                skip = 0;
+            }
+            let (topic_id, content): (i64, String) = self.conn.query_row(
+                "SELECT topic_id, content FROM items WHERE id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            let value: serde_json::Value = serde_json::from_str(&content)?;
+            let body = value.get("body").and_then(|b| b.as_str()).unwrap_or("");
+            let title = value.get("title").and_then(|b| b.as_str()).unwrap_or("");
+            let kept: HashMap<String, (String, String, String)> = rows
+                .query_map(params![id], |r| {
+                    Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?)))
+                })?
+                .collect::<std::result::Result<_, _>>()?;
+            let markers = parse_markers(body);
+            // An id written on more than one marker is not listed: which word it belongs to is unclear.
+            let repeated: std::collections::HashSet<String> = repeated_ids(&markers)
+                .into_iter()
+                .map(str::to_string)
+                .collect();
+            let listed = markers
+                .into_iter()
+                .filter_map(|m| {
+                    if repeated.contains(&m.id) {
+                        return None;
+                    }
+                    let (note, status, key) = kept.get(&m.id)?.clone();
+                    Some((m, note, status, key))
+                })
+                .skip(skip);
+            for (taken, (m, note, status, key)) in listed.enumerate() {
+                if words.len() == limit {
+                    return Ok(WordsPage {
+                        words,
+                        next: Some(WordsCursor {
+                            item_id: id,
+                            skip: skip + taken,
+                        }),
+                    });
+                }
+                let text: String = highlight_text(&body[m.text_from..m.text_to])
+                    .chars()
+                    .take(MAX_WORD_CHARS)
+                    .collect();
+                let card =
+                    !key.is_empty() && card_exists(&self.conn, topic_id, &card_key(id, &key))?;
+                words.push(HighlightWord {
+                    item_id: id,
+                    topic_id,
+                    title: title.chars().take(MAX_WORD_CHARS).collect(),
+                    id: m.id,
+                    text,
+                    note,
+                    status,
+                    card,
+                });
+            }
+        }
+        Ok(WordsPage { words, next: None })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ImportOptions;
+    use crate::highlight_notes::HighlightChange;
+
+    fn setup(body: &str) -> (Db, i64) {
+        let mut db = Db::in_memory().unwrap();
+        let json = serde_json::json!({"version":1,"topic":["T"],"items":[
+            {"type":"note","key":"n","title":"Tea","body": body}]});
+        db.import(
+            &json.to_string(),
+            "mcp:test",
+            ImportOptions {
+                create_topics: true,
+                update_existing: false,
+            },
+            1,
+        )
+        .unwrap();
+        let id = db
+            .conn
+            .query_row("SELECT id FROM items WHERE key = 'n'", [], |r| r.get(0))
+            .unwrap();
+        (db, id)
+    }
+
+    fn card(id: &str) -> HighlightCard {
+        HighlightCard {
+            id: id.into(),
+            front: format!("**{id}**"),
+            back: "back".into(),
+        }
+    }
+
+    fn cards(db: &Db) -> i64 {
+        db.conn
+            .query_row("SELECT count(*) FROM items WHERE kind = 'card'", [], |r| {
+                r.get(0)
+            })
+            .unwrap()
+    }
+
+    fn message<T: std::fmt::Debug>(result: Result<T>) -> String {
+        match result {
+            Err(Error::Rejected(m)) => m,
+            other => panic!("expected a rejection, got {other:?}"),
+        }
+    }
+
+    fn update(db: &mut Db, id: i64, body: &str) {
+        let revision: i64 = db
+            .conn
+            .query_row("SELECT revision FROM items WHERE id = ?1", [id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        db.update_note(id, revision, "Tea", body, Vec::new(), 9)
+            .unwrap();
+    }
+
+    #[test]
+    fn the_folded_text_and_key_are_stable() {
+        assert_eq!(fold_text("  Caf\u{e9}  **au** lait "), "café au lait");
+        assert_eq!(fold_text("CAFE\u{301}"), "café");
+        assert_eq!(fold_text("don\u{2019}t"), "don't");
+        assert_eq!(fold_text("a\u{200b}b"), "ab");
+        // An escaped mark is text.
+        assert_eq!(fold_text("\\*star\\*"), "*star*");
+        assert_eq!(
+            card_key(12, "café au lait"),
+            card_key(12, &fold_text("Café  au LAIT"))
+        );
+        assert_ne!(card_key(12, "tea"), card_key(13, "tea"));
+        // The key never changes between versions: cards made before must still be found.
+        assert_eq!(card_key(1, "tea"), "ph-1-56e4c91944536249");
+    }
+
+    #[test]
+    fn cards_are_made_once_per_word_and_never_overwritten() {
+        let (mut db, note) = setup("A ==cup=={id=aaaa} of ==tea=={id=bbbb}, a ==Cup=={id=cccc}.");
+        let report = db
+            .create_highlight_cards(note, &[card("aaaa"), card("bbbb"), card("cccc")], 2)
+            .unwrap();
+        // "cup" and "Cup" are the same word: one card.
+        assert_eq!((report.added, report.skipped), (2, 1));
+        assert_eq!(cards(&db), 2);
+        assert_eq!(db.highlight_cards_made(note).unwrap(), [0, 1, 2]);
+        // A card edited in the app is kept as it is when asked again.
+        let key = card_key(note, "cup");
+        db.conn
+            .execute(
+                "UPDATE items SET content = replace(content, 'back', 'edited') WHERE key = ?1",
+                [&key],
+            )
+            .unwrap();
+        let again = db.create_highlight_cards(note, &[card("aaaa")], 3).unwrap();
+        assert_eq!((again.added, again.skipped), (0, 1));
+        let content: String = db
+            .conn
+            .query_row("SELECT content FROM items WHERE key = ?1", [&key], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert!(content.contains("edited"), "{content}");
+        // The rows keep the card, and say so.
+        let rows = db.highlight_notes(note).unwrap();
+        assert!(rows.iter().all(|r| r.card), "{rows:?}");
+    }
+
+    #[test]
+    fn a_card_stays_made_when_its_highlights_text_is_edited() {
+        let (mut db, note) = setup("A ==cupp=={id=aaaa} of tea.");
+        db.create_highlight_cards(note, &[card("aaaa")], 2).unwrap();
+        update(&mut db, note, "A ==cup=={id=aaaa} of tea and a ==cupp==.");
+        // The highlight keeps its card; another highlight of the old text finds it by its text.
+        assert_eq!(db.highlight_cards_made(note).unwrap(), [0, 1]);
+        let again = db.create_highlight_cards(note, &[card("aaaa")], 3).unwrap();
+        assert_eq!((again.added, again.skipped), (0, 1));
+        // Its row goes with the id when the text no longer names it; the card stays.
+        update(&mut db, note, "A cup of tea and a ==cupp==.");
+        assert!(db.highlight_notes(note).unwrap().is_empty());
+        assert_eq!(db.highlight_cards_made(note).unwrap(), [0]);
+        assert_eq!(cards(&db), 1);
+    }
+
+    #[test]
+    fn a_kept_key_whose_card_is_gone_gives_way_to_the_new_word() {
+        let (mut db, note) = setup("A ==cup=={id=aaaa} of tea.");
+        db.create_highlight_cards(note, &[card("aaaa")], 2).unwrap();
+        update(&mut db, note, "A ==saucer=={id=aaaa} of tea.");
+        // The old card is still there: the highlight keeps it.
+        assert_eq!(db.highlight_cards_made(note).unwrap(), [0]);
+        let again = db.create_highlight_cards(note, &[card("aaaa")], 3).unwrap();
+        assert_eq!((again.added, again.skipped), (0, 1));
+        // The old card is gone from the topic (here its key is changed by hand): the highlight is
+        // not made, and the new word gets its own card.
+        db.conn
+            .execute(
+                "UPDATE items SET key = 'gone' WHERE key = ?1",
+                [card_key(note, "cup")],
+            )
+            .unwrap();
+        assert!(db.highlight_cards_made(note).unwrap().is_empty());
+        let fresh = db.create_highlight_cards(note, &[card("aaaa")], 4).unwrap();
+        assert_eq!((fresh.added, fresh.skipped), (1, 0));
+        let key: String = db
+            .conn
+            .query_row(
+                "SELECT card_key FROM highlight_notes WHERE hid = 'aaaa'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(key, "saucer");
+        let made: i64 = db
+            .conn
+            .query_row(
+                "SELECT count(*) FROM items WHERE key = ?1",
+                [card_key(note, "saucer")],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(made, 1);
+        assert_eq!(db.highlight_cards_made(note).unwrap(), [0]);
+    }
+
+    #[test]
+    fn a_highlight_not_in_the_text_or_a_bad_card_adds_nothing() {
+        let (mut db, note) = setup("A ==cup=={id=aaaa} of ==tea==.");
+        assert_eq!(
+            message(db.create_highlight_cards(note, &[card("aaaa"), card("zzzz")], 2)),
+            "that highlight is not in this note"
+        );
+        assert_eq!(
+            message(db.create_highlight_cards(note, &[card("")], 2)),
+            "that highlight is not in this note"
+        );
+        let empty = HighlightCard {
+            id: "aaaa".into(),
+            front: String::new(),
+            back: "b".into(),
+        };
+        assert!(db.create_highlight_cards(note, &[empty], 2).is_err());
+        assert_eq!(cards(&db), 0);
+        // Nothing of a refused call is kept, the card key included.
+        assert!(db.highlight_notes(note).unwrap().is_empty());
+        let many: Vec<HighlightCard> = (0..=MAX_HIGHLIGHT_CARDS).map(|_| card("aaaa")).collect();
+        assert_eq!(
+            message(db.create_highlight_cards(note, &many, 2)),
+            "at most 500 cards can be made at once"
+        );
+    }
+
+    #[test]
+    fn only_a_note_makes_cards() {
+        let (mut db, note) = setup("A ==cup=={id=aaaa}.");
+        let other = note + 100;
+        assert_eq!(
+            message(db.create_highlight_cards(other, &[card("aaaa")], 2)),
+            format!("item {other} does not exist or is not a note")
+        );
+        assert!(db.highlight_cards_made(other).is_err());
+    }
+
+    #[test]
+    fn a_card_key_taken_by_another_kind_is_refused() {
+        let (mut db, note) = setup("A ==cup=={id=aaaa}.");
+        let key = card_key(note, "cup");
+        let topic: i64 = db
+            .conn
+            .query_row("SELECT topic_id FROM items WHERE id = ?1", [note], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        db.conn
+            .execute(
+                "INSERT INTO items (topic_id, kind, key, content, revision) VALUES (?1, 'note', ?2, '{}', 1)",
+                params![topic, key],
+            )
+            .unwrap();
+        assert_eq!(
+            message(db.create_highlight_cards(note, &[card("aaaa")], 2)),
+            "the key of that card is taken by another item"
+        );
+        assert!(db.highlight_cards_made(note).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_status_and_a_card_keep_the_row_and_the_card_key_never_comes_from_a_change() {
+        let (mut db, note) = setup("A ==cup=={id=aaaa}.");
+        db.create_highlight_cards(note, &[card("aaaa")], 2).unwrap();
+        // Clearing the note and status leaves the row: it still holds the card.
+        db.set_highlight_notes(
+            note,
+            &[HighlightChange {
+                id: "aaaa".into(),
+                note: Some(String::new()),
+                status: Some(String::new()),
+            }],
+        )
+        .unwrap();
+        assert!(db.highlight_notes(note).unwrap()[0].card);
+    }
+
+    fn st(id: &str, status: &str, note: &str) -> HighlightChange {
+        HighlightChange {
+            id: id.into(),
+            note: Some(note.into()),
+            status: Some(status.into()),
+        }
+    }
+
+    #[test]
+    fn words_list_the_highlights_with_a_status_or_a_note_page_by_page() {
+        let (mut db, first) = setup(
+            "==One=={id=aaaa} ==two== ==three=={id=cccc} ==**four**=={id=dddd} ==gone=={id=eeee}",
+        );
+        db.set_highlight_notes(
+            first,
+            &[
+                st("aaaa", "study", ""),
+                st("cccc", "", "drei"),
+                st("dddd", "known", "vier"),
+                st("zzzz", "known", "not in the text"),
+            ],
+        )
+        .unwrap();
+        // A card alone does not make a word.
+        db.create_highlight_cards(first, &[card("eeee")], 2)
+            .unwrap();
+        let page = db.highlight_words(None, None, 500).unwrap();
+        let listed: Vec<(&str, &str, &str, &str)> = page
+            .words
+            .iter()
+            .map(|w| {
+                (
+                    w.id.as_str(),
+                    w.text.as_str(),
+                    w.note.as_str(),
+                    w.status.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                ("aaaa", "One", "", "study"),
+                ("cccc", "three", "drei", ""),
+                ("dddd", "four", "vier", "known"),
+            ]
+        );
+        assert_eq!(page.next, None);
+        assert!(page.words.iter().all(|w| !w.card));
+        // Once its card is made, a word says so.
+        db.create_highlight_cards(first, &[card("cccc")], 3)
+            .unwrap();
+        let again = db.highlight_words(None, None, 500).unwrap().words;
+        let made: Vec<(&str, bool)> = again.iter().map(|w| (w.id.as_str(), w.card)).collect();
+        assert_eq!(made, [("aaaa", false), ("cccc", true), ("dddd", false)]);
+        assert_eq!(page.words[0].title, "Tea");
+        // Pages of two: the cursor goes on inside the note.
+        let one = db.highlight_words(None, None, 2).unwrap();
+        assert_eq!(one.words.len(), 2);
+        let two = db.highlight_words(None, one.next, 2).unwrap();
+        assert_eq!(two.words.len(), 1);
+        assert_eq!(two.words[0].id, "dddd");
+        assert_eq!(two.next, None);
+        // Another topic has none of them.
+        let topic: i64 = db
+            .conn
+            .query_row("SELECT topic_id FROM items WHERE id = ?1", [first], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(
+            db.highlight_words(Some(topic), None, 500)
+                .unwrap()
+                .words
+                .len(),
+            3
+        );
+        assert!(
+            db.highlight_words(Some(topic + 99), None, 500)
+                .unwrap()
+                .words
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn words_go_on_across_notes_and_a_page_is_never_larger_than_the_limit() {
+        let body: String = (0..600)
+            .map(|i| format!("==w{i}=={{id=id{i:04}}} "))
+            .collect();
+        let (mut db, note) = setup(&body);
+        for chunk in (0..600).collect::<Vec<_>>().chunks(500) {
+            let list: Vec<HighlightChange> = chunk
+                .iter()
+                .map(|i| st(&format!("id{i:04}"), "study", ""))
+                .collect();
+            db.set_highlight_notes(note, &list).unwrap();
+        }
+        let json = r#"{"version":1,"topic":["T"],"items":[
+            {"type":"note","key":"m","title":"More","body":"==later=={id=llll}"}]}"#;
+        db.import(
+            json,
+            "mcp:test",
+            ImportOptions {
+                create_topics: true,
+                update_existing: false,
+            },
+            2,
+        )
+        .unwrap();
+        let second: i64 = db
+            .conn
+            .query_row("SELECT id FROM items WHERE key = 'm'", [], |r| r.get(0))
+            .unwrap();
+        db.set_highlight_notes(second, &[st("llll", "known", "")])
+            .unwrap();
+        let first = db.highlight_words(None, None, 10_000).unwrap();
+        assert_eq!(first.words.len(), MAX_WORDS_PER_PAGE);
+        let rest = db.highlight_words(None, first.next, 10_000).unwrap();
+        assert_eq!(rest.words.len(), 101);
+        assert_eq!(rest.words.last().unwrap().text, "later");
+        assert_eq!(rest.words[0].text, "w500");
+        assert_eq!(rest.next, None);
+    }
+
+    /// Writes a body straight into the stored note, as a build before the dedupe could have left it.
+    fn store_raw(db: &Db, id: i64, body: &str) {
+        let content =
+            serde_json::json!({"type":"note","key":"n","tags":[],"title":"Tea","body":body});
+        db.conn
+            .execute(
+                "UPDATE items SET content = ?1 WHERE id = ?2",
+                params![content.to_string(), id],
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn saving_a_copied_highlight_keeps_its_id_on_the_first_only() {
+        let (mut db, note) = setup("A ==cup=={id=aaaa} of tea.");
+        db.set_highlight_notes(note, &[st("aaaa", "study", "taza")])
+            .unwrap();
+        update(
+            &mut db,
+            note,
+            "A ==cup=={id=aaaa} of tea. A ==cup=={blue id=aaaa}.",
+        );
+        let content: String = db
+            .conn
+            .query_row("SELECT content FROM items WHERE id = ?1", [note], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert!(content.contains("A ==cup=={id=aaaa} of tea. A ==cup=={blue}."));
+        let words = db.highlight_words(None, None, 500).unwrap().words;
+        assert_eq!(words.len(), 1);
+        assert_eq!(words[0].note, "taza");
+    }
+
+    #[test]
+    fn a_stored_repeated_id_makes_no_card_and_no_word() {
+        let (mut db, note) = setup("A ==cup=={id=aaaa} of ==tea=={id=bbbb}.");
+        db.set_highlight_notes(
+            note,
+            &[st("aaaa", "study", "taza"), st("bbbb", "known", "")],
+        )
+        .unwrap();
+        store_raw(
+            &db,
+            note,
+            "A ==cup=={id=aaaa} of ==tea=={id=bbbb} and ==milk=={id=aaaa}.",
+        );
+        assert_eq!(
+            message(db.create_highlight_cards(note, &[card("bbbb"), card("aaaa")], 2)),
+            "that highlight is in this note more than once; edit the note and save it again"
+        );
+        assert_eq!(cards(&db), 0);
+        db.create_highlight_cards(note, &[card("bbbb")], 2).unwrap();
+        let words = db.highlight_words(None, None, 500).unwrap().words;
+        let ids: Vec<&str> = words.iter().map(|w| w.id.as_str()).collect();
+        assert_eq!(ids, ["bbbb"]);
+        // Only "tea" has a card; "cup" and "milk" are looked up by their own text.
+        assert_eq!(db.highlight_cards_made(note).unwrap(), [1]);
+    }
+
+    #[test]
+    fn a_development_table_altered_by_hand_works() {
+        // A profile made at schema 3 before these columns: `note` has no default, and the two columns were added with
+        // ALTER TABLE, as the plan says to do after a backup.
+        let (mut db, note) = setup("A ==cup=={id=aaaa} of ==tea=={id=bbbb}.");
+        db.conn
+            .execute_batch(
+                "DROP TABLE highlight_notes;
+                 CREATE TABLE highlight_notes (
+                   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+                   hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
+                   note TEXT NOT NULL,
+                   PRIMARY KEY (item_id, hid));
+                 ALTER TABLE highlight_notes ADD COLUMN status TEXT NOT NULL DEFAULT '' CHECK (status IN ('', 'study', 'known'));
+                 ALTER TABLE highlight_notes ADD COLUMN card_key TEXT NOT NULL DEFAULT '';",
+            )
+            .unwrap();
+        db.set_highlight_notes(note, &[st("aaaa", "study", "")])
+            .unwrap();
+        db.set_highlight_notes(
+            note,
+            &[HighlightChange {
+                id: "bbbb".into(),
+                note: None,
+                status: Some("known".into()),
+            }],
+        )
+        .unwrap();
+        db.create_highlight_cards(note, &[card("aaaa"), card("bbbb")], 2)
+            .unwrap();
+        assert_eq!(db.highlight_words(None, None, 500).unwrap().words.len(), 2);
+        assert!(db.highlight_notes(note).unwrap().iter().all(|r| r.card));
+    }
+}
