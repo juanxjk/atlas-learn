@@ -11,6 +11,7 @@
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
   import ScriptEditor from "./ScriptEditor.svelte";
+  import TagInput from "./TagInput.svelte";
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
   import { leave, unsaved } from "./unsaved.svelte";
 
@@ -114,7 +115,7 @@
     busy = true;
     problem = null;
     try {
-      const content = fromDraft(draft, start?.content);
+      const content = fromDraft(draft);
       if (start) await api.updateItem(start.id, start.revision, content);
       else await api.createCode(topic, content);
       unsaved.dirty = false;
@@ -199,7 +200,7 @@
     </div>
   </div>
 
-  <label>{t("editor.tags")} <input class="field" type="text" bind:value={draft.tags} /></label>
+  <div>{t("editor.tags")} <TagInput bind:tags={draft.tags} /></div>
   {#if problem}
     <div role="alert">
       <p class="text-bad">{problem.message}</p>

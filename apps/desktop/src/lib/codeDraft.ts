@@ -6,7 +6,7 @@ export const MAX_FILES = 20;
 
 /** `id` follows a file through renames; it is not saved. */
 export type DraftFile = { id: number; name: string; content: string };
-export type CodeDraft = { title: string; description: string; tags: string; files: DraftFile[] };
+export type CodeDraft = { title: string; description: string; tags: string[]; files: DraftFile[] };
 
 const empty: CodeContent = {
   type: "code",
@@ -20,7 +20,7 @@ export function toDraft(item: CodeContent = empty): CodeDraft {
   return {
     title: item.title,
     description: item.description,
-    tags: item.tags.join(", "),
+    tags: [...item.tags],
     files: item.files.map((file, id) => ({ id, ...file })),
   };
 }
@@ -44,16 +44,10 @@ export function lineBreak(text: string): "\r\n" | "\n" | null {
   return crlf === lf ? "\r\n" : null;
 }
 
-/** `original` is what the editor opened, if it was not new. */
-export function fromDraft(draft: CodeDraft, original?: CodeContent): CodeContent {
-  // A stored tag may hold a comma, so untouched tags are not split again.
-  const tags =
-    original && draft.tags === original.tags.join(", ")
-      ? [...original.tags]
-      : draft.tags.split(",").map((t) => t.trim()).filter(Boolean);
+export function fromDraft(draft: CodeDraft): CodeContent {
   return {
     type: "code",
-    tags,
+    tags: [...draft.tags],
     title: draft.title,
     description: draft.description,
     files: draft.files.map(({ name, content }) => ({ name, content })),
@@ -71,7 +65,8 @@ export function draftChanged(opened: CodeDraft, draft: CodeDraft): boolean {
   return (
     draft.title !== opened.title ||
     draft.description !== opened.description ||
-    draft.tags !== opened.tags ||
+    draft.tags.length !== opened.tags.length ||
+    draft.tags.some((tag, i) => tag !== opened.tags[i]) ||
     draft.files.length !== opened.files.length ||
     draft.files.some((f) => fileChanged(opened, f))
   );

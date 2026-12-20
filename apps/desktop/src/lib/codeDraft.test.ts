@@ -16,12 +16,12 @@ const stored: CodeContent = {
 
 describe("code drafts", () => {
   it("saves an untouched item exactly as it was", () => {
-    expect(fromDraft(toDraft(stored), stored)).toStrictEqual(stored);
+    expect(fromDraft(toDraft(stored))).toStrictEqual(stored);
   });
 
-  it("keeps file identity out of what is saved and splits new tags", () => {
+  it("keeps file identity out of what is saved and copies the tags", () => {
     const draft = toDraft();
-    draft.tags = " x, y,, ";
+    draft.tags = ["x", "y"];
     expect(fromDraft(draft)).toStrictEqual({
       type: "code",
       title: "",
@@ -52,7 +52,7 @@ describe("line breaks", () => {
 
   it("are saved byte for byte when a file is not touched", () => {
     const item: CodeContent = { ...stored, files: [{ name: "m", content: "a\r\nb\nc\rd\r" }] };
-    expect(fromDraft(toDraft(item), item).files).toEqual(item.files);
+    expect(fromDraft(toDraft(item)).files).toEqual(item.files);
   });
 
   it("tell pure Windows and Unix breaks from mixed or lone carriage returns", () => {
