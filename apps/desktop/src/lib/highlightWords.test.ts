@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countByStatus, foldWord } from "./highlightWords";
+import { cardWords, countByStatus, foldWord } from "./highlightWords";
 
 describe("foldWord", () => {
   it("folds a highlight's text as the core does for a card's key", () => {
@@ -25,5 +25,23 @@ describe("countByStatus", () => {
       ]),
     ).toEqual({ known: 2, study: 1 });
     expect(countByStatus([])).toEqual({ known: 0, study: 0 });
+  });
+});
+
+describe("cardWords", () => {
+  const h = (text: string, id = "", note = "", status: "" | "study" | "known" = "") => ({ text, id, note, status, sentence: `about ${text}` });
+
+  it("groups the highlights of a word, with the one that has a note carrying the card", () => {
+    const words = cardWords([h("Tea"), h("cup", "cccc"), h("tea", "aaaa", "chá", "study"), h("TEA", "bbbb", "", "known"), h("**milk**")]);
+    expect(words).toEqual([
+      { indexes: [0, 2, 3], index: 2, shown: "tea", sentence: "about tea", note: "chá", status: "known" },
+      { indexes: [1], index: 1, shown: "cup", sentence: "about cup", note: "", status: "" },
+      { indexes: [4], index: 4, shown: "milk", sentence: "about **milk**", note: "", status: "" },
+    ]);
+  });
+
+  it("takes the first with an id when none has a note, and keeps only the words asked for", () => {
+    const words = cardWords([h("tea"), h("tea", "aaaa", "", "study"), h("cup")], new Set([0]));
+    expect(words).toEqual([{ indexes: [0, 1], index: 1, shown: "tea", sentence: "about tea", note: "", status: "study" }]);
   });
 });

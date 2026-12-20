@@ -1,12 +1,8 @@
 // Words and their learning status, for the counter and the cards: pure functions.
 import type { HighlightStatus } from "./api";
 
-/**
- * The text of a highlight folded as the core folds it for a card's key (`fold_text` in `highlight_cards.rs`): without
- * inline formatting marks and escapes, NFKC, lowercase, one kind of apostrophe and hyphen, no invisible characters, one
- * space. Two highlights with the same folded text are the same word.
- */
-export function foldWord(text: string): string {
+/** The text of a highlight as a person reads it: without inline formatting marks and escapes, on one line. */
+export function plainWord(text: string): string {
   let plain = "";
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -14,6 +10,16 @@ export function foldWord(text: string): string {
       if (i + 1 < text.length) plain += text[++i];
     } else if (c !== "*" && c !== "~") plain += c;
   }
+  return plain.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The text of a highlight folded as the core folds it for a card's key (`fold_text` in `highlight_cards.rs`): without
+ * inline formatting marks and escapes, NFKC, lowercase, one kind of apostrophe and hyphen, no invisible characters, one
+ * space. Two highlights with the same folded text are the same word.
+ */
+export function foldWord(text: string): string {
+  const plain = plainWord(text);
   return plain
     .normalize("NFKC")
     .replace(/\p{Cf}/gu, "")
@@ -41,4 +47,37 @@ export function countByStatus(highlights: { text: string; status: HighlightStatu
     else study++;
   }
   return { known, study };
+}
+
+/** A highlighted word as the cards dialog shows it: one row and one card for every highlight of the same word. */
+export type CardWord = {
+  /** The numbers, in the note, of the highlights of this word. */
+  indexes: number[];
+  /** The one that carries the note and the card: the first with a note, else the first with an id, else the first. */
+  index: number;
+  shown: string;
+  sentence: string;
+  note: string;
+  /** Known if any of its highlights is, else to learn if any is. */
+  status: HighlightStatus;
+};
+
+/** The highlights of a note grouped by word, in reading order, for the cards dialog. */
+export function cardWords(highlights: { text: string; id: string; note: string; status: HighlightStatus; sentence: string }[], only?: ReadonlySet<number>): CardWord[] {
+  const groups = new Map<string, number[]>();
+  highlights.forEach((h, i) => {
+    const word = foldWord(h.text);
+    if (!word) return;
+    groups.set(word, [...(groups.get(word) ?? []), i]);
+  });
+  const out: CardWord[] = [];
+  for (const indexes of groups.values()) {
+    if (only && !indexes.some((i) => only.has(i))) continue;
+    const index = indexes.find((i) => highlights[i].note) ?? indexes.find((i) => highlights[i].id) ?? indexes[0];
+    const statuses = indexes.map((i) => highlights[i].status);
+    const status: HighlightStatus = statuses.includes("known") ? "known" : statuses.includes("study") ? "study" : "";
+    const h = highlights[index];
+    out.push({ indexes, index, shown: plainWord(h.text), sentence: h.sentence, note: h.note, status });
+  }
+  return out;
 }

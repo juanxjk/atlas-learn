@@ -670,6 +670,16 @@ export const en = {
   "phrases.statusAll": "All statuses",
   "phrases.statusTicked": "Set status ({count})",
   "phrases.statusCycle": "{phrase}: {status}. Change to {next}",
+  "phrases.cardOne": "Make a card from {phrase}",
+  "phrases.cardsAllShort": "Make cards",
+  "phrases.cardsAll": "Create cards from all highlighted words",
+  "phrases.cardsTitle": "Cards from highlighted words",
+  "phrases.cardsHelp": "Tick the words to turn into cards. The front is the word with its sentence, and the back is your note. A word highlighted more than once makes one card.",
+  "phrases.cardsNeedMeaning": "needs a note",
+  "phrases.cardsMade": "card made",
+  "phrases.cardsCreate": "Create cards ({count})",
+  "phrases.cardsNeedFirst": "Write a note for each ticked word first.",
+  "phrases.cardsDone": "Cards created: {added}. Already there: {skipped}.",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

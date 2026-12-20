@@ -7,6 +7,7 @@
   import Copy from "@lucide/svelte/icons/copy";
   import Eraser from "@lucide/svelte/icons/eraser";
   import Highlighter from "@lucide/svelte/icons/highlighter";
+  import Layers from "@lucide/svelte/icons/layers";
   import ListIcon from "@lucide/svelte/icons/list";
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import WholeWord from "@lucide/svelte/icons/whole-word";
@@ -16,7 +17,9 @@
   import { useApi } from "./context";
   import { defaultColor, setDefaultColor } from "./defaultColor.svelte";
   import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, paintWords, plainPosition, removeMarker, removeMarkers, setIds, splitMarker, wordCount } from "./highlightEdits";
-  import { countByStatus } from "./highlightWords";
+  import HighlightCardsDialog from "./HighlightCardsDialog.svelte";
+  import { type CardWord, cardWords, countByStatus } from "./highlightWords";
+  import { sentenceOfMark } from "./sentences";
   import { type Marker, newHighlightId, parseMarkers, stripIds } from "./highlightSyntax";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
@@ -593,6 +596,48 @@
     if (await apply(edit, "changed", 1, written)) hint = t("phrases.splitDone", { count: words });
   }
 
+  // The cards dialog, with the words it was opened for. Cards are made from a saved text only, so not from a draft.
+  let cardsFor = $state<CardWord[] | null>(null);
+  const canMakeCards = $derived(itemId !== undefined && !onNotes);
+  /** Opens the cards dialog for every highlighted word, or for the word of one highlight. */
+  async function openCards(index?: number) {
+    listOpen = false;
+    await tick();
+    cardsFor = cardWords(
+      markers.map((m, i) => {
+        const mark = box?.querySelector(`mark[data-i="${i}"]`);
+        return { text: textOf(m), id: m.id, note: noteOf(m), status: statusOf(m), sentence: mark ? sentenceOfMark(mark) : "" };
+      }),
+      index === undefined ? undefined : new Set([index]),
+    );
+  }
+  /** Gives the highlights chosen for cards an id and stores the notes typed for them: one change of the text, with Undo. */
+  async function prepareCards(chosen: { index: number; note: string }[]): Promise<{ ids: string[] } | { error: string }> {
+    const taken = new Set(markers.map((m) => m.id).filter(Boolean));
+    const ids = new Map<number, string>();
+    const out: string[] = [];
+    const written: HighlightChange[] = [];
+    for (const { index, note } of chosen) {
+      const m = markers[index];
+      if (!m) return { error: t("phrases.cannotHere") };
+      let id = m.id;
+      if (!id) {
+        id = newHighlightId(taken);
+        taken.add(id);
+        ids.set(index, id);
+      }
+      out.push(id);
+      if (note !== noteOf(m)) written.push({ id, note });
+    }
+    const edit: Edit = ids.size ? setIds(source, ids) : { ok: true, body: source, count: markers.length, copies: [] };
+    if (await apply(edit, "changed", chosen.length, written)) return { ids: out };
+    return { error: problem?.message ?? hint ?? t("phrases.cannotHere") };
+  }
+  function cardsClosed(report: { added: number; skipped: number } | null) {
+    cardsFor = null;
+    if (report) hint = t("phrases.cardsDone", report);
+  }
+
   /** Marks every word of the selection as something to learn: one highlight per word. */
   async function markWords() {
     const chosen = selected();
@@ -1059,6 +1104,9 @@
     >
       <div class="flex items-center gap-2">
         <h3 class="m-0 flex-1 text-base">{t("phrases.list", { count: markers.length })}</h3>
+        {#if canMakeCards}
+          <button class="btn !px-2 !py-0.5 text-[.85rem]" title={t("phrases.cardsAll")} onclick={() => openCards()}><Layers size={14} /> {t("phrases.cardsAllShort")}</button>
+        {/if}
         <button class="tool-btn" aria-label={t("phrases.listClose")} onclick={() => (listOpen = false)}><X size={16} /></button>
       </div>
       <div class="mt-1.5 flex flex-wrap items-center gap-2">
@@ -1113,6 +1161,11 @@
               {textOf(marker)}
               {#if noteOf(marker)}<span class="text-muted"> — {noteOf(marker)}</span>{/if}
             </button>
+            {#if canMakeCards}
+              <button class="tool-btn shrink-0" aria-label={t("phrases.cardOne", { phrase: short(textOf(marker)) })} title={t("phrases.cardOne", { phrase: textOf(marker) })} onclick={() => openCards(index)}>
+                <Layers size={14} />
+              </button>
+            {/if}
             {#if itemId !== undefined}
               {@const status = statusOf(marker)}
               {@const next = nextStatus(status)}
@@ -1140,5 +1193,8 @@
         {/each}
       </ul>
     </dialog>
+  {/if}
+  {#if cardsFor && itemId !== undefined}
+    <HighlightCardsDialog {itemId} words={cardsFor} prepare={prepareCards} close={cardsClosed} />
   {/if}
 </div>

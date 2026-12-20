@@ -8,6 +8,8 @@ import NoteHighlights from "./NoteHighlights.svelte";
 const api = {
   highlightNotes: vi.fn(async () => [] as { id: string; note: string }[]),
   setHighlightNotes: vi.fn(async (_itemId: number, _notes: { id: string; note: string }[]) => {}),
+  highlightCardsMade: vi.fn(async (_itemId: number) => [] as number[]),
+  createHighlightCards: vi.fn(async (_itemId: number, cards: { id: string }[]) => ({ added: cards.length, skipped: 0 })),
 };
 vi.mock("./context", () => ({ useApi: () => api }));
 
@@ -795,5 +797,42 @@ describe("learning status", () => {
     const target = await open("A cup of tea.", null);
     selectText(target, "cup");
     expect(toolbar(target)!.textContent).not.toContain("To learn");
+  });
+});
+
+describe("cards from the list", () => {
+  it("gives the chosen highlights ids, stores the typed note, makes one card per word and says so", async () => {
+    api.createHighlightCards.mockClear();
+    const target = await open("I drink ==tea== and more ==Tea== today.");
+    openList(target);
+    ([...document.querySelectorAll("dialog button")].find((b) => b.textContent?.includes("Make cards")) as HTMLElement).click();
+    await settle();
+    flushSync();
+    const dialog = [...document.querySelectorAll("dialog")].find((d) => d.textContent?.includes("Cards from highlighted words"))!;
+    expect(dialog.querySelectorAll("li").length).toBe(1);
+    const note = dialog.querySelector<HTMLInputElement>("li input[type=text]")!;
+    note.value = "chá";
+    note.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    // A single word starts ticked.
+    expect(dialog.querySelector<HTMLInputElement>("li input[type=checkbox]")!.checked).toBe(true);
+    ([...dialog.querySelectorAll("button")].find((b) => b.textContent?.includes("Create cards")) as HTMLElement).click();
+    await settle();
+    const id = /id=([a-z0-9]+)/.exec(lastBody() ?? "")![1];
+    expect(lastBody()).toBe(`I drink ==tea=={id=${id}} and more ==Tea== today.`);
+    expect(api.setHighlightNotes).toHaveBeenCalledWith(5, [{ id, note: "chá" }]);
+    expect(api.createHighlightCards).toHaveBeenCalledWith(5, [{ id, front: "**tea**\n\n> I drink tea and more Tea today.", back: "chá" }]);
+    flushSync();
+    expect(target.textContent).toContain("Cards created: 1. Already there: 0.");
+  });
+
+  it("offers no cards in the editor's draft", async () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    const props = $state({ source: "A ==cup==", itemId: 5, change: async (b: string) => void (props.source = b), draftNotes: new Map(), onNotes: () => {} });
+    mounted.push(mount(NoteHighlights, { target, props }));
+    await settle();
+    flushSync();
+    openList(target);
+    expect(document.querySelector("dialog")!.textContent).not.toContain("Make cards");
   });
 });
