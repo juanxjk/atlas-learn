@@ -1,7 +1,7 @@
 import { Text } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import type { CodeContent } from "./api";
-import { draftChanged, fileChanged, fromDraft, lineBreak, newFile, toDraft } from "./codeDraft";
+import { draftChanged, fileChanged, fromDraft, lineBreak, newFile, setFirstLanguage, toDraft } from "./codeDraft";
 
 const stored: CodeContent = {
   type: "code",
@@ -27,17 +27,47 @@ describe("code drafts", () => {
       title: "",
       description: "",
       tags: ["x", "y"],
-      files: [{ name: "untitled.txt", content: "" }],
+      files: [{ name: "main.lua", content: "" }],
     });
   });
 
   it("gives an added file its own id and a name not yet used", () => {
     const { files } = toDraft(stored);
-    expect(newFile(files)).toEqual({ id: 2, name: "untitled.txt", content: "" });
-    files[0].name = "UNTITLED.txt";
-    files[1].name = "untitled-2.txt";
-    expect(newFile(files).name).toBe("untitled-3.txt");
+    expect(newFile(files)).toEqual({ id: 2, name: "untitled.lua", content: "" });
+    files[0].name = "UNTITLED.lua";
+    files[1].name = "untitled-2.lua";
+    expect(newFile(files).name).toBe("untitled-3.lua");
     expect(newFile([]).id).toBe(0);
+  });
+
+  it("names a new file after the extension of the first, or .txt when there is none", () => {
+    for (const first of ["Makefile", ".env", "main.", "a.b c"]) {
+      expect(newFile([{ id: 0, name: first, content: "" }]).name).toBe("untitled.txt");
+    }
+    const long = `x.${"e".repeat(98)}`;
+    expect(newFile([{ id: 0, name: long, content: "" }]).name).toBe("untitled.txt");
+    const fits = `x.${"e".repeat(79)}`;
+    expect([...newFile([{ id: 0, name: fits, content: "" }]).name].length).toBeLessThanOrEqual(100);
+  });
+
+  it("starts as main.lua and is not changed by going to JavaScript and back", () => {
+    const draft = toDraft();
+    const opened = toDraft();
+    expect(draft.files[0].name).toBe("main.lua");
+    setFirstLanguage(draft.files, "javascript");
+    expect(draft.files[0].name).toBe("main.js");
+    expect(draftChanged(opened, draft)).toBe(true);
+    setFirstLanguage(draft.files, "lua");
+    expect(draftChanged(opened, draft)).toBe(false);
+  });
+
+  it("gives the first file another name when its language name is taken", () => {
+    const { files } = toDraft();
+    files.push({ id: 1, name: "Main.JS", content: "" });
+    setFirstLanguage(files, "javascript");
+    expect(files.map((f) => f.name)).toEqual(["main-2.js", "Main.JS"]);
+    setFirstLanguage(files, "lua");
+    expect(files[0].name).toBe("main.lua");
   });
 });
 

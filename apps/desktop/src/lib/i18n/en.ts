@@ -546,6 +546,7 @@ export const en = {
   "code.intro": "Saved to read and edit. Nothing here is run.",
   "code.title": "Title",
   "code.defaultTitle": "Untitled code",
+  "code.language": "Language",
   "code.description": "Description, optional, in Markdown",
   "code.descriptionPreview": "Description preview",
   "code.files": "Files",

@@ -13,7 +13,7 @@ const empty: CodeContent = {
   title: "",
   description: "",
   tags: [],
-  files: [{ name: "untitled.txt", content: "" }],
+  files: [{ name: "main.lua", content: "" }],
 };
 
 export function toDraft(item: CodeContent = empty): CodeDraft {
@@ -25,11 +25,31 @@ export function toDraft(item: CodeContent = empty): CodeDraft {
   };
 }
 
+/** The extension of a name with its dot, or none: `Makefile`, `.env` and `main.` have none. One over 80 characters is none, so a new name stays within 100. */
+function extension(name: string): string {
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 ? name.slice(dot) : "";
+  return ext.length > 1 && [...ext].length <= 80 && !/\s/.test(ext) ? ext : "";
+}
+
+/** A name starting `base`, `base-2`, `base-3`... that no other file has, ignoring case. */
+function freeName(files: DraftFile[], base: string, ext: string, except?: DraftFile): string {
+  const taken = new Set(files.filter((f) => f !== except).map((f) => f.name.toLowerCase()));
+  let name = `${base}${ext}`;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base}-${n}${ext}`;
+  return name;
+}
+
+/** A new file is named like the first one, `untitled.lua` beside `main.lua`, so it is the same language. */
 export function newFile(files: DraftFile[]): DraftFile {
-  const taken = new Set(files.map((f) => f.name.toLowerCase()));
-  let name = "untitled.txt";
-  for (let n = 2; taken.has(name); n++) name = `untitled-${n}.txt`;
-  return { id: Math.max(-1, ...files.map((f) => f.id)) + 1, name, content: "" };
+  const ext = extension(files[0]?.name ?? "") || ".txt";
+  return { id: Math.max(-1, ...files.map((f) => f.id)) + 1, name: freeName(files, "untitled", ext), content: "" };
+}
+
+/** Makes the first file of a new item the given language: `main.lua` or `main.js`. A name already taken gets `-2`. */
+export function setFirstLanguage(files: DraftFile[], language: "lua" | "javascript") {
+  const first = files[0];
+  if (first) first.name = freeName(files, "main", language === "lua" ? ".lua" : ".js", first);
 }
 
 /**

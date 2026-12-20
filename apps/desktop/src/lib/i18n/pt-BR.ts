@@ -546,6 +546,7 @@ export const ptBR: Record<Entry, string> = {
   "code.intro": "Salvo para ler e editar. Nada aqui é executado.",
   "code.title": "Título",
   "code.defaultTitle": "Código sem título",
+  "code.language": "Linguagem",
   "code.description": "Descrição, opcional, em Markdown",
   "code.descriptionPreview": "Prévia da descrição",
   "code.files": "Arquivos",

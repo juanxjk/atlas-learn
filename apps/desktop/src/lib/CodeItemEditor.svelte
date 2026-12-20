@@ -6,7 +6,7 @@
   import { onMount, tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { failure, type CodeItem, type Failure } from "./api";
-  import { MAX_FILES, draftChanged, fileChanged, fromDraft, newFile, toDraft } from "./codeDraft";
+  import { MAX_FILES, draftChanged, fileChanged, fromDraft, newFile, setFirstLanguage, toDraft } from "./codeDraft";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
@@ -138,6 +138,19 @@
     <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("code.descriptionPreview")}><Markdown source={draft.description} /></section>
   {/if}
 
+  {#if !start}
+    <label class="inline-block">
+      {t("code.language")}
+      <select
+        class="select-field ml-1.5"
+        value={draft.files[0]?.name.toLowerCase().endsWith(".js") ? "javascript" : "lua"}
+        onchange={(event) => setFirstLanguage(draft.files, event.currentTarget.value === "javascript" ? "javascript" : "lua")}
+      >
+        <option value="lua">Lua</option>
+        <option value="javascript">JavaScript</option>
+      </select>
+    </label>
+  {/if}
   <div class="code-work">
     <div class="files">
       <ul role="tablist" aria-orientation="horizontal" aria-label={t("code.files")}>
