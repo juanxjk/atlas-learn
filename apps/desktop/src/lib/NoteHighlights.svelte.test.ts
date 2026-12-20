@@ -263,7 +263,7 @@ describe("the panel of a highlight", () => {
 
   it("does not store a note for a note that is not saved yet", async () => {
     const target = await open("A ==cup== please", null);
-    expect([...target.querySelectorAll("button")].some((b) => b.title === "Add a note to this phrase")).toBe(false);
+    expect([...target.querySelectorAll("button")].some((b) => b.title.startsWith("Highlight and add a note"))).toBe(false);
     mark(target).click();
     flushSync();
     const field = toolbar(target)!.querySelector<HTMLInputElement>("input")!;
@@ -641,7 +641,7 @@ describe("learning status", () => {
     expect(mark(target, 2).getAttribute("data-status")).toBe("known");
     expect(mark(target, 3).hasAttribute("data-status")).toBe(false);
     // "tea" is one word, known because one of its highlights is.
-    expect(target.textContent).toContain("2 known · 0 to learn");
+    expect(target.textContent).toContain("Known: 2 · To learn: 0");
   });
 
   it("shows no counter when nothing has a status", async () => {

@@ -25,7 +25,7 @@ Every note can be highlighted: open a note, select some text and use the buttons
 - Select text that contains highlights: a button appears with how many are inside it (or press `Delete`). Right after, **Undo** brings everything back for ten seconds.
 - Turn on the **Eraser**, the button next to the Highlighter, and select text: the highlights in it go at once. If you cover only part of a highlight, it is cut short: what is left on each side stays highlighted.
 - Hold `Alt` and click a highlight to remove just that one.
-- Under the text, tick rows in the list (or choose Select all, or narrow the list with the filter) and remove them together.
+- In the list of highlights, select rows (or choose Select all, or narrow the list with the filter) and remove them together.
 
 ## Change a highlight
 
@@ -39,13 +39,13 @@ Every note can be highlighted: open a note, select some text and use the buttons
 - To mark several words at once, select them and choose **Each word** (or press `W`): each word gets a highlight of its own, marked to learn. It is offered when the selection has two or more words and no highlight yet.
 - In a highlight's panel, choose its **Learning status**: **None**, **To learn** or **Known**. A dashed line under the words means you are still learning them, and a double line means you know them.
 - Above the text, the note counts your words: how many are known and how many are still to learn. A word highlighted more than once counts once.
-- In the list of highlights, show only one status, change the status of a row with the button next to it, or tick rows and set their status together.
+- In the list of highlights, show only one status, change the status of a row with the button next to it, or select rows and set their status together.
 - The status is kept with the note on this computer, never in its text, so it does not leave with a copy or an export.
 
 ## Make cards from your highlights
 
 1. Open the list of highlights. Choose **Make cards** to review all your highlighted words, or the card button next to one highlight to make a card from just that word.
-2. Tick the words you want, and write a note for any that has none. The note becomes the back of the card, and words you already know start unticked.
+2. Select the words you want, and write a note for any that has none. The note becomes the back of the card, and words you already know start unselected.
 3. Choose Create cards. The front shows the word with the sentence it came from.
 
 - A word highlighted more than once makes one card, and a word that already has its card is marked as made and is never made twice, so you can come back after highlighting more.

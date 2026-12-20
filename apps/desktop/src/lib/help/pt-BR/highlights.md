@@ -25,7 +25,7 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 - Selecione um texto que tenha destaques: aparece um botão com quantos há nele (ou aperte `Delete`). Logo depois, **Desfazer** traz tudo de volta por dez segundos.
 - Ligue a **Borracha**, o botão ao lado do marca-texto, e selecione um texto: os destaques nele somem na hora. Se você cobrir só parte de um destaque, ele é encurtado: o que sobra de cada lado continua destacado.
 - Segure `Alt` e clique em um destaque para remover só ele.
-- Embaixo do texto, marque linhas da lista (ou escolha Selecionar todos, ou reduza a lista com o filtro) e remova-as juntas.
+- Na lista de destaques, selecione linhas (ou escolha Selecionar todos, ou reduza a lista com o filtro) e remova-as juntas.
 
 ## Altere um destaque
 
@@ -39,13 +39,13 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 - Para marcar várias palavras de uma vez, selecione-as e escolha **Palavra a palavra** (ou aperte `W`): cada palavra ganha um destaque próprio, marcado para aprender. O botão aparece quando a seleção tem duas ou mais palavras e nenhum destaque ainda.
 - No painel de um destaque, escolha o **Status de aprendizado**: **Nenhum**, **A aprender** ou **Já sei**. Uma linha tracejada sob as palavras quer dizer que você ainda está aprendendo, e uma linha dupla quer dizer que você já sabe.
 - Acima do texto, a nota conta as suas palavras: quantas você já sabe e quantas ainda estão para aprender. Uma palavra destacada mais de uma vez conta uma vez só.
-- Na lista de destaques, mostre só um status, mude o status de uma linha com o botão ao lado dela, ou marque linhas e defina o status delas juntas.
+- Na lista de destaques, mostre só um status, mude o status de uma linha com o botão ao lado dela, ou selecione linhas e defina o status delas juntas.
 - O status fica guardado com a nota neste computador, nunca no texto, então não sai com uma cópia ou uma exportação.
 
 ## Crie cartões dos seus destaques
 
 1. Abra a lista de destaques. Escolha **Fazer cartões** para revisar todas as palavras destacadas, ou o botão de cartão ao lado de um destaque para criar um cartão só daquela palavra.
-2. Marque as palavras que você quer e escreva uma nota para as que não têm. A nota vira o verso do cartão, e as palavras que você já sabe começam desmarcadas.
+2. Selecione as palavras que você quer e escreva uma nota para as que não têm. A nota vira o verso do cartão, e as palavras que você já sabe começam sem seleção.
 3. Escolha Criar cartões. A frente mostra a palavra com a frase de onde ela veio.
 
 - Uma palavra destacada mais de uma vez vira um só cartão, e uma palavra que já tem cartão aparece como criada e nunca é criada duas vezes, então você pode voltar depois de destacar mais.

@@ -25,7 +25,7 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 - Selecciona un texto que tenga resaltados: aparece un botón con cuántos hay en él (o pulsa `Delete`). Justo después, **Deshacer** lo devuelve todo durante diez segundos.
 - Enciende el **Borrador**, el botón junto al marcador, y selecciona un texto: los resaltados en él desaparecen al instante. Si cubres solo parte de un resaltado, se acorta: lo que queda a cada lado sigue resaltado.
 - Mantén `Alt` y haz clic en un resaltado para quitar solo ese.
-- Debajo del texto, marca filas de la lista (o elige Seleccionar todos, o reduce la lista con el filtro) y quítalas juntas.
+- En la lista de resaltados, selecciona filas (o elige Seleccionar todos, o reduce la lista con el filtro) y quítalas juntas.
 
 ## Cambia un resaltado
 
@@ -39,13 +39,13 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 - Para marcar varias palabras a la vez, selecciónalas y elige **Palabra por palabra** (o pulsa `W`): cada palabra recibe un resaltado propio, marcado por aprender. El botón aparece cuando la selección tiene dos o más palabras y ningún resaltado todavía.
 - En el panel de un resaltado, elige su **Estado de aprendizaje**: **Ninguno**, **Por aprender** o **Ya sé**. Una línea discontinua bajo las palabras significa que todavía las estás aprendiendo, y una línea doble significa que ya las sabes.
 - Encima del texto, la nota cuenta tus palabras: cuántas ya sabes y cuántas faltan por aprender. Una palabra resaltada más de una vez cuenta una sola vez.
-- En la lista de resaltados, muestra solo un estado, cambia el estado de una fila con el botón que tiene al lado, o marca filas y cambia su estado juntas.
+- En la lista de resaltados, muestra solo un estado, cambia el estado de una fila con el botón que tiene al lado, o selecciona filas y ponles un estado a la vez.
 - El estado se guarda con la nota en este ordenador, nunca en su texto, así que no sale con una copia ni con una exportación.
 
 ## Crea tarjetas de tus resaltados
 
 1. Abre la lista de resaltados. Elige **Hacer tarjetas** para revisar todas tus palabras resaltadas, o el botón de tarjeta junto a un resaltado para crear una tarjeta solo de esa palabra.
-2. Marca las palabras que quieres y escribe una nota para las que no tienen. La nota es el reverso de la tarjeta, y las palabras que ya sabes empiezan sin marcar.
+2. Selecciona las palabras que quieres y escribe una nota para las que no tienen. La nota es el reverso de la tarjeta, y las palabras que ya sabes empiezan sin seleccionar.
 3. Elige Crear tarjetas. El anverso muestra la palabra con la oración de donde salió.
 
 - Una palabra resaltada más de una vez da una sola tarjeta, y una palabra que ya tiene su tarjeta aparece como creada y nunca se crea dos veces, así que puedes volver después de resaltar más.

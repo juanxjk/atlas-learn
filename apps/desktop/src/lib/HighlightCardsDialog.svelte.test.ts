@@ -86,7 +86,7 @@ describe("cards from highlighted words", () => {
     expect(target.textContent).toContain("needs a note");
     // Create waits for the note, and its title says why.
     expect(create(target).disabled).toBe(true);
-    expect(create(target).title).toBe("Write a note for each ticked word first.");
+    expect(create(target).title).toBe("Write a note for each selected word first.");
     create(target).click();
     await settle();
     expect(failing).not.toHaveBeenCalled();
