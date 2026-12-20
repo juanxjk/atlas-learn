@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Run a Lua or JavaScript code block of a note right from the note, with its output under it, or open any code block in the Scratchpad or a new code item. Code from an imported note runs or opens only after you tick that you read it.
 - An Examples menu in the Scratchpad and in code items with ready-made Lua and JavaScript programs, from the basics to coroutines, classes and generators. Picking one fills the editor, and Undo brings your text back.
 - Run the code of a code item with Run or Cmd/Ctrl+Enter, one Lua or JavaScript file at a time, with its output beside the editor. Code that did not start in the app runs only after you tick that you read it.
 - A Help guide on writing and running code.
@@ -88,6 +89,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- A highlight mark written inside a code block in a quote or a list shows as written, and saving the note never changes it.
 - Importing many large items no longer freezes the app for many seconds.
 - Imports larger than 5 MB are refused at once, with a message to split them.
 

@@ -21,6 +21,12 @@
 - To run it, read it and tick **I have read this code and want to run it**. Until then **Run** stays off.
 - The tick lasts until you close the app, and it is asked again when the code changes.
 
+## Code from a note
+
+- Press **Open in editor** under a code block of a note to bring its code here. Lua and JavaScript open in the **Scratchpad**, in their language. If the Scratchpad holds text you changed, you are asked first and can press **Replace**, and Undo brings your text back.
+- Code in other languages opens as a new code item in the topic, with one file. It is saved only when you press **Save**, and only Lua and JavaScript files run.
+- Opening code never runs it. A note that came from somewhere else asks you to read its code and tick the box first, as above.
+
 ## Start from an example
 
 - Press **Examples** above the editor to see short programs for the language you are using, from the basics to coroutines, classes and generators. Each one prints what it does when you press **Run**.
