@@ -770,6 +770,20 @@ describe("learning status", () => {
     expect(written()).toEqual([{ id: "aaaa1111", status: "known" }]);
   });
 
+  it("puts a row's note on a line of its own, with the whole note in its title", async () => {
+    api.highlightNotes.mockImplementation(async () => [{ id: "aaaa1111", note: "a small bowl for drinks" }]);
+    const target = await open("A ==cup=={id=aaaa1111} of tea.");
+    openList(target);
+    const note = document.querySelector<HTMLElement>("dialog li .row-note")!;
+    expect(note.textContent).toBe("a small bowl for drinks");
+    expect(note.title).toBe("a small bowl for drinks");
+    // The remove button is hidden until the row is hovered or focused, and stays in the tab order.
+    const remove = document.querySelector<HTMLButtonElement>('dialog li button[aria-label^="Remove the highlight"]')!;
+    expect(remove.className).toContain("opacity-0");
+    expect(remove.className).toContain("group-focus-within:opacity-100");
+    expect(remove.tabIndex).toBe(0);
+  });
+
   it("lets go of the ticked rows when the filter changes, so a hidden row is never removed", async () => {
     const target = await open("A ==cup== of ==tea== today.");
     openList(target);

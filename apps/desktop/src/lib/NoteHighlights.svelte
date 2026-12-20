@@ -1234,7 +1234,8 @@
       <ul class="m-0 mt-1.5 flex max-h-[60vh] list-none flex-col overflow-y-auto [scrollbar-gutter:stable] p-0 pr-1" tabindex="0" aria-label={t("phrases.list", { count: markers.length })}>
         {#each markers as marker, index (index)}
           {#if matching(marker)}
-          <li class="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0" data-row={index}>
+          <!-- The card and remove buttons show on hover or focus, so a row reads as its words; they stay in the tab order. -->
+          <li class="group flex items-center gap-2 border-b border-line py-1.5 last:border-b-0" data-row={index}>
             <input type="checkbox" class="shrink-0" checked={ticked.has(index)} aria-label={t("phrases.selectRow", { phrase: short(textOf(marker)) })} onchange={(e) => tickRow(index, e.currentTarget.checked)} />
             <button
               class="m-0 min-w-0 flex-1 cursor-pointer break-words border-0 bg-transparent p-0 text-left text-inherit"
@@ -1242,12 +1243,14 @@
               title={t("phrases.openPanel")}
               onclick={() => openFromList(index)}
             >
-              {#if marker.color}<span class="hl-color dot" data-color={marker.color} role="img" aria-label={colorName(marker.color)}></span>{/if}
-              {textOf(marker)}
-              {#if noteOf(marker)}<span class="text-muted"> — {noteOf(marker)}</span>{/if}
+              <span class="block">
+                {#if marker.color}<span class="hl-color dot" data-color={marker.color} role="img" aria-label={colorName(marker.color)}></span>{/if}
+                {textOf(marker)}
+              </span>
+              {#if noteOf(marker)}<span class="row-note text-muted line-clamp-2 block text-[.8rem] leading-snug" title={noteOf(marker)}>{noteOf(marker)}</span>{/if}
             </button>
             {#if canMakeCards}
-              <button class="tool-btn shrink-0" aria-label={t("phrases.cardOne", { phrase: short(textOf(marker)) })} title={t("phrases.cardOne", { phrase: textOf(marker) })} onclick={() => openCards(index)}>
+              <button class="tool-btn shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100" aria-label={t("phrases.cardOne", { phrase: short(textOf(marker)) })} title={t("phrases.cardOne", { phrase: textOf(marker) })} onclick={() => openCards(index)}>
                 <Layers size={14} />
               </button>
             {/if}
@@ -1260,7 +1263,7 @@
                 ></span>
                 {#each ["study", "known"] as const as choice (choice)}
                   <button
-                    class="relative z-10 inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full border-0 bg-transparent px-2 py-0.5 text-[.8rem] transition-colors hover:text-accent {status === choice ? 'font-medium text-accent' : 'text-muted'}"
+                    class="relative z-10 inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full border-0 bg-transparent px-2 py-1 text-[.8rem] transition-colors hover:text-accent {status === choice ? 'font-medium text-accent' : 'text-muted'}"
                     aria-pressed={status === choice}
                     disabled={busy}
                     data-status-toggle={choice}
@@ -1274,7 +1277,7 @@
               </div>
             {/if}
             <button
-              class="tool-btn shrink-0"
+              class="tool-btn shrink-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 {confirming === `row${index}` ? '' : 'opacity-0'}"
               class:text-bad={confirming === `row${index}`}
               aria-label={t("phrases.remove", { phrase: short(textOf(marker)) })}
               title={confirming === `row${index}` ? t("phrases.unmarkConfirm") : t("phrases.remove", { phrase: textOf(marker) })}
