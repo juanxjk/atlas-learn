@@ -397,7 +397,7 @@ describe("sourceRange: never a wrong place", () => {
   });
 
   it("does not match text against a highlight's attributes", () => {
-    const source = 'x ==tea=={note="tea"} tea';
+    const source = "x ==tea=={blue id=tea12345} tea";
     expect(pickRange(source, "tea", 0)).toEqual({ from: 4, to: 7 });
     expect(pickRange(source, "tea", 1)).toEqual({ from: source.length - 3, to: source.length });
   });
