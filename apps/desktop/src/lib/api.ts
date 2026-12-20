@@ -253,6 +253,8 @@ export const apiFor = (profile: string) => ({
   updateItem: (id: number, revision: number, item: Editable | CodeContent) =>
     invoke<number>("update_item", { profile, id, revision, item }),
   codeItem: (id: number) => invoke<CodeItem>("code_item", { profile, id }),
+  /** Whether every version of a note came from the app or its examples, so its code runs without the tick. Read only. */
+  noteOwn: (id: number) => invoke<boolean>("note_own", { profile, id }),
   createCode: (topic: number, item: CodeContent) => invoke<number>("create_code", { profile, topic, item }),
   challenges: () => invoke<ChallengeSummary[]>("challenges", { profile }),
   challenge: (id: number) => invoke<Challenge>("challenge", { profile, id }),

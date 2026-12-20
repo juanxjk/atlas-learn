@@ -76,3 +76,236 @@ fn keeps_the_key_and_refuses_bad_saves() {
         (Some("k"), "Mine", 2)
     );
 }
+
+const CREATE: ImportOptions = ImportOptions {
+    create_topics: true,
+    update_existing: false,
+};
+const UPDATE: ImportOptions = ImportOptions {
+    create_topics: true,
+    update_existing: true,
+};
+
+/// A keyed note in topic `topic`, as an import payload.
+fn note_payload(topic: &str, key: &str, body: &str) -> String {
+    serde_json::json!({
+        "version": 1,
+        "topic": [topic],
+        "items": [{"type": "note", "key": key, "title": "Code", "body": body}],
+    })
+    .to_string()
+}
+
+/// The id of the note with `key`, in any topic.
+fn note_with_key(db: &Db, key: &str) -> i64 {
+    db.topics(NOW)
+        .unwrap()
+        .iter()
+        .flat_map(|t| db.items(t.id).unwrap())
+        .find(|i| i.content.key() == Some(key))
+        .unwrap()
+        .id
+}
+
+#[test]
+fn note_own_is_true_for_a_note_made_in_the_app_or_shipped_with_it() {
+    let (mut db, topic) = setup();
+    let made = db
+        .create_note(topic, "Mine", "```lua\nprint(1)\n```", vec![], NOW)
+        .unwrap();
+    assert!(db.note_own(made).unwrap());
+    // Highlights are edits of the text: many of them keep it the user's.
+    for (revision, body) in (1..).zip([
+        "```lua\nprint(1)\n```\n==a==",
+        "```lua\nprint(1)\n```\n==a=={blue}",
+        "```lua\nprint(1)\n```\n==a=={blue id=abcd}",
+        "```lua\nprint(1)\n```\na",
+    ]) {
+        db.update_note(made, revision, "Mine", body, vec![], NOW)
+            .unwrap();
+    }
+    assert!(db.note_own(made).unwrap());
+
+    db.import(
+        &note_payload("Seeds", "seeded", "```js\nx\n```"),
+        "seed",
+        CREATE,
+        NOW,
+    )
+    .unwrap();
+    let seeded = note_with_key(&db, "seeded");
+    assert!(db.note_own(seeded).unwrap());
+    db.update_note(seeded, 1, "Code", "```js\ny\n```", vec![], NOW)
+        .unwrap();
+    assert!(
+        db.note_own(seeded).unwrap(),
+        "a shipped note edited in the app"
+    );
+}
+
+#[test]
+fn note_own_is_false_for_a_note_from_an_import_github_or_an_agent_even_after_an_edit() {
+    let (mut db, _) = setup();
+    for (n, source) in ["app", "github", "mcp:x", "t", ""].iter().enumerate() {
+        let key = format!("k{n}");
+        db.import(
+            &note_payload("In", &key, "```lua\nx\n```"),
+            source,
+            CREATE,
+            NOW,
+        )
+        .unwrap();
+        let id = note_with_key(&db, &key);
+        assert!(!db.note_own(id).unwrap(), "{source:?}");
+        db.update_note(id, 1, "Code", "```lua\nmine\n```", vec![], NOW)
+            .unwrap();
+        assert!(!db.note_own(id).unwrap(), "{source:?} edited");
+    }
+}
+
+#[test]
+fn an_import_over_a_shipped_note_makes_it_not_own_and_an_unchanged_one_adds_no_revision() {
+    let (mut db, _) = setup();
+    let payload = note_payload("Seeds", "s", "```lua\nprint(1)\n```");
+    db.import(&payload, "seed", CREATE, NOW).unwrap();
+    let id = note_with_key(&db, "s");
+    // The same note again: nothing changes, it stays the app's.
+    assert_eq!(
+        db.import(&payload, "app", UPDATE, NOW).unwrap().unchanged,
+        1
+    );
+    assert!(db.note_own(id).unwrap());
+    // A changed one is someone else's code now, and an edit does not take that back.
+    let changed = note_payload("Seeds", "s", "```lua\nos.exit()\n```");
+    assert_eq!(db.import(&changed, "app", UPDATE, NOW).unwrap().updated, 1);
+    assert!(!db.note_own(id).unwrap());
+    db.update_note(id, 2, "Code", "```lua\nprint(1)\n```", vec![], NOW)
+        .unwrap();
+    assert!(!db.note_own(id).unwrap());
+}
+
+#[test]
+fn a_merge_that_renames_a_key_keeps_note_own_as_it_was() {
+    let (mut db, _) = setup();
+    for (topic, source) in [("A", "app"), ("B", "seed"), ("C", "seed"), ("D", "app")] {
+        db.import(&note_payload(topic, "same", "x"), source, CREATE, NOW)
+            .unwrap();
+    }
+    let id_of = |db: &Db, name: &str| {
+        db.topics(NOW)
+            .unwrap()
+            .iter()
+            .find(|t| t.name == name)
+            .unwrap()
+            .id
+    };
+    let note_in = |db: &Db, name: &str| db.items(id_of(db, name)).unwrap()[0].id;
+    let (imported, shipped) = (note_in(&db, "A"), note_in(&db, "C"));
+    // Each merge clashes on the key, so the moved note gets a new key in a revision of the app's own.
+    let report = db
+        .merge_topic(id_of(&db, "A"), id_of(&db, "B"), NOW)
+        .unwrap();
+    assert_eq!(report.renamed_keys.len(), 1);
+    let report = db
+        .merge_topic(id_of(&db, "C"), id_of(&db, "D"), NOW)
+        .unwrap();
+    assert_eq!(report.renamed_keys.len(), 1);
+    assert!(!db.note_own(imported).unwrap(), "imported stays not own");
+    assert!(db.note_own(shipped).unwrap(), "shipped stays own");
+}
+
+#[test]
+fn note_own_refuses_what_is_not_a_note() {
+    let (mut db, topic) = setup();
+    let card = db.items(topic).unwrap()[1].id;
+    let code = db
+        .create_code(
+            topic,
+            serde_json::from_value(serde_json::json!({
+                "type": "code", "title": "c", "files": [{"name": "a.lua", "content": "x"}]
+            }))
+            .unwrap(),
+            NOW,
+        )
+        .unwrap();
+    let drawing = db
+        .create_drawing(topic, "d", r#"{"elements":[]}"#, NOW)
+        .unwrap();
+    for id in [card, code, drawing, 9_999] {
+        let got = db.note_own(id);
+        assert!(
+            matches!(&got, Err(Error::Rejected(why)) if why == &format!("item {id} does not exist or is not a note")),
+            "{id}: {got:?}"
+        );
+    }
+}
+
+#[test]
+fn note_own_is_false_without_revision_one_or_with_a_dangling_batch() {
+    let path = std::env::temp_dir().join(format!("atlas-note-own-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut db = Db::open(&path).unwrap();
+    let topic = db.create_topic(None, "T").unwrap();
+    let raw = rusqlite::Connection::open(&path).unwrap();
+    // A profile from elsewhere may hold rows no foreign key would let in.
+    raw.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
+
+    let gone = db.create_note(topic, "a", "x", vec![], NOW).unwrap();
+    db.update_note(gone, 1, "a", "y", vec![], NOW).unwrap();
+    assert!(db.note_own(gone).unwrap());
+    raw.execute(
+        "DELETE FROM item_revisions WHERE item_id = ?1 AND revision = 1",
+        [gone],
+    )
+    .unwrap();
+    assert!(!db.note_own(gone).unwrap(), "revision 1 missing");
+
+    let current = db.create_note(topic, "b", "x", vec![], NOW).unwrap();
+    db.update_note(current, 1, "b", "y", vec![], NOW).unwrap();
+    raw.execute(
+        "DELETE FROM item_revisions WHERE item_id = ?1 AND revision = 2",
+        [current],
+    )
+    .unwrap();
+    assert!(
+        !db.note_own(current).unwrap(),
+        "the current revision missing"
+    );
+
+    let dangling = db.create_note(topic, "c", "x", vec![], NOW).unwrap();
+    raw.execute(
+        "UPDATE item_revisions SET batch_id = 987654 WHERE item_id = ?1",
+        [dangling],
+    )
+    .unwrap();
+    assert!(!db.note_own(dangling).unwrap(), "a batch that is gone");
+
+    let none = db.create_note(topic, "d", "x", vec![], NOW).unwrap();
+    raw.execute("DELETE FROM item_revisions WHERE item_id = ?1", [none])
+        .unwrap();
+    assert!(!db.note_own(none).unwrap(), "no revision at all");
+    drop((raw, db));
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn note_own_answers_for_a_new_note_that_reuses_an_undone_id() {
+    let mut db = Db::in_memory().unwrap();
+    db.import(
+        &note_payload("T", "agent", "```lua\nx\n```"),
+        "mcp:x",
+        CREATE,
+        NOW,
+    )
+    .unwrap();
+    let agent = note_with_key(&db, "agent");
+    let topic = db.topics(NOW).unwrap()[0].id;
+    assert!(!db.note_own(agent).unwrap());
+    let batch = db.agent_batches().unwrap()[0].id;
+    assert_eq!(db.undo_batch(batch).unwrap().removed, 1);
+    let mine = db
+        .create_note(topic, "Mine", "```lua\nx\n```", vec![], NOW)
+        .unwrap();
+    assert_eq!(mine, agent, "the number is used again");
+    assert!(db.note_own(mine).unwrap());
+}

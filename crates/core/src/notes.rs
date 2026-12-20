@@ -9,6 +9,8 @@ use crate::{Db, Error, Result};
 /// The batch source of what the user writes in the app. Imports, seeds, GitHub studies and agents
 /// each have a source of their own, and `import` is never given this one by a caller.
 pub(crate) const APP_EDIT: &str = "edit";
+/// The batch source of the examples that ship with the app, which notes trust like the user's own.
+const SHIPPED: &str = "seed";
 
 /// A code item as the editor opens it.
 #[derive(Debug, serde::Serialize)]
@@ -167,6 +169,32 @@ impl Db {
             content: serde_json::from_str(&content)?,
             own: first.as_deref() == Some(APP_EDIT),
         })
+    }
+
+    /// Whether a note is the user's own, so the code in it runs without the user saying they read
+    /// it: every revision came from what the user wrote in the app or from the examples that ship
+    /// with it, and revisions 1 and the current one are there. One revision from an import, a study
+    /// from GitHub, an agent or an unknown source, or a missing or dangling revision row, makes it
+    /// not own, and an edit never makes it own again. Refused for an id that is not a note.
+    pub fn note_own(&self, id: i64) -> Result<bool> {
+        let revision: i64 = self
+            .conn
+            .query_row(
+                "SELECT revision FROM items WHERE id = ?1 AND kind = 'note'",
+                params![id],
+                |r| r.get(0),
+            )
+            .optional()?
+            .ok_or_else(|| Error::Rejected(format!("item {id} does not exist or is not a note")))?;
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM item_revisions WHERE item_id = ?1 AND revision = 1)
+                AND EXISTS (SELECT 1 FROM item_revisions WHERE item_id = ?1 AND revision = ?2)
+                AND NOT EXISTS (
+                    SELECT 1 FROM item_revisions r LEFT JOIN import_batches b ON b.id = r.batch_id
+                    WHERE r.item_id = ?1 AND (b.source IS NULL OR b.source NOT IN (?3, ?4)))",
+            params![id, revision, APP_EDIT, SHIPPED],
+            |r| r.get(0),
+        )?)
     }
 
     fn create(&mut self, topic: i64, item: &Item, now: i64) -> Result<i64> {
