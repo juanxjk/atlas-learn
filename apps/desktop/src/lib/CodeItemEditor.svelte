@@ -24,6 +24,8 @@
   const start = item;
   let draft = $state(toDraft(start?.content));
   const opened = toDraft(start?.content);
+  // A new item starts with a title, so a quick snippet needs none typed. It is not an edit, and typing replaces it.
+  if (!start) opened.title = draft.title = t("code.defaultTitle");
   let selected = $state(0);
   let file = $derived(draft.files.find((f) => f.id === selected) ?? draft.files[0]);
   /** Files whose editor has been opened. Each keeps its own cursor and undo history until the file is deleted. */
@@ -36,7 +38,10 @@
   let nameInput: HTMLInputElement;
 
   // The editor replaces the list, which may have been scrolled far down.
-  onMount(() => titleInput.focus());
+  onMount(() => {
+    titleInput.focus();
+    if (!start) titleInput.select();
+  });
 
   let anyChanged = $derived(draftChanged(opened, draft));
   $effect(() => {
@@ -126,7 +131,7 @@
 <article class="panel code-page" bind:this={root}>
   <h3>{start ? t("code.edit") : t("code.new")}</h3>
   <p class="text-muted text-[.8rem]">{t("code.intro")}</p>
-  <label>{t("code.title")} <input class="field" type="text" placeholder={t("code.titlePlaceholder")} bind:value={draft.title} bind:this={titleInput} /></label>
+  <label>{t("code.title")} <input class="field" type="text" bind:value={draft.title} bind:this={titleInput} /></label>
   <label>{t("code.description")} <textarea class="field" rows="3" bind:value={draft.description}></textarea></label>
   {#if draft.description.trim()}
     <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("code.descriptionPreview")}><Markdown source={draft.description} /></section>
