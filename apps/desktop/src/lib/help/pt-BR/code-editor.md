@@ -21,6 +21,12 @@
 - Para executá-lo, leia-o e marque **Li este código e quero executá-lo**. Até lá, **Executar** fica desligado.
 - A marca dura até você fechar o app, e é pedida de novo quando o código muda.
 
+## Comece por um exemplo
+
+- Aperte **Exemplos** acima do editor para ver programas curtos da linguagem que você usa, do básico até corrotinas, classes e geradores. Cada um imprime o que faz quando você aperta **Executar**.
+- Escolha um para preencher o editor. Se você mudou o texto, o app pergunta antes e você pode apertar **Substituir**, e Desfazer traz seu texto de volta. Nada é executado até você apertar **Executar**.
+- Em um item de código a lista segue o arquivo aberto, então um arquivo `.lua` mostra exemplos de Lua e um arquivo `.js` mostra exemplos de JavaScript.
+
 ## Trabalhe com arquivos
 
 - Aperte **Adicionar arquivo** para outro arquivo. Dê um duplo clique em uma aba, ou aperte `F2`, para renomeá-la. Use a cruz ao lado de uma aba, ou aperte `Delete` nela, para fechá-la. O app pergunta antes, e nada é definitivo até você salvar.

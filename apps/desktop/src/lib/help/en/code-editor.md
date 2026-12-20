@@ -21,6 +21,12 @@
 - To run it, read it and tick **I have read this code and want to run it**. Until then **Run** stays off.
 - The tick lasts until you close the app, and it is asked again when the code changes.
 
+## Start from an example
+
+- Press **Examples** above the editor to see short programs for the language you are using, from the basics to coroutines, classes and generators. Each one prints what it does when you press **Run**.
+- Pick one to fill the editor. If you changed the text, you are asked first and can press **Replace**, and Undo brings your text back. Nothing runs until you press **Run**.
+- In a code item the list follows the open file, so a `.lua` file shows Lua examples and a `.js` file shows JavaScript ones.
+
 ## Work with files
 
 - Press **Add file** for another file. Double-click a tab, or press `F2`, to rename it. Use the cross next to a tab, or press `Delete` on it, to close it. You are asked first, and nothing is final until you save.

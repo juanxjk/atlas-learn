@@ -21,6 +21,12 @@
 - Para ejecutarlo, léelo y marca **He leído este código y quiero ejecutarlo**. Hasta entonces **Ejecutar** sigue apagado.
 - La marca dura hasta que cierras la app, y se pide de nuevo cuando el código cambia.
 
+## Empieza con un ejemplo
+
+- Pulsa **Ejemplos** sobre el editor para ver programas cortos del lenguaje que usas, desde lo básico hasta corrutinas, clases y generadores. Cada uno imprime lo que hace cuando pulsas **Ejecutar**.
+- Elige uno para llenar el editor. Si cambiaste el texto, se te pregunta antes y puedes pulsar **Reemplazar**, y Deshacer recupera tu texto. Nada se ejecuta hasta que pulses **Ejecutar**.
+- En un elemento de código la lista sigue el archivo abierto, así que un archivo `.lua` muestra ejemplos de Lua y un archivo `.js` muestra ejemplos de JavaScript.
+
 ## Trabaja con archivos
 
 - Pulsa **Añadir archivo** para otro archivo. Haz doble clic en una pestaña, o pulsa `F2`, para renombrarla. Usa la cruz junto a una pestaña, o pulsa `Delete` en ella, para cerrarla. Primero se te pregunta, y nada es definitivo hasta que guardes.
