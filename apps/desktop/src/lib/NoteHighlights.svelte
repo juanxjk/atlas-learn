@@ -282,7 +282,12 @@
       // A highlight cut in two: the new piece gets a copy of the note, stored before the text that names it.
       const toStore = [...written, ...edit.copies.map((c) => ({ id: c.to, note: notes.get(c.from) ?? "" })).filter((n) => n.note)];
       // What they were, so Undo can put them back.
-      const previous = toStore.map((n) => ({ id: n.id, note: notes.get(n.id) ?? "" }));
+      // A highlight the edit takes out of the text loses its note when the text is saved, so Undo gets it back too.
+      const named = new Set(parseMarkers(edit.body).map((m) => m.id).filter(Boolean));
+      const lost = markers.filter((m) => m.id && !named.has(m.id) && notes.get(m.id)).map((m) => ({ id: m.id, note: notes.get(m.id) ?? "" }));
+      const wanted = new Map<string, string>();
+      for (const n of [...toStore.map((x) => ({ id: x.id, note: notes.get(x.id) ?? "" })), ...lost]) if (!wanted.has(n.id)) wanted.set(n.id, n.note);
+      const previous = [...wanted].map(([id, note]) => ({ id, note }));
       await writeNotes(toStore);
       if (edit.body === source) {
         // A note changed and the text did not: Undo puts the old note back.

@@ -391,6 +391,25 @@ describe("what the review found", () => {
     expect(lastBody()).toBe("A ==cup=={id=abcd1234} please");
   });
 
+  it("Undo of a removal writes the note back too, since saving the text drops notes it no longer names", async () => {
+    api.highlightNotes.mockImplementation(async () => [{ id: "abcd1234", note: "keep me" }]);
+    const target = await open("A ==cup=={id=abcd1234} please");
+    mark(target).click();
+    flushSync();
+    named(target, "Remove highlight").click();
+    await settle();
+    named(target, "Confirm").click();
+    await settle();
+    flushSync();
+    expect(lastBody()).toBe("A cup please");
+    api.setHighlightNotes.mockClear();
+    change.mockClear();
+    ([...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo") as HTMLElement).click();
+    await settle();
+    expect(api.setHighlightNotes).toHaveBeenCalledWith(5, [{ id: "abcd1234", note: "keep me" }]);
+    expect(lastBody()).toBe("A ==cup=={id=abcd1234} please");
+  });
+
   it("Select all ticks only the rows the filter shows", async () => {
     const target = await open("==cup== and ==cake== and ==lemon==");
     openList(target);

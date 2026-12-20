@@ -507,6 +507,7 @@ impl Db {
                         params![content, revision + 1, id],
                     )?;
                     add_revision(&tx, id, revision + 1, &content, batch)?;
+                    crate::highlight_notes::prune(&tx, id, &content)?;
                     report.updated += 1;
                 }
                 None => {

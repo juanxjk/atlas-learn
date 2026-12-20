@@ -67,6 +67,28 @@ fn require_note(tx: &Transaction, id: i64) -> Result<()> {
     Ok(())
 }
 
+/// Takes the notes of highlights that the text of a note no longer names. Run in the transaction that stores
+/// the text, so a note never outlives its highlight; the interface keeps what it needs to undo a removal.
+/// `content` is the stored item; anything but a note is left alone.
+pub(crate) fn prune(tx: &Transaction, item_id: i64, content: &str) -> Result<()> {
+    if !crate::db::is_stored_note(content) {
+        return Ok(());
+    }
+    let value: serde_json::Value = serde_json::from_str(content)?;
+    let body = value.get("body").and_then(|b| b.as_str()).unwrap_or("");
+    let ids: Vec<String> = crate::highlights::parse_markers(body)
+        .into_iter()
+        .filter(|m| !m.id.is_empty())
+        .map(|m| m.id)
+        .collect();
+    tx.execute(
+        "DELETE FROM highlight_notes WHERE item_id = ?1
+         AND hid NOT IN (SELECT value FROM json_each(?2))",
+        params![item_id, serde_json::to_string(&ids)?],
+    )?;
+    Ok(())
+}
+
 impl Db {
     /// The highlight notes of a note, ordered by id. Empty for an item that is not a note.
     pub fn highlight_notes(&self, item_id: i64) -> Result<Vec<HighlightNote>> {
@@ -170,6 +192,71 @@ mod tests {
         };
         let (note, card) = (id("n"), id("c"));
         (db, note, card)
+    }
+
+    #[test]
+    fn saving_the_text_takes_the_notes_it_no_longer_names() {
+        let (mut db, note, _) = setup();
+        db.set_highlight_notes(
+            note,
+            &[
+                hn("k7f2m9qa", "kept"),
+                hn("gone1234", "orphan"),
+                hn("also5678", "orphan too"),
+            ],
+        )
+        .unwrap();
+        let revision: i64 = db
+            .conn
+            .query_row("SELECT revision FROM items WHERE id = ?1", [note], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        // The text names only one of them: the others go with this save.
+        db.update_note(
+            note,
+            revision,
+            "Tea",
+            "A ==cup of tea=={blue id=k7f2m9qa} now.",
+            Vec::new(),
+            2,
+        )
+        .unwrap();
+        let ids: Vec<String> = db
+            .highlight_notes(note)
+            .unwrap()
+            .into_iter()
+            .map(|n| n.id)
+            .collect();
+        assert_eq!(ids, ["k7f2m9qa"]);
+        // A text with no highlights takes them all.
+        let revision: i64 = db
+            .conn
+            .query_row("SELECT revision FROM items WHERE id = ?1", [note], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        db.update_note(note, revision, "Tea", "A cup of tea.", Vec::new(), 3)
+            .unwrap();
+        assert!(db.highlight_notes(note).unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_import_that_replaces_the_text_takes_the_notes_too() {
+        let (mut db, note, _) = setup();
+        db.set_highlight_notes(note, &[hn("k7f2m9qa", "kept")])
+            .unwrap();
+        db.import(
+            r#"{"version":1,"topic":["T"],"items":[{"type":"note","key":"n","title":"Tea","body":"A mug of tea."}]}"#,
+            "mcp:test",
+            ImportOptions {
+                create_topics: true,
+                update_existing: true,
+            },
+            2,
+        )
+        .unwrap();
+        assert!(db.highlight_notes(note).unwrap().is_empty());
     }
 
     fn message(result: Result<()>) -> String {
@@ -343,7 +430,7 @@ mod tests {
     }
 
     #[test]
-    fn editing_the_note_leaves_its_highlight_notes_alone() {
+    fn editing_the_note_keeps_the_notes_its_text_still_names() {
         let (mut db, note, _) = setup();
         db.set_highlight_notes(note, &[hn("k7f2m9qa", "a mug")])
             .unwrap();
@@ -353,8 +440,15 @@ mod tests {
                 r.get(0)
             })
             .unwrap();
-        db.update_note(note, revision, "Tea", "No highlights now.", Vec::new(), 5)
-            .unwrap();
+        db.update_note(
+            note,
+            revision,
+            "Tea",
+            "A cup of ==tea=={id=k7f2m9qa}.",
+            Vec::new(),
+            5,
+        )
+        .unwrap();
         assert_eq!(db.highlight_notes(note).unwrap(), [hn("k7f2m9qa", "a mug")]);
     }
 
