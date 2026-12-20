@@ -1510,5 +1510,96 @@
     ],
     "plain": "a{id=abcd blue}",
     "stripped": "==a=={id=abcd blue}"
+  },
+  {
+    "name": "tilde fence in a quote",
+    "body": "> ~~~\n> ==a=={id=aaaa}\n> ~~~\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "> ~~~\n> ==a=={id=aaaa}\n> ~~~\nb",
+    "stripped": "> ~~~\n> ==a=={id=aaaa}\n> ~~~\n==b=="
+  },
+  {
+    "name": "a quote ends its fence",
+    "body": "> ~~~\n> ==a==\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "> ~~~\n> ==a==\nb",
+    "stripped": "> ~~~\n> ==a==\n==b=="
+  },
+  {
+    "name": "fence on the line of a list marker",
+    "body": "- ~~~\n  ==a=={id=aaaa}\n  ~~~\n\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- ~~~\n  ==a=={id=aaaa}\n  ~~~\n\nb",
+    "stripped": "- ~~~\n  ==a=={id=aaaa}\n  ~~~\n\n==b=="
+  },
+  {
+    "name": "fence four spaces in under an ordered list",
+    "body": "1. step\n\n    ~~~\n    ==a=={id=aaaa}\n    ~~~\n\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "1. step\n\n    ~~~\n    ==a=={id=aaaa}\n    ~~~\n\nb",
+    "stripped": "1. step\n\n    ~~~\n    ==a=={id=aaaa}\n    ~~~\n\n==b=="
+  },
+  {
+    "name": "backtick fence in a list item",
+    "body": "- item\n\n  ```lua\n  ==a=={id=aaaa}\n  ```\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- item\n\n  ```lua\n  ==a=={id=aaaa}\n  ```\nb",
+    "stripped": "- item\n\n  ```lua\n  ==a=={id=aaaa}\n  ```\n==b=="
+  },
+  {
+    "name": "a backtick fence has no backtick after it",
+    "body": "```a`b\n==a==\n",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "```a`b\na\n",
+    "stripped": "```a`b\n==a==\n"
+  },
+  {
+    "name": "indented code after a list that ended",
+    "body": "- item\n\npara\n\n    ~~~\n==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- item\n\npara\n\n    ~~~\na",
+    "stripped": "- item\n\npara\n\n    ~~~\n==a=="
   }
 ]

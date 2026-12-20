@@ -122,6 +122,111 @@ impl Text {
     }
 }
 
+/// An open fenced code block: its character and length, the `>` before it, the column of its run
+/// after them, and whether it started a line (and so closes only with a fence that starts one).
+#[derive(Clone, Copy)]
+struct Fence {
+    char: char,
+    size: usize,
+    quotes: usize,
+    col: usize,
+    top: bool,
+}
+
+/// A line's blockquote markers (`>`, after up to three spaces, with one space after it), at most
+/// `limit`, and where the rest of the line starts.
+fn quoted(line: &[char], limit: usize) -> (usize, usize) {
+    let mut quotes = 0;
+    let mut at = 0;
+    while quotes < limit {
+        let spaces = line[at..].iter().take_while(|&&c| c == ' ').count();
+        if spaces > 3 || line.get(at + spaces) != Some(&'>') {
+            break;
+        }
+        at += spaces + 1;
+        if line.get(at) == Some(&' ') {
+            at += 1;
+        }
+        quotes += 1;
+    }
+    (quotes, at)
+}
+
+/// The length of a list marker (`-`, `+`, `*`, `1.` or `1)`, after any spaces) at the start of
+/// `rest`, when a space, a tab or the end of the line follows it.
+fn list_marker(rest: &[char]) -> Option<usize> {
+    let mut i = rest.iter().take_while(|&&c| c == ' ' || c == '\t').count();
+    match rest.get(i) {
+        Some('-' | '+' | '*') => i += 1,
+        Some(c) if c.is_ascii_digit() => {
+            let digits = rest[i..].iter().take_while(|c| c.is_ascii_digit()).count();
+            if digits > 9 || !matches!(rest.get(i + digits), Some('.' | ')')) {
+                return None;
+            }
+            i += digits + 1;
+        }
+        _ => return None,
+    }
+    matches!(rest.get(i), None | Some(' ' | '\t')).then_some(i)
+}
+
+/// A fence at the start of a line, after at most three spaces: its character, its length and
+/// where it ends.
+fn top_fence(line: &[char]) -> Option<(char, usize, usize)> {
+    let spaces = line.iter().take_while(|&&c| c == ' ').count();
+    if spaces > 3 {
+        return None;
+    }
+    let c = *line.get(spaces)?;
+    if c != '`' && c != '~' {
+        return None;
+    }
+    let size = line[spaces..].iter().take_while(|&&x| x == c).count();
+    (size >= 3).then_some((c, size, spaces + size))
+}
+
+/// An opening fence after any list markers: whether there were markers, the column of its run, its
+/// character and its length. A backtick fence has no backtick after it.
+fn fence_after_markers(rest: &[char]) -> Option<(bool, usize, char, usize)> {
+    let mut col = 0;
+    let mut listy = false;
+    while let Some(len) = list_marker(&rest[col..]) {
+        listy = true;
+        col += len;
+    }
+    col += rest[col..]
+        .iter()
+        .take_while(|&&c| c == ' ' || c == '\t')
+        .count();
+    let c = *rest.get(col)?;
+    if c != '`' && c != '~' {
+        return None;
+    }
+    let size = rest[col..].iter().take_while(|&&x| x == c).count();
+    if size < 3 || (c == '`' && rest[col + size..].contains(&'`')) {
+        return None;
+    }
+    Some((listy, col, c, size))
+}
+
+/// A closing fence: its character and length, when the line is nothing but a run of at least
+/// three after at most `max` leading spaces (and tabs, with `tabs`).
+fn closing(line: &[char], max: usize, tabs: bool) -> Option<(char, usize)> {
+    let lead = line
+        .iter()
+        .take_while(|&&c| c == ' ' || (tabs && c == '\t'))
+        .count();
+    if lead > max {
+        return None;
+    }
+    let c = *line.get(lead)?;
+    if c != '`' && c != '~' {
+        return None;
+    }
+    let size = line[lead..].iter().take_while(|&&x| x == c).count();
+    (size >= 3 && line[lead + size..].iter().all(|&x| is_space(x))).then_some((c, size))
+}
+
 /// The characters that are code, formulas or addresses, and those escaped by a backslash.
 fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
     let s = &t.chars;
@@ -134,40 +239,77 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
         }
     };
 
-    // Fenced code blocks, line by line.
+    // Fenced code blocks, line by line. A fence at the start of a line closes only with a fence
+    // that starts a line. One in a quote or a list item (`> ~~~`, `- ~~~`, or indented under a
+    // list) closes with a fence indented up to three more than it, after as many `>`, or when a
+    // line has fewer `>`: the quote ended, and the code with it.
     let mut at = 0;
-    let mut fence: Option<(char, usize)> = None;
+    let mut fence: Option<Fence> = None;
+    // Whether a list was seen and not ended by a blank line and a line that starts at the margin:
+    // an indented fence belongs to it.
+    let mut list_goes_on = false;
+    let mut blank_before = true;
     while at <= n {
         let end = s[at..]
             .iter()
             .position(|&c| c == '\n')
             .map_or(n, |p| at + p);
         let line = &s[at..end];
-        let spaces = line.iter().take_while(|&&c| c == ' ').count();
-        let run = if spaces <= 3 {
-            match line.get(spaces) {
-                Some(&c @ ('`' | '~')) => {
-                    let size = line[spaces..].iter().take_while(|&&x| x == c).count();
-                    (size >= 3).then_some((c, size, spaces + size))
+        if let Some(f) = fence {
+            let (quotes, from) = quoted(line, f.quotes);
+            if quotes == f.quotes {
+                fill(&mut code, at, end + 1);
+                let close = if f.top {
+                    closing(line, 3, false)
+                } else {
+                    closing(&line[from..], f.col + 3, true)
+                };
+                if let Some((c, len)) = close
+                    && c == f.char
+                    && len >= f.size
+                {
+                    fence = None;
                 }
-                _ => None,
+                at = end + 1;
+                continue;
             }
-        } else {
-            None
-        };
-        if let Some((char, size)) = fence {
-            fill(&mut code, at, end + 1);
-            if let Some((c, len, rest)) = run
-                && c == char
-                && len >= size
-                && line[rest..].iter().all(|&x| is_space(x))
-            {
-                fence = None;
+            fence = None;
+        }
+        let (quotes, from) = quoted(line, usize::MAX);
+        let rest = &line[from..];
+        if let Some((c, size, after)) = top_fence(line) {
+            if c != '`' || !line[after..].contains(&'`') {
+                fence = Some(Fence {
+                    char: c,
+                    size,
+                    quotes: 0,
+                    col: 0,
+                    top: true,
+                });
             }
-        } else if let Some((c, len, _)) = run {
-            fence = Some((c, len));
+        } else if let Some((listy, col, c, size)) = fence_after_markers(rest)
+            && (quotes > 0 || listy || list_goes_on)
+        {
+            fence = Some(Fence {
+                char: c,
+                size,
+                quotes,
+                col,
+                top: false,
+            });
+        }
+        if fence.is_some() {
             fill(&mut code, at, end + 1);
         }
+        let blank = rest.iter().all(|&c| is_space(c));
+        if !blank {
+            if list_marker(rest).is_some() {
+                list_goes_on = true;
+            } else if blank_before && !matches!(rest.first(), Some(' ' | '\t')) {
+                list_goes_on = false;
+            }
+        }
+        blank_before = blank;
         at = end + 1;
     }
 
@@ -782,6 +924,30 @@ mod tests {
             "==a=={id=aaaa}\n```\n==a=={id=aaaa}\n```\n`==a=={id=aaaa}` \\==a=={id=aaaa} ==a=="
         );
         assert_eq!(plain_text(&out), plain_text(body));
+    }
+
+    #[test]
+    fn dedupe_never_rewrites_an_id_inside_a_fence() {
+        for code in [
+            "~~~lua\n==a=={id=aaaa}\n~~~",
+            "````\n```\n==a=={id=aaaa}\n```\n````",
+            "```lua\n==a=={id=aaaa}\nprint(1)",
+            "- item\n\n  ```lua\n  ==a=={id=aaaa}\n  ```",
+            "- item\n\n  ~~~\n  ==a=={id=aaaa}\n  ~~~",
+            "1. step\n\n    ~~~\n    ==a=={id=aaaa}\n    ~~~",
+            "- ~~~\n  ==a=={id=aaaa}\n  ~~~",
+            "> ~~~\n> ==a=={id=aaaa}\n> ~~~",
+        ] {
+            let body = format!("==a=={{id=aaaa}}\n\n{code}");
+            assert_eq!(ids(&body), ["aaaa"], "{code}");
+            assert_eq!(dedupe_ids(&body), body, "{code}");
+        }
+        // After the fence, a copy loses its id again.
+        let body = "==a=={id=aaaa}\n\n> ~~~\n> ==a=={id=aaaa}\n> ~~~\n\n==a=={id=aaaa}";
+        assert_eq!(
+            dedupe_ids(body),
+            "==a=={id=aaaa}\n\n> ~~~\n> ==a=={id=aaaa}\n> ~~~\n\n==a=="
+        );
     }
 
     #[test]

@@ -31,27 +31,76 @@ const COLOR_NAME = new RegExp(`^(?:${HIGHLIGHT_COLORS.join("|")})$`);
 const WORD = /^(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])[\p{L}\p{N}]$/u;
 const SPACE = /\s/;
 
+/** A line's blockquote markers (`>`, after up to three spaces, with one space after it), at most `limit`, and the rest of the line. */
+function quoted(line: string, limit = Infinity): { quotes: number; rest: string } {
+  let quotes = 0;
+  let rest = line;
+  for (let m = /^ {0,3}> ?/.exec(rest); m && quotes < limit; m = /^ {0,3}> ?/.exec(rest)) {
+    quotes++;
+    rest = rest.slice(m[0].length);
+  }
+  return { quotes, rest };
+}
+
+const LIST_MARKER = /^[ \t]*(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/;
+
+/** An opening fence after any list markers: where its run starts, its character and length. A backtick fence has no backtick after it. */
+function fenceAfterMarkers(rest: string): { listy: boolean; col: number; char: string; size: number } | null {
+  let col = 0;
+  let listy = false;
+  for (let m = LIST_MARKER.exec(rest); m; m = LIST_MARKER.exec(rest.slice(col))) {
+    listy = true;
+    col += m[0].length;
+  }
+  col += /^[ \t]*/.exec(rest.slice(col))![0].length;
+  const run = /^(`{3,}|~{3,})/.exec(rest.slice(col));
+  if (!run || (run[1][0] === "`" && rest.slice(col + run[1].length).includes("`"))) return null;
+  return { listy, col, char: run[1][0], size: run[1].length };
+}
+
 /** The characters of the source that are code, formulas or escaped, where `==` means nothing. */
 export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
   const n = body.length;
   const code = new Uint8Array(n);
   const escaped = new Uint8Array(n);
-  // Fenced code blocks, line by line.
+  // Fenced code blocks, line by line. A fence at the start of a line closes only with a fence that starts a line. One in a
+  // quote or a list item (`> ~~~`, `- ~~~`, or indented under a list) closes with a fence indented up to three more than
+  // it, after as many `>`, or when a line has fewer `>`: the quote ended, and the code with it.
   let at = 0;
-  let fence: { char: string; size: number } | null = null;
+  let fence: { char: string; size: number; quotes: number; col: number; top: boolean } | null = null;
+  // Whether a list was seen and not ended by a blank line and a line that starts at the margin: an indented fence belongs to it.
+  let listGoesOn = false;
+  let blankBefore = true;
   while (at <= n) {
     let end = body.indexOf("\n", at);
     if (end < 0) end = n;
     const line = body.slice(at, end);
-    const open = /^ {0,3}(`{3,}|~{3,})/.exec(line);
     if (fence) {
-      code.fill(1, at, Math.min(n, end + 1));
-      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
-      if (close && close[1][0] === fence.char && close[1].length >= fence.size) fence = null;
-    } else if (open) {
-      fence = { char: open[1][0], size: open[1].length };
-      code.fill(1, at, Math.min(n, end + 1));
+      const { quotes, rest } = quoted(line, fence.quotes);
+      if (quotes === fence.quotes) {
+        code.fill(1, at, Math.min(n, end + 1));
+        const close = fence.top ? /^( {0,3})(`{3,}|~{3,})\s*$/.exec(line) : /^([ \t]*)(`{3,}|~{3,})\s*$/.exec(rest);
+        if (close && close[2][0] === fence.char && close[2].length >= fence.size && (fence.top || close[1].length <= fence.col + 3)) fence = null;
+        at = end + 1;
+        continue;
+      }
+      fence = null;
     }
+    const top = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    const { quotes, rest } = quoted(line);
+    if (top && (top[1][0] !== "`" || !line.slice(top[0].length).includes("`"))) {
+      fence = { char: top[1][0], size: top[1].length, quotes: 0, col: 0, top: true };
+    } else if (!top) {
+      const inner = fenceAfterMarkers(rest);
+      if (inner && (quotes > 0 || inner.listy || listGoesOn)) fence = { char: inner.char, size: inner.size, quotes, col: inner.col, top: false };
+    }
+    if (fence) code.fill(1, at, Math.min(n, end + 1));
+    const blank = rest.trim() === "";
+    if (!blank) {
+      if (LIST_MARKER.test(rest)) listGoesOn = true;
+      else if (blankBefore && !/^[ \t]/.test(rest)) listGoesOn = false;
+    }
+    blankBefore = blank;
     at = end + 1;
   }
   // Indented code: four spaces or a tab after a blank line, unless the text above is a list, whose items are indented too.
