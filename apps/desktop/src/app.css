@@ -29,10 +29,13 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 /* A learning status, drawn from what is kept for the highlight (never from the text): an underline under the words, apart
    from the note's line below the box, dashed for something to learn and double for something known, so the status is
    never told by color alone. */
-.md mark.hl[data-status] { text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; text-decoration-color: var(--accent); }
+.md mark.hl[data-status] { text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; text-decoration-skip-ink: none; text-decoration-color: var(--accent); }
 .md mark.hl[data-status="study"] { text-decoration-style: dashed; }
-.md mark.hl[data-status="known"] { text-decoration-style: double; }
-.md mark.hl[data-color][data-status] { text-decoration-color: var(--hl); }
+.md mark.hl[data-status="known"] { text-decoration-style: double; text-decoration-thickness: 1px; }
+/* On a bright fill the line is the highlight's color darkened, so it shows on yellow too. */
+.md mark.hl[data-color][data-status] { text-decoration-color: color-mix(in srgb, var(--hl) 55%, #000); }
+/* With a note as well, the note's line goes a little lower, so it never runs into the status line. */
+.md mark.hl[data-note][data-status] { padding-bottom: 3px; }
 /* A highlight with a note: a small round badge with three dots, like an ellipsis, floating at the top right corner of its
    last piece. It is out of the text flow (it takes no room and moves nothing) and cannot be clicked, so the highlight is
    still the click target and shows the note as its tooltip. A ring in the page color cuts it out of any fill and of the
