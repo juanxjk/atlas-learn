@@ -166,6 +166,8 @@ pub struct HighlightWord {
     pub text: String,
     pub note: String,
     pub status: String,
+    /// Its card exists in the note's topic (a key kept for a card that is gone does not count).
+    pub card: bool,
 }
 
 /// Where the next page of words starts: the note, and how many of its words were already given.
@@ -359,7 +361,7 @@ impl Db {
             .query_map(params![start, topic], |r| r.get(0))?
             .collect::<std::result::Result<_, _>>()?;
         let mut rows = self.conn.prepare(
-            "SELECT hid, note, status FROM highlight_notes
+            "SELECT hid, note, status, card_key FROM highlight_notes
              WHERE item_id = ?1 AND (note <> '' OR status <> '')",
         )?;
         let mut words = Vec::new();
@@ -375,8 +377,10 @@ impl Db {
             let value: serde_json::Value = serde_json::from_str(&content)?;
             let body = value.get("body").and_then(|b| b.as_str()).unwrap_or("");
             let title = value.get("title").and_then(|b| b.as_str()).unwrap_or("");
-            let kept: HashMap<String, (String, String)> = rows
-                .query_map(params![id], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
+            let kept: HashMap<String, (String, String, String)> = rows
+                .query_map(params![id], |r| {
+                    Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?)))
+                })?
                 .collect::<std::result::Result<_, _>>()?;
             let markers = parse_markers(body);
             // An id written on more than one marker is not listed: which word it belongs to is unclear.
@@ -390,11 +394,11 @@ impl Db {
                     if repeated.contains(&m.id) {
                         return None;
                     }
-                    let (note, status) = kept.get(&m.id)?.clone();
-                    Some((m, note, status))
+                    let (note, status, key) = kept.get(&m.id)?.clone();
+                    Some((m, note, status, key))
                 })
                 .skip(skip);
-            for (taken, (m, note, status)) in listed.enumerate() {
+            for (taken, (m, note, status, key)) in listed.enumerate() {
                 if words.len() == limit {
                     return Ok(WordsPage {
                         words,
@@ -408,6 +412,8 @@ impl Db {
                     .chars()
                     .take(MAX_WORD_CHARS)
                     .collect();
+                let card =
+                    !key.is_empty() && card_exists(&self.conn, topic_id, &card_key(id, &key))?;
                 words.push(HighlightWord {
                     item_id: id,
                     topic_id,
@@ -416,6 +422,7 @@ impl Db {
                     text,
                     note,
                     status,
+                    card,
                 });
             }
         }
@@ -716,6 +723,13 @@ mod tests {
             ]
         );
         assert_eq!(page.next, None);
+        assert!(page.words.iter().all(|w| !w.card));
+        // Once its card is made, a word says so.
+        db.create_highlight_cards(first, &[card("cccc")], 3)
+            .unwrap();
+        let again = db.highlight_words(None, None, 500).unwrap().words;
+        let made: Vec<(&str, bool)> = again.iter().map(|w| (w.id.as_str(), w.card)).collect();
+        assert_eq!(made, [("aaaa", false), ("cccc", true), ("dddd", false)]);
         assert_eq!(page.words[0].title, "Tea");
         // Pages of two: the cursor goes on inside the note.
         let one = db.highlight_words(None, None, 2).unwrap();
