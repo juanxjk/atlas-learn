@@ -53,6 +53,11 @@
     settingsTab = tab;
     open("settings");
   }
+  /** Opens General and puts the focus on one of its fields, once the screen has drawn and the picker has closed. */
+  function openSetting(field: string) {
+    openSettings("general");
+    setTimeout(() => document.getElementById(field)?.focus(), 50);
+  }
 
   type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "tools" | "words";
   /** Screens that belong to no topic. */
@@ -196,6 +201,8 @@
     add("help", t("workspace.help"), () => open("help"));
     add("about", t("workspace.about"), () => openSettings("about"));
     add("settings", t("workspace.settings"), () => open("settings"));
+    add("setting-theme", t("theme.label"), () => openSetting("setting-theme"), t("workspace.settings"));
+    add("setting-language", t("language.label"), () => openSetting("setting-language"), t("workspace.settings"));
     add("profiles", t("profile.manage"), () => open("profiles"));
     for (const topic of flatten(topics)) add(`topic-${topic.id}`, t("picker.goTo", { name: topic.path }), () => select(topic.id));
     return list;

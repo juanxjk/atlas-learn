@@ -61,7 +61,7 @@
     <h3 class="m-0">{t("settings.appearance")}</h3>
     <label>
       {t("theme.label")}
-      <select class="field" bind:value={theme} onchange={() => chooseTheme(parseTheme(theme))}>
+      <select class="field" id="setting-theme" bind:value={theme} onchange={() => chooseTheme(parseTheme(theme))}>
         {#each THEMES as option (option.id)}
           <option value={option.id}>{t(`theme.${option.id}` as Key)}</option>
         {/each}
@@ -73,7 +73,7 @@
     <h3 class="m-0">{t("settings.language")}</h3>
     <label>
       {t("language.label")}
-      <select class="field" bind:value={locale} onchange={() => chooseLocale(parseLocale(locale))}>
+      <select class="field" id="setting-language" bind:value={locale} onchange={() => chooseLocale(parseLocale(locale))}>
         <option value="">{t("language.system")}</option>
         {#each LOCALES as option (option.id)}
           <option value={option.id}>{option.name}</option>
