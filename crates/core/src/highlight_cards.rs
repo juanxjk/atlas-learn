@@ -162,6 +162,9 @@ pub struct HighlightWord {
     pub item_id: i64,
     pub topic_id: i64,
     pub title: String,
+    /// Its number in the note's text (from 0, in reading order): what names it when it has no id.
+    pub index: usize,
+    /// The id it carries in the text: empty when it has none (it carries no data) or the text repeats it.
     pub id: String,
     pub text: String,
     pub note: String,
@@ -338,11 +341,13 @@ impl Db {
             .collect())
     }
 
-    /// The highlights that carry a learning status or a note, with their text, across the notes of
-    /// a topic (or of all topics), in note order and then reading order. Only the notes that have
-    /// such highlights are read, one page at a time: at most `limit` words (500 at most), and
-    /// `next` says where the following page starts. A note kept for a highlight whose id is no
-    /// longer in the text is not listed.
+    /// Every highlight of the notes of a topic (or of all topics), with its text, note, status and
+    /// card, in note order and then reading order: those that carry nothing are listed too, with
+    /// an empty note and status. Only the notes whose text holds `==` are read, one page at a time:
+    /// at most `limit` highlights (500 at most), and `next` says where the following page starts.
+    /// A highlight whose id the text repeats is listed with no id, note or status: which one the
+    /// kept data belongs to is unclear. A note kept for an id that is no longer in the text is
+    /// not listed.
     pub fn highlight_words(
         &self,
         topic: Option<i64>,
@@ -352,17 +357,16 @@ impl Db {
         let limit = limit.clamp(1, MAX_WORDS_PER_PAGE);
         let (start, mut skip) = after.map_or((0, 0), |c| (c.item_id, c.skip));
         let mut notes = self.conn.prepare(
-            "SELECT DISTINCT h.item_id FROM highlight_notes h JOIN items i ON i.id = h.item_id
-             WHERE h.item_id >= ?1 AND (h.note <> '' OR h.status <> '')
-               AND i.kind = 'note' AND (?2 IS NULL OR i.topic_id = ?2)
-             ORDER BY h.item_id",
+            "SELECT id FROM items
+             WHERE id >= ?1 AND kind = 'note' AND (?2 IS NULL OR topic_id = ?2)
+               AND content LIKE '%==%'
+             ORDER BY id",
         )?;
         let ids: Vec<i64> = notes
             .query_map(params![start, topic], |r| r.get(0))?
             .collect::<std::result::Result<_, _>>()?;
         let mut rows = self.conn.prepare(
-            "SELECT hid, note, status, card_key FROM highlight_notes
-             WHERE item_id = ?1 AND (note <> '' OR status <> '')",
+            "SELECT hid, note, status, card_key FROM highlight_notes WHERE item_id = ?1",
         )?;
         let mut words = Vec::new();
         for id in ids {
@@ -390,15 +394,17 @@ impl Db {
                 .collect();
             let listed = markers
                 .into_iter()
-                .filter_map(|m| {
-                    if repeated.contains(&m.id) {
-                        return None;
-                    }
-                    let (note, status, key) = kept.get(&m.id)?.clone();
-                    Some((m, note, status, key))
+                .enumerate()
+                .map(|(index, m)| {
+                    let data = if repeated.contains(&m.id) {
+                        None
+                    } else {
+                        kept.get(&m.id).cloned()
+                    };
+                    (index, m, data.unwrap_or_default())
                 })
                 .skip(skip);
-            for (taken, (m, note, status, key)) in listed.enumerate() {
+            for (taken, (index, m, (note, status, key))) in listed.enumerate() {
                 if words.len() == limit {
                     return Ok(WordsPage {
                         words,
@@ -418,7 +424,12 @@ impl Db {
                     item_id: id,
                     topic_id,
                     title: title.chars().take(MAX_WORD_CHARS).collect(),
-                    id: m.id,
+                    index,
+                    id: if repeated.contains(&m.id) {
+                        String::new()
+                    } else {
+                        m.id
+                    },
                     text,
                     note,
                     status,
@@ -698,7 +709,7 @@ mod tests {
             ],
         )
         .unwrap();
-        // A card alone does not make a word.
+        // A highlight with nothing kept is listed too, with an empty note and status.
         db.create_highlight_cards(first, &[card("eeee")], 2)
             .unwrap();
         let page = db.highlight_words(None, None, 500).unwrap();
@@ -718,26 +729,41 @@ mod tests {
             listed,
             [
                 ("aaaa", "One", "", "study"),
+                ("", "two", "", ""),
                 ("cccc", "three", "drei", ""),
                 ("dddd", "four", "vier", "known"),
+                ("eeee", "gone", "", ""),
             ]
         );
+        let numbers: Vec<usize> = page.words.iter().map(|w| w.index).collect();
+        assert_eq!(numbers, [0, 1, 2, 3, 4]);
         assert_eq!(page.next, None);
-        assert!(page.words.iter().all(|w| !w.card));
+        assert!(page.words.iter().all(|w| w.card == (w.id == "eeee")));
         // Once its card is made, a word says so.
         db.create_highlight_cards(first, &[card("cccc")], 3)
             .unwrap();
         let again = db.highlight_words(None, None, 500).unwrap().words;
         let made: Vec<(&str, bool)> = again.iter().map(|w| (w.id.as_str(), w.card)).collect();
-        assert_eq!(made, [("aaaa", false), ("cccc", true), ("dddd", false)]);
+        assert_eq!(
+            made,
+            [
+                ("aaaa", false),
+                ("", false),
+                ("cccc", true),
+                ("dddd", false),
+                ("eeee", true)
+            ]
+        );
         assert_eq!(page.words[0].title, "Tea");
         // Pages of two: the cursor goes on inside the note.
         let one = db.highlight_words(None, None, 2).unwrap();
         assert_eq!(one.words.len(), 2);
         let two = db.highlight_words(None, one.next, 2).unwrap();
-        assert_eq!(two.words.len(), 1);
-        assert_eq!(two.words[0].id, "dddd");
-        assert_eq!(two.next, None);
+        assert_eq!(two.words.len(), 2);
+        let three = db.highlight_words(None, two.next, 2).unwrap();
+        assert_eq!(three.words.len(), 1);
+        assert_eq!(three.words[0].id, "eeee");
+        assert_eq!(three.next, None);
         // Another topic has none of them.
         let topic: i64 = db
             .conn
@@ -750,7 +776,7 @@ mod tests {
                 .unwrap()
                 .words
                 .len(),
-            3
+            5
         );
         assert!(
             db.highlight_words(Some(topic + 99), None, 500)
@@ -830,8 +856,13 @@ mod tests {
             .unwrap();
         assert!(content.contains("A ==cup=={id=aaaa} of tea. A ==cup=={blue}."));
         let words = db.highlight_words(None, None, 500).unwrap().words;
-        assert_eq!(words.len(), 1);
-        assert_eq!(words[0].note, "taza");
+        // Both highlights are listed; only the first keeps the id and the note.
+        assert_eq!(words.len(), 2);
+        assert_eq!(
+            (words[0].id.as_str(), words[0].note.as_str()),
+            ("aaaa", "taza")
+        );
+        assert_eq!((words[1].id.as_str(), words[1].note.as_str()), ("", ""));
     }
 
     #[test]
@@ -855,7 +886,9 @@ mod tests {
         db.create_highlight_cards(note, &[card("bbbb")], 2).unwrap();
         let words = db.highlight_words(None, None, 500).unwrap().words;
         let ids: Vec<&str> = words.iter().map(|w| w.id.as_str()).collect();
-        assert_eq!(ids, ["bbbb"]);
+        // The repeated id carries nothing, and the listing says which highlight is which by its number.
+        assert_eq!(ids, ["", "bbbb", ""]);
+        assert!(words.iter().all(|w| w.note.is_empty() || w.id == "bbbb"));
         // Only "tea" has a card; "cup" and "milk" are looked up by their own text.
         assert_eq!(db.highlight_cards_made(note).unwrap(), [1]);
     }

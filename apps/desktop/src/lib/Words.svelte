@@ -8,9 +8,9 @@
   import { escapeMarkdown, phraseFront } from "./escapeMarkdown";
   import { t } from "./i18n.svelte";
 
-  // The highlights of every note that carry a learning status or a note, in one list: one row per highlight, so a word
-  // highlighted in several places is listed (and counted) once for each, with its own note and status. The core reads only the notes
-  // that have such highlights, a page at a time; the list is read when the screen opens and filtered here, so typing in
+  // Every highlight of every note, in one list: one row per highlight, so a word highlighted in several places is listed
+  // (and counted) once for each, with its own note and status. The core reads only the notes that hold highlights, a page
+  // at a time; the list is read when the screen opens and filtered here, so typing in
   // the filter never asks the core again.
   let { topicPath, openTopic }: { topicPath: (id: number) => string; openTopic: (id: number) => void } = $props();
   const api = useApi();
@@ -23,7 +23,7 @@
   let filter = $state("");
   let status = $state<"all" | HighlightStatus>("all");
 
-  const wordKey = (w: HighlightWord) => `${w.item_id}:${w.id}`;
+  const wordKey = (w: HighlightWord) => `${w.item_id}:${w.index}`;
 
   async function more() {
     if (busy) return;
