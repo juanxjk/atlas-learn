@@ -22,7 +22,9 @@ pub fn title(branch: &str, uncommitted: bool) -> String {
 }
 
 fn git(repo: &Path, args: &[&str]) -> Option<String> {
+    // No optional locks: reading the status must never make a `git add` or `git commit` of the person fail.
     let out = Command::new("git")
+        .arg("--no-optional-locks")
         .arg("-C")
         .arg(repo)
         .args(args)
