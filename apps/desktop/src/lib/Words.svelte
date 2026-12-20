@@ -56,22 +56,51 @@
         (!wanted || w.text.toLowerCase().includes(wanted) || w.note.toLowerCase().includes(wanted) || w.title.toLowerCase().includes(wanted)),
     );
   });
+  // The status tabs, each with how many of the loaded words it holds (the text filter applies within a tab).
+  const TABS: ("all" | HighlightStatus)[] = ["all", "study", "known", ""];
+  const tabName = (tab: "all" | HighlightStatus) => (tab === "all" ? t("words.tabAll") : tab === "study" ? t("phrases.statusStudy") : tab === "known" ? t("phrases.knownBtn") : t("words.noStatus"));
+  const tabCount = $derived(
+    words.reduce((n, w) => ({ ...n, [w.status]: n[w.status] + 1 }), { all: words.length, study: 0, known: 0, "": 0 } as Record<"all" | HighlightStatus, number>),
+  );
+  /** Arrows, Home and End move between the tabs, and the focus follows the one chosen. */
+  function tabKey(event: KeyboardEvent) {
+    const at = TABS.indexOf(status);
+    const next =
+      event.key === "ArrowRight" ? (at + 1) % TABS.length : event.key === "ArrowLeft" ? (at + TABS.length - 1) % TABS.length : event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    status = TABS[next];
+    (event.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
+  }
   const statusName = (s: HighlightStatus) => (s === "study" ? t("phrases.statusStudy") : s === "known" ? t("phrases.knownBtn") : t("phrases.statusNone"));
 </script>
 
 <h2>{t("words.title")}</h2>
 <p class="text-muted">{t("words.intro")}</p>
-<div class="mb-3 flex flex-wrap items-center gap-2">
-  <input class="field !w-56" type="search" bind:value={filter} placeholder={t("words.filter")} aria-label={t("words.filter")} />
-  <select class="field !w-auto" bind:value={status} aria-label={t("phrases.statusFilter")}>
-    <option value="all">{t("phrases.statusAll")}</option>
-    <option value="study">{t("phrases.statusStudy")}</option>
-    <option value="known">{t("phrases.knownBtn")}</option>
-    <option value="">{t("words.noStatus")}</option>
-  </select>
+<div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line">
+  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <div class="flex gap-3" role="tablist" aria-label={t("words.tabs")} onkeydown={tabKey}>
+    {#each TABS as tab, i (tab)}
+      {@const on = status === tab}
+      <button
+        class="-mb-px cursor-pointer border-0 border-b-2 bg-transparent px-0.5 pb-1.5 pt-1 text-[.9rem] {on ? 'border-accent font-medium text-ink' : 'border-transparent text-muted hover:text-ink'}"
+        role="tab"
+        id="words-tab-{i}"
+        data-tab={i}
+        aria-selected={on}
+        aria-controls="words-panel"
+        tabindex={on ? 0 : -1}
+        onclick={() => (status = tab)}
+      >
+        {tabName(tab)}{#if loaded}{" "}<span class="ml-0.5 text-[.8rem] text-muted">{tabCount[tab]}</span>{/if}
+      </button>
+    {/each}
+  </div>
+  <input class="field !w-56 mb-1.5" type="search" bind:value={filter} placeholder={t("words.filter")} aria-label={t("words.filter")} />
   {#if loaded}<small class="text-muted" role="status">{t("words.count", { count: shown.length })}</small>{/if}
 </div>
 {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
+<div role="tabpanel" id="words-panel" aria-labelledby="words-tab-{TABS.indexOf(status)}">
 {#if loaded && words.length === 0}
   <p>{t("words.empty")}</p>
 {:else if loaded}
@@ -102,3 +131,4 @@
     <button class="btn mt-3" disabled={busy} onclick={more}>{t("words.more")}</button>
   {/if}
 {/if}
+</div>

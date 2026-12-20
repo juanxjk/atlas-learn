@@ -694,6 +694,8 @@ export const en = {
   "words.empty": "No words yet. In a note, highlight a word and choose To learn, Known or Note.",
   "words.open": "Open the topic {topic}",
   "words.more": "Show more",
+  "words.tabAll": "All",
+  "words.tabs": "Words by learning status",
   "words.noMatch": "No highlights match.",
   "words.noMatchMore": "No highlights match among those loaded so far. Choose Show more to look further.",
   "phrases.noMatch": "No highlights match.",

@@ -35,13 +35,12 @@ describe("the Words screen", () => {
     const { target, openTopic } = await open();
     expect(api.highlightWords).toHaveBeenCalledTimes(1);
     expect(texts(target)).toEqual(["tea", "cup", "milk"]);
-    const status = target.querySelector<HTMLSelectElement>("select")!;
-    status.value = "study";
-    status.dispatchEvent(new Event("change", { bubbles: true }));
+    const tab = (name: string) => [...target.querySelectorAll<HTMLElement>("[role=tab]")].find((b) => b.textContent?.startsWith(name))!;
+    tab("To learn").click();
     flushSync();
     expect(texts(target)).toEqual(["tea"]);
-    status.value = "all";
-    status.dispatchEvent(new Event("change", { bubbles: true }));
+    tab("All").click();
+    flushSync();
     const filter = target.querySelector<HTMLInputElement>("input[type=search]")!;
     filter.value = "leite";
     filter.dispatchEvent(new Event("input", { bubbles: true }));
@@ -77,6 +76,29 @@ describe("the Words screen", () => {
     await settle();
     flushSync();
     expect(texts(target)).toEqual(["tea", "cup"]);
+  });
+
+  it("shows each status as a tab with its count, moved through with the arrow keys", async () => {
+    const { target } = await open();
+    const tabs = () => [...target.querySelectorAll<HTMLElement>("[role=tablist] [role=tab]")];
+    expect(tabs().map((b) => b.textContent?.replace(/\s+/g, " ").trim())).toEqual(["All 3", "To learn 1", "Known 1", "Note only 1"]);
+    expect(tabs().map((b) => [b.getAttribute("aria-selected"), b.tabIndex])).toEqual([
+      ["true", 0],
+      ["false", -1],
+      ["false", -1],
+      ["false", -1],
+    ]);
+    expect(target.querySelector("[role=tabpanel]")!.getAttribute("aria-labelledby")).toBe(tabs()[0].id);
+    tabs()[0].focus();
+    target.querySelector("[role=tablist]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    flushSync();
+    expect(tabs()[3].getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tabs()[3]);
+    expect(texts(target)).toEqual(["milk"]);
+    target.querySelector("[role=tablist]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    flushSync();
+    expect(texts(target)).toEqual(["tea", "cup", "milk"]);
+    expect(target.querySelector("select")).toBeNull();
   });
 
   it("says when the filter matches nothing, and that more may match after Show more", async () => {
