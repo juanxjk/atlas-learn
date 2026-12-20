@@ -68,6 +68,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- The script and code editors look like a code editor: roomier text, a shaded line-number gutter, a highlighted current line, matching brackets and fold arrows.
 - About is now a tab of Settings, next to General, instead of a separate screen.
 - The note editor shows the editor or the preview in two tabs instead of side by side, and remembers your choice.
 - For contributors: the technical documentation is now public in `docs/`, and agents and contributors are told to read it first and update it with their code.

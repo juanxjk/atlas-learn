@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { LanguageDescription, syntaxHighlighting } from "@codemirror/language";
+  import { foldGutter, LanguageDescription, syntaxHighlighting } from "@codemirror/language";
   import { languages } from "@codemirror/language-data";
   import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
-  import { EditorView, keymap, lineNumbers } from "@codemirror/view";
+  import { EditorView, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
   import { classHighlighter } from "@lezer/highlight";
   import { onMount } from "svelte";
   import { lineBreak } from "./codeDraft";
@@ -93,6 +93,8 @@
           run ? Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (run?.(), true) }])) : [],
           editorSetup({ words: true }),
           lineNumbers(),
+          highlightActiveLineGutter(),
+          foldGutter({ openText: "⌄", closedText: "›" }),
           syntax.of(loaded),
           // Sandbox globals only make sense for scripts the runner runs, not for saved code files.
           filename ? [] : EditorState.languageData.of(() => [{ autocomplete: names }]),
@@ -116,5 +118,5 @@
 {#if locked}
   <p id={noteId} class="mt-0 mb-1 text-[.85rem]" role="note">{t("script.mixedBreaks")}</p>
 {/if}
-<div class="editor" bind:this={host}></div>
+<div class="editor code" bind:this={host}></div>
 <p id={hintId} class="mt-1 mb-0 text-[.8rem] text-muted">{leaveHint()}</p>
