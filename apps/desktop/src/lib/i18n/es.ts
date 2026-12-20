@@ -680,4 +680,13 @@ export const es: Record<Entry, string> = {
   "phrases.cardsCreate": "Crear tarjetas ({count})",
   "phrases.cardsNeedFirst": "Escribe antes una nota para cada palabra marcada.",
   "phrases.cardsDone": "Tarjetas creadas: {added}. Ya existían: {skipped}.",
+  "workspace.words": "Palabras",
+  "words.title": "Palabras",
+  "words.intro": "Todos los resaltados que marcaste como por aprender o ya sé, o en los que escribiste una nota, en todas tus notas.",
+  "words.filter": "Filtrar por palabra, nota o título",
+  "words.noStatus": "Sin estado, con nota",
+  "words.count": "{count} mostradas",
+  "words.empty": "Todavía no hay palabras. En una nota, resalta una palabra y elige Por aprender, Ya sé o Nota.",
+  "words.open": "Abrir el tema {topic}",
+  "words.more": "Mostrar más",
 };

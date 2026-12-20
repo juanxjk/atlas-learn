@@ -680,6 +680,15 @@ export const en = {
   "phrases.cardsCreate": "Create cards ({count})",
   "phrases.cardsNeedFirst": "Write a note for each ticked word first.",
   "phrases.cardsDone": "Cards created: {added}. Already there: {skipped}.",
+  "workspace.words": "Words",
+  "words.title": "Words",
+  "words.intro": "Every highlight you marked to learn or known, or wrote a note on, in all your notes.",
+  "words.filter": "Filter by word, note or title",
+  "words.noStatus": "No status, with a note",
+  "words.count": "{count} shown",
+  "words.empty": "No words yet. In a note, highlight a word and choose To learn, Known or Note.",
+  "words.open": "Open the topic {topic}",
+  "words.more": "Show more",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

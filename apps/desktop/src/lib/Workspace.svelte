@@ -10,6 +10,7 @@
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import Terminal from "@lucide/svelte/icons/terminal";
   import Upload from "@lucide/svelte/icons/upload";
+  import WholeWord from "@lucide/svelte/icons/whole-word";
   import { onMount, untrack } from "svelte";
   import Help from "./Help.svelte";
   import { appVersion, failure, type Topic } from "./api";
@@ -35,6 +36,7 @@
   import Drill from "./Drill.svelte";
   import Exam from "./Exam.svelte";
   import Import from "./Import.svelte";
+  import Words from "./Words.svelte";
   import TopicDialog from "./TopicDialog.svelte";
   import TopicTree from "./TopicTree.svelte";
   import { discard, leave, unsaved } from "./unsaved.svelte";
@@ -55,9 +57,9 @@
     open("settings");
   }
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "agents";
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "agents" | "words";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings" || v === "agents";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings" || v === "agents" || v === "words";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -186,6 +188,7 @@
     }
     add("new-topic", t("workspace.newTopic"), () => (addingTop = true));
     add("challenges", t("workspace.challenges"), () => challenges(null));
+    add("words", t("workspace.words"), () => open("words"));
     add("run", t("workspace.scratchpad"), () => open("run"));
     add("import", t("workspace.import"), openImport);
     add("agents", t("workspace.agents"), () => open("agents"));
@@ -232,6 +235,7 @@
     {/if}
     <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} />
     <button class="nav-item" aria-current={view === "challenges"} onclick={() => challenges(null)}><Code size={16} /> {t("workspace.challenges")}</button>
+    <button class="nav-item" aria-current={view === "words"} onclick={() => open("words")}><WholeWord size={16} /> {t("workspace.words")}</button>
     <button class="nav-item" aria-current={view === "run"} onclick={() => open("run")}><Terminal size={16} /> {t("workspace.scratchpad")}</button>
     <button class="nav-item" aria-current={view === "import"} onclick={openImport}><Upload size={16} /> {t("workspace.import")}</button>
     <button class="nav-item" aria-current={view === "agents"} onclick={() => open("agents")}><Bot size={16} /> {t("workspace.agents")}</button>
@@ -272,6 +276,8 @@
           <ChallengeRunner {profile} id={challenge} back={() => challenges(null)} />
         {/key}
       {/if}
+    {:else if view === "words"}
+      <Words topicPath={(id) => flatten(topics).find((e) => e.id === id)?.path ?? ""} openTopic={select} />
     {:else if view === "help"}
       <Help />
     {:else if view === "profiles"}

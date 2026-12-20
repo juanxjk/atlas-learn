@@ -680,4 +680,13 @@ export const ptBR: Record<Entry, string> = {
   "phrases.cardsCreate": "Criar cartões ({count})",
   "phrases.cardsNeedFirst": "Escreva antes uma nota para cada palavra marcada.",
   "phrases.cardsDone": "Cartões criados: {added}. Já existiam: {skipped}.",
+  "workspace.words": "Palavras",
+  "words.title": "Palavras",
+  "words.intro": "Todos os destaques que você marcou como a aprender ou já sei, ou em que escreveu uma nota, em todas as suas notas.",
+  "words.filter": "Filtrar por palavra, nota ou título",
+  "words.noStatus": "Sem status, com nota",
+  "words.count": "{count} mostradas",
+  "words.empty": "Ainda não há palavras. Em uma nota, destaque uma palavra e escolha A aprender, Já sei ou Nota.",
+  "words.open": "Abrir o tópico {topic}",
+  "words.more": "Mostrar mais",
 };
