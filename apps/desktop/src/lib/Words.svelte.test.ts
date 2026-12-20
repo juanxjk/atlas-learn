@@ -4,13 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { outside } from "./outside.svelte";
 import Words from "./Words.svelte";
 
-const word = (item_id: number, id: string, text: string, status: "" | "study" | "known", note = "") => ({ item_id, topic_id: 2, title: `Note ${item_id}`, id, text, note, status, card: false });
+let at = 0;
+const word = (item_id: number, id: string, text: string, status: "" | "study" | "known", note = "") => ({ item_id, topic_id: 2, title: `Note ${item_id}`, index: at++, id, text, note, status, card: false });
 const api = {
   createHighlightCards: vi.fn(async (_item: number, cards: unknown[]) => ({ added: cards.length, skipped: 0 })),
   highlightWords: vi.fn(async (_topic: number | null, after: { item_id: number; skip: number } | null) =>
     after
       ? { words: [word(9, "zzzz", "later", "known")], next: null }
-      : { words: [word(1, "aaaa", "tea", "study", "chá"), word(1, "bbbb", "cup", "known"), word(3, "cccc", "milk", "", "leite")], next: { item_id: 9, skip: 0 } },
+      : { words: [word(1, "aaaa", "tea", "study", "chá"), word(1, "bbbb", "cup", "known"), word(3, "cccc", "milk", "", "leite"), word(3, "", "plain", "")], next: { item_id: 9, skip: 0 } },
   ),
 };
 vi.mock("./context", () => ({ useApi: () => api }));
@@ -23,20 +24,21 @@ afterEach(() => {
 
 async function open() {
   const openTopic = vi.fn();
+  const openNote = vi.fn();
   const target = document.body.appendChild(document.createElement("div"));
-  mounted.push(mount(Words, { target, props: { topicPath: () => "Languages > English", openTopic } }));
+  mounted.push(mount(Words, { target, props: { topicPath: () => "Languages > English", openTopic, openNote } }));
   await settle();
   flushSync();
-  return { target, openTopic };
+  return { target, openTopic, openNote };
 }
 const texts = (target: HTMLElement) => [...target.querySelectorAll("li strong")].map((s) => s.textContent);
 
 describe("the Words screen", () => {
   it("lists the words of every note once, filters them here, and loads more on request", async () => {
     api.highlightWords.mockClear();
-    const { target, openTopic } = await open();
+    const { target, openTopic, openNote } = await open();
     expect(api.highlightWords).toHaveBeenCalledTimes(1);
-    expect(texts(target)).toEqual(["tea", "cup", "milk"]);
+    expect(texts(target)).toEqual(["tea", "cup", "milk", "plain"]);
     const tab = (name: string) => [...target.querySelectorAll<HTMLElement>("[role=tab]")].find((b) => b.textContent?.startsWith(name))!;
     tab("To learn").click();
     flushSync();
@@ -57,21 +59,27 @@ describe("the Words screen", () => {
     await settle();
     flushSync();
     expect(api.highlightWords).toHaveBeenLastCalledWith(null, { item_id: 9, skip: 0 });
-    expect(texts(target)).toEqual(["tea", "cup", "milk", "later"]);
+    expect(texts(target)).toEqual(["tea", "cup", "milk", "plain", "later"]);
     expect(target.textContent).not.toContain("Show more");
-    // The link is the topic's: the note's title is plain text beside it.
+    // The topic link opens the topic.
     const link = target.querySelector<HTMLElement>("li button[title^=\"Open the topic\"]")!;
     expect(link.textContent).toBe("Languages > English");
     expect(link.title).toBe("Open the topic Languages > English");
-    expect(target.textContent).toContain("Highlights shown: 4");
+    expect(target.textContent).toContain("Highlights shown: 5");
     link.click();
     expect(openTopic).toHaveBeenCalledWith(2);
+    // The note's title opens the note itself, in its topic.
+    const note = target.querySelector<HTMLElement>('li button[title^="Open the note"]')!;
+    expect(note.textContent).toBe("Note 1");
+    note.click();
+    expect(openNote).toHaveBeenCalledWith(2, 1);
   });
 
   it("lists a word once when a page gives it again", async () => {
+    const tea = word(1, "aaaa", "tea", "study");
     api.highlightWords
-      .mockImplementationOnce(async () => ({ words: [word(1, "aaaa", "tea", "study"), word(1, "aaaa", "tea", "study")], next: { item_id: 1, skip: 1 } }))
-      .mockImplementationOnce(async () => ({ words: [word(1, "aaaa", "tea", "study"), word(2, "bbbb", "cup", "known")], next: null }));
+      .mockImplementationOnce(async () => ({ words: [tea, tea], next: { item_id: 1, skip: 1 } }))
+      .mockImplementationOnce(async () => ({ words: [tea, word(2, "bbbb", "cup", "known")], next: null }));
     const { target } = await open();
     expect(texts(target)).toEqual(["tea"]);
     ([...target.querySelectorAll("button")].find((b) => b.textContent?.includes("Show more")) as HTMLElement).click();
@@ -83,7 +91,7 @@ describe("the Words screen", () => {
   it("shows each status as a tab with its count, moved through with the arrow keys", async () => {
     const { target } = await open();
     const tabs = () => [...target.querySelectorAll<HTMLElement>("[role=tablist] [role=tab]")];
-    expect(tabs().map((b) => b.textContent?.replace(/\s+/g, " ").trim())).toEqual(["All 3", "To learn 1", "Known 1", "Note only 1"]);
+    expect(tabs().map((b) => b.textContent?.replace(/\s+/g, " ").trim())).toEqual(["All 4", "To learn 1", "Known 1", "No status 2"]);
     expect(tabs().map((b) => [b.getAttribute("aria-selected"), b.tabIndex])).toEqual([
       ["true", 0],
       ["false", -1],
@@ -96,10 +104,10 @@ describe("the Words screen", () => {
     flushSync();
     expect(tabs()[3].getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(tabs()[3]);
-    expect(texts(target)).toEqual(["milk"]);
+    expect(texts(target)).toEqual(["milk", "plain"]);
     target.querySelector("[role=tablist]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     flushSync();
-    expect(texts(target)).toEqual(["tea", "cup", "milk"]);
+    expect(texts(target)).toEqual(["tea", "cup", "milk", "plain"]);
     expect(target.querySelector("select")).toBeNull();
   });
 
@@ -156,6 +164,6 @@ describe("the Words screen", () => {
     flushSync();
     expect(api.highlightWords).toHaveBeenCalledTimes(2);
     expect(api.highlightWords).toHaveBeenLastCalledWith(null, null);
-    expect(texts(target)).toEqual(["tea", "cup", "milk"]);
+    expect(texts(target)).toEqual(["tea", "cup", "milk", "plain"]);
   });
 });
