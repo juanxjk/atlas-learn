@@ -1178,11 +1178,14 @@
             {/if}
             {#if itemId !== undefined}
               {@const status = statusOf(marker)}
-              <div class="inline-flex shrink-0" role="group" aria-label={t("phrases.statusRow", { phrase: short(textOf(marker)) })}>
+              <div class="relative inline-grid shrink-0 grid-cols-2 rounded-full border border-line bg-bg p-0.5" role="group" aria-label={t("phrases.statusRow", { phrase: short(textOf(marker)) })}>
+                <span
+                  class="pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full border border-accent bg-accent/15 transition-[transform,opacity] duration-150 motion-reduce:transition-none {status === 'known' ? 'translate-x-full' : ''} {status ? 'opacity-100' : 'opacity-0'}"
+                  aria-hidden="true"
+                ></span>
                 {#each ["study", "known"] as const as choice (choice)}
                   <button
-                    class="btn !gap-1 !px-2 !py-1 text-[.8rem] {choice === 'study' ? '!rounded-r-none' : '!rounded-l-none !border-l-0'}"
-                    class:active={status === choice}
+                    class="relative z-10 inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full border-0 bg-transparent px-2 py-0.5 text-[.8rem] transition-colors hover:text-accent {status === choice ? 'font-medium text-accent' : 'text-muted'}"
                     aria-pressed={status === choice}
                     data-status-toggle={choice}
                     title={status === choice ? t("phrases.statusNoneTitle") : choice === "study" ? t("phrases.studyTitle") : t("phrases.knownTitle")}
