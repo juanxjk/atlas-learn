@@ -1,0 +1,17 @@
+2 [1,2,3]
+undefined true
+undefined
+undefined var ignores blocks
+ReferenceError: the temporal dead zone
+TypeError: a const cannot be assigned again
+undefined object boolean number bigint string symbol object object function
+true false true false
+false true true false
+-Infinity false true
+FFFFFFFFTTT
+1000000 255 5 15 1000 0.30000000000000004
+false true
+NaN 42 0 0 5
+42 255 3.14 NaN
+9007199254740991 true 11111111
+1234.57 1.2e-4 ff

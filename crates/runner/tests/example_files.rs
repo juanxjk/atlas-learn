@@ -24,6 +24,24 @@ const LUA: &[&str] = &[
     "utf8-text",
 ];
 
+const JAVASCRIPT: &[&str] = &[
+    "variables-types",
+    "strings-templates",
+    "functions-closures",
+    "destructuring-operators",
+    "control-flow-labels",
+    "classes",
+    "iterators-generators",
+    "async-promises",
+    "collections",
+    "arrays-objects",
+    "symbols-proxy-reflect",
+    "bigint-typed-arrays",
+    "regex",
+    "json-date",
+    "errors",
+];
+
 /// Names the sandbox does not have, or that would make the output change between runs.
 const LUA_FORBIDDEN: &[&str] = &[
     "io.",
@@ -34,6 +52,18 @@ const LUA_FORBIDDEN: &[&str] = &[
     "dofile",
     "debug.",
     "collectgarbage",
+];
+const JS_FORBIDDEN: &[&str] = &[
+    "import ",
+    "require(",
+    "setTimeout",
+    "setInterval",
+    "fetch(",
+    "Date.now",
+    "new Date()",
+    "Math.random",
+    "performance.",
+    "process.",
 ];
 
 fn root() -> PathBuf {
@@ -126,4 +156,29 @@ fn has_os_call(source: &str) -> bool {
 #[test]
 fn lua_examples_run_and_match_their_output() {
     check_language("lua", "lua", Language::Lua, LUA, LUA_FORBIDDEN);
+}
+
+#[test]
+fn javascript_examples_run_and_match_their_output() {
+    check_language(
+        "javascript",
+        "js",
+        Language::Javascript,
+        JAVASCRIPT,
+        JS_FORBIDDEN,
+    );
+}
+
+#[test]
+fn only_the_two_language_folders_exist() {
+    let folders: BTreeSet<String> = fs::read_dir(root())
+        .unwrap()
+        .map(|e| e.unwrap())
+        .filter(|e| e.path().is_dir())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        folders,
+        BTreeSet::from(["javascript".to_string(), "lua".to_string()])
+    );
 }

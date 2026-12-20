@@ -1,0 +1,13 @@
+circle #1 area 3.14 (round)
+square #2 area 9.00
+secret of circle 1
+2 2 shape
+RangeError negative
+Shape is abstract
+true false 1 2
+true true false
+[object Shape] [object Shape]
+function true Circle
+name,r {"name":"circle","r":2}
+TypeError
+<square> 3
