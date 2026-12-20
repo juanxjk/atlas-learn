@@ -681,6 +681,8 @@ export const en = {
   "phrases.cardsMade": "card made",
   "phrases.cardsCreate": "Create cards ({count})",
   "phrases.cardsNeedFirst": "Write a note for each ticked word first.",
+  "phrases.cardsSelectNoted": "Select words with a note",
+  "phrases.cardsAllMade": "Every word here already has its card.",
   "phrases.cardsDone": "Cards created: {added}.",
   "phrases.cardsDoneSkipped": "Cards created: {added}. Already there: {skipped}.",
   "workspace.words": "Words",

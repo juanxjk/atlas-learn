@@ -681,6 +681,8 @@ export const es: Record<Entry, string> = {
   "phrases.cardsMade": "tarjeta creada",
   "phrases.cardsCreate": "Crear tarjetas ({count})",
   "phrases.cardsNeedFirst": "Escribe antes una nota para cada palabra marcada.",
+  "phrases.cardsSelectNoted": "Seleccionar palabras con nota",
+  "phrases.cardsAllMade": "Todas las palabras de aquí ya tienen su tarjeta.",
   "phrases.cardsDone": "Tarjetas creadas: {added}.",
   "phrases.cardsDoneSkipped": "Tarjetas creadas: {added}. Ya existían: {skipped}.",
   "workspace.words": "Palabras",

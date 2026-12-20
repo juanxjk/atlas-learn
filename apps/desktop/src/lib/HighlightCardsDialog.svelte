@@ -54,7 +54,7 @@
   const ticked = $derived(rows.filter((r) => r.checked && !r.made));
   const missing = $derived(ticked.some((r) => r.note.trim() === ""));
   const open = $derived(rows.filter((r) => !r.made));
-  // "Select all" ticks the words that are not known yet and have a note, so that is what it counts.
+  // "Select words with a note" ticks the words that are not known yet and have a note, so that is what it counts.
   const tickable = $derived(open.filter((r) => r.status !== "known" && r.note.trim() !== ""));
   const allTicked = $derived(tickable.length > 0 && tickable.every((r) => r.checked));
 
@@ -68,8 +68,7 @@
 
   async function create(event: Event) {
     event.preventDefault();
-    if (busy || ticked.length === 0) return;
-    if (missing) return void (error = t("phrases.cardsNeedFirst"));
+    if (busy || ticked.length === 0 || missing) return;
     busy = true;
     error = "";
     try {
@@ -109,9 +108,10 @@
     {#if open.length > 1}
       <label class="mt-2 inline-flex items-center gap-2">
         <input type="checkbox" checked={allTicked} onchange={(e) => tickAll(e.currentTarget.checked)} />
-        {t("phrases.selectAll")}
+        {t("phrases.cardsSelectNoted")}
       </label>
     {/if}
+    {#if rows.length > 0 && open.length === 0}<p class="text-muted m-0 mt-2 text-[.85rem]">{t("phrases.cardsAllMade")}</p>{/if}
     <ul class="m-0 mt-2 max-h-[55vh] list-none overflow-auto p-0">
       {#each rows as row (row.index)}
         <li class="border-t border-line py-2" class:opacity-60={row.made}>
@@ -142,7 +142,8 @@
     {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
     <div class="actions">
       <button class="btn" type="button" disabled={busy} onclick={() => dialog.close()}>{t("common.cancel")}</button>
-      <button class="btn-primary" disabled={busy || ticked.length === 0}><Layers size={16} /> {t("phrases.cardsCreate", { count: ticked.length })}</button>
+      <!-- A ticked word with no note holds the button, and its title says why: each such row also says "needs a note". -->
+      <button class="btn-primary" disabled={busy || ticked.length === 0 || missing} title={missing ? t("phrases.cardsNeedFirst") : undefined}><Layers size={16} /> {t("phrases.cardsCreate", { count: ticked.length })}</button>
     </div>
   </form>
 </dialog>

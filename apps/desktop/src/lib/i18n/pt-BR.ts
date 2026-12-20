@@ -681,6 +681,8 @@ export const ptBR: Record<Entry, string> = {
   "phrases.cardsMade": "cartão criado",
   "phrases.cardsCreate": "Criar cartões ({count})",
   "phrases.cardsNeedFirst": "Escreva antes uma nota para cada palavra marcada.",
+  "phrases.cardsSelectNoted": "Selecionar palavras com nota",
+  "phrases.cardsAllMade": "Todas as palavras daqui já têm cartão.",
   "phrases.cardsDone": "Cartões criados: {added}.",
   "phrases.cardsDoneSkipped": "Cartões criados: {added}. Já existiam: {skipped}.",
   "workspace.words": "Palavras",
