@@ -3,14 +3,20 @@
   import Save from "@lucide/svelte/icons/save";
   import Trash from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
-  import { onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import { failure, type CodeItem, type Failure } from "./api";
-  import { MAX_FILES, draftChanged, fileChanged, fromDraft, newFile, setFirstLanguage, toDraft } from "./codeDraft";
+  import { failure, type CodeItem, type Failure, type Outcome } from "./api";
+  import { consentKey } from "./codeConsent";
+  import { MAX_FILES, draftChanged, fileChanged, fromDraft, newFile, runLanguage, setFirstLanguage, toDraft, type DraftFile } from "./codeDraft";
+  import CodeWorkbench from "./CodeWorkbench.svelte";
+  import ConsentGate from "./ConsentGate.svelte";
   import { useApi } from "./context";
+  import { drafts } from "./drafts.svelte";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
-  import ScriptEditor from "./ScriptEditor.svelte";
+  import { profiles } from "./profiles.svelte";
+  import RunOutput from "./RunOutput.svelte";
+  import { createRunSession } from "./runSession.svelte";
   import TagInput from "./TagInput.svelte";
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
   import { leave, unsaved } from "./unsaved.svelte";
@@ -37,6 +43,31 @@
   let root: HTMLElement;
   let titleInput: HTMLInputElement;
   let nameInput: HTMLInputElement;
+
+  /** The title, description and tags fold away to leave the room to the code. */
+  let metaOpen = $state(true);
+
+  // Running: only the file the user is looking at, only on Run or Mod-Enter, only through the runner.
+  const session = createRunSession();
+  let outcome = $state<Outcome | null>(null);
+  /** The name the file had when the run started, so the output keeps saying whose it is after a rename. */
+  let ranFile = $state("");
+  // Code the user made here runs freely. Code that came in any other way (an import, a study from GitHub, an example) runs after they say they read it.
+  const own = start === null || start.own === true;
+  const consentId = start ? consentKey(profiles.list?.active ?? "", start.id, start.revision, start.content.files) : "";
+  let ticked = $derived(own || drafts.accepted[consentId] === true);
+  const blockedFor = (f: DraftFile) => (!runLanguage(f.name) ? t("run.notRunnable") : ticked ? "" : t("runner.mustTick"));
+
+  async function runFile(f: DraftFile) {
+    const language = runLanguage(f.name);
+    if (!language || !ticked || session.running) return;
+    ranFile = f.name;
+    outcome = null;
+    outcome = (await session.script(language, f.content)) ?? null;
+  }
+
+  // Leaving the editor does not leave a script behind.
+  onDestroy(() => session.dispose());
 
   // The editor replaces the list, which may have been scrolled far down.
   onMount(() => {
@@ -122,6 +153,8 @@
       close(true);
     } catch (e) {
       problem = failure(e);
+      // A complaint about the title, the description or the tags must not hide behind a folded header.
+      if (problem.details.some((line) => !line.startsWith("file"))) metaOpen = true;
     }
     busy = false;
   }
@@ -129,28 +162,46 @@
 
 <svelte:window onkeydowncapture={onkey} />
 
-<article class="panel code-page" bind:this={root}>
-  <h3>{start ? t("code.edit") : t("code.new")}</h3>
-  <p class="text-muted text-[.8rem]">{t("code.intro")}</p>
-  <label>{t("code.title")} <input class="field" type="text" bind:value={draft.title} bind:this={titleInput} /></label>
-  <label>{t("code.description")} <textarea class="field" rows="3" bind:value={draft.description}></textarea></label>
-  {#if draft.description.trim()}
-    <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("code.descriptionPreview")}><Markdown source={draft.description} /></section>
+<article class="panel code-page" class:folded={!metaOpen} bind:this={root}>
+  <div class="flex items-center justify-between gap-2">
+    <h3 class="m-0">{start ? t("code.edit") : t("code.new")}</h3>
+    <button class="btn-sm" aria-expanded={metaOpen} aria-controls="code-details" onclick={() => (metaOpen = !metaOpen)}>
+      {metaOpen ? t("code.hideDetails") : t("code.showDetails")}
+    </button>
+  </div>
+  {#if !metaOpen}<p class="my-1 text-muted [overflow-wrap:anywhere]">{draft.title}</p>{/if}
+  <div id="code-details" hidden={!metaOpen}>
+    <p class="text-muted text-[.8rem]">{t("code.intro")}</p>
+    <label>{t("code.title")} <input class="field" type="text" bind:value={draft.title} bind:this={titleInput} /></label>
+    <label>{t("code.description")} <textarea class="field" rows="3" bind:value={draft.description}></textarea></label>
+    {#if draft.description.trim()}
+      <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("code.descriptionPreview")}><Markdown source={draft.description} /></section>
+    {/if}
+    <div>{t("editor.tags")} <TagInput bind:tags={draft.tags} /></div>
+    {#if !start}
+      <label class="inline-block">
+        {t("code.language")}
+        <select
+          class="select-field ml-1.5"
+          value={draft.files[0]?.name.toLowerCase().endsWith(".js") ? "javascript" : "lua"}
+          onchange={(event) => setFirstLanguage(draft.files, event.currentTarget.value === "javascript" ? "javascript" : "lua")}
+        >
+          <option value="lua">Lua</option>
+          <option value="javascript">JavaScript</option>
+        </select>
+      </label>
+    {/if}
+  </div>
+  {#if !own}
+    <ConsentGate
+      heading={t("code.consentHeading")}
+      body={t("code.consentBody")}
+      label={t("code.accept")}
+      accepted={ticked}
+      accept={(v) => (drafts.accepted[consentId] = v)}
+    />
   {/if}
 
-  {#if !start}
-    <label class="inline-block">
-      {t("code.language")}
-      <select
-        class="select-field ml-1.5"
-        value={draft.files[0]?.name.toLowerCase().endsWith(".js") ? "javascript" : "lua"}
-        onchange={(event) => setFirstLanguage(draft.files, event.currentTarget.value === "javascript" ? "javascript" : "lua")}
-      >
-        <option value="lua">Lua</option>
-        <option value="javascript">JavaScript</option>
-      </select>
-    </label>
-  {/if}
   <div class="code-work">
     <div class="files">
       <ul role="tablist" aria-orientation="horizontal" aria-label={t("code.files")}>
@@ -184,6 +235,8 @@
         <FilePlus size={15} /><span class="sr-only">{t("code.addFile")}</span>
       </button>
     </div>
+  </div>
+  <div class="code-split">
     <div class="file">
       <div class="file-bar">
         <label>{t("code.fileName")} <input class="field" type="text" bind:value={file.name} bind:this={nameInput} spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
@@ -200,20 +253,24 @@
       {#each draft.files as f (f.id)}
         {#if visited.has(f.id)}
           <div role="tabpanel" id="file-panel-{f.id}" aria-labelledby="file-tab-{f.id}" hidden={f.id !== file.id}>
-            <ScriptEditor
+            <CodeWorkbench
               initial={f.content}
               filename={f.name}
               label={t("code.fileContent")}
               active={f.id === file.id}
               change={(text) => (f.content = text)}
+              {session}
+              run={() => runFile(f)}
+              runBlocked={blockedFor(f)}
+              saved
             />
           </div>
         {/if}
       {/each}
     </div>
+    <RunOutput {outcome} error={session.error} title={ranFile ? t("code.outputOf", { name: isolate(ranFile) }) : undefined} />
   </div>
 
-  <div>{t("editor.tags")} <TagInput bind:tags={draft.tags} /></div>
   {#if problem}
     <div role="alert">
       <p class="text-bad">{problem.message}</p>
