@@ -54,7 +54,12 @@
 
   let box = $state<HTMLDivElement>();
   let problem = $state<Failure | null>(null);
-  let hint = $state<string | null>(null);
+  // Why an action was refused: a short tooltip next to the selection for a few seconds, never a line that moves the text.
+  let warn = $state<{ x: number; y: number; bottom: number; below: boolean; text: string } | null>(null);
+  let warnTimer: ReturnType<typeof setTimeout> | undefined;
+  // What a finished action did, when there is nothing to undo: shown in the pill where Undo shows.
+  let notice = $state<string | null>(null);
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   // Set while a change is stored: the buttons that change highlights wait, so a quick second click is not lost.
   let busy = $state(false);
   const markers = $derived(parseMarkers(source));
@@ -167,7 +172,8 @@
   let pickingColor = $state(false);
   let colorBox = $state<HTMLElement>();
   // What the last change replaced, kept for ten seconds so Undo can put it back.
-  let undo = $state<{ body: string; wrote: string; count: number; kind: "removed" | "added" | "changed"; notes: HighlightChange[] } | null>(null);
+  // `label` says what the change did, when it says more than the kind.
+  let undo = $state<{ body: string; wrote: string; count: number; kind: "removed" | "added" | "changed"; notes: HighlightChange[]; label?: string } | null>(null);
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
   let ticked = $state<Set<number>>(new Set());
   let tip = $state<{ x: number; y: number; bottom: number; below: boolean; text: string } | null>(null);
@@ -271,7 +277,10 @@
     return where ? { range, ...where } : null;
   }
 
+  // Where the last toolbar or panel was placed, for a refusal said after it closed.
+  let anchor: DOMRect | undefined;
   const placed = (rect: DOMRect, extra: Partial<NonNullable<typeof pop>> = {}) => {
+    anchor = rect;
     const below = rect.top < 56;
     const x = Math.min(Math.max(rect.left + rect.width / 2, 100), Math.max(100, window.innerWidth - 100));
     return { x, y: below ? rect.bottom + 8 : rect.top - 8, bottom: rect.bottom, below, ...extra };
@@ -282,6 +291,26 @@
     const holder = document.createElement("div");
     holder.innerHTML = render(body);
     return holder.textContent ?? "";
+  }
+
+  /** Says why an action was refused, in a tooltip by the selection (or the last toolbar), gone after a few seconds. */
+  function refuse(text: string) {
+    const chosen = window.getSelection();
+    const range = chosen && chosen.rangeCount > 0 && !chosen.isCollapsed && box && chosen.getRangeAt(0).intersectsNode(box) ? chosen.getRangeAt(0) : null;
+    const rect = range?.getBoundingClientRect() ?? anchor ?? box?.getBoundingClientRect() ?? new DOMRect(window.innerWidth / 2, 80, 0, 0);
+    const below = rect.top < 56;
+    warn = { x: Math.min(Math.max(rect.left + rect.width / 2, 130), Math.max(130, window.innerWidth - 130)), y: below ? rect.bottom + 8 : rect.top - 8, bottom: rect.bottom, below, text };
+    clearTimeout(warnTimer);
+    warnTimer = setTimeout(() => (warn = null), 4000);
+  }
+
+  /** Says what an action did in the pill, with no Undo; it goes after a few seconds. */
+  function tell(text: string) {
+    clearTimeout(undoTimer);
+    undo = null;
+    notice = text;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => (notice = null), 6000);
   }
 
   const REFUSED: Record<string, string> = {
@@ -295,17 +324,17 @@
   async function apply(edit: Edit, kind: "removed" | "added" | "changed", count: number, written: HighlightChange[] = []): Promise<boolean> {
     if (busy) return false;
     problem = null;
-    hint = null;
+    warn = null;
     if (!edit.ok) {
-      hint = t(REFUSED[edit.reason] as "phrases.cannotHere");
+      refuse(t(REFUSED[edit.reason] as "phrases.cannotHere"));
       return false;
     }
     if ([...edit.body].length > MAX_BODY) {
-      hint = t("phrases.tooLarge");
+      refuse(t("phrases.tooLarge"));
       return false;
     }
     if (edit.body !== source && visibleText(edit.body) !== visibleText(source)) {
-      hint = t("phrases.cannotHere");
+      refuse(t("phrases.cannotHere"));
       return false;
     }
     busy = true;
@@ -333,6 +362,7 @@
         // A note changed and the text did not: Undo puts the old note back.
         if (previous.length > 0) {
           clearTimeout(undoTimer);
+          notice = null;
           undo = { body: source, wrote: source, count, kind, notes: previous };
           undoTimer = setTimeout(() => (undo = null), 10_000);
         }
@@ -342,6 +372,7 @@
       // The result is the thing to look at: a selection left over would hide it.
       window.getSelection()?.removeAllRanges();
       clearTimeout(undoTimer);
+      notice = null;
       undo = { body: before, wrote: edit.body, count, kind, notes: previous };
       undoTimer = setTimeout(() => (undo = null), 10_000);
       return true;
@@ -383,7 +414,7 @@
   async function act(action: "highlight" | "note") {
     const chosen = selected();
     if (!chosen) {
-      hint = t("phrases.cannotHere");
+      refuse(t("phrases.cannotHere"));
       return;
     }
     const { from, to } = chosen;
@@ -414,8 +445,8 @@
    */
   async function actStatus(status: "study" | "known") {
     const chosen = selected();
-    if (!chosen) return void (hint = t("phrases.cannotHere"));
-    if (itemId === undefined) return void (hint = t("phrases.saveNoteFirst"));
+    if (!chosen) return refuse(t("phrases.cannotHere"));
+    if (itemId === undefined) return refuse(t("phrases.saveNoteFirst"));
     pop = null;
     const { from, to } = chosen;
     const covering = markers.findIndex((m) => m.textFrom <= from && to <= m.textTo);
@@ -527,7 +558,7 @@
     const marker = index === undefined ? undefined : markers[index];
     if (index === undefined || !marker || text === noteOf(marker)) return;
     if (itemId === undefined) {
-      hint = t("phrases.saveNoteFirst");
+      refuse(t("phrases.saveNoteFirst"));
       return;
     }
     // No note: the highlight forgets its id too, unless it still has a status or a card. A note: the highlight gets an
@@ -557,11 +588,11 @@
     if (chosen.length === 0) return true;
     // One write, all or none, so never more than the core takes at once.
     if (chosen.length > PER_CALL) {
-      hint = t("phrases.wordsTooMany", { max: PER_CALL });
+      refuse(t("phrases.wordsTooMany", { max: PER_CALL }));
       return false;
     }
     if (itemId === undefined) {
-      hint = t("phrases.saveNoteFirst");
+      refuse(t("phrases.saveNoteFirst"));
       return false;
     }
     const taken = new Set(markers.map((m) => m.id).filter(Boolean));
@@ -612,7 +643,7 @@
       }
       if (ids.size) edit = setIds(edit.body, ids);
     }
-    if (await apply(edit, "changed", 1, written)) hint = t("phrases.splitDone", { count: words });
+    if ((await apply(edit, "changed", 1, written)) && undo) undo.label = t("phrases.splitDone", { count: words });
   }
 
   // The cards dialog, with the words it was opened for. Cards are made from a saved text only, so not from a draft.
@@ -655,19 +686,23 @@
     }
     const edit: Edit = ids.size ? setIds(source, ids) : { ok: true, body: source, count: markers.length, copies: [] };
     if (await apply(edit, "changed", chosen.length, written)) return { ids: out };
-    return { error: problem?.message ?? hint ?? t("phrases.cannotHere") };
+    // The dialog says why, so the tooltip behind it is not needed.
+    const why = problem?.message ?? warn?.text ?? t("phrases.cannotHere");
+    warn = null;
+    return { error: why };
   }
   function cardsClosed(report: { added: number; skipped: number } | null) {
     cardsFor = null;
-    if (report) hint = t("phrases.cardsDone", report);
+    // Undo would take back the ids and notes but not the cards, so the result is said with no Undo.
+    if (report) tell(report.skipped ? t("phrases.cardsDoneSkipped", report) : t("phrases.cardsDone", report));
   }
 
   /** Marks every word of the selection as something to learn: one highlight per word. */
   async function markWords() {
     const chosen = selected();
     pop = null;
-    if (!chosen) return void (hint = t("phrases.cannotHere"));
-    if (itemId === undefined) return void (hint = t("phrases.saveNoteFirst"));
+    if (!chosen) return refuse(t("phrases.cannotHere"));
+    if (itemId === undefined) return refuse(t("phrases.saveNoteFirst"));
     const taken = new Set(markers.map((m) => m.id).filter(Boolean));
     const written: HighlightChange[] = [];
     const edit = paintWords(source, chosen.from, chosen.to, defaultColor.value, () => {
@@ -676,8 +711,8 @@
       written.push({ id, status: "study" });
       return id;
     });
-    if (written.length > PER_CALL) return void (hint = t("phrases.wordsTooMany", { max: PER_CALL }));
-    if (await apply(edit, "added", written.length, written)) hint = t("phrases.wordsDone", { count: written.length });
+    if (written.length > PER_CALL) return refuse(t("phrases.wordsTooMany", { max: PER_CALL }));
+    if ((await apply(edit, "added", written.length, written)) && undo) undo.label = t("phrases.wordsDone", { count: written.length });
   }
 
   async function removeTicked() {
@@ -702,7 +737,6 @@
   let copied = $state(false);
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
   async function copyWithoutNotes() {
-    hint = null;
     problem = null;
     try {
       await navigator.clipboard.writeText(stripIds(source));
@@ -955,15 +989,18 @@
     <!-- Your own highlights, counted by word: never a share of the text, which would call everything not highlighted unknown. -->
     <p class="m-0 mt-1 text-[.85rem]" role="status" aria-live="polite">{t("phrases.known", { count: counts.known })} · {t("phrases.toLearn", { count: counts.study })}</p>
   {/if}
-  {#if hint}<p class="text-muted" role="status">{hint}</p>{/if}
-  {#if undo && undo.wrote === source}
+  {#if notice || (undo && undo.wrote === source)}
     <div
       class="phrase-undo fixed bottom-5 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg border border-line px-4 py-2.5 shadow-lg"
       style="background: var(--panel); color: var(--text);"
       role="status"
     >
-      <span>{undo.kind === "removed" ? (undo.count === 1 ? t("phrases.removedOne") : t("phrases.removedN", { count: undo.count })) : undo.kind === "added" ? t("phrases.highlighted") : t("phrases.changed")}</span>
-      <button class="btn-primary !px-3 !py-1 text-[.9rem]" onclick={undoLast}>{t("phrases.undo")}</button>
+      {#if notice || !undo}
+        <span>{notice}</span>
+      {:else}
+        <span>{undo.label ?? (undo.kind === "removed" ? (undo.count === 1 ? t("phrases.removedOne") : t("phrases.removedN", { count: undo.count })) : undo.kind === "added" ? t("phrases.highlighted") : t("phrases.changed"))}</span>
+        <button class="btn-primary !px-3 !py-1 text-[.9rem]" onclick={undoLast}>{t("phrases.undo")}</button>
+      {/if}
     </div>
   {/if}
   {#if problem}<p class="text-bad" role="alert">{problem.message}</p>{/if}
@@ -998,6 +1035,15 @@
     onmouseout={unhover}
     onmouseleave={hideTip}
   ><Markdown {source} /></div>
+
+  {#if warn && !listOpen}
+    <div
+      role="status"
+      class="phrase-tip phrase-warn pointer-events-none fixed z-50 w-max max-w-[min(20rem,calc(100vw-2rem))] rounded-lg border border-line px-2.5 py-1.5 text-[.85rem] leading-snug shadow-lg"
+      use:fit={warn}
+      style="left: {warn.x}px; top: {warn.y}px; transform: translate(-50%, {warn.below ? '0' : '-100%'}); background: var(--panel); color: var(--text);"
+    >{warn.text}</div>
+  {/if}
 
   {#if tip}
     <div
@@ -1144,7 +1190,10 @@
         {/if}
         <button class="tool-btn" aria-label={t("phrases.listClose")} onclick={() => (listOpen = false)}><X size={16} /></button>
       </div>
-      <div class="mt-1.5 flex flex-wrap items-center gap-2">
+      <div class="relative mt-1.5 flex flex-wrap items-center gap-2">
+        {#if warn}
+          <div role="status" class="phrase-tip pointer-events-none absolute right-0 top-full z-20 mt-1 w-max max-w-[min(20rem,80vw)] rounded-lg border border-line px-2.5 py-1.5 text-[.85rem] leading-snug shadow-lg" style="background: var(--panel); color: var(--text);">{warn.text}</div>
+        {/if}
         <label class="m-0 inline-flex items-center gap-1.5 text-[.85rem]">
           <input
             type="checkbox"

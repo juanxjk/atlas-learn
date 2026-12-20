@@ -178,7 +178,9 @@ describe("highlighting in the preview", () => {
     named(target, "Highlight").click();
     await settle();
     expect(change).not.toHaveBeenCalled();
-    expect(target.querySelector("[role=status]")?.textContent).toContain("can't be highlighted here");
+    // A tooltip by the selection, never a line pushed into the page.
+    expect(target.querySelector(".phrase-warn[role=status]")?.textContent).toContain("can't be highlighted here");
+    expect(target.querySelector("p[role=status]")).toBeNull();
   });
 
   it("shows a failure to store and does not claim it worked", async () => {
@@ -811,7 +813,10 @@ describe("learning status", () => {
     const ids = [0, 1].map((i) => idIn(lastBody(), i));
     expect(lastBody()).toBe(`Red ==green=={id=${ids[0]}} ==blue=={id=${ids[1]}} sky.`);
     expect(written()).toEqual(ids.map((id) => ({ id, status: "study" })));
-    expect(target.textContent).toContain("2 words marked to learn");
+    // Said in the Undo pill, never as a line in the page.
+    const pill = target.querySelector(".phrase-undo")!;
+    expect(pill.textContent).toContain("2 words marked to learn");
+    expect(pill.textContent).toContain("Undo");
   });
 
   it("offers no Words for a selection that touches a highlight or has one word", async () => {
@@ -878,7 +883,11 @@ describe("cards from the list", () => {
     expect(api.setHighlightNotes).toHaveBeenCalledWith(5, [{ id, note: "chá" }]);
     expect(api.createHighlightCards).toHaveBeenCalledWith(5, [{ id, front: "**tea**\n\n> I drink tea and more Tea today.", back: "chá" }]);
     flushSync();
-    expect(target.textContent).toContain("Cards created: 1. Already there: 0.");
+    // Said in the pill, with no Undo (it would not take the cards back), and with nothing about cards already there.
+    const pill = target.querySelector(".phrase-undo")!;
+    expect(pill.textContent).toContain("Cards created: 1.");
+    expect(pill.textContent).not.toContain("Already there");
+    expect(pill.textContent).not.toContain("Undo");
   });
 
   it("closes the cards dialog when the highlights change under it, so it never acts on other words", async () => {
