@@ -386,6 +386,7 @@ export const ptBR: Record<Entry, string> = {
   "runner.foreign": "Este desafio não veio com o Atlas Learn.",
   "runner.foreignBody": "O código inicial dele foi escrito por outra pessoa. Scripts não recebem funções de arquivo nem de rede, mas ainda não há um ambiente isolado do sistema operacional. Leia o código antes de executar.",
   "runner.accept": "Li o código em {language} e quero executá-lo",
+  "runner.mustTick": "Marque a caixa acima para executar este código.",
   "runner.description": "Descrição",
   "runner.anyOrder": "A ordem da lista retornada não importa.",
   "runner.examples": "Exemplos",

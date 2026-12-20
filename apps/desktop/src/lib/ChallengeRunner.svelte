@@ -1,9 +1,7 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Check from "@lucide/svelte/icons/check";
-  import Play from "@lucide/svelte/icons/play";
   import Send from "@lucide/svelte/icons/send";
-  import Square from "@lucide/svelte/icons/square";
   import { onDestroy, onMount } from "svelte";
   import { failure, type Challenge, type ChallengeRun, type Language } from "./api";
   import { useApi } from "./context";
@@ -12,7 +10,8 @@
   import { difficultyText, formatTime, statusText, summary } from "./judging";
   import Markdown from "./Markdown.svelte";
   import { createRunSession, runnerError } from "./runSession.svelte";
-  import ScriptEditor from "./ScriptEditor.svelte";
+  import CodeWorkbench from "./CodeWorkbench.svelte";
+  import ConsentGate from "./ConsentGate.svelte";
 
   const api = useApi();
 
@@ -94,15 +93,13 @@
     {/if}
   </header>
   {#if challenge && !challenge.shipped}
-    <div class="mb-3 rounded-xl border-2 border-bad px-4 py-2 [&_p]:my-1" role="note">
-      <p>
-        <strong>{t("runner.foreign")}</strong> {t("runner.foreignBody")}
-      </p>
-      <label>
-        <input type="checkbox" bind:checked={() => drafts.accepted[key] === true, (v) => (drafts.accepted[key] = v)} />
-        {t("runner.accept", { language: names[language] })}
-      </label>
-    </div>
+    <ConsentGate
+      heading={t("runner.foreign")}
+      body={t("runner.foreignBody")}
+      label={t("runner.accept", { language: names[language] })}
+      accepted={drafts.accepted[key] === true}
+      accept={(v) => (drafts.accepted[key] = v)}
+    />
   {/if}
   {#if !challenge && error}<p class="text-bad">{error}</p>{/if}
 
@@ -132,33 +129,38 @@
       </section>
 
       <section class="panel solution m-0 min-[900px]:flex min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:overflow-auto min-[900px]:[grid-area:solution]" aria-label={t("runner.solution")}>
-        <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <label>
-            {t("scratch.language")}
-            <select class="select-field ml-1.5" value={language} onchange={(e) => choose(e.currentTarget.value as Language)} disabled={running !== null}>
-              {#each offered as l}<option value={l}>{names[l]}</option>{/each}
-            </select>
-          </label>
-          <div class="flex flex-wrap items-center justify-end gap-1.5">
-            <button class="btn-sm" onclick={reset} onblur={() => (resetting = false)} disabled={running !== null || source === starter}>
-              {resetting ? t("runner.discard") : t("runner.reset")}
-            </button>
-            <button class="btn-sm" onclick={() => session.stop()} disabled={!running}><Square size={15} /> {t("scratch.stop")}</button>
-            <button class="btn-sm" onclick={() => run(false)} disabled={running !== null || !allowed} title={t("runner.runTitle")}>
-              <Play size={15} /> {running === "run" ? t("scratch.running") : t("runner.runExamples")}
-            </button>
-            <button class="btn-primary" onclick={() => run(true)} disabled={running !== null || !allowed}>
-              <Send size={15} /> {running === "submit" ? t("scratch.running") : t("runner.submit")}
-            </button>
-          </div>
-        </div>
         {#key `${key}:${version}`}
-          <ScriptEditor
+          <CodeWorkbench
             initial={source}
             {language}
             change={(text) => (drafts.source[key] = text)}
+            {session}
             run={() => run(false)}
-          />
+            runLabel={t("runner.runExamples")}
+            runTitle={t("runner.runTitle")}
+            runBlocked={allowed ? "" : t("runner.mustTick")}
+            primary={false}
+            compact
+          >
+            {#snippet lead()}
+              <label>
+                {t("scratch.language")}
+                <select class="select-field ml-1.5" value={language} onchange={(e) => choose(e.currentTarget.value as Language)} disabled={running !== null}>
+                  {#each offered as l}<option value={l}>{names[l]}</option>{/each}
+                </select>
+              </label>
+            {/snippet}
+            {#snippet before()}
+              <button class="btn-sm" onclick={reset} onblur={() => (resetting = false)} disabled={running !== null || source === starter}>
+                {resetting ? t("runner.discard") : t("runner.reset")}
+              </button>
+            {/snippet}
+            {#snippet after()}
+              <button class="btn-primary" onclick={() => run(true)} disabled={running !== null || !allowed}>
+                <Send size={15} /> {running === "submit" ? t("scratch.running") : t("runner.submit")}
+              </button>
+            {/snippet}
+          </CodeWorkbench>
         {/key}
         <p class="mb-0 mt-1.5 text-muted text-[.8rem]">{t("runner.kept")}</p>
       </section>

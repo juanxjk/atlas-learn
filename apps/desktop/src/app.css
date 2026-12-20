@@ -71,7 +71,8 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 @media (min-width: 900px) {
   /* The editor takes what is left, so the buttons above it stay in view. */
   .solution > * { flex: none; }
-  .solution > .editor { flex: 1; min-height: 6rem; display: flex; flex-direction: column; }
+  .solution > .workbench { flex: 1; min-height: 6rem; }
+  .solution .workbench > .editor { flex: 1; min-height: 6rem; display: flex; flex-direction: column; }
 }
 
 .layout > main > .profiles-page { max-width: 96rem; }
