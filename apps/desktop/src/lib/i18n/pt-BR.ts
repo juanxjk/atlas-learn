@@ -801,4 +801,12 @@ export const ptBR: Record<Entry, string> = {
   "example.javascript.json-date.desc": "Escrever e ler JSON, e datas criadas a partir de valores fixos.",
   "example.javascript.errors.title": "Erros e exceções",
   "example.javascript.errors.desc": "try, catch e finally, erros próprios, causas de erro e limpeza automática.",
+  "video.panel": "Vídeo",
+  "video.player.load": "Carregar o player",
+  "video.player.frame": "Player de vídeo",
+  "video.player.notLoaded": "O player não foi carregado, então nada foi enviado ao YouTube. As notas e a transcrição funcionam sem ele.",
+  "video.player.badId": "O vídeo desta nota não pode ser mostrado: o id do vídeo não é válido.",
+  "video.player.consentTitle": "Carregar o player de vídeo?",
+  "video.player.consentBody": "O player vem do YouTube. Ao carregá-lo, o app se conecta ao YouTube e ao Google, que podem ver seu endereço de rede e que você abriu este vídeo. Se você cancelar, nada é enviado.",
+  "rejected.videoStored": "O vídeo salvo com esta nota não é válido, então não é mostrado.",
 };

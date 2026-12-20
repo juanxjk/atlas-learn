@@ -20,6 +20,7 @@
   import { codeLanguages } from "./languages";
   import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
   import TagInput from "./TagInput.svelte";
+  import VideoPanel from "./VideoPanel.svelte";
   import { leave, unsaved } from "./unsaved.svelte";
 
   const api = useApi();
@@ -169,6 +170,7 @@
 <article class="panel" bind:this={root}>
   <h3>{start ? t("note.edit") : t("note.new")}</h3>
   <label>{t("note.title")} <input class="field" type="text" bind:value={title} placeholder={noteTitle("", body, t("note.untitled"))} /></label>
+  {#if start}<div class="mt-3"><VideoPanel itemId={start.id} /></div>{/if}
   <div class="mb-2 mt-3 flex flex-wrap items-center gap-1.5">
     <div class="flex gap-1.5" role="tablist" aria-label={t("note.views")}>
       {#each views as id}

@@ -801,6 +801,14 @@ export const en = {
   "example.javascript.json-date.desc": "Writing and reading JSON, and dates built from fixed values.",
   "example.javascript.errors.title": "Errors and exceptions",
   "example.javascript.errors.desc": "try, catch and finally, custom errors, error causes and automatic cleanup.",
+  "video.panel": "Video",
+  "video.player.load": "Load player",
+  "video.player.frame": "Video player",
+  "video.player.notLoaded": "The player is not loaded, so nothing was sent to YouTube. The notes and the transcript work without it.",
+  "video.player.badId": "This note's video cannot be shown: its video id is not valid.",
+  "video.player.consentTitle": "Load the video player?",
+  "video.player.consentBody": "The player comes from YouTube. Loading it connects to YouTube and Google, which can see your network address and that you opened this video. If you cancel, nothing is sent.",
+  "rejected.videoStored": "The video saved with this note is not valid, so it is not shown.",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

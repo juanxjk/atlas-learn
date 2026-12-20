@@ -19,6 +19,7 @@
   import NoteHighlights from "./NoteHighlights.svelte";
   import NoteEditor from "./NoteEditor.svelte";
   import TagList from "./TagList.svelte";
+  import VideoPanel from "./VideoPanel.svelte";
   import { outside } from "./outside.svelte";
 
   const api = useApi();
@@ -217,6 +218,7 @@
       <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <h3>{content.title}</h3>
       <TagList tags={content.tags ?? []} />
+      <VideoPanel itemId={item.id} />
       <NoteHighlights itemId={item.id} source={content.body} change={(body) => changeNoteBody(item, body)} />
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}

@@ -801,4 +801,12 @@ export const es: Record<Entry, string> = {
   "example.javascript.json-date.desc": "Escribir y leer JSON, y fechas creadas a partir de valores fijos.",
   "example.javascript.errors.title": "Errores y excepciones",
   "example.javascript.errors.desc": "try, catch y finally, errores propios, causas de error y limpieza automática.",
+  "video.panel": "Video",
+  "video.player.load": "Cargar el reproductor",
+  "video.player.frame": "Reproductor de video",
+  "video.player.notLoaded": "El reproductor no está cargado, así que no se envió nada a YouTube. Las notas y la transcripción funcionan sin él.",
+  "video.player.badId": "El video de esta nota no se puede mostrar: su id de video no es válido.",
+  "video.player.consentTitle": "¿Cargar el reproductor de video?",
+  "video.player.consentBody": "El reproductor viene de YouTube. Al cargarlo, la app se conecta a YouTube y a Google, que pueden ver tu dirección de red y que abriste este video. Si cancelas, no se envía nada.",
+  "rejected.videoStored": "El video guardado con esta nota no es válido, así que no se muestra.",
 };

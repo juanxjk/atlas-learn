@@ -126,6 +126,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^at most (?<max>\d+) cards can be made at once$/, "rejected.highlightCards"],
   [/^that highlight is not in this note$/, "rejected.highlightGone"],
   [/^the key of that card is taken by another item$/, "rejected.highlightCardKey"],
+  [/^the stored video of this note is not valid$/, "rejected.videoStored"],
   [/^that highlight is in this note more than once; edit the note and save it again$/, "rejected.highlightRepeated"],
 ];
 

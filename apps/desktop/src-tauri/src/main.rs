@@ -24,6 +24,7 @@ use atlas_core::prompt;
 use atlas_core::study::Pool;
 use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::{Direction, MergeReport};
+use atlas_core::video_notes::VideoNote;
 use atlas_core::{Db, ImportOptions, ImportReport};
 use atlas_runner::judge::{self, Case, Limits, Report, Task};
 use atlas_runner::{Language, Outcome, process};
@@ -329,6 +330,12 @@ fn update_note(
     app.with(&profile, |db| {
         db.update_note(id, revision, &title, &body, tags, now())
     })
+}
+
+/// The video of a note (id, title, transcript), or nothing for a note that has none.
+#[tauri::command(async)]
+fn video_of(app: State<App>, profile: String, item_id: i64) -> Reply<Option<VideoNote>> {
+    app.with(&profile, |db| db.video_of(item_id))
 }
 
 /// The notes of a note's highlights, kept apart from its text.
@@ -862,6 +869,7 @@ fn main() {
             import_content,
             create_note,
             update_note,
+            video_of,
             highlight_notes,
             set_highlight_notes,
             create_highlight_cards,
