@@ -167,7 +167,7 @@
   }
 
   // Where the buttons float, and the panel of a highlight when `index` is given.
-  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string; words?: boolean; status?: HighlightStatus } | null>(null);
+  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string; words?: boolean; status?: HighlightStatus; inside?: boolean } | null>(null);
   let draft = $state("");
   let pickingColor = $state(false);
   let colorBox = $state<HTMLElement>();
@@ -534,7 +534,7 @@
     const touching = where ? overlapping(where.from, where.to) : [];
     // The status of the highlight the selection is in, which To learn and Known show as pressed.
     const inside = where ? markers.find((m) => m.textFrom <= where.from && where.to <= m.textTo) : undefined;
-    pop = placed(range.getBoundingClientRect(), { overlapping: touching, every: every > 1 ? every : undefined, text, words: !!where && touching.length === 0 && wordCount(range.toString()) > 1, status: statusOf(inside) });
+    pop = placed(range.getBoundingClientRect(), { overlapping: touching, every: every > 1 ? every : undefined, text, words: !!where && touching.length === 0 && wordCount(range.toString()) > 1, status: statusOf(inside), inside: !!inside });
   }
 
   function openPanel(index: number, rect: DOMRect) {
@@ -984,7 +984,7 @@
       {/if}
     </span>
   </div>
-  <p class="text-muted m-0 text-[.8rem]">{t("phrases.key")}</p>
+  {#if markers.length === 0}<p class="text-muted m-0 text-[.8rem]">{t("phrases.key")}</p>{/if}
   {#if counts.known || counts.study}
     <!-- Your own highlights, counted by word: never a share of the text, which would call everything not highlighted unknown. -->
     <p class="m-0 mt-1 text-[.85rem]" role="status" aria-live="polite">{t("phrases.known", { count: counts.known })} · {t("phrases.toLearn", { count: counts.study })}</p>
@@ -1128,22 +1128,22 @@
           </div>
         </div>
       {:else}
-        <button class="btn" disabled={busy} title={t("phrases.highlightTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("highlight")} aria-keyshortcuts="H">
+        <button class="btn" disabled={busy} class:active={pop.inside} aria-pressed={!!pop.inside} title={t("phrases.withKey", { action: t("phrases.highlightTitle"), key: "H" })} onmousedown={(e) => e.preventDefault()} onclick={() => act("highlight")} aria-keyshortcuts="H">
           <Highlighter size={16} /> {t("phrases.highlight")}
         </button>
         {#if itemId !== undefined}
-          <button class="btn" disabled={busy} title={t("phrases.noteTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
+          <button class="btn" disabled={busy} title={t("phrases.withKey", { action: t("phrases.noteTitle"), key: "N" })} onmousedown={(e) => e.preventDefault()} onclick={() => act("note")} aria-keyshortcuts="N">
             <MessageSquare size={16} /> {t("phrases.noteBtn")}
           </button>
           <span class="mx-0.5 w-px self-stretch bg-line" aria-hidden="true"></span>
-          <button class="btn" disabled={busy} class:active={pop.status === "study"} aria-pressed={pop.status === "study"} title={t("phrases.studyTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("study")} aria-keyshortcuts="L">
+          <button class="btn" disabled={busy} class:active={pop.status === "study"} aria-pressed={pop.status === "study"} title={t("phrases.withKey", { action: t("phrases.studyTitle"), key: "L" })} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("study")} aria-keyshortcuts="L">
             <BookOpen size={16} /> {t("phrases.statusStudy")}
           </button>
-          <button class="btn" disabled={busy} class:active={pop.status === "known"} aria-pressed={pop.status === "known"} title={t("phrases.knownTitle")} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("known")} aria-keyshortcuts="K">
+          <button class="btn" disabled={busy} class:active={pop.status === "known"} aria-pressed={pop.status === "known"} title={t("phrases.withKey", { action: t("phrases.knownTitle"), key: "K" })} onmousedown={(e) => e.preventDefault()} onclick={() => actStatus("known")} aria-keyshortcuts="K">
             <CircleCheck size={16} /> {t("phrases.knownBtn")}
           </button>
           {#if pop.words}
-            <button class="btn" disabled={busy} title={t("phrases.wordsTitle")} onmousedown={(e) => e.preventDefault()} onclick={markWords} aria-keyshortcuts="W">
+            <button class="btn" disabled={busy} title={t("phrases.withKey", { action: t("phrases.wordsTitle"), key: "W" })} onmousedown={(e) => e.preventDefault()} onclick={markWords} aria-keyshortcuts="W">
               <WholeWord size={16} /> {t("phrases.words")}
             </button>
           {/if}

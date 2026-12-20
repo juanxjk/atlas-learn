@@ -172,6 +172,24 @@ describe("highlighting in the preview", () => {
     expect(lastBody()).toBe("A cup of ==tea,== please.");
   });
 
+  it("shows the shortcut help only before the first highlight, and each shortcut in its button's title", async () => {
+    const empty = await open("A cup of tea.");
+    expect(empty.textContent).toContain("Select a word or phrase");
+    selectText(empty, "cup");
+    expect(named(empty, "Highlight").title).toBe("Highlight this text (H)");
+    expect(named(empty, "Known").title).toMatch(/\(K\)$/);
+    const full = await open("A ==cup== of tea.");
+    expect(full.textContent).not.toContain("Select a word or phrase");
+  });
+
+  it("shows Highlight as pressed when the selection is inside a highlight", async () => {
+    const target = await open("A ==cup of tea== please.");
+    selectText(target, "cup");
+    expect(named(target, "Highlight").getAttribute("aria-pressed")).toBe("true");
+    selectText(target, "please");
+    expect(named(target, "Highlight").getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("refuses text it cannot place and says so", async () => {
     const target = await open("Use `code` here");
     selectText(target, "code");
