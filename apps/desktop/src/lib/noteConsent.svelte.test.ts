@@ -115,7 +115,7 @@ describe("whether a note is the user's own", () => {
 });
 
 describe("the gate", () => {
-  function open(props: Partial<{ warning: string; focus: boolean }> = {}) {
+  function open(props: Partial<{ warning: string }> = {}) {
     const target = document.body.appendChild(document.createElement("div"));
     const state = $state({ accepted: false });
     const accept = vi.fn((value: boolean) => (state.accepted = value));
@@ -145,10 +145,9 @@ describe("the gate", () => {
     return { target, accept, state };
   }
 
-  it("takes the focus on its tick when asked, and reports each change", () => {
-    const { target, accept, state } = open({ focus: true });
+  it("reports each change of its tick", () => {
+    const { target, accept, state } = open();
     const box = target.querySelector<HTMLInputElement>("input[type=checkbox]")!;
-    expect(document.activeElement).toBe(box);
     box.click();
     flushSync();
     expect(accept).toHaveBeenLastCalledWith(true);
@@ -158,7 +157,7 @@ describe("the gate", () => {
     expect(accept).toHaveBeenLastCalledWith(false);
   });
 
-  it("keeps the focus where it was otherwise, and shows the warning only when there is one", () => {
+  it("never takes the focus itself (the tools give it), and shows the warning only when there is one", () => {
     const { target } = open();
     expect(document.activeElement).not.toBe(target.querySelector("input"));
     expect(target.querySelector("[data-warning]")).toBeNull();
