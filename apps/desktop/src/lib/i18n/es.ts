@@ -816,6 +816,7 @@ export const es: Record<Entry, string> = {
   "video.transcript.count": "{shown} de {total} líneas",
   "video.transcript.noMatch": "Ninguna línea coincide.",
   "video.transcript.more": "Mostrar más líneas (faltan {count})",
+  "video.transcript.follow": "Seguir el video",
   "video.seekTo": "Ir a {time} en el video",
   "video.insertTime": "Insertar el tiempo del video",
   "error.video_link_empty": "Pega el enlace de un video de YouTube.",

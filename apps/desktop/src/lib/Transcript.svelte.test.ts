@@ -17,7 +17,7 @@ function open(lines: TranscriptLine[], extra: Partial<Props> = {}) {
   return { target, seek, props };
 }
 const rows = (target: HTMLElement) => [...target.querySelectorAll<HTMLElement>("[data-pos]")];
-const filter = (target: HTMLElement) => target.querySelector<HTMLInputElement>("input")!;
+const filter = (target: HTMLElement) => target.querySelector<HTMLInputElement>('input[type="text"]')!;
 const type = (target: HTMLElement, value: string) => {
   const input = filter(target);
   input.value = value;
@@ -64,9 +64,13 @@ describe("the transcript is plain text", () => {
     expect(first.textContent!.trim()).toBe("0:03 مرحبا بالعالم");
   });
 
-  it("has no live region, so a changing time never speaks", () => {
-    const { target } = open(sample, { now: 6 });
-    expect(target.querySelector("[aria-live], [role=status], [role=alert], [role=log]")).toBeNull();
+  it("has one live region, the count of lines, so a changing time never speaks", () => {
+    const { target, props } = open(sample, { now: 6 });
+    const live = () => [...target.querySelectorAll("[aria-live], [role=status], [role=alert], [role=log]")].map((el) => el.textContent);
+    expect(live()).toEqual(["5 of 5 lines"]);
+    props.now = 70;
+    flushSync();
+    expect(live()).toEqual(["5 of 5 lines"]);
   });
 });
 
@@ -224,5 +228,89 @@ describe("a very long transcript", () => {
     await settle();
     expect(document.activeElement).toBe(rows(target).at(-1));
     expect(rows(target).at(-1)!.textContent).toContain("line 19999");
+  });
+});
+
+describe("the line being said", () => {
+  const currentText = (target: HTMLElement) => target.querySelector('[aria-current="true"] span:not(.tl-time)')?.textContent;
+
+  it("is the last line in time at or before the video, whatever the order, with the later of two at one time", () => {
+    const { target, props } = open([line(20, "late"), line(null, "none"), line(5, "first"), line(10, "a"), line(10, "b")]);
+    for (const [now, want] of [[null, undefined], [0, undefined], [5, "first"], [9.9, "first"], [10, "b"], [19, "b"], [20, "late"], [999, "late"], [NaN, undefined]] as const) {
+      props.now = now;
+      flushSync();
+      expect(currentText(target), String(now)).toBe(want);
+    }
+  });
+
+  it("is drawn even far past the first lines", () => {
+    const many = Array.from({ length: 2000 }, (_, i) => line(i, `line ${i}`));
+    const { target, props } = open(many);
+    expect(rows(target).length).toBe(300);
+    props.now = 1500;
+    flushSync();
+    expect(currentText(target)).toBe("line 1500");
+    expect(rows(target).length).toBe(1510);
+  });
+
+  it("is followed by scrolling only the list, until the pointer or focus is in it or the box is cleared", () => {
+    const scrollBy = vi.fn();
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollBy = scrollBy;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    // The list is 100px high and each row sits 50px below the one before.
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const top = this.tagName === "UL" ? 0 : Number(this.dataset.pos ?? 0) * 50;
+      return { top, bottom: top + (this.tagName === "UL" ? 100 : 50) } as DOMRect;
+    });
+    const { target, props } = open(Array.from({ length: 20 }, (_, i) => line(i, `line ${i}`)));
+    const list = target.querySelector("ul")!;
+    const box = target.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const at = (now: number) => {
+      scrollBy.mockClear();
+      props.now = now;
+      flushSync();
+    };
+    expect(box.checked).toBe(true);
+    at(1);
+    expect(scrollBy).not.toHaveBeenCalled();
+    at(5);
+    expect(scrollBy).toHaveBeenCalledWith({ top: 200, behavior: "smooth" });
+
+    list.dispatchEvent(new Event("pointerenter"));
+    flushSync();
+    at(6);
+    expect(scrollBy).not.toHaveBeenCalled();
+    list.dispatchEvent(new Event("pointerleave"));
+    flushSync();
+    expect(scrollBy).toHaveBeenCalled();
+
+    rows(target)[0].focus();
+    flushSync();
+    at(7);
+    expect(scrollBy).not.toHaveBeenCalled();
+    rows(target)[0].blur();
+    flushSync();
+
+    box.click();
+    flushSync();
+    at(8);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    window.matchMedia = () => ({ matches: true }) as MediaQueryList;
+    box.click();
+    flushSync();
+    expect(scrollBy).toHaveBeenLastCalledWith({ top: 350, behavior: "instant" });
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    delete (window as Partial<Window>).matchMedia;
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollBy;
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    rect.mockRestore();
+  });
+
+  it("announces how many lines match, politely", () => {
+    const { target } = open(sample);
+    type(target, "tea");
+    expect(target.querySelector('[role="status"]')!.textContent).toBe("1 of 5 lines");
   });
 });

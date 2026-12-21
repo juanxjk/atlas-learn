@@ -816,6 +816,7 @@ export const en = {
   "video.transcript.count": "{shown} of {total} lines",
   "video.transcript.noMatch": "No line matches.",
   "video.transcript.more": "Show more lines ({count} left)",
+  "video.transcript.follow": "Follow the video",
   "video.seekTo": "Go to {time} in the video",
   "video.insertTime": "Insert the video's time",
   "error.video_link_empty": "Paste the link of a YouTube video.",

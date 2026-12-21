@@ -816,6 +816,7 @@ export const ptBR: Record<Entry, string> = {
   "video.transcript.count": "{shown} de {total} linhas",
   "video.transcript.noMatch": "Nenhuma linha corresponde.",
   "video.transcript.more": "Mostrar mais linhas (faltam {count})",
+  "video.transcript.follow": "Acompanhar o vídeo",
   "video.seekTo": "Ir para {time} no vídeo",
   "video.insertTime": "Inserir o tempo do vídeo",
   "error.video_link_empty": "Cole o link de um vídeo do YouTube.",

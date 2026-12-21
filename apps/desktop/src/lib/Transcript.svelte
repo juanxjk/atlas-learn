@@ -7,7 +7,8 @@
   /**
    * The transcript of a video, as plain text: every line is shown with text interpolation only, never as Markdown or
    * HTML. A line with a time is a button that moves the video; the list is one tab stop, and the arrow keys, Home and
-   * End move between lines. Long transcripts are drawn in chunks, so opening one never freezes the window.
+   * End move between lines. Long transcripts are drawn in chunks, so opening one never freezes the window; the line
+   * being said is always drawn, and the list scrolls to it while "Follow the video" is on and nothing is in the list.
    */
   let { lines, now = null, seek }: { lines: TranscriptLine[]; now?: number | null; seek: (seconds: number) => void } = $props();
 
@@ -18,6 +19,10 @@
   let limit = $state(CHUNK);
   let active = $state(0);
   let list = $state<HTMLElement>();
+  let follow = $state(true);
+  /** Whether the pointer, or the focus, is inside the list: the person is reading it, so it does not move. */
+  let hovering = $state(false);
+  let within = $state(false);
 
   const fold = (text: string) => text.normalize("NFC").toLowerCase();
   const folded = $derived(lines.map((line) => fold(line.text)));
@@ -28,23 +33,42 @@
     for (let i = 0; i < lines.length; i++) if (!needle || folded[i].includes(needle)) found.push(i);
     return found;
   });
-  const shown = $derived(rows.slice(0, limit));
   /** The row that has the tab stop. */
   const stop = $derived(Math.min(active, Math.max(rows.length - 1, 0)));
 
-  /** The line that began last at or before the time of the video. */
+  /** The lines that have a time, in time order (lines at the same time keep theirs), made once per transcript. */
+  const order = $derived(lines.flatMap((line, i) => (line.t === null ? [] : [{ t: line.t, i }])).sort((a, b) => a.t - b.t || a.i - b.i));
+  /** The line that began last at or before the time of the video: found by halving, as the time is told often. */
   const current = $derived.by(() => {
     if (now === null) return -1;
-    let best = -1;
-    let at = -1;
-    for (let i = 0; i < lines.length; i++) {
-      const time = lines[i].t;
-      if (time !== null && time <= now && time >= at) {
-        best = i;
-        at = time;
-      }
+    let low = 0;
+    let high = order.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (order[mid].t <= now) low = mid + 1;
+      else high = mid;
     }
-    return best;
+    return low ? order[low - 1].i : -1;
+  });
+  /** Where the current line is among the rows, or -1. */
+  const at = $derived(rows.indexOf(current));
+  const shown = $derived(rows.slice(0, Math.max(limit, at < 0 ? 0 : at + 10)));
+
+  // Brings the current row into the list's view, moving only the list: the page stays where the person is.
+  $effect(() => {
+    if (!list) {
+      hovering = false;
+      within = false;
+      return;
+    }
+    if (!follow || hovering || within || at < 0) return;
+    const row = list.querySelector<HTMLElement>(`[data-pos="${at}"]`);
+    if (!row) return;
+    const box = list.getBoundingClientRect();
+    const place = row.getBoundingClientRect();
+    const by = place.top < box.top ? place.top - box.top : place.bottom > box.bottom ? place.bottom - box.bottom : 0;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (by) list.scrollBy?.({ top: by, behavior: still ? "instant" : "smooth" });
   });
 
   function narrowed() {
@@ -53,8 +77,8 @@
   }
 
   function more() {
-    if (!list || limit >= rows.length) return;
-    if (list.scrollTop + list.clientHeight >= list.scrollHeight - 400) limit = Math.min(rows.length, limit + CHUNK);
+    if (!list || shown.length >= rows.length) return;
+    if (list.scrollTop + list.clientHeight >= list.scrollHeight - 400) limit = Math.min(rows.length, shown.length + CHUNK);
   }
 
   async function move(to: number) {
@@ -83,7 +107,12 @@
 
   function focused(event: FocusEvent) {
     const at = positionOf(event.target);
+    within = true;
     if (at !== null) active = at;
+  }
+
+  function left(event: FocusEvent) {
+    if (!list?.contains(event.relatedTarget as Node | null)) within = false;
   }
 </script>
 
@@ -95,12 +124,13 @@
       {t("video.transcript.filter")}
       <input class="field mt-1 block w-full" type="text" bind:value={query} oninput={narrowed} autocomplete="off" spellcheck="false" />
     </label>
-    <p class="m-0 text-muted text-[.8rem]">{t("video.transcript.count", { shown: rows.length, total: lines.length })}</p>
+    <label class="inline-flex items-center gap-2"><input type="checkbox" bind:checked={follow} /> {t("video.transcript.follow")}</label>
+    <p class="m-0 text-muted text-[.8rem]" role="status">{t("video.transcript.count", { shown: rows.length, total: lines.length })}</p>
     {#if rows.length === 0}
       <p class="text-muted">{t("video.transcript.noMatch")}</p>
     {:else}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <ul class="m-0 mt-1 max-h-80 list-none overflow-auto p-0" bind:this={list} aria-label={t("video.transcript")} onkeydown={keydown} onfocusin={focused} onscroll={more}>
+      <ul class="m-0 mt-1 max-h-80 list-none overflow-auto p-0" bind:this={list} aria-label={t("video.transcript")} onkeydown={keydown} onfocusin={focused} onfocusout={left} onpointerenter={() => (hovering = true)} onpointerleave={() => (hovering = false)} onscroll={more}>
         {#each shown as index, pos (index)}
           {@const line = lines[index]}
           <li>
@@ -120,7 +150,7 @@
         {/each}
       </ul>
       {#if shown.length < rows.length}
-        <button class="btn mt-2" type="button" onclick={() => (limit = Math.min(rows.length, limit + CHUNK))}>
+        <button class="btn mt-2" type="button" onclick={() => (limit = Math.min(rows.length, shown.length + CHUNK))}>
           {t("video.transcript.more", { count: rows.length - shown.length })}
         </button>
       {/if}
