@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Video notes: paste a YouTube link to keep the video, its transcript and your own notes together. Fetch the title and captions once (only the video id is sent), or paste a transcript; click a line to jump in the video, find lines with a filter, and insert times like `[1:30]` into your notes that jump back to that moment. The player loads only after you agree.
 - An Examples menu in the Scratchpad and in code items with ready-made Lua and JavaScript programs, from the basics to coroutines, classes and generators. Picking one fills the editor, and Undo brings your text back.
 - Run the code of a code item with Run or Cmd/Ctrl+Enter, one Lua or JavaScript file at a time, with its output beside the editor. Code that did not start in the app runs only after you tick that you read it.
 - A Help guide on writing and running code.

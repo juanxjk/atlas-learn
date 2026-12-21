@@ -14,6 +14,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Keyboard shortcuts for drilling and editing
 - [x] Skip an item during a drill
 - [x] Highlights for any subject: highlight terms and phrases in a note, in colors, with notes, and keep them when the text is edited
+- [x] Video notes: add a YouTube video with its transcript and your notes, and jump to any moment
+- [ ] Video notes from other sites, highlights on transcript lines, and searching all notes by transcript
 - [x] Vocabulary from highlights: mark words to learn or known, count them, see all your highlights, and make cards from them
 - [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
 
