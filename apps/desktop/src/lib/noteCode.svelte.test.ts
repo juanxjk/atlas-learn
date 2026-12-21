@@ -347,6 +347,21 @@ describe("one run at a time for the page", () => {
     expect(document.activeElement).toBe(runOf(target));
   });
 
+  it("never takes the focus back after the user moved it to nothing, as a click on the text does", async () => {
+    const { target, notes } = await open("Some words\n\n```lua\nprint(1)\n```");
+    runOf(target).focus();
+    // The focus leaves for no element: the tool is still there, so this was the user, not a new render.
+    runOf(target).blur();
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+    await rewrite(notes[0], "Some ==words==\n\n```lua\nprint(1)\n```");
+    expect(document.activeElement).toBe(document.body);
+    // A tool focused again is followed again.
+    runOf(target).focus();
+    await rewrite(notes[0], "Some words\n\n```lua\nprint(1)\n```");
+    expect(document.activeElement).toBe(runOf(target));
+  });
+
   it("follows the interface language", async () => {
     const { target } = await open("```lua\nprint(1)\n```");
     setLocale("pt-BR");

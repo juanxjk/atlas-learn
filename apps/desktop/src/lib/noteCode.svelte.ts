@@ -127,8 +127,13 @@ export function createNoteCode(options: { noteOwn: (id: number) => Promise<boole
         if (part) focused = { note: note.id, key, part };
       });
       host.addEventListener("focusout", (event) => {
-        // A tool that was taken away by a new render has no next target: its place is kept.
-        if (event.relatedTarget instanceof Node && !hosts.some((h) => h.contains(event.relatedTarget as Node))) focused = null;
+        // A tool that a new render took away is gone from the page by then: its place is kept. One still there lost the
+        // focus to the user (another element, or none, as a click on the text), so a later render must not take it back.
+        const was = focused;
+        const left = event.target as Node;
+        queueMicrotask(() => {
+          if (focused === was && left.isConnected) focused = null;
+        });
       });
       code.parentElement!.after(host);
       hosts.push(host);
