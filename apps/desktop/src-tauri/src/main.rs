@@ -353,7 +353,7 @@ fn add_video_note(
     fetch: bool,
     lang: Option<String>,
     title: String,
-) -> Reply<video::Added> {
+) -> Reply<Option<video::Added>> {
     video::add(
         &app,
         &flight,
@@ -364,6 +364,12 @@ fn add_video_note(
         lang.as_deref(),
         &title,
     )
+}
+
+/// Gives up on the video note being added: the fetch that is running writes nothing when it ends.
+#[tauri::command]
+fn cancel_video_add(flight: State<video::Fetching>) {
+    flight.cancel();
 }
 
 /// Fetches the captions of a video note again, replacing its transcript. Only the video id is sent.
@@ -918,6 +924,7 @@ fn main() {
             update_note,
             video_of,
             add_video_note,
+            cancel_video_add,
             fetch_video,
             set_video_transcript,
             highlight_notes,

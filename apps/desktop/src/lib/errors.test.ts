@@ -173,3 +173,12 @@ describe("translated errors", () => {
     expect(warningText("These profiles could not be moved into their own folders and are not listed: \"Bo\" (x). Their files are where they were.")).toContain("Bo");
   });
 });
+
+describe("the transcript limit error", () => {
+  it("writes its numbers as each language does", () => {
+    for (const [locale, chars] of [["en", "1,000,000"], ["pt-BR", "1.000.000"]] as const) {
+      setLocale(locale);
+      expect(failure({ message: "x", code: "video_too_long", params: {} }).message).toContain(chars);
+    }
+  });
+});

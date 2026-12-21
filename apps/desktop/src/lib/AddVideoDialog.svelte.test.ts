@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "./i18n.svelte";
 
 const addVideoNote = vi.fn(async (..._a: unknown[]) => ({ id: 5, captions_error: null as string | null }));
-vi.mock("./context", () => ({ useApi: () => ({ addVideoNote }) }));
+const cancelVideoAdd = vi.fn(async () => {});
+vi.mock("./context", () => ({ useApi: () => ({ addVideoNote, cancelVideoAdd }) }));
 
 import AddVideoDialog from "./AddVideoDialog.svelte";
 
@@ -36,6 +37,7 @@ const button = (target: HTMLElement, name: RegExp) => [...target.querySelectorAl
 beforeEach(() => {
   setLocale("en");
   addVideoNote.mockClear();
+  cancelVideoAdd.mockClear();
   addVideoNote.mockResolvedValue({ id: 5, captions_error: null });
 });
 afterEach(() => {
@@ -107,5 +109,64 @@ describe("add a video note", () => {
     expect(target.querySelector("[role=alert]")!.textContent).not.toBe("x");
     expect(target.textContent).toContain("Nada foi adicionado");
     expect(button(target, /Adicionar sem baixar/).disabled).toBe(false);
+  });
+
+  const LINK = "youtu.be/dQw4w9WgXcQ";
+
+  it("does not say nothing was added, or move the main button, for a link that is wrong", async () => {
+    addVideoNote.mockRejectedValue({ message: "x", code: "video_link_not_a_video", params: {} });
+    const { target } = open();
+    type(target, "youtube.com/about");
+    button(target, /Fetch title/).click();
+    await settle();
+    expect(target.querySelector("[role=alert]")!.textContent).toContain("Copy the address from the video's page");
+    expect(target.textContent).not.toContain("Nothing was added");
+    expect(button(target, /Add without/).classList.contains("btn-primary")).toBe(false);
+  });
+
+  it("goes back to the link after a failed fetch and makes the other way the main button", async () => {
+    addVideoNote.mockRejectedValue({ message: "x", code: "video_offline", params: {} });
+    const { target } = open();
+    type(target, LINK);
+    button(target, /Fetch title/).focus();
+    button(target, /Fetch title/).click();
+    await settle();
+    const input = target.querySelector("input")!;
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionEnd! - input.selectionStart!).toBe(LINK.length);
+    expect(button(target, /Add without/).classList.contains("btn-primary")).toBe(true);
+    expect(button(target, /Fetch title/).classList.contains("btn-primary")).toBe(false);
+  });
+
+  it("can be closed while fetching, which cancels it and ignores the late answer", async () => {
+    let finish = (_: unknown) => {};
+    addVideoNote.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve as (v: unknown) => void)) as never);
+    const { target, close } = open();
+    type(target, LINK);
+    button(target, /Fetch title/).click();
+    flushSync();
+    const escape = new Event("cancel", { cancelable: true });
+    target.querySelector("dialog")!.dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(false);
+    expect(button(target, /Cancel/).disabled).toBe(false);
+    button(target, /Cancel/).click();
+    expect(cancelVideoAdd).toHaveBeenCalledOnce();
+    expect(close.mock.calls).toEqual([[null]]);
+    finish(null);
+    await settle();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("still shows a note that was written before the cancel arrived", async () => {
+    let finish = (_: unknown) => {};
+    addVideoNote.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve as (v: unknown) => void)) as never);
+    const { target, close } = open();
+    type(target, LINK);
+    button(target, /Fetch title/).click();
+    flushSync();
+    button(target, /Cancel/).click();
+    finish({ id: 8, captions_error: null });
+    await settle();
+    expect(close).toHaveBeenLastCalledWith({ id: 8, captions_error: null });
   });
 });

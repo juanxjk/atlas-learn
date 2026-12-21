@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { failure, type VideoNote } from "./api";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import { useApi } from "./context";
-  import { i18n, t } from "./i18n.svelte";
+  import { formatNumber, i18n, languageName, t } from "./i18n.svelte";
   import { outside } from "./outside.svelte";
   import Transcript from "./Transcript.svelte";
   import VideoPlayer from "./VideoPlayer.svelte";
@@ -62,6 +62,18 @@
   }
   const stats = $derived(pasteStats(pasted));
   const big = $derived(tooBig(pasted));
+  const over = $derived(overLimit(pasted));
+  let replaceOpen = $state(false);
+  /** What a save or a fetch just did, said aloud. */
+  let saved = $state("");
+  let root = $state<HTMLElement>();
+
+  function announce() {
+    if (!video) return;
+    const count = video.transcript.length;
+    const params = { count, n: formatNumber(count) };
+    saved = video.lang ? t("video.savedIn", { ...params, language: languageName(video.lang) }) : t("video.saved", params);
+  }
 
   async function load() {
     try {
@@ -100,9 +112,12 @@
     if (busy) return;
     busy = true;
     problem = "";
+    saved = "";
     try {
       await api.fetchVideo(itemId, i18n.locale);
       await load();
+      replaceOpen = false;
+      announce();
     } catch (e) {
       problem = failure(e).message;
     }
@@ -120,11 +135,18 @@
     if (busy) return;
     busy = true;
     problem = "";
+    saved = "";
     try {
       await api.setVideoTranscript(itemId, pasted);
       pasted = "";
       pasteOpen = false;
       await load();
+      replaceOpen = false;
+      announce();
+      // The paste box is gone: focus goes to the new transcript.
+      transcriptOpen = true;
+      await tick();
+      root?.querySelector<HTMLElement>('input[type="text"]')?.focus();
     } catch (e) {
       problem = failure(e).message;
     }
@@ -136,42 +158,23 @@
   export const loadPlayer = () => player?.request();
 </script>
 
-{#if error}<p class="text-bad" role="alert">{error}</p>{/if}
-{#if video}
-  <section class="mb-3" aria-label={video.title ? t("video.panelNamed", { title: video.title }) : t("video.panel")}>
-    {#if video.title && video.title !== noteTitle}<p class="mb-2 mt-0"><strong>{video.title}</strong></p>{/if}
-    <VideoPlayer bind:this={player} {itemId} videoId={video.video_id} title={video.title} compact={layout === "list"} bind:ready ontime={(seconds) => (now = seconds)} />
-    {#if isVideoId(video.video_id)}
-      {@const id = video.video_id}
-      <p class="m-0 mt-1 flex flex-wrap items-center gap-2 text-muted text-[.8rem]">
-        <span class="break-all" dir="ltr">{videoAddress(id)}</span>
-        <button class="btn !py-0.5" type="button" onclick={() => copyAddress(id)}>{copied ? t("video.address.copied") : t("video.address.copy")}</button>
-      </p>
-      {#if copyProblem}<p class="text-bad" role="alert">{copyProblem}</p>{/if}
-    {/if}
+{#snippet change()}
     <div class="actions">
-      <button class="btn" type="button" disabled={busy} onclick={fetchClick}>{busy ? t("video.fetching") : t("video.fetch")}</button>
+      <button class="btn" type="button" disabled={busy} onclick={fetchClick}>{busy ? t("video.fetching") : hasText && video?.source === "fetched" ? t("video.fetchAgain") : t("video.fetch")}</button>
       <button class="btn" type="button" disabled={busy} aria-expanded={pasteOpen} onclick={() => (pasteOpen = !pasteOpen)}>{t("video.paste")}</button>
     </div>
     <p class="m-0 text-muted text-[.8rem]">{t("video.fetch.privacy")}</p>
-    {#if problem}
-      <p class="text-bad" role="alert">{problem}</p>
-    {:else if captionsError && !hasText}
-      <div role="alert">
-        <p class="text-bad">{failure({ code: captionsError, message: captionsError }).message}</p>
-        <p class="text-[.85rem]">{t("video.captionsFailed")}</p>
-      </div>
-    {/if}
+    {#if layout === "editor"}<p class="m-0 text-muted text-[.8rem]">{t("video.savedAtOnce")}</p>{/if}
     {#if pasteOpen}
       <div class="mt-2">
         <label>
           {t("video.paste.label")}
-          <textarea class="field mt-1 block min-h-32 w-full" bind:value={pasted} spellcheck="false"></textarea>
+          <textarea class="field mt-1 block min-h-32 w-full" dir="auto" bind:value={pasted} spellcheck="false"></textarea>
         </label>
         <p class="m-0 text-muted text-[.8rem]">{t("video.paste.help")}</p>
-        <p class="m-0 text-muted text-[.8rem]">{t("video.paste.count", { chars: stats.chars, lines: stats.lines })}</p>
-        {#if overLimit(pasted)}
-          <p class="text-bad text-[.85rem]">{t("video.paste.over", { chars: LIMITS.chars, lines: LIMITS.lines, line: LIMITS.line })}</p>
+        <p class="m-0 text-muted text-[.8rem]">{t("video.paste.count", { chars: formatNumber(stats.chars), lines: formatNumber(stats.lines) })}</p>
+        {#if over}
+          <p class="text-bad text-[.85rem]">{t("video.paste.over", { chars: formatNumber(LIMITS.chars), lines: formatNumber(LIMITS.lines), line: formatNumber(LIMITS.line) })}</p>
         {/if}
         {#if big}<p class="text-bad text-[.85rem]">{t("video.paste.tooBig")}</p>{/if}
         <div class="actions">
@@ -183,13 +186,44 @@
               pasted = "";
             }}>{t("common.cancel")}</button
           >
-          <button class="btn-primary" type="button" disabled={busy || big} onclick={saveClick}>{t("video.paste.save")}</button>
+          <button class="btn-primary" type="button" disabled={busy || big || over} onclick={saveClick}>{t("video.paste.save")}</button>
         </div>
       </div>
     {/if}
+{/snippet}
+{#if error}<p class="text-bad" role="alert">{error}</p>{/if}
+{#if video}
+  <section class="mb-3" bind:this={root} aria-label={video.title ? t("video.panelNamed", { title: video.title }) : t("video.panel")}>
+    {#if video.title && video.title !== noteTitle}<p class="mb-2 mt-0 [overflow-wrap:anywhere]" dir="auto"><strong>{video.title}</strong></p>{/if}
+    <VideoPlayer bind:this={player} {itemId} videoId={video.video_id} title={video.title} compact={layout === "list"} bind:ready ontime={(seconds) => (now = seconds)} />
+    {#if isVideoId(video.video_id)}
+      {@const id = video.video_id}
+      <p class="m-0 mt-1 flex flex-wrap items-center gap-2 text-muted text-[.8rem]">
+        <span class="break-all" dir="ltr">{videoAddress(id)}</span>
+        <button class="btn !py-0.5" type="button" onclick={() => copyAddress(id)}>{copied ? t("video.address.copied") : t("video.address.copy")}</button>
+      </p>
+      {#if copyProblem}<p class="text-bad" role="alert">{copyProblem}</p>{/if}
+    {/if}
+    {#if hasText}
+      <details class="mt-2" bind:open={replaceOpen}>
+        <summary>{t("video.replaceMore")}</summary>
+        {@render change()}
+      </details>
+    {:else}
+      {@render change()}
+    {/if}
+    {#if problem}
+      <p class="text-bad" role="alert">{problem}</p>
+    {:else if captionsError && !hasText}
+      <div role="alert">
+        <p class="text-bad">{failure({ code: captionsError, message: captionsError }).message}</p>
+        <p class="text-[.85rem]">{t("video.captionsFailed")}</p>
+      </div>
+    {/if}
+    <p class="m-0 text-muted text-[.8rem]" role="status">{saved}</p>
     {#if hasText}
       <details class="mt-3" bind:open={transcriptOpen}>
-        <summary>{t("video.transcript.summary", { count: video.transcript.length })}</summary>
+        <summary>{t("video.transcript.summary", { count: video.transcript.length, n: formatNumber(video.transcript.length) })}</summary>
         <!-- Drawn only when open, so a list of many video notes stays light. -->
         {#if transcriptOpen}<Transcript lines={video.transcript} {now} {seek} />{/if}
       </details>

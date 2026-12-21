@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { TranscriptLine } from "./api";
-  import { t } from "./i18n.svelte";
+  import { formatNumber, t } from "./i18n.svelte";
   import { formatTime } from "./videoTime";
 
   /**
@@ -122,15 +122,15 @@
   {:else}
     <label>
       {t("video.transcript.filter")}
-      <input class="field mt-1 block w-full" type="text" bind:value={query} oninput={narrowed} autocomplete="off" spellcheck="false" />
+      <input class="field mt-1 block w-full" type="text" dir="auto" bind:value={query} oninput={narrowed} autocomplete="off" spellcheck="false" />
     </label>
     <label class="inline-flex items-center gap-2"><input type="checkbox" bind:checked={follow} /> {t("video.transcript.follow")}</label>
-    <p class="m-0 text-muted text-[.8rem]" role="status">{t("video.transcript.count", { shown: rows.length, total: lines.length })}</p>
+    <p class="m-0 text-muted text-[.8rem]" role="status">{t("video.transcript.count", { shown: formatNumber(rows.length), total: formatNumber(lines.length) })}</p>
     {#if rows.length === 0}
       <p class="text-muted">{t("video.transcript.noMatch")}</p>
     {:else}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <ul class="m-0 mt-1 max-h-80 list-none overflow-auto p-0" bind:this={list} aria-label={t("video.transcript")} onkeydown={keydown} onfocusin={focused} onfocusout={left} onpointerenter={() => (hovering = true)} onpointerleave={() => (hovering = false)} onscroll={more}>
+      <ul class="m-0 mt-1 max-h-[min(20rem,40vh)] list-none overflow-auto p-0" bind:this={list} aria-label={t("video.transcript")} onkeydown={keydown} onfocusin={focused} onfocusout={left} onpointerenter={() => (hovering = true)} onpointerleave={() => (hovering = false)} onscroll={more}>
         {#each shown as index, pos (index)}
           {@const line = lines[index]}
           <li>
@@ -151,7 +151,7 @@
       </ul>
       {#if shown.length < rows.length}
         <button class="btn mt-2" type="button" onclick={() => (limit = Math.min(rows.length, shown.length + CHUNK))}>
-          {t("video.transcript.more", { count: rows.length - shown.length })}
+          {t("video.transcript.more", { count: formatNumber(rows.length - shown.length) })}
         </button>
       {/if}
     {/if}

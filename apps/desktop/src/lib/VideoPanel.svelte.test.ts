@@ -39,13 +39,12 @@ async function open(video: VideoNote | null, error?: unknown) {
   mounted.push(component);
   await settle();
   flushSync();
-  // The transcript starts closed in a list.
-  const details = target.querySelector("details");
-  if (details) {
+  // The transcript and the way to replace it start closed in a list.
+  for (const details of target.querySelectorAll("details")) {
     details.open = true;
     details.dispatchEvent(new Event("toggle"));
-    flushSync();
   }
+  flushSync();
   return { target, props, component: component as unknown as { seek(s: number): boolean; currentTime(): number | null } };
 }
 
@@ -121,8 +120,9 @@ describe("a compact panel", () => {
     mounted.push(mount(VideoPanel, { target, props: { itemId: 4, noteTitle: "A talk" } }));
     await settle();
     flushSync();
-    expect(target.querySelector("details")!.open).toBe(false);
-    expect(target.querySelector("summary")!.textContent).toBe("Transcript (1 line)");
+    const summary = [...target.querySelectorAll("summary")].find((el) => el.textContent!.startsWith("Transcript ("))!;
+    expect(summary.textContent).toBe("Transcript (1 line)");
+    expect(summary.closest("details")!.open).toBe(false);
     expect(target.querySelector(".tl")).toBeNull();
     expect(target.querySelector(".aspect-video")).toBeNull();
     expect(target.querySelector("strong")).toBeNull();
@@ -266,5 +266,93 @@ describe("pasting a transcript", () => {
     await settle();
     expect(target.querySelector("[role=alert]")!.textContent).toBe("A transcript has at most 20000 lines.");
     expect(target.querySelector("textarea")!.value).toBe("x");
+  });
+});
+
+describe("changing the transcript", () => {
+  const paste = (target: HTMLElement, text: string) => {
+    btn(target, /Paste transcript/).click();
+    flushSync();
+    const box = target.querySelector("textarea")!;
+    box.value = text;
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+  };
+
+  it("is offered at once, with the next step, when there is none", async () => {
+    const { target } = await open(note({ transcript: [] }));
+    expect(target.textContent).toContain("No transcript yet. Choose Fetch captions");
+    expect(target.querySelector("details")).toBeNull();
+    expect(btn(target, /Fetch captions/)).toBeTruthy();
+  });
+
+  it("is tucked behind Replace transcript once there is one, saying Fetch again for fetched captions", async () => {
+    api.videoOf.mockReset();
+    api.videoOf.mockImplementation(async () => note({ source: "fetched" }));
+    const target = document.body.appendChild(document.createElement("div"));
+    mounted.push(mount(VideoPanel, { target, props: { itemId: 4 } }));
+    await settle();
+    flushSync();
+    const replace = btn(target, /Fetch again/).closest("details")!;
+    expect(replace.open).toBe(false);
+    expect(replace.querySelector("summary")!.textContent).toBe("Replace transcript…");
+    expect(target.textContent).not.toContain("Saved right away");
+  });
+
+  it("says in the editor that it is saved right away", async () => {
+    api.videoOf.mockReset();
+    api.videoOf.mockImplementation(async () => note());
+    const target = document.body.appendChild(document.createElement("div"));
+    mounted.push(mount(VideoPanel, { target, props: { itemId: 4, layout: "editor" } }));
+    await settle();
+    flushSync();
+    expect(target.textContent).toContain("Saved right away");
+  });
+
+  it("cannot save a paste over a limit", async () => {
+    const { target } = await open(note({ transcript: [] }));
+    paste(target, "a".repeat(2001));
+    expect(target.textContent).toContain("2,000 characters in a line");
+    expect(btn(target, /Save transcript/).disabled).toBe(true);
+  });
+
+  it("announces what was saved and moves focus to the transcript", async () => {
+    let saved: VideoNote = note({ transcript: [] });
+    const { target } = await open(saved);
+    paste(target, "0:01 a\n0:02 b");
+    api.videoOf.mockImplementation(async () => note({ lang: "", transcript: [{ t: 1, text: "a" }, { t: 2, text: "b" }] }));
+    btn(target, /Save transcript/).click();
+    await settle();
+    flushSync();
+    expect([...target.querySelectorAll('[role="status"]')].map((el) => el.textContent)).toContain("Transcript saved: 2 lines.");
+    expect(document.activeElement).toBe(target.querySelector('input[type="text"]'));
+  });
+
+  it("names the language after a fetch", async () => {
+    const { target } = await open(note({ transcript: [] }));
+    api.videoOf.mockImplementation(async () => note({ source: "fetched", lang: "pt" }));
+    btn(target, /Fetch captions/).click();
+    await settle();
+    flushSync();
+    expect(target.textContent).toContain("Transcript saved: 1 line (Portuguese).");
+  });
+
+  it("writes large numbers as the language does", async () => {
+    setLocale("pt-BR");
+    const { target } = await open(note({ transcript: Array.from({ length: 1200 }, (_, i) => ({ t: i, text: "x" })) }));
+    expect(target.textContent).toContain("Transcrição (1.200 linhas)");
+    expect(target.textContent).toContain("1.200 de 1.200 linhas");
+  });
+});
+
+describe("focus on the player", () => {
+  it("goes to the player when its button loads it, and stays put for a time in the transcript", async () => {
+    const { target } = await open(note());
+    btn(target, /Load player/).click();
+    flushSync();
+    dlgBtn(/Load player/).click();
+    flushSync();
+    await settle();
+    expect(document.activeElement).toBe(target.querySelector(".video-box"));
   });
 });

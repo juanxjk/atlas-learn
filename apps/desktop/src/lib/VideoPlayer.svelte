@@ -1,5 +1,6 @@
 <script lang="ts">
   import Play from "@lucide/svelte/icons/play";
+  import { tick } from "svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import { t } from "./i18n.svelte";
   import { giveConsent, hasConsent } from "./videoConsent";
@@ -44,6 +45,8 @@
   let moved = false;
   /** Whether the frame has finished loading once, so a later load is the frame starting over. */
   let arrived = false;
+  /** The player was asked for with its own button, so focus goes to it once it is there. */
+  let fromButton = false;
 
   const valid = $derived(isVideoId(videoId));
   const src = $derived(loaded ? embedSrc(videoId, window.location.origin, startAt) : null);
@@ -102,6 +105,8 @@
     arrived = false;
     loaded = true;
     if (startAt !== null) reached(startAt);
+    if (fromButton) void tick().then(() => box?.focus({ preventScroll: true }));
+    fromButton = false;
   }
 
   // A frame that is moved in the page (a list put in another order) starts over, from the time in its address: the
@@ -152,6 +157,7 @@
       return true;
     }
     pending = seconds;
+    fromButton = false;
     ask();
     return true;
   }
@@ -161,6 +167,7 @@
     if (!valid || frame) return;
     reveal();
     pending = null;
+    fromButton = false;
     ask();
   }
 
@@ -170,7 +177,7 @@
   }
 </script>
 
-<div class="video-box" bind:this={box}>
+<div class="video-box" bind:this={box} tabindex="-1">
   {#if !valid}
     <p class="text-bad" role="alert">{t("video.player.badId")}</p>
   {:else if src}
@@ -188,7 +195,7 @@
     </div>
   {:else}
     <div class={compact ? "flex flex-wrap items-center gap-2" : "flex aspect-video w-full items-center justify-center rounded-lg border border-dashed border-line"}>
-      <button class={compact ? "btn" : "btn-primary"} type="button" onclick={() => { pending = null; ask(); }}><Play size={16} /> {t("video.player.load")}</button>
+      <button class={compact ? "btn" : "btn-primary"} type="button" onclick={() => { pending = null; fromButton = true; ask(); }}><Play size={16} /> {t("video.player.load")}</button>
       {#if compact}<span class="text-muted text-[.8rem]">{t("video.player.notLoaded")}</span>{/if}
     </div>
     {#if !compact}<p class="text-muted text-[.8rem]">{t("video.player.notLoaded")}</p>{/if}

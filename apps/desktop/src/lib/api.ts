@@ -220,7 +220,9 @@ export const apiFor = (profile: string) => ({
   videoOf: (itemId: number) => invoke<VideoNote | null>("video_of", { profile, itemId }),
   /** A new video note from a pasted link. With `fetch`, YouTube is asked for the title and captions (only the video id is sent); `title` is the one to use when none is fetched. */
   addVideoNote: (topic: number, link: string, fetch: boolean, lang: string | null, title: string) =>
-    invoke<AddedVideo>("add_video_note", { profile, topic, link, fetch, lang, title }),
+    invoke<AddedVideo | null>("add_video_note", { profile, topic, link, fetch, lang, title }),
+  /** Gives up on the video note being added, so its running fetch writes nothing. */
+  cancelVideoAdd: () => invoke<void>("cancel_video_add"),
   /** Fetches the captions of a video note again and replaces its transcript. */
   fetchVideo: (itemId: number, lang: string | null) => invoke<void>("fetch_video", { profile, itemId, lang }),
   /** Replaces a video note's transcript with pasted text: `m:ss text` lines, WebVTT, SRT or YouTube's "Show transcript" copy. */

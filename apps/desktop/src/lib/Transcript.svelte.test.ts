@@ -108,7 +108,7 @@ describe("lines", () => {
   it("says so when there is no transcript, and shows no filter", () => {
     const { target } = open([]);
     expect(target.querySelector("input")).toBeNull();
-    expect(target.textContent).toContain("no transcript yet");
+    expect(target.textContent).toContain("No transcript yet");
   });
 });
 
@@ -208,14 +208,14 @@ describe("a very long transcript", () => {
     const { target } = open(big);
     expect(performance.now() - began).toBeLessThan(3000);
     expect(rows(target).length).toBeLessThanOrEqual(300);
-    expect(target.textContent).toContain("20000 of 20000 lines");
+    expect(target.textContent).toContain("20,000 of 20,000 lines");
     const filtering = performance.now();
     type(target, "line 19999");
     expect(performance.now() - filtering).toBeLessThan(3000);
     expect(rows(target).length).toBe(1);
     type(target, "word");
     expect(rows(target).length).toBe(300);
-    expect(target.textContent).toContain("20000 of 20000 lines");
+    expect(target.textContent).toContain("20,000 of 20,000 lines");
   });
 
   it("draws more when asked, and when the end is reached by keyboard", async () => {

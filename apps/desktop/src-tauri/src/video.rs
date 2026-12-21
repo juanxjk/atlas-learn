@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use atlas_core::Error;
 use atlas_core::video_notes::{VideoInput, is_lang, transcript_from_paste};
@@ -34,16 +35,20 @@ impl From<FetchError> for Failure {
     }
 }
 
-/// Whether a fetch is running. Separate from the database lock, which is never held during one.
+/// Whether a fetch is running, and whether the person gave up on adding the note it is for. Separate
+/// from the database lock, which is never held during a fetch.
 #[derive(Default)]
-pub struct Fetching(Mutex<bool>);
+pub struct Fetching {
+    running: Mutex<bool>,
+    cancelled: AtomicBool,
+}
 
 /// Held while a fetch runs; dropping it lets the next one start.
 struct Flight<'a>(&'a Fetching);
 
 impl Fetching {
     fn start(&self) -> Reply<Flight<'_>> {
-        let mut running = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut running = self.running.lock().unwrap_or_else(|e| e.into_inner());
         if *running {
             return Err(fail(
                 "video_busy",
@@ -51,13 +56,23 @@ impl Fetching {
             ));
         }
         *running = true;
+        self.cancelled.store(false, Ordering::SeqCst);
         Ok(Flight(self))
+    }
+
+    /// The person cancelled adding a note: what the fetch that is running brings is not written.
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+    }
+
+    fn cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst)
     }
 }
 
 impl Drop for Flight<'_> {
     fn drop(&mut self) {
-        *self.0.0.lock().unwrap_or_else(|e| e.into_inner()) = false;
+        *self.0.running.lock().unwrap_or_else(|e| e.into_inner()) = false;
     }
 }
 
@@ -104,7 +119,8 @@ fn new_video(
 
 /// A new video note in `topic`. With `fetch`, its title and captions are fetched first: nothing is
 /// written if the title cannot be had, and a note with no transcript if only the captions cannot.
-/// Without it, nothing is asked. `title` is used when there is no fetched one.
+/// Without it, nothing is asked. `title` is used when there is no fetched one. `None` when the person
+/// cancelled during the fetch: nothing is written.
 #[allow(clippy::too_many_arguments)]
 pub fn add(
     app: &App,
@@ -115,7 +131,7 @@ pub fn add(
     fetch: bool,
     lang: Option<&str>,
     title: &str,
-) -> Reply<Added> {
+) -> Reply<Option<Added>> {
     let video_id = parse_link(link)?;
     // Refused before any request if this is not the profile that is open.
     app.with(profile, |_| Ok(()))?;
@@ -123,6 +139,9 @@ pub fn add(
         let _running = flight.start()?;
         let lang = lang.filter(|l| !l.is_empty() && is_lang(l));
         let fetched = fetch_with_title(&Https::new(), &video_id, lang);
+        if flight.cancelled() {
+            return Ok(None);
+        }
         new_video(video_id, fetched)?
     } else {
         (without_captions(video_id, String::new()), None)
@@ -135,7 +154,7 @@ pub fn add(
     let id = app.with(profile, |db| {
         db.create_video_note(topic, name, FIRST_BODY, &video, now())
     })?;
-    Ok(Added { id, captions_error })
+    Ok(Some(Added { id, captions_error }))
 }
 
 /// Fetches the captions again for an existing video note and replaces its transcript and title.
@@ -197,6 +216,18 @@ mod tests {
         let result = fetch_one(&fetching, "not an id", None);
         assert_eq!(result.err().map(|f| f.code), Some("video_malformed"));
         assert!(fetching.start().is_ok());
+    }
+
+    #[test]
+    fn a_cancel_lasts_until_the_next_fetch_starts() {
+        let fetching = Fetching::default();
+        let running = fetching.start().unwrap();
+        assert!(!fetching.cancelled());
+        fetching.cancel();
+        assert!(fetching.cancelled());
+        drop(running);
+        let _next = fetching.start().unwrap();
+        assert!(!fetching.cancelled());
     }
 
     #[test]

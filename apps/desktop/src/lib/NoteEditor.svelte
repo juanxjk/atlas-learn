@@ -199,7 +199,7 @@
 
 <article class="panel" bind:this={root}>
   <h3>{start ? t("note.edit") : t("note.new")}</h3>
-  <label>{t("note.title")} <input class="field" type="text" bind:value={title} placeholder={noteTitle("", body, t("note.untitled"))} /></label>
+  <label>{t("note.title")} <input class="field" type="text" dir="auto" bind:value={title} placeholder={noteTitle("", body, t("note.untitled"))} /></label>
   <!-- With a video, the player and transcript are beside the text in a wide window (app.css). -->
   <div class={has ? "split video-edit" : ""}>
   {#if start}<div class="video-column mt-3"><VideoPanel bind:this={panel} bind:has bind:ready layout="editor" noteTitle={title} itemId={start.id} /></div>{/if}

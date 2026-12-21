@@ -1,7 +1,8 @@
 // Errors arrive with a `code`; the interface writes them in its own language. The English `message`
 // from the core is shown for a code that is not listed here (for example `rejected`).
-import { t } from "./i18n.svelte";
+import { formatNumber, t } from "./i18n.svelte";
 import type { Key } from "./i18n/en";
+import { LIMITS } from "./videoPaste";
 
 /** Codes sent by `Error::code` in `crates/core/src/lib.rs`, and by the app itself, that have a text. */
 export const TRANSLATED: Record<string, Key> = {
@@ -179,6 +180,8 @@ export function messageOf(raw: Raw): string {
   if (typeof raw.params === "object" && raw.params !== null) {
     for (const [name, value] of Object.entries(raw.params)) if (typeof value === "string") params[name] = value;
   }
+  // The limits of a transcript, written as the language writes numbers.
+  if (raw.code === "video_too_long") Object.assign(params, { chars: formatNumber(LIMITS.chars), lines: formatNumber(LIMITS.lines) });
   return t(key, params);
 }
 
