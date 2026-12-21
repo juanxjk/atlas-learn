@@ -11,25 +11,37 @@ export function runnerError(error: string): string {
   return error;
 }
 
+/** A run shorter than this never shows as running, so a quick one swaps only the output and nothing flickers. */
+export const SLOW_RUN_MS = 200;
+
 /** Call from `onDestroy` (see `dispose`). `start` is for a Run or Submit button only: nothing here runs by itself. */
 export function createRunSession() {
   let running = $state(false);
+  let slow = $state(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let error = $state("");
   let closed = false;
 
-  /** Runs `call` unless one is already running. Returns its result, or nothing if it was refused, failed or the screen was left. */
-  async function start<T>(call: () => Promise<T>): Promise<T | undefined> {
+  /** Runs `call` unless one is already running. Returns its result, or nothing if it was refused, failed or the screen was left. `onSlow` is told when the run lasts long enough to show as running: the old output goes then. */
+  async function start<T>(call: () => Promise<T>, onSlow?: () => void): Promise<T | undefined> {
     if (running || closed) return undefined;
     running = true;
-    error = "";
+    timer = setTimeout(() => {
+      slow = true;
+      error = "";
+      onSlow?.();
+    }, SLOW_RUN_MS);
     try {
       const result = await call();
-      return closed ? undefined : result;
+      if (closed) return undefined;
+      error = "";
+      return result;
     } catch (e) {
       if (!closed) error = failure(e).message;
       return undefined;
     } finally {
-      if (!closed) running = false;
+      clearTimeout(timer);
+      if (!closed) running = slow = false;
     }
   }
 
@@ -37,14 +49,18 @@ export function createRunSession() {
     get running() {
       return running;
     },
+    /** True once the run has lasted long enough to be shown. */
+    get slow() {
+      return slow;
+    },
     /** The text of a refused or failed run, empty when there is none. */
     get error() {
       return error;
     },
     start,
     /** Runs a script in the scratchpad's runner. The outcome comes back with the runner's own messages translated. */
-    async script(language: Language, source: string): Promise<Outcome | undefined> {
-      const outcome = await start(() => runnerApi.run(language, source));
+    async script(language: Language, source: string, onSlow?: () => void): Promise<Outcome | undefined> {
+      const outcome = await start(() => runnerApi.run(language, source), onSlow);
       return outcome && { ...outcome, error: outcome.error === null ? null : runnerError(outcome.error) };
     },
     /** Stops the running script. It does nothing when this session has none: a script that another screen runs is not ours to stop. */
@@ -58,6 +74,7 @@ export function createRunSession() {
     dispose() {
       if (running) void runnerApi.stop();
       closed = true;
+      clearTimeout(timer);
     },
   };
 }

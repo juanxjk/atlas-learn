@@ -638,6 +638,7 @@ describe("examples in a code item", () => {
     invoke.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const { target } = await open();
     runButton(target).click();
+    await new Promise((resolve) => setTimeout(resolve, 250)); // long enough to show as running
     await settle();
     expect(picker(target).disabled).toBe(true);
     finish(done);

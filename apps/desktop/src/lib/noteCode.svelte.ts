@@ -13,9 +13,6 @@ import { createOwnership, hasRead, noteConsentKey, setRead } from "./noteConsent
 import NoteCodeTools from "./NoteCodeTools.svelte";
 import { createRunSession } from "./runSession.svelte";
 
-/** A run shorter than this never shows as running. */
-export const SLOW_RUN_MS = 200;
-
 /** A saved note, by its id and the revision on show. */
 export type NoteRef = { id: number; revision: number };
 
@@ -76,9 +73,6 @@ export function createNoteCode(options: {
   const ownership = createOwnership(options.noteOwn);
   /** The block whose run is going on, by `stateKey`. */
   let running = $state<string | null>(null);
-  /** The run has lasted long enough to be shown: a quick one swaps only the output, so nothing flickers. */
-  let slow = $state(false);
-  let slowTimer: ReturnType<typeof setTimeout> | undefined;
   const results = $state<Record<string, { outcome: Outcome | null; error: string }>>({});
   const gates = $state<Record<string, boolean>>({});
   /** The blocks now drawn, by note: a result is kept only for a block still there. */
@@ -104,18 +98,13 @@ export function createNoteCode(options: {
     }
     const mine = ++ticket;
     running = key;
-    slow = false;
-    clearTimeout(slowTimer);
-    slowTimer = setTimeout(() => {
-      slow = true;
-      delete results[key];
-    }, SLOW_RUN_MS);
-    const outcome = await session.script(block.run, block.text);
+    const outcome = await session.script(block.run, block.text, () => {
+      if (mine === ticket) delete results[key];
+    });
     const error = session.error;
     session.clearError();
     // Left meanwhile, or the block changed: a late result is dropped.
     if (mine !== ticket || closed) return "ran";
-    clearTimeout(slowTimer);
     running = null;
     if (shown.get(note.id)?.has(key)) results[key] = { outcome: outcome ?? null, error };
     return "ran";
@@ -172,7 +161,6 @@ export function createNoteCode(options: {
   function leave() {
     if (running === null) return;
     ticket++;
-    clearTimeout(slowTimer);
     running = null;
     session.stop();
   }
@@ -197,8 +185,8 @@ export function createNoteCode(options: {
       const key = stateKey(note.id, block);
       const gate = gates[key] === true && !ownership.own(note.id, note.revision);
       return {
-        running: slow && session.running && running === key,
-        busy: slow && session.running,
+        running: session.slow && running === key,
+        busy: session.slow,
         gate,
         // Only a shown gate has a tick to read: the blocks of an own note never build its key, which holds their whole text.
         ticked: gate && hasRead(consentKey(note, block)),
@@ -217,7 +205,6 @@ export function createNoteCode(options: {
     dispose() {
       closed = true;
       ticket++;
-      clearTimeout(slowTimer);
       session.dispose();
       ownership.dispose();
     },

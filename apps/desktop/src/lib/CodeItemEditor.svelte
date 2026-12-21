@@ -80,9 +80,14 @@
     const language = runLanguage(f.name);
     // Only the file on show runs: a key pressed while focus is still in a hidden editor must not run that one.
     if (!language || !ticked || session.running || f.id !== file.id) return;
-    ranFile = f.name;
-    outcome = null;
-    outcome = (await session.script(language, f.content)) ?? null;
+    // The label changes with the output under it, never before.
+    const name = f.name;
+    const done = await session.script(language, f.content, () => {
+      ranFile = name;
+      outcome = null;
+    });
+    ranFile = name;
+    outcome = done ?? null;
   }
 
   // Leaving the editor does not leave a script behind.

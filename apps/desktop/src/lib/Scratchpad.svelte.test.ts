@@ -69,6 +69,7 @@ describe("scratchpad", () => {
     const target = await open();
     expect(button(target, "Stop")!.disabled).toBe(true);
     button(target, "Run")!.click();
+    await new Promise((resolve) => setTimeout(resolve, 250)); // long enough to show as running
     flushSync();
     expect(button(target, "Running")!.disabled).toBe(true);
     expect(button(target, "Stop")!.disabled).toBe(false);
