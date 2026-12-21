@@ -170,6 +170,15 @@ describe("code opened from a note", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
+  it("takes the code at once, so leaving before the editor is there brings nothing back later", () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    const taken = vi.fn();
+    const page = mount(Scratchpad, { target, props: { saved: () => {}, incoming: { language: "lua", text: "print(6)" }, taken } });
+    flushSync();
+    expect(taken).toHaveBeenCalledTimes(1);
+    unmount(page);
+  });
+
   it("asks before replacing text the user changed, and Escape changes nothing", async () => {
     scratch.source.lua = "-- my own work\n";
     const { target } = await openWith("lua", "print(2)");

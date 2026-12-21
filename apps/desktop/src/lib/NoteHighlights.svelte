@@ -72,10 +72,14 @@
   const markers = $derived(parseMarkers(source));
   // The tools are drawn into the rendered note after each render. They sit in a `data-note-ui` subtree that every handler
   // here, the mapping to the source and the sentences of cards skip, so they never change a highlight.
+  // Through deriveds of their own, so a list read again with the same note keeps its tools as they are.
+  const noteId = $derived(itemId);
+  const noteRevision = $derived(revision);
+  const noteText = $derived(source);
   const tools = $derived.by(() => {
-    const id = itemId;
-    const note = { id: id ?? 0, revision };
-    const text = source;
+    const id = noteId;
+    const note = { id: id ?? 0, revision: noteRevision };
+    const text = noteText;
     return code && id !== undefined ? (root: HTMLElement) => code.attach(root, note, text) : undefined;
   });
   /** The tools under a code block, which are not the note's text. */

@@ -66,7 +66,6 @@
       warning={hidden ? t("noteCode.hidden") : ""}
       accepted={view.ticked}
       accept={(value) => code.read(note, block, value)}
-      focus
     />
   {/if}
   {#if view.result}

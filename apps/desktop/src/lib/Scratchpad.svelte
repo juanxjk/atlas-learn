@@ -1,6 +1,6 @@
 <script lang="ts">
   import Save from "@lucide/svelte/icons/save";
-  import { onDestroy, tick } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import type { Language, Outcome } from "./api";
   import { t } from "./i18n.svelte";
   import { createRunSession } from "./runSession.svelte";
@@ -38,6 +38,10 @@
   // svelte-ignore state_referenced_locally
   let pending = incoming;
   if (pending) scratch.language = pending.language;
+  // Taken at once: leaving before the editor is there must not bring old code back on a later visit.
+  onMount(() => {
+    if (pending) taken?.();
+  });
   let workbench: CodeWorkbench | undefined = $state();
   /** The code waiting for a yes, because the editor holds text of the user's. */
   let asking = $state<string | null>(null);
@@ -48,7 +52,6 @@
     const code = pending;
     pending = null;
     if (!code || !workbench) return;
-    taken?.();
     const now = lines(workbench.getText());
     if (now === lines(code.text)) return;
     if (now.trim() === "" || now === lines(STARTER[code.language])) {

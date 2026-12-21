@@ -301,6 +301,39 @@ describe("one run at a time for the page", () => {
     expect(target.textContent).not.toContain("later");
   });
 
+  it("keeps the tools of a note that was read again unchanged", async () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    // As Browse reads its list again: a new object with the same note.
+    let item = $state({ id: 1, revision: 1, body: "```lua\nprint(1)\n```" });
+    mounted.push(
+      mount(NoteHighlights, {
+        target,
+        props: {
+          get itemId() {
+            return item.id;
+          },
+          get revision() {
+            return item.revision;
+          },
+          get source() {
+            return item.body;
+          },
+          change: async () => {},
+          code,
+        },
+      }),
+    );
+    await settle();
+    flushSync();
+    const before = tools(target)[0];
+    runOf(target).focus();
+    item = { ...item };
+    await settle();
+    flushSync();
+    expect(tools(target)[0]).toBe(before);
+    expect(document.activeElement).toBe(runOf(target));
+  });
+
   it("gives the focus back to the same tool after a new render", async () => {
     const { target, notes } = await open("Some words\n\n```lua\nprint(1)\n```");
     runOf(target).focus();
@@ -379,6 +412,20 @@ describe("code that did not start in the app", () => {
     await rewrite(notes[0], "Some ==words==\n\n```lua\nprint(2)\n```");
     await press(runOf(target, 0));
     expect(runs()).toHaveLength(1);
+  });
+
+  it("never takes the focus to the tick again when the note is drawn again", async () => {
+    const outside = document.body.appendChild(document.createElement("button"));
+    const { target, notes } = await open("Some words\n\n```lua\nprint(1)\n```");
+    await press(runOf(target));
+    tools(target)[0].querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
+    flushSync();
+    runOf(target).focus();
+    await rewrite(notes[0], "Some ==words==\n\n```lua\nprint(1)\n```");
+    expect(document.activeElement).toBe(runOf(target));
+    outside.focus();
+    await rewrite(notes[0], "Some words\n\n```lua\nprint(1)\n```");
+    expect(document.activeElement).toBe(outside);
   });
 
   it("covers two identical blocks of one note with one tick", async () => {
