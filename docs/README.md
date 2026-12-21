@@ -10,6 +10,7 @@ For developers and AI agents who need to understand or change the app. It descri
 - [Scheduling](scheduling.md)
 - [Exam mode](exam-mode.md)
 - [Note editor](editor.md)
+- [Video notes](video-notes.md)
 - [Drawings](drawings.md)
 - [Keyboard shortcuts](shortcuts.md)
 - [Color themes](themes.md)

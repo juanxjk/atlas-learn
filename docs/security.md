@@ -6,7 +6,7 @@ Content may come from an agent that read untrusted pages or files. Treat all of 
 
 - Render Markdown with raw HTML disabled, and sanitize the output.
 - A formula longer than 2,000 characters, or one that defines macros, is shown as source; KaTeX runs with expansion and size limits.
-- No remote images or iframes. Formulas are rendered locally.
+- No remote images. The only iframe is the YouTube player of a [video note](video-notes.md), allowed by `frame-src https://www.youtube-nocookie.com` only, loaded only after a click and a consent dialog. Formulas are rendered locally.
 - Links in study content stay plain text. The app opens only its own project pages (see Opening links).
 - Strict content security policy: no remote sources or inline scripts.
 - Give the window the fewest Tauri capabilities, with no shell or filesystem plugins.
@@ -25,7 +25,7 @@ A profile can live in a folder the user chose ([Adding, choosing and removing pr
 
 ## Network
 
-The app calls no AI provider: agents connect to it, through [MCP](mcp.md) or by the user pasting their reply. The only network call it makes is the download of a shared study from a public GitHub repository, and only after the user pastes a link and presses the button. Nothing else leaves the computer, and the MCP server has no network code.
+The app calls no AI provider: agents connect to it, through [MCP](mcp.md) or by the user pasting their reply. The network calls it makes are the download of a shared study from a public GitHub repository, after the user pastes a link and presses the button, and the title and captions of a YouTube video, after the user presses a button (see Video notes). Nothing else leaves the computer, and the MCP server has no network code.
 
 ### Importing a study from GitHub
 
@@ -37,6 +37,14 @@ See [Studies shared in a GitHub repository](import-format.md#studies-shared-in-a
 - **Same validation as any import.** Every file goes through the import format's checks. The whole study is first imported into a throwaway in-memory database, and the user sees a summary and confirms before anything is saved. The result is a new profile; an existing profile is never changed.
 - **Code from a repository.** Items are stored with the fixed source `github`, so a challenge from a study is not treated as one that shipped with the app: nothing runs on import, and the warning and the "I read the code" tick stay.
 - **Text from the repository is text.** The study's name, description, topic names and paths are shown as plain text, with format and direction characters refused in the name; notes and the rest render as any import does.
+
+### Video notes
+
+See [Video notes](video-notes.md). Two things reach YouTube, each only after a click and a dialog that says what is sent:
+
+- **The title and captions.** Three requests from Rust (`crates/video`) to `www.youtube.com` only, over HTTPS, built from the 11-character video id or from an address YouTube returned that must start with the fixed captions address. No redirect is followed, no cookie, account or identifier is sent, the only headers are a fixed generic `User-Agent`, `Accept` and `Content-Type`, answers are cut at 2 MB while read, connecting and the exchange are limited to 15 and 60 seconds, nothing the server sends is run, and no text from the server or the libraries is kept in an error. The captions come from an unofficial endpoint that can change; the paste fallback does not depend on it. The fetch never holds the database lock, and one runs at a time. YouTube sees the video id and the network address.
+- **The player.** The only iframe in the app: `frame-src https://www.youtube-nocookie.com`, a sandbox without popups or navigation of the window, an address built only from a checked id, and `postMessage` in both directions pinned to that origin and to the iframe's own window. YouTube and Google see the network address and that the video was opened.
+- The title and transcript are shown as plain text, never as Markdown or HTML. Neither is exported, searched or given to agents.
 
 ### Saving a study as a folder
 
