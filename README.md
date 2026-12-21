@@ -12,46 +12,28 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 > [!CAUTION]
 > **Vibe-coded app.** The code is written mostly by an AI coding agent, directed by a person. It has had no independent code review or security audit. Use it at your own risk.
 
-## What works today
+## Features
 
-- Start with a Welcome tour of the app and ready-made studies: basic math, and Python, JavaScript, Rust and Lua for beginners.
-- Browse topics, from Math down to Differentials, with formulas displayed properly.
-- Organize topics your way: create, rename, move, merge or delete them without losing what you studied.
-- Write and edit notes in Markdown, with a live preview and colored code in many programming languages. Editors indent with Tab, close brackets, suggest words and search with Ctrl/Cmd-F.
-- Keep code of several files in a topic, with colored syntax, and save your scratchpad scripts there. Saved code is only stored, never run.
-- Fix or improve your cards and questions as you go, without losing your review progress.
-- Highlight terms and phrases in a note, whatever the subject: add notes and colors, use a highlighter pen, and keep your highlights when you edit the text. Mark what you are still learning or already know, see all your words in one list, and turn them into cards.
-- Mark what you already know as learned, to tuck it out of the way and leave it out of drills and exams. You can bring it back at any time.
-- Draw diagrams and sketches inside a topic with the Excalidraw editor, offline, or import a `.excalidraw` file. Paste Mermaid text to get an editable flowchart or sequence diagram.
-- Drill cards and multiple-choice questions, from the keyboard if you like, with an explanation when you get one wrong.
-- Take an exam and see your score and answers at the end.
-- Practise programming with 31 short coding challenges in Lua or JavaScript. Your code is checked against examples and hidden tests, and you see how long it took. The app remembers which ones you solved, but not your code once you close it.
-- Import your own content, with a ready-made prompt to give your AI agent.
-- Import a study that someone shared as a public GitHub repository, as a new profile of its own, or save your own as a folder to publish.
-- Try out Lua and JavaScript in a scratchpad that runs on your computer. Scripts can't reach your files or the network and stop after 5 seconds, but this isn't a full sandbox, so only run code you understand.
-- Pick a color theme (light, dark, black and white, developer or colorful), or follow your system.
-- Keep separate profiles, each with its own topics, progress and exams. They are for keeping things tidy, not private: there are no passwords.
-- Each profile is a folder you can keep anywhere, such as another disk. Create one where you want it, open a folder that already holds a profile, and choose which profile opens at start. Removing a profile from the list never deletes its files.
+- **Notes** in Markdown, with formulas and colored code, organized in topics inside topics.
+- **Cards and multiple-choice questions**, drilled with spaced repetition, which brings weak spots back sooner. A wrong answer comes with an explanation. Mark what you already know as learned to leave it out of drills and exams.
+- **Exams** with a score and a review of your answers.
+- **Highlights** in your notes, with comments. Track the words you are learning and turn them into cards.
+- **Drawings** with the built-in Excalidraw editor, offline. Paste Mermaid text to get an editable diagram.
+- **Coding practice** in Lua and JavaScript: a scratchpad, runnable code files saved in your topics, and 31 challenges checked against hidden tests.
+- **Sharing** through public GitHub repositories: import someone else's study, or save yours to publish.
+- **Profiles**, each a folder you can keep anywhere, such as another disk. They keep things tidy but are not private: there are no passwords.
+- **Example studies** to start with: math, programming, and reading in English and Spanish.
 
-See the [roadmap](ROADMAP.md) for what is done and what comes next, and the [changelog](CHANGELOG.md) for what changed.
+Scripts run on your computer, only when you ask. They get no file or network functions, but this is not a full sandbox. Code from someone else, such as a shared study or an AI agent, never runs on import, and the app asks you to read it before you run it. Only run code you understand.
 
-## What we are building
-
-- **Keep notes** on each topic you are learning.
-- **Review quick cards** with a question on one side and the answer on the other.
-- **Answer multiple-choice questions**, and learn why when you get one wrong.
-- **Remember for longer** with spaced repetition, which brings weak spots back sooner.
-- **Test yourself** in exam mode, with a score that shows where you stand.
+See the [roadmap](ROADMAP.md) for what comes next and the [changelog](CHANGELOG.md) for what changed.
 
 ## Bring your own AI
 
-Ask the AI agent you already use, such as Claude Code, to turn your material into notes, cards and questions. On the Import screen, choose what you want (notes, cards, questions, coding challenges or code files), the language it should write in and, if you like, the topic, write or paste the material, then copy the instructions, which already contain it, and paste the agent's reply back. The same screen opens from the **Import** button of any topic. Atlas Learn checks the content before saving it. You can also write it yourself.
+Atlas Learn calls no AI provider. Use the agent you already have to turn your material into notes, cards, questions, code files or coding challenges:
 
-If your agent supports MCP, such as Claude Code, it can add content directly, with no copying and pasting. The AI agents screen shows the command to connect it. It can add and search, but it cannot delete anything, you can undo what it imported, and you can switch its reading and writing off for each profile.
-
-The coding challenges category asks your agent for new challenges. A challenge from outside the app can contain code someone else wrote. Importing it runs nothing, and the app asks you to read the code before running it. There is no full sandbox yet, so only run code you understand.
-
-If you already use Atlas Learn, open Challenges and press **Add example challenges** to get the 31 examples.
+- **Copy and paste:** the Import screen writes the instructions for your agent. Paste the reply back, and it is checked before anything is saved.
+- **MCP:** agents that support it, such as Claude Code, can search and add notes, cards and questions directly. They cannot delete, you can undo what they imported, and you switch their reading and writing on or off for each profile.
 
 ## Languages
 
