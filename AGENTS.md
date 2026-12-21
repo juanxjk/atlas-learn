@@ -74,6 +74,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - User data stays on the user's machine. Require no account or remote server.
 - The app calls no AI provider. Agents connect to it.
 - All content, from any source, passes the same validation.
+- Every new feature keeps the import instructions for AI agents (`prompts/`) in sync, in the same piece of work: if agents could or should use it when creating content, tell them how (see the `contract-sync` skill).
 - When behavior or design changes, update the technical doc in `docs/` and, if users see the change, the help article, in the same piece of work (same branch and PR). A plan names the docs it will read and update.
 
 ## Commits
