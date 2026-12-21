@@ -313,12 +313,31 @@ pub fn fetch(
     video_id: &str,
     wanted: Option<&str>,
 ) -> Result<VideoInput, FetchError> {
+    fetch_with_title(transport, video_id, wanted)?.1
+}
+
+/// Like [`fetch`], but a failure after the title was read keeps it: the outer error means nothing
+/// was learned about the video, the inner one that only the captions could not be had.
+pub fn fetch_with_title(
+    transport: &dyn Transport,
+    video_id: &str,
+    wanted: Option<&str>,
+) -> Result<(String, Result<VideoInput, FetchError>), FetchError> {
     if !is_video_id(video_id) {
         return Err(FetchError::Malformed);
     }
     let oembed = oembed_url(video_id).ok_or(FetchError::Malformed)?;
     let title = title_of(&ok(transport.get(&oembed)?)?)?;
+    let video = captions(transport, video_id, &title, wanted);
+    Ok((title, video))
+}
 
+fn captions(
+    transport: &dyn Transport,
+    video_id: &str,
+    title: &str,
+    wanted: Option<&str>,
+) -> Result<VideoInput, FetchError> {
     let request = serde_json::json!({
         "context": { "client": { "clientName": CLIENT_NAME, "clientVersion": CLIENT_VERSION } },
         "videoId": video_id,
@@ -334,7 +353,7 @@ pub fn fetch(
     }
     Ok(VideoInput {
         video_id: video_id.to_string(),
-        title,
+        title: title.to_string(),
         lang: track.lang.clone(),
         source: "fetched".into(),
         transcript,
@@ -729,6 +748,65 @@ so &amp; here</p><p t="5318" d="1">and that&#39;s cool</p>"#),
             (CAPTIONS, reply(200, &xml(r#"<p t="0">x</p>"#))),
         ]);
         assert_eq!(run(&fake), Err(FetchError::Offline));
+    }
+
+    #[test]
+    fn the_title_is_kept_when_only_the_captions_fail() {
+        let wall = |status: &str| {
+            (
+                "https://www.youtube.com/youtubei/",
+                reply(
+                    200,
+                    &format!(r#"{{"playabilityStatus":{{"status":"{status}"}}}}"#),
+                ),
+            )
+        };
+        let page = |status| ("https://www.youtube.com/youtubei/", reply(status, ""));
+        let broken = |error| ("https://www.youtube.com/youtubei/", Err(error));
+        let long = format!(r#"<p t="0">{}</p>"#, "a".repeat(2_001));
+        let cases = vec![
+            (vec![wall("OK")], FetchError::NoCaptions),
+            (vec![wall("LOGIN_REQUIRED")], FetchError::Restricted),
+            (vec![wall("UNPLAYABLE")], FetchError::Unavailable),
+            (vec![page(429)], FetchError::RateLimited),
+            (vec![page(404)], FetchError::NotFound),
+            (vec![broken(TransportError::Offline)], FetchError::Offline),
+            (vec![broken(TransportError::Timeout)], FetchError::Timeout),
+            (vec![broken(TransportError::Insecure)], FetchError::Insecure),
+            (vec![broken(TransportError::TooLarge)], FetchError::TooLarge),
+            (
+                vec![player(&track("en", None)), (CAPTIONS, reply(200, "<html>"))],
+                FetchError::Malformed,
+            ),
+            (
+                vec![
+                    player(&track("en", None)),
+                    (CAPTIONS, reply(200, &xml(&long))),
+                ],
+                FetchError::TooLong,
+            ),
+        ];
+        for (rest, want) in cases {
+            let mut answers = vec![oembed()];
+            answers.extend(rest);
+            let (title, video) = fetch_with_title(&Fake::new(answers), ID, Some("en")).unwrap();
+            assert_eq!((title.as_str(), video), ("A talk", Err(want)), "{want:?}");
+        }
+    }
+
+    #[test]
+    fn nothing_is_kept_when_the_title_fails() {
+        for answer in [
+            Err(TransportError::Offline),
+            Err(TransportError::Timeout),
+            reply(404, ""),
+            reply(401, ""),
+            reply(200, "{"),
+        ] {
+            let fake = Fake::new(vec![("https://www.youtube.com/oembed?", answer)]);
+            assert!(fetch_with_title(&fake, ID, None).is_err());
+            assert_eq!(fake.asked.borrow().len(), 1);
+        }
     }
 
     #[test]

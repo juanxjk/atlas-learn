@@ -861,7 +861,7 @@ export const ptBR: Record<Entry, string> = {
   "video.add.without": "Adicionar sem baixar",
   "video.add.failedHint": "Nada foi adicionado. Você pode adicionar a nota sem baixar e colar a transcrição depois.",
   "video.add.placeholderTitle": "Nota de vídeo",
-  "video.add.placeholderBody": "Anotações sobre este vídeo.",
+  "video.captionsFailed": "A nota foi adicionada com o título do vídeo, mas sem transcrição. Use “Colar transcrição” para adicionar a sua ou “Baixar legendas” para tentar de novo.",
   "video.fetch": "Baixar legendas",
   "video.fetching": "Baixando…",
   "video.fetch.privacy": "Só o YouTube vê esse pedido: seu endereço de rede e qual vídeo você pediu. Nenhuma conta, cookie ou anotação é enviada.",

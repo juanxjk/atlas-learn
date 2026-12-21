@@ -8,7 +8,8 @@ use std::sync::Mutex;
 
 use atlas_core::Error;
 use atlas_core::video_notes::{VideoInput, is_lang, transcript_from_paste};
-use atlas_video::{FetchError, Https, LinkError, fetch, parse_link};
+use atlas_video::{FetchError, Https, LinkError, fetch, fetch_with_title, parse_link};
+use serde::Serialize;
 
 use crate::{App, Failure, Reply, fail, now};
 
@@ -67,9 +68,43 @@ fn fetch_one(flight: &Fetching, video_id: &str, lang: Option<&str>) -> Reply<Vid
     Ok(fetch(&Https::new(), video_id, lang)?)
 }
 
-/// A new video note in `topic`. With `fetch`, its title and captions are fetched first and nothing is
-/// written if that fails; without it, the note is made with `title` and no transcript, to paste one later.
-/// `title` is also used when the fetched one is empty, and `body` is what the person starts writing from.
+/// What a new note's text starts with: the core refuses an empty one, and a time is in no language.
+const FIRST_BODY: &str = "[0:00]";
+
+/// A video note that was just added. `captions_error` is the code of why it has no transcript, when
+/// the title was fetched and the captions were not.
+#[derive(Debug, Serialize)]
+pub struct Added {
+    pub id: i64,
+    pub captions_error: Option<&'static str>,
+}
+
+/// A video with no transcript, to paste one later.
+fn without_captions(video_id: String, title: String) -> VideoInput {
+    VideoInput {
+        video_id,
+        title,
+        lang: String::new(),
+        source: "pasted".into(),
+        transcript: Vec::new(),
+    }
+}
+
+/// What to store for a new note from what a fetch gave: an error about the title is passed on (and
+/// nothing is written), one about the captions only keeps the title.
+fn new_video(
+    video_id: String,
+    fetched: Result<(String, Result<VideoInput, FetchError>), FetchError>,
+) -> Reply<(VideoInput, Option<&'static str>)> {
+    Ok(match fetched? {
+        (_, Ok(video)) => (video, None),
+        (title, Err(e)) => (without_captions(video_id, title), Some(e.code())),
+    })
+}
+
+/// A new video note in `topic`. With `fetch`, its title and captions are fetched first: nothing is
+/// written if the title cannot be had, and a note with no transcript if only the captions cannot.
+/// Without it, nothing is asked. `title` is used when there is no fetched one.
 #[allow(clippy::too_many_arguments)]
 pub fn add(
     app: &App,
@@ -80,30 +115,27 @@ pub fn add(
     fetch: bool,
     lang: Option<&str>,
     title: &str,
-    body: &str,
-) -> Reply<i64> {
+) -> Reply<Added> {
     let video_id = parse_link(link)?;
     // Refused before any request if this is not the profile that is open.
     app.with(profile, |_| Ok(()))?;
-    let video = if fetch {
-        fetch_one(flight, &video_id, lang)?
+    let (video, captions_error) = if fetch {
+        let _running = flight.start()?;
+        let lang = lang.filter(|l| !l.is_empty() && is_lang(l));
+        let fetched = fetch_with_title(&Https::new(), &video_id, lang);
+        new_video(video_id, fetched)?
     } else {
-        VideoInput {
-            video_id,
-            title: String::new(),
-            lang: String::new(),
-            source: "pasted".into(),
-            transcript: Vec::new(),
-        }
+        (without_captions(video_id, String::new()), None)
     };
     let name = if video.title.trim().is_empty() {
         title
     } else {
         &video.title
     };
-    app.with(profile, |db| {
-        db.create_video_note(topic, name, body, &video, now())
-    })
+    let id = app.with(profile, |db| {
+        db.create_video_note(topic, name, FIRST_BODY, &video, now())
+    })?;
+    Ok(Added { id, captions_error })
 }
 
 /// Fetches the captions again for an existing video note and replaces its transcript and title.
@@ -165,6 +197,30 @@ mod tests {
         let result = fetch_one(&fetching, "not an id", None);
         assert_eq!(result.err().map(|f| f.code), Some("video_malformed"));
         assert!(fetching.start().is_ok());
+    }
+
+    #[test]
+    fn a_new_note_keeps_the_fetched_title_when_only_the_captions_fail() {
+        let id = "abcDEF_12-x".to_string();
+        let (video, code) = new_video(
+            id.clone(),
+            Ok(("A talk".into(), Err(FetchError::NoCaptions))),
+        )
+        .unwrap();
+        assert_eq!(code, Some("video_no_captions"));
+        assert_eq!(
+            (video.title.as_str(), video.source.as_str()),
+            ("A talk", "pasted")
+        );
+        assert!(video.transcript.is_empty() && video.lang.is_empty());
+        // The title itself failing writes nothing.
+        let failed = new_video(id, Err(FetchError::Offline));
+        assert_eq!(failed.err().map(|f| f.code), Some("video_offline"));
+        // What is stored passes the core's checks, with the body the note starts with.
+        let mut db = atlas_core::Db::in_memory().unwrap();
+        let topic = db.create_topic(None, "T").unwrap();
+        db.create_video_note(topic, "A talk", FIRST_BODY, &video, 1)
+            .unwrap();
     }
 
     #[test]

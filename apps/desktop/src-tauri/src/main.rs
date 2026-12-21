@@ -340,8 +340,8 @@ fn video_of(app: State<App>, profile: String, item_id: i64) -> Reply<Option<Vide
 }
 
 /// A new video note from a pasted link. With `fetch` it asks YouTube for the title and captions first (only the
-/// video id is sent); either way nothing is written if anything fails. `title` and `body` are the interface's own
-/// words for a note whose title is not known.
+/// video id is sent): nothing is written if the title cannot be had, and only the captions failing still makes the
+/// note, saying why. `title` is the interface's own words for a note whose title is not known.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command(async)]
 fn add_video_note(
@@ -353,8 +353,7 @@ fn add_video_note(
     fetch: bool,
     lang: Option<String>,
     title: String,
-    body: String,
-) -> Reply<i64> {
+) -> Reply<video::Added> {
     video::add(
         &app,
         &flight,
@@ -364,7 +363,6 @@ fn add_video_note(
         fetch,
         lang.as_deref(),
         &title,
-        &body,
     )
 }
 

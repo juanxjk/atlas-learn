@@ -8,7 +8,7 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import { onMount, tick, untrack } from "svelte";
-  import { failure, type CodeItem, type Drawing, type Item } from "./api";
+  import { failure, type AddedVideo, type CodeItem, type Drawing, type Item } from "./api";
   import CodeItemEditor from "./CodeItemEditor.svelte";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
@@ -130,13 +130,27 @@
     if (focused || focus === null || items === null) return;
     focused = true;
     const wanted = focus;
-    void tick().then(() => {
-      document.querySelector(`[data-item="${wanted}"]`)?.scrollIntoView({ block: "start" });
-      flashed = wanted;
-      focusDone?.();
-      flashTimer = setTimeout(() => (flashed = null), 2500);
-    });
+    void reveal(wanted).then(() => focusDone?.());
   });
+
+  /** Brings an item of the list into view and marks it for a moment. */
+  async function reveal(id: number) {
+    await tick();
+    document.querySelector(`[data-item="${id}"]`)?.scrollIntoView?.({ block: "start" });
+    flashed = id;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => (flashed = null), 2500);
+  }
+
+  /** Why the video note just added has no transcript, said on that note. */
+  let noCaptions = $state<{ id: number; code: string } | null>(null);
+
+  async function videoAdded(added: AddedVideo) {
+    noCaptions = added.captions_error ? { id: added.id, code: added.captions_error } : null;
+    await load();
+    done();
+    await reveal(added.id);
+  }
   // Items an agent added to this topic appear without a restart. While something is being edited
   // the list stays as it is and is read again when the editor closes, saved or not.
   let seen = outside.count;
@@ -216,10 +230,7 @@
     {topic}
     close={(added) => {
       addingVideo = false;
-      if (added) {
-        void load();
-        done();
-      }
+      if (added) void videoAdded(added);
     }}
   />
 {/if}
@@ -234,7 +245,7 @@
       <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <h3>{content.title}</h3>
       <TagList tags={content.tags ?? []} />
-      <NoteBodyView itemId={item.id} source={content.body} change={(body) => changeNoteBody(item, body)} />
+      <NoteBodyView itemId={item.id} captionsError={noCaptions?.id === item.id ? noCaptions.code : null} source={content.body} change={(body) => changeNoteBody(item, body)} />
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}
       <small>{t("browse.card")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>

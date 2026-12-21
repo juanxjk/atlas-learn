@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "./i18n.svelte";
 
-const addVideoNote = vi.fn(async (..._a: unknown[]) => 5);
+const addVideoNote = vi.fn(async (..._a: unknown[]) => ({ id: 5, captions_error: null as string | null }));
 vi.mock("./context", () => ({ useApi: () => ({ addVideoNote }) }));
 
 import AddVideoDialog from "./AddVideoDialog.svelte";
@@ -36,7 +36,7 @@ const button = (target: HTMLElement, name: RegExp) => [...target.querySelectorAl
 beforeEach(() => {
   setLocale("en");
   addVideoNote.mockClear();
-  addVideoNote.mockResolvedValue(5);
+  addVideoNote.mockResolvedValue({ id: 5, captions_error: null });
 });
 afterEach(() => {
   for (const m of mounted.splice(0)) unmount(m);
@@ -53,7 +53,7 @@ describe("add a video note", () => {
     expect(addVideoNote).not.toHaveBeenCalled();
     button(target, /Cancel/).click();
     expect(addVideoNote).not.toHaveBeenCalled();
-    expect(close).toHaveBeenCalledWith(false);
+    expect(close).toHaveBeenCalledWith(null);
   });
 
   it("fetches only when its button is pressed, with the interface's own words for the title", async () => {
@@ -63,8 +63,8 @@ describe("add a video note", () => {
     expect(addVideoNote).not.toHaveBeenCalled();
     button(target, /Fetch title/).click();
     await settle();
-    expect(addVideoNote).toHaveBeenCalledWith(3, "youtube.com/watch?v=dQw4w9WgXcQ", true, "en", "Video note", "Notes on this video.");
-    expect(close).toHaveBeenCalledWith(true);
+    expect(addVideoNote).toHaveBeenCalledWith(3, "youtube.com/watch?v=dQw4w9WgXcQ", true, "en", "Video note");
+    expect(close).toHaveBeenCalledWith({ id: 5, captions_error: null });
   });
 
   it("fetches when Enter submits the link field, as its text says, in three languages", async () => {
@@ -92,7 +92,7 @@ describe("add a video note", () => {
     button(target, /Add without/).click();
     await settle();
     expect(addVideoNote.mock.calls[0][2]).toBe(false);
-    expect(close).toHaveBeenCalledWith(true);
+    expect(close).toHaveBeenCalledWith({ id: 5, captions_error: null });
   });
 
   it("keeps the dialog on a failed fetch, shows the error in the language and offers the other way", async () => {

@@ -861,7 +861,7 @@ export const es: Record<Entry, string> = {
   "video.add.without": "Añadir sin descargar",
   "video.add.failedHint": "No se añadió nada. Puedes añadir la nota sin descargar y pegar la transcripción después.",
   "video.add.placeholderTitle": "Nota de video",
-  "video.add.placeholderBody": "Notas sobre este video.",
+  "video.captionsFailed": "La nota se añadió con el título del video, pero sin transcripción. Usa “Pegar transcripción” para añadir la tuya o “Descargar subtítulos” para volver a intentarlo.",
   "video.fetch": "Descargar subtítulos",
   "video.fetching": "Descargando…",
   "video.fetch.privacy": "Solo YouTube ve esa solicitud: tu dirección de red y qué video pediste. No se envía ninguna cuenta, cookie ni nota.",

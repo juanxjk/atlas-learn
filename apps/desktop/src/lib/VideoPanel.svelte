@@ -10,7 +10,12 @@
   import { LIMITS, overLimit, pasteStats, tooBig } from "./videoPaste";
 
   /** The video of a note: its title, the player and the transcript. A note with no video shows nothing. */
-  let { itemId, ready = $bindable(false), has = $bindable(false) }: { itemId: number; ready?: boolean; has?: boolean } = $props();
+  let {
+    itemId,
+    ready = $bindable(false),
+    has = $bindable(false),
+    captionsError = null,
+  }: { itemId: number; ready?: boolean; has?: boolean; captionsError?: string | null } = $props();
 
   const api = useApi();
   let video = $state.raw<VideoNote | null>(null);
@@ -112,7 +117,14 @@
       <button class="btn" type="button" disabled={busy} aria-expanded={pasteOpen} onclick={() => (pasteOpen = !pasteOpen)}>{t("video.paste")}</button>
     </div>
     <p class="m-0 text-muted text-[.8rem]">{t("video.fetch.privacy")}</p>
-    {#if problem}<p class="text-bad" role="alert">{problem}</p>{/if}
+    {#if problem}
+      <p class="text-bad" role="alert">{problem}</p>
+    {:else if captionsError && !hasText}
+      <div role="alert">
+        <p class="text-bad">{failure({ code: captionsError, message: captionsError }).message}</p>
+        <p class="text-[.85rem]">{t("video.captionsFailed")}</p>
+      </div>
+    {/if}
     {#if pasteOpen}
       <div class="mt-2">
         <label>

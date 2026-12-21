@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { failure } from "./api";
+  import { failure, type AddedVideo } from "./api";
   import { useApi } from "./context";
   import { i18n, t } from "./i18n.svelte";
 
@@ -8,7 +8,7 @@
    * Adds a video note from a YouTube link. The dialog itself says what fetching sends, so pressing "Fetch" is the
    * consent; "Add without fetching" sends nothing. A failed fetch keeps the dialog open and offers the other way.
    */
-  let { topic, close }: { topic: number; close: (added: boolean) => void } = $props();
+  let { topic, close }: { topic: number; close: (added: AddedVideo | null) => void } = $props();
 
   const api = useApi();
   let link = $state("");
@@ -17,7 +17,7 @@
   let busy = $state(false);
   let dialog: HTMLDialogElement;
   let field: HTMLInputElement | undefined = $state();
-  let added = false;
+  let added: AddedVideo | null = null;
 
   onMount(() => {
     dialog.showModal();
@@ -30,8 +30,7 @@
     error = "";
     failedFetch = false;
     try {
-      await api.addVideoNote(topic, link.trim(), fetch, i18n.locale, t("video.add.placeholderTitle"), t("video.add.placeholderBody"));
-      added = true;
+      added = await api.addVideoNote(topic, link.trim(), fetch, i18n.locale, t("video.add.placeholderTitle"));
       dialog.close();
     } catch (e) {
       error = failure(e).message;

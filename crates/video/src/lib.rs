@@ -10,7 +10,7 @@ mod http;
 pub mod link;
 pub mod transport;
 
-pub use fetch::{FetchError, fetch};
+pub use fetch::{FetchError, fetch, fetch_with_title};
 pub use http::Https;
 pub use link::{LinkError, parse_link};
 pub use transport::{MAX_BODY_BYTES, Response, Transport, TransportError};

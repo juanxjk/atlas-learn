@@ -23,6 +23,10 @@ const api = {
   items: vi.fn(async () => stored.map((item) => ({ ...item }))),
   videoOf: vi.fn(async (_id: number) => ({ video_id: "dQw4w9WgXcQ", title: "A talk", lang: "en", source: "pasted", transcript: [] })),
   highlightNotes: vi.fn(async () => []),
+  addVideoNote: vi.fn(async (..._a: unknown[]) => {
+    stored = [...stored, note(3)];
+    return { id: 3, captions_error: "video_no_captions" as string | null };
+  }),
   setLearned: vi.fn(async (ids: number[], learned: boolean) => {
     stored = stored.map((item) => (ids.includes(item.id) ? { ...item, learned_at: learned ? 1 : null } : item));
   }),
@@ -69,5 +73,29 @@ describe("a video note in the list", () => {
     await settle();
     expect([...target.querySelectorAll("[data-item]")].map((a) => a.getAttribute("data-item"))).toEqual(["2", "1"]);
     expect(article(target, 1).querySelector("iframe")).toBe(frame);
+  });
+});
+
+describe("adding a video note", () => {
+  it("shows the new note, marked, and says why it has no transcript and what to do", async () => {
+    const scroll = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scroll;
+    const target = await open();
+    press(target, /New video note/);
+    const link = document.querySelector<HTMLInputElement>("dialog[open] input")!;
+    link.value = "youtu.be/dQw4w9WgXcQ";
+    link.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    press(document.querySelector("dialog[open]")!, /Fetch title/);
+    await settle();
+    await settle();
+    const added = article(target, 3);
+    expect(scroll.mock.contexts).toContain(added);
+    expect(added.classList.contains("ring-2")).toBe(true);
+    expect(added.textContent).toContain("This video has no captions to fetch");
+    expect(added.textContent).toContain("Paste transcript");
+    expect(added.querySelector("[role=alert]")!.textContent).toContain("added with the video's title");
+    expect(article(target, 1).querySelector("[role=alert]")).toBeNull();
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
   });
 });

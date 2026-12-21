@@ -861,7 +861,7 @@ export const en = {
   "video.add.without": "Add without fetching",
   "video.add.failedHint": "Nothing was added. You can add the note without fetching and paste the transcript later.",
   "video.add.placeholderTitle": "Video note",
-  "video.add.placeholderBody": "Notes on this video.",
+  "video.captionsFailed": "The note was added with the video's title, but with no transcript. Choose “Paste transcript” to add your own, or “Fetch captions” to try again.",
   "video.fetch": "Fetch captions",
   "video.fetching": "Fetching…",
   "video.fetch.privacy": "Only YouTube sees this request: your network address and which video you asked for. No account, cookie or notes are sent.",

@@ -6,7 +6,12 @@
    * A saved note as it is read: its video, if it has one, above its text. A time written in the text moves the video,
    * when the note has one.
    */
-  let { itemId, source, change }: { itemId: number; source: string; change: (body: string) => Promise<void> } = $props();
+  let {
+    itemId,
+    source,
+    change,
+    captionsError = null,
+  }: { itemId: number; source: string; change: (body: string) => Promise<void>; captionsError?: string | null } = $props();
 
   let panel = $state<VideoPanel>();
   let has = $state(false);
@@ -14,5 +19,5 @@
   const seek = (seconds: number) => void panel?.seek(seconds);
 </script>
 
-<VideoPanel bind:this={panel} bind:has {itemId} />
+<VideoPanel bind:this={panel} bind:has {itemId} {captionsError} />
 <NoteHighlights {itemId} {source} {change} seek={has ? seek : undefined} />
