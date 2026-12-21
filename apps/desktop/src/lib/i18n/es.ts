@@ -698,6 +698,7 @@ export const es: Record<Entry, string> = {
   "phrases.unmarkShort": "Quitar resaltado",
   "help.write-notes.title": "Escribir notas",
   "help.highlights.title": "Resaltar tus notas",
+  "help.video-notes.title": "Notas de video",
   "help.code-editor.title": "Escribe y ejecuta código",
   "drill.skip": "Omitir",
   "drill.keys.skip": "S omite este por ahora.",

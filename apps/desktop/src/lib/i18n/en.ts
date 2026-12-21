@@ -698,6 +698,7 @@ export const en = {
   "phrases.unmarkShort": "Remove highlight",
   "help.write-notes.title": "Write notes",
   "help.highlights.title": "Highlight your notes",
+  "help.video-notes.title": "Video notes",
   "help.code-editor.title": "Write and run code",
   "drill.skip": "Skip",
   "drill.keys.skip": "S skips this one for now.",
