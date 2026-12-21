@@ -90,7 +90,7 @@
           starter={examples.starter}
           getText={() => editor?.getText() ?? ""}
           replace={(text) => editor?.replaceText(text) ?? false}
-          busy={session.running}
+          busy={session.slow}
           locked={status?.lineBreak === "mixed"}
           inactive={!active}
           compact={compact}
@@ -99,9 +99,9 @@
     </div>
     <div class="flex flex-wrap items-center justify-end gap-2">
       {@render before?.()}
-      <button class={compact ? "btn-sm" : "btn"} onclick={() => session.stop()} disabled={!session.running}><Square size={15} /> {t("scratch.stop")}</button>
-      <button class={primary ? "btn-primary" : compact ? "btn-sm" : "btn"} onclick={run} disabled={!canRun} title={runTitle ?? t("scratch.runTitle")}>
-        <Play size={15} /> {session.running ? t("scratch.running") : (runLabel ?? t("scratch.run"))}
+      <button class={compact ? "btn-sm" : "btn"} onclick={() => session.stop()} disabled={!session.slow}><Square size={15} /> {t("scratch.stop")}</button>
+      <button class={primary ? "btn-primary" : compact ? "btn-sm" : "btn"} onclick={run} disabled={!!blocked || session.slow} title={runTitle ?? t("scratch.runTitle")}>
+        <Play size={15} /> {session.slow ? t("scratch.running") : (runLabel ?? t("scratch.run"))}
       </button>
       {@render after?.()}
     </div>

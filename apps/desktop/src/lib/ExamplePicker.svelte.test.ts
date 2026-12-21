@@ -185,6 +185,7 @@ describe("example picker", () => {
     const { target, session } = await open();
     let finish!: () => void;
     const running = session.start(() => new Promise<void>((resolve) => (finish = resolve)));
+    await new Promise((resolve) => setTimeout(resolve, 250)); // long enough to show as running
     flushSync();
     expect(trigger(target).disabled).toBe(true);
     expect(trigger(target).title).toContain("Wait for the script");
@@ -199,6 +200,7 @@ describe("example picker", () => {
     await menu(target);
     const running = session.start(() => new Promise<void>(() => {}));
     void running;
+    await new Promise((resolve) => setTimeout(resolve, 250)); // long enough to show as running
     await settle(10);
     expect(items(target)).toHaveLength(0);
   });

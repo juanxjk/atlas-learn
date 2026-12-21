@@ -28,8 +28,7 @@
 
   async function run() {
     if (session.running) return;
-    outcome = null;
-    outcome = (await session.script(scratch.language, scratch.source[scratch.language])) ?? null;
+    outcome = (await session.script(scratch.language, scratch.source[scratch.language], () => (outcome = null))) ?? null;
   }
 
   // Code from a note goes into the editor of its language once that editor is there, in one change that Undo takes
@@ -126,7 +125,7 @@
       {#snippet lead()}
         <label>
           {t("scratch.language")}
-          <select id="scratch-language" class="select-field ml-1.5" bind:value={scratch.language} disabled={session.running || asking !== null} onchange={refocus}>
+          <select id="scratch-language" class="select-field ml-1.5" bind:value={scratch.language} disabled={session.slow || asking !== null} onchange={refocus}>
             <option value="lua">Lua</option>
             <option value="javascript">JavaScript</option>
           </select>

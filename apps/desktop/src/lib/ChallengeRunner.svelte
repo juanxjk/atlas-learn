@@ -22,7 +22,7 @@
   let challenge = $state<Challenge | null>(null);
   const session = createRunSession();
   let mode = $state<"run" | "submit" | null>(null);
-  let running = $derived(session.running ? mode : null);
+  let running = $derived(session.slow ? mode : null);
   let result = $state<{ run: ChallengeRun; submitted: boolean } | null>(null);
   let error = $state("");
   /** Bumped to rebuild the editor after a reset. */
@@ -50,11 +50,13 @@
   async function run(submit: boolean) {
     if (session.running || !challenge || !allowed) return;
     mode = submit ? "submit" : "run";
-    result = null;
     error = "";
     resetting = false;
-    const done = await session.start(() => api.runChallenge(challenge!.id, challenge!.revision, language, source, submit));
-    if (!done) return;
+    const done = await session.start(
+      () => api.runChallenge(challenge!.id, challenge!.revision, language, source, submit),
+      () => (result = null),
+    );
+    if (!done) return void (result = null);
     result = { run: done, submitted: submit };
     if (submit && !done.unsaved && summary(done, true).good) challenge!.solved = true;
   }
