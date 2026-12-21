@@ -210,7 +210,7 @@
 {:else if editing}
   <NoteEditor {topic} note={draft(editing)} {close} />
 {:else}
-<div class="actions">
+<div class="actions flex flex-wrap items-center gap-2">
   <button class="btn" onclick={() => (editing = "new")}><FilePlus size={16} /> {t("browse.newNote")}</button>
   <button class="btn" onclick={() => (addingVideo = true)}><Video size={16} /> {t("browse.newVideo")}</button>
   <button class="btn" onclick={() => (code = "new")}><FileCode size={16} /> {t("browse.newCode")}</button>
@@ -245,7 +245,7 @@
       <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <h3>{content.title}</h3>
       <TagList tags={content.tags ?? []} />
-      <NoteBodyView itemId={item.id} captionsError={noCaptions?.id === item.id ? noCaptions.code : null} source={content.body} change={(body) => changeNoteBody(item, body)} />
+      <NoteBodyView itemId={item.id} captionsError={noCaptions?.id === item.id ? noCaptions.code : null} title={content.title} source={content.body} change={(body) => changeNoteBody(item, body)} />
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}
       <small>{t("browse.card")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>

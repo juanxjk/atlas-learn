@@ -39,6 +39,13 @@ async function open(video: VideoNote | null, error?: unknown) {
   mounted.push(component);
   await settle();
   flushSync();
+  // The transcript starts closed in a list.
+  const details = target.querySelector("details");
+  if (details) {
+    details.open = true;
+    details.dispatchEvent(new Event("toggle"));
+    flushSync();
+  }
   return { target, props, component: component as unknown as { seek(s: number): boolean; currentTime(): number | null } };
 }
 
@@ -105,6 +112,45 @@ describe("the video panel", () => {
 const btn = (target: HTMLElement, name: RegExp) => [...target.querySelectorAll("button")].find((b) => name.test(b.textContent ?? ""))!;
 const dlg = () => document.querySelector<HTMLDialogElement>("dialog[open]");
 const dlgBtn = (name: RegExp) => [...dlg()!.querySelectorAll("button")].find((b) => name.test(b.textContent ?? ""))!;
+
+describe("a compact panel", () => {
+  it("has the transcript closed and not drawn, with its count, and a line in place of the player", async () => {
+    api.videoOf.mockReset();
+    api.videoOf.mockImplementation(async () => note());
+    const target = document.body.appendChild(document.createElement("div"));
+    mounted.push(mount(VideoPanel, { target, props: { itemId: 4, noteTitle: "A talk" } }));
+    await settle();
+    flushSync();
+    expect(target.querySelector("details")!.open).toBe(false);
+    expect(target.querySelector("summary")!.textContent).toBe("Transcript (1 line)");
+    expect(target.querySelector(".tl")).toBeNull();
+    expect(target.querySelector(".aspect-video")).toBeNull();
+    expect(target.querySelector("strong")).toBeNull();
+    expect(target.querySelector("section")!.getAttribute("aria-label")).toBe("Video: A talk");
+  });
+
+  it("shows the video's address as text and copies it", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const { target } = await open(note());
+    expect(target.textContent).toContain("youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(target.querySelector("a")).toBeNull();
+    btn(target, /Copy address/).click();
+    await settle();
+    flushSync();
+    expect(writeText).toHaveBeenCalledWith("https://youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(btn(target, /Copied/)).toBeTruthy();
+  });
+
+  it("names the frame after the video", async () => {
+    const { target } = await open(note({ title: "$& {title}" }));
+    target.querySelector<HTMLButtonElement>("button.tl")!.click();
+    flushSync();
+    dlgBtn(/Load player/).click();
+    flushSync();
+    expect(target.querySelector("iframe")!.title).toBe("Video: $& {title}");
+  });
+});
 
 describe("fetching captions", () => {
   it("says what is sent by the button and fetches at once when there is no transcript", async () => {

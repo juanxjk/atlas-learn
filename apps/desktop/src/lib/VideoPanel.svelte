@@ -8,6 +8,7 @@
   import Transcript from "./Transcript.svelte";
   import VideoPlayer from "./VideoPlayer.svelte";
   import { LIMITS, overLimit, pasteStats, tooBig } from "./videoPaste";
+  import { isVideoId, videoAddress } from "./videoPlayer";
 
   /** The video of a note: its title, the player and the transcript. A note with no video shows nothing. */
   let {
@@ -15,7 +16,18 @@
     ready = $bindable(false),
     has = $bindable(false),
     captionsError = null,
-  }: { itemId: number; ready?: boolean; has?: boolean; captionsError?: string | null } = $props();
+    layout = "list",
+    noteTitle = "",
+  }: {
+    itemId: number;
+    ready?: boolean;
+    has?: boolean;
+    captionsError?: string | null;
+    /** In the list of notes the panel is small and the transcript closed; the editor shows it beside the text. */
+    layout?: "list" | "editor";
+    /** The note's title, so the video's is not said twice. */
+    noteTitle?: string;
+  } = $props();
 
   const api = useApi();
   let video = $state.raw<VideoNote | null>(null);
@@ -32,6 +44,22 @@
   let pasted = $state("");
 
   const hasText = $derived((video?.transcript.length ?? 0) > 0);
+  // Open where there is a column for it.
+  // svelte-ignore state_referenced_locally
+  let transcriptOpen = $state(layout === "editor" && !!window.matchMedia?.("(min-width: 1100px)").matches);
+  let copied = $state(false);
+  let copyProblem = $state("");
+
+  async function copyAddress(id: string) {
+    copyProblem = "";
+    try {
+      await navigator.clipboard.writeText(`https://${videoAddress(id)}`);
+      copied = true;
+    } catch {
+      copied = false;
+      copyProblem = t("import.copyFailed");
+    }
+  }
   const stats = $derived(pasteStats(pasted));
   const big = $derived(tooBig(pasted));
 
@@ -105,13 +133,22 @@
 
   export const seek = (seconds: number) => player?.seek(seconds) ?? false;
   export const currentTime = () => player?.currentTime() ?? null;
+  export const loadPlayer = () => player?.request();
 </script>
 
 {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
 {#if video}
-  <section class="mb-3" aria-label={t("video.panel")}>
-    {#if video.title}<p class="mb-2 mt-0"><strong>{video.title}</strong></p>{/if}
-    <VideoPlayer bind:this={player} {itemId} videoId={video.video_id} bind:ready ontime={(seconds) => (now = seconds)} />
+  <section class="mb-3" aria-label={video.title ? t("video.panelNamed", { title: video.title }) : t("video.panel")}>
+    {#if video.title && video.title !== noteTitle}<p class="mb-2 mt-0"><strong>{video.title}</strong></p>{/if}
+    <VideoPlayer bind:this={player} {itemId} videoId={video.video_id} title={video.title} compact={layout === "list"} bind:ready ontime={(seconds) => (now = seconds)} />
+    {#if isVideoId(video.video_id)}
+      {@const id = video.video_id}
+      <p class="m-0 mt-1 flex flex-wrap items-center gap-2 text-muted text-[.8rem]">
+        <span class="break-all" dir="ltr">{videoAddress(id)}</span>
+        <button class="btn !py-0.5" type="button" onclick={() => copyAddress(id)}>{copied ? t("video.address.copied") : t("video.address.copy")}</button>
+      </p>
+      {#if copyProblem}<p class="text-bad" role="alert">{copyProblem}</p>{/if}
+    {/if}
     <div class="actions">
       <button class="btn" type="button" disabled={busy} onclick={fetchClick}>{busy ? t("video.fetching") : t("video.fetch")}</button>
       <button class="btn" type="button" disabled={busy} aria-expanded={pasteOpen} onclick={() => (pasteOpen = !pasteOpen)}>{t("video.paste")}</button>
@@ -150,7 +187,15 @@
         </div>
       </div>
     {/if}
-    <Transcript lines={video.transcript} {now} {seek} />
+    {#if hasText}
+      <details class="mt-3" bind:open={transcriptOpen}>
+        <summary>{t("video.transcript.summary", { count: video.transcript.length })}</summary>
+        <!-- Drawn only when open, so a list of many video notes stays light. -->
+        {#if transcriptOpen}<Transcript lines={video.transcript} {now} {seek} />{/if}
+      </details>
+    {:else}
+      <Transcript lines={video.transcript} {now} {seek} />
+    {/if}
   </section>
 {/if}
 {#if askFetch}

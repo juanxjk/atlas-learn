@@ -20,6 +20,7 @@ vi.mock("./context", () => ({
 
 import NoteEditor from "./NoteEditor.svelte";
 import { forgetConsent } from "./videoConsent";
+import { forgetPositions } from "./videoPosition";
 import { NOTE_VIEW_KEY } from "./noteView";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
@@ -182,7 +183,7 @@ describe("note editor", () => {
 describe("note editor with a video", () => {
   const note = { id: 9, revision: 1, title: "t", body: "start", tags: [] };
   const saved = { video_id: "dQw4w9WgXcQ", title: "A talk", lang: "en", source: "pasted", transcript: [{ t: 3, text: "hi" }] };
-  const insert = (target: HTMLElement) => target.querySelector<HTMLButtonElement>('button[aria-label="Insert the video\'s time"]');
+  const insert = (target: HTMLElement) => target.querySelector<HTMLButtonElement>('button[aria-label="Insert the current video time"]');
 
   // jsdom has no modal dialogs.
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -200,29 +201,68 @@ describe("note editor with a video", () => {
     expect(insert(target)).toBeNull();
   });
 
-  it("has the button, disabled until the player is loaded, and writes the time as one undo step", async () => {
+  const agree = () => {
+    [...document.querySelectorAll<HTMLButtonElement>("dialog[open] button")].at(-1)!.click();
+    flushSync();
+  };
+  const say = (target: HTMLElement, currentTime: number) =>
+    window.dispatchEvent(
+      new MessageEvent("message", { origin: "https://www.youtube-nocookie.com", source: target.querySelector("iframe")!.contentWindow, data: JSON.stringify({ event: "infoDelivery", info: { currentTime } }) }),
+    );
+  const text = (target: HTMLElement) => EditorView.findFromDOM(target.querySelector<HTMLElement>(".cm-editor")!)!.state.doc.toString();
+  const altT = (on: Element, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent("keydown", { key: "†", code: "KeyT", altKey: true, bubbles: true, cancelable: true, ...init });
+    on.dispatchEvent(event);
+    flushSync();
+    return event;
+  };
+
+  it("loads the player through the consent when there is none, then writes [0:00] or the time, with a space", async () => {
     forgetConsent();
+    forgetPositions();
     video = saved;
     const target = open(note);
     await settle();
     const button = insert(target)!;
-    expect(button.disabled).toBe(true);
-    // The player is loaded after the user agrees.
-    target.querySelector<HTMLButtonElement>("section button.btn-primary")!.click();
-    flushSync();
-    [...document.querySelectorAll<HTMLButtonElement>("dialog button")].at(-1)!.click();
-    flushSync();
     expect(button.disabled).toBe(false);
-    const frame = target.querySelector("iframe")!;
-    // Before the player has said any time there is nothing to write.
     button.click();
+    flushSync();
+    expect(target.querySelector("iframe")).toBeNull();
+    agree();
+    expect(target.querySelector("iframe")).not.toBeNull();
+    expect(text(target)).toBe("start");
     const view = EditorView.findFromDOM(target.querySelector<HTMLElement>(".cm-editor")!)!;
-    expect(view.state.doc.toString()).toBe("start");
-    window.dispatchEvent(
-      new MessageEvent("message", { origin: "https://www.youtube-nocookie.com", source: frame.contentWindow, data: JSON.stringify({ event: "infoDelivery", info: { currentTime: 3723.9 } }) }),
-    );
     view.dispatch({ selection: { anchor: 5 } });
     button.click();
-    expect(view.state.doc.toString()).toBe("start[1:02:03]");
+    expect(text(target)).toBe("start[0:00] ");
+    say(target, 3723.9);
+    button.click();
+    expect(text(target)).toBe("start[0:00] [1:02:03] ");
+  });
+
+  it("has Alt+T for it, listed in the keys, and leaves other chords alone", async () => {
+    forgetConsent();
+    forgetPositions();
+    video = saved;
+    const target = open(note);
+    await settle();
+    expect(insert(target)!.getAttribute("aria-keyshortcuts")).toBe("Alt+T");
+    expect(target.textContent).toMatch(/(Alt|Option)\+T inserts the current video time/);
+    const content = target.querySelector(".cm-content")!;
+    expect(altT(content).defaultPrevented).toBe(true);
+    agree();
+    for (const other of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: false }]) altT(content, other);
+    expect(text(target)).toBe("start");
+    altT(content);
+    expect(text(target)).toContain("[0:00] ");
+  });
+
+  it("puts the video beside the text and keeps the video's title once", async () => {
+    video = { ...saved, title: "t" };
+    const target = open(note);
+    await settle();
+    expect(target.querySelector(".video-edit.split .video-column")).not.toBeNull();
+    expect(target.querySelector("section[aria-label='Video: t']")).not.toBeNull();
+    expect(target.querySelector(".video-column strong")).toBeNull();
   });
 });

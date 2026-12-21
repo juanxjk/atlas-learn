@@ -117,6 +117,16 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 }
 .code-page [hidden] { display: none; }
 
+/* A note with a video, being edited: the video and its transcript beside the text in a wide window; in a narrower one
+   a small player stays at the top while the text is written (its wrappers give up their boxes so it can stick). */
+.video-edit .video-column, .video-edit .video-column > section { display: contents; }
+.video-edit .video-box:has(iframe) { position: sticky; top: 0; z-index: 300; max-width: 24rem; background: var(--panel); }
+@media (min-width: 1100px) {
+  .video-edit { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem; align-items: start; }
+  .video-edit .video-column, .video-edit .video-column > section { display: block; }
+  .video-edit .video-box:has(iframe) { position: static; max-width: none; }
+}
+
 /* A line of a video's transcript: a button when it has a time, plain text when it has none. */
 .tl { display: flex; gap: .6rem; align-items: baseline; width: 100%; box-sizing: border-box; padding: .2rem .45rem; border: 0; border-inline-start: 3px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; }
 button.tl { cursor: pointer; }

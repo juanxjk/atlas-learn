@@ -15,6 +15,9 @@ export const isVideoId = (id: unknown): id is string => typeof id === "string" &
 /** The origin written into the address, as the page has it; an odd one (`null`) is escaped, never trusted. */
 const originPart = (origin: string) => (/^[a-z][a-z0-9+.-]*:\/\/[A-Za-z0-9.:[\]-]+$/.test(origin) ? origin : encodeURIComponent(origin));
 
+/** The address of a video's page, as text to read and copy; the id is one that passed `isVideoId`. */
+export const videoAddress = (id: string) => `youtube.com/watch?v=${id}`;
+
 /** The most seconds the address can start at (the largest time a note can hold, 99:59:59). */
 const MAX_START = 99 * 3600 + 59 * 60 + 59;
 

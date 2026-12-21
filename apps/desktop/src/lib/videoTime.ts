@@ -49,10 +49,10 @@ export function timestampToken(seconds: number | null): string | null {
   return `[${formatTime(Math.min(Math.floor(seconds), MAX_SECONDS))}]`;
 }
 
-/** The change that writes the token after the selection, as one step of the editor's undo; `null` if there is no time. */
+/** The change that writes the token and a space after the selection, as one step of the editor's undo; `null` if there is no time. */
 export function insertTimeChange(state: EditorState, seconds: number | null): TransactionSpec | null {
   const token = timestampToken(seconds);
   if (!token) return null;
   const at = state.selection.main.to;
-  return { changes: { from: at, insert: token }, selection: { anchor: at + token.length }, userEvent: "input", scrollIntoView: true };
+  return { changes: { from: at, insert: `${token} ` }, selection: { anchor: at + token.length + 1 }, userEvent: "input", scrollIntoView: true };
 }

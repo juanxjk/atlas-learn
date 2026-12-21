@@ -23,7 +23,7 @@ O player fica desligado até você escolher **Carregar o player** e concordar. C
 
 ## Escrever notas com tempos
 
-- Enquanto edita a nota, escolha **Inserir o tempo do vídeo** para colocar o tempo atual, como `[1:30]`, no seu texto.
+- Enquanto edita a nota, escolha **Inserir o tempo atual do vídeo** para colocar o tempo atual, como `[1:30]`, no seu texto.
 - Depois, clique nesse tempo na nota para voltar ao mesmo momento.
 
 ## Quando as legendas não podem ser baixadas

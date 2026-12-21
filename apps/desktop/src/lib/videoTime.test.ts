@@ -60,19 +60,19 @@ describe("writing the time into the editor", () => {
   it("writes after the cursor and leaves the cursor after it", () => {
     const state = stateOf("ab", 1);
     const next = state.update(insertTimeChange(state, 75.9)!).state;
-    expect(next.doc.toString()).toBe("a[1:15]b");
-    expect(next.selection.main.head).toBe(1 + "[1:15]".length);
+    expect(next.doc.toString()).toBe("a[1:15] b");
+    expect(next.selection.main.head).toBe(1 + "[1:15] ".length);
   });
 
   it("keeps a selection's text and writes after it", () => {
     const state = stateOf("hello world", 0, 5);
-    expect(state.update(insertTimeChange(state, 3)!).state.doc.toString()).toBe("hello[0:03] world");
+    expect(state.update(insertTimeChange(state, 3)!).state.doc.toString()).toBe("hello[0:03]  world");
   });
 
   it("is one step of the editor's undo", () => {
     let state = stateOf("note", 4);
     state = state.update(insertTimeChange(state, 61)!).state;
-    expect(state.doc.toString()).toBe("note[1:01]");
+    expect(state.doc.toString()).toBe("note[1:01] ");
     let undone = state;
     undo({ state, dispatch: (tr) => (undone = tr.state) });
     expect(undone.doc.toString()).toBe("note");
@@ -81,7 +81,7 @@ describe("writing the time into the editor", () => {
   it("writes inside a code fence too, as the user asked, and does nothing without a time", () => {
     const doc = "```js\nx\n```";
     const state = stateOf(doc, 8);
-    expect(state.update(insertTimeChange(state, 0)!).state.doc.toString()).toBe("```js\nx\n[0:00]```");
+    expect(state.update(insertTimeChange(state, 0)!).state.doc.toString()).toBe("```js\nx\n[0:00] ```");
     for (const bad of [NaN, -1, null, Infinity]) expect(insertTimeChange(state, bad)).toBeNull();
   });
 });

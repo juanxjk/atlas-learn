@@ -23,7 +23,7 @@ El reproductor se queda apagado hasta que eliges **Cargar el reproductor** y ace
 
 ## Escribir notas con tiempos
 
-- Mientras editas la nota, elige **Insertar el tiempo del video** para poner el tiempo actual, como `[1:30]`, en tu texto.
+- Mientras editas la nota, elige **Insertar el tiempo actual del video** para poner el tiempo actual, como `[1:30]`, en tu texto.
 - Después, haz clic en ese tiempo en la nota para volver al mismo momento.
 
 ## Cuando no se pueden descargar los subtítulos

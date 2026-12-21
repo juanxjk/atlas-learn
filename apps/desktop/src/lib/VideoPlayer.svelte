@@ -18,7 +18,18 @@
     videoId,
     ready = $bindable(false),
     ontime,
-  }: { itemId: number; videoId: string; ready?: boolean; ontime?: (seconds: number) => void } = $props();
+    title = "",
+    compact = false,
+  }: {
+    itemId: number;
+    videoId: string;
+    ready?: boolean;
+    ontime?: (seconds: number) => void;
+    /** The video's title, to name the frame. */
+    title?: string;
+    /** In a list of notes: a line instead of the box while there is no player. */
+    compact?: boolean;
+  } = $props();
 
   let asking = $state(false);
   let loaded = $state(false);
@@ -145,13 +156,21 @@
     return true;
   }
 
+  /** Asks for the player, as its button does, and brings it into view. */
+  export function request() {
+    if (!valid || frame) return;
+    reveal();
+    pending = null;
+    ask();
+  }
+
   /** The last time the player reported, in seconds, or `null` when it has not. */
   export function currentTime(): number | null {
     return src === null ? null : last;
   }
 </script>
 
-<div bind:this={box}>
+<div class="video-box" bind:this={box}>
   {#if !valid}
     <p class="text-bad" role="alert">{t("video.player.badId")}</p>
   {:else if src}
@@ -159,7 +178,7 @@
       <iframe
         bind:this={frame}
         {src}
-        title={t("video.player.frame")}
+        title={title ? t("video.panelNamed", { title }) : t("video.player.frame")}
         sandbox="allow-scripts allow-same-origin allow-presentation"
         allow="fullscreen"
         referrerpolicy="strict-origin-when-cross-origin"
@@ -168,10 +187,11 @@
       ></iframe>
     </div>
   {:else}
-    <div class="flex aspect-video w-full items-center justify-center rounded-lg border border-dashed border-line">
-      <button class="btn-primary" type="button" onclick={() => { pending = null; ask(); }}><Play size={16} /> {t("video.player.load")}</button>
+    <div class={compact ? "flex flex-wrap items-center gap-2" : "flex aspect-video w-full items-center justify-center rounded-lg border border-dashed border-line"}>
+      <button class={compact ? "btn" : "btn-primary"} type="button" onclick={() => { pending = null; ask(); }}><Play size={16} /> {t("video.player.load")}</button>
+      {#if compact}<span class="text-muted text-[.8rem]">{t("video.player.notLoaded")}</span>{/if}
     </div>
-    <p class="text-muted text-[.8rem]">{t("video.player.notLoaded")}</p>
+    {#if !compact}<p class="text-muted text-[.8rem]">{t("video.player.notLoaded")}</p>{/if}
   {/if}
 </div>
 {#if asking}

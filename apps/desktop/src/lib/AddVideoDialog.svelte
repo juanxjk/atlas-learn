@@ -69,7 +69,7 @@
     <p class="text-muted text-[.8rem]">{t("video.add.privacy")}</p>
     {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
     {#if failedFetch}<p class="text-[.85rem]">{t("video.add.failedHint")}</p>{/if}
-    <div class="actions">
+    <div class="actions flex flex-wrap gap-2">
       <button class="btn" type="button" disabled={busy} onclick={() => dialog.close()}>{t("common.cancel")}</button>
       <button class="btn" type="button" disabled={busy || !link.trim()} onclick={() => add(false)}>{t("video.add.without")}</button>
       <button class="btn-primary" disabled={busy || !link.trim()}>{busy ? t("video.add.fetching") : t("video.add.fetch")}</button>

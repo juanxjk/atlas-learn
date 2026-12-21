@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { drillKey, editorKey, isSaveChord, surroundings, type DrillState, type Key, type Surroundings } from "./shortcuts";
+import { drillKey, editorKey, isSaveChord, surroundings, type DrillState, type Key, type Surroundings, isInsertTimeChord } from "./shortcuts";
 
 const press = (key: string, extra: Partial<Key> = {}): Key => ({
   key,
@@ -154,5 +154,14 @@ describe("surroundings of a key press", () => {
     for (const html of ["<dialog open></dialog>", '<div role="alertdialog"></div>', '<div class="menu"></div>', '<div class="phrase-toolbar"></div>'])
       expect(around(html).overlay, html).toBe(true);
     expect(around("<dialog></dialog>").overlay).toBe(false);
+  });
+});
+
+describe("the video time chord", () => {
+  const press = (over = {}) => ({ key: "†", code: "KeyT", repeat: false, ctrlKey: false, metaKey: false, altKey: true, shiftKey: false, isComposing: false, defaultPrevented: false, ...over });
+  it("is Alt and the T key, whatever character it types", () => {
+    expect(isInsertTimeChord(press())).toBe(true);
+    expect(isInsertTimeChord(press({ key: "t" }))).toBe(true);
+    for (const other of [{ altKey: false }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { repeat: true }, { code: "KeyY" }, { defaultPrevented: true }]) expect(isInsertTimeChord(press(other))).toBe(false);
   });
 });

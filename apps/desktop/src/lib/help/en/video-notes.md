@@ -23,7 +23,7 @@ The player stays off until you choose **Load player** and agree. Loading it conn
 
 ## Write notes with times
 
-- While you edit the note, choose **Insert the video's time** to put the current time, such as `[1:30]`, in your text.
+- While you edit the note, choose **Insert the current video time** to put the current time, such as `[1:30]`, in your text.
 - Later, click that time in the note to jump to the same moment.
 
 ## When captions cannot be fetched
