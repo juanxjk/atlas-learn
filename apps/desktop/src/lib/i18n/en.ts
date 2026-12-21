@@ -438,7 +438,7 @@ export const en = {
   "about.author": "Author",
   "about.source": "Source code",
   "about.license": "License",
-  "about.noLicense": "No license has been chosen yet.",
+  "about.licenseName": "AGPL-3.0-or-later",
   "about.open": "Open",
   "about.openAuthor": "Open the author's GitHub page",
   "about.openRepo": "Open the project repository",

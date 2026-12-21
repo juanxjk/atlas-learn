@@ -438,7 +438,7 @@ export const ptBR: Record<Entry, string> = {
   "about.author": "Autor",
   "about.source": "Código-fonte",
   "about.license": "Licença",
-  "about.noLicense": "Nenhuma licença foi escolhida ainda.",
+  "about.licenseName": "AGPL-3.0-or-later",
   "about.open": "Abrir",
   "about.openAuthor": "Abrir a página do autor no GitHub",
   "about.openRepo": "Abrir o repositório do projeto",
