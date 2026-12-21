@@ -317,9 +317,9 @@ fn parse_captions(body: &[u8]) -> Result<Vec<Line>, FetchError> {
     Ok(lines)
 }
 
-/// Fetches the title and captions of a video, ready to store with `Db::set_video`. `wanted` is a
-/// language code to prefer (such as the interface language); nothing about it is sent.
-pub fn fetch(
+/// The tests' shorthand for a fetch that must give both the title and the captions.
+#[cfg(test)]
+fn fetch(
     transport: &dyn Transport,
     video_id: &str,
     wanted: Option<&str>,
@@ -327,8 +327,10 @@ pub fn fetch(
     fetch_with_title(transport, video_id, wanted)?.1
 }
 
-/// Like [`fetch`], but a failure after the title was read keeps it: the outer error means nothing
-/// was learned about the video, the inner one that only the captions could not be had.
+/// Fetches the title and captions of a video, ready to store with `Db::set_video`. `wanted` is a
+/// language code to prefer (such as the interface language); nothing about it is sent. The outer
+/// error means nothing was learned about the video, the inner one that only the captions could not
+/// be had, so the title can still be kept.
 pub fn fetch_with_title(
     transport: &dyn Transport,
     video_id: &str,

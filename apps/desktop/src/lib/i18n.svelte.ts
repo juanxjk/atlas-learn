@@ -58,15 +58,6 @@ export const formatNumber = (value: number, digits?: number) =>
     digits === undefined ? undefined : { minimumFractionDigits: digits, maximumFractionDigits: digits },
   ).format(value);
 
-/** The name of a language code in the interface's language, or the code when it has none. */
-export function languageName(code: string): string {
-  try {
-    return new Intl.DisplayNames([i18n.locale], { type: "language", fallback: "code" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
-
 /** Splits a text at its `backtick` pairs, so a component can draw the odd parts as code without any HTML. */
 export function codeSpans(text: string): { text: string; code: boolean }[] {
   return text.split("`").map((part, i) => ({ text: part, code: i % 2 === 1 })).filter((part) => part.text !== "");

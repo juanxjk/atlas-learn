@@ -5,11 +5,10 @@ Uma nota de vídeo guarda um vídeo do YouTube, a transcrição dele e as suas a
 ## Adicionar um vídeo a uma nota
 
 1. Escreva o link de um vídeo do YouTube numa nota e salve.
-2. Abaixo do título da nota, escolha **Adicionar o vídeo**. Se a nota tiver vários links, escolha o vídeo.
-3. Escolha **Baixar título e legendas**. O app pede os dois ao YouTube uma única vez. Só o YouTube vê esse pedido: seu endereço de rede e qual vídeo você pediu. Nenhuma conta, cookie ou anotação é enviada.
-4. Se preferir não baixar, escolha **Adicionar sem baixar**. Você pode colar uma transcrição depois.
+2. Abaixo do título da nota, escolha **Adicionar vídeo**. Se a nota tiver vários links, escolha antes o vídeo.
+3. Espere um instante enquanto as legendas chegam. Elas viram a transcrição.
 
-Adicionar o vídeo não muda o seu texto. Links de listas de reprodução, de canais e de outros sites ainda não são aceitos, nem links dentro de código.
+Adicionar o vídeo pede as legendas dele ao YouTube. O YouTube vê seu endereço de rede e qual é o vídeo, e nada mais é enviado. O seu texto não muda. Links de listas de reprodução, de canais e de outros sites não são aceitos, nem links dentro de código.
 
 ## Assistir ao vídeo
 
@@ -22,18 +21,16 @@ O player recomeça de onde você parou até você fechar o app.
 - Abra a transcrição e digite na caixa para achar uma linha. Só as linhas que combinam aparecem.
 - Clique numa linha com tempo para ir até aquele momento do vídeo.
 - Use as setas para andar entre as linhas e Enter para ir até ali.
-- Deixe **Acompanhar o vídeo** ligado para manter à vista a linha que está sendo dita.
+- A lista acompanha o vídeo. Ela fica parada enquanto você a usa.
 
 ## Escrever notas com tempos
 
 - Enquanto edita a nota, escolha **Inserir o tempo atual do vídeo**, ou aperte Alt+T (Option+T no Mac), para colocar o tempo atual, como `[1:30]`, no seu texto.
 - Depois, clique nesse tempo na nota para voltar ao mesmo momento.
 
-## Quando as legendas não podem ser baixadas
+## Quando as legendas não chegam
 
-Alguns vídeos não têm legendas, ou o YouTube pode recusar. Então escolha **Colar transcrição** e cole linhas como "1:30 texto", um arquivo WebVTT ou SRT, ou a cópia de "Mostrar transcrição" do YouTube. Escolha **Salvar transcrição**.
-
-Para trocar uma transcrição, abra **Substituir transcrição…** e baixe ou cole de novo. O app pergunta antes de substituir qualquer coisa, e as suas anotações nunca mudam.
+Alguns vídeos não têm legendas, ou o YouTube pode recusar. Escolha **Tentar de novo**, ou cole a transcrição você mesmo: no YouTube, abra "Mostrar transcrição" abaixo do vídeo, copie as linhas, cole na caixa e escolha **Salvar**.
 
 ## Remover o vídeo
 

@@ -64,13 +64,17 @@ describe("the transcript is plain text", () => {
     expect(first.textContent!.trim()).toBe("0:03 مرحبا بالعالم");
   });
 
-  it("has one live region, the count of lines, so a changing time never speaks", () => {
+  it("has one live region, the count while filtering, so a changing time never speaks", () => {
     const { target, props } = open(sample, { now: 6 });
     const live = () => [...target.querySelectorAll("[aria-live], [role=status], [role=alert], [role=log]")].map((el) => el.textContent);
-    expect(live()).toEqual(["5 of 5 lines"]);
+    expect(live()).toEqual([""]);
+    type(target, "tea");
+    expect(live()).toEqual(["1 of 5 lines"]);
     props.now = 70;
     flushSync();
-    expect(live()).toEqual(["5 of 5 lines"]);
+    expect(live()).toEqual(["1 of 5 lines"]);
+    type(target, "");
+    expect(live()).toEqual([""]);
   });
 });
 
@@ -103,12 +107,6 @@ describe("lines", () => {
     props.now = 0;
     flushSync();
     expect(target.querySelector("[aria-current]")!.textContent).toContain("Hello");
-  });
-
-  it("says so when there is no transcript, and shows no filter", () => {
-    const { target } = open([]);
-    expect(target.querySelector("input")).toBeNull();
-    expect(target.textContent).toContain("No transcript yet");
   });
 });
 
@@ -208,7 +206,7 @@ describe("a very long transcript", () => {
     const { target } = open(big);
     expect(performance.now() - began).toBeLessThan(3000);
     expect(rows(target).length).toBeLessThanOrEqual(300);
-    expect(target.textContent).toContain("20,000 of 20,000 lines");
+    expect(target.textContent).not.toContain("20,000 of 20,000 lines");
     const filtering = performance.now();
     type(target, "line 19999");
     expect(performance.now() - filtering).toBeLessThan(3000);
@@ -253,7 +251,7 @@ describe("the line being said", () => {
     expect(rows(target).length).toBe(1510);
   });
 
-  it("is followed by scrolling only the list, until the pointer or focus is in it or the box is cleared", () => {
+  it("is followed by scrolling only the list, except while the pointer or focus is in it", () => {
     const scrollBy = vi.fn();
     const scrollIntoView = vi.fn();
     HTMLElement.prototype.scrollBy = scrollBy;
@@ -265,13 +263,12 @@ describe("the line being said", () => {
     });
     const { target, props } = open(Array.from({ length: 20 }, (_, i) => line(i, `line ${i}`)));
     const list = target.querySelector("ul")!;
-    const box = target.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     const at = (now: number) => {
       scrollBy.mockClear();
       props.now = now;
       flushSync();
     };
-    expect(box.checked).toBe(true);
+    expect(target.querySelector('input[type="checkbox"]')).toBeNull();
     at(1);
     expect(scrollBy).not.toHaveBeenCalled();
     at(5);
@@ -292,14 +289,8 @@ describe("the line being said", () => {
     rows(target)[0].blur();
     flushSync();
 
-    box.click();
-    flushSync();
-    at(8);
-    expect(scrollBy).not.toHaveBeenCalled();
-
     window.matchMedia = () => ({ matches: true }) as MediaQueryList;
-    box.click();
-    flushSync();
+    at(8);
     expect(scrollBy).toHaveBeenLastCalledWith({ top: 350, behavior: "instant" });
     expect(scrollIntoView).not.toHaveBeenCalled();
     delete (window as Partial<Window>).matchMedia;

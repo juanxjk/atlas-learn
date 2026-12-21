@@ -1,8 +1,7 @@
 // Errors arrive with a `code`; the interface writes them in its own language. The English `message`
 // from the core is shown for a code that is not listed here (for example `rejected`).
-import { formatNumber, t } from "./i18n.svelte";
+import { t } from "./i18n.svelte";
 import type { Key } from "./i18n/en";
-import { LIMITS } from "./videoPaste";
 
 /** Codes sent by `Error::code` in `crates/core/src/lib.rs`, and by the app itself, that have a text. */
 export const TRANSLATED: Record<string, Key> = {
@@ -54,25 +53,25 @@ export const TRANSLATED: Record<string, Key> = {
   export_too_big: "error.export_too_big",
   export_exists: "error.export_exists",
   export_folder: "error.export_folder",
-  video_link_empty: "error.video_link_empty",
-  video_link_too_long: "error.video_link_too_long",
-  video_link_not_https: "error.video_link_not_https",
-  video_link_not_youtube: "error.video_link_not_youtube",
-  video_link_playlist: "error.video_link_playlist",
-  video_link_not_a_video: "error.video_link_not_a_video",
-  video_link_bad_id: "error.video_link_bad_id",
-  video_link_ambiguous: "error.video_link_ambiguous",
+  video_link_empty: "error.video_link",
+  video_link_too_long: "error.video_link",
+  video_link_not_https: "error.video_link",
+  video_link_not_youtube: "error.video_link",
+  video_link_playlist: "error.video_link",
+  video_link_not_a_video: "error.video_link",
+  video_link_bad_id: "error.video_link",
+  video_link_ambiguous: "error.video_link",
   video_offline: "error.video_offline",
-  video_timeout: "error.video_timeout",
-  video_insecure: "error.video_insecure",
-  video_too_large: "error.video_too_large",
-  video_not_found: "error.video_not_found",
-  video_rate_limited: "error.video_rate_limited",
-  video_unavailable: "error.video_unavailable",
-  video_restricted: "error.video_restricted",
-  video_no_captions: "error.video_no_captions",
-  video_malformed: "error.video_malformed",
-  video_too_long: "error.video_too_long",
+  video_timeout: "error.video_offline",
+  video_insecure: "error.video_offline",
+  video_too_large: "error.video_captions",
+  video_not_found: "error.video_captions",
+  video_rate_limited: "error.video_captions",
+  video_unavailable: "error.video_captions",
+  video_restricted: "error.video_captions",
+  video_no_captions: "error.video_captions",
+  video_malformed: "error.video_captions",
+  video_too_long: "error.video_captions",
   video_busy: "error.video_busy",
 };
 
@@ -150,17 +149,18 @@ const REJECTED: [RegExp, Key][] = [
   [/^the stored video of this note is not valid$/, "rejected.videoStored"],
   [/^this note has no video$/, "rejected.videoNone"],
   [/^this note already has a video$/, "rejected.videoAlready"],
-  [/^a transcript cannot contain control characters$/, "rejected.videoControl"],
-  [/^a transcript has at most (?<max>\d+) lines$/, "rejected.videoLines"],
-  [/^a transcript line has at most (?<max>\d+) characters$/, "rejected.videoLineLength"],
-  [/^a transcript time is too large$/, "rejected.videoTimeLarge"],
-  [/^a transcript has at most (?<max>\d+) characters$/, "rejected.videoChars"],
-  [/^a video title cannot contain control or invisible characters$/, "rejected.videoTitleChars"],
-  [/^a video title has at most (?<max>\d+) characters$/, "rejected.videoTitleLength"],
-  [/^that is not a YouTube video id$/, "rejected.videoId"],
-  [/^that is not a language code$/, "rejected.videoLang"],
-  [/^unknown transcript source$/, "rejected.videoSource"],
-  [/^a caption has a time that cannot be read$/, "rejected.videoCaptionTime"],
+  [/^this video already has a transcript$/, "rejected.videoHasTranscript"],
+  [/^a transcript cannot contain control characters$/, "video.paste.failed"],
+  [/^a transcript has at most (?<max>\d+) lines$/, "video.paste.failed"],
+  [/^a transcript line has at most (?<max>\d+) characters$/, "video.paste.failed"],
+  [/^a transcript time is too large$/, "video.paste.failed"],
+  [/^a transcript has at most (?<max>\d+) characters$/, "video.paste.failed"],
+  [/^a video title cannot contain control or invisible characters$/, "rejected.videoStored"],
+  [/^a video title has at most (?<max>\d+) characters$/, "rejected.videoStored"],
+  [/^that is not a YouTube video id$/, "rejected.videoStored"],
+  [/^that is not a language code$/, "rejected.videoStored"],
+  [/^unknown transcript source$/, "rejected.videoStored"],
+  [/^a caption has a time that cannot be read$/, "video.paste.failed"],
   [/^that highlight is in this note more than once; edit the note and save it again$/, "rejected.highlightRepeated"],
 ];
 
@@ -181,8 +181,6 @@ export function messageOf(raw: Raw): string {
   if (typeof raw.params === "object" && raw.params !== null) {
     for (const [name, value] of Object.entries(raw.params)) if (typeof value === "string") params[name] = value;
   }
-  // The limits of a transcript, written as the language writes numbers.
-  if (raw.code === "video_too_long") Object.assign(params, { chars: formatNumber(LIMITS.chars), lines: formatNumber(LIMITS.lines) });
   return t(key, params);
 }
 

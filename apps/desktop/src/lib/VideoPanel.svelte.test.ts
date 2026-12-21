@@ -5,6 +5,7 @@ import type { VideoNote } from "./api";
 import { setLocale } from "./i18n.svelte";
 import { outside } from "./outside.svelte";
 import { forgetConsent } from "./videoConsent";
+import { forgetAllCaptions } from "./videoFetch.svelte";
 import VideoPanel from "./VideoPanel.svelte";
 
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -39,7 +40,7 @@ async function open(video: VideoNote | null, error?: unknown) {
   mounted.push(component);
   await settle();
   flushSync();
-  // The transcript and the way to replace it start closed in a list.
+  // The transcript starts closed in a list.
   for (const details of target.querySelectorAll("details")) {
     details.open = true;
     details.dispatchEvent(new Event("toggle"));
@@ -51,6 +52,7 @@ async function open(video: VideoNote | null, error?: unknown) {
 beforeEach(() => {
   setLocale("en");
   forgetConsent();
+  forgetAllCaptions();
   api.fetchVideo.mockReset();
   api.fetchVideo.mockResolvedValue(undefined);
   api.setVideoTranscript.mockReset();
@@ -113,16 +115,15 @@ const dlg = () => document.querySelector<HTMLDialogElement>("dialog[open]");
 const dlgBtn = (name: RegExp) => [...dlg()!.querySelectorAll("button")].find((b) => name.test(b.textContent ?? ""))!;
 
 describe("a compact panel", () => {
-  it("has the transcript closed and not drawn, with its count, and a line in place of the player", async () => {
+  it("has the transcript closed and not drawn, and a line in place of the player", async () => {
     api.videoOf.mockReset();
     api.videoOf.mockImplementation(async () => note());
     const target = document.body.appendChild(document.createElement("div"));
     mounted.push(mount(VideoPanel, { target, props: { itemId: 4, noteTitle: "A talk" } }));
     await settle();
     flushSync();
-    const summary = [...target.querySelectorAll("summary")].find((el) => el.textContent!.startsWith("Transcript ("))!;
-    expect(summary.textContent).toBe("Transcript (1 line)");
-    expect(summary.closest("details")!.open).toBe(false);
+    expect(target.querySelector("summary")!.textContent).toBe("Transcript");
+    expect(target.querySelector("details")!.open).toBe(false);
     expect(target.querySelector(".tl")).toBeNull();
     expect(target.querySelector(".aspect-video")).toBeNull();
     expect(target.querySelector("strong")).toBeNull();
@@ -152,196 +153,99 @@ describe("a compact panel", () => {
   });
 });
 
-describe("fetching captions", () => {
-  it("says what is sent by the button and fetches at once when there is no transcript", async () => {
+const status = (target: HTMLElement) => target.querySelector('section > p[role="status"]')!;
+const paste = (target: HTMLElement, text: string) => {
+  const box = target.querySelector("textarea")!;
+  box.value = text;
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  flushSync();
+};
+
+describe("a video with no transcript", () => {
+  it("says it could not be got, with a way to try again that says what is sent, and a box to paste one", async () => {
     const { target } = await open(note({ transcript: [] }));
-    expect(target.textContent).toContain("Only YouTube sees this request: your network address");
+    expect(target.querySelector("[role=alert]")!.textContent).toBe("Couldn't get captions for this video. Try again later, or paste the transcript yourself.");
+    expect(target.textContent).toContain("YouTube sees your network address and which video; nothing else is sent.");
+    expect(target.textContent).toContain("Paste the transcript yourself");
+    expect(target.querySelectorAll("textarea").length).toBe(1);
+    expect(btn(target, /^Save$/).disabled).toBe(true);
     expect(api.fetchVideo).not.toHaveBeenCalled();
-    btn(target, /Fetch captions/).click();
-    await settle();
-    expect(dlg()).toBeNull();
+  });
+
+  it("is getting the captions after Try again, then shows them and says so to a screen reader", async () => {
+    const { target } = await open(note({ transcript: [] }));
+    let finish = () => {};
+    api.fetchVideo.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    btn(target, /Try again/).click();
+    flushSync();
     expect(api.fetchVideo).toHaveBeenCalledWith(4, "en");
-  });
-
-  it("asks before replacing a transcript, and keeps it on cancel", async () => {
-    const { target } = await open(note());
-    btn(target, /Fetch captions/).click();
-    flushSync();
-    expect(dlg()!.textContent).toContain("will be replaced");
-    dlgBtn(/Cancel/).click();
-    flushSync();
-    expect(api.fetchVideo).not.toHaveBeenCalled();
-    btn(target, /Fetch captions/).click();
-    flushSync();
-    dlg()!.dispatchEvent(new Event("cancel", { cancelable: true }));
-    dlg()!.close();
-    flushSync();
-    expect(api.fetchVideo).not.toHaveBeenCalled();
-    expect(target.querySelector(".tl-time")!.textContent).toBe("0:03");
-    btn(target, /Fetch captions/).click();
-    flushSync();
-    dlgBtn(/Fetch captions/).click();
+    expect(status(target).textContent).toBe("Getting the captions…");
+    expect(target.querySelector("textarea")).toBeNull();
+    expect(target.querySelector("[role=alert]")).toBeNull();
+    api.videoOf.mockImplementation(async () => note({ source: "fetched" }));
+    finish();
     await settle();
-    expect(api.fetchVideo).toHaveBeenCalledWith(4, "en");
-  });
-
-  it("shows a failed fetch in the language and keeps the old transcript", async () => {
-    setLocale("es");
-    api.fetchVideo.mockRejectedValue({ message: "x", code: "video_no_captions", params: {} });
-    const { target } = await open(note({ transcript: [] }));
-    btn(target, /Descargar subtítulos/).click();
-    await settle();
-    expect(target.querySelector("[role=alert]")!.textContent).toContain("pegar");
-  });
-});
-
-describe("pasting a transcript", () => {
-  it("saves straight away when there is no transcript, sending the text as pasted", async () => {
-    const { target } = await open(note({ transcript: [] }));
-    btn(target, /Paste transcript/).click();
     flushSync();
-    const box = target.querySelector("textarea")!;
-    box.value = "0:05 hello\n😀";
-    box.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    expect(target.textContent).toContain("11 characters, 2 lines");
-    btn(target, /Save transcript/).click();
-    await settle();
-    expect(api.setVideoTranscript).toHaveBeenCalledWith(4, "0:05 hello\n😀");
+    expect(status(target).textContent).toBe("Transcript ready.");
+    expect(status(target).classList.contains("sr-only")).toBe(true);
+    expect(target.querySelector("summary")!.textContent).toBe("Transcript");
     expect(target.querySelector("textarea")).toBeNull();
   });
 
-  it("confirms before replacing, and Cancel and Escape keep everything", async () => {
-    const { target } = await open(note());
-    btn(target, /Paste transcript/).click();
-    flushSync();
-    const box = target.querySelector("textarea")!;
-    box.value = "new text";
-    box.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    btn(target, /Save transcript/).click();
-    flushSync();
-    dlgBtn(/Cancel/).click();
-    flushSync();
-    btn(target, /Save transcript/).click();
-    flushSync();
-    dlg()!.dispatchEvent(new Event("cancel", { cancelable: true }));
-    dlg()!.close();
-    flushSync();
-    expect(api.setVideoTranscript).not.toHaveBeenCalled();
-    expect(target.querySelector("textarea")!.value).toBe("new text");
-    expect(target.querySelector(".tl-time")!.textContent).toBe("0:03");
-    btn(target, /Save transcript/).click();
-    flushSync();
-    dlgBtn(/Replace transcript/).click();
+  it("keeps the video and says why, in the language, when the captions fail", async () => {
+    setLocale("es");
+    api.fetchVideo.mockRejectedValue({ message: "x", code: "video_offline", params: {} });
+    const { target } = await open(note({ transcript: [] }));
+    btn(target, /Reintentar/).click();
     await settle();
-    expect(api.setVideoTranscript).toHaveBeenCalledWith(4, "new text");
+    flushSync();
+    expect(target.querySelector("[role=alert]")!.textContent).toContain("No se pudo conectar con YouTube");
+    expect(target.textContent).toContain("A talk");
+    expect(btn(target, /Reintentar/)).toBeTruthy();
   });
 
-  it("keeps unsaved text when the data is read again after an outside write", async () => {
-    const { target } = await open(note());
-    btn(target, /Paste transcript/).click();
+  it("saves a pasted transcript, says so and moves focus to it", async () => {
+    const { target } = await open(note({ transcript: [] }));
+    paste(target, "0:05 hello");
+    api.videoOf.mockImplementation(async () => note({ transcript: [{ t: 5, text: "hello" }] }));
+    btn(target, /^Save$/).click();
+    await settle();
     flushSync();
-    const box = target.querySelector("textarea")!;
-    box.value = "draft";
-    box.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(api.setVideoTranscript).toHaveBeenCalledWith(4, "0:05 hello");
+    expect(status(target).textContent).toBe("Transcript ready.");
+    expect(document.activeElement).toBe(target.querySelector('input[type="text"]'));
+    expect(target.querySelector("textarea")).toBeNull();
+  });
+
+  it("says a refused paste in the person's words and keeps the text", async () => {
+    api.setVideoTranscript.mockRejectedValue({ message: "a transcript has at most 20000 lines", code: "rejected" });
+    const { target } = await open(note({ transcript: [] }));
+    paste(target, "x");
+    btn(target, /^Save$/).click();
+    await settle();
     flushSync();
+    expect(target.textContent).toContain("That text couldn't be used as a transcript.");
+    expect(target.querySelector("textarea")!.value).toBe("x");
+  });
+
+  it("keeps the pasted text when the data is read again after an outside write", async () => {
+    const { target } = await open(note({ transcript: [] }));
+    paste(target, "draft");
     outside.count += 1;
     await settle();
     flushSync();
     expect(api.videoOf.mock.calls.length).toBeGreaterThan(1);
     expect(target.querySelector("textarea")!.value).toBe("draft");
   });
-
-  it("shows a refusal from the core in the language, and keeps the text", async () => {
-    api.setVideoTranscript.mockRejectedValue({ message: "a transcript has at most 20000 lines", code: "rejected" });
-    const { target } = await open(note({ transcript: [] }));
-    btn(target, /Paste transcript/).click();
-    flushSync();
-    const box = target.querySelector("textarea")!;
-    box.value = "x";
-    box.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    btn(target, /Save transcript/).click();
-    await settle();
-    expect(target.querySelector("[role=alert]")!.textContent).toBe("A transcript has at most 20000 lines.");
-    expect(target.querySelector("textarea")!.value).toBe("x");
-  });
 });
 
-describe("changing the transcript", () => {
-  const paste = (target: HTMLElement, text: string) => {
-    btn(target, /Paste transcript/).click();
-    flushSync();
-    const box = target.querySelector("textarea")!;
-    box.value = text;
-    box.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-  };
-
-  it("is offered at once, with the next step, when there is none", async () => {
-    const { target } = await open(note({ transcript: [] }));
-    expect(target.textContent).toContain("No transcript yet. Choose Fetch captions");
-    expect(target.querySelector("details")).toBeNull();
-    expect(btn(target, /Fetch captions/)).toBeTruthy();
-  });
-
-  it("is tucked behind Replace transcript once there is one, saying Fetch again for fetched captions", async () => {
-    api.videoOf.mockReset();
-    api.videoOf.mockImplementation(async () => note({ source: "fetched" }));
-    const target = document.body.appendChild(document.createElement("div"));
-    mounted.push(mount(VideoPanel, { target, props: { itemId: 4 } }));
-    await settle();
-    flushSync();
-    const replace = btn(target, /Fetch again/).closest("details")!;
-    expect(replace.open).toBe(false);
-    expect(replace.querySelector("summary")!.textContent).toBe("Replace transcript…");
-    expect(target.textContent).not.toContain("Saved right away");
-  });
-
-  it("says in the editor that it is saved right away", async () => {
-    api.videoOf.mockReset();
-    api.videoOf.mockImplementation(async () => note());
-    const target = document.body.appendChild(document.createElement("div"));
-    mounted.push(mount(VideoPanel, { target, props: { itemId: 4, layout: "editor" } }));
-    await settle();
-    flushSync();
-    expect(target.textContent).toContain("Saved right away");
-  });
-
-  it("cannot save a paste over a limit", async () => {
-    const { target } = await open(note({ transcript: [] }));
-    paste(target, "a".repeat(2001));
-    expect(target.textContent).toContain("2,000 characters in a line");
-    expect(btn(target, /Save transcript/).disabled).toBe(true);
-  });
-
-  it("announces what was saved and moves focus to the transcript", async () => {
-    let saved: VideoNote = note({ transcript: [] });
-    const { target } = await open(saved);
-    paste(target, "0:01 a\n0:02 b");
-    api.videoOf.mockImplementation(async () => note({ lang: "", transcript: [{ t: 1, text: "a" }, { t: 2, text: "b" }] }));
-    btn(target, /Save transcript/).click();
-    await settle();
-    flushSync();
-    expect([...target.querySelectorAll('[role="status"]')].map((el) => el.textContent)).toContain("Transcript saved: 2 lines.");
-    expect(document.activeElement).toBe(target.querySelector('input[type="text"]'));
-  });
-
-  it("names the language after a fetch", async () => {
-    const { target } = await open(note({ transcript: [] }));
-    api.videoOf.mockImplementation(async () => note({ source: "fetched", lang: "pt" }));
-    btn(target, /Fetch captions/).click();
-    await settle();
-    flushSync();
-    expect(target.textContent).toContain("Transcript saved: 1 line (Portuguese).");
-  });
-
-  it("writes large numbers as the language does", async () => {
-    setLocale("pt-BR");
-    const { target } = await open(note({ transcript: Array.from({ length: 1200 }, (_, i) => ({ t: i, text: "x" })) }));
-    expect(target.textContent).toContain("Transcrição (1.200 linhas)");
-    expect(target.textContent).toContain("1.200 de 1.200 linhas");
+describe("a video with a transcript", () => {
+  it("has nothing to fetch, paste or replace it with", async () => {
+    const { target } = await open(note({ source: "fetched" }));
+    expect(target.querySelector("textarea")).toBeNull();
+    expect([...target.querySelectorAll("button")].map((b) => b.textContent!.trim()).filter((name) => /Fetch|Paste|Replace|Try again|Save/.test(name))).toEqual([]);
+    expect(target.textContent).not.toContain("Captions");
+    expect(status(target).textContent).toBe("");
   });
 });
 

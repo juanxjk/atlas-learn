@@ -439,11 +439,6 @@ impl Db {
         Ok(())
     }
 
-    /// Refuses what cannot take a new video: an item that is not a note, or a note that has one.
-    pub fn can_attach_video(&self, item_id: i64) -> Result<()> {
-        attachable(&self.conn, item_id)
-    }
-
     /// Gives a note that has no video this one, in one write transaction. The note's title, text
     /// and revision are not touched.
     pub fn attach_video(&mut self, item_id: i64, input: &VideoInput) -> Result<()> {
@@ -1141,11 +1136,9 @@ mod tests {
             .unwrap();
         let before = db.items(topic).unwrap();
         let video = input(vec![line(Some(1), "a")]);
-        db.can_attach_video(note).unwrap();
         db.attach_video(note, &video).unwrap();
         assert_eq!(db.video_of(note).unwrap().unwrap().transcript.len(), 1);
         // A second one is refused, and the first stays.
-        assert!(db.can_attach_video(note).is_err());
         assert!(db.attach_video(note, &input(vec![])).is_err());
         assert_eq!(db.video_of(note).unwrap().unwrap().transcript.len(), 1);
         db.remove_video(note).unwrap();

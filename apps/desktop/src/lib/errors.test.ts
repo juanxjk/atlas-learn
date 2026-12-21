@@ -174,11 +174,15 @@ describe("translated errors", () => {
   });
 });
 
-describe("the transcript limit error", () => {
-  it("writes its numbers as each language does", () => {
-    for (const [locale, chars] of [["en", "1,000,000"], ["pt-BR", "1.000.000"]] as const) {
-      setLocale(locale);
-      expect(failure({ message: "x", code: "video_too_long", params: {} }).message).toContain(chars);
+describe("the few things a person is told about a video", () => {
+  it("merges the backend's codes into messages that say what to do", () => {
+    setLocale("en");
+    const say = (code: string) => failure({ message: "x", code, params: {} }).message;
+    for (const code of ["video_offline", "video_timeout", "video_insecure"]) expect(say(code)).toBe("Couldn't reach YouTube. Check your internet connection and try again.");
+    for (const code of ["not_found", "unavailable", "restricted", "no_captions", "malformed", "too_large", "too_long", "rate_limited"]) expect(say(`video_${code}`), code).toBe("Couldn't get captions for this video. Try again later, or paste the transcript yourself.");
+    for (const code of ["empty", "not_youtube", "playlist", "bad_id"]) expect(say(`video_link_${code}`)).toBe("This isn't a link to a YouTube video.");
+    for (const message of ["a transcript cannot contain control characters", "a transcript has at most 20000 lines", "a transcript has at most 1000000 characters", "a caption has a time that cannot be read"]) {
+      expect(failure({ message, code: "rejected" }).message, message).toContain("Show transcript");
     }
   });
 });

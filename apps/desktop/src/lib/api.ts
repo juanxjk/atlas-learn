@@ -218,14 +218,13 @@ export const apiFor = (profile: string) => ({
   videoOf: (itemId: number) => invoke<VideoNote | null>("video_of", { profile, itemId }),
   /** The YouTube video ids a text links to (at most 3). Only reads the text: nothing is sent. */
   findVideoLinks: (text: string) => invoke<string[]>("find_video_links", { text }),
-  /** Gives a note that has no video the one of `link`; with `fetch`, YouTube is asked for its title and captions. The note's text is not changed. */
-  attachVideo: (itemId: number, link: string, fetch: boolean, lang: string | null) =>
-    invoke<{ captions_error: string | null }>("attach_video", { profile, itemId, link, fetch, lang }),
+  /** Gives a note that has no video the one of `link`. Nothing is sent, and the note's text is not changed. */
+  attachVideo: (itemId: number, link: string) => invoke<void>("attach_video", { profile, itemId, link }),
   /** Deletes a note's video and its transcript. */
   removeVideo: (itemId: number) => invoke<void>("remove_video", { profile, itemId }),
-  /** Fetches the captions of a video note again and replaces its transcript. */
+  /** Asks YouTube for the title and captions of a video that has no transcript yet. */
   fetchVideo: (itemId: number, lang: string | null) => invoke<void>("fetch_video", { profile, itemId, lang }),
-  /** Replaces a video note's transcript with pasted text: `m:ss text` lines, WebVTT, SRT or YouTube's "Show transcript" copy. */
+  /** Gives a video with no transcript one from pasted text, such as YouTube's "Show transcript" copy. */
   setVideoTranscript: (itemId: number, text: string) => invoke<void>("set_video_transcript", { profile, itemId, text }),
   /** The notes of the highlights of a note, by the id each highlight carries in the text. */
   highlightNotes: (itemId: number) => invoke<HighlightNote[]>("highlight_notes", { profile, itemId }),
