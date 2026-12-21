@@ -8,10 +8,11 @@ export type ConsentBlock = { lang: string; run: "lua" | "javascript" | null; tex
 /**
  * One tick per profile, note, language and exact text. There is no revision in it, so a highlight added to the note keeps
  * the tick, and the whole text rather than a hash of it, so no other code can ever share it. Two identical blocks of one
- * note share one tick.
+ * note share one tick. The parts are JSON, never joined with a separator: the fence word and the text are the note
+ * author's and may hold any character, so a decoy block cannot be built to share the key of another.
  */
 export const noteConsentKey = (profile: string, note: number, block: ConsentBlock) =>
-  `note:${profile}:${note}:${block.run ?? block.lang}:${block.text}`;
+  JSON.stringify(["note", profile, note, block.run ?? block.lang, block.text]);
 
 export const hasRead = (key: string) => drafts.accepted[key] === true;
 

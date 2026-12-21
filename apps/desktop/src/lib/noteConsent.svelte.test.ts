@@ -49,6 +49,18 @@ describe("the tick for code in a note", () => {
     expect(hasRead(key)).toBe(false);
   });
 
+  it("cannot be shared by a decoy block whose fence word holds the separator", () => {
+    // The fence word is the note author's: it may hold any character the key is built with.
+    const decoy = { lang: "lua:while(true)do;end--", run: null, text: "print(1)" };
+    const real = lua("while(true)do;end--:print(1)");
+    expect(noteConsentKey("p", 1, decoy)).not.toBe(noteConsentKey("p", 1, real));
+    setRead(noteConsentKey("p", 1, decoy), true);
+    expect(hasRead(noteConsentKey("p", 1, real))).toBe(false);
+    // Nor by a profile name or a text that holds it.
+    expect(noteConsentKey("a:1", 2, lua("x"))).not.toBe(noteConsentKey("a", 1, { lang: "2:lua", run: null, text: "x" }));
+    expect(noteConsentKey("p", 1, { lang: 'lua","x', run: null, text: "y" })).not.toBe(noteConsentKey("p", 1, { lang: "lua", run: null, text: 'x","y' }));
+  });
+
   it("keys a language by how it runs, and other code by its fence word", () => {
     expect(noteConsentKey("p", 1, { lang: "mjs", run: "javascript", text: "x" })).toBe(noteConsentKey("p", 1, { lang: "js", run: "javascript", text: "x" }));
     expect(noteConsentKey("p", 1, { lang: "python", run: null, text: "x" })).not.toBe(noteConsentKey("p", 1, { lang: "ruby", run: null, text: "x" }));
