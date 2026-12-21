@@ -83,4 +83,4 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Manual workflow to build installers
 - [ ] First tested downloads for Linux, Windows and macOS
 - [ ] Signed installers
-- [ ] Choose a license
+- [x] Choose a license
