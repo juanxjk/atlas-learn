@@ -47,4 +47,4 @@ Setting `ATLAS_LEARN_DB` to a temporary file keeps your own data out of developm
 
 ## Licensing
 
-By contributing, you agree that your contribution is shared under the license the project adopts.
+Atlas Learn is licensed under the GNU Affero General Public License, version 3 or any later version (`AGPL-3.0-or-later`); see [LICENSE](LICENSE) and [NOTICE](NOTICE). By contributing, you agree that your contribution is shared under the same license.

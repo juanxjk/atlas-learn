@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Atlas Learn is now free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later).
 - An Examples menu in the Scratchpad and in code items with ready-made Lua and JavaScript programs, from the basics to coroutines, classes and generators. Picking one fills the editor, and Undo brings your text back.
 - Run the code of a code item with Run or Cmd/Ctrl+Enter, one Lua or JavaScript file at a time, with its output beside the editor. Code that did not start in the app runs only after you tick that you read it.
 - A Help guide on writing and running code.

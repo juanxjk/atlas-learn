@@ -104,4 +104,6 @@ cd apps/desktop && pnpm check && pnpm test   # interface
 cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # Rust, from the repository root
 ```
 
-No license has been chosen yet.
+## License
+
+Atlas Learn is free software under the GNU Affero General Public License, version 3 or any later version (AGPL-3.0-or-later). See [LICENSE](LICENSE) and [NOTICE](NOTICE).

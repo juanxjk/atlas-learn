@@ -1,5 +1,7 @@
 # Licenses in the app
 
+The project's own code is under `AGPL-3.0-or-later`: the full text is in `LICENSE` and the copyright notice in `NOTICE`, both at the repository root. Every crate and `apps/desktop/package.json` declare it, and the Tauri bundle passes it to the installers. Dependencies keep their own licenses.
+
 The About tab of Settings lists what the app is built from, grouped by license, with a search box. Entries are plain text.
 
 ## Where the list comes from
@@ -18,6 +20,6 @@ A test fails when a runtime dependency in `package.json` is missing from the gen
 ## Open points
 
 - The Excalidraw fonts are listed as OFL-1.1 (Comic Shanns as MIT) but this is **not verified**: the package ships no license files and upstream has none beside the font files. They show as "not verified" in the app until confirmed from each font's own project.
-- Five crates are MPL-2.0, which is a file-level copyleft license. Nothing in the app changes them, but it matters when the project picks its own license.
-- The project's own license is still undecided.
+- Five crates are MPL-2.0, which is a file-level copyleft license. Nothing in the app changes them; a change to one of their files would stay under MPL-2.0. Their use beside the project's AGPL-3.0-or-later code has not yet been checked against each crate's own license text (for example, that none is marked "Incompatible With Secondary Licenses").
+- The About tab still says no license has been chosen; it does not yet name the project's own license.
 - Full license texts are not shown yet.
