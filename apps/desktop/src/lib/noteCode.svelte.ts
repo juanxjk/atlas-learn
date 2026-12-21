@@ -173,11 +173,13 @@ export function createNoteCode(options: { noteOwn: (id: number) => Promise<boole
     open,
     view(note: NoteRef, block: CodeBlock): BlockView {
       const key = stateKey(note.id, block);
+      const gate = gates[key] === true && !ownership.own(note.id, note.revision);
       return {
         running: session.running && running === key,
         busy: session.running,
-        gate: gates[key] === true && !ownership.own(note.id, note.revision),
-        ticked: hasRead(consentKey(note, block)),
+        gate,
+        // Only a shown gate has a tick to read: the blocks of an own note never build its key, which holds their whole text.
+        ticked: gate && hasRead(consentKey(note, block)),
         result: results[key] ?? null,
       };
     },

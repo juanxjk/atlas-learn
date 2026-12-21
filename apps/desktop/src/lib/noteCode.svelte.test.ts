@@ -13,12 +13,18 @@ const api = {
   createHighlightCards: vi.fn(async () => ({ added: 0, skipped: 0 })),
 };
 vi.mock("./context", () => ({ useApi: () => api }));
+// The real tick, watched: how often the page reads it.
+vi.mock("./noteConsent.svelte", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./noteConsent.svelte")>();
+  return { ...real, hasRead: vi.fn(real.hasRead) };
+});
 
 import { defaultColor } from "./defaultColor.svelte";
 import { drafts } from "./drafts.svelte";
 import { setLocale, t } from "./i18n.svelte";
 import type { CodeBlock } from "./markdown";
 import { createNoteCode, fileNameFor, runBlocked, type NoteCode } from "./noteCode.svelte";
+import { hasRead } from "./noteConsent.svelte";
 import NoteHighlights from "./NoteHighlights.svelte";
 import { sentenceOfMark } from "./sentences";
 
@@ -375,6 +381,16 @@ describe("the size of a block", () => {
 describe("code that did not start in the app", () => {
   beforeEach(() => {
     own.mockImplementation(async () => false);
+    vi.mocked(hasRead).mockClear();
+  });
+
+  it("never reads the tick for the blocks of an own note", async () => {
+    own.mockImplementation(async () => true);
+    const { target, notes } = await open("```lua\nprint(1)\n```\n\n```js\nx\n```\n\n```python\ny\n```");
+    await press(runOf(target, 0));
+    await rewrite(notes[0], "==a==\n\n```lua\nprint(1)\n```\n\n```js\nx\n```\n\n```python\ny\n```");
+    expect(runs()).toHaveLength(1);
+    expect(hasRead).not.toHaveBeenCalled();
   });
 
   it("asks for the tick first, with the focus on it, and runs only while it is ticked", async () => {
