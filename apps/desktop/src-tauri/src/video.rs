@@ -83,6 +83,39 @@ fn fetch_one(flight: &Fetching, video_id: &str, lang: Option<&str>) -> Reply<Vid
     Ok(fetch(&Https::new(), video_id, lang)?)
 }
 
+/// A video given to an existing note. `captions_error` is as for [`Added`].
+#[derive(Debug, Serialize)]
+pub struct Attached {
+    pub captions_error: Option<&'static str>,
+}
+
+/// Gives a note that has no video the one of `link`, with the rules of [`add`]: everything is
+/// checked before any request, the fetch holds no lock, nothing is written if the title cannot be
+/// had, and only the captions failing still attaches the video. The note itself is not changed.
+pub fn attach(
+    app: &App,
+    flight: &Fetching,
+    profile: &str,
+    item_id: i64,
+    link: &str,
+    fetch: bool,
+    lang: Option<&str>,
+) -> Reply<Attached> {
+    let video_id = parse_link(link)?;
+    app.with(profile, |db| db.can_attach_video(item_id))?;
+    let (video, captions_error) = if fetch {
+        let _running = flight.start()?;
+        let lang = lang.filter(|l| !l.is_empty() && is_lang(l));
+        let fetched = fetch_with_title(&Https::new(), &video_id, lang);
+        new_video(video_id, fetched)?
+    } else {
+        (without_captions(video_id, String::new()), None)
+    };
+    // The note may have gone, or got a video, while the request ran: then nothing changes.
+    app.with(profile, |db| db.attach_video(item_id, &video))?;
+    Ok(Attached { captions_error })
+}
+
 /// What a new note's text starts with: the core refuses an empty one, and a time is in no language.
 const FIRST_BODY: &str = "[0:00]";
 

@@ -439,6 +439,41 @@ impl Db {
         Ok(())
     }
 
+    /// Refuses what cannot take a new video: an item that is not a note, or a note that has one.
+    pub fn can_attach_video(&self, item_id: i64) -> Result<()> {
+        attachable(&self.conn, item_id)
+    }
+
+    /// Gives a note that has no video this one, in one write transaction. The note's title, text
+    /// and revision are not touched.
+    pub fn attach_video(&mut self, item_id: i64, input: &VideoInput) -> Result<()> {
+        let checked = Checked::new(input)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        attachable(&tx, item_id)?;
+        checked.write(&tx, item_id)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Deletes the video of a note and the transcript saved with it. The note stays as it is.
+    pub fn remove_video(&mut self, item_id: i64) -> Result<()> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        crate::highlight_notes::require_note(&tx, item_id)?;
+        if tx.execute(
+            "DELETE FROM note_videos WHERE item_id = ?1",
+            params![item_id],
+        )? == 0
+        {
+            return Err(Error::Rejected("this note has no video".into()));
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Adds a note to a topic and gives it this video, in one transaction: if the video is refused,
     /// no note is made. The body is what the person starts their notes from (a note cannot be empty).
     pub fn create_video_note(
@@ -453,6 +488,19 @@ impl Db {
         let item = crate::notes::note(title, body, Vec::new());
         self.create_with(topic, &item, now, |tx, id| checked.write(tx, id))
     }
+}
+
+fn attachable(conn: &rusqlite::Connection, item_id: i64) -> Result<()> {
+    crate::highlight_notes::require_note(conn, item_id)?;
+    let taken: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM note_videos WHERE item_id = ?1)",
+        params![item_id],
+        |r| r.get(0),
+    )?;
+    if taken {
+        return Err(Error::Rejected("this note already has a video".into()));
+    }
+    Ok(())
 }
 
 /// A video that passed every check, ready to write.
@@ -1162,5 +1210,34 @@ mod tests {
         // An empty body is refused as in any note, and nothing is left.
         assert!(db.create_video_note(topic, "A talk", "", &good, 6).is_err());
         assert_eq!(count(&db), now);
+    }
+
+    #[test]
+    fn a_video_is_attached_and_removed_without_touching_the_note() {
+        let mut db = Db::in_memory().unwrap();
+        let topic = db.create_topic(None, "T").unwrap();
+        let note = db
+            .create_note(topic, "My title", "youtu.be/x", Vec::new(), 1)
+            .unwrap();
+        let before = db.items(topic).unwrap();
+        let video = input(vec![line(Some(1), "a")]);
+        db.can_attach_video(note).unwrap();
+        db.attach_video(note, &video).unwrap();
+        assert_eq!(db.video_of(note).unwrap().unwrap().transcript.len(), 1);
+        // A second one is refused, and the first stays.
+        assert!(db.can_attach_video(note).is_err());
+        assert!(db.attach_video(note, &input(vec![])).is_err());
+        assert_eq!(db.video_of(note).unwrap().unwrap().transcript.len(), 1);
+        db.remove_video(note).unwrap();
+        assert!(db.video_of(note).unwrap().is_none());
+        assert!(db.remove_video(note).is_err());
+        assert_eq!(
+            serde_json::to_value(db.items(topic).unwrap()).unwrap(),
+            serde_json::to_value(before).unwrap()
+        );
+        for bad in [0, -1, 99_999] {
+            assert!(db.attach_video(bad, &video).is_err(), "{bad}");
+            assert!(db.remove_video(bad).is_err(), "{bad}");
+        }
     }
 }

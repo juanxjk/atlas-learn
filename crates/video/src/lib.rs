@@ -6,11 +6,13 @@
 //! server or from the libraries is never kept, so every failure is one of a few fixed kinds.
 
 pub mod fetch;
+pub mod find;
 mod http;
 pub mod link;
 pub mod transport;
 
 pub use fetch::{FetchError, fetch, fetch_with_title};
+pub use find::find_links;
 pub use http::Https;
 pub use link::{LinkError, parse_link};
 pub use transport::{MAX_BODY_BYTES, Response, Transport, TransportError};

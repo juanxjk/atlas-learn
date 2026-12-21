@@ -94,7 +94,7 @@ describe("adding a video note", () => {
     expect(added.classList.contains("ring-2")).toBe(true);
     expect(added.textContent).toContain("This video has no captions to fetch");
     expect(added.textContent).toContain("Paste transcript");
-    expect(added.querySelector("[role=alert]")!.textContent).toContain("added with the video's title");
+    expect(added.querySelector("[role=alert]")!.textContent).toContain("added with its title");
     expect(article(target, 1).querySelector("[role=alert]")).toBeNull();
     delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
   });

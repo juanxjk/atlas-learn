@@ -15,5 +15,8 @@ export function rememberPosition(itemId: number, seconds: number) {
 /** The time remembered for a note's video in this profile, or `null` when there is none. */
 export const positionOf = (itemId: number): number | null => positions.get(keyOf(itemId)) ?? null;
 
+/** Forgets a note's time, when its video is removed. */
+export const forgetPosition = (itemId: number) => void positions.delete(keyOf(itemId));
+
 /** Forgets everything, for tests. */
 export const forgetPositions = () => positions.clear();

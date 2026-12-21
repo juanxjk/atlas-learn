@@ -20,5 +20,5 @@
   const seek = (seconds: number) => void panel?.seek(seconds);
 </script>
 
-<VideoPanel bind:this={panel} bind:has {itemId} {captionsError} noteTitle={title} />
+<VideoPanel bind:this={panel} bind:has {itemId} {captionsError} noteTitle={title} text={source} />
 <NoteHighlights {itemId} {source} {change} seek={has ? seek : undefined} />

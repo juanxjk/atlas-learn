@@ -202,7 +202,7 @@
   <label>{t("note.title")} <input class="field" type="text" dir="auto" bind:value={title} placeholder={noteTitle("", body, t("note.untitled"))} /></label>
   <!-- With a video, the player and transcript are beside the text in a wide window (app.css). -->
   <div class={has ? "split video-edit" : ""}>
-  {#if start}<div class="video-column mt-3"><VideoPanel bind:this={panel} bind:has bind:ready layout="editor" noteTitle={title} itemId={start.id} /></div>{/if}
+  {#if start}<div class="video-column mt-3"><VideoPanel bind:this={panel} bind:has bind:ready layout="editor" noteTitle={title} text={body} itemId={start.id} /></div>{/if}
   <div class="min-w-0">
   <div class="mb-2 mt-3 flex flex-wrap items-center gap-1.5">
     <div class="flex gap-1.5" role="tablist" aria-label={t("note.views")}>

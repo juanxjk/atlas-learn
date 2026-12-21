@@ -372,6 +372,41 @@ fn cancel_video_add(flight: State<video::Fetching>) {
     flight.cancel();
 }
 
+/// The YouTube videos a text links to, as ids. Only the text is read: nothing is sent.
+#[tauri::command(async)]
+fn find_video_links(text: String) -> Vec<String> {
+    atlas_video::find_links(&text)
+}
+
+/// Gives a note the video of a link, asking YouTube for its title and captions only with `fetch`. The note's
+/// title and text are not changed.
+#[tauri::command(async)]
+fn attach_video(
+    app: State<App>,
+    flight: State<video::Fetching>,
+    profile: String,
+    item_id: i64,
+    link: String,
+    fetch: bool,
+    lang: Option<String>,
+) -> Reply<video::Attached> {
+    video::attach(
+        &app,
+        &flight,
+        &profile,
+        item_id,
+        &link,
+        fetch,
+        lang.as_deref(),
+    )
+}
+
+/// Deletes a note's video and the transcript saved with it. The note stays.
+#[tauri::command(async)]
+fn remove_video(app: State<App>, profile: String, item_id: i64) -> Reply<()> {
+    app.with(&profile, |db| db.remove_video(item_id))
+}
+
 /// Fetches the captions of a video note again, replacing its transcript. Only the video id is sent.
 #[tauri::command(async)]
 fn fetch_video(
@@ -925,6 +960,9 @@ fn main() {
             video_of,
             add_video_note,
             cancel_video_add,
+            find_video_links,
+            attach_video,
+            remove_video,
             fetch_video,
             set_video_transcript,
             highlight_notes,

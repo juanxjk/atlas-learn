@@ -149,6 +149,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^the key of that card is taken by another item$/, "rejected.highlightCardKey"],
   [/^the stored video of this note is not valid$/, "rejected.videoStored"],
   [/^this note has no video$/, "rejected.videoNone"],
+  [/^this note already has a video$/, "rejected.videoAlready"],
   [/^a transcript cannot contain control characters$/, "rejected.videoControl"],
   [/^a transcript has at most (?<max>\d+) lines$/, "rejected.videoLines"],
   [/^a transcript line has at most (?<max>\d+) characters$/, "rejected.videoLineLength"],

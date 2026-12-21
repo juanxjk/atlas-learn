@@ -221,6 +221,13 @@ export const apiFor = (profile: string) => ({
   /** A new video note from a pasted link. With `fetch`, YouTube is asked for the title and captions (only the video id is sent); `title` is the one to use when none is fetched. */
   addVideoNote: (topic: number, link: string, fetch: boolean, lang: string | null, title: string) =>
     invoke<AddedVideo | null>("add_video_note", { profile, topic, link, fetch, lang, title }),
+  /** The YouTube video ids a text links to (at most 3). Only reads the text: nothing is sent. */
+  findVideoLinks: (text: string) => invoke<string[]>("find_video_links", { text }),
+  /** Gives a note that has no video the one of `link`; with `fetch`, YouTube is asked for its title and captions. The note's text is not changed. */
+  attachVideo: (itemId: number, link: string, fetch: boolean, lang: string | null) =>
+    invoke<{ captions_error: string | null }>("attach_video", { profile, itemId, link, fetch, lang }),
+  /** Deletes a note's video and its transcript. */
+  removeVideo: (itemId: number) => invoke<void>("remove_video", { profile, itemId }),
   /** Gives up on the video note being added, so its running fetch writes nothing. */
   cancelVideoAdd: () => invoke<void>("cancel_video_add"),
   /** Fetches the captions of a video note again and replaces its transcript. */

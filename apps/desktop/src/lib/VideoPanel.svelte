@@ -6,11 +6,16 @@
   import { formatNumber, i18n, languageName, t } from "./i18n.svelte";
   import { outside } from "./outside.svelte";
   import Transcript from "./Transcript.svelte";
+  import VideoOffer from "./VideoOffer.svelte";
   import VideoPlayer from "./VideoPlayer.svelte";
+  import { forgetPosition } from "./videoPosition";
   import { LIMITS, overLimit, pasteStats, tooBig } from "./videoPaste";
   import { isVideoId, videoAddress } from "./videoPlayer";
 
-  /** The video of a note: its title, the player and the transcript. A note with no video shows nothing. */
+  /**
+   * The video of a note: its title, the player and the transcript. A note with no video whose text links to one
+   * shows an offer to add it; other notes show nothing.
+   */
   let {
     itemId,
     ready = $bindable(false),
@@ -18,6 +23,7 @@
     captionsError = null,
     layout = "list",
     noteTitle = "",
+    text = "",
   }: {
     itemId: number;
     ready?: boolean;
@@ -27,10 +33,18 @@
     layout?: "list" | "editor";
     /** The note's title, so the video's is not said twice. */
     noteTitle?: string;
+    /** The note's text, looked through for video links while it has no video. */
+    text?: string;
   } = $props();
 
   const api = useApi();
   let video = $state.raw<VideoNote | null>(null);
+  /** Whether the note was read, so "no video" is known and not just not yet told. */
+  let known = $state(false);
+  let links = $state.raw<string[]>([]);
+  let askRemove = $state(false);
+  /** Why the video just added has no transcript. */
+  let attachError = $state<string | null>(null);
   let error = $state("");
   let player = $state<VideoPlayer>();
   /** The time the player last reported, which marks the line of the transcript being said. */
@@ -78,9 +92,11 @@
   async function load() {
     try {
       video = await api.videoOf(itemId);
+      known = true;
       error = "";
     } catch (e) {
       video = null;
+      known = false;
       error = failure(e).message;
     }
   }
@@ -99,6 +115,61 @@
   $effect(() => {
     has = video !== null;
   });
+
+  // Only a note with no video, whose text could hold a link, is looked through (a little after typing stops).
+  $effect(() => {
+    const source = text;
+    if (!known || video || !/youtu/i.test(source)) {
+      links = [];
+      return;
+    }
+    let stale = false;
+    const timer = setTimeout(
+      async () => {
+        try {
+          const found = await api.findVideoLinks(source);
+          if (!stale) links = found.filter(isVideoId);
+        } catch {
+          if (!stale) links = [];
+        }
+      },
+      layout === "editor" ? 300 : 0,
+    );
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  });
+
+  async function attached(captionsError: string | null) {
+    attachError = captionsError;
+    saved = "";
+    await load();
+    saved = t("video.added");
+    await tick();
+    root?.focus();
+  }
+
+  async function remove() {
+    askRemove = false;
+    if (busy) return;
+    busy = true;
+    problem = "";
+    try {
+      await api.removeVideo(itemId);
+      forgetPosition(itemId);
+      attachError = null;
+      captionsError = null;
+      saved = "";
+      pasted = "";
+      pasteOpen = false;
+      now = null;
+      await load();
+    } catch (e) {
+      problem = failure(e).message;
+    }
+    busy = false;
+  }
 
   // The button says what it sends, so only replacing a transcript asks first.
   function fetchClick() {
@@ -193,7 +264,7 @@
 {/snippet}
 {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
 {#if video}
-  <section class="mb-3" bind:this={root} aria-label={video.title ? t("video.panelNamed", { title: video.title }) : t("video.panel")}>
+  <section class="mb-3" bind:this={root} tabindex="-1" aria-label={video.title ? t("video.panelNamed", { title: video.title }) : t("video.panel")}>
     {#if video.title && video.title !== noteTitle}<p class="mb-2 mt-0 [overflow-wrap:anywhere]" dir="auto"><strong>{video.title}</strong></p>{/if}
     <VideoPlayer bind:this={player} {itemId} videoId={video.video_id} title={video.title} compact={layout === "list"} bind:ready ontime={(seconds) => (now = seconds)} />
     {#if isVideoId(video.video_id)}
@@ -214,9 +285,10 @@
     {/if}
     {#if problem}
       <p class="text-bad" role="alert">{problem}</p>
-    {:else if captionsError && !hasText}
+    {:else if (attachError ?? captionsError) && !hasText}
+      {@const reason = (attachError ?? captionsError)!}
       <div role="alert">
-        <p class="text-bad">{failure({ code: captionsError, message: captionsError }).message}</p>
+        <p class="text-bad">{failure({ code: reason, message: reason }).message}</p>
         <p class="text-[.85rem]">{t("video.captionsFailed")}</p>
       </div>
     {/if}
@@ -230,7 +302,15 @@
     {:else}
       <Transcript lines={video.transcript} {now} {seek} />
     {/if}
+    <button class="btn mt-2" type="button" disabled={busy} onclick={() => (askRemove = true)}>{t("video.remove")}</button>
   </section>
+{:else if links.length}
+  <VideoOffer {itemId} {links} added={attached} />
+{/if}
+{#if askRemove}
+  <ConfirmDialog heading={t("video.removeTitle")} ok={t("video.remove")} confirm={() => void remove()} cancel={() => (askRemove = false)}>
+    <p class="mt-0">{t("video.removeBody")}</p>
+  </ConfirmDialog>
 {/if}
 {#if askFetch}
   <ConfirmDialog
