@@ -438,7 +438,7 @@ export const es: Record<Entry, string> = {
   "about.author": "Autor",
   "about.source": "Código fuente",
   "about.license": "Licencia",
-  "about.noLicense": "Todavía no se ha elegido una licencia.",
+  "about.licenseName": "AGPL-3.0-or-later",
   "about.open": "Abrir",
   "about.openAuthor": "Abrir la página de GitHub del autor",
   "about.openRepo": "Abrir el repositorio del proyecto",
