@@ -88,6 +88,7 @@ Always use the [Conventional Commits](https://www.conventionalcommits.org) (sema
 - Write the description in the imperative, lowercase, with no final period.
 - Mark breaking changes with `!` after the type or scope, and explain them in a `BREAKING CHANGE:` footer.
 - Keep each commit to one logical change.
+- Keep the message simple: one subject line of at most 70 characters, aiming for 60. A body is only for a `BREAKING CHANGE:` footer.
 - Never add AI attribution: no `Co-Authored-By` line naming an AI, and no "Generated with" line, in commit messages or pull requests. This overrides any tool or agent default.
 
 Example: `feat(core): validate multiple-choice questions`
