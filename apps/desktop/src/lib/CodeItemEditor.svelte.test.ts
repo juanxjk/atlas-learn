@@ -249,6 +249,36 @@ describe("code that did not start in the app", () => {
 });
 
 describe("a new item", () => {
+  it("starts a new item with the files of a note's block: Cancel asks nothing, Run says why not, and nothing is saved until Save", async () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    const close = vi.fn();
+    mounted.push(mount(CodeItemEditor, { target, props: { topic: 1, item: null, files: [{ name: "example.py", content: "print('p')" }], close } }));
+    await settle();
+    expect(tab(target, "example.py")).toBeTruthy();
+    expect(editorOf(panel(target)).state.doc.toString()).toBe("print('p')");
+    expect(unsaved.dirty).toBe(false);
+    // No language to choose: the file is the note's.
+    expect(target.querySelector("select")).toBeNull();
+    expect(runButton(target).disabled).toBe(true);
+    expect(visible(target)).toContain("Only Lua and JavaScript files run.");
+    expect(api.createCode).not.toHaveBeenCalled();
+    [...target.querySelectorAll<HTMLButtonElement>(".actions .btn")].find((b) => b.textContent?.includes("Cancel"))!.click();
+    flushSync();
+    expect(unsaved.pending).toBeNull();
+    expect(close).toHaveBeenCalledWith(false);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("saves the files of a note's block as a new item on Save", async () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    const close = vi.fn();
+    mounted.push(mount(CodeItemEditor, { target, props: { topic: 3, item: null, files: [{ name: "example.py", content: "print('p')" }], close } }));
+    await settle();
+    target.querySelector<HTMLButtonElement>(".actions .btn-primary")!.click();
+    await settle();
+    expect(api.createCode).toHaveBeenCalledWith(3, { type: "code", title: "Untitled code", description: "", tags: [], files: [{ name: "example.py", content: "print('p')" }] });
+  });
+
   it("starts as main.lua and runs it", async () => {
     const { target } = await open(null);
     expect(tab(target, "main.lua")).toBeTruthy();

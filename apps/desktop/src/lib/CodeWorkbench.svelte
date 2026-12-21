@@ -30,6 +30,7 @@
     lead,
     before,
     after,
+    ready,
   }: {
     initial: string;
     language?: string;
@@ -54,6 +55,8 @@
     lead?: Snippet;
     before?: Snippet;
     after?: Snippet;
+    /** Told once, when the editor is there. */
+    ready?: () => void;
   } = $props();
 
   const names: Record<Language, string> = { lua: "Lua", javascript: "JavaScript" };
@@ -66,6 +69,16 @@
   let tooBigToSave = $derived(saved && (status?.bytes ?? 0) > MAX_SAVE_BYTES);
   let blocked = $derived(runBlocked || (tooBigToRun ? t("status.tooBigToRun", { limit: formatNumber(MAX_RUN_BYTES) }) : ""));
   let canRun = $derived(!session.running && !blocked);
+
+  /** The editor's text, with its own line breaks; empty before the editor is there. */
+  export function getText(): string {
+    return editor?.getText() ?? "";
+  }
+
+  /** Puts `text` in place of everything, as one undoable change. False when there is no editor yet or the file is locked. */
+  export function replaceText(text: string): boolean {
+    return editor?.replaceText(text) ?? false;
+  }
 </script>
 
 <div class="workbench flex min-h-0 flex-1 flex-col">
@@ -105,6 +118,7 @@
     wrap={editorPrefs.wrap}
     status={(next) => (status = next)}
     run={canRun ? run : undefined}
+    {ready}
   >
     {#snippet below()}
       <div class="statusbar" role="group" aria-label={t("status.region")}>
