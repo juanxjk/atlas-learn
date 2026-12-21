@@ -199,7 +199,13 @@ fn decode_entities(text: &str) -> String {
     while let Some(at) = rest.find('&') {
         out.push_str(&rest[..at]);
         let tail = &rest[at..];
-        let end = tail.find(';').filter(|e| *e <= 10);
+        // Only the next few bytes can hold a reference, so a file of bare `&` stays linear.
+        let end = tail
+            .get(..tail.len().min(12))
+            .or_else(|| tail.get(..tail.len().min(11)))
+            .or_else(|| tail.get(..tail.len().min(10)))
+            .and_then(|w| w.find(';'))
+            .filter(|e| *e <= 10);
         let Some(end) = end else {
             out.push('&');
             rest = &tail[1..];
@@ -613,6 +619,17 @@ so &amp; here</p><p t="5318" d="1">and that&#39;s cool</p>"#),
         assert_eq!(got[2].1, "nulescrtl");
         assert_eq!(got[3].1, "<b>raw</b>");
         assert_eq!(got[4].1, "&unknown; a & b");
+    }
+
+    #[test]
+    fn a_file_of_bare_ampersands_is_read_in_linear_time() {
+        let started = std::time::Instant::now();
+        let text = "&".repeat(1_900_000);
+        let got = decode_entities(&text);
+        assert_eq!(got.len(), text.len());
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+        assert_eq!(decode_entities("a &amp; b &#39;c&#39; &lt;"), "a & b 'c' <");
+        assert_eq!(decode_entities("&é;&amp;"), "&é;&");
     }
 
     #[test]
