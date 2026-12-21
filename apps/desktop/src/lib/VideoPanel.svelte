@@ -14,7 +14,7 @@
   let { itemId, ready = $bindable(false), has = $bindable(false) }: { itemId: number; ready?: boolean; has?: boolean } = $props();
 
   const api = useApi();
-  let video = $state<VideoNote | null>(null);
+  let video = $state.raw<VideoNote | null>(null);
   let error = $state("");
   let player = $state<VideoPlayer>();
   /** The time the player last reported, which marks the line of the transcript being said. */
