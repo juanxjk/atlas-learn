@@ -26,6 +26,8 @@ pub const MAX_TITLE_CHARS: usize = 300;
 pub const MAX_SECONDS: u32 = 99 * 3600 + 59 * 60 + 59;
 /// What a stored transcript may weigh when read back, so a hostile database file cannot fill memory.
 const MAX_STORED_BYTES: i64 = 8_000_000;
+/// What a stored title may weigh, in bytes (300 characters of at most 4 bytes, with room).
+const MAX_STORED_TITLE_BYTES: i64 = 2_000;
 
 /// Where a transcript came from.
 pub const SOURCES: [&str; 2] = ["fetched", "pasted"];
@@ -370,14 +372,15 @@ fn clean_title(title: &str) -> Result<String> {
 }
 
 impl Db {
-    /// The video of a note, or `None` when it has none or the item is not a note. A row of a
+    /// The video of a note, or `None` when it has none (an item that is not a note never has one). A row of a
     /// database that was not made by this program (a bad id, source or language, or a transcript
     /// that is too heavy) is refused, so it never reaches the interface.
     pub fn video_of(&self, item_id: i64) -> Result<Option<VideoNote>> {
         let row = self
             .conn
             .query_row(
-                "SELECT video_id, title, lang, source, transcript, length(transcript)
+                "SELECT video_id, title, lang, source, octet_length(transcript),
+                        octet_length(title)
                  FROM note_videos WHERE item_id = ?1",
                 params![item_id],
                 |r| {
@@ -386,19 +389,22 @@ impl Db {
                         r.get::<_, String>(1)?,
                         r.get::<_, String>(2)?,
                         r.get::<_, String>(3)?,
+                        r.get::<_, i64>(4)?,
                         r.get::<_, i64>(5)?,
                     ))
                 },
             )
             .optional()?;
-        let Some((video_id, title, lang, source, size)) = row else {
+        let Some((video_id, title, lang, source, size, title_size)) = row else {
             return Ok(None);
         };
         let bad = || Error::Rejected("the stored video of this note is not valid".into());
         if !is_video_id(&video_id) || !is_lang(&lang) || !SOURCES.contains(&source.as_str()) {
             return Err(bad());
         }
-        if size > MAX_STORED_BYTES {
+        // Bytes, not characters: a value with a NUL or multibyte text must not slip under the cap,
+        // and the transcript is not read at all until its size is known.
+        if size > MAX_STORED_BYTES || title_size > MAX_STORED_TITLE_BYTES {
             return Err(bad());
         }
         let text: String = self.conn.query_row(
@@ -407,6 +413,8 @@ impl Db {
             |r| r.get(0),
         )?;
         let transcript: Vec<Line> = serde_json::from_str(&text).map_err(|_| bad())?;
+        // The same rules as when it was stored: a file made elsewhere may break any of them.
+        let transcript = clean_lines(&transcript).map_err(|_| bad())?;
         let title = clean_title(&title).map_err(|_| bad())?;
         Ok(Some(VideoNote {
             video_id,
@@ -855,6 +863,57 @@ mod tests {
         let back = db.video_of(id).unwrap().unwrap();
         assert_eq!(back.source, "fetched");
         assert_eq!(back.transcript, vec![line(Some(2), "second")]);
+    }
+
+    #[test]
+    fn a_stored_row_is_held_to_the_same_rules_when_read_back() {
+        let (db, id) = db_with_note();
+        let put = |transcript: &str| {
+            db.conn.execute("DELETE FROM note_videos", []).unwrap();
+            db.conn
+                .execute(
+                    "INSERT INTO note_videos (item_id, video_id, title, lang, source, transcript)
+                     VALUES (?1, ?2, 't', 'en', 'pasted', ?3)",
+                    params![id, ID, transcript],
+                )
+                .unwrap();
+        };
+        // Lines the storing code would have refused.
+        put(r#"[{"t":1,"text":"a\u202eb"}]"#);
+        assert!(db.video_of(id).is_err(), "bidi override");
+        put(r#"[{"t":1,"text":"a\u0001b"}]"#);
+        assert!(db.video_of(id).is_err(), "control character");
+        put(r#"[{"t":4000000,"text":"late"}]"#);
+        assert!(db.video_of(id).is_err(), "time over the largest");
+        let many = format!("[{}]", vec![r#"{"t":1,"text":"x"}"#; 20_001].join(","));
+        put(&many);
+        assert!(db.video_of(id).is_err(), "more lines than allowed");
+        put(r#"[{"t":1,"text":"ok"}]"#);
+        assert!(db.video_of(id).is_ok());
+        // Size is bytes: multibyte text and a NUL cannot hide a heavy value.
+        let heavy = format!(r#"[{{"t":1,"text":"{}"}}]"#, "é".repeat(4_100_000));
+        put(&heavy);
+        assert!(db.video_of(id).is_err(), "multibyte over the cap");
+        let nul = format!("[\u{0}{}", "a".repeat(8_100_000));
+        db.conn.execute("DELETE FROM note_videos", []).unwrap();
+        db.conn
+            .execute(
+                "INSERT INTO note_videos (item_id, video_id, title, lang, source, transcript)
+                 VALUES (?1, ?2, 't', 'en', 'pasted', ?3)",
+                params![id, ID, nul],
+            )
+            .unwrap();
+        assert!(db.video_of(id).is_err(), "a NUL does not hide the size");
+        // A title that is heavy in bytes.
+        db.conn.execute("DELETE FROM note_videos", []).unwrap();
+        db.conn
+            .execute(
+                "INSERT INTO note_videos (item_id, video_id, title, lang, source, transcript)
+                 VALUES (?1, ?2, ?3, 'en', 'pasted', '[]')",
+                params![id, ID, "é".repeat(5_000)],
+            )
+            .unwrap();
+        assert!(db.video_of(id).is_err());
     }
 
     #[test]
