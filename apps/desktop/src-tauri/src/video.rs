@@ -1,18 +1,17 @@
-//! Video notes that reach YouTube: adding one from a link, fetching its title and captions again, and
+//! Video notes that reach YouTube: giving a note the video of a link, fetching its title and captions again, and
 //! pasting a transcript. The network is used only by the two commands that fetch, only when the person
 //! pressed a button for it, and never while the database or the session is locked: the fetch comes
 //! first, the write after. One fetch runs at a time.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use atlas_core::Error;
 use atlas_core::video_notes::{VideoInput, is_lang, transcript_from_paste};
 use atlas_video::{FetchError, Https, LinkError, fetch, fetch_with_title, parse_link};
 use serde::Serialize;
 
-use crate::{App, Failure, Reply, fail, now};
+use crate::{App, Failure, Reply, fail};
 
 fn coded(code: &'static str, message: String) -> Failure {
     Failure {
@@ -35,20 +34,16 @@ impl From<FetchError> for Failure {
     }
 }
 
-/// Whether a fetch is running, and whether the person gave up on adding the note it is for. Separate
-/// from the database lock, which is never held during a fetch.
+/// Whether a fetch is running. Separate from the database lock, which is never held during one.
 #[derive(Default)]
-pub struct Fetching {
-    running: Mutex<bool>,
-    cancelled: AtomicBool,
-}
+pub struct Fetching(Mutex<bool>);
 
 /// Held while a fetch runs; dropping it lets the next one start.
 struct Flight<'a>(&'a Fetching);
 
 impl Fetching {
     fn start(&self) -> Reply<Flight<'_>> {
-        let mut running = self.running.lock().unwrap_or_else(|e| e.into_inner());
+        let mut running = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if *running {
             return Err(fail(
                 "video_busy",
@@ -56,23 +51,13 @@ impl Fetching {
             ));
         }
         *running = true;
-        self.cancelled.store(false, Ordering::SeqCst);
         Ok(Flight(self))
-    }
-
-    /// The person cancelled adding a note: what the fetch that is running brings is not written.
-    pub fn cancel(&self) {
-        self.cancelled.store(true, Ordering::SeqCst);
-    }
-
-    fn cancelled(&self) -> bool {
-        self.cancelled.load(Ordering::SeqCst)
     }
 }
 
 impl Drop for Flight<'_> {
     fn drop(&mut self) {
-        *self.0.running.lock().unwrap_or_else(|e| e.into_inner()) = false;
+        *self.0.0.lock().unwrap_or_else(|e| e.into_inner()) = false;
     }
 }
 
@@ -83,15 +68,17 @@ fn fetch_one(flight: &Fetching, video_id: &str, lang: Option<&str>) -> Reply<Vid
     Ok(fetch(&Https::new(), video_id, lang)?)
 }
 
-/// A video given to an existing note. `captions_error` is as for [`Added`].
+/// A video given to a note. `captions_error` is the code of why it has no transcript, when the title
+/// was fetched and the captions were not.
 #[derive(Debug, Serialize)]
 pub struct Attached {
     pub captions_error: Option<&'static str>,
 }
 
-/// Gives a note that has no video the one of `link`, with the rules of [`add`]: everything is
-/// checked before any request, the fetch holds no lock, nothing is written if the title cannot be
-/// had, and only the captions failing still attaches the video. The note itself is not changed.
+/// Gives a note that has no video the one of `link`. With `fetch`, its title and captions are asked
+/// for first; without it, nothing is. Everything is checked before any request, the fetch holds no
+/// lock, nothing is written if the title cannot be had, and only the captions failing still attaches
+/// the video. The note itself is not changed.
 pub fn attach(
     app: &App,
     flight: &Fetching,
@@ -116,17 +103,6 @@ pub fn attach(
     Ok(Attached { captions_error })
 }
 
-/// What a new note's text starts with: the core refuses an empty one, and a time is in no language.
-const FIRST_BODY: &str = "[0:00]";
-
-/// A video note that was just added. `captions_error` is the code of why it has no transcript, when
-/// the title was fetched and the captions were not.
-#[derive(Debug, Serialize)]
-pub struct Added {
-    pub id: i64,
-    pub captions_error: Option<&'static str>,
-}
-
 /// A video with no transcript, to paste one later.
 fn without_captions(video_id: String, title: String) -> VideoInput {
     VideoInput {
@@ -138,7 +114,7 @@ fn without_captions(video_id: String, title: String) -> VideoInput {
     }
 }
 
-/// What to store for a new note from what a fetch gave: an error about the title is passed on (and
+/// What to store from what a fetch gave: an error about the title is passed on (and
 /// nothing is written), one about the captions only keeps the title.
 fn new_video(
     video_id: String,
@@ -148,46 +124,6 @@ fn new_video(
         (_, Ok(video)) => (video, None),
         (title, Err(e)) => (without_captions(video_id, title), Some(e.code())),
     })
-}
-
-/// A new video note in `topic`. With `fetch`, its title and captions are fetched first: nothing is
-/// written if the title cannot be had, and a note with no transcript if only the captions cannot.
-/// Without it, nothing is asked. `title` is used when there is no fetched one. `None` when the person
-/// cancelled during the fetch: nothing is written.
-#[allow(clippy::too_many_arguments)]
-pub fn add(
-    app: &App,
-    flight: &Fetching,
-    profile: &str,
-    topic: i64,
-    link: &str,
-    fetch: bool,
-    lang: Option<&str>,
-    title: &str,
-) -> Reply<Option<Added>> {
-    let video_id = parse_link(link)?;
-    // Refused before any request if this is not the profile that is open.
-    app.with(profile, |_| Ok(()))?;
-    let (video, captions_error) = if fetch {
-        let _running = flight.start()?;
-        let lang = lang.filter(|l| !l.is_empty() && is_lang(l));
-        let fetched = fetch_with_title(&Https::new(), &video_id, lang);
-        if flight.cancelled() {
-            return Ok(None);
-        }
-        new_video(video_id, fetched)?
-    } else {
-        (without_captions(video_id, String::new()), None)
-    };
-    let name = if video.title.trim().is_empty() {
-        title
-    } else {
-        &video.title
-    };
-    let id = app.with(profile, |db| {
-        db.create_video_note(topic, name, FIRST_BODY, &video, now())
-    })?;
-    Ok(Some(Added { id, captions_error }))
 }
 
 /// Fetches the captions again for an existing video note and replaces its transcript and title.
@@ -252,19 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn a_cancel_lasts_until_the_next_fetch_starts() {
-        let fetching = Fetching::default();
-        let running = fetching.start().unwrap();
-        assert!(!fetching.cancelled());
-        fetching.cancel();
-        assert!(fetching.cancelled());
-        drop(running);
-        let _next = fetching.start().unwrap();
-        assert!(!fetching.cancelled());
-    }
-
-    #[test]
-    fn a_new_note_keeps_the_fetched_title_when_only_the_captions_fail() {
+    fn the_fetched_title_is_kept_when_only_the_captions_fail() {
         let id = "abcDEF_12-x".to_string();
         let (video, code) = new_video(
             id.clone(),
@@ -283,8 +207,8 @@ mod tests {
         // What is stored passes the core's checks, with the body the note starts with.
         let mut db = atlas_core::Db::in_memory().unwrap();
         let topic = db.create_topic(None, "T").unwrap();
-        db.create_video_note(topic, "A talk", FIRST_BODY, &video, 1)
-            .unwrap();
+        let note = db.create_note(topic, "N", "b", Vec::new(), 1).unwrap();
+        db.attach_video(note, &video).unwrap();
     }
 
     #[test]

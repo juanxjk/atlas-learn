@@ -20,7 +20,6 @@
     itemId,
     ready = $bindable(false),
     has = $bindable(false),
-    captionsError = null,
     layout = "list",
     noteTitle = "",
     text = "",
@@ -28,7 +27,6 @@
     itemId: number;
     ready?: boolean;
     has?: boolean;
-    captionsError?: string | null;
     /** In the list of notes the panel is small and the transcript closed; the editor shows it beside the text. */
     layout?: "list" | "editor";
     /** The note's title, so the video's is not said twice. */
@@ -159,7 +157,6 @@
       await api.removeVideo(itemId);
       forgetPosition(itemId);
       attachError = null;
-      captionsError = null;
       saved = "";
       pasted = "";
       pasteOpen = false;
@@ -285,8 +282,8 @@
     {/if}
     {#if problem}
       <p class="text-bad" role="alert">{problem}</p>
-    {:else if (attachError ?? captionsError) && !hasText}
-      {@const reason = (attachError ?? captionsError)!}
+    {:else if attachError && !hasText}
+      {@const reason = attachError}
       <div role="alert">
         <p class="text-bad">{failure({ code: reason, message: reason }).message}</p>
         <p class="text-[.85rem]">{t("video.captionsFailed")}</p>

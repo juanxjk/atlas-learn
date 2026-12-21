@@ -473,21 +473,6 @@ impl Db {
         tx.commit()?;
         Ok(())
     }
-
-    /// Adds a note to a topic and gives it this video, in one transaction: if the video is refused,
-    /// no note is made. The body is what the person starts their notes from (a note cannot be empty).
-    pub fn create_video_note(
-        &mut self,
-        topic: i64,
-        title: &str,
-        body: &str,
-        video: &VideoInput,
-        now: i64,
-    ) -> Result<i64> {
-        let checked = Checked::new(video)?;
-        let item = crate::notes::note(title, body, Vec::new());
-        self.create_with(topic, &item, now, |tx, id| checked.write(tx, id))
-    }
 }
 
 fn attachable(conn: &rusqlite::Connection, item_id: i64) -> Result<()> {
@@ -1145,71 +1130,6 @@ mod tests {
         // The same limits as `parse_transcript`.
         let over: String = (0..20_001).map(|_| "a\n").collect();
         assert!(transcript_from_paste(&over).is_err());
-    }
-
-    #[test]
-    fn a_video_note_is_made_with_its_video_or_not_at_all() {
-        let (mut db, _) = db_with_note();
-        let topic: i64 = db
-            .conn
-            .query_row("SELECT topic_id FROM items WHERE key = 'n'", [], |r| {
-                r.get(0)
-            })
-            .unwrap();
-        let count = |db: &Db| -> (i64, i64, i64) {
-            let n = |sql: &str| db.conn.query_row(sql, [], |r| r.get(0)).unwrap();
-            (
-                n("SELECT count(*) FROM items"),
-                n("SELECT count(*) FROM item_revisions"),
-                n("SELECT count(*) FROM note_videos"),
-            )
-        };
-        let before = count(&db);
-        let good = input(vec![line(Some(3), "hi")]);
-        let id = db
-            .create_video_note(topic, "A talk", "My notes", &good, 5)
-            .unwrap();
-        assert_eq!(count(&db), (before.0 + 1, before.1 + 1, before.2 + 1));
-        assert_eq!(db.video_of(id).unwrap().unwrap().transcript.len(), 1);
-        let created: String = db
-            .conn
-            .query_row("SELECT content FROM items WHERE id = ?1", [id], |r| {
-                r.get(0)
-            })
-            .unwrap();
-        assert!(created.contains("A talk") && created.contains("My notes"));
-        // Each refusal leaves no note behind.
-        let mut bad_id = good.clone();
-        bad_id.video_id = "short".into();
-        let mut bad_title = good.clone();
-        bad_title.title = "x\u{7}".into();
-        let mut bad_source = good.clone();
-        bad_source.source = "scraped".into();
-        let mut bad_line = good.clone();
-        bad_line.transcript = vec![line(Some(1), "a\nb")];
-        let mut bad_time = good.clone();
-        bad_time.transcript = vec![line(Some(MAX_SECONDS + 1), "late")];
-        for bad in [bad_id, bad_title, bad_source, bad_line, bad_time] {
-            let now = count(&db);
-            assert!(
-                db.create_video_note(topic, "A talk", "My notes", &bad, 6)
-                    .is_err()
-            );
-            assert_eq!(count(&db), now);
-        }
-        // A note title the note format refuses, and a topic that is not there.
-        let now = count(&db);
-        assert!(
-            db.create_video_note(topic, &"t".repeat(30_000), "My notes", &good, 6)
-                .is_err()
-        );
-        assert!(
-            db.create_video_note(99_999, "A talk", "My notes", &good, 6)
-                .is_err()
-        );
-        // An empty body is refused as in any note, and nothing is left.
-        assert!(db.create_video_note(topic, "A talk", "", &good, 6).is_err());
-        assert_eq!(count(&db), now);
     }
 
     #[test]

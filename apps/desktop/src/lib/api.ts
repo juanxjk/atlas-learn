@@ -58,8 +58,6 @@ export type WordsCursor = { item_id: number; skip: number };
 export type WordsPage = { words: HighlightWord[]; next: WordsCursor | null };
 /** One line of a transcript: its start in seconds (null for a line with no time) and its text, which is only ever shown as text. */
 export type TranscriptLine = { t: number | null; text: string };
-/** A video note just added; `captions_error` says why it has no transcript when only the captions failed. */
-export type AddedVideo = { id: number; captions_error: string | null };
 /** The video a note keeps: a YouTube id (11 characters), its title, and the transcript. */
 export type VideoNote = { video_id: string; title: string; lang: string; source: "fetched" | "pasted"; transcript: TranscriptLine[] };
 export type Item = { id: number; revision: number; content: Content; learned_at: number | null };
@@ -218,9 +216,6 @@ export const apiFor = (profile: string) => ({
   setLearned: (ids: number[], learned: boolean) => invoke<void>("set_learned", { profile, ids, learned }),
   /** The video of a note, or null for a note that has none. */
   videoOf: (itemId: number) => invoke<VideoNote | null>("video_of", { profile, itemId }),
-  /** A new video note from a pasted link. With `fetch`, YouTube is asked for the title and captions (only the video id is sent); `title` is the one to use when none is fetched. */
-  addVideoNote: (topic: number, link: string, fetch: boolean, lang: string | null, title: string) =>
-    invoke<AddedVideo | null>("add_video_note", { profile, topic, link, fetch, lang, title }),
   /** The YouTube video ids a text links to (at most 3). Only reads the text: nothing is sent. */
   findVideoLinks: (text: string) => invoke<string[]>("find_video_links", { text }),
   /** Gives a note that has no video the one of `link`; with `fetch`, YouTube is asked for its title and captions. The note's text is not changed. */
@@ -228,8 +223,6 @@ export const apiFor = (profile: string) => ({
     invoke<{ captions_error: string | null }>("attach_video", { profile, itemId, link, fetch, lang }),
   /** Deletes a note's video and its transcript. */
   removeVideo: (itemId: number) => invoke<void>("remove_video", { profile, itemId }),
-  /** Gives up on the video note being added, so its running fetch writes nothing. */
-  cancelVideoAdd: () => invoke<void>("cancel_video_add"),
   /** Fetches the captions of a video note again and replaces its transcript. */
   fetchVideo: (itemId: number, lang: string | null) => invoke<void>("fetch_video", { profile, itemId, lang }),
   /** Replaces a video note's transcript with pasted text: `m:ss text` lines, WebVTT, SRT or YouTube's "Show transcript" copy. */

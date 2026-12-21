@@ -339,39 +339,6 @@ fn video_of(app: State<App>, profile: String, item_id: i64) -> Reply<Option<Vide
     app.with(&profile, |db| db.video_of(item_id))
 }
 
-/// A new video note from a pasted link. With `fetch` it asks YouTube for the title and captions first (only the
-/// video id is sent): nothing is written if the title cannot be had, and only the captions failing still makes the
-/// note, saying why. `title` is the interface's own words for a note whose title is not known.
-#[allow(clippy::too_many_arguments)]
-#[tauri::command(async)]
-fn add_video_note(
-    app: State<App>,
-    flight: State<video::Fetching>,
-    profile: String,
-    topic: i64,
-    link: String,
-    fetch: bool,
-    lang: Option<String>,
-    title: String,
-) -> Reply<Option<video::Added>> {
-    video::add(
-        &app,
-        &flight,
-        &profile,
-        topic,
-        &link,
-        fetch,
-        lang.as_deref(),
-        &title,
-    )
-}
-
-/// Gives up on the video note being added: the fetch that is running writes nothing when it ends.
-#[tauri::command]
-fn cancel_video_add(flight: State<video::Fetching>) {
-    flight.cancel();
-}
-
 /// The YouTube videos a text links to, as ids. Only the text is read: nothing is sent.
 #[tauri::command(async)]
 fn find_video_links(text: String) -> Vec<String> {
@@ -958,8 +925,6 @@ fn main() {
             create_note,
             update_note,
             video_of,
-            add_video_note,
-            cancel_video_add,
             find_video_links,
             attach_video,
             remove_video,

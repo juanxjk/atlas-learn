@@ -10,9 +10,8 @@
     itemId,
     source,
     change,
-    captionsError = null,
     title = "",
-  }: { itemId: number; source: string; change: (body: string) => Promise<void>; captionsError?: string | null; title?: string } = $props();
+  }: { itemId: number; source: string; change: (body: string) => Promise<void>; title?: string } = $props();
 
   let panel = $state<VideoPanel>();
   let has = $state(false);
@@ -20,5 +19,5 @@
   const seek = (seconds: number) => void panel?.seek(seconds);
 </script>
 
-<VideoPanel bind:this={panel} bind:has {itemId} {captionsError} noteTitle={title} text={source} />
+<VideoPanel bind:this={panel} bind:has {itemId} noteTitle={title} text={source} />
 <NoteHighlights {itemId} {source} {change} seek={has ? seek : undefined} />

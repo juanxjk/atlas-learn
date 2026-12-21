@@ -3,12 +3,10 @@
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import FileUp from "@lucide/svelte/icons/file-up";
   import PenLine from "@lucide/svelte/icons/pen-line";
-  import Video from "@lucide/svelte/icons/video";
-  import AddVideoDialog from "./AddVideoDialog.svelte";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import { onMount, tick, untrack } from "svelte";
-  import { failure, type AddedVideo, type CodeItem, type Drawing, type Item } from "./api";
+  import { failure, type CodeItem, type Drawing, type Item } from "./api";
   import CodeItemEditor from "./CodeItemEditor.svelte";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
@@ -36,8 +34,6 @@
   let error = $state("");
   /** The item being edited, "new" for a new note, or nothing. */
   let editing = $state<Item | "new" | null>(null);
-  /** The dialog that adds a video note is open. */
-  let addingVideo = $state(false);
   /** A drawing being edited (loaded with its scene), or "new". */
   let drawing = $state<Drawing | "new" | null>(null);
 
@@ -130,27 +126,13 @@
     if (focused || focus === null || items === null) return;
     focused = true;
     const wanted = focus;
-    void reveal(wanted).then(() => focusDone?.());
+    void tick().then(() => {
+      document.querySelector(`[data-item="${wanted}"]`)?.scrollIntoView({ block: "start" });
+      flashed = wanted;
+      focusDone?.();
+      flashTimer = setTimeout(() => (flashed = null), 2500);
+    });
   });
-
-  /** Brings an item of the list into view and marks it for a moment. */
-  async function reveal(id: number) {
-    await tick();
-    document.querySelector(`[data-item="${id}"]`)?.scrollIntoView?.({ block: "start" });
-    flashed = id;
-    clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => (flashed = null), 2500);
-  }
-
-  /** Why the video note just added has no transcript, said on that note. */
-  let noCaptions = $state<{ id: number; code: string } | null>(null);
-
-  async function videoAdded(added: AddedVideo) {
-    noCaptions = added.captions_error ? { id: added.id, code: added.captions_error } : null;
-    await load();
-    done();
-    await reveal(added.id);
-  }
   // Items an agent added to this topic appear without a restart. While something is being edited
   // the list stays as it is and is read again when the editor closes, saved or not.
   let seen = outside.count;
@@ -210,9 +192,8 @@
 {:else if editing}
   <NoteEditor {topic} note={draft(editing)} {close} />
 {:else}
-<div class="actions flex flex-wrap items-center gap-2">
+<div class="actions">
   <button class="btn" onclick={() => (editing = "new")}><FilePlus size={16} /> {t("browse.newNote")}</button>
-  <button class="btn" onclick={() => (addingVideo = true)}><Video size={16} /> {t("browse.newVideo")}</button>
   <button class="btn" onclick={() => (code = "new")}><FileCode size={16} /> {t("browse.newCode")}</button>
   <button class="btn" onclick={() => (drawing = "new")}><PenLine size={16} /> {t("browse.newDrawing")}</button>
   <label class="btn cursor-pointer">
@@ -225,15 +206,6 @@
     </label>
   {/if}
 </div>
-{#if addingVideo}
-  <AddVideoDialog
-    {topic}
-    close={(added) => {
-      addingVideo = false;
-      if (added) void videoAdded(added);
-    }}
-  />
-{/if}
 {#each shown as item (item.id)}
   {@const content = item.content}
   <article class="panel relative pr-12" class:ring-2={flashed === item.id} class:ring-accent={flashed === item.id} data-item={item.id}>
@@ -245,7 +217,7 @@
       <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <h3 class="[overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <TagList tags={content.tags ?? []} />
-      <NoteBodyView itemId={item.id} captionsError={noCaptions?.id === item.id ? noCaptions.code : null} title={content.title} source={content.body} change={(body) => changeNoteBody(item, body)} />
+      <NoteBodyView itemId={item.id} title={content.title} source={content.body} change={(body) => changeNoteBody(item, body)} />
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}
       <small>{t("browse.card")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
