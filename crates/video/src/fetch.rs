@@ -174,19 +174,30 @@ fn tracks_of(body: &[u8]) -> Result<Vec<Track>, FetchError> {
     Ok(tracks)
 }
 
-/// The order of preference: a written track in the wanted language, an automatic one in it, the
-/// first written track, then the first automatic one.
+/// The language without its region or script: `pt` for `pt-BR`, `es` for `es-419`.
+fn base(lang: &str) -> String {
+    lang.split(['-', '_'])
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+}
+
+/// The track of one kind in a language: the very code first, then any region of the language.
+fn in_lang<'a>(tracks: &'a [Track], auto: bool, lang: &str) -> Option<&'a Track> {
+    let kind = || tracks.iter().filter(move |t| t.auto == auto);
+    kind()
+        .find(|t| t.lang.eq_ignore_ascii_case(lang))
+        .or_else(|| kind().find(|t| base(&t.lang) == base(lang)))
+}
+
+/// The order of preference: a written track in the wanted language, an automatic one in it, then
+/// the language the video is spoken in (the one YouTube transcribes by itself), written before
+/// automatic, then the first written track and the first one listed.
 fn choose<'a>(tracks: &'a [Track], wanted: Option<&str>) -> &'a Track {
-    let wanted = wanted.map(str::to_ascii_lowercase);
-    let in_lang = |t: &&Track| {
-        wanted
-            .as_deref()
-            .is_some_and(|w| t.lang.to_ascii_lowercase() == w)
-    };
-    tracks
-        .iter()
-        .find(|t| !t.auto && in_lang(t))
-        .or_else(|| tracks.iter().find(|t| t.auto && in_lang(t)))
+    let spoken = tracks.iter().find(|t| t.auto);
+    wanted
+        .and_then(|w| in_lang(tracks, false, w).or_else(|| in_lang(tracks, true, w)))
+        .or_else(|| spoken.map(|s| in_lang(tracks, false, &s.lang).unwrap_or(s)))
         .or_else(|| tracks.iter().find(|t| !t.auto))
         .unwrap_or(&tracks[0])
 }
@@ -521,9 +532,33 @@ so &amp; here</p><p t="5318" d="1">and that&#39;s cool</p>"#),
         assert_eq!(lang_of(&all[..3], Some("en")), "en");
         assert_eq!(lang_of(&[all[0].clone(), all[2].clone()], Some("en")), "en"); // automatic in language
         assert_eq!(lang_of(&all, Some("EN")), "en"); // case does not matter
-        assert_eq!(lang_of(&all, None), "fr"); // first written
         assert_eq!(lang_of(&all[..1], None), "de"); // only automatic
-        assert_eq!(lang_of(&all, Some("pt-BR")), "fr");
+        // Nothing in the wanted language: the spoken one (the automatic track's), not any written one.
+        assert_eq!(lang_of(&all, Some("pt-BR")), "de");
+        assert_eq!(lang_of(&all, None), "de");
+        assert_eq!(lang_of(&all[1..], Some("pt-BR")), "en");
+        assert_eq!(lang_of(&all[1..2], Some("pt-BR")), "fr"); // no automatic track: first written
+
+        // The language is matched without its region, the very code first.
+        let regions = [
+            track("fr", None),
+            track("pt-PT", None),
+            track("pt", None),
+            track("pt-BR", None),
+            track("es-419", None),
+        ];
+        assert_eq!(lang_of(&regions, Some("pt-BR")), "pt-BR");
+        assert_eq!(lang_of(&regions[..3], Some("pt-BR")), "pt-PT");
+        assert_eq!(lang_of(&regions[..1], Some("pt-BR")), "fr");
+        assert_eq!(lang_of(&regions, Some("es")), "es-419");
+        assert_eq!(lang_of(&regions, Some("PT-br")), "pt-BR");
+        // A written track in the spoken language is better than the automatic one.
+        let spoken = [
+            track("fr", None),
+            track("de", Some("asr")),
+            track("de-AT", None),
+        ];
+        assert_eq!(lang_of(&spoken, Some("en")), "de-AT");
     }
 
     #[test]
