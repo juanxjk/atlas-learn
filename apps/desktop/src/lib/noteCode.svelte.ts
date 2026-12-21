@@ -5,7 +5,7 @@ import { LanguageDescription } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { mount, unmount } from "svelte";
 import type { Outcome } from "./api";
-import { checkFileName } from "./codeDraft";
+import { checkFileName, runLanguage } from "./codeDraft";
 import { byteSize, MAX_RUN_BYTES } from "./codeStatus";
 import { formatNumber, t } from "./i18n.svelte";
 import { codeBlocks, pairCodeBlocks, type CodeBlock } from "./markdown";
@@ -34,7 +34,8 @@ const PREFERRED: Record<string, string> = { Python: "py", LaTeX: "tex" };
 
 /**
  * The name a block gets as a new file: `example.<extension>` for a language the app knows, from a fixed choice per
- * language, or `snippet.txt`. Never made from the word after the fence.
+ * language, or `snippet.txt`. Never made from the word after the fence. A block Run refuses never becomes a file that
+ * runs: `node` and `ecmascript`, which language-data reads as JavaScript, get `snippet.txt`.
  */
 export function fileNameFor(block: Pick<CodeBlock, "lang" | "run">): string {
   if (block.run) return block.run === "lua" ? "example.lua" : "example.js";
@@ -44,7 +45,7 @@ export function fileNameFor(block: Pick<CodeBlock, "lang" | "run">): string {
       language.extensions.find((e) => /^[a-z0-9]{1,10}$/.test(e) && LanguageDescription.matchFilename(languages, `example.${e}`) === language))
     : undefined;
   const name = extension ? `example.${extension}` : "snippet.txt";
-  return checkFileName(name, [], -1) === null ? name : "snippet.txt";
+  return checkFileName(name, [], -1) === null && runLanguage(name) === null ? name : "snippet.txt";
 }
 
 /** What the buttons of one block show. */

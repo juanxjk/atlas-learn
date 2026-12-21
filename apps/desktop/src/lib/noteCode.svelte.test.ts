@@ -611,5 +611,7 @@ describe("opening a block in an editor", () => {
     }
     expect(fileNameFor({ lang: "mjs", run: "javascript" })).toBe("example.js");
     expect(fileNameFor({ lang: "lua", run: "lua" })).toBe("example.lua");
+    // Words language-data reads as JavaScript that Run refuses: Open makes no draft that would run either.
+    for (const lang of ["node", "ecmascript"]) expect(fileNameFor(block(lang)), lang).toBe("snippet.txt");
   });
 });
