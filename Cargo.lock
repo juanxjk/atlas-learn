@@ -125,6 +125,7 @@ dependencies = [
  "atlas-github",
  "atlas-mcp",
  "atlas-runner",
+ "atlas-video",
  "open",
  "serde",
  "serde_json",

@@ -170,6 +170,18 @@ impl Db {
     }
 
     fn create(&mut self, topic: i64, item: &Item, now: i64) -> Result<i64> {
+        self.create_with(topic, item, now, |_, _| Ok(()))
+    }
+
+    /// Adds an item and, in the same transaction, runs `after` on it, so what `after` writes lives or
+    /// dies with the item.
+    pub(crate) fn create_with(
+        &mut self,
+        topic: i64,
+        item: &Item,
+        now: i64,
+        after: impl FnOnce(&rusqlite::Transaction, i64) -> Result<()>,
+    ) -> Result<i64> {
         let content = crate::db::stored_content(&validate(item, None)?)?;
         let tx = self
             .conn
@@ -184,6 +196,7 @@ impl Db {
             "INSERT INTO item_revisions (item_id, revision, content, batch_id) VALUES (?1, 1, ?2, ?3)",
             params![id, content, batch],
         )?;
+        after(&tx, id)?;
         tx.commit()?;
         Ok(id)
     }
@@ -313,7 +326,7 @@ fn drawing(title: &str, scene: &str, tags: Vec<String>) -> Item {
     }
 }
 
-fn note(title: &str, body: &str, tags: Vec<String>) -> Item {
+pub(crate) fn note(title: &str, body: &str, tags: Vec<String>) -> Item {
     Item::Note {
         key: None,
         tags,

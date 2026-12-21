@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { flushSync, mount, unmount } from "svelte";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "./i18n.svelte";
+
+const addVideoNote = vi.fn(async (..._a: unknown[]) => 5);
+vi.mock("./context", () => ({ useApi: () => ({ addVideoNote }) }));
+
+import AddVideoDialog from "./AddVideoDialog.svelte";
+
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  if (!this.hasAttribute("open")) return;
+  this.removeAttribute("open");
+  this.dispatchEvent(new Event("close"));
+};
+const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+const mounted: ReturnType<typeof mount>[] = [];
+function open() {
+  const close = vi.fn();
+  const target = document.body.appendChild(document.createElement("div"));
+  mounted.push(mount(AddVideoDialog, { target, props: { topic: 3, close } }));
+  flushSync();
+  return { target, close };
+}
+const type = (target: HTMLElement, value: string) => {
+  const input = target.querySelector("input")!;
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  flushSync();
+};
+const button = (target: HTMLElement, name: RegExp) => [...target.querySelectorAll("button")].find((b) => name.test(b.textContent ?? ""))!;
+
+beforeEach(() => {
+  setLocale("en");
+  addVideoNote.mockClear();
+  addVideoNote.mockResolvedValue(5);
+});
+afterEach(() => {
+  for (const m of mounted.splice(0)) unmount(m);
+  document.body.innerHTML = "";
+});
+
+describe("add a video note", () => {
+  it("states what is sent before anything is, and sends nothing on open or cancel", () => {
+    const { target, close } = open();
+    expect(target.textContent).toContain("only the video's 11-character id to youtube.com");
+    expect(target.textContent).toContain("no account, cookie or personal data");
+    expect(addVideoNote).not.toHaveBeenCalled();
+    button(target, /Cancel/).click();
+    expect(addVideoNote).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledWith(false);
+  });
+
+  it("fetches only when its button is pressed, with the interface's own words for the title", async () => {
+    const { target, close } = open();
+    expect(button(target, /Fetch title/).disabled).toBe(true);
+    type(target, "youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(addVideoNote).not.toHaveBeenCalled();
+    button(target, /Fetch title/).click();
+    await settle();
+    expect(addVideoNote).toHaveBeenCalledWith(3, "youtube.com/watch?v=dQw4w9WgXcQ", true, "en", "Video note", "Notes on this video.");
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it("adds without fetching, saying so to the backend", async () => {
+    const { target, close } = open();
+    type(target, "https://youtu.be/dQw4w9WgXcQ");
+    button(target, /Add without/).click();
+    await settle();
+    expect(addVideoNote.mock.calls[0][2]).toBe(false);
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it("keeps the dialog on a failed fetch, shows the error in the language and offers the other way", async () => {
+    setLocale("pt-BR");
+    addVideoNote.mockRejectedValue({ message: "x", code: "video_offline", params: {} });
+    const { target, close } = open();
+    type(target, "youtu.be/dQw4w9WgXcQ");
+    button(target, /Baixar título/).click();
+    await settle();
+    expect(close).not.toHaveBeenCalled();
+    expect(target.querySelector("[role=alert]")!.textContent).toContain("YouTube");
+    expect(target.querySelector("[role=alert]")!.textContent).not.toBe("x");
+    expect(target.textContent).toContain("Nada foi adicionado");
+    expect(button(target, /Adicionar sem baixar/).disabled).toBe(false);
+  });
+});

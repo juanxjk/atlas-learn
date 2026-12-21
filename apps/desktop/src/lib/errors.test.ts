@@ -5,6 +5,9 @@ import download from "../../../../crates/github/src/download.rs?raw";
 import link from "../../../../crates/github/src/link.rs?raw";
 import rust from "../../../../crates/core/src/lib.rs?raw";
 import tauri from "../../src-tauri/src/github.rs?raw";
+import videoFetch from "../../../../crates/video/src/fetch.rs?raw";
+import videoLink from "../../../../crates/video/src/link.rs?raw";
+import videoTauri from "../../src-tauri/src/video.rs?raw";
 import { failure } from "./api";
 import { TRANSLATED, warningText } from "./errors";
 import { setLocale } from "./i18n.svelte";
@@ -48,6 +51,41 @@ describe("highlight note errors", () => {
       const filled = text.replace(/\{MAX_[A-Z_]+\}/g, "5").replace(/\{id\}/g, "7");
       const shown = failure({ message: filled, code: "rejected" }).message;
       expect(shown, text).not.toBe(filled);
+    }
+  });
+});
+
+describe("video note errors", () => {
+  it("writes every code of the video crate and the app in the three languages", () => {
+    const sent = [videoFetch, videoLink].flatMap((source) => [...source.matchAll(/=> "(video_[a-z_]+)",/g)].map((m) => m[1]));
+    sent.push(...[...videoTauri.matchAll(/(?:fail|coded)\(\s*"(video_[a-z_]+)"/g)].map((m) => m[1]));
+    expect(sent.length).toBeGreaterThanOrEqual(19);
+    expect(sent).toContain("video_busy");
+    for (const code of sent) {
+      expect(code in TRANSLATED, code).toBe(true);
+      for (const locale of ["en", "pt-BR", "es"] as const) {
+        setLocale(locale);
+        const shown = failure({ message: "English fallback", code, params: {} }).message;
+        expect(shown, `${code} ${locale}`).not.toBe("English fallback");
+      }
+    }
+  });
+
+  it("writes every refusal of the video notes in the three languages", async () => {
+    const source = (await import("../../../../crates/core/src/video_notes.rs?raw")).default;
+    const written = [...source.matchAll(/Error::Rejected\(\s*(?:format!\(\s*)?"([^"]+)"/g)].map((m) => m[1]);
+    written.push("this note has no video");
+    expect(written.length).toBeGreaterThanOrEqual(12);
+    for (const text of written) {
+      const filled = text.replace(/\{MAX_[A-Z_]+\}/g, "5");
+      for (const locale of ["en", "pt-BR", "es"] as const) {
+        setLocale(locale);
+        const shown = failure({ message: filled, code: "rejected" }).message;
+        // Refusals made only for other things (a note id) are matched elsewhere.
+        if (/^item \{id\}/.test(filled)) continue;
+        expect(shown, `${locale}: ${text}`).not.toBe(filled);
+        expect(shown).not.toMatch(/\{\w+\}/);
+      }
     }
   });
 });

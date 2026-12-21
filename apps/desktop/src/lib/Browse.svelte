@@ -3,6 +3,8 @@
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import FileUp from "@lucide/svelte/icons/file-up";
   import PenLine from "@lucide/svelte/icons/pen-line";
+  import Video from "@lucide/svelte/icons/video";
+  import AddVideoDialog from "./AddVideoDialog.svelte";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import { onMount, tick, untrack } from "svelte";
@@ -34,6 +36,8 @@
   let error = $state("");
   /** The item being edited, "new" for a new note, or nothing. */
   let editing = $state<Item | "new" | null>(null);
+  /** The dialog that adds a video note is open. */
+  let addingVideo = $state(false);
   /** A drawing being edited (loaded with its scene), or "new". */
   let drawing = $state<Drawing | "new" | null>(null);
 
@@ -194,6 +198,7 @@
 {:else}
 <div class="actions">
   <button class="btn" onclick={() => (editing = "new")}><FilePlus size={16} /> {t("browse.newNote")}</button>
+  <button class="btn" onclick={() => (addingVideo = true)}><Video size={16} /> {t("browse.newVideo")}</button>
   <button class="btn" onclick={() => (code = "new")}><FileCode size={16} /> {t("browse.newCode")}</button>
   <button class="btn" onclick={() => (drawing = "new")}><PenLine size={16} /> {t("browse.newDrawing")}</button>
   <label class="btn cursor-pointer">
@@ -206,6 +211,18 @@
     </label>
   {/if}
 </div>
+{#if addingVideo}
+  <AddVideoDialog
+    {topic}
+    close={(added) => {
+      addingVideo = false;
+      if (added) {
+        void load();
+        done();
+      }
+    }}
+  />
+{/if}
 {#each shown as item (item.id)}
   {@const content = item.content}
   <article class="panel relative pr-12" class:ring-2={flashed === item.id} class:ring-accent={flashed === item.id} data-item={item.id}>

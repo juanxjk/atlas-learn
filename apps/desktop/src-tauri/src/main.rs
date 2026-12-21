@@ -5,6 +5,7 @@
 mod dev_title;
 mod github;
 mod links;
+mod video;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -336,6 +337,53 @@ fn update_note(
 #[tauri::command(async)]
 fn video_of(app: State<App>, profile: String, item_id: i64) -> Reply<Option<VideoNote>> {
     app.with(&profile, |db| db.video_of(item_id))
+}
+
+/// A new video note from a pasted link. With `fetch` it asks YouTube for the title and captions first (only the
+/// video id is sent); either way nothing is written if anything fails. `title` and `body` are the interface's own
+/// words for a note whose title is not known.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command(async)]
+fn add_video_note(
+    app: State<App>,
+    flight: State<video::Fetching>,
+    profile: String,
+    topic: i64,
+    link: String,
+    fetch: bool,
+    lang: Option<String>,
+    title: String,
+    body: String,
+) -> Reply<i64> {
+    video::add(
+        &app,
+        &flight,
+        &profile,
+        topic,
+        &link,
+        fetch,
+        lang.as_deref(),
+        &title,
+        &body,
+    )
+}
+
+/// Fetches the captions of a video note again, replacing its transcript. Only the video id is sent.
+#[tauri::command(async)]
+fn fetch_video(
+    app: State<App>,
+    flight: State<video::Fetching>,
+    profile: String,
+    item_id: i64,
+    lang: Option<String>,
+) -> Reply<()> {
+    video::refetch(&app, &flight, &profile, item_id, lang.as_deref())
+}
+
+/// Replaces the transcript of a video note with pasted text.
+#[tauri::command(async)]
+fn set_video_transcript(app: State<App>, profile: String, item_id: i64, text: String) -> Reply<()> {
+    video::paste(&app, &profile, item_id, &text)
 }
 
 /// The notes of a note's highlights, kept apart from its text.
@@ -827,6 +875,7 @@ fn main() {
         .manage(App(session))
         .manage(Runner::default())
         .manage(github::Preview::default())
+        .manage(video::Fetching::default())
         .setup(|app| {
             let handle = app.handle().clone();
             std::thread::spawn(move || watch_for_outside_writes(handle));
@@ -870,6 +919,9 @@ fn main() {
             create_note,
             update_note,
             video_of,
+            add_video_note,
+            fetch_video,
+            set_video_transcript,
             highlight_notes,
             set_highlight_notes,
             create_highlight_cards,

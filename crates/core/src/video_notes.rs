@@ -115,15 +115,15 @@ pub fn parse_time(text: &str) -> Option<u32> {
 }
 
 /// Cleans one line of text: NFC, controls and direction overrides refused, trimmed.
-fn clean_text(text: &str, what: &str) -> Result<String> {
+fn clean_text(text: &str) -> Result<String> {
     let text: String = text.nfc().collect();
     if text
         .chars()
         .any(|c| c.is_control() || bidi_control(c) || matches!(c, '\u{2028}' | '\u{2029}'))
     {
-        return Err(Error::Rejected(format!(
-            "{what} cannot contain control characters"
-        )));
+        return Err(Error::Rejected(
+            "a transcript cannot contain control characters".into(),
+        ));
     }
     Ok(text.trim().to_string())
 }
@@ -149,7 +149,7 @@ pub fn parse_transcript(pasted: &str) -> Result<Vec<Line>> {
             Some(t) => (Some(t), rest),
             None => (None, raw),
         };
-        let text = clean_text(text, "a transcript")?;
+        let text = clean_text(text)?;
         if text.is_empty() {
             continue;
         }
@@ -157,6 +157,159 @@ pub fn parse_transcript(pasted: &str) -> Result<Vec<Line>> {
     }
     check_lines(&lines)?;
     Ok(lines)
+}
+
+/// Turns what a person copies or saves into text that `parse_transcript` reads: a WebVTT or SRT
+/// file (its header, cue numbers, settings and `-->` timing lines go, each cue becomes `m:ss text`
+/// from its start time, tags such as `<c>` and `<00:00:01.500>` are removed and the few common
+/// entities are decoded once), or YouTube's "Show transcript" copy, where a time stands alone on a
+/// line above its text. A bracket such as `[Music]` stays text. Then the usual limits apply.
+pub fn transcript_from_paste(pasted: &str) -> Result<Vec<Line>> {
+    let text = pasted.strip_prefix('\u{feff}').unwrap_or(pasted);
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let joined =
+        if text.trim_start().starts_with("WEBVTT") || text.lines().any(|l| l.contains("-->")) {
+            from_cues(&text)?
+        } else {
+            join_lone_times(&text)
+        };
+    parse_transcript(&joined)
+}
+
+/// The start of a cue timing line: `hh:mm:ss.mmm`, `mm:ss.mmm` or SRT's `hh:mm:ss,mmm`, in seconds.
+fn cue_start(timing: &str) -> Result<u32> {
+    let bad = || Error::Rejected("a caption has a time that cannot be read".into());
+    let start = timing.split("-->").next().unwrap_or("").trim();
+    let whole = start.split(['.', ',']).next().unwrap_or("");
+    let parts: Vec<&str> = whole.split(':').collect();
+    if !(2..=3).contains(&parts.len()) {
+        return Err(bad());
+    }
+    let mut total: u64 = 0;
+    for (i, part) in parts.iter().enumerate() {
+        if part.is_empty() || part.len() > 4 || !part.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(bad());
+        }
+        let value = part.parse::<u64>().map_err(|_| bad())?;
+        if i > 0 && value >= 60 {
+            return Err(bad());
+        }
+        total = total * 60 + value;
+    }
+    u32::try_from(total)
+        .ok()
+        .filter(|t| *t <= MAX_SECONDS)
+        .ok_or_else(|| Error::Rejected("a transcript time is too large".into()))
+}
+
+/// Removes `<...>` tags and decodes `&amp; &lt; &gt; &quot; &#39; &nbsp;` once.
+fn cue_text(line: &str) -> String {
+    let mut without = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(open) = rest.find('<') {
+        without.push_str(&rest[..open]);
+        // A tag starts with a letter, a digit or a slash (`<c>`, `</c>`, `<00:00:01.500>`); a spaced `<` is text.
+        let starts_tag = rest[open + 1..]
+            .bytes()
+            .next()
+            .is_some_and(|b| b.is_ascii_alphanumeric() || b == b'/');
+        match rest[open + 1..].find(['<', '>']) {
+            Some(i) if starts_tag && rest.as_bytes()[open + 1 + i] == b'>' => {
+                rest = &rest[open + i + 2..];
+            }
+            _ => {
+                without.push('<');
+                rest = &rest[open + 1..];
+            }
+        }
+    }
+    without.push_str(rest);
+    const ENTITIES: [(&str, &str); 6] = [
+        ("&amp;", "&"),
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&quot;", "\""),
+        ("&#39;", "'"),
+        ("&nbsp;", " "),
+    ];
+    let mut out = String::with_capacity(without.len());
+    let mut tail = without.as_str();
+    while let Some(at) = tail.find('&') {
+        out.push_str(&tail[..at]);
+        let candidate = &tail[at..];
+        match ENTITIES
+            .iter()
+            .find(|(name, _)| candidate.starts_with(name))
+        {
+            Some((name, value)) => {
+                out.push_str(value);
+                tail = &candidate[name.len()..];
+            }
+            None => {
+                out.push('&');
+                tail = &candidate[1..];
+            }
+        }
+    }
+    out.push_str(tail);
+    out
+}
+
+/// One `m:ss text` line for each cue of a WebVTT or SRT text; blocks with no timing line (the
+/// header, notes, styles, a bare cue number) are skipped.
+fn from_cues(text: &str) -> Result<String> {
+    fn flush(block: &mut Vec<&str>, out: &mut String) -> Result<()> {
+        if let Some(at) = block.iter().position(|l| l.contains("-->")) {
+            let start = cue_start(block[at])?;
+            let spoken: Vec<String> = block[at + 1..]
+                .iter()
+                .map(|l| cue_text(l).trim().to_string())
+                .filter(|l| !l.is_empty())
+                .collect();
+            if !spoken.is_empty() {
+                out.push_str(&format!("{} {}\n", format_time(start), spoken.join(" ")));
+            }
+        }
+        block.clear();
+        Ok(())
+    }
+    let mut out = String::new();
+    let mut block: Vec<&str> = Vec::new();
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            flush(&mut block, &mut out)?;
+        } else {
+            block.push(line);
+        }
+    }
+    flush(&mut block, &mut out)?;
+    Ok(out)
+}
+
+/// Puts a time that stands alone on its line in front of the text on the next line.
+fn join_lone_times(text: &str) -> String {
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < lines.len() {
+        let lone = parse_time(lines[i]).is_some();
+        match lines.get(i + 1) {
+            Some(next) if lone && parse_time(next).is_none() => {
+                out.push_str(&format!("{} {}\n", lines[i], next));
+                i += 2;
+            }
+            _ => {
+                out.push_str(lines[i]);
+                out.push('\n');
+                i += 1;
+            }
+        }
+    }
+    out
 }
 
 fn check_lines(lines: &[Line]) -> Result<()> {
@@ -191,7 +344,7 @@ pub fn clean_lines(lines: &[Line]) -> Result<Vec<Line>> {
     let cleaned = lines
         .iter()
         .map(|l| {
-            let text = clean_text(&l.text, "a transcript")?;
+            let text = clean_text(&l.text)?;
             Ok(Line { t: l.t, text })
         })
         .collect::<Result<Vec<_>>>()?;
@@ -268,6 +421,41 @@ impl Db {
     /// transaction: the item must be a note, the id, language and source must be valid, and the
     /// title and lines must pass the checks above.
     pub fn set_video(&mut self, item_id: i64, input: &VideoInput) -> Result<()> {
+        let checked = Checked::new(input)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        crate::highlight_notes::require_note(&tx, item_id)?;
+        checked.write(&tx, item_id)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Adds a note to a topic and gives it this video, in one transaction: if the video is refused,
+    /// no note is made. The body is what the person starts their notes from (a note cannot be empty).
+    pub fn create_video_note(
+        &mut self,
+        topic: i64,
+        title: &str,
+        body: &str,
+        video: &VideoInput,
+        now: i64,
+    ) -> Result<i64> {
+        let checked = Checked::new(video)?;
+        let item = crate::notes::note(title, body, Vec::new());
+        self.create_with(topic, &item, now, |tx, id| checked.write(tx, id))
+    }
+}
+
+/// A video that passed every check, ready to write.
+struct Checked<'a> {
+    input: &'a VideoInput,
+    title: String,
+    stored: String,
+}
+
+impl<'a> Checked<'a> {
+    fn new(input: &'a VideoInput) -> Result<Self> {
         if !is_video_id(&input.video_id) {
             return Err(Error::Rejected("that is not a YouTube video id".into()));
         }
@@ -280,10 +468,14 @@ impl Db {
         let title = clean_title(&input.title)?;
         let lines = clean_lines(&input.transcript)?;
         let stored = serde_json::to_string(&lines)?;
-        let tx = self
-            .conn
-            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        crate::highlight_notes::require_note(&tx, item_id)?;
+        Ok(Checked {
+            input,
+            title,
+            stored,
+        })
+    }
+
+    fn write(&self, tx: &rusqlite::Transaction, item_id: i64) -> Result<()> {
         tx.execute(
             "INSERT INTO note_videos (item_id, video_id, title, lang, source, transcript)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -291,14 +483,13 @@ impl Db {
                source = ?5, transcript = ?6",
             params![
                 item_id,
-                input.video_id,
-                title,
-                input.lang,
-                input.source,
-                stored
+                self.input.video_id,
+                self.title,
+                self.input.lang,
+                self.input.source,
+                self.stored
             ],
         )?;
-        tx.commit()?;
         Ok(())
     }
 }
@@ -761,5 +952,156 @@ mod tests {
             assert_eq!(format_time(seconds), case["text"].as_str().unwrap());
             assert_eq!(parse_time(&format_time(seconds)), Some(seconds));
         }
+    }
+
+    fn texts(lines: &[Line]) -> Vec<(Option<u32>, &str)> {
+        lines.iter().map(|l| (l.t, l.text.as_str())).collect()
+    }
+
+    #[test]
+    fn webvtt_becomes_timed_lines() {
+        let vtt = "\u{feff}WEBVTT\r\nKind: captions\r\nLanguage: en\r\n\r\nSTYLE\r\n::cue { color: red }\r\n\r\nNOTE a comment\r\n\r\nintro-1\r\n00:00:01.000 --> 00:00:03.500 align:start position:0%\r\n<c.colorE5E5E5>Hello</c> <00:00:02.000><c>there</c>\r\n\r\n2\r\n01:05.250 --> 01:08.000\r\n[Music]\r\nsecond &amp; line &lt;b&gt;\r\n\r\n01:02:03.000 --> 01:02:04.000\r\n&amp;lt; once\r\n";
+        let lines = transcript_from_paste(vtt).unwrap();
+        assert_eq!(
+            texts(&lines),
+            vec![
+                (Some(1), "Hello there"),
+                (Some(65), "[Music] second & line <b>"),
+                (Some(3723), "&lt; once"),
+            ]
+        );
+    }
+
+    #[test]
+    fn srt_becomes_timed_lines() {
+        let srt = "1\n00:00:00,500 --> 00:00:02,000\nFirst line\n\n2\n00:00:02,500 --> 00:00:04,000\nSecond\nover two lines\n\n10\n00:10:00,000 --> 00:10:01,000\nTen minutes\n";
+        assert_eq!(
+            texts(&transcript_from_paste(srt).unwrap()),
+            vec![
+                (Some(0), "First line"),
+                (Some(2), "Second over two lines"),
+                (Some(600), "Ten minutes"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_cue_with_hostile_text_stays_text() {
+        let vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n<script>alert(1)</script><img src=x onerror=alert(2)> a < b > c\n";
+        let lines = transcript_from_paste(vtt).unwrap();
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].text, "alert(1) a < b > c");
+        // A control character in a cue is refused like anywhere else.
+        assert!(
+            transcript_from_paste("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nbad\u{7}\n").is_err()
+        );
+    }
+
+    #[test]
+    fn a_cue_time_that_is_not_one_is_refused_with_nothing_kept() {
+        for bad in [
+            "xx:00 --> 00:02\ntext",
+            "1 --> 2\ntext",
+            "00:75:00.000 --> 00:76:00.000\ntext",
+            "100:00:00.000 --> 100:00:01.000\ntext",
+            "-0:01 --> 0:02\ntext",
+            "٠٠:٠١ --> 00:02\ntext",
+        ] {
+            assert!(transcript_from_paste(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_show_transcript_copy_joins_each_time_to_its_text() {
+        let copy = "0:00\nHello and welcome\n0:03\n[Music]\n1:02:03\nvery late\n\n12:30 stays as it is\nand an untimed line\n";
+        assert_eq!(
+            texts(&transcript_from_paste(copy).unwrap()),
+            vec![
+                (Some(0), "Hello and welcome"),
+                (Some(3), "[Music]"),
+                (Some(3723), "very late"),
+                (Some(750), "stays as it is"),
+                (None, "and an untimed line"),
+            ]
+        );
+    }
+
+    #[test]
+    fn plain_pasted_text_goes_through_unchanged() {
+        let plain = "\u{feff}0:05 hello\r\n\r\nno time\r\n1:00 [Music]\r\n";
+        assert_eq!(
+            texts(&transcript_from_paste(plain).unwrap()),
+            vec![(Some(5), "hello"), (None, "no time"), (Some(60), "[Music]")]
+        );
+        assert!(transcript_from_paste("").unwrap().is_empty());
+        assert!(transcript_from_paste("WEBVTT\n").unwrap().is_empty());
+        // The same limits as `parse_transcript`.
+        let over: String = (0..20_001).map(|_| "a\n").collect();
+        assert!(transcript_from_paste(&over).is_err());
+    }
+
+    #[test]
+    fn a_video_note_is_made_with_its_video_or_not_at_all() {
+        let (mut db, _) = db_with_note();
+        let topic: i64 = db
+            .conn
+            .query_row("SELECT topic_id FROM items WHERE key = 'n'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        let count = |db: &Db| -> (i64, i64, i64) {
+            let n = |sql: &str| db.conn.query_row(sql, [], |r| r.get(0)).unwrap();
+            (
+                n("SELECT count(*) FROM items"),
+                n("SELECT count(*) FROM item_revisions"),
+                n("SELECT count(*) FROM note_videos"),
+            )
+        };
+        let before = count(&db);
+        let good = input(vec![line(Some(3), "hi")]);
+        let id = db
+            .create_video_note(topic, "A talk", "My notes", &good, 5)
+            .unwrap();
+        assert_eq!(count(&db), (before.0 + 1, before.1 + 1, before.2 + 1));
+        assert_eq!(db.video_of(id).unwrap().unwrap().transcript.len(), 1);
+        let created: String = db
+            .conn
+            .query_row("SELECT content FROM items WHERE id = ?1", [id], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert!(created.contains("A talk") && created.contains("My notes"));
+        // Each refusal leaves no note behind.
+        let mut bad_id = good.clone();
+        bad_id.video_id = "short".into();
+        let mut bad_title = good.clone();
+        bad_title.title = "x\u{7}".into();
+        let mut bad_source = good.clone();
+        bad_source.source = "scraped".into();
+        let mut bad_line = good.clone();
+        bad_line.transcript = vec![line(Some(1), "a\nb")];
+        let mut bad_time = good.clone();
+        bad_time.transcript = vec![line(Some(MAX_SECONDS + 1), "late")];
+        for bad in [bad_id, bad_title, bad_source, bad_line, bad_time] {
+            let now = count(&db);
+            assert!(
+                db.create_video_note(topic, "A talk", "My notes", &bad, 6)
+                    .is_err()
+            );
+            assert_eq!(count(&db), now);
+        }
+        // A note title the note format refuses, and a topic that is not there.
+        let now = count(&db);
+        assert!(
+            db.create_video_note(topic, &"t".repeat(30_000), "My notes", &good, 6)
+                .is_err()
+        );
+        assert!(
+            db.create_video_note(99_999, "A talk", "My notes", &good, 6)
+                .is_err()
+        );
+        // An empty body is refused as in any note, and nothing is left.
+        assert!(db.create_video_note(topic, "A talk", "", &good, 6).is_err());
+        assert_eq!(count(&db), now);
     }
 }
