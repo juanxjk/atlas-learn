@@ -73,7 +73,8 @@ describe("the tick for code in a note", () => {
   });
 
   it("warns about invisible and text-direction characters", () => {
-    for (const text of ["a\u202Eb", "zero\u200Bwidth", "\uFEFFbom", "iso\u2066late\u2069", "soft\u00ADhyphen"]) {
+    // Default-ignorable characters that are not Cf draw nothing too: the Hangul filler, a variation selector, a tag.
+    for (const text of ["a\u202Eb", "zero\u200Bwidth", "\uFEFFbom", "iso\u2066late\u2069", "soft\u00ADhyphen", "x\u3164=1", "a\uFE0Fb", "a\u{E0061}b", "\u115Fx"]) {
       expect(hasHiddenCharacters(text), JSON.stringify(text)).toBe(true);
     }
     for (const text of ["print('olá')", "tab\there", "line\nbreak", "مرحبا", "😀"]) {

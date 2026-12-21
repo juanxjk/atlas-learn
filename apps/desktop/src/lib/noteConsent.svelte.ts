@@ -21,8 +21,11 @@ export function setRead(key: string, read: boolean) {
   else delete drafts.accepted[key];
 }
 
-/** Invisible and text-direction characters (Unicode Cf): the note view may reorder or hide them, the editor shows each one. */
-export const hasHiddenCharacters = (text: string) => /\p{Cf}/u.test(text);
+/**
+ * Invisible and text-direction characters (Unicode Cf, and the default-ignorable ones that are not Cf, such as the Hangul
+ * filler U+3164 and variation selectors): the note view may reorder or hide them, the editor shows each one.
+ */
+export const hasHiddenCharacters = (text: string) => /[\p{Cf}\p{Default_Ignorable_Code_Point}]/u.test(text);
 
 /**
  * Which notes are the user's own, asked of the core once per note version while the screen is open. A note is own only
