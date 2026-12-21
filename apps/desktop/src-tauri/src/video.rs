@@ -142,9 +142,22 @@ pub fn refetch(
     app.with(profile, |db| db.set_video(item_id, &fresh))
 }
 
+/// The most bytes of pasted text that are read at all. A caption file is longer than the transcript
+/// it becomes, so this is well over the transcript's own limit.
+const MAX_PASTE_BYTES: usize = 4_000_000;
+
+/// Refuses a paste too big to be worth reading, before any lock is taken.
+fn paste_fits(text: &str) -> Reply<()> {
+    if text.len() > MAX_PASTE_BYTES {
+        return Err(Error::Rejected("a transcript has at most 1000000 characters".into()).into());
+    }
+    Ok(())
+}
+
 /// Replaces the transcript of a video note with pasted text (WebVTT, SRT, "Show transcript" copy or
 /// `m:ss text` lines). The video and its title stay.
 pub fn paste(app: &App, profile: &str, item_id: i64, text: &str) -> Reply<()> {
+    paste_fits(text)?;
     app.with(profile, |db| {
         let Some(current) = db.video_of(item_id)? else {
             return Err(Error::Rejected("this note has no video".into()));
@@ -209,6 +222,13 @@ mod tests {
         let topic = db.create_topic(None, "T").unwrap();
         let note = db.create_note(topic, "N", "b", Vec::new(), 1).unwrap();
         db.attach_video(note, &video).unwrap();
+    }
+
+    #[test]
+    fn a_paste_over_the_byte_cap_is_refused_before_it_is_read() {
+        assert!(paste_fits(&"a".repeat(MAX_PASTE_BYTES)).is_ok());
+        let refused = paste_fits(&"a".repeat(MAX_PASTE_BYTES + 1)).err();
+        assert_eq!(refused.map(|f| f.code), Some("rejected"));
     }
 
     #[test]
