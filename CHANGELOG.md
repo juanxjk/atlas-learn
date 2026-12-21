@@ -89,7 +89,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
-- A highlight mark written inside a code block in a quote or a list shows as written, and saving the note never changes it.
+- A highlight mark written inside a code block in a quote or a list shows as written, and saving the note never changes it. Highlights after such a block, or after a stray backtick, no longer disappear.
 - Importing many large items no longer freezes the app for many seconds.
 - Imports larger than 5 MB are refused at once, with a message to split them.
 
