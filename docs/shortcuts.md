@@ -11,6 +11,7 @@
 | Anywhere, fields included | Cmd+K (macOS), Ctrl+K (others) | Open or close the command picker |
 | Command picker | Up, Down, Home, End, Enter, Esc | Move, run the highlighted command, close |
 | Note editor | Cmd+S (macOS), Ctrl+S (others) | Save |
+| Note editor, note with a video | Alt+T (Option+T on macOS) | Insert the current video time, or ask for the player when none is loaded |
 | Note editor, not in a field | Esc | Cancel, asking first if there are changes |
 
 A drill key records a review, so doubtful presses do nothing: in a field or editor, with a dialog or menu open, on key repeat, during text composition, with any modifier (Shift included) or while an answer is being saved. Space and Enter leave a focused button to act by itself. Save is the only key that works while typing, and only in the note editor's own fields.

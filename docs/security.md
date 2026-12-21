@@ -6,7 +6,7 @@ Content may come from an agent that read untrusted pages or files. Treat all of 
 
 - Render Markdown with raw HTML disabled, and sanitize the output.
 - A formula longer than 2,000 characters, or one that defines macros, is shown as source; KaTeX runs with expansion and size limits.
-- No remote images. The only iframe is the YouTube player of a [video note](video-notes.md), allowed by `frame-src https://www.youtube-nocookie.com` only, loaded only after a click and a consent dialog. Formulas are rendered locally.
+- No remote images. The only iframe is the YouTube player of a [video note](video-notes.md), allowed by `frame-src https://www.youtube-nocookie.com` only, loaded only after a click and, the first time in a session, a consent dialog. Formulas are rendered locally.
 - Links in study content stay plain text. The app opens only its own project pages (see Opening links).
 - Strict content security policy: no remote sources or inline scripts.
 - Give the window the fewest Tauri capabilities, with no shell or filesystem plugins.
@@ -25,7 +25,7 @@ A profile can live in a folder the user chose ([Adding, choosing and removing pr
 
 ## Network
 
-The app calls no AI provider: agents connect to it, through [MCP](mcp.md) or by the user pasting their reply. The network calls it makes are the download of a shared study from a public GitHub repository, after the user pastes a link and presses the button, and the title and captions of a YouTube video, after the user presses a button (see Video notes). Nothing else leaves the computer, and the MCP server has no network code.
+The app calls no AI provider: agents connect to it, through [MCP](mcp.md) or by the user pasting their reply. The network calls it makes are the download of a shared study from a public GitHub repository, after the user pastes a link and presses the button, and the title and captions of a YouTube video, after the user adds it to a note or tries again (see Video notes). Nothing else leaves the computer, and the MCP server has no network code.
 
 ### Importing a study from GitHub
 
@@ -40,10 +40,10 @@ See [Studies shared in a GitHub repository](import-format.md#studies-shared-in-a
 
 ### Video notes
 
-See [Video notes](video-notes.md). Two things reach YouTube, each only after a click and a dialog that says what is sent:
+See [Video notes](video-notes.md). Two things reach YouTube, each only after a click. Fetching has no dialog: a line next to the button that adds a video, and next to Try again, says what it sends. The player asks in a dialog, once per profile and session. Looking through a note for links (`find_video_links`) reads only the text and sends nothing:
 
-- **The title and captions.** Three requests from Rust (`crates/video`) to `www.youtube.com` only, over HTTPS, built from the 11-character video id or from an address YouTube returned that must start with the fixed captions address. No redirect is followed, no cookie, account or identifier is sent, the only headers are a fixed generic `User-Agent`, `Accept` and `Content-Type`, answers are cut at 2 MB while read, connecting and each request are limited to 15 and 60 seconds (a fetch makes three, one after another), nothing the server sends is run, and no text from the server or the libraries is kept in an error. The captions come from an unofficial endpoint that can change; the paste fallback does not depend on it. The fetch never holds the database lock, and one runs at a time. YouTube sees the video id and the network address.
-- **The player.** The only iframe in the app: `frame-src https://www.youtube-nocookie.com`, a sandbox without popups or navigation of the window, an address built only from a checked id, and `postMessage` in both directions pinned to that origin and to the iframe's own window. YouTube and Google see the network address and that the video was opened.
+- **The title and captions.** Asked for when a video is added to a note and when the person tries again; never for a video that already has a transcript, so nothing is overwritten. Three requests from Rust (`crates/video`) to `www.youtube.com` only, over HTTPS, built from the 11-character video id or from an address YouTube returned that must start with the fixed captions address. No redirect is followed, no cookie, account or identifier is sent, the only headers are a fixed generic `User-Agent`, `Accept` and `Content-Type`, answers are cut at 2 MB while read, connecting and each request are limited to 15 and 60 seconds (a fetch makes three, one after another), nothing the server sends is run, and no text from the server or the libraries is kept in an error. The captions come from an unofficial endpoint that can change; the paste fallback does not depend on it. The fetch never holds the database lock, and one runs at a time. YouTube sees the video id and the network address.
+- **The player.** The only iframe in the app: `frame-src https://www.youtube-nocookie.com`, a sandbox without popups or navigation of the window, an address built only from a checked id and a whole number of seconds, and `postMessage` in both directions pinned to that origin and to the iframe's own window. YouTube and Google see the network address and which video was opened, and the player can keep its own cookies and storage in the app's window (`allow-same-origin`).
 - The title and transcript are shown as plain text, never as Markdown or HTML. The transcript and the title kept with it are never exported, searched or given to agents. A title fetched when a note is added also becomes the note's own title, which is ordinary, editable content: it can be exported, searched and returned by MCP like any note title, so it is cut at 300 characters with controls and invisible characters removed.
 
 ### Saving a study as a folder
