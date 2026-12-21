@@ -123,6 +123,11 @@ async function open(...sources: string[]) {
   flushSync();
   return { target, notes };
 }
+/** Waits until a run has lasted long enough to show as running. */
+const slowRun = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  flushSync();
+};
 const tools = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>("[data-note-ui]")];
 const runOf = (root: ParentNode, at = 0) => tools(root)[at].querySelector<HTMLButtonElement>("[data-part=run]")!;
 const openOf = (root: ParentNode, at = 0) => tools(root)[at].querySelector<HTMLButtonElement>("[data-part=open]")!;
@@ -236,6 +241,7 @@ describe("one run at a time for the page", () => {
     const [a, b] = [runOf(target, 0), runOf(target, 1)];
     a.focus();
     await press(a);
+    await slowRun();
     expect(a.textContent?.trim()).toBe(t("scratch.stop"));
     expect(document.activeElement).toBe(a);
     expect(b.getAttribute("aria-disabled")).toBe("true");
@@ -249,6 +255,22 @@ describe("one run at a time for the page", () => {
     expect(document.activeElement).toBe(a);
     expect(tools(target)[0].textContent).toContain(t("run.stopped"));
     expect(b.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it("does not flicker on a quick run: no Stop, no dimming, and the old output stays until the new one", async () => {
+    const held = hold();
+    const { target } = await open("```lua\nA()\n```", "```lua\nB()\n```");
+    await press(runOf(target, 0));
+    await held.finish(ok("first"));
+    await press(runOf(target, 0));
+    expect(runOf(target, 0).textContent?.trim()).toBe(t("scratch.run"));
+    expect(runOf(target, 1).hasAttribute("aria-disabled")).toBe(false);
+    expect(tools(target)[0].textContent).toContain("first");
+    await slowRun();
+    expect(runOf(target, 0).textContent?.trim()).toBe(t("scratch.stop"));
+    expect(tools(target)[0].textContent).not.toContain("first");
+    await held.finish(ok("second"));
+    expect(tools(target)[0].textContent).toContain("second");
   });
 
   it("shows a refusal from the runner under the block it was for, in the interface language", async () => {
@@ -267,6 +289,7 @@ describe("one run at a time for the page", () => {
     const { target, notes } = await open("Some words\n\n```lua\nprint(1)\n```");
     await press(runOf(target));
     await rewrite(notes[0], "Some ==words==\n\n```lua\nprint(1)\n```");
+    await slowRun();
     expect(stops()).toBe(0);
     expect(runOf(target).textContent?.trim()).toBe(t("scratch.stop"));
     await held.finish(ok("one"));

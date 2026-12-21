@@ -20,7 +20,7 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 .md [data-note-ui] .note-code-bar > * { pointer-events: auto; }
 .md [data-note-ui] .note-code-bar button { display: inline-flex; align-items: center; gap: .35rem; margin: 0; padding: .25rem .7rem; font-size: .8rem; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 3px 10px rgb(0 0 0 / .08); cursor: pointer; transition: border-color .12s, color .12s, box-shadow .12s; }
 .md [data-note-ui] .note-code-bar button:hover:not([aria-disabled="true"]) { border-color: var(--accent); color: var(--accent); }
-.md [data-note-ui] .note-code-bar button[data-part="run"] { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 600; }
+.md [data-note-ui] .note-code-bar button[data-part="run"] { justify-content: center; min-width: 6.5rem; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 600; }
 .md [data-note-ui] .note-code-bar button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .md [data-note-ui] .note-code-bar button { transition: none; } }
 .md [data-note-ui] pre { -webkit-user-select: text; user-select: text; }
