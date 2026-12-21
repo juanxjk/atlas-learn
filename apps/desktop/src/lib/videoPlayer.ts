@@ -15,10 +15,18 @@ export const isVideoId = (id: unknown): id is string => typeof id === "string" &
 /** The origin written into the address, as the page has it; an odd one (`null`) is escaped, never trusted. */
 const originPart = (origin: string) => (/^[a-z][a-z0-9+.-]*:\/\/[A-Za-z0-9.:[\]-]+$/.test(origin) ? origin : encodeURIComponent(origin));
 
-/** The address of the player for a stored id, or `null` when the id is not one (so nothing is loaded). */
-export function embedSrc(id: unknown, origin: string): string | null {
+/** The most seconds the address can start at (the largest time a note can hold, 99:59:59). */
+const MAX_START = 99 * 3600 + 59 * 60 + 59;
+
+/**
+ * The address of the player for a stored id, or `null` when the id is not one (so nothing is loaded). `start`, when
+ * it is a finite number of at least 0, is written as whole seconds: the address is only ever the checked id, the
+ * origin and a number.
+ */
+export function embedSrc(id: unknown, origin: string, start: number | null = null): string | null {
   if (!isVideoId(id)) return null;
-  return `${PLAYER_ORIGIN}/embed/${id}?enablejsapi=1&origin=${originPart(origin)}`;
+  const at = typeof start === "number" && Number.isFinite(start) && start >= 0 ? `&start=${Math.min(Math.floor(start), MAX_START)}` : "";
+  return `${PLAYER_ORIGIN}/embed/${id}?enablejsapi=1&origin=${originPart(origin)}${at}`;
 }
 
 /** What to say to the player to start listening: it then reports the time as `infoDelivery` messages. */

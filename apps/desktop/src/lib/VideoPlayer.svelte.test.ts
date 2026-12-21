@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "./i18n.svelte";
 import { forgetConsent } from "./videoConsent";
 import VideoPlayer from "./VideoPlayer.svelte";
+import { forgetPositions } from "./videoPosition";
 import { PLAYER_ORIGIN } from "./videoPlayer";
 
 // jsdom has no modal dialogs.
@@ -46,6 +47,7 @@ const info = (currentTime: unknown) => JSON.stringify({ event: "infoDelivery", i
 beforeEach(() => {
   setLocale("en");
   forgetConsent();
+  forgetPositions();
 });
 afterEach(() => {
   for (const m of mounted.splice(0)) unmount(m);
@@ -244,11 +246,103 @@ describe("seek and the time", () => {
     expect(post).toHaveBeenCalledTimes(1);
   });
 
-  it("does nothing, and has no time, while the player is not loaded", () => {
-    const opened = open();
-    const player = opened.component as unknown as { seek(s: number): boolean; currentTime(): number | null };
-    expect(player.seek(5)).toBe(false);
+  const base = `https://www.youtube-nocookie.com/embed/${ID}?enablejsapi=1&origin=${window.location.origin}`;
+  type Player = { seek(s: number): boolean; currentTime(): number | null };
+  const src = (target: HTMLElement) => iframe(target)?.getAttribute("src");
+
+  it("asks before loading a player for a time, and starts it there", () => {
+    const times: number[] = [];
+    const opened = open({ ontime: (s) => times.push(s) });
+    const player = opened.component as unknown as Player;
+    expect(player.seek(NaN)).toBe(false);
+    expect(dialog()).toBeNull();
+    expect(player.seek(75.5)).toBe(true);
+    flushSync();
+    expect(iframe(opened.target)).toBeNull();
     expect(player.currentTime()).toBeNull();
+    agree();
+    expect(src(opened.target)).toBe(`${base}&start=75`);
+    expect(times).toEqual([75.5]);
+    expect(player.currentTime()).toBe(75.5);
+
+    // The seek is said once more when the player is ready, so it plays from there; only once.
+    const win = iframe(opened.target)!.contentWindow!;
+    const post = vi.spyOn(win, "postMessage");
+    message(JSON.stringify({ event: "onReady" }), { source: win });
+    message(JSON.stringify({ event: "onReady" }), { source: win });
+    const sent = post.mock.calls.map((call) => JSON.parse(call[0] as string)).filter((m) => m.func === "seekTo");
+    expect(sent).toEqual([{ event: "command", func: "seekTo", args: [75.5, true] }]);
+    for (const call of post.mock.calls as unknown[][]) expect(call[1]).toBe(PLAYER_ORIGIN);
+  });
+
+  it("loads at once when already agreed to, and forgets the time when the dialog is cancelled", () => {
+    const first = open();
+    (first.component as unknown as Player).seek(40);
+    flushSync();
+    [...dialog()!.querySelectorAll("button")][0].click();
+    flushSync();
+    expect(iframe(first.target)).toBeNull();
+    load(first.target);
+    agree();
+    expect(src(first.target)).toBe(base);
+
+    unmount(first.component);
+    mounted.pop();
+    const again = open();
+    (again.component as unknown as Player).seek(12);
+    flushSync();
+    expect(dialog()).toBeNull();
+    expect(src(again.target)).toBe(`${base}&start=12`);
+  });
+
+  it("starts where the note's video was when it is loaded again", () => {
+    const first = open();
+    load(first.target);
+    agree();
+    message(info(93.2), { source: iframe(first.target)!.contentWindow });
+    unmount(first.component);
+    mounted.pop();
+
+    const again = open();
+    expect(iframe(again.target)).toBeNull();
+    load(again.target);
+    expect(src(again.target)).toBe(`${base}&start=93`);
+    // A player that has not started says 0, which does not lose the place.
+    message(info(0), { source: iframe(again.target)!.contentWindow });
+    expect((again.component as unknown as Player).currentTime()).toBe(93.2);
+    expect(open({ itemId: 2 }).target.querySelector("iframe")).toBeNull();
+  });
+
+  it("starts again where it was when the frame loads a second time, as when the list moves it", () => {
+    const opened = open();
+    load(opened.target);
+    agree();
+    const frame = iframe(opened.target)!;
+    frame.dispatchEvent(new Event("load"));
+    flushSync();
+    expect(src(opened.target)).toBe(base);
+    message(info(50), { source: frame.contentWindow });
+    frame.dispatchEvent(new Event("load"));
+    flushSync();
+    expect(src(opened.target)).toBe(`${base}&start=50`);
+    message(info(0), { source: iframe(opened.target)!.contentWindow });
+    expect((opened.component as unknown as Player).currentTime()).toBe(50);
+  });
+
+  it("brings the player into view on a seek, without animation when motion is reduced", () => {
+    const scroll = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scroll;
+    const opened = open();
+    load(opened.target);
+    agree();
+    const player = opened.component as unknown as Player;
+    player.seek(3);
+    expect(scroll).toHaveBeenLastCalledWith({ block: "nearest", behavior: "smooth" });
+    window.matchMedia = (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)" }) as MediaQueryList;
+    player.seek(4);
+    expect(scroll).toHaveBeenLastCalledWith({ block: "nearest", behavior: "instant" });
+    delete (window as Partial<Window>).matchMedia;
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
   });
 
   it("tells the parent when a player is there", () => {

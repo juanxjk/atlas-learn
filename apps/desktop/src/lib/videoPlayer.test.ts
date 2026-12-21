@@ -25,6 +25,14 @@ describe("the address of the player", () => {
     expect(embedSrc("dQw4w9WgXcQ", "http://tauri.localhost")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&origin=http://tauri.localhost");
   });
 
+  it("starts at a whole number of seconds, and only a number", () => {
+    const base = "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&origin=tauri://localhost";
+    expect(embedSrc("dQw4w9WgXcQ", "tauri://localhost", 90.9)).toBe(`${base}&start=90`);
+    expect(embedSrc("dQw4w9WgXcQ", "tauri://localhost", 0)).toBe(`${base}&start=0`);
+    expect(embedSrc("dQw4w9WgXcQ", "tauri://localhost", 9e9)).toBe(`${base}&start=359999`);
+    for (const bad of [null, NaN, -1, Infinity, "5" as unknown as number]) expect(embedSrc("dQw4w9WgXcQ", "tauri://localhost", bad), String(bad)).toBe(base);
+  });
+
   it("escapes an origin that is not a plain one, so it cannot add parameters", () => {
     expect(embedSrc("dQw4w9WgXcQ", "null")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&origin=null");
     expect(embedSrc("dQw4w9WgXcQ", "x://a&autoplay=1")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&origin=x%3A%2F%2Fa%26autoplay%3D1");

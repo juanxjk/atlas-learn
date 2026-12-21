@@ -70,8 +70,17 @@ describe("the video panel", () => {
     expect(target.querySelector("iframe")).toBeNull();
     expect(target.textContent).toContain("Load player");
     expect(target.querySelector(".tl-time")!.textContent).toBe("0:03");
-    expect(component.seek(3)).toBe(false);
     expect(component.currentTime()).toBeNull();
+  });
+
+  it("asks for the player when a transcript time is pressed, and starts it there", async () => {
+    const { target } = await open(note());
+    target.querySelector<HTMLButtonElement>("button.tl")!.click();
+    flushSync();
+    expect(target.querySelector("iframe")).toBeNull();
+    dlgBtn(/Load player/).click();
+    flushSync();
+    expect(target.querySelector("iframe")!.getAttribute("src")).toMatch(/&start=3$/);
   });
 
   it("shows a hostile title and transcript as text only", async () => {
