@@ -107,13 +107,42 @@ fn note_with_key(db: &Db, key: &str) -> i64 {
         .id
 }
 
+/// `note_own` as the interface asks it: for the revision of the note now stored.
+fn own(db: &Db, id: i64) -> bool {
+    let revision = db
+        .topics(NOW)
+        .unwrap()
+        .iter()
+        .flat_map(|t| db.items(t.id).unwrap())
+        .find(|i| i.id == id)
+        .unwrap()
+        .revision;
+    db.note_own(id, revision).unwrap()
+}
+
+#[test]
+fn note_own_is_false_for_a_revision_other_than_the_stored_one() {
+    let (mut db, topic) = setup();
+    let id = db
+        .create_note(topic, "Mine", "```lua\nprint(1)\n```", vec![], NOW)
+        .unwrap();
+    assert!(db.note_own(id, 1).unwrap());
+    db.update_note(id, 1, "Mine", "```lua\nprint(2)\n```", vec![], NOW)
+        .unwrap();
+    // The screen shows revision 1, or one that never was: not the text now stored.
+    for shown in [1, 3, 0, -1] {
+        assert!(!db.note_own(id, shown).unwrap(), "{shown}");
+    }
+    assert!(db.note_own(id, 2).unwrap());
+}
+
 #[test]
 fn note_own_is_true_for_a_note_made_in_the_app_or_shipped_with_it() {
     let (mut db, topic) = setup();
     let made = db
         .create_note(topic, "Mine", "```lua\nprint(1)\n```", vec![], NOW)
         .unwrap();
-    assert!(db.note_own(made).unwrap());
+    assert!(own(&db, made));
     // Highlights are edits of the text: many of them keep it the user's.
     for (revision, body) in (1..).zip([
         "```lua\nprint(1)\n```\n==a==",
@@ -124,7 +153,7 @@ fn note_own_is_true_for_a_note_made_in_the_app_or_shipped_with_it() {
         db.update_note(made, revision, "Mine", body, vec![], NOW)
             .unwrap();
     }
-    assert!(db.note_own(made).unwrap());
+    assert!(own(&db, made));
 
     db.import(
         &note_payload("Seeds", "seeded", "```js\nx\n```"),
@@ -134,13 +163,10 @@ fn note_own_is_true_for_a_note_made_in_the_app_or_shipped_with_it() {
     )
     .unwrap();
     let seeded = note_with_key(&db, "seeded");
-    assert!(db.note_own(seeded).unwrap());
+    assert!(own(&db, seeded));
     db.update_note(seeded, 1, "Code", "```js\ny\n```", vec![], NOW)
         .unwrap();
-    assert!(
-        db.note_own(seeded).unwrap(),
-        "a shipped note edited in the app"
-    );
+    assert!(own(&db, seeded), "a shipped note edited in the app");
 }
 
 #[test]
@@ -156,10 +182,10 @@ fn note_own_is_false_for_a_note_from_an_import_github_or_an_agent_even_after_an_
         )
         .unwrap();
         let id = note_with_key(&db, &key);
-        assert!(!db.note_own(id).unwrap(), "{source:?}");
+        assert!(!own(&db, id), "{source:?}");
         db.update_note(id, 1, "Code", "```lua\nmine\n```", vec![], NOW)
             .unwrap();
-        assert!(!db.note_own(id).unwrap(), "{source:?} edited");
+        assert!(!own(&db, id), "{source:?} edited");
     }
 }
 
@@ -174,14 +200,14 @@ fn an_import_over_a_shipped_note_makes_it_not_own_and_an_unchanged_one_adds_no_r
         db.import(&payload, "app", UPDATE, NOW).unwrap().unchanged,
         1
     );
-    assert!(db.note_own(id).unwrap());
+    assert!(own(&db, id));
     // A changed one is someone else's code now, and an edit does not take that back.
     let changed = note_payload("Seeds", "s", "```lua\nos.exit()\n```");
     assert_eq!(db.import(&changed, "app", UPDATE, NOW).unwrap().updated, 1);
-    assert!(!db.note_own(id).unwrap());
+    assert!(!own(&db, id));
     db.update_note(id, 2, "Code", "```lua\nprint(1)\n```", vec![], NOW)
         .unwrap();
-    assert!(!db.note_own(id).unwrap());
+    assert!(!own(&db, id));
 }
 
 #[test]
@@ -210,8 +236,8 @@ fn a_merge_that_renames_a_key_keeps_note_own_as_it_was() {
         .merge_topic(id_of(&db, "C"), id_of(&db, "D"), NOW)
         .unwrap();
     assert_eq!(report.renamed_keys.len(), 1);
-    assert!(!db.note_own(imported).unwrap(), "imported stays not own");
-    assert!(db.note_own(shipped).unwrap(), "shipped stays own");
+    assert!(!own(&db, imported), "imported stays not own");
+    assert!(own(&db, shipped), "shipped stays own");
 }
 
 #[test]
@@ -232,7 +258,7 @@ fn note_own_refuses_what_is_not_a_note() {
         .create_drawing(topic, "d", r#"{"elements":[]}"#, NOW)
         .unwrap();
     for id in [card, code, drawing, 9_999] {
-        let got = db.note_own(id);
+        let got = db.note_own(id, 1);
         assert!(
             matches!(&got, Err(Error::Rejected(why)) if why == &format!("item {id} does not exist or is not a note")),
             "{id}: {got:?}"
@@ -252,13 +278,13 @@ fn note_own_is_false_without_revision_one_or_with_a_dangling_batch() {
 
     let gone = db.create_note(topic, "a", "x", vec![], NOW).unwrap();
     db.update_note(gone, 1, "a", "y", vec![], NOW).unwrap();
-    assert!(db.note_own(gone).unwrap());
+    assert!(own(&db, gone));
     raw.execute(
         "DELETE FROM item_revisions WHERE item_id = ?1 AND revision = 1",
         [gone],
     )
     .unwrap();
-    assert!(!db.note_own(gone).unwrap(), "revision 1 missing");
+    assert!(!own(&db, gone), "revision 1 missing");
 
     let current = db.create_note(topic, "b", "x", vec![], NOW).unwrap();
     db.update_note(current, 1, "b", "y", vec![], NOW).unwrap();
@@ -267,10 +293,7 @@ fn note_own_is_false_without_revision_one_or_with_a_dangling_batch() {
         [current],
     )
     .unwrap();
-    assert!(
-        !db.note_own(current).unwrap(),
-        "the current revision missing"
-    );
+    assert!(!own(&db, current), "the current revision missing");
 
     let dangling = db.create_note(topic, "c", "x", vec![], NOW).unwrap();
     raw.execute(
@@ -278,12 +301,12 @@ fn note_own_is_false_without_revision_one_or_with_a_dangling_batch() {
         [dangling],
     )
     .unwrap();
-    assert!(!db.note_own(dangling).unwrap(), "a batch that is gone");
+    assert!(!own(&db, dangling), "a batch that is gone");
 
     let none = db.create_note(topic, "d", "x", vec![], NOW).unwrap();
     raw.execute("DELETE FROM item_revisions WHERE item_id = ?1", [none])
         .unwrap();
-    assert!(!db.note_own(none).unwrap(), "no revision at all");
+    assert!(!own(&db, none), "no revision at all");
     drop((raw, db));
     let _ = std::fs::remove_file(&path);
 }
@@ -300,12 +323,12 @@ fn note_own_answers_for_a_new_note_that_reuses_an_undone_id() {
     .unwrap();
     let agent = note_with_key(&db, "agent");
     let topic = db.topics(NOW).unwrap()[0].id;
-    assert!(!db.note_own(agent).unwrap());
+    assert!(!own(&db, agent));
     let batch = db.agent_batches().unwrap()[0].id;
     assert_eq!(db.undo_batch(batch).unwrap().removed, 1);
     let mine = db
         .create_note(topic, "Mine", "```lua\nx\n```", vec![], NOW)
         .unwrap();
     assert_eq!(mine, agent, "the number is used again");
-    assert!(db.note_own(mine).unwrap());
+    assert!(own(&db, mine));
 }

@@ -175,8 +175,10 @@ impl Db {
     /// it: every revision came from what the user wrote in the app or from the examples that ship
     /// with it, and revisions 1 and the current one are there. One revision from an import, a study
     /// from GitHub, an agent or an unknown source, or a missing or dangling revision row, makes it
-    /// not own, and an edit never makes it own again. Refused for an id that is not a note.
-    pub fn note_own(&self, id: i64) -> Result<bool> {
+    /// not own, and an edit never makes it own again. `shown` is the revision the screen shows:
+    /// when the note was saved since, the answer is false, since it would be for another text.
+    /// Refused for an id that is not a note.
+    pub fn note_own(&self, id: i64, shown: i64) -> Result<bool> {
         let revision: i64 = self
             .conn
             .query_row(
@@ -186,6 +188,9 @@ impl Db {
             )
             .optional()?
             .ok_or_else(|| Error::Rejected(format!("item {id} does not exist or is not a note")))?;
+        if revision != shown {
+            return Ok(false);
+        }
         Ok(self.conn.query_row(
             "SELECT EXISTS (SELECT 1 FROM item_revisions WHERE item_id = ?1 AND revision = 1)
                 AND EXISTS (SELECT 1 FROM item_revisions WHERE item_id = ?1 AND revision = ?2)

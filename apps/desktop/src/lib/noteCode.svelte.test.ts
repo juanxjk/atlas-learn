@@ -61,7 +61,7 @@ function hold() {
 }
 
 let code: NoteCode;
-let own: ReturnType<typeof vi.fn<(id: number) => Promise<boolean>>>;
+let own: ReturnType<typeof vi.fn<(id: number, revision: number) => Promise<boolean>>>;
 const opened = vi.fn((_block: CodeBlock) => {});
 const mounted: ReturnType<typeof mount>[] = [];
 const change = vi.fn(async (_body: string) => {});
@@ -73,7 +73,7 @@ beforeEach(() => {
   change.mockImplementation(async () => {});
   own = vi.fn(async () => true);
   opened.mockReset();
-  code = createNoteCode({ noteOwn: (id) => own(id), profile: () => "p", open: (block) => opened(block) });
+  code = createNoteCode({ noteOwn: (id, revision) => own(id, revision), profile: () => "p", open: (block) => opened(block) });
   for (const key of Object.keys(drafts.accepted)) delete drafts.accepted[key];
   defaultColor.marker = false;
   defaultColor.eraser = false;
@@ -478,7 +478,7 @@ describe("code that did not start in the app", () => {
       throw new Error("gone");
     });
     code.dispose();
-    code = createNoteCode({ noteOwn: (id) => own(id), profile: () => "p" });
+    code = createNoteCode({ noteOwn: (id, revision) => own(id, revision), profile: () => "p" });
     const failed = await open("```lua\nprint(2)\n```");
     await press(runOf(failed.target));
     expect(runs()).toEqual([]);
@@ -490,7 +490,7 @@ describe("code that did not start in the app", () => {
     await press(runOf(target));
     expect(runs()).toHaveLength(1);
     expect(tools(target)[0].querySelector("input[type=checkbox]")).toBeNull();
-    expect(own).toHaveBeenCalledWith(1);
+    expect(own).toHaveBeenCalledWith(1, 1);
     expect(invoke.mock.calls.every(([cmd]) => cmd === "run_script")).toBe(true);
   });
 

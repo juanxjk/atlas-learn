@@ -434,10 +434,11 @@ fn code_item(app: State<App>, profile: String, id: i64) -> Reply<CodeItem> {
     app.with(&profile, |db| db.code_item(id))
 }
 
-/// Whether the code in a note runs without the user saying they read it. Read only.
+/// Whether the code in a note runs without the user saying they read it, for the revision the
+/// screen shows (false when it changed since). Read only.
 #[tauri::command(async)]
-fn note_own(app: State<App>, profile: String, id: i64) -> Reply<bool> {
-    app.with(&profile, |db| db.note_own(id))
+fn note_own(app: State<App>, profile: String, id: i64, revision: i64) -> Reply<bool> {
+    app.with(&profile, |db| db.note_own(id, revision))
 }
 
 #[tauri::command(async)]

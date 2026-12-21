@@ -85,7 +85,7 @@
   // the page is left or an editor takes the place of the list.
   // Open takes Lua and JavaScript to the Scratchpad and any other code to a new saved-code draft in this topic.
   const noteCode = createNoteCode({
-    noteOwn: (id) => api.noteOwn(id),
+    noteOwn: (id, revision) => api.noteOwn(id, revision),
     profile: () => profiles.list?.active ?? "",
     open: (block) => {
       if (block.run) openScratchpad?.({ language: block.run, text: block.text });

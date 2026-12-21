@@ -29,9 +29,10 @@ export const hasHiddenCharacters = (text: string) => /[\p{Cf}\p{Default_Ignorabl
 
 /**
  * Which notes are the user's own, asked of the core once per note version while the screen is open. A note is own only
- * once the core said so: while the answer is pending, when it failed, or when it was never asked, it is not.
+ * once the core said so: while the answer is pending, when it failed, or when it was never asked, it is not. The core
+ * is told the version on show and says no when the note was saved since, so an answer is never for another text.
  */
-export function createOwnership(ask: (id: number) => Promise<boolean>) {
+export function createOwnership(ask: (id: number, revision: number) => Promise<boolean>) {
   const known = $state<Record<string, boolean>>({});
   const asked = new Set<string>();
   let closed = false;
@@ -41,7 +42,7 @@ export function createOwnership(ask: (id: number) => Promise<boolean>) {
       const key = `${id}:${revision}`;
       if (asked.has(key) || closed) return;
       asked.add(key);
-      ask(id).then(
+      ask(id, revision).then(
         (own) => {
           if (!closed) known[key] = own === true;
         },

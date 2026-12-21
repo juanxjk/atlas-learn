@@ -86,12 +86,16 @@ describe("the tick for code in a note", () => {
 describe("whether a note is the user's own", () => {
   it("is not while the answer is pending or when it failed, and asks once per version", async () => {
     let answer!: (own: boolean) => void;
-    const ask = vi.fn((id: number) => (id === 1 ? new Promise<boolean>((resolve) => (answer = resolve)) : Promise.reject(new Error("gone"))));
+    const ask = vi.fn((id: number, _revision: number) =>
+      id === 1 ? new Promise<boolean>((resolve) => (answer = resolve)) : Promise.reject(new Error("gone")),
+    );
     const ownership = createOwnership(ask);
     expect(ownership.own(1, 1)).toBe(false);
     ownership.want(1, 1);
     ownership.want(1, 1);
     expect(ask).toHaveBeenCalledTimes(1);
+    // The core is told the version on show, so it never answers for a text saved since.
+    expect(ask).toHaveBeenLastCalledWith(1, 1);
     expect(ownership.own(1, 1)).toBe(false);
     answer(true);
     await settle();

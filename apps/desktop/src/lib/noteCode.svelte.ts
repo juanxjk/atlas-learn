@@ -64,7 +64,11 @@ export type BlockView = {
  * Call while a component starts (it holds a run session); `dispose` when the page is left. `open` takes a block to an
  * editor; the page is left for it, so a run going on stops.
  */
-export function createNoteCode(options: { noteOwn: (id: number) => Promise<boolean>; profile: () => string; open?: (block: CodeBlock) => void }) {
+export function createNoteCode(options: {
+  noteOwn: (id: number, revision: number) => Promise<boolean>;
+  profile: () => string;
+  open?: (block: CodeBlock) => void;
+}) {
   const session = createRunSession();
   const ownership = createOwnership(options.noteOwn);
   /** The block whose run is going on, by `stateKey`. */
