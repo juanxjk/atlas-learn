@@ -7,7 +7,6 @@
   import { outside } from "./outside.svelte";
   import Transcript from "./Transcript.svelte";
   import VideoPlayer from "./VideoPlayer.svelte";
-  import { giveConsent, hasConsent } from "./videoConsent";
   import { LIMITS, overLimit, pasteStats, tooBig } from "./videoPaste";
 
   /** The video of a note: its title, the player and the transcript. A note with no video shows nothing. */
@@ -56,10 +55,10 @@
     has = video !== null;
   });
 
-  // Asks first when the fetch was not agreed to for this note yet, or when it would replace a transcript.
+  // The button says what it sends, so only replacing a transcript asks first.
   function fetchClick() {
     problem = "";
-    if (!hasConsent("fetch", itemId) || hasText) askFetch = true;
+    if (hasText) askFetch = true;
     else void doFetch();
   }
 
@@ -68,7 +67,6 @@
     if (busy) return;
     busy = true;
     problem = "";
-    giveConsent("fetch", itemId);
     try {
       await api.fetchVideo(itemId, i18n.locale);
       await load();
@@ -113,6 +111,7 @@
       <button class="btn" type="button" disabled={busy} onclick={fetchClick}>{busy ? t("video.fetching") : t("video.fetch")}</button>
       <button class="btn" type="button" disabled={busy} aria-expanded={pasteOpen} onclick={() => (pasteOpen = !pasteOpen)}>{t("video.paste")}</button>
     </div>
+    <p class="m-0 text-muted text-[.8rem]">{t("video.fetch.privacy")}</p>
     {#if problem}<p class="text-bad" role="alert">{problem}</p>{/if}
     {#if pasteOpen}
       <div class="mt-2">
@@ -144,13 +143,12 @@
 {/if}
 {#if askFetch}
   <ConfirmDialog
-    heading={hasText ? t("video.replaceTitle") : t("video.fetchConsentTitle")}
+    heading={t("video.replaceTitle")}
     ok={t("video.fetch")}
     confirm={() => void doFetch()}
     cancel={() => (askFetch = false)}
   >
-    {#if !hasConsent("fetch", itemId)}<p class="mt-0">{t("video.fetchConsentBody")}</p>{/if}
-    {#if hasText}<p class="mt-0">{t("video.replaceBody")}</p>{/if}
+    <p class="mt-0">{t("video.replaceBody")}</p>
   </ConfirmDialog>
 {/if}
 {#if askReplace}

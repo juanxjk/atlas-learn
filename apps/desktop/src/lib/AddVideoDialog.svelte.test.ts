@@ -46,8 +46,10 @@ afterEach(() => {
 describe("add a video note", () => {
   it("states what is sent before anything is, and sends nothing on open or cancel", () => {
     const { target, close } = open();
-    expect(target.textContent).toContain("only the video's 11-character id to youtube.com");
-    expect(target.textContent).toContain("no account, cookie or personal data");
+    expect(target.textContent).toContain("Only YouTube sees this request: your network address and which video you asked for");
+    expect(target.textContent).toContain("No account, cookie or notes are sent");
+    expect(target.textContent).toContain("Enter in the link field");
+    expect(target.textContent).not.toContain("personal data");
     expect(addVideoNote).not.toHaveBeenCalled();
     button(target, /Cancel/).click();
     expect(addVideoNote).not.toHaveBeenCalled();
@@ -63,6 +65,25 @@ describe("add a video note", () => {
     await settle();
     expect(addVideoNote).toHaveBeenCalledWith(3, "youtube.com/watch?v=dQw4w9WgXcQ", true, "en", "Video note", "Notes on this video.");
     expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it("fetches when Enter submits the link field, as its text says, in three languages", async () => {
+    for (const [locale, words] of [
+      ["en", ["Enter", "network address"]],
+      ["pt-BR", ["Enter", "endereço de rede"]],
+      ["es", ["Enter", "dirección de red"]],
+    ] as const) {
+      setLocale(locale);
+      const { target } = open();
+      for (const word of words) expect(target.textContent, locale).toContain(word);
+    }
+    setLocale("en");
+    addVideoNote.mockClear();
+    const { target } = open();
+    type(target, "youtu.be/dQw4w9WgXcQ");
+    target.querySelector("form")!.requestSubmit();
+    await settle();
+    expect(addVideoNote.mock.calls[0][2]).toBe(true);
   });
 
   it("adds without fetching, saying so to the backend", async () => {

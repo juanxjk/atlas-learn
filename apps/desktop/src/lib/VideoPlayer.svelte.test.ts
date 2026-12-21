@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "./i18n.svelte";
 import { forgetConsent } from "./videoConsent";
 import VideoPlayer from "./VideoPlayer.svelte";
+import { profiles } from "./profiles.svelte";
 import { forgetPositions } from "./videoPosition";
 import { PLAYER_ORIGIN } from "./videoPlayer";
 
@@ -136,20 +137,36 @@ describe("the iframe", () => {
     expect(document.querySelectorAll("script").length).toBe(0);
   });
 
-  it("is remembered for the note in this session, and asked again for another note", () => {
+  it("is asked once per session for every note of the profile, and again in another profile", () => {
     const first = open({ itemId: 1 });
     load(first.target);
     agree();
-    unmount(first.component);
-    mounted.pop();
-    const again = open({ itemId: 1 });
-    expect(iframe(again.target)).toBeNull();
-    load(again.target);
-    expect(dialog()).toBeNull();
-    expect(iframe(again.target)).not.toBeNull();
     const other = open({ itemId: 2 });
     load(other.target);
+    expect(dialog()).toBeNull();
+    expect(iframe(other.target)).not.toBeNull();
+    profiles.list = { active: "other", profiles: [] } as unknown as typeof profiles.list;
+    const elsewhere = open({ itemId: 1 });
+    load(elsewhere.target);
     expect(dialog()).not.toBeNull();
+    expect(iframe(elsewhere.target)).toBeNull();
+    profiles.list = null;
+  });
+
+  it("says in the three languages who sees what and that the player keeps its own cookies", () => {
+    for (const [locale, words] of [
+      ["en", ["YouTube and Google", "network address", "cookies"]],
+      ["pt-BR", ["YouTube e ao Google", "endereço de rede", "cookies"]],
+      ["es", ["YouTube y a Google", "dirección de red", "cookies"]],
+    ] as const) {
+      setLocale(locale);
+      forgetConsent();
+      const { target } = open();
+      load(target);
+      for (const word of words) expect(dialog()!.textContent, locale).toContain(word);
+      dialog()!.close();
+      flushSync();
+    }
   });
 
   it("is never built from an id that is not 11 safe characters", () => {

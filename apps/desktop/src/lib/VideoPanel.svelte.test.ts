@@ -107,31 +107,14 @@ const dlg = () => document.querySelector<HTMLDialogElement>("dialog[open]");
 const dlgBtn = (name: RegExp) => [...dlg()!.querySelectorAll("button")].find((b) => name.test(b.textContent ?? ""))!;
 
 describe("fetching captions", () => {
-  it("asks once per note, sends nothing on Cancel or Escape, and fetches on confirm", async () => {
+  it("says what is sent by the button and fetches at once when there is no transcript", async () => {
     const { target } = await open(note({ transcript: [] }));
-    btn(target, /Fetch captions/).click();
-    flushSync();
-    expect(dlg()!.textContent).toContain("only the video's 11-character id to youtube.com");
-    dlgBtn(/Cancel/).click();
-    flushSync();
-    dlg()?.dispatchEvent(new Event("cancel"));
+    expect(target.textContent).toContain("Only YouTube sees this request: your network address");
     expect(api.fetchVideo).not.toHaveBeenCalled();
     btn(target, /Fetch captions/).click();
-    flushSync();
-    dlg()!.dispatchEvent(new Event("cancel", { cancelable: true }));
-    dlg()!.close();
-    flushSync();
-    expect(api.fetchVideo).not.toHaveBeenCalled();
-    btn(target, /Fetch captions/).click();
-    flushSync();
-    dlgBtn(/Fetch captions/).click();
     await settle();
-    expect(api.fetchVideo).toHaveBeenCalledWith(4, "en");
-    // Agreed for this note: the next fetch asks nothing, as the transcript is empty.
-    btn(target, /Fetch captions/).click();
-    await settle();
-    expect(api.fetchVideo).toHaveBeenCalledTimes(2);
     expect(dlg()).toBeNull();
+    expect(api.fetchVideo).toHaveBeenCalledWith(4, "en");
   });
 
   it("asks before replacing a transcript, and keeps it on cancel", async () => {
@@ -142,7 +125,18 @@ describe("fetching captions", () => {
     dlgBtn(/Cancel/).click();
     flushSync();
     expect(api.fetchVideo).not.toHaveBeenCalled();
+    btn(target, /Fetch captions/).click();
+    flushSync();
+    dlg()!.dispatchEvent(new Event("cancel", { cancelable: true }));
+    dlg()!.close();
+    flushSync();
+    expect(api.fetchVideo).not.toHaveBeenCalled();
     expect(target.querySelector(".tl-time")!.textContent).toBe("0:03");
+    btn(target, /Fetch captions/).click();
+    flushSync();
+    dlgBtn(/Fetch captions/).click();
+    await settle();
+    expect(api.fetchVideo).toHaveBeenCalledWith(4, "en");
   });
 
   it("shows a failed fetch in the language and keeps the old transcript", async () => {
@@ -150,8 +144,6 @@ describe("fetching captions", () => {
     api.fetchVideo.mockRejectedValue({ message: "x", code: "video_no_captions", params: {} });
     const { target } = await open(note({ transcript: [] }));
     btn(target, /Descargar subtítulos/).click();
-    flushSync();
-    dlgBtn(/Descargar subtítulos/).click();
     await settle();
     expect(target.querySelector("[role=alert]")!.textContent).toContain("pegar");
   });

@@ -8,7 +8,7 @@
 
   /**
    * The video of a note. Nothing is loaded, and nothing is sent to anyone, until the user presses the button and
-   * agrees (the agreement is kept for this note until the app closes). The address is built from the stored id,
+   * agrees (asked once for the profile and kept until the app closes). The address is built from the stored id,
    * checked again here, and no script from YouTube is loaded: seeking and the time use the player's messages.
    * A time asked for while there is no player asks for one and starts it there; otherwise a player starts at the
    * last time it reported for this note in this session.
@@ -106,12 +106,12 @@
 
   function ask() {
     if (!valid) return;
-    if (hasConsent("player", itemId)) load();
+    if (hasConsent()) load();
     else asking = true;
   }
 
   function agree() {
-    giveConsent("player", itemId);
+    giveConsent();
     asking = false;
     load();
   }
