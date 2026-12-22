@@ -8,10 +8,18 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 
 ## Version 0.1
 
+- [ ] Automatic checks pass on Linux, Windows and macOS
 - [ ] First tested downloads for Linux, Windows and macOS
 - [ ] Help guides for every feature
 - [ ] Delete notes, cards, questions, challenges, drawings and code, with a trash
 - [ ] Highlight marks written inside code in lists and quotes stay plain code
+- [ ] Keep the settings of each exam, so a later score history can include it
+- [ ] Back up a profile and restore it
+- [ ] A warning before closing the window with unsaved text
+- [ ] Privacy text that says exactly what the app sends and to whom
+- [ ] License texts shipped with the app, with every bundled font checked
+- [ ] Settle what cannot easily change later: import format versions, the data format and the app's identifier
+- [ ] A security policy, install steps for unsigned builds, checksums and a link to releases
 
 ## Version 0.2
 
@@ -20,7 +28,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Seeking on Dailymotion and Rumble videos, writing the current video time into a note, highlights on transcript lines, and searching all notes by transcript
 - [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
 - [ ] Math graph plotter with sliders, opened from the formulas in notes
-- [ ] Backup and export
+- [ ] Export a topic or the whole library to a file
 - [ ] Export and import a whole profile as a single zip file
 - [ ] Delete a profile, with a safeguard against doing it by mistake
 - [ ] A progress bar and a cancel button when a large profile is copied to another folder
