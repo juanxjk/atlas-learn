@@ -52,6 +52,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Full keyboard access and clearer feedback for colour-blind users
 - [ ] AI agents connected directly (MCP) can read a whole note, so they can make cards and questions from what you wrote
 - [ ] Private notes, which AI agents cannot read or search
+- [ ] Error log: when something serious goes wrong, the app records it in a log file on your computer and offers you that file to send to support
 - [ ] Signed installers
 
 ## Studying
