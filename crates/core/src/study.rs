@@ -8,7 +8,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::format::Item;
+use crate::challenges::split_tests;
+use crate::format::{Compare, Item};
 use crate::{Db, Error, Result};
 
 /// New items introduced by drilling per local day.
@@ -301,22 +302,32 @@ impl Db {
     }
 }
 
-/// What the list shows of an item that is not a drawing. A challenge keeps only what is listed
-/// there, so its tests and their answers are not sent along. A code item keeps its file names;
-/// the contents come with [`Db::code_item`].
+/// What the list shows of an item that is not a drawing. A challenge sends its visible tests as
+/// examples and only the number of hidden ones, so their values are not sent along. A code item
+/// keeps its file names; the contents come with [`Db::code_item`].
 fn listed(item: Item) -> Result<Value> {
     Ok(match &item {
         Item::Challenge {
             title,
             prompt,
             difficulty,
+            function,
+            compare,
+            tests,
             ..
-        } => json!({
-            "type": item.kind(),
-            "title": title,
-            "prompt": prompt,
-            "difficulty": difficulty,
-        }),
+        } => {
+            let (examples, hidden) = split_tests(tests);
+            json!({
+                "type": item.kind(),
+                "title": title,
+                "prompt": prompt,
+                "difficulty": difficulty,
+                "function": function,
+                "any_order": *compare == Compare::AnyOrder,
+                "examples": examples,
+                "hidden": hidden,
+            })
+        }
         Item::Code {
             title,
             description,

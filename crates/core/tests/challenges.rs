@@ -174,16 +174,129 @@ fn a_note_is_not_a_challenge() {
 }
 
 #[test]
-fn listing_a_topic_sends_no_tests() {
+fn listing_a_topic_sends_examples_and_no_hidden_value() {
     let mut db = Db::in_memory().unwrap();
-    import(&mut db, "app", &["A"], &[challenge("c", "easy")]);
+    let mut item = challenge("c", "easy");
+    item["tests"] = json!([
+        { "args": [1], "expected": 1 },
+        { "args": [{ "secret-key": ["secret-nested"] }], "expected": ["secret-output"], "hidden": true },
+        { "args": [2], "expected": 2 }
+    ]);
+    import(&mut db, "app", &["A"], &[item]);
     let topic = db.topics(NOW).unwrap()[0].id;
     let listed = db.listed_items(topic).unwrap();
     assert_eq!(
         listed[0].content,
-        json!({ "type": "challenge", "title": "c", "prompt": "Return it.", "difficulty": "easy" })
+        json!({
+            "type": "challenge",
+            "title": "c",
+            "prompt": "Return it.",
+            "difficulty": "easy",
+            "function": "same",
+            "any_order": false,
+            "examples": [
+                { "args": ["1"], "expected": "1" },
+                { "args": ["2"], "expected": "2" }
+            ],
+            "hidden": 1
+        })
     );
+    let sent = serde_json::to_string(&listed).unwrap();
+    assert!(!sent.contains("secret"), "{sent}");
     // What is stored stays whole.
     let id = listed[0].id;
-    assert_eq!(db.challenge_tests(id, 1).unwrap().tests.len(), 2);
+    assert_eq!(db.challenge_tests(id, 1).unwrap().tests.len(), 3);
+}
+
+#[test]
+fn the_list_and_the_page_write_values_alike() {
+    let mut db = Db::in_memory().unwrap();
+    let values = [
+        json!(2.0),
+        json!(null),
+        json!(""),
+        json!([]),
+        json!({}),
+        json!("\u{1F600} \"a\"\nb"),
+    ];
+    let tests: Vec<_> = values
+        .iter()
+        .map(|v| json!({ "args": [v], "expected": v }))
+        .collect();
+    let mut item = challenge("c", "easy");
+    item["tests"] = json!(tests);
+    item["compare"] = json!("any_order");
+    import(&mut db, "app", &["A"], &[item]);
+    let topic = db.topics(NOW).unwrap()[0].id;
+    let listed = &db.listed_items(topic).unwrap()[0];
+    let view = serde_json::to_value(db.challenge(listed.id).unwrap()).unwrap();
+    for field in ["function", "examples", "hidden", "any_order"] {
+        assert_eq!(listed.content[field], view[field], "{field}");
+    }
+    assert_eq!(listed.content["any_order"], json!(true));
+    assert_eq!(listed.content["examples"][0]["expected"], json!("2.0"));
+    assert_eq!(listed.content["examples"][1]["expected"], json!("null"));
+}
+
+#[test]
+fn listing_keeps_every_visible_test_up_to_the_limit() {
+    let long = "x".repeat(1_900);
+    let test = |hidden: bool| json!({ "args": [long], "expected": long, "hidden": hidden });
+    let mut many_hidden: Vec<_> = (0..49).map(|_| test(true)).collect();
+    many_hidden.push(test(false));
+    for (tests, visible, hidden) in [
+        (many_hidden, 1, 49),
+        ((0..50).map(|_| test(false)).collect(), 50, 0),
+    ] {
+        let mut db = Db::in_memory().unwrap();
+        let mut item = challenge("c", "easy");
+        item["tests"] = json!(tests);
+        import(&mut db, "app", &["A"], &[item]);
+        let topic = db.topics(NOW).unwrap()[0].id;
+        let content = &db.listed_items(topic).unwrap()[0].content;
+        let examples = content["examples"].as_array().unwrap();
+        assert_eq!(
+            (examples.len(), &content["hidden"]),
+            (visible, &json!(hidden))
+        );
+        assert_eq!(examples[0]["expected"], json!(format!("\"{long}\"")));
+    }
+}
+
+#[test]
+fn a_parent_topic_lists_examples_and_follows_a_new_revision() {
+    let mut db = Db::in_memory().unwrap();
+    import(&mut db, "app", &["A"], &[challenge("top", "easy")]);
+    import(
+        &mut db,
+        "app",
+        &["A", "B", "C"],
+        &[challenge("deep", "easy")],
+    );
+    let root = db.topics(NOW).unwrap()[0].id;
+    let listed = db.listed_items(root).unwrap();
+    assert_eq!(listed.len(), 2);
+    assert!(
+        listed
+            .iter()
+            .all(|i| i.content["examples"][0]["args"] == json!(["2.0"]))
+    );
+
+    // A visible test made hidden by a re-import leaves the list.
+    let mut changed = challenge("deep", "easy");
+    changed["tests"] = json!([
+        { "args": [3], "expected": 3 },
+        { "args": [2.0], "expected": 2.0, "hidden": true }
+    ]);
+    import(&mut db, "app", &["A", "B", "C"], &[changed]);
+    let listed = db.listed_items(root).unwrap();
+    let deep = listed
+        .iter()
+        .find(|i| i.content["title"] == "deep")
+        .unwrap();
+    assert_eq!(
+        deep.content["examples"],
+        json!([{ "args": ["3"], "expected": "3" }])
+    );
+    assert_eq!(deep.content["hidden"], json!(1));
 }
