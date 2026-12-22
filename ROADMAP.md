@@ -47,6 +47,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Optional note review with your own OpenRouter key
 - [ ] More built-in color themes, picked from the command picker with a live preview as you move through the list, as in VS Code
 - [ ] Color themes from an external provider
+- [ ] Reorder topics in the sidebar by drag and drop, keeping Move up and Move down for keyboard use
 - [ ] Your OpenRouter key in Settings
 - [ ] Full keyboard access and clearer feedback for colour-blind users
 - [ ] Signed installers
