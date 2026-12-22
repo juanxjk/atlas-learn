@@ -3,7 +3,7 @@
   import { tick } from "svelte";
   import { t } from "./i18n.svelte";
   import { positionOf, rememberPosition } from "./videoPosition";
-  import { embedSrc, isReady, isVideoId, listeningMessage, PLAYER_ORIGIN, seekMessage, timeFrom } from "./videoPlayer";
+  import { isVideo, playerOf, type Site } from "./videoSites";
 
   /**
    * A video in a note. Nothing is loaded, and nothing is sent to anyone, until the user presses the button (or a
@@ -15,6 +15,8 @@
   let {
     spot,
     videoId,
+    site = "youtube",
+    hash,
     ready = $bindable(false),
     ontime,
     title = "",
@@ -24,6 +26,10 @@
     /** Where the video is (see `spotOf`), so a player that is made again starts where it was. */
     spot: string;
     videoId: string;
+    /** Which site's player this is; YouTube unless said. */
+    site?: Site;
+    /** The hash of an unlisted Vimeo video. */
+    hash?: string;
     ready?: boolean;
     ontime?: (seconds: number) => void;
     /** The video's title, to name the frame. */
@@ -49,8 +55,10 @@
   /** The player was asked for with its own button, so focus goes to it once it is there. */
   let fromButton = false;
 
-  const valid = $derived(isVideoId(videoId));
-  const src = $derived(loaded ? embedSrc(videoId, window.location.origin, startAt) : null);
+  const ref = $derived({ site, id: videoId, hash });
+  const player = $derived(playerOf(site));
+  const valid = $derived(isVideo(ref));
+  const src = $derived(loaded ? player.src(ref, window.location.origin, startAt) : null);
 
   // Another note: the player goes away and has to be asked for again.
   // svelte-ignore state_referenced_locally
@@ -68,7 +76,9 @@
     ready = src !== null;
   });
 
-  const talk = (message: string) => frame?.contentWindow?.postMessage(message, PLAYER_ORIGIN);
+  const talk = (messages: string[]) => {
+    for (const message of messages) frame?.contentWindow?.postMessage(message, player.origin);
+  };
 
   // Only the player's own window, from its own origin, is believed.
   $effect(() => {
@@ -76,14 +86,14 @@
     if (!own) return;
     const on = (event: MessageEvent) => {
       const incoming = { origin: event.origin, source: event.source, data: event.data };
-      if (isReady(incoming, own.contentWindow)) {
-        talk(listeningMessage());
+      if (player.isReady(incoming, own.contentWindow)) {
+        talk(player.listening());
         // The address already starts there; this also starts playing, as a seek does.
-        const message = pending === null ? null : seekMessage(pending);
+        const message = pending === null ? null : player.seek(pending);
         pending = null;
         if (message) talk(message);
       }
-      const time = timeFrom(incoming, own.contentWindow);
+      const time = player.time(incoming, own.contentWindow);
       // A player that has not started yet says 0, which must not replace the time it was asked to start at.
       if (time === null || (time === 0 && !moved && (startAt ?? 0) > 0)) return;
       moved ||= time > 0;
@@ -112,7 +122,7 @@
   // A frame that is moved in the page (a list put in another order) starts over, from the time in its address: the
   // address is changed to where the video was.
   function framed() {
-    talk(listeningMessage());
+    talk(player.listening());
     if (arrived && last !== null) {
       startAt = last;
       moved = false;
@@ -134,7 +144,7 @@
    * Moves the video to `seconds` and brings the player into view. With no player yet, one is asked for and it starts there. False when the time is not one.
    */
   export function seek(seconds: number): boolean {
-    const message = seekMessage(seconds);
+    const message = player.seek(seconds);
     if (!message || !valid) return false;
     reveal();
     if (frame) {

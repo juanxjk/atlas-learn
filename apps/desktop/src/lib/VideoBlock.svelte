@@ -7,15 +7,17 @@
   import Transcript from "./Transcript.svelte";
   import VideoPlayer from "./VideoPlayer.svelte";
   import { spotOf } from "./videoPosition";
+  import { type Site } from "./videoSites";
   import { previewOf, previewPrefs } from "./videoPreviews.svelte";
 
   /**
-   * A YouTube link alone on a line of a note, as a video: the player (nothing is loaded until it is asked for) and, in
-   * a saved note, one Transcript button. The transcript is not asked of YouTube until that button is pressed, and then
-   * it is kept with the note.
+   * A video link alone on a line of a note, as a video: the player (nothing is loaded until it is asked for) and, for a
+   * YouTube video in a saved note, one Transcript button. The transcript is not asked of YouTube until that button is
+   * pressed, and then it is kept with the note. The other sites have no transcript here.
    */
   // `api` is given because a block is mounted by the page, below none of its context.
-  let { videoId, itemId, api }: { videoId: string; itemId?: number; api?: Api } = $props();
+  let { videoId, itemId, api, site = "youtube", hash }: { videoId: string; itemId?: number; api?: Api; site?: Site; hash?: string } = $props();
+  const transcribable = $derived(site === "youtube");
 
   let player = $state<VideoPlayer>();
   let now = $state<number | null>(null);
@@ -36,7 +38,7 @@
       return;
     }
     open = true;
-    if (lines || busy || itemId === undefined || !api) return;
+    if (lines || busy || itemId === undefined || !api || !transcribable) return;
     busy = true;
     problem = null;
     try {
@@ -53,7 +55,8 @@
   $effect(() => {
     if (!previewPrefs.on || !api?.videoPreview) return;
     let stale = false;
-    void previewOf(videoId, api.videoPreview).then((found) => {
+    const ask = api.videoPreview;
+    void previewOf(`${site}:${videoId}:${hash ?? ""}`, () => ask(site, videoId, hash)).then((found) => {
       if (!stale) preview = found;
     });
     return () => (stale = true);
@@ -64,8 +67,8 @@
 </script>
 
 <div class="video-card my-3">
-  <VideoPlayer bind:this={player} spot={spotOf(itemId, videoId)} {videoId} title={previewPrefs.on ? (preview?.title ?? "") : ""} poster={previewPrefs.on ? (preview?.thumbnail ?? null) : null} ontime={(seconds) => (now = seconds)} />
-  {#if itemId !== undefined && api}
+  <VideoPlayer bind:this={player} spot={spotOf(itemId, `${site}:${videoId}`)} {site} {hash} {videoId} title={previewPrefs.on ? (preview?.title ?? "") : ""} poster={previewPrefs.on ? (preview?.thumbnail ?? null) : null} ontime={(seconds) => (now = seconds)} />
+  {#if itemId !== undefined && api && transcribable}
     <button class="video-bar" type="button" aria-expanded={open} aria-controls={drawer} disabled={busy || problem?.kind === "none"} onclick={toggle}>
       <ChevronDown size={16} class="video-chevron" />
       <span>{t("video.transcript")}</span>

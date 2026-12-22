@@ -21,7 +21,7 @@ describe("video previews", () => {
       return { title: id, thumbnail: null };
     });
     const ids = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd", "eeeeeeeeeee"];
-    const found = await Promise.all([...ids, ...ids].map((id) => previewOf(id, ask)));
+    const found = await Promise.all([...ids, ...ids].map((id) => previewOf(id, () => ask(id))));
     expect(found.map((f) => f?.title)).toEqual([...ids, ...ids]);
     expect(ask).toHaveBeenCalledTimes(5);
     expect(most).toBe(3);

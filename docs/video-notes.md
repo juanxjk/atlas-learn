@@ -1,6 +1,19 @@
 # Video notes
 
-A YouTube link alone on a line of a [note](editor.md) is shown as a video: the player, and under it one **Transcript** button. A note can have several. There is no separate kind of note and nothing to add: the link in the text is the video. Only YouTube is supported. Planned: other sites.
+A YouTube link alone on a line of a [note](editor.md) is shown as a video: the player, and under it one **Transcript** button. A note can have several. There is no separate kind of note and nothing to add: the link in the text is the video. YouTube, Vimeo, Dailymotion and Rumble are supported; see [Sites](#sites).
+
+## Sites
+
+`videoSites.ts` holds everything that differs: which links are a video (`videoOf`: `https:` only, fixed hosts, no user name or port, exact ids), the player's address, and what is said to the player.
+
+| Site | Links read | Player | Time buttons | Preview | Transcript |
+| --- | --- | --- | --- | --- | --- |
+| YouTube | `watch?v=`, `youtu.be`, `shorts`, `live`, `embed` | `youtube-nocookie.com/embed/<id>` | yes (`postMessage`) | yes | yes |
+| Vimeo | `vimeo.com/<id>`, `vimeo.com/<id>/<hash>` (unlisted), `player.vimeo.com/video/<id>?h=<hash>` | `player.vimeo.com/video/<id>?dnt=1[&h=<hash>]` | yes (player.js `postMessage`) | yes | no |
+| Dailymotion | `dailymotion.com/video/<id>`, `/embed/video/<id>`, `dai.ly/<id>` | `dailymotion.com/embed/video/<id>` | no | yes | no |
+| Rumble | `rumble.com/embed/<id>/` only (a video page's id is not its player's id) | `rumble.com/embed/<id>/` | no | no | no |
+
+Dailymotion and Rumble only play: their player messages are not documented for an iframe without their script, and no script is loaded, so a time written in a note skips them (it moves the nearest video above that can be moved). Planned: seeking on them once it can be checked in a real window. Vimeo has no public captions without an account, so there is no transcript.
 
 ## What is stored
 
@@ -40,7 +53,7 @@ A failed fetch shows a quiet note under the bar, never an alarm or a form. When 
 
 ## The preview
 
-A block shows the video's title and picture before it plays. `video_preview` (video id) asks YouTube for them (`crates/video/src/preview.rs`): the oEmbed address for the title and `https://i.ytimg.com/vi/<id>/mqdefault.jpg`, built from the checked id only (the transport allows exactly that prefix besides `www.youtube.com`). The picture is kept only if it is a JPEG of at most 200,000 bytes, and reaches the page as a `data:image/jpeg;base64` URL, so the page loads nothing from the web; the policy gains `img-src 'self' data:`. Nothing is stored: the interface keeps each answer in memory for the session (`videoPreviews.svelte.ts`), asks about a video once, and at most three at a time. A failure is silent and the block is shown plainly.
+A block shows the video's title and picture before it plays. `video_preview` (site, video id, hash) asks the site for them (`crates/video/src/preview.rs`): the oEmbed address for the title and the picture. YouTube's picture is `https://i.ytimg.com/vi/<id>/mqdefault.jpg`, built from the checked id; for Vimeo and Dailymotion the oEmbed answer names the picture, and its address is used only on that site's picture host (`i.vimeocdn.com`, `*.dmcdn.net`), with plain characters and no query. The transport allows exactly these addresses (`http::allowed`) and follows no redirect. Rumble has no preview. The picture is kept only if it is a JPEG of at most 200,000 bytes, and reaches the page as a `data:image/jpeg;base64` URL, so the page loads nothing from the web; the policy gains `img-src 'self' data:`. Nothing is stored: the interface keeps each answer in memory for the session (`videoPreviews.svelte.ts`), asks about a video once, and at most three at a time. A failure is silent and the block is shown plainly.
 
 This is the one request made without a click. It is on by default and turned off in Settings, Privacy (`atlas-learn.videoPreviews` in the webview's storage, like the theme); off, nothing is asked until the person presses a button.
 

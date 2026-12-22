@@ -3,7 +3,7 @@ import DOMPurify from "dompurify";
 import katex from "katex";
 import { Marked, type TokenizerAndRendererExtension } from "marked";
 import { type Marker, parseMarkers } from "./highlightSyntax";
-import { videoIdOf } from "./videoLink";
+import { videoOf } from "./videoSites";
 import { parseTime, TIME_TOKEN } from "./videoTime";
 
 const escape = (s: string) =>
@@ -56,7 +56,7 @@ const time: TokenizerAndRendererExtension = {
 };
 
 /**
- * A YouTube link alone on its line is a video: it is marked here, and the page where a player can be shown puts one in
+ * A link of a supported video site alone on its line is a video: it is marked here, and the page where a player can be shown puts one in
  * its place. Anywhere else the link is shown as the text it is, and a link inside a sentence stays text.
  */
 export const videoBlock: TokenizerAndRendererExtension = {
@@ -68,10 +68,10 @@ export const videoBlock: TokenizerAndRendererExtension = {
   },
   tokenizer(src) {
     const match = /^[ \t]*(https:\/\/[^\s<>\uE000-\uE002]+)[ \t]*(?:\n|$)/i.exec(src);
-    const id = match ? videoIdOf(match[1]) : null;
-    if (match && id) return { type: "videoBlock", raw: match[0], id, url: match[1] };
+    const video = match ? videoOf(match[1]) : null;
+    if (match && video) return { type: "videoBlock", raw: match[0], video, url: match[1] };
   },
-  renderer: (token) => `<div class="md-video" data-video="${escape(token.id)}"><p>${escape(token.url)}</p></div>`,
+  renderer: (token) => `<div class="md-video" data-site="${escape(token.video.site)}" data-video="${escape(token.video.id)}"${token.video.hash ? ` data-hash="${escape(token.video.hash)}"` : ""}><p>${escape(token.url)}</p></div>`,
 };
 
 const marked = new Marked({

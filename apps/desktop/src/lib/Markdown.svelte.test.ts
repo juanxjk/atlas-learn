@@ -34,6 +34,13 @@ describe("videos in a note", () => {
     expect(target.querySelector("iframe")).toBeNull();
   });
 
+  it("makes a player of a Vimeo, Dailymotion or Rumble link too, with a Transcript button for YouTube only", () => {
+    const mixed = `https://youtu.be/${A}\n\nhttps://vimeo.com/76979871\n\nhttps://www.dailymotion.com/video/x8abc12\n\nhttps://rumble.com/embed/v5abc12/`;
+    const { target } = open({ source: mixed, videos: true, itemId: 4 });
+    expect(target.querySelectorAll(".video-box")).toHaveLength(4);
+    expect([...target.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Transcript")).toHaveLength(1);
+  });
+
   it("shows the link as text where videos are not asked for", () => {
     const { target } = open({ source });
     expect(target.querySelector(".video-box")).toBeNull();

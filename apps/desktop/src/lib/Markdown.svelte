@@ -4,6 +4,7 @@
   import { highlightBlocks } from "./highlight";
   import { render } from "./markdown";
   import VideoBlock from "./VideoBlock.svelte";
+  import { isSite } from "./videoSites";
   import { activateTimes } from "./videoTokens";
 
   // `videos` is given where a link alone on a line can be a video (a note): each one becomes a player, and a time written
@@ -27,16 +28,22 @@
     const handles: Record<string, unknown>[] = [];
     for (const place of box.querySelectorAll<HTMLElement>("div.md-video[data-video]")) {
       const videoId = place.dataset.video ?? "";
+      const site = place.dataset.site;
+      // Only what `render` wrote is here, but a mark that is not a known site is left as the text it holds.
+      if (!isSite(site)) continue;
+      const hash = place.dataset.hash || undefined;
       place.replaceChildren();
-      const handle = untrack(() => mount(VideoBlock, { target: place, props: { videoId, itemId, api } }));
+      const handle = untrack(() => mount(VideoBlock, { target: place, props: { videoId, site, hash, itemId, api } }));
       handles.push(handle);
       blocks.push({ place, seek: handle.seek });
     }
     if (blocks.length) {
       activateTimes(box, (seconds, from) => {
-        // The nearest video above the time, or the first one when the time comes before every video.
+        // The nearest video above the time that a time can move, or else the first one that can (a player that only
+        // plays, such as Dailymotion's, is skipped).
         const above = blocks.filter((b) => !!(b.place.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING));
-        (above.at(-1) ?? blocks[0]).seek(seconds);
+        const rest = blocks.filter((b) => !above.includes(b));
+        for (const block of [...above.reverse(), ...rest]) if (block.seek(seconds)) return;
       });
     }
     return () => {

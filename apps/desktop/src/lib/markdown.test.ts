@@ -133,7 +133,7 @@ describe("a YouTube link alone on its line", () => {
 
   it("is marked as a video, with the link kept as its text", () => {
     const html = render(`Before\n\n${link}\n\nAfter`);
-    expect(html).toContain(`<div class="md-video" data-video="${id}"><p>${link}</p></div>`);
+    expect(html).toContain(`<div class="md-video" data-site="youtube" data-video="${id}"><p>${link}</p></div>`);
   });
 
   it("makes one block for each such line, with notes between", () => {
@@ -149,6 +149,13 @@ describe("a YouTube link alone on its line", () => {
     for (const source of [`See ${link} now`, `${link} is good`, "`" + link + "`", "```\n" + link + "\n```", "https://www.youtube.com/@channel", "https://example.com/watch?v=abcDEF_12-x", `[a](${link})`]) {
       expect(render(source), source).not.toContain("md-video");
     }
+  });
+
+  it("marks the other sites, with the hash of an unlisted Vimeo video", () => {
+    expect(render("https://vimeo.com/76979871/abcdef1234")).toContain('data-site="vimeo" data-video="76979871" data-hash="abcdef1234"');
+    expect(render("https://www.dailymotion.com/video/x8abc12")).toContain('data-site="dailymotion" data-video="x8abc12"');
+    expect(render("https://rumble.com/embed/v5abc12/")).toContain('data-site="rumble" data-video="v5abc12"');
+    expect(render("https://rumble.com/v5abc12-a-title.html")).not.toContain("md-video");
   });
 
   it("is also a video as the whole of a list item", () => {

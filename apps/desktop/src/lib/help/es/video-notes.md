@@ -1,13 +1,13 @@
 # Videos en las notas
 
-Pon el enlace de un video de YouTube en una línea propia de una nota y se convierte en un video que puedes ver ahí mismo. Una nota puede tener todos los videos que quieras.
+Pon el enlace de un video de YouTube, Vimeo, Dailymotion o Rumble en una línea propia de una nota y se convierte en un video que puedes ver ahí mismo. Una nota puede tener todos los videos que quieras.
 
 ## Añadir un video
 
-1. Edita una nota y pega el enlace de un video de YouTube en una línea propia.
+1. Edita una nota y pega el enlace de un video en una línea propia.
 2. Guarda la nota. El video aparece donde estaba el enlace.
 
-Un enlace dentro de una frase sigue siendo texto normal. No se admiten enlaces a listas de reproducción, canales ni otros sitios, ni enlaces dentro de código.
+Un enlace dentro de una frase sigue siendo texto normal. No se admiten enlaces a listas de reproducción, canales ni otros sitios (en Rumble, usa el enlace de inserción del video), ni enlaces dentro de código.
 
 ## Ver el video
 
@@ -25,7 +25,7 @@ Bajo un video, elige **Transcripción** para leer lo que se dice. La app se la p
 - Haz clic en una línea con tiempo para saltar a ese momento del video.
 - Usa las flechas para moverte entre líneas.
 
-No todos los videos tienen transcripción.
+Las transcripciones solo vienen de YouTube, y no todos sus videos tienen una. Un tiempo que escribas en la nota, como `[1:30]`, solo mueve los videos de YouTube y Vimeo.
 
 ## Saltar a un momento
 

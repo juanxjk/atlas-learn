@@ -40,20 +40,20 @@ function next() {
   }
 }
 
-/** The preview of a video, asked of YouTube the first time only. `null` when it could not be had. */
-export function previewOf(videoId: string, ask: (videoId: string) => Promise<VideoPreview>): Promise<VideoPreview | null> {
-  let found = seen.get(videoId);
+/** The preview of a video (`key` names it: site, id and hash), asked of its site the first time only. `null` when it could not be had. */
+export function previewOf(key: string, ask: () => Promise<VideoPreview>): Promise<VideoPreview | null> {
+  let found = seen.get(key);
   if (!found) {
     found = new Promise<VideoPreview | null>((resolve) => {
       waiting.push(() => {
-        ask(videoId).then(resolve, () => resolve(null)).finally(() => {
+        ask().then(resolve, () => resolve(null)).finally(() => {
           running--;
           next();
         });
       });
       next();
     });
-    seen.set(videoId, found);
+    seen.set(key, found);
   }
   return found;
 }
