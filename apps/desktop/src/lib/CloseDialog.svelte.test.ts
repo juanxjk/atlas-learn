@@ -4,6 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import capabilities from "../../src-tauri/capabilities/default.json";
 import CloseDialog from "./CloseDialog.svelte";
 import { closeRequested, closing } from "./closeGuard.svelte";
+import { drafts, dropOldDrafts } from "./drafts.svelte";
+import { scratch, STARTER } from "./scratch.svelte";
 import { unsaved } from "./unsaved.svelte";
 
 const destroy = vi.hoisted(() => vi.fn(async () => {}));
@@ -25,6 +27,8 @@ beforeEach(() => {
   destroy.mockReset();
   Object.assign(unsaved, { dirty: false, pending: null });
   Object.assign(closing, { asked: false, error: "" });
+  Object.assign(scratch, { language: "lua", source: { ...STARTER }, clean: { ...STARTER } });
+  Object.assign(drafts, { source: {}, starter: {} });
   target = document.body.appendChild(document.createElement("div"));
   mounted = mount(CloseDialog, { target });
 });
@@ -107,5 +111,37 @@ describe("closing the window", () => {
   it("has the permission it needs to close, and no other new one", () => {
     expect(capabilities.permissions).toEqual(["core:default", "core:window:allow-destroy", "core:window:allow-set-theme"]);
     expect(capabilities).not.toHaveProperty("remote");
+  });
+});
+
+describe("closing with text held only in memory", () => {
+  it("does not ask about a starter, blank text or CRLF copies of it", () => {
+    scratch.source.lua = STARTER.lua.replaceAll("\n", "\r\n");
+    scratch.source.javascript = "  \n";
+    Object.assign(drafts, { source: { "p:1:1:lua": "start\r\n" }, starter: { "p:1:1:lua": "start\n" } });
+    expect(close()).not.toHaveBeenCalled();
+  });
+
+  it("names the Scratchpad when either language was changed, and leaves other screens free to move", () => {
+    scratch.source.javascript = "mine()";
+    expect(close()).toHaveBeenCalled();
+    expect(dialog()!.textContent).toContain("Scratchpad");
+    expect(unsaved.dirty).toBe(false);
+  });
+
+  it("does not ask about text that can be had again, until it is edited", () => {
+    scratch.source.lua = scratch.clean.lua = "print(1)";
+    expect(close()).not.toHaveBeenCalled();
+    scratch.source.lua = "print(2)";
+    expect(close()).toHaveBeenCalled();
+  });
+
+  it("asks about an edited solution of any profile, not of a replaced revision", () => {
+    Object.assign(drafts, { source: { "p:1:1:lua": "mine", "q:1:1:lua": "start" }, starter: { "p:1:1:lua": "start", "q:1:1:lua": "start" } });
+    expect(close()).toHaveBeenCalled();
+    expect(dialog()!.textContent).toContain("challenge");
+    press("[data-keep]");
+    dropOldDrafts("p", 1, 2);
+    expect(close()).not.toHaveBeenCalled();
   });
 });

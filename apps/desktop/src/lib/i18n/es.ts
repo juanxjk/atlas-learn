@@ -39,6 +39,8 @@ export const es: Record<Entry, string> = {
   "unsaved.discard": "Descartar",
   "close.question": "¿Cerrar sin guardar?",
   "close.editor": "Se perderán los cambios del editor abierto.",
+  "close.scratchpad": "Se perderá el texto de tu Borrador.",
+  "close.challenges": "Se perderán tus soluciones de desafíos modificadas.",
   "close.confirm": "Cerrar sin guardar",
   "close.failed": "No se pudo cerrar la ventana: {reason}",
   "tree.topicName": "Nombre del tema",

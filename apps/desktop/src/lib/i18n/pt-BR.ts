@@ -39,6 +39,8 @@ export const ptBR: Record<Entry, string> = {
   "unsaved.discard": "Descartar",
   "close.question": "Fechar sem salvar?",
   "close.editor": "As alterações no editor aberto serão perdidas.",
+  "close.scratchpad": "O texto do seu Rascunho será perdido.",
+  "close.challenges": "Suas soluções de desafios alteradas serão perdidas.",
   "close.confirm": "Fechar sem salvar",
   "close.failed": "Não foi possível fechar a janela: {reason}",
   "tree.topicName": "Nome do tópico",

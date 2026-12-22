@@ -39,6 +39,8 @@ export const en = {
   "unsaved.discard": "Discard",
   "close.question": "Close without saving?",
   "close.editor": "Changes in the open editor will be lost.",
+  "close.scratchpad": "Your Scratchpad text will be lost.",
+  "close.challenges": "Your changed challenge solutions will be lost.",
   "close.confirm": "Close without saving",
   "close.failed": "The window could not be closed: {reason}",
   "tree.topicName": "Topic name",
