@@ -433,8 +433,6 @@ export const ptBR: Record<Entry, string> = {
   "about.tagline": "Um app de desktop de código aberto para estudar com notas, cartões rápidos e questões de múltipla escolha.",
   "about.alphaTitle": "Fase alfa.",
   "about.alpha": "O Atlas Learn está inacabado. Espere bugs e mudanças incompatíveis, inclusive nos seus dados salvos, e não confie nele para nada que você não possa perder.",
-  "about.vibeTitle": "App feito com vibe coding.",
-  "about.vibe": "O código é escrito principalmente por um agente de programação com IA, orientado por uma pessoa. Ele não passou por revisão de código independente nem por auditoria de segurança. Use por sua conta e risco.",
   "about.author": "Autor",
   "about.source": "Código-fonte",
   "about.license": "Licença",

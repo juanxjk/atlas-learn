@@ -80,9 +80,6 @@
     <p class="m-0 px-5 py-4">
       <strong class="block">{t("about.alphaTitle")}</strong> {t("about.alpha")}
     </p>
-    <p class="m-0 px-5 py-4">
-      <strong class="block">{t("about.vibeTitle")}</strong> {t("about.vibe")}
-    </p>
   </article>
 
   <div>
