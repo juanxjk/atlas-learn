@@ -76,6 +76,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- Settings has a cleaner look: underlined tabs, settings grouped in rows, and switches for on/off options.
 - The Scratchpad, challenges and code items share one editor with a status bar (line, column, size), a wrap switch and text size keys. In a code item the files are tabs you can close and rename in place, the details fold away, new items start as `main.lua` with a title already filled in, and tags are pills.
 - Challenges, Scratchpad and Words now sit together on a new Study tools page, grouped by Programming and Languages. Import stays in the sidebar.
 - The script and code editors look like a code editor: roomier text, a shaded line-number gutter, a highlighted current line, matching brackets and fold arrows.

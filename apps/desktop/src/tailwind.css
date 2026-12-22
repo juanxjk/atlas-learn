@@ -61,6 +61,37 @@
   @apply flex items-center justify-end gap-2;
 }
 
+/* Settings: one flat card per group, with a thin line between its rows. */
+@utility settings-card {
+  @apply m-0! min-w-0 divide-y divide-line overflow-hidden p-0!;
+}
+@utility settings-row {
+  @apply flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3.5;
+}
+@utility settings-heading {
+  @apply m-0 mb-2 text-base font-semibold;
+}
+@utility settings-hint {
+  @apply m-0 mt-0.5 max-w-[60ch] text-[.85rem] text-muted;
+}
+/* A checkbox drawn as a switch. The knob moves, so the state is not told by color alone. */
+@utility switch {
+  @apply relative m-0 h-5 w-9 flex-none cursor-pointer appearance-none rounded-full border border-muted bg-transparent transition-colors checked:border-accent checked:bg-accent motion-reduce:transition-none;
+  &::before {
+    content: "";
+    @apply absolute left-[3px] top-1/2 size-3 -translate-y-1/2 rounded-full bg-muted transition-[left] motion-reduce:transition-none;
+  }
+  &:checked::before {
+    @apply left-[calc(100%-.75rem-3px)] bg-panel;
+  }
+  @media (forced-colors: active) {
+    appearance: auto;
+    &::before {
+      display: none;
+    }
+  }
+}
+
 /* An answer in a drill, exam or the browser: right and wrong get a thicker colored border. */
 @utility option {
   @apply my-2 block w-full cursor-pointer rounded-lg border border-line bg-panel px-3 text-left text-ink disabled:cursor-default disabled:opacity-100;
