@@ -5,7 +5,7 @@ description: Release Atlas Learn to main, bump the version and build installers.
 
 # Release
 
-Only release when the user asked for it. How the version is stored and shown is in `docs/development.md` ("Version"). Released data and APIs must follow the compatibility rule in `AGENTS.md`.
+How the version is stored and shown is in `docs/development.md` ("Version"). Released data and APIs must follow the compatibility rule in `AGENTS.md`.
 
 ## Version
 
