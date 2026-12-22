@@ -103,10 +103,10 @@ describe("videoOf: Vimeo, Dailymotion and Rumble", () => {
 
 describe("the players", () => {
   it("builds the addresses only from checked parts", () => {
-    expect(playerOf("vimeo").src({ site: "vimeo", id: "76979871" }, "https://app", null)).toBe("https://player.vimeo.com/video/76979871?dnt=1");
-    expect(playerOf("vimeo").src({ site: "vimeo", id: "76979871", hash: "abcdef1234" }, "https://app", 75.9)).toBe("https://player.vimeo.com/video/76979871?dnt=1&h=abcdef1234#t=75s");
+    expect(playerOf("vimeo").src({ site: "vimeo", id: "76979871" }, "https://app", null)).toBe("https://player.vimeo.com/video/76979871?app_id=122963");
+    expect(playerOf("vimeo").src({ site: "vimeo", id: "76979871", hash: "abcdef1234" }, "https://app", 75.9)).toBe("https://player.vimeo.com/video/76979871?app_id=122963&h=abcdef1234#t=75s");
     expect(playerOf("vimeo").src({ site: "vimeo", id: "x/../y" }, "https://app", null)).toBeNull();
-    expect(playerOf("dailymotion").src({ site: "dailymotion", id: "x8abc12" }, "https://app", 30)).toBe("https://www.dailymotion.com/embed/video/x8abc12");
+    expect(playerOf("dailymotion").src({ site: "dailymotion", id: "x8abc12" }, "https://app", 30)).toBe("https://geo.dailymotion.com/player.html?video=x8abc12");
     expect(playerOf("dailymotion").src({ site: "dailymotion", id: "X?" }, "https://app", null)).toBeNull();
     expect(playerOf("rumble").src({ site: "rumble", id: "v5abc12" }, "https://app", null)).toBe("https://rumble.com/embed/v5abc12/");
   });

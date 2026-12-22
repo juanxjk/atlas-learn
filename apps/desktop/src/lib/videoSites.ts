@@ -123,6 +123,8 @@ type Incoming = { origin: string; source: unknown; data: unknown };
 /** What to do with a site's player. */
 export interface Player {
   origin: string;
+  /** What the player's frame is allowed to ask of the window (the `allow` attribute): only its own origin gets it. */
+  allow: string;
   /** The address of the player, or `null` when the parts are not a video. `start` is whole seconds, or `null`. */
   src(ref: VideoRef, origin: string, start: number | null): string | null;
   /** What to say to the player to start listening to it. */
@@ -138,6 +140,7 @@ const MAX_START = 99 * 3600 + 59 * 60 + 59;
 
 const youtube: Player = {
   origin: PLAYER_ORIGIN,
+  allow: "fullscreen",
   src: (ref, origin, start) => youtubeSrc(ref.id, origin, start),
   listening: () => [listeningMessage()],
   seek: (seconds) => {
@@ -161,13 +164,18 @@ function vimeoMessage(event: Incoming, frame: unknown): { event?: unknown; data?
   }
 }
 
+// Vimeo's own embed code names its app and asks for these permissions: without them its player can fail to "authorize
+// playback" in a webview.
+const VIMEO_ALLOW = "fullscreen; autoplay; picture-in-picture; encrypted-media";
+
 const vimeo: Player = {
   origin: VIMEO_ORIGIN,
+  allow: VIMEO_ALLOW,
   src: (ref, _origin, start) => {
     if (!isVideo(ref) || ref.site !== "vimeo") return null;
     const hash = ref.hash ? `&h=${ref.hash}` : "";
     const at = typeof start === "number" && Number.isFinite(start) && start >= 0 ? `#t=${Math.min(Math.floor(start), MAX_START)}s` : "";
-    return `${VIMEO_ORIGIN}/video/${ref.id}?dnt=1${hash}${at}`;
+    return `${VIMEO_ORIGIN}/video/${ref.id}?app_id=122963${hash}${at}`;
   },
   listening: () => [JSON.stringify({ method: "addEventListener", value: "timeupdate" })],
   seek: (seconds) =>
@@ -186,6 +194,7 @@ const vimeo: Player = {
 /** A player that is only shown: it has no messages here, so nothing is said to it and nothing is believed from it. */
 const plain = (origin: string, address: (id: string) => string): Player => ({
   origin,
+  allow: VIMEO_ALLOW,
   src: (ref) => (isVideo(ref) ? address(ref.id) : null),
   listening: () => [],
   seek: () => null,
@@ -193,7 +202,8 @@ const plain = (origin: string, address: (id: string) => string): Player => ({
   time: () => null,
 });
 
-const dailymotion = plain("https://www.dailymotion.com", (id) => `https://www.dailymotion.com/embed/video/${id}`);
+// `dailymotion.com/embed/video/<id>` only redirects here, so the player is asked for at its real address.
+const dailymotion = plain("https://geo.dailymotion.com", (id) => `https://geo.dailymotion.com/player.html?video=${id}`);
 const rumble = plain("https://rumble.com", (id) => `https://rumble.com/embed/${id}/`);
 
 const players: Record<Site, Player> = { youtube, vimeo, dailymotion, rumble };

@@ -184,7 +184,7 @@
         {src}
         title={title ? t("video.panelNamed", { title }) : t("video.player.frame")}
         sandbox="allow-scripts allow-same-origin allow-presentation"
-        allow="fullscreen"
+        allow={player.allow}
         referrerpolicy="strict-origin-when-cross-origin"
         class="h-full w-full border-0"
         onload={framed}

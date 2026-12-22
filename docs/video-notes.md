@@ -9,8 +9,8 @@ A YouTube link alone on a line of a [note](editor.md) is shown as a video: the p
 | Site | Links read | Player | Time buttons | Preview | Transcript |
 | --- | --- | --- | --- | --- | --- |
 | YouTube | `watch?v=`, `youtu.be`, `shorts`, `live`, `embed` | `youtube-nocookie.com/embed/<id>` | yes (`postMessage`) | yes | yes |
-| Vimeo | `vimeo.com/<id>`, `vimeo.com/<id>/<hash>` (unlisted), `player.vimeo.com/video/<id>?h=<hash>` | `player.vimeo.com/video/<id>?dnt=1[&h=<hash>]` | yes (player.js `postMessage`) | yes | no |
-| Dailymotion | `dailymotion.com/video/<id>`, `/embed/video/<id>`, `dai.ly/<id>` | `dailymotion.com/embed/video/<id>` | no | yes | no |
+| Vimeo | `vimeo.com/<id>`, `vimeo.com/<id>/<hash>` (unlisted), `player.vimeo.com/video/<id>?h=<hash>` | `player.vimeo.com/video/<id>?app_id=122963[&h=<hash>]` | yes (player.js `postMessage`) | yes | no |
+| Dailymotion | `dailymotion.com/video/<id>`, `/embed/video/<id>`, `dai.ly/<id>` | `geo.dailymotion.com/player.html?video=<id>` (the old `/embed/video/<id>` only redirects there) | no | yes | no |
 | Rumble | `rumble.com/embed/<id>/` only (a video page's id is not its player's id) | `rumble.com/embed/<id>/` | no | no | no |
 
 Dailymotion and Rumble only play: their player messages are not documented for an iframe without their script, and no script is loaded, so a time written in a note skips them (it moves the nearest video above that can be moved). Planned: a paste fallback for a transcript (`transcript_from_paste` in core exists, with no caller yet) and seeking on them once it can be checked in a real window. Vimeo has no public captions without an account, so there is no transcript.
@@ -70,7 +70,7 @@ In the note's text, a `[m:ss]` or `[h:mm:ss]` in plain text (not in code, a link
 
 ## Security notes
 
-See [Security](security.md#video-notes). The content security policy gains `frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.dailymotion.com https://rumble.com` (it was `'none'`) and `img-src 'self' data:`; nothing else in it, and nothing in `capabilities/`, changed. A player's page cannot call the app's commands (Tauri refuses a remote origin); no `remote` capability may be added for these hosts.
+See [Security](security.md#video-notes). The content security policy gains `frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://geo.dailymotion.com https://rumble.com` (it was `'none'`) and `img-src 'self' data:`; nothing else in it, and nothing in `capabilities/`, changed. A player's page cannot call the app's commands (Tauri refuses a remote origin); no `remote` capability may be added for these hosts.
 
 ## Planned
 
