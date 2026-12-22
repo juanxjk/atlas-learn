@@ -594,6 +594,21 @@ fn open_link(link: Link) -> Reply<()> {
     })
 }
 
+/// Opens the page of a video whose player cannot be shown in a note (Dailymotion) in the system browser, on the user's
+/// click. The window sends a site and an id; the address is built here from the checked id.
+#[tauri::command(async)]
+fn open_video(site: String, video_id: String) -> Reply<()> {
+    let url = atlas_video::Site::parse(&site)
+        .and_then(|site| atlas_video::watch_url(site, &video_id))
+        .ok_or_else(|| fail("rejected", "that video cannot be opened"))?;
+    open::that_detached(url).map_err(|_| Failure {
+        message: "Could not open the browser. Copy the address instead.".into(),
+        details: Vec::new(),
+        code: "browser",
+        params: BTreeMap::new(),
+    })
+}
+
 /// The instructions an AI agent follows to write content, for the options chosen on the Import screen.
 #[tauri::command]
 fn import_prompt(options: prompt::Options) -> Reply<String> {
@@ -940,7 +955,8 @@ fn main() {
             set_agent_access,
             agent_batches,
             undo_batch,
-            open_link
+            open_link,
+            open_video
         ])
         .run(tauri::generate_context!())
         .expect("could not start Atlas Learn");

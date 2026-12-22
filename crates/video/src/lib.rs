@@ -14,5 +14,5 @@ pub mod transport;
 pub use fetch::{FetchError, fetch_with_title};
 pub use http::Https;
 pub use link::{LinkError, parse_link};
-pub use preview::{Preview, Site, fetch_preview};
+pub use preview::{Preview, Site, fetch_preview, watch_url};
 pub use transport::{MAX_BODY_BYTES, Response, Transport, TransportError};

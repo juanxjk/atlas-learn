@@ -208,8 +208,8 @@ const plain = (origin: string, address: (id: string) => string): Player => ({
   time: () => null,
 });
 
-// `dailymotion.com/embed/video/<id>` only redirects here, so the player is asked for at its real address.
-const dailymotion = plain("https://geo.dailymotion.com", (id) => `https://geo.dailymotion.com/player.html?video=${id}`);
+// Dailymotion has no player here (see `VideoBlock.svelte`): its embed needs a Player ID of the page's own, so nothing is built.
+const dailymotion: Player = { ...plain("https://www.dailymotion.com", () => ""), src: () => null };
 const rumble = plain("https://rumble.com", (id) => `https://rumble.com/embed/${id}/`);
 
 const players: Record<Site, Player> = { youtube, vimeo, dailymotion, rumble };
