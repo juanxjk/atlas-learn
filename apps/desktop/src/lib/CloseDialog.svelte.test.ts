@@ -78,6 +78,17 @@ describe("closing the window", () => {
     expect(destroy).not.toHaveBeenCalled();
   });
 
+  it("gives the focus back to where the reader was typing", async () => {
+    const field = document.body.appendChild(document.createElement("textarea"));
+    field.focus();
+    unsaved.dirty = true;
+    close();
+    press("[data-keep]");
+    await Promise.resolve();
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
   it("asks once however often close is pressed, and closes once", () => {
     unsaved.dirty = true;
     unsaved.pending = () => {};
