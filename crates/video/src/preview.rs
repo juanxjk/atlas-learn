@@ -1,15 +1,37 @@
 //! The title and the picture of a video, to show before it is played.
 //!
-//! Two requests: the public oEmbed address (the title, as for a transcript) and the picture at
-//! `https://i.ytimg.com/vi/<id>/mqdefault.jpg`, built from the checked id only. The picture is kept
-//! only if it is a small JPEG, and is handed over as a `data:` URL so that the page loads nothing from
-//! the web. A picture that fails is simply left out; a title that fails is the error.
+//! Two requests. The title comes from the public oEmbed address of the site. The picture of a YouTube video is at
+//! `https://i.ytimg.com/vi/<id>/mqdefault.jpg`, built from the checked id; for Vimeo and Dailymotion the oEmbed
+//! answer names the picture, and its address is used only if it is on that site's picture host, written with plain
+//! characters and no query. The picture is kept only if it is a small JPEG, and is handed over as a `data:` URL so
+//! that the page loads nothing from the web. A picture that fails is simply left out; a title that fails is the error.
 
 use atlas_core::video_notes::is_video_id;
+use serde_json::Value;
 
 use crate::fetch::{FetchError, ok, title_of};
 use crate::link::oembed_url;
 use crate::transport::Transport;
+
+/// The sites a preview can be had for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Site {
+    Youtube,
+    Vimeo,
+    Dailymotion,
+}
+
+impl Site {
+    /// From the name the interface uses.
+    pub fn parse(name: &str) -> Option<Site> {
+        match name {
+            "youtube" => Some(Site::Youtube),
+            "vimeo" => Some(Site::Vimeo),
+            "dailymotion" => Some(Site::Dailymotion),
+            _ => None,
+        }
+    }
+}
 
 /// The heaviest picture kept, in bytes (a 320 by 180 JPEG is about 10 thousand).
 const MAX_PICTURE_BYTES: usize = 200_000;
@@ -20,6 +42,23 @@ pub struct Preview {
     pub title: String,
     /// `data:image/jpeg;base64,…`, or `None` when there is no usable picture.
     pub thumbnail: Option<String>,
+}
+
+/// A Vimeo id: digits. The hash of an unlisted video: letters and digits.
+pub fn is_vimeo_id(id: &str) -> bool {
+    (1..=12).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit())
+}
+
+pub fn is_vimeo_hash(hash: &str) -> bool {
+    (6..=20).contains(&hash.len()) && hash.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+/// A Dailymotion id: letters and digits, such as `x8abc12`.
+pub fn is_dailymotion_id(id: &str) -> bool {
+    (5..=12).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
 }
 
 fn picture_url(id: &str) -> String {
@@ -49,20 +88,97 @@ fn is_jpeg(bytes: &[u8]) -> bool {
     bytes.len() > 4 && bytes[..3] == [0xFF, 0xD8, 0xFF] && bytes.ends_with(&[0xFF, 0xD9])
 }
 
-/// The title and picture of a video. Only the id is sent.
-pub fn fetch_preview(transport: &dyn Transport, video_id: &str) -> Result<Preview, FetchError> {
-    if !is_video_id(video_id) {
-        return Err(FetchError::Malformed);
-    }
-    let oembed = oembed_url(video_id).ok_or(FetchError::Malformed)?;
-    let title = title_of(&ok(transport.get(&oembed)?)?)?;
-    let thumbnail = transport
-        .get(&picture_url(video_id))
+/// Whether the picture address an oEmbed answer gave is one that may be asked: the site's own picture host, plain
+/// characters, no query, no fragment. (The transport checks the host again.)
+fn picture_address_ok(site: Site, url: &str) -> bool {
+    let host_ok = match site {
+        Site::Vimeo => url.starts_with("https://i.vimeocdn.com/"),
+        Site::Dailymotion => url
+            .strip_prefix("https://")
+            .and_then(|r| r.split('/').next())
+            .is_some_and(|h| h.ends_with(".dmcdn.net")),
+        Site::Youtube => false,
+    };
+    host_ok
+        && url.len() <= 300
+        && !url.contains("..")
+        && url.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b':' | b'/' | b'.' | b'-' | b'_' | b'~' | b'%')
+        })
+}
+
+fn oembed_picture(body: &[u8]) -> Option<String> {
+    let value: Value = serde_json::from_slice(body).ok()?;
+    value.get("thumbnail_url")?.as_str().map(str::to_string)
+}
+
+fn encode(url: &str) -> String {
+    url.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+fn jpeg_data_url(transport: &dyn Transport, url: &str) -> Option<String> {
+    transport
+        .get(url)
         .ok()
         .and_then(|r| ok(r).ok())
         .filter(|b| b.len() <= MAX_PICTURE_BYTES && is_jpeg(b))
-        .map(|b| format!("data:image/jpeg;base64,{}", base64(&b)));
-    Ok(Preview { title, thumbnail })
+        .map(|b| format!("data:image/jpeg;base64,{}", base64(&b)))
+}
+
+/// The title and picture of a video. Only the id (and the hash of an unlisted Vimeo video) is sent.
+pub fn fetch_preview(
+    transport: &dyn Transport,
+    site: Site,
+    video_id: &str,
+    hash: Option<&str>,
+) -> Result<Preview, FetchError> {
+    match site {
+        Site::Youtube => {
+            if !is_video_id(video_id) {
+                return Err(FetchError::Malformed);
+            }
+            let oembed = oembed_url(video_id).ok_or(FetchError::Malformed)?;
+            let title = title_of(&ok(transport.get(&oembed)?)?)?;
+            let thumbnail = jpeg_data_url(transport, &picture_url(video_id));
+            Ok(Preview { title, thumbnail })
+        }
+        Site::Vimeo | Site::Dailymotion => {
+            let page = match site {
+                Site::Vimeo => {
+                    if !is_vimeo_id(video_id) || hash.is_some_and(|h| !is_vimeo_hash(h)) {
+                        return Err(FetchError::Malformed);
+                    }
+                    let tail = hash.map_or(String::new(), |h| format!("/{h}"));
+                    format!(
+                        "https://vimeo.com/api/oembed.json?url={}",
+                        encode(&format!("https://vimeo.com/{video_id}{tail}"))
+                    )
+                }
+                _ => {
+                    if !is_dailymotion_id(video_id) {
+                        return Err(FetchError::Malformed);
+                    }
+                    format!(
+                        "https://www.dailymotion.com/services/oembed?format=json&url={}",
+                        encode(&format!("https://www.dailymotion.com/video/{video_id}"))
+                    )
+                }
+            };
+            let body = ok(transport.get(&page)?)?;
+            let title = title_of(&body)?;
+            let thumbnail = oembed_picture(&body)
+                .filter(|u| picture_address_ok(site, u))
+                .and_then(|u| jpeg_data_url(transport, &u));
+            Ok(Preview { title, thumbnail })
+        }
+    }
 }
 
 #[cfg(test)]
@@ -116,7 +232,7 @@ mod tests {
                 body(&JPEG),
             ),
         ]);
-        let preview = fetch_preview(&fake, ID).unwrap();
+        let preview = fetch_preview(&fake, Site::Youtube, ID, None).unwrap();
         assert_eq!(preview.title, "A talk");
         assert_eq!(
             preview.thumbnail.as_deref(),
@@ -145,13 +261,21 @@ mod tests {
             Err(TransportError::Offline),
         ] {
             let fake = Fake(vec![title.clone(), ("https://i.ytimg.com/", picture)]);
-            assert_eq!(fetch_preview(&fake, ID).unwrap().thumbnail, None);
+            assert_eq!(
+                fetch_preview(&fake, Site::Youtube, ID, None)
+                    .unwrap()
+                    .thumbnail,
+                None
+            );
         }
         let fake = Fake(vec![(
             "https://www.youtube.com/oembed?",
             Err(TransportError::Offline),
         )]);
-        assert_eq!(fetch_preview(&fake, ID), Err(FetchError::Offline));
+        assert_eq!(
+            fetch_preview(&fake, Site::Youtube, ID, None),
+            Err(FetchError::Offline)
+        );
     }
 
     #[test]
@@ -159,9 +283,88 @@ mod tests {
         let fake = Fake(vec![]);
         for bad in ["", "short", "abc?list=PL", "../../etc/pw"] {
             assert_eq!(
-                fetch_preview(&fake, bad),
+                fetch_preview(&fake, Site::Youtube, bad, None),
                 Err(FetchError::Malformed),
                 "{bad:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn vimeo_and_dailymotion_take_the_picture_from_their_own_host_only() {
+        let vimeo = |thumb: &str| {
+            Fake(vec![
+                (
+                    "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F76979871",
+                    body(format!(r#"{{"title":"V","thumbnail_url":"{thumb}"}}"#).as_bytes()),
+                ),
+                ("https://i.vimeocdn.com/", body(&JPEG)),
+                ("https://evil.test/", body(&JPEG)),
+            ])
+        };
+        let good = fetch_preview(
+            &vimeo("https://i.vimeocdn.com/video/1_295x166.jpg"),
+            Site::Vimeo,
+            "76979871",
+            None,
+        )
+        .unwrap();
+        assert_eq!(good.title, "V");
+        assert!(good.thumbnail.is_some());
+        for bad in [
+            "https://evil.test/x.jpg",
+            "https://i.vimeocdn.com.evil.test/x.jpg",
+            "https://i.vimeocdn.com/video/../x.jpg",
+            "https://i.vimeocdn.com/x.jpg?a=b",
+            "http://i.vimeocdn.com/x.jpg",
+        ] {
+            assert_eq!(
+                fetch_preview(&vimeo(bad), Site::Vimeo, "76979871", None)
+                    .unwrap()
+                    .thumbnail,
+                None,
+                "{bad}"
+            );
+        }
+        let daily = Fake(vec![
+            (
+                "https://www.dailymotion.com/services/oembed?",
+                body(br#"{"title":"D","thumbnail_url":"https://s1.dmcdn.net/v/a/x240"}"#),
+            ),
+            ("https://s1.dmcdn.net/", body(&JPEG)),
+        ]);
+        let found = fetch_preview(&daily, Site::Dailymotion, "x8abc12", None).unwrap();
+        assert_eq!(
+            (found.title.as_str(), found.thumbnail.is_some()),
+            ("D", true)
+        );
+    }
+
+    #[test]
+    fn an_unlisted_vimeo_hash_is_asked_with_the_video_and_bad_ids_ask_nothing() {
+        let fake = Fake(vec![(
+            "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F76979871%2Fabcdef1234",
+            body(br#"{"title":"U"}"#),
+        )]);
+        assert_eq!(
+            fetch_preview(&fake, Site::Vimeo, "76979871", Some("abcdef1234"))
+                .unwrap()
+                .title,
+            "U"
+        );
+        let none = Fake(vec![]);
+        for (site, id, hash) in [
+            (Site::Vimeo, "abc", None),
+            (Site::Vimeo, "", None),
+            (Site::Vimeo, "12345", Some("short")),
+            (Site::Vimeo, "12345", Some("bad/hash!")),
+            (Site::Dailymotion, "X8ABC12", None),
+            (Site::Dailymotion, "a/b", None),
+        ] {
+            assert_eq!(
+                fetch_preview(&none, site, id, hash),
+                Err(FetchError::Malformed),
+                "{id:?} {hash:?}"
             );
         }
     }

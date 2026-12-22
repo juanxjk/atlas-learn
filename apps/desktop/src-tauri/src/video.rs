@@ -7,7 +7,7 @@ use std::sync::Mutex;
 
 use atlas_core::Error;
 use atlas_core::video_notes::{VideoNote, is_lang, is_video_id};
-use atlas_video::{FetchError, Https, LinkError, fetch_preview, fetch_with_title};
+use atlas_video::{FetchError, Https, LinkError, Site, fetch_preview, fetch_with_title};
 use serde::Serialize;
 
 use crate::{App, Failure, Reply, fail};
@@ -97,13 +97,19 @@ pub struct VideoPreview {
     thumbnail: Option<String>,
 }
 
-/// The title and picture of a video, from YouTube; nothing is stored. Only the video id is sent. The interface
-/// asks for this by itself when the person has not turned previews off in Settings.
-pub fn preview(video_id: &str) -> Reply<VideoPreview> {
-    if !is_video_id(video_id) {
-        return Err(Error::Rejected("that is not a YouTube video id".into()).into());
-    }
-    let found = fetch_preview(&Https::new(), video_id)?;
+/// The title and picture of a video (`site` is `youtube`, `vimeo` or `dailymotion`), from that site; nothing is
+/// stored. Only the video id (and an unlisted Vimeo video's hash) is sent. The interface asks for this by itself when
+/// the person has not turned previews off in Settings.
+pub fn preview(site: &str, video_id: &str, hash: Option<&str>) -> Reply<VideoPreview> {
+    let Some(site) = Site::parse(site) else {
+        return Err(Error::Rejected("that site is not supported".into()).into());
+    };
+    let found = fetch_preview(
+        &Https::new(),
+        site,
+        video_id,
+        hash.filter(|h| !h.is_empty()),
+    )?;
     Ok(VideoPreview {
         title: found.title,
         thumbnail: found.thumbnail,

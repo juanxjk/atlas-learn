@@ -1,4 +1,4 @@
-//! The real transport: HTTPS to `www.youtube.com`, and to `i.ytimg.com/vi/` for a thumbnail.
+//! The real transport: HTTPS to `www.youtube.com`, and to the few addresses of the previews (see [`allowed`]).
 
 use std::io;
 use std::time::Duration;
@@ -16,8 +16,31 @@ const USER_AGENT: &str = "atlas-learn";
 const ACCEPT: &str = "application/json";
 /// The one host a request goes to.
 pub const HOST: &str = "www.youtube.com";
-/// The only other address asked: the pictures of videos.
-pub const THUMBNAIL_PREFIX: &str = "https://i.ytimg.com/vi/";
+
+/// Whether an address may be asked at all: `www.youtube.com`, and for a preview the picture of a YouTube video, the
+/// oEmbed address of Vimeo and of Dailymotion, and the picture hosts of those two. Plain ASCII host (no user name,
+/// port or look-alike), `https` only, and nothing else.
+pub fn allowed(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let (host, path) = rest.split_once('/').map_or((rest, ""), |(h, p)| (h, p));
+    if host.is_empty()
+        || !host
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-')
+    {
+        return false;
+    }
+    match host {
+        HOST => true,
+        "i.ytimg.com" => path.starts_with("vi/"),
+        "vimeo.com" => path.starts_with("api/oembed.json?"),
+        "i.vimeocdn.com" => true,
+        "www.dailymotion.com" => path.starts_with("services/oembed?"),
+        _ => host.len() > ".dmcdn.net".len() && host.ends_with(".dmcdn.net"),
+    }
+}
 
 /// Gets from YouTube over HTTPS. Redirects are never followed and a status is never an error, so
 /// the caller sees exactly what came back.
@@ -59,10 +82,7 @@ impl Default for Https {
 
 impl Https {
     fn check(&self, url: &str) -> Result<(), TransportError> {
-        if self.fixed_host
-            && !url.starts_with(&format!("https://{HOST}/"))
-            && !url.starts_with(THUMBNAIL_PREFIX)
-        {
+        if self.fixed_host && !allowed(url) {
             return Err(TransportError::Insecure);
         }
         Ok(())
@@ -191,6 +211,20 @@ mod tests {
         bytes
     }
 
+    #[test]
+    fn the_few_preview_addresses_are_allowed() {
+        for url in [
+            "https://www.youtube.com/oembed?x",
+            "https://i.ytimg.com/vi/abcDEF_12-x/mqdefault.jpg",
+            "https://vimeo.com/api/oembed.json?url=x",
+            "https://i.vimeocdn.com/video/123_295x166.jpg",
+            "https://www.dailymotion.com/services/oembed?url=x",
+            "https://s1.dmcdn.net/v/abc/x240",
+        ] {
+            assert!(allowed(url), "{url}");
+        }
+    }
+
     const SECOND: Duration = Duration::from_secs(5);
 
     #[test]
@@ -208,6 +242,14 @@ mod tests {
             "https://i.ytimg.com.evil.com/vi/x.jpg",
             "https://i.ytimg.com@evil.test/vi/x.jpg",
             "http://i.ytimg.com/vi/x.jpg",
+            "https://vimeo.com/other",
+            "https://vimeo.com.evil.com/api/oembed.json?x",
+            "https://www.dailymotion.com/video/x1",
+            "https://evildmcdn.net/x.jpg",
+            "https://.dmcdn.net/x.jpg",
+            "https://s1.dmcdn.net.evil.com/x.jpg",
+            "https://s1.dmcdn.net:444/x.jpg",
+            "https://I.VIMEOCDN.COM/x.jpg",
         ] {
             assert_eq!(real.get(url).err(), Some(TransportError::Insecure), "{url}");
         }

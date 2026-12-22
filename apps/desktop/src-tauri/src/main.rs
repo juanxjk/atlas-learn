@@ -349,8 +349,12 @@ fn video_transcript(
 
 /// The title and picture of a video, to show before it plays. Only the video id is sent.
 #[tauri::command(async)]
-fn video_preview(video_id: String) -> Reply<video::VideoPreview> {
-    video::preview(&video_id)
+fn video_preview(
+    site: String,
+    video_id: String,
+    hash: Option<String>,
+) -> Reply<video::VideoPreview> {
+    video::preview(&site, &video_id, hash.as_deref())
 }
 
 /// The notes of a note's highlights, kept apart from its text.
