@@ -2,7 +2,8 @@
 
 ## Read and edit
 
-- Open a topic and use **Browse** to see its notes, cards and questions.
+- Open a topic and use **Browse** to see its notes, cards, questions and challenges.
+- A challenge there shows its example calls and results, and how many tests are hidden. Choose **Open challenge** to solve it.
 - Choose **Edit** on an item to change it, then **Save**.
 
 ## Drill

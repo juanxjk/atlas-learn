@@ -236,6 +236,8 @@ export const ptBR: Record<Entry, string> = {
   "browse.answer": "Resposta",
   "browse.drawing": "Desenho",
   "browse.challenge": "Desafio ({difficulty})",
+  "browse.hiddenTests.one": "{count} teste oculto.",
+  "browse.hiddenTests.other": "{count} testes ocultos.",
   "browse.openChallenge": "Abrir desafio",
   "browse.question": "Questão",
   "browse.optionsAnswer": "Opções e resposta",

@@ -34,7 +34,7 @@ Challenges are never drilled or examined and never get a schedule.
 - Run examples tries the visible tests and records nothing. Submit tries all and records the attempt.
 - Hidden tests report only pass or fail, time and a generic error: no message or printed text written by the solution, which could quote the input. Hidden means not shown: the tests are the user's own data.
 - A function name that is already a built-in of the interpreter is refused before the source loads, so a built-in is never judged in place of a solution. The import format keeps the same list, checked by a runner test.
-- Browsing a topic sends only a challenge's title, prompt and difficulty to the interface.
+- Browsing a topic sends a challenge's title, prompt, difficulty, function name, whether the order of the result matters, its visible tests (the examples) and the number of hidden ones. Hidden arguments and expected values are not sent; the list and the challenge page get both from the same function (`split_tests`). A long value scrolls in its own box.
 
 ## Imported code
 

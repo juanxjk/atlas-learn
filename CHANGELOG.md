@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- A challenge in a topic shows its example inputs and expected outputs, and how many tests are hidden.
 - Closing the window, or Quit on macOS, now asks first when unsaved text, Scratchpad text or challenge solutions would be lost.
 - For contributors: `node scripts/coverage.mjs` reports the test coverage of the interface and the Rust code, and lists the files no test covers.
 - Up and down arrows on each topic in the sidebar reorder it without opening its menu.
@@ -106,6 +107,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- Challenge examples and results keep repeated spaces, and right-to-left arguments stay in their own order.
 - In a topic, the buttons at the bottom of each item reach the card's edge instead of leaving a gap under the learned button.
 - Help, Settings and the README now say when the app goes online and which sites it contacts, including the video titles and pictures it fetches by itself.
 - A quick run no longer makes the output, Run and Stop flicker, in the code editor or under a note's code.

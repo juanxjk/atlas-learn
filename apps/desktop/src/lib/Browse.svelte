@@ -12,6 +12,7 @@
   import Trophy from "@lucide/svelte/icons/trophy";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { failure, type CodeFile, type CodeItem, type Drawing, type Item, type Language } from "./api";
+  import ChallengeExamples from "./ChallengeExamples.svelte";
   import CodeItemEditor from "./CodeItemEditor.svelte";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
@@ -320,6 +321,13 @@
       {@render type(Trophy, t("browse.challenge", { difficulty: difficultyText(content.difficulty) }), false)}
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <Markdown source={content.prompt} />
+      <ChallengeExamples
+        fn={content.function}
+        examples={content.examples}
+        anyOrder={content.any_order}
+        hiddenNote={content.hidden ? t("browse.hiddenTests", { count: content.hidden }) : t("runner.noHidden")}
+        level={4}
+      />
       <div class="card-actions"><button class="btn" onclick={() => openChallenge(item.id)}>{t("browse.openChallenge")}</button></div>
     {:else}
       {@render type(CircleQuestionMark, t("browse.question"), isLearned(item))}

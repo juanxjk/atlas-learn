@@ -76,7 +76,7 @@ describe("the header of an item", () => {
       item(1, { type: "note", title: "N", body: "text", tags: [] }),
       item(2, { type: "card", front: "f", back: "b", tags: [] }),
       item(3, { type: "multiple_choice", prompt: "p", options: [], tags: [] }),
-      item(4, { type: "challenge", title: "C", prompt: "p", difficulty: "easy" }),
+      item(4, { type: "challenge", title: "C", prompt: "p", difficulty: "easy", function: "f", any_order: false, examples: [], hidden: 0 }),
       item(5, { type: "drawing", title: "D" }),
       item(6, { type: "code", title: "S", description: "", files: [] }),
     ];
@@ -135,5 +135,84 @@ describe("the copy button of a note", () => {
     stored = [{ id: 3, revision: 1, learned_at: null, content: { type: "card", front: "f", back: "b", tags: [] } } as unknown as Item];
     const target = await open();
     expect(target.querySelector('button[aria-label="Copy as Markdown"]')).toBeNull();
+  });
+});
+
+describe("a challenge in the list", () => {
+  const challenge = (over: object = {}) =>
+    ({
+      id: 1,
+      revision: 1,
+      learned_at: null,
+      content: {
+        type: "challenge",
+        title: "Join",
+        prompt: "Join them.",
+        difficulty: "easy",
+        function: "join",
+        any_order: false,
+        examples: [{ args: ['"a"', '"b"'], expected: '"ab"' }],
+        hidden: 2,
+        ...over,
+      },
+    }) as unknown as Item;
+  const values = (target: HTMLElement) => [...target.querySelectorAll("dl.example-list code")].map((c) => c.textContent);
+
+  it("shows its examples under its title, and how many tests are hidden", async () => {
+    stored = [challenge()];
+    const target = await open();
+    expect(target.querySelector("h4")!.textContent).toBe("Examples");
+    expect(values(target)).toEqual(['join("a", "b")', '"ab"']);
+    expect(target.textContent).toContain("2 hidden tests.");
+    expect(target.textContent).not.toContain("Submit");
+    expect(target.textContent).not.toContain("does not matter");
+  });
+
+  it("counts none, one and two hidden tests in each language", async () => {
+    const texts = {
+      en: ["There are no hidden tests.", "1 hidden test.", "2 hidden tests."],
+      "pt-BR": ["Não há testes ocultos.", "1 teste oculto.", "2 testes ocultos."],
+      es: ["No hay pruebas ocultas.", "1 prueba oculta.", "2 pruebas ocultas."],
+    } as const;
+    for (const locale of ["en", "pt-BR", "es"] as const) {
+      setLocale(locale);
+      for (const [hidden, text] of texts[locale].entries()) {
+        stored = [challenge({ hidden })];
+        const target = await open();
+        expect(target.textContent).toContain(text);
+        target.remove();
+      }
+    }
+  });
+
+  it("says when the order does not matter", async () => {
+    stored = [challenge({ any_order: true })];
+    expect((await open()).textContent).toContain("The order of the returned list does not matter.");
+  });
+
+  it("shows values as plain text, each argument isolated, with its spaces", async () => {
+    const markup = '"<img src=x onerror=alert(1)> **b** [x](javascript:alert(1)) $x$"';
+    const hebrew = ['"שלום"', '"a  b"'];
+    stored = [
+      challenge({
+        examples: [
+          { args: [markup], expected: markup },
+          { args: hebrew, expected: "null" },
+          { args: hebrew, expected: "null" },
+        ],
+      }),
+    ];
+    const target = await open();
+    const call = `join(${hebrew.join(", ")})`;
+    expect(values(target)).toEqual([`join(${markup})`, markup, call, "null", call, "null"]);
+    expect(target.querySelector("dl.example-list :is(img, a, strong, .katex)")).toBeNull();
+    const second = target.querySelectorAll("dl.example-list")[1].querySelector("dd code")!;
+    expect([...second.querySelectorAll("bdi")].map((b) => b.textContent)).toEqual(hebrew);
+  });
+
+  it("lets the keyboard reach a long value, and adds no stop for a short one", async () => {
+    stored = [challenge({ examples: [{ args: ['"a"'], expected: `"${"x".repeat(300)}"` }] })];
+    const target = await open();
+    expect([...target.querySelectorAll("dl.example-list dd")].map((d) => d.getAttribute("tabindex"))).toEqual([null, "0"]);
   });
 });

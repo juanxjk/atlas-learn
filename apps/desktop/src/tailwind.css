@@ -135,6 +135,10 @@
   & dd {
     @apply m-0 max-h-32 min-w-0 overflow-auto text-[.85rem] [overflow-wrap:anywhere];
   }
+  /* Spaces are part of a value: "a  b" is not "a b". */
+  & dd code {
+    @apply whitespace-pre-wrap;
+  }
 }
 
 @utility btn-sm {

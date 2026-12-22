@@ -8,6 +8,8 @@
   import { draftKey, drafts, dropOldDrafts } from "./drafts.svelte";
   import { codeSpans, t } from "./i18n.svelte";
   import { difficultyText, formatTime, statusText, summary } from "./judging";
+  import CallText from "./CallText.svelte";
+  import ChallengeExamples from "./ChallengeExamples.svelte";
   import Markdown from "./Markdown.svelte";
   import { createRunSession, runnerError } from "./runSession.svelte";
   import CodeWorkbench from "./CodeWorkbench.svelte";
@@ -84,7 +86,6 @@
     setTimeout(() => document.querySelector<HTMLElement>(".solution .cm-content")?.focus(), 0);
   }
 
-  const call = (args: string[]) => `${challenge?.function}(${args.join(", ")})`;
   const LEVEL: Record<string, string> = { easy: "text-good", medium: "text-accent", hard: "text-bad" };
   const VERDICT: Record<string, string> = {
     passed: "text-good",
@@ -119,19 +120,13 @@
     <div class="grid grid-cols-[minmax(0,1fr)] gap-3 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] min-[900px]:grid-rows-[minmax(0,3fr)_minmax(8rem,2fr)] min-[900px]:[grid-template-areas:'description_solution'_'description_results'] min-[1500px]:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_minmax(0,4fr)] min-[1500px]:grid-rows-[minmax(0,1fr)] min-[1500px]:[grid-template-areas:'description_solution_results']">
       <section class="panel m-0 min-[900px]:min-h-0 min-[900px]:overflow-auto min-[900px]:[grid-area:description]" aria-label={t("runner.description")}>
         <Markdown source={challenge.prompt} />
-        {#if challenge.any_order}<p class="text-muted">{t("runner.anyOrder")}</p>{/if}
-        <h3>{t("runner.examples")}</h3>
-        {#each challenge.examples as example}
-          <dl class="example-list">
-            <dt>{t("runner.call")}</dt>
-            <dd><code>{call(example.args)}</code></dd>
-            <dt>{t("runner.returns")}</dt>
-            <dd><code>{example.expected}</code></dd>
-          </dl>
-        {/each}
-        <p class="text-muted">
-          {challenge.hidden ? t("runner.hidden", { count: challenge.hidden }) : t("runner.noHidden")}
-        </p>
+        <ChallengeExamples
+          fn={challenge.function}
+          examples={challenge.examples}
+          anyOrder={challenge.any_order}
+          hiddenNote={challenge.hidden ? t("runner.hidden", { count: challenge.hidden }) : t("runner.noHidden")}
+          level={3}
+        />
         <details>
           <summary>{t("runner.valuesTitle")}</summary>
           <p class="text-muted">
@@ -202,12 +197,12 @@
                   {#if test.args}
                     <dl class="example-list">
                       <dt>{t("runner.call")}</dt>
-                      <dd><code>{call(test.args)}</code></dd>
+                      <dd><code><CallText fn={challenge.function} args={test.args} /></code></dd>
                       <dt>{t("runner.expected")}</dt>
-                      <dd><code>{test.expected}</code></dd>
+                      <dd><code><bdi>{test.expected}</bdi></code></dd>
                       {#if test.got !== null}
                         <dt>{t("runner.got")}</dt>
-                        <dd><code>{test.got}</code></dd>
+                        <dd><code><bdi>{test.got}</bdi></code></dd>
                       {/if}
                       {#if test.output}
                         <dt>{t("runner.printed")}</dt>

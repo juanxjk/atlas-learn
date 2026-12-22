@@ -64,6 +64,21 @@ pub struct Example {
     pub expected: String,
 }
 
+/// The tests that may be shown, and how many others there are. The topic list and the challenge
+/// page both get theirs here. Run results are filtered by the judge.
+pub(crate) fn split_tests(tests: &[TestCase]) -> (Vec<Example>, usize) {
+    let examples: Vec<Example> = tests
+        .iter()
+        .filter(|t| !t.hidden)
+        .map(|t| Example {
+            args: t.args.iter().map(ToString::to_string).collect(),
+            expected: t.expected.to_string(),
+        })
+        .collect();
+    let hidden = tests.len() - examples.len();
+    (examples, hidden)
+}
+
 /// Everything needed to check a solution. It stays in the app.
 #[derive(Debug)]
 pub struct ChallengeTests {
@@ -159,15 +174,7 @@ impl Db {
         else {
             return Err(Error::Rejected("this item is not a challenge".into()));
         };
-        let hidden = tests.iter().filter(|t| t.hidden).count();
-        let examples = tests
-            .iter()
-            .filter(|t| !t.hidden)
-            .map(|t| Example {
-                args: t.args.iter().map(ToString::to_string).collect(),
-                expected: t.expected.to_string(),
-            })
-            .collect();
+        let (examples, hidden) = split_tests(&tests);
         Ok(ChallengeView {
             summary,
             revision,
