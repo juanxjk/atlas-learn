@@ -10,4 +10,6 @@ export const STARTER: Record<Language, string> = {
 export const scratch = $state({
   language: "lua" as Language,
   source: { ...STARTER } as Record<Language, string>,
+  /** The last text put there that can be had again: an example, a note's code or what was saved. */
+  clean: { ...STARTER } as Record<Language, string>,
 });

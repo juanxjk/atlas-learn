@@ -50,7 +50,7 @@
     /** True for text that will be saved as a file, so the saved size limit is shown too. */
     saved?: boolean;
     /** Shows the Examples picker, after `lead`. `starter` is the text the screen begins with, which may be replaced without asking. Omitted, as on the challenge page, there is none. */
-    examples?: { starter?: string };
+    examples?: { starter?: string; replaced?: (text: string) => void };
     /** The toolbar's left side, and what goes before and after the Stop and Run buttons. */
     lead?: Snippet;
     before?: Snippet;
@@ -89,7 +89,11 @@
           language={language_}
           starter={examples.starter}
           getText={() => editor?.getText() ?? ""}
-          replace={(text) => editor?.replaceText(text) ?? false}
+          replace={(text) => {
+            const done = editor?.replaceText(text) ?? false;
+            if (done) examples.replaced?.(text);
+            return done;
+          }}
           busy={session.slow}
           locked={status?.lineBreak === "mixed"}
           inactive={!active}

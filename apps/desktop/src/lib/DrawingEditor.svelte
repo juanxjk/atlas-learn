@@ -34,6 +34,7 @@
   // svelte-ignore state_referenced_locally
   const firstTitle = title;
   $effect(() => {
+    void unsaved.discards;
     unsaved.dirty = changed || title !== firstTitle;
   });
 

@@ -54,7 +54,7 @@
     const now = lines(workbench.getText());
     if (now === lines(code.text)) return;
     if (now.trim() === "" || now === lines(STARTER[code.language])) {
-      workbench.replaceText(code.text);
+      put(code.text);
       return;
     }
     asking = code.text;
@@ -62,10 +62,15 @@
     confirm?.querySelector<HTMLElement>("[data-cancel]")?.focus();
   }
 
+  // Text from a note can be had again, so closing the app does not ask about it until it is edited.
+  function put(text: string) {
+    if (workbench?.replaceText(text)) scratch.clean[scratch.language] = text;
+  }
+
   function answer(replace: boolean) {
     const text = asking;
     asking = null;
-    if (replace && text !== null) workbench?.replaceText(text);
+    if (replace && text !== null) put(text);
   }
 
   // Changing the language rebuilds the editor and its toolbar, so the choice gets the focus back.
@@ -120,7 +125,7 @@
       change={(text) => (scratch.source[scratch.language] = text)}
       {session}
       {run}
-      examples={{ starter: STARTER[scratch.language] }}
+      examples={{ starter: STARTER[scratch.language], replaced: (text) => (scratch.clean[scratch.language] = text) }}
     >
       {#snippet lead()}
         <label>
@@ -144,8 +149,9 @@
     language={scratch.language}
     source={scratch.source[scratch.language]}
     close={() => (saving = false)}
-    saved={(path) => {
+    saved={(path, language, source) => {
       saving = false;
+      scratch.clean[language] = source;
       savedTo = path;
       saved();
     }}

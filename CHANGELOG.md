@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Closing the window, or Quit on macOS, now asks first when unsaved text, Scratchpad text or challenge solutions would be lost.
 - For contributors: `node scripts/coverage.mjs` reports the test coverage of the interface and the Rust code, and lists the files no test covers.
 - Up and down arrows on each topic in the sidebar reorder it without opening its menu.
 - Each item in a topic shows an icon for its type: note, card, question, challenge, drawing or code.

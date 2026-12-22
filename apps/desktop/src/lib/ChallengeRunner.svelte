@@ -5,7 +5,7 @@
   import { onDestroy, onMount } from "svelte";
   import { failure, type Challenge, type ChallengeRun, type Language } from "./api";
   import { useApi } from "./context";
-  import { draftKey, drafts } from "./drafts.svelte";
+  import { draftKey, drafts, dropOldDrafts } from "./drafts.svelte";
   import { codeSpans, t } from "./i18n.svelte";
   import { difficultyText, formatTime, statusText, summary } from "./judging";
   import Markdown from "./Markdown.svelte";
@@ -41,7 +41,13 @@
   let headline = $derived(result ? summary(result.run, result.submitted) : null);
 
   onMount(() => {
-    api.challenge(id).then((v) => (challenge = v), (e) => (error = failure(e).message));
+    api.challenge(id).then(
+      (v) => {
+        dropOldDrafts(profile, v.id, v.revision);
+        challenge = v;
+      },
+      (e) => (error = failure(e).message),
+    );
   });
 
   // Leaving the screen does not leave a script behind.
@@ -139,7 +145,10 @@
           <CodeWorkbench
             initial={source}
             {language}
-            change={(text) => (drafts.source[key] = text)}
+            change={(text) => {
+              drafts.source[key] = text;
+              drafts.starter[key] = starter;
+            }}
             {session}
             run={() => run(false)}
             runLabel={t("runner.runExamples")}

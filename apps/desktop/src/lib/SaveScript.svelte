@@ -12,7 +12,7 @@
     source,
     close,
     saved,
-  }: { language: Language; source: string; close: () => void; saved: (path: string) => void } = $props();
+  }: { language: Language; source: string; close: () => void; saved: (path: string, language: Language, source: string) => void } = $props();
 
   let topics = $state<Entry[] | null>(null);
   let topic = $state<number>();
@@ -40,9 +40,11 @@
     busy = true;
     problem = null;
     try {
-      const files = [{ name, content: source }];
+      // Taken now: the dialog can be dismissed and the text edited before the write is done.
+      const written = { language, source };
+      const files = [{ name, content: written.source }];
       await api.createCode(topic, { type: "code", title, description: "", tags: [], files });
-      saved(topics!.find((e) => e.id === topic)!.path);
+      saved(topics!.find((e) => e.id === topic)!.path, written.language, written.source);
     } catch (e) {
       problem = failure(e);
       busy = false;

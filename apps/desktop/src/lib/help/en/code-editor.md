@@ -2,7 +2,7 @@
 
 ## Where to write code
 
-- The **Scratchpad** in the sidebar is a free page to try a script. What you write there is kept until you close the app, and saved only when you press **Save to topic**.
+- The **Scratchpad** in the sidebar is a free page to try a script. What you write there is kept until you close the app, and saved only when you press **Save to topic**. If you changed it and close the app, it asks first.
 - **New code** in a topic keeps code with your notes. One code item can hold up to 20 files.
 
 ## Run it

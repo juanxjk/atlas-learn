@@ -113,6 +113,7 @@
   // svelte-ignore state_referenced_locally
   const initial = JSON.stringify([title, body, tags]);
   $effect(() => {
+    void unsaved.discards;
     unsaved.dirty = JSON.stringify([title, body, tags]) !== initial || draftNotes.size > 0;
   });
   $effect(() => () => {

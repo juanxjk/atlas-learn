@@ -2,7 +2,7 @@
 
 ## Onde escrever código
 
-- O **Rascunho** na barra lateral é uma página livre para testar um script. O que você escreve ali fica até você fechar o app, e só é salvo quando você aperta **Salvar em um tópico**.
+- O **Rascunho** na barra lateral é uma página livre para testar um script. O que você escreve ali fica até você fechar o app, e só é salvo quando você aperta **Salvar em um tópico**. Se você alterou o texto e fechar o app, ele pergunta antes.
 - **Novo código** em um tópico guarda código junto das suas notas. Um item de código pode ter até 20 arquivos.
 
 ## Execute
