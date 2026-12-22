@@ -45,6 +45,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Music theory tools
 - [ ] Sheet music editor and player
 - [ ] Optional note review with your own OpenRouter key
+- [ ] More built-in color themes, picked from the command picker with a live preview as you move through the list, as in VS Code
 - [ ] Color themes from an external provider
 - [ ] Your OpenRouter key in Settings
 - [ ] Full keyboard access and clearer feedback for colour-blind users
