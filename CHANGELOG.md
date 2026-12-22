@@ -98,6 +98,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- Help, Settings and the README now say when the app goes online and which sites it contacts, including the video titles and pictures it fetches by itself.
 - A quick run no longer makes the output, Run and Stop flicker, in the code editor or under a note's code.
 - Text in a list or quote that also holds a code block can be highlighted again.
 - Importing many large items no longer freezes the app for many seconds.
