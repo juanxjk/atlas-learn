@@ -5,7 +5,7 @@ description: Keep every copy of the Atlas Learn import contract in step. Use whe
 
 # Keep the contract in sync
 
-The import format is the one contract every content source follows: files, pasted JSON, seeds, in-app notes (`crates/core/src/notes.rs` runs them through `format::parse`) and, later, the MCP server. Any change to it is planned first (`create-plan`, section "Security, data and contract").
+The import format is the one contract every content source follows: files, pasted JSON, seeds, in-app notes (`crates/core/src/notes.rs` runs them through `format::parse`) and the MCP server. Any change to it is planned first (`create-plan`, section "Security, data and contract").
 
 ## Where the contract lives
 
@@ -21,6 +21,8 @@ The import format is the one contract every content source follows: files, paste
 | `apps/desktop/src/lib/help/*/import-from-ai.md` | The Help article on importing, in all three languages: a user-facing description only, no field lists and no prompt text. Have a person review it |
 
 ## Steps
+
+After a release, the compatibility rule in `AGENTS.md` ("Branches and documentation") applies: released files, payloads and MCP calls must keep working.
 
 1. Change `format.rs`. A breaking change (field removed or renamed, rule made stricter) needs a `version` decision and a plan for stored and older files.
 2. Add a failing case for each new or changed rule to `rejects_each_broken_rule`, then make it pass. Add a case at and just over each new limit.
