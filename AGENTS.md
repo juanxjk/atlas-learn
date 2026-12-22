@@ -18,15 +18,11 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 - Frontend, in `apps/desktop`: `pnpm check`, `pnpm test`, `pnpm build` (build before compiling the app)
 - Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
-- Installers for Linux, Windows and macOS are built by hand with the `build` workflow on GitHub (Actions > build > Run workflow). They are unsigned.
 - Run the app: `pnpm tauri dev`. Set `ATLAS_LEARN_DB` to a temporary file to keep your own data out of it (see `run-app` below).
 
 ## Version
 
-- `VERSION` at the repository root is the only place the number is set: plain `M.m.p`, never a build id. `Cargo.toml`, `Cargo.lock`, `apps/desktop/package.json` and `tauri.conf.json` are copies, kept in step by `node scripts/version.mjs sync` and checked by `pnpm test`.
-- Before a release, every `Added` or `Changed` entry in `CHANGELOG.md` since the last tag maps to a help article or to an `n/a` in a plan; a user-facing entry cannot be `n/a`.
-- Bump only when releasing to `main`: `node scripts/version.mjs bump patch|minor|major|X.Y.Z`, commit as `chore: release vX.Y.Z` together with rotating `[Unreleased]` in `CHANGELOG.md`, then tag `vX.Y.Z` on `main`. Before 1.0 a breaking change bumps the minor, anything else the patch; either way released data is migrated (see Branches and documentation).
-- The app shows `vM.m.p+<short commit>` for every build except one made from a commit tagged `vM.m.p`, which shows `vM.m.p`. `build.rs` adds the commit at build time and `build.yml` names its artifacts the same way. Never write the commit into a tracked file.
+`VERSION` at the repository root is the only place the number is set (the other files are copies); never write the commit into a tracked file, and bump only when releasing to `main`.
 
 ## Branches and documentation
 
@@ -82,6 +78,7 @@ The detailed steps and rules for each kind of work live in a skill. Before doing
 | Opening a pull request | `create-pr`: `.claude/skills/create-pr/SKILL.md` |
 | After anything lands on `dev`, or when using the `documentation` branch | `sync-documentation`: `.claude/skills/sync-documentation/SKILL.md` |
 | Writing user help, for any change people see in the app | `write-help-article`: `.claude/skills/write-help-article/SKILL.md` |
+| Releasing to `main`, changing the version or building installers | `release`: `.claude/skills/release/SKILL.md` |
 | Running or restarting the app, or while it runs and you change code | `run-app`: `.claude/skills/run-app/SKILL.md` |
 | Checking an interface change before calling it done | `verify-ui`: `.claude/skills/verify-ui/SKILL.md` |
 | Writing a component, or adding or changing interface text | `create-component`: `.claude/skills/create-component/SKILL.md` |
