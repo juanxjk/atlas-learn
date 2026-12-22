@@ -14,7 +14,7 @@
   import { provideApi } from "./context";
   import { warningText } from "./errors";
   import { t } from "./i18n.svelte";
-  import NameInput from "./NameInput.svelte";
+  import NewTopicForm from "./NewTopicForm.svelte";
   import ProfileScreen from "./ProfileScreen.svelte";
   import ProfileSwitcher from "./ProfileSwitcher.svelte";
   import { listenForOutsideWrites } from "./outside.svelte";
@@ -112,6 +112,11 @@
   onMount(() => listenForOutsideWrites(refresh));
 
   let addingTop = $state(false);
+  let newTopicButton: HTMLButtonElement;
+  function cancelTop() {
+    addingTop = false;
+    newTopicButton.focus();
+  }
   let dialog = $state<{ mode: "move" | "merge" | "delete"; topic: Topic } | null>(null);
 
   async function addTopic(name: string) {
@@ -263,10 +268,10 @@
     <ProfileSwitcher manage={() => open("profiles")} managing={view === "profiles"} />
     <div class="mt-2 flex items-center justify-between">
       <h2 class="m-0 text-xs font-semibold uppercase tracking-wider text-muted">{t("workspace.topics")}</h2>
-      <button class="icon-btn" aria-label={t("workspace.newTopic")} title={t("workspace.newTopic")} onclick={() => (addingTop = true)}><Plus size={16} /></button>
+      <button bind:this={newTopicButton} class="icon-btn" aria-label={t("workspace.newTopic")} title={t("workspace.newTopic")} onclick={() => (addingTop = true)}><Plus size={16} /></button>
     </div>
     {#if addingTop}
-      <NameInput label={t("workspace.newTopic")} save={addTopic} cancel={() => (addingTop = false)} />
+      <NewTopicForm label={t("workspace.newTopic")} save={addTopic} cancel={cancelTop} />
     {/if}
     <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} />
     <button class="nav-item" aria-current={inTools} onclick={() => open("tools")}><Wrench size={16} /> {t("workspace.tools")}</button>

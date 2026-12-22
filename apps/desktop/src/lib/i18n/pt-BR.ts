@@ -55,6 +55,7 @@ export const ptBR: Record<Entry, string> = {
   "tree.moveUpTarget": "Subir {name}",
   "tree.moveDownTarget": "Descer {name}",
   "tree.newSubtopic": "Novo subtópico",
+  "tree.create": "Criar",
   "dialog.move": "Mover",
   "dialog.merge": "Mesclar",
   "dialog.delete": "Excluir",

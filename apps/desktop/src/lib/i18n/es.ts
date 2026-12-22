@@ -55,6 +55,7 @@ export const es: Record<Entry, string> = {
   "tree.moveUpTarget": "Subir {name}",
   "tree.moveDownTarget": "Bajar {name}",
   "tree.newSubtopic": "Nuevo subtema",
+  "tree.create": "Crear",
   "dialog.move": "Mover",
   "dialog.merge": "Combinar",
   "dialog.delete": "Eliminar",

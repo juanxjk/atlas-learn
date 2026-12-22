@@ -55,6 +55,7 @@ export const en = {
   "tree.moveUpTarget": "Move {name} up",
   "tree.moveDownTarget": "Move {name} down",
   "tree.newSubtopic": "New subtopic",
+  "tree.create": "Create",
   "dialog.move": "Move",
   "dialog.merge": "Merge",
   "dialog.delete": "Delete",

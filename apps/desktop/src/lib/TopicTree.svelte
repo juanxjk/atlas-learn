@@ -16,6 +16,7 @@
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
+  import NewTopicForm from "./NewTopicForm.svelte";
   import Tree from "./TopicTree.svelte";
   import { closeTreeUi, isCollapsed, setCollapsed, treeUi } from "./tree-ui.svelte";
 
@@ -58,6 +59,13 @@
       // The tree changed under us (an import, another window): the refresh below shows how it is now.
     }
     await changed();
+  }
+
+  /** The focus goes back to the topic's name, which is always shown; the + button it came from may not be. */
+  async function cancelChild(parent: number) {
+    closeTreeUi();
+    await tick();
+    document.querySelector<HTMLElement>(`[data-topic="${parent}"]`)?.focus();
   }
 
   /** A move by the arrows of a row. The row keeps them shown and, after it moves, gets its focus back. */
@@ -114,6 +122,7 @@
           {/if}
           <button
             class={["flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent py-1.5 pr-0.5 pl-0.5 text-left", topic.id === selected ? "font-medium text-accent" : "text-ink"]}
+            data-topic={topic.id}
             onclick={() => select(topic.id)}
             aria-current={topic.id === selected}
           >
@@ -155,7 +164,7 @@
       {/if}
       {#if treeUi.input?.id === topic.id && treeUi.input.kind === "add"}
         <div class="ml-4">
-          <NameInput label={t("tree.newSubtopic")} save={(name) => addChild(topic.id, name)} cancel={closeTreeUi} />
+          <NewTopicForm label={t("tree.newSubtopic")} save={(name) => addChild(topic.id, name)} cancel={() => cancelChild(topic.id)} />
         </div>
       {/if}
       {#if topic.children.length && !isCollapsed(topic.id)}<Tree topics={topic.children} {selected} {select} {changed} {act} nested />{/if}
