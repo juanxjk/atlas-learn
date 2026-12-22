@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import { type Api, failure, type TranscriptLine } from "./api";
   import { i18n, t } from "./i18n.svelte";
   import Transcript from "./Transcript.svelte";
@@ -19,6 +20,8 @@
   let open = $state(false);
   let busy = $state(false);
   let problem = $state("");
+  const uid = $props.id();
+  const drawer = `video-transcript-${uid}`;
 
   async function toggle() {
     if (open) {
@@ -41,18 +44,23 @@
   export const seek = (seconds: number) => player?.seek(seconds) ?? false;
 </script>
 
-<div class="my-3">
+<div class="video-card my-3">
   <VideoPlayer bind:this={player} spot={spotOf(itemId, videoId)} {videoId} ontime={(seconds) => (now = seconds)} />
   {#if itemId !== undefined && api}
-    <button class="btn mt-2" type="button" aria-expanded={open} disabled={busy} onclick={toggle}>{t("video.transcript")}</button>
-    {#if open}
-      {#if busy}
-        <p class="text-muted" role="status">{t("video.getting")}</p>
-      {:else if problem}
-        <p class="text-bad" role="alert">{problem}</p>
-      {:else if lines}
-        <Transcript {lines} {now} seek={(seconds) => void player?.seek(seconds)} />
-      {/if}
-    {/if}
+    <button class="video-bar" type="button" aria-expanded={open} aria-controls={drawer} disabled={busy} onclick={toggle}>
+      <ChevronDown size={16} class="video-chevron" />
+      <span>{t("video.transcript")}</span>
+      {#if busy}<span class="video-spinner" role="status" aria-label={t("video.getting")}></span>{/if}
+    </button>
+    <!-- Opens by growing from nothing; closed, it is also out of the tab order and the reading order. -->
+    <div class="video-drawer" class:open id={drawer} inert={!open}>
+      <div class="video-drawer-inner">
+        {#if problem}
+          <p class="m-0 text-bad" role="alert">{problem}</p>
+        {:else if lines}
+          <Transcript {lines} {now} seek={(seconds) => void player?.seek(seconds)} />
+        {/if}
+      </div>
+    </div>
   {/if}
 </div>

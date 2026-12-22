@@ -37,7 +37,7 @@ describe("a video block in a note", () => {
     const videoTranscript = vi.fn(async () => transcript);
     const target = open({ itemId: 9, api: { videoTranscript } });
     expect(videoTranscript).not.toHaveBeenCalled();
-    expect(target.textContent).not.toContain("hello there");
+    expect(target.querySelector(".video-drawer.open")).toBeNull();
     button(target, "Transcript")!.click();
     await settle();
     expect(videoTranscript).toHaveBeenCalledTimes(1);
@@ -46,7 +46,7 @@ describe("a video block in a note", () => {
     // Closed and opened again: nothing is asked again.
     button(target, "Transcript")!.click();
     flushSync();
-    expect(target.textContent).not.toContain("hello there");
+    expect(target.querySelector(".video-drawer.open")).toBeNull();
     button(target, "Transcript")!.click();
     await settle();
     expect(videoTranscript).toHaveBeenCalledTimes(1);
