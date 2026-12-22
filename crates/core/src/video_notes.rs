@@ -375,14 +375,14 @@ impl Db {
     /// The video of a note, or `None` when it has none (an item that is not a note never has one). A row of a
     /// database that was not made by this program (a bad id, source or language, or a transcript
     /// that is too heavy) is refused, so it never reaches the interface.
-    pub fn video_of(&self, item_id: i64) -> Result<Option<VideoNote>> {
+    pub fn video_of(&self, item_id: i64, video_id: &str) -> Result<Option<VideoNote>> {
         let row = self
             .conn
             .query_row(
                 "SELECT video_id, title, lang, source, octet_length(transcript),
                         octet_length(title)
-                 FROM note_videos WHERE item_id = ?1",
-                params![item_id],
+                 FROM video_transcripts WHERE item_id = ?1 AND video_id = ?2",
+                params![item_id, video_id],
                 |r| {
                     Ok((
                         r.get::<_, String>(0)?,
@@ -408,8 +408,8 @@ impl Db {
             return Err(bad());
         }
         let text: String = self.conn.query_row(
-            "SELECT transcript FROM note_videos WHERE item_id = ?1",
-            params![item_id],
+            "SELECT transcript FROM video_transcripts WHERE item_id = ?1 AND video_id = ?2",
+            params![item_id, video_id],
             |r| r.get(0),
         )?;
         let transcript: Vec<Line> = serde_json::from_str(&text).map_err(|_| bad())?;
@@ -438,49 +438,6 @@ impl Db {
         tx.commit()?;
         Ok(())
     }
-
-    /// Gives a note that has no video this one, in one write transaction. The note's title, text
-    /// and revision are not touched.
-    pub fn attach_video(&mut self, item_id: i64, input: &VideoInput) -> Result<()> {
-        let checked = Checked::new(input)?;
-        let tx = self
-            .conn
-            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        attachable(&tx, item_id)?;
-        checked.write(&tx, item_id)?;
-        tx.commit()?;
-        Ok(())
-    }
-
-    /// Deletes the video of a note and the transcript saved with it. The note stays as it is.
-    pub fn remove_video(&mut self, item_id: i64) -> Result<()> {
-        let tx = self
-            .conn
-            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        crate::highlight_notes::require_note(&tx, item_id)?;
-        if tx.execute(
-            "DELETE FROM note_videos WHERE item_id = ?1",
-            params![item_id],
-        )? == 0
-        {
-            return Err(Error::Rejected("this note has no video".into()));
-        }
-        tx.commit()?;
-        Ok(())
-    }
-}
-
-fn attachable(conn: &rusqlite::Connection, item_id: i64) -> Result<()> {
-    crate::highlight_notes::require_note(conn, item_id)?;
-    let taken: bool = conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM note_videos WHERE item_id = ?1)",
-        params![item_id],
-        |r| r.get(0),
-    )?;
-    if taken {
-        return Err(Error::Rejected("this note already has a video".into()));
-    }
-    Ok(())
 }
 
 /// A video that passed every check, ready to write.
@@ -513,9 +470,9 @@ impl<'a> Checked<'a> {
 
     fn write(&self, tx: &rusqlite::Transaction, item_id: i64) -> Result<()> {
         tx.execute(
-            "INSERT INTO note_videos (item_id, video_id, title, lang, source, transcript)
+            "INSERT INTO video_transcripts (item_id, video_id, title, lang, source, transcript)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-             ON CONFLICT (item_id) DO UPDATE SET video_id = ?2, title = ?3, lang = ?4,
+             ON CONFLICT (item_id, video_id) DO UPDATE SET title = ?3, lang = ?4,
                source = ?5, transcript = ?6",
             params![
                 item_id,
@@ -614,7 +571,7 @@ mod tests {
         db.set_video(id, &v).unwrap();
         v.title = "t".repeat(301);
         assert!(db.set_video(id, &v).is_err());
-        assert_eq!(db.video_of(id).unwrap().unwrap().title.len(), 300);
+        assert_eq!(db.video_of(id, ID).unwrap().unwrap().title.len(), 300);
     }
 
     #[test]
@@ -710,7 +667,7 @@ mod tests {
         let (mut db, id) = db_with_note();
         db.set_video(id, &input(vec![line(None, "12:30 is lunch")]))
             .unwrap();
-        let back = db.video_of(id).unwrap().unwrap();
+        let back = db.video_of(id, ID).unwrap().unwrap();
         assert_eq!(back.transcript, vec![line(None, "12:30 is lunch")]);
     }
 
@@ -730,7 +687,7 @@ mod tests {
         let mut v = input(lines.clone());
         v.title = "<b>t</b> ==w=={id=abcd}".into();
         db.set_video(id, &v).unwrap();
-        let back = db.video_of(id).unwrap().unwrap();
+        let back = db.video_of(id, ID).unwrap().unwrap();
         assert_eq!(back.transcript, lines);
         assert_eq!(back.title, v.title);
         assert_eq!(
@@ -748,11 +705,11 @@ mod tests {
         for bad in [card, 0, -1, 9999] {
             assert!(db.set_video(bad, &input(vec![])).is_err(), "{bad}");
         }
-        assert!(db.video_of(card).unwrap().is_none());
-        assert!(db.video_of(note).unwrap().is_none());
+        assert!(db.video_of(card, ID).unwrap().is_none());
+        assert!(db.video_of(note, ID).unwrap().is_none());
         let rows: i64 = db
             .conn
-            .query_row("SELECT count(*) FROM note_videos", [], |r| r.get(0))
+            .query_row("SELECT count(*) FROM video_transcripts", [], |r| r.get(0))
             .unwrap();
         assert_eq!(rows, 0);
     }
@@ -780,7 +737,10 @@ mod tests {
         v.lang = "pt-BR".into();
         v.source = "evil".into();
         assert!(db.set_video(id, &v).is_err());
-        assert!(db.video_of(id).unwrap().is_none(), "nothing was written");
+        assert!(
+            db.video_of(id, ID).unwrap().is_none(),
+            "nothing was written"
+        );
     }
 
     #[test]
@@ -798,7 +758,7 @@ mod tests {
         }
         let rows: i64 = db
             .conn
-            .query_row("SELECT count(*) FROM note_videos", [], |r| r.get(0))
+            .query_row("SELECT count(*) FROM video_transcripts", [], |r| r.get(0))
             .unwrap();
         assert_eq!(rows, 0);
         // The id is free again for the next note, which starts with no video.
@@ -813,7 +773,7 @@ mod tests {
             .conn
             .query_row("SELECT id FROM items WHERE key = 'm'", [], |r| r.get(0))
             .unwrap();
-        assert!(db.video_of(new).unwrap().is_none());
+        assert!(db.video_of(new, ID).unwrap().is_none());
     }
 
     #[test]
@@ -835,7 +795,7 @@ mod tests {
         db.set_video(a, &input(vec![line(Some(1), "a")])).unwrap();
         let report = db.undo_batch(batch).unwrap();
         assert_eq!((report.removed, report.kept), (1, 1), "{report:?}");
-        assert!(db.video_of(a).unwrap().is_some());
+        assert!(db.video_of(a, ID).unwrap().is_some());
         let left: i64 = db
             .conn
             .query_row("SELECT count(*) FROM items", [], |r| r.get(0))
@@ -855,10 +815,10 @@ mod tests {
         };
         let first = db.import(json, "mcp:test", options, 2).unwrap();
         assert_eq!(first.updated, 1);
-        assert!(db.video_of(id).unwrap().is_some());
+        assert!(db.video_of(id, ID).unwrap().is_some());
         let second = db.import(json, "mcp:test", options, 3).unwrap();
         assert_eq!((second.updated, second.unchanged), (0, 1));
-        assert_eq!(db.video_of(id).unwrap().unwrap().transcript.len(), 1);
+        assert_eq!(db.video_of(id, ID).unwrap().unwrap().transcript.len(), 1);
     }
 
     #[test]
@@ -882,13 +842,13 @@ mod tests {
         bad.title = "a\u{0}b".into();
         assert!(db.set_video(id, &bad).is_err());
         assert_eq!(
-            db.video_of(id).unwrap().unwrap().transcript,
+            db.video_of(id, ID).unwrap().unwrap().transcript,
             vec![line(Some(1), "first")]
         );
         let mut next = input(vec![line(Some(2), "second")]);
         next.source = "fetched".into();
         db.set_video(id, &next).unwrap();
-        let back = db.video_of(id).unwrap().unwrap();
+        let back = db.video_of(id, ID).unwrap().unwrap();
         assert_eq!(back.source, "fetched");
         assert_eq!(back.transcript, vec![line(Some(2), "second")]);
     }
@@ -897,10 +857,12 @@ mod tests {
     fn a_stored_row_is_held_to_the_same_rules_when_read_back() {
         let (db, id) = db_with_note();
         let put = |transcript: &str| {
-            db.conn.execute("DELETE FROM note_videos", []).unwrap();
+            db.conn
+                .execute("DELETE FROM video_transcripts", [])
+                .unwrap();
             db.conn
                 .execute(
-                    "INSERT INTO note_videos (item_id, video_id, title, lang, source, transcript)
+                    "INSERT INTO video_transcripts (item_id, video_id, title, lang, source, transcript)
                      VALUES (?1, ?2, 't', 'en', 'pasted', ?3)",
                     params![id, ID, transcript],
                 )
@@ -908,71 +870,77 @@ mod tests {
         };
         // Lines the storing code would have refused.
         put(r#"[{"t":1,"text":"a\u202eb"}]"#);
-        assert!(db.video_of(id).is_err(), "bidi override");
+        assert!(db.video_of(id, ID).is_err(), "bidi override");
         put(r#"[{"t":1,"text":"a\u0001b"}]"#);
-        assert!(db.video_of(id).is_err(), "control character");
+        assert!(db.video_of(id, ID).is_err(), "control character");
         put(r#"[{"t":4000000,"text":"late"}]"#);
-        assert!(db.video_of(id).is_err(), "time over the largest");
+        assert!(db.video_of(id, ID).is_err(), "time over the largest");
         let many = format!("[{}]", vec![r#"{"t":1,"text":"x"}"#; 20_001].join(","));
         put(&many);
-        assert!(db.video_of(id).is_err(), "more lines than allowed");
+        assert!(db.video_of(id, ID).is_err(), "more lines than allowed");
         put(r#"[{"t":1,"text":"ok"}]"#);
-        assert!(db.video_of(id).is_ok());
+        assert!(db.video_of(id, ID).is_ok());
         // Size is bytes: multibyte text and a NUL cannot hide a heavy value.
         let heavy = format!(r#"[{{"t":1,"text":"{}"}}]"#, "é".repeat(4_100_000));
         put(&heavy);
-        assert!(db.video_of(id).is_err(), "multibyte over the cap");
+        assert!(db.video_of(id, ID).is_err(), "multibyte over the cap");
         let nul = format!("[\u{0}{}", "a".repeat(8_100_000));
-        db.conn.execute("DELETE FROM note_videos", []).unwrap();
+        db.conn
+            .execute("DELETE FROM video_transcripts", [])
+            .unwrap();
         db.conn
             .execute(
-                "INSERT INTO note_videos (item_id, video_id, title, lang, source, transcript)
+                "INSERT INTO video_transcripts (item_id, video_id, title, lang, source, transcript)
                  VALUES (?1, ?2, 't', 'en', 'pasted', ?3)",
                 params![id, ID, nul],
             )
             .unwrap();
-        assert!(db.video_of(id).is_err(), "a NUL does not hide the size");
+        assert!(db.video_of(id, ID).is_err(), "a NUL does not hide the size");
         // A title that is heavy in bytes.
-        db.conn.execute("DELETE FROM note_videos", []).unwrap();
+        db.conn
+            .execute("DELETE FROM video_transcripts", [])
+            .unwrap();
         db.conn
             .execute(
-                "INSERT INTO note_videos (item_id, video_id, title, lang, source, transcript)
+                "INSERT INTO video_transcripts (item_id, video_id, title, lang, source, transcript)
                  VALUES (?1, ?2, ?3, 'en', 'pasted', '[]')",
                 params![id, ID, "é".repeat(5_000)],
             )
             .unwrap();
-        assert!(db.video_of(id).is_err());
+        assert!(db.video_of(id, ID).is_err());
     }
 
     #[test]
     fn a_hostile_database_row_never_reaches_the_interface() {
         let (db, id) = db_with_note();
         let put = |video_id: &str, source: &str, lang: &str, transcript: &str| {
-            db.conn.execute("DELETE FROM note_videos", []).unwrap();
+            db.conn
+                .execute("DELETE FROM video_transcripts", [])
+                .unwrap();
             db.conn
                 .execute(
-                    "INSERT INTO note_videos (item_id, video_id, title, lang, source, transcript)
+                    "INSERT INTO video_transcripts (item_id, video_id, title, lang, source, transcript)
                      VALUES (?1, ?2, 't', ?3, ?4, ?5)",
                     params![id, video_id, lang, source, transcript],
                 )
                 .unwrap();
         };
         put(ID, "pasted", "en", "[]");
-        assert!(db.video_of(id).unwrap().is_some());
+        assert!(db.video_of(id, ID).unwrap().is_some());
         // 11 characters, but not an id.
         for bad in ["abc?list=PL", "a/../../xyz", "<script>xx>"] {
             put(bad, "pasted", "en", "[]");
-            assert!(db.video_of(id).is_err(), "{bad}");
+            assert!(db.video_of(id, bad).is_err(), "{bad}");
         }
         put(ID, "pasted", "en\"><x", "[]");
-        assert!(db.video_of(id).is_err());
+        assert!(db.video_of(id, ID).is_err());
         put(ID, "pasted", "en", "not json");
-        assert!(db.video_of(id).is_err());
+        assert!(db.video_of(id, ID).is_err());
         // The table itself refuses a source it does not know and an id of the wrong length.
         assert!(
             db.conn
                 .execute(
-                    "INSERT INTO note_videos (item_id, video_id, source) VALUES (?1, ?2, 'evil')",
+                    "INSERT INTO video_transcripts (item_id, video_id, source) VALUES (?1, ?2, 'evil')",
                     params![id + 100, ID],
                 )
                 .is_err()
@@ -980,7 +948,7 @@ mod tests {
         // A transcript too heavy to read back.
         let heavy = format!("[{{\"t\":1,\"text\":\"{}\"}}]", "a".repeat(8_100_000));
         put(ID, "pasted", "en", &heavy);
-        assert!(db.video_of(id).is_err());
+        assert!(db.video_of(id, ID).is_err());
     }
 
     #[test]
@@ -990,7 +958,7 @@ mod tests {
         let path = dir.join("p.db");
         {
             let db = Db::open(&path).unwrap();
-            db.conn.execute("DROP TABLE note_videos", []).unwrap();
+            db.conn.execute("DROP TABLE video_transcripts", []).unwrap();
         }
         for _ in 0..2 {
             let mut db = Db::open(&path).unwrap();
@@ -1011,12 +979,12 @@ mod tests {
             db_ref
                 .set_video(id, &input(vec![line(Some(1), "a")]))
                 .unwrap();
-            assert!(db_ref.video_of(id).unwrap().is_some());
+            assert!(db_ref.video_of(id, ID).unwrap().is_some());
         }
         // The shared open never adds it, and still opens either shape.
         {
             let db = Db::open(&path).unwrap();
-            db.conn.execute("DROP TABLE note_videos", []).unwrap();
+            db.conn.execute("DROP TABLE video_transcripts", []).unwrap();
         }
         assert!(Db::open_shared(&path).is_ok());
         let _ = std::fs::remove_dir_all(&dir);
@@ -1125,32 +1093,5 @@ mod tests {
         // The same limits as `parse_transcript`.
         let over: String = (0..20_001).map(|_| "a\n").collect();
         assert!(transcript_from_paste(&over).is_err());
-    }
-
-    #[test]
-    fn a_video_is_attached_and_removed_without_touching_the_note() {
-        let mut db = Db::in_memory().unwrap();
-        let topic = db.create_topic(None, "T").unwrap();
-        let note = db
-            .create_note(topic, "My title", "youtu.be/x", Vec::new(), 1)
-            .unwrap();
-        let before = db.items(topic).unwrap();
-        let video = input(vec![line(Some(1), "a")]);
-        db.attach_video(note, &video).unwrap();
-        assert_eq!(db.video_of(note).unwrap().unwrap().transcript.len(), 1);
-        // A second one is refused, and the first stays.
-        assert!(db.attach_video(note, &input(vec![])).is_err());
-        assert_eq!(db.video_of(note).unwrap().unwrap().transcript.len(), 1);
-        db.remove_video(note).unwrap();
-        assert!(db.video_of(note).unwrap().is_none());
-        assert!(db.remove_video(note).is_err());
-        assert_eq!(
-            serde_json::to_value(db.items(topic).unwrap()).unwrap(),
-            serde_json::to_value(before).unwrap()
-        );
-        for bad in [0, -1, 99_999] {
-            assert!(db.attach_video(bad, &video).is_err(), "{bad}");
-            assert!(db.remove_video(bad).is_err(), "{bad}");
-        }
     }
 }

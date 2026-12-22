@@ -867,7 +867,14 @@ so &amp; here</p><p t="5318" d="1">and that&#39;s cool</p>"#),
         let topic = db.create_topic(None, "T").unwrap();
         let note = db.create_note(topic, "N", "b", Vec::new(), 1).unwrap();
         db.set_video(note, &input).unwrap();
-        assert_eq!(db.video_of(note).unwrap().unwrap().transcript.len(), 1);
+        assert_eq!(
+            db.video_of(note, "abcDEF_12-x")
+                .unwrap()
+                .unwrap()
+                .transcript
+                .len(),
+            1
+        );
     }
 
     /// Asks the real YouTube, so it never runs in CI: `cargo test -p atlas-video -- --ignored`.

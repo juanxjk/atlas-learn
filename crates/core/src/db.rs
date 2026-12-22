@@ -184,13 +184,14 @@ CREATE TABLE highlight_notes (
   card_key TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (item_id, hid)
 );
-CREATE TABLE note_videos (
-  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+CREATE TABLE video_transcripts (
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   video_id TEXT NOT NULL CHECK (length(video_id) = 11),
   title TEXT NOT NULL DEFAULT '',
   lang TEXT NOT NULL DEFAULT '',
   source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
-  transcript TEXT NOT NULL DEFAULT '[]'
+  transcript TEXT NOT NULL DEFAULT '[]',
+  PRIMARY KEY (item_id, video_id)
 );
 ";
 
@@ -214,13 +215,14 @@ CREATE TABLE IF NOT EXISTS highlight_notes (
   card_key TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (item_id, hid)
 );
-CREATE TABLE IF NOT EXISTS note_videos (
-  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+CREATE TABLE IF NOT EXISTS video_transcripts (
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
   video_id TEXT NOT NULL CHECK (length(video_id) = 11),
   title TEXT NOT NULL DEFAULT '',
   lang TEXT NOT NULL DEFAULT '',
   source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
-  transcript TEXT NOT NULL DEFAULT '[]'
+  transcript TEXT NOT NULL DEFAULT '[]',
+  PRIMARY KEY (item_id, video_id)
 );
 ";
 
@@ -457,6 +459,8 @@ impl Db {
         }
         ensure_topic_position(&conn)?;
         ensure_highlight_columns(&conn)?;
+        // The one-video-per-note table of an earlier development build; nothing shipped kept data in it.
+        conn.execute_batch("DROP TABLE IF EXISTS note_videos")?;
         conn.execute_batch(MIGRATE_2_TO_3)?;
         Ok(Self {
             conn,

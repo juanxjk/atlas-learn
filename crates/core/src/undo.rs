@@ -108,7 +108,7 @@ impl Db {
                      OR EXISTS (SELECT 1 FROM exam_questions WHERE item_id = ?1 AND revision >= ?2)
                      OR EXISTS (SELECT 1 FROM learned WHERE item_id = ?1)
                      OR EXISTS (SELECT 1 FROM highlight_notes WHERE item_id = ?1)
-                     OR EXISTS (SELECT 1 FROM note_videos WHERE item_id = ?1)",
+                     OR EXISTS (SELECT 1 FROM video_transcripts WHERE item_id = ?1)",
                 params![item, revision],
                 |r| r.get(0),
             )?;
