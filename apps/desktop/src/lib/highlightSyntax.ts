@@ -31,58 +31,244 @@ const COLOR_NAME = new RegExp(`^(?:${HIGHLIGHT_COLORS.join("|")})$`);
 const WORD = /^(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])[\p{L}\p{N}]$/u;
 const SPACE = /\s/;
 
+/** Skips the spaces and tabs of `s` from `i`, at column `col`: a tab goes on to the next multiple of four. */
+function skipSpaces(s: string, i: number, col: number): { i: number; col: number } {
+  for (; i < s.length; i++) {
+    if (s[i] === " ") col++;
+    else if (s[i] === "\t") col += 4 - (col % 4);
+    else break;
+  }
+  return { i, col };
+}
+
+const LIST_MARKER = /^(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/;
+const MAX_CONTAINERS = 32;
+// After a line of text, only these start a list: the line is text going on otherwise (`2) x`, `-` alone).
+const INTERRUPTING_MARKER = /^(?:[-+*]|1[.)])[ \t]+[^ \t]/;
+const RULE = /^(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})$/;
+const HEADING = /^#{1,6}(?:\s|$)/;
+const BLANK = /^\s*$/;
+// HTML blocks, as marked reads them: block tags start one anywhere, any other lone tag only where no text goes on.
+const HTML_BLOCK_TAGS =
+  "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
+// All three are matched against the line in ASCII lower case, as marked matches them without regard to case.
+const HTML_BLOCK = new RegExp(`^</?(?:${HTML_BLOCK_TAGS})(?:[ \\t]|/?>|$)`);
+const HTML_LONE_BLOCK = new RegExp(`^</?(?:${HTML_BLOCK_TAGS})$`);
+const HTML_TAG = /^(?:<[a-z][a-z0-9-]*(?:[ \t]+[a-z:_][a-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:"[^"]*"|'[^']*'|[^ \t"'=<>`]+))?)*[ \t]*\/?>|<\/[a-z][a-z0-9-]*[ \t]*>)[ \t]*$/;
+/** The 26 ASCII capitals in lower case, nothing else (a Kelvin sign is no `k`). */
+const lowerAscii = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
+
+/**
+ * HTML that starts a line, or null. `end` is the lower-cased text that ends it, an empty string for a blank line, or null
+ * when it ends on this line; `overBlank` when a block tag alone on its line also goes on over the blank line after it.
+ */
+function htmlStart(line: string, textBefore: boolean): { end: string | null; overBlank: boolean } | null {
+  if (line[0] !== "<") return null;
+  const lower = lowerAscii(line);
+  const raw = /^<(script|pre|style|textarea)(?:[ \t>]|$)/.exec(lower);
+  const [end, from] = raw
+    ? [`</${raw[1]}>`, 1]
+    : lower.startsWith("<!--")
+      ? ["-->", 2]
+      : lower.startsWith("<?")
+        ? ["?>", 2]
+        : lower.startsWith("<![cdata[")
+          ? ["]]>", 9]
+          : /^<![a-z]/.test(lower)
+            ? [">", 2]
+            : ["", 0];
+  if (end !== "") return { end: lower.includes(end, from) ? null : end, overBlank: false };
+  if (HTML_BLOCK.test(lower)) return { end: "", overBlank: HTML_LONE_BLOCK.test(lower) };
+  return !textBefore && HTML_TAG.test(lower) ? { end: "", overBlank: false } : null;
+}
+
+/** Whether a line that starts with `s` ends a paragraph: a fence, a heading, HTML, a quote, a list marker or a rule. */
+function startsBlock(s: string): boolean {
+  const run = /^(`{3,}|~{3,})/.exec(s);
+  if (run && (run[1][0] !== "`" || !s.slice(run[1].length).includes("`"))) return true;
+  return HEADING.test(s) || s[0] === ">" || LIST_MARKER.test(s) || RULE.test(s) || htmlStart(s, true) !== null;
+}
+
+/** A fence, a heading or a rule at the start of `s`, after at most three spaces. */
+function fenceHeadingOrRule(s: string): boolean {
+  const t = /^ {0,3}/.exec(s)![0].length;
+  const run = /^(`{3,}|~{3,})/.exec(s.slice(t));
+  return (run !== null && (run[1][0] !== "`" || !s.slice(t + run[1].length).includes("`"))) || HEADING.test(s.slice(t)) || RULE.test(s.slice(t));
+}
+
+/**
+ * Whether a line of an item's text, cut where the item's text starts (as marked cuts it), keeps a less indented line from
+ * going on with it: it looks like indented code, a fence, a heading, block HTML or a rule, with or without the list
+ * markers and `>` before it.
+ */
+function endsLazy(cut: string): boolean {
+  const lead = skipSpaces(cut, 0, 0);
+  if (lead.col >= 4 || fenceHeadingOrRule(cut) || (lead.i <= 3 && htmlStart(cut.slice(lead.i), true))) return true;
+  return fenceHeadingOrRule(cut.replace(/^(?: {0,3}(?:(?:[*+-]|\d{1,9}[.)])[ \t]+|>[ \t]?))+/, ""));
+}
+
+/** `text`, which starts at column `col`, with each tab written as the spaces it stands for. */
+function spread(text: string, col: number): string {
+  if (!text.includes("\t")) return text;
+  let out = "";
+  for (const c of text) out += c === "\t" ? " ".repeat(4 - ((col + out.length) % 4)) : c;
+  return out;
+}
+
 /** The characters of the source that are code, formulas or escaped, where `==` means nothing. */
 export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
   const n = body.length;
   const code = new Uint8Array(n);
   const escaped = new Uint8Array(n);
-  // Fenced code blocks, line by line.
+  // Lines of HTML blocks, shown as they are: no inline code or formula in them.
+  const raw = new Uint8Array(n + 1);
+  // The lines that start a new block rather than go on with the text above: inline code never runs over one.
+  const starts = new Uint8Array(n + 1);
+  // Blocks, line by line, as Markdown reads them: a stack of the quotes and list items still open, the outermost first.
+  // Each line goes on in as many of them as it can, may open more, and then holds one leaf: code, HTML or text.
+  // An item's `width` is how far its text is indented past the text of what holds it; a quote has width 0.
   let at = 0;
+  let stack: { quote: boolean; width: number; empty: boolean }[] = [];
   let fence: { char: string; size: number } | null = null;
+  let html: { end: string; overBlank: boolean; depth: number } | null = null;
+  // The line before was text that goes on (a paragraph); and how it looked inside each container, as Marked reads one
+  // level at a time: how far its first character is past that level's text, and the text from there.
+  let text = false;
+  let last: { indent: number; text: string }[] = [];
   while (at <= n) {
-    let end = body.indexOf("\n", at);
-    if (end < 0) end = n;
+    // A line ends with `\n`, `\r\n` or a lone `\r`, as Marked reads it.
+    let end = at;
+    while (end < n && body[end] !== "\n" && body[end] !== "\r") end++;
+    const next = end + (body[end] === "\r" && body[end + 1] === "\n" ? 2 : 1);
     const line = body.slice(at, end);
-    const open = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-    if (fence) {
-      code.fill(1, at, Math.min(n, end + 1));
-      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
-      if (close && close[1][0] === fence.char && close[1].length >= fence.size) fence = null;
-    } else if (open) {
-      fence = { char: open[1][0], size: open[1].length };
-      code.fill(1, at, Math.min(n, end + 1));
-    }
-    at = end + 1;
-  }
-  // Indented code: four spaces or a tab after a blank line, unless the text above is a list, whose items are indented too.
-  {
-    let inList = false;
-    let previousBlank = true;
-    let inCode = false;
-    let at = 0;
-    while (at <= n) {
-      let end = body.indexOf("\n", at);
-      if (end < 0) end = n;
-      const line = body.slice(at, end);
-      const blank = line.trim() === "";
-      const indented = /^( {4}|\t)/.test(line);
-      if (!blank && !indented) {
-        inList = /^ {0,3}(?:[-*+]|\d{1,9}[.)])\s/.test(line);
-        inCode = false;
-      } else if (!blank && indented && !inList && (previousBlank || inCode) && !code[at]) {
-        inCode = true;
-        code.fill(1, at, Math.min(n, end + 1));
-      } else if (blank && inCode) {
-        // A blank line inside indented code belongs to it when more code follows; harmless to mask either way.
-        code.fill(1, at, Math.min(n, end + 1));
+    const lineEnd = Math.min(n, next);
+    // `i` is the next character that is no space or tab, at column `col`; the open container's text starts at `base`.
+    let { i, col } = skipSpaces(line, 0, 0);
+    let base = 0;
+    const quoteHere = () => col - base <= 3 && line[i] === ">";
+    const enterQuote = () => {
+      base = col + 1 + (line[i + 1] === " " || line[i + 1] === "\t" ? 1 : 0);
+      ({ i, col } = skipSpaces(line, i + 1, col + 1));
+    };
+    const views: typeof last = [];
+    const view = () => views.push({ indent: col - base, text: line.slice(i) });
+    view();
+    // Whether Marked keeps a line left of an item's text in the item: nothing blank above it, it starts no block, and
+    // the line above is no code, fence, heading, HTML or rule. Each answer is kept: nested items mostly ask the same.
+    let block: boolean | null = null;
+    let asked: { text: string; pad: number; lazy: boolean } | null = null;
+    const stays = (depth: number, width: number) => {
+      const above = last[Math.min(depth, last.length - 1)];
+      if (above === undefined || BLANK.test(above.text)) return false;
+      if (col - base <= 3 && (block ??= startsBlock(line.slice(i)))) return false;
+      // Marked cuts the line above by the item's width, even into its characters.
+      const pad = Math.max(0, above.indent - width);
+      const cut = Math.max(0, width - above.indent);
+      const text = cut === 0 ? above.text : spread(above.text, above.indent).slice(cut);
+      if (asked === null || asked.text !== text || asked.pad !== pad) asked = { text, pad, lazy: !endsLazy(" ".repeat(pad) + text) };
+      return asked.lazy;
+    };
+    let matched = 0;
+    for (const c of stack) {
+      if (c.quote) {
+        if (!quoteHere()) break;
+        enterQuote();
+        block = null;
+      } else {
+        const none = BLANK.test(line.slice(i));
+        if (!none && col - base >= c.width) base += c.width;
+        else if (none ? c.empty : !stays(matched, c.width)) break;
       }
-      previousBlank = blank;
-      at = end + 1;
+      matched++;
+      view();
     }
+    let s = line.slice(i);
+    const blank = BLANK.test(s);
+    const all = matched === stack.length;
+    if (fence) {
+      if (all) {
+        code.fill(1, at, lineEnd);
+        const close = /^(`{3,}|~{3,})\s*$/.exec(s);
+        if (close && close[1][0] === fence.char && close[1].length >= fence.size && col - base <= 3) fence = null;
+        last = views;
+        text = false;
+        starts[at] = 1;
+        at = next;
+        continue;
+      }
+      fence = null;
+    }
+    if (html) {
+      if (matched < html.depth) html = null;
+      else {
+        raw.fill(1, at, end + 1);
+        if (blank ? html.end === "" && !html.overBlank : html.end !== "" && lowerAscii(line).includes(html.end)) html = null;
+        else html.overBlank = false;
+        last = views;
+        text = false;
+        starts[at] = 1;
+        at = next;
+        continue;
+      }
+    }
+    const textBefore = text;
+    // A line that leaves a quote is more of its paragraph unless it starts a block.
+    const lazyText: boolean = !all && stack[matched].quote && text && !blank && !(col - base <= 3 && startsBlock(s));
+    if (!all && !lazyText) {
+      stack.length = matched;
+      text = false;
+    }
+    // New containers. A rule is no list marker, and only some markers end a paragraph.
+    let opened = false;
+    while (!lazyText && col - base <= 3 && stack.length < MAX_CONTAINERS) {
+      if (line[i] === ">") {
+        stack.push({ quote: true, width: 0, empty: false });
+        enterQuote();
+      } else {
+        const rest = line.slice(i);
+        const marker = LIST_MARKER.exec(rest);
+        if (!marker || RULE.test(rest) || (text && !INTERRUPTING_MARKER.test(rest))) break;
+        const width = marker[0].length;
+        const markerEnd = col + width;
+        const after = skipSpaces(line, i + width, markerEnd);
+        const empty = after.i === line.length;
+        const textCol = empty || after.col - markerEnd > 4 ? markerEnd + 1 : after.col;
+        stack.push({ quote: false, width: textCol - base, empty });
+        base = textCol;
+        ({ i, col } = after);
+      }
+      opened = true;
+      view();
+      text = false;
+    }
+    if (!opened && all && stack.length > 0 && !blank) stack[stack.length - 1].empty = false;
+    s = line.slice(i);
+    if (BLANK.test(s)) text = false;
+    else if (col - base >= 4 && !text) code.fill(1, at, lineEnd);
+    else {
+      const run = col - base <= 3 && !lazyText ? /^(`{3,}|~{3,})/.exec(s) : null;
+      const fenced = run !== null && (run[1][0] !== "`" || !s.slice(run[1].length).includes("`"));
+      const block = fenced || lazyText || col - base > 3 ? null : htmlStart(s, text);
+      if (run && fenced) {
+        fence = { char: run[1][0], size: run[1].length };
+        code.fill(1, at, lineEnd);
+        text = false;
+      } else if (block) {
+        raw.fill(1, at, end + 1);
+        if (block.end !== null) html = { end: block.end, overBlank: block.overBlank, depth: stack.length };
+        text = false;
+      } else text = lazyText || col - base > 3 || (!HEADING.test(s) && !RULE.test(s));
+    }
+    last = views;
+    if (!textBefore || opened || !text) starts[at] = 1;
+    at = next;
   }
-  // Inline code, then formulas (`$$...$$` and `$...$`), outside what is already code.
+  // Where the next code block, HTML or new block starts, from each character on: inline code never runs into one.
+  const nextBlock = new Uint32Array(n + 2).fill(n + 1);
+  for (let i = n; i >= 0; i--) nextBlock[i] = code[i] || raw[i] || starts[i] ? i : nextBlock[i + 1];
+  // Inline code, then formulas (`$$...$$` and `$...$`), outside what is already code and outside HTML.
   for (let i = 0; i < n; i++) {
-    if (code[i]) continue;
+    if (code[i] || raw[i]) continue;
     const c = body[i];
     if (c === "\\") {
       i++;
@@ -96,7 +282,7 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
       let found = -1;
       while (j < n) {
         const k = body.indexOf(run, j);
-        if (k < 0) break;
+        if (k < 0 || k + size > nextBlock[i + 1]) break;
         if (body[k + size] !== "`" && body[k - 1] !== "`") {
           found = k;
           break;
@@ -141,6 +327,16 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
 
 /** An id is a short opaque key for the note of a highlight, which is kept apart from the text. */
 export const HIGHLIGHT_ID = /^[a-z0-9]{4,16}$/;
+
+/**
+ * Every highlight id written anywhere in `body` as `id=`, whether or not a marker is read there (the twin of
+ * `named_ids` in the core). What is kept for a highlight goes only when its id has left the text.
+ */
+export function namedIds(body: string): Set<string> {
+  const ids = new Set<string>();
+  for (const m of body.matchAll(/(?<![\p{L}\p{N}])id=(?=([a-z0-9]+))/gu)) if (HIGHLIGHT_ID.test(m[1])) ids.add(m[1]);
+  return ids;
+}
 
 /** The attribute block that starts at `at` (a `{`), or `null` when it is not a valid one. */
 function attributes(body: string, at: number): { end: number; color: HighlightColor; id: string } | null {
@@ -191,7 +387,7 @@ export function parseMarkers(body: string): Marker[] {
     let close = -1;
     for (let j = i + 3; j < n - 1; j++) {
       const c = body[j];
-      if (c === "\n") break;
+      if (c === "\n" || c === "\r") break;
       if (code[j] && !escaped[j]) {
         // Code or a formula inside is not allowed in a highlight.
         close = -2;

@@ -14,9 +14,9 @@
 //! it), and the 2,100-unit window for a `$formula$` is counted in UTF-16 units.
 //!
 //! Every function is linear in the length of the note, apart from a bounded scan of each
-//! attribute block.
+//! attribute block and of the quotes and list items open on a line (at most `MAX_CONTAINERS`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use regex::Regex;
@@ -122,6 +122,252 @@ impl Text {
     }
 }
 
+/// A quote or a list item still open. An item's `width` is how far its text is indented past the
+/// text of what holds it; a quote has width 0. `empty`: an item with nothing after its marker yet.
+struct Container {
+    quote: bool,
+    width: usize,
+    empty: bool,
+}
+
+/// How a line looked inside one container: how far its first character is past that level's
+/// text, and where the text from there lies.
+struct View {
+    indent: usize,
+    from: usize,
+    to: usize,
+}
+
+/// An HTML block going on: the lower-cased text that ends it (empty for a blank line), whether it
+/// also goes on over the blank line right after it, and how many containers it started in.
+struct Html {
+    end: String,
+    over_blank: bool,
+    depth: usize,
+}
+
+/// Containers nested deeper than any note needs are text, so a line of markers costs no more
+/// than a few.
+const MAX_CONTAINERS: usize = 32;
+
+/// The block tags that start an HTML block anywhere, as marked has them.
+const HTML_BLOCK_TAGS: &str = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
+
+/// Skips the spaces and tabs of `s` from `i`, at column `col`: a tab goes on to the next multiple
+/// of four. Where it stops, and the column there.
+fn skip_spaces(s: &[char], mut i: usize, mut col: usize) -> (usize, usize) {
+    while let Some(&c) = s.get(i) {
+        match c {
+            ' ' => col += 1,
+            '\t' => col += 4 - col % 4,
+            _ => break,
+        }
+        i += 1;
+    }
+    (i, col)
+}
+
+fn is_blank(s: &[char]) -> bool {
+    s.iter().all(|&c| is_space(c))
+}
+
+/// The length of a list marker (`-`, `+`, `*`, `1.` or `1)`) at the start of `s`, when a space, a
+/// tab or the end of the line follows it.
+fn list_marker(s: &[char]) -> Option<usize> {
+    let width = match s.first() {
+        Some('-' | '+' | '*') => 1,
+        Some(c) if c.is_ascii_digit() => {
+            let digits = s.iter().take_while(|c| c.is_ascii_digit()).count();
+            if digits > 9 || !matches!(s.get(digits), Some('.' | ')')) {
+                return None;
+            }
+            digits + 1
+        }
+        _ => return None,
+    };
+    matches!(s.get(width), None | Some(' ' | '\t')).then_some(width)
+}
+
+/// A marker that starts a list after a line of text: `-`, `+`, `*`, `1.` or `1)` with text after
+/// it. Any other line of text goes on with the text (`2) x`, `-` alone).
+fn interrupts(s: &[char]) -> bool {
+    let width = match s {
+        ['-' | '+' | '*', ..] => 1,
+        ['1', '.' | ')', ..] => 2,
+        _ => return false,
+    };
+    let spaces = s[width..]
+        .iter()
+        .take_while(|&&c| c == ' ' || c == '\t')
+        .count();
+    spaces > 0 && s.get(width + spaces).is_some()
+}
+
+/// A thematic break: three or more of one of `-`, `_`, `*`, with only spaces and tabs between.
+fn is_rule(s: &[char]) -> bool {
+    let Some(&c @ ('-' | '_' | '*')) = s.first() else {
+        return false;
+    };
+    s.iter().all(|&x| x == c || x == ' ' || x == '\t') && s.iter().filter(|&&x| x == c).count() >= 3
+}
+
+fn is_heading(s: &[char]) -> bool {
+    let hashes = s.iter().take_while(|&&c| c == '#').count();
+    (1..=6).contains(&hashes) && s.get(hashes).is_none_or(|&c| is_space(c))
+}
+
+/// An opening fence at the start of `s`: its character and length. A backtick fence has no
+/// backtick after it.
+fn fence_open(s: &[char]) -> Option<(char, usize)> {
+    let c = *s.first()?;
+    if c != '`' && c != '~' {
+        return None;
+    }
+    let size = s.iter().take_while(|&&x| x == c).count();
+    (size >= 3 && (c == '~' || !s[size..].contains(&'`'))).then_some((c, size))
+}
+
+/// A closing fence: its character and length, when `s` is nothing but a run of at least three.
+fn closing(s: &[char]) -> Option<(char, usize)> {
+    let c = *s.first()?;
+    if c != '`' && c != '~' {
+        return None;
+    }
+    let size = s.iter().take_while(|&&x| x == c).count();
+    (size >= 3 && s[size..].iter().all(|&x| is_space(x))).then_some((c, size))
+}
+
+/// The ASCII capitals of `s` in lower case, nothing else (a Kelvin sign is no `k`), as marked
+/// matches HTML without regard to case.
+fn lower_ascii(s: &[char]) -> String {
+    s.iter().map(|c| c.to_ascii_lowercase()).collect()
+}
+
+fn html_patterns() -> &'static (Regex, Regex, Regex, Regex) {
+    static PATTERNS: OnceLock<(Regex, Regex, Regex, Regex)> = OnceLock::new();
+    PATTERNS.get_or_init(|| {
+        let pattern = |p: &str| Regex::new(p).expect("a valid pattern");
+        (
+            pattern(r"^<(script|pre|style|textarea)(?:[ \t>]|$)"),
+            pattern(&format!(r"^</?(?:{HTML_BLOCK_TAGS})(?:[ \t]|/?>|$)")),
+            pattern(&format!(r"^</?(?:{HTML_BLOCK_TAGS})$")),
+            pattern(
+                r#"^(?:<[a-z][a-z0-9-]*(?:[ \t]+[a-z:_][a-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:"[^"]*"|'[^']*'|[^ \t"'=<>`]+))?)*[ \t]*/?>|</[a-z][a-z0-9-]*[ \t]*>)[ \t]*$"#,
+            ),
+        )
+    })
+}
+
+/// HTML that starts a line, as marked reads it, or `None`. Then the lower-cased text that ends it,
+/// an empty string for a blank line, or `None` when it ends on this line; and whether a block tag
+/// alone on its line also goes on over the blank line after it. Any other lone tag starts HTML
+/// only where no text goes on.
+fn html_start(line: &[char], text_before: bool) -> Option<(Option<String>, bool)> {
+    if line.first() != Some(&'<') {
+        return None;
+    }
+    let lower = lower_ascii(line);
+    let (raw, block, lone, tag) = html_patterns();
+    let (end, from) = if let Some(m) = raw.captures(&lower) {
+        (format!("</{}>", &m[1]), 1)
+    } else if lower.starts_with("<!--") {
+        ("-->".to_string(), 2)
+    } else if lower.starts_with("<?") {
+        ("?>".to_string(), 2)
+    } else if lower.starts_with("<![cdata[") {
+        ("]]>".to_string(), 9)
+    } else if lower.as_bytes().get(1) == Some(&b'!')
+        && lower.as_bytes().get(2).is_some_and(u8::is_ascii_lowercase)
+    {
+        (">".to_string(), 2)
+    } else if block.is_match(&lower) {
+        return Some((Some(String::new()), lone.is_match(&lower)));
+    } else if !text_before && tag.is_match(&lower) {
+        return Some((Some(String::new()), false));
+    } else {
+        return None;
+    };
+    Some(((!lower[from..].contains(&end)).then_some(end), false))
+}
+
+/// Whether a line that starts with `s` ends a paragraph: a fence, a heading, HTML, a quote, a list
+/// marker or a rule.
+fn starts_block(s: &[char]) -> bool {
+    fence_open(s).is_some()
+        || is_heading(s)
+        || s.first() == Some(&'>')
+        || list_marker(s).is_some()
+        || is_rule(s)
+        || html_start(s, true).is_some()
+}
+
+/// A fence, a heading or a rule at the start of `s`, after at most three spaces.
+fn fence_heading_or_rule(s: &[char]) -> bool {
+    let t = s.iter().take(3).take_while(|&&c| c == ' ').count();
+    fence_open(&s[t..]).is_some() || is_heading(&s[t..]) || is_rule(&s[t..])
+}
+
+/// Whether a line of an item's text, cut where the item's text starts (as marked cuts it), keeps
+/// a less indented line from going on with it: it looks like indented code, a fence, a heading,
+/// block HTML or a rule, with or without the list markers and `>` before it.
+fn ends_lazy(cut: &[char]) -> bool {
+    let (i, col) = skip_spaces(cut, 0, 0);
+    if col >= 4 || fence_heading_or_rule(cut) || (i <= 3 && html_start(&cut[i..], true).is_some()) {
+        return true;
+    }
+    // `^(?: {0,3}(?:(?:[*+-]|\d{1,9}[.)])[ \t]+|>[ \t]?))+` taken away.
+    let mut at = 0;
+    loop {
+        let spaces = cut[at..].iter().take(3).take_while(|&&c| c == ' ').count();
+        let k = at + spaces;
+        if cut.get(k) == Some(&'>') {
+            at = k + 1 + usize::from(matches!(cut.get(k + 1), Some(' ' | '\t')));
+        } else if let Some(width) = list_marker(&cut[k..])
+            && matches!(cut.get(k + width), Some(' ' | '\t'))
+        {
+            at = k
+                + width
+                + cut[k + width..]
+                    .iter()
+                    .take_while(|&&c| c == ' ' || c == '\t')
+                    .count();
+        } else {
+            break;
+        }
+    }
+    fence_heading_or_rule(&cut[at..])
+}
+
+/// `text`, which starts at column `col`, with each tab written as the spaces it stands for and the
+/// first `skip` cut away. Counted in UTF-16 units, as the interface cuts it: half of a character
+/// outside the Basic Multilingual Plane stays as U+FFFD.
+fn cut_columns(text: &[char], col: usize, skip: usize) -> Vec<char> {
+    let mut spread = Vec::with_capacity(text.len());
+    let mut units = 0;
+    for &c in text {
+        if c == '\t' {
+            let width = 4 - (col + units) % 4;
+            spread.extend(std::iter::repeat_n(' ', width));
+            units += width;
+        } else {
+            spread.push(c);
+            units += c.len_utf16();
+        }
+    }
+    let mut skip = skip;
+    let mut k = 0;
+    while skip > 0 && k < spread.len() {
+        let width = spread[k].len_utf16();
+        if width > skip {
+            spread[k] = '\u{FFFD}';
+            break;
+        }
+        skip -= width;
+        k += 1;
+    }
+    spread.split_off(k)
+}
+
 /// The characters that are code, formulas or addresses, and those escaped by a backslash.
 fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
     let s = &t.chars;
@@ -134,94 +380,243 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
         }
     };
 
-    // Fenced code blocks, line by line.
+    // Lines of HTML blocks, shown as they are: no inline code or formula in them. And the lines
+    // that start a new block rather than go on with the text above: inline code never runs over one.
+    let mut raw = vec![false; n + 1];
+    let mut starts = vec![false; n + 1];
+
+    // Blocks, line by line, as Markdown reads them: a stack of the quotes and list items still
+    // open, the outermost first. Each line goes on in as many of them as it can, may open more,
+    // and then holds one leaf: code, HTML or text.
     let mut at = 0;
+    let mut stack: Vec<Container> = Vec::new();
     let mut fence: Option<(char, usize)> = None;
+    let mut html: Option<Html> = None;
+    // The line before was text that goes on (a paragraph); and how it looked inside each
+    // container, as Marked reads one level at a time.
+    let mut text = false;
+    let mut last: Vec<View> = Vec::new();
+    let mut views: Vec<View> = Vec::new();
     while at <= n {
+        // A line ends with `\n`, `\r\n` or a lone `\r`, as Marked reads it.
         let end = s[at..]
             .iter()
-            .position(|&c| c == '\n')
+            .position(|&c| c == '\n' || c == '\r')
             .map_or(n, |p| at + p);
+        let next = end
+            + if s[end..].starts_with(&['\r', '\n']) {
+                2
+            } else {
+                1
+            };
         let line = &s[at..end];
-        let spaces = line.iter().take_while(|&&c| c == ' ').count();
-        let run = if spaces <= 3 {
-            match line.get(spaces) {
-                Some(&c @ ('`' | '~')) => {
-                    let size = line[spaces..].iter().take_while(|&&x| x == c).count();
-                    (size >= 3).then_some((c, size, spaces + size))
+        // `i` is the next character that is no space or tab, at column `col`; the open
+        // container's text starts at `base`.
+        let (mut i, mut col) = skip_spaces(line, 0, 0);
+        let mut base = 0;
+        views.clear();
+        let view = |i: usize, col: usize, base: usize| View {
+            indent: col.saturating_sub(base),
+            from: at + i,
+            to: end,
+        };
+        views.push(view(i, col, base));
+        // Answers kept for `stays` below, as nested items mostly ask the same: whether the line
+        // starts a block, and whether the line above lets it go on.
+        let mut block: Option<bool> = None;
+        let mut asked: Option<(usize, usize, usize, bool)> = None;
+        let mut matched = 0;
+        for c in &stack {
+            if c.quote {
+                if !(col.saturating_sub(base) <= 3 && line.get(i) == Some(&'>')) {
+                    break;
                 }
-                _ => None,
+                base = col + 1 + usize::from(matches!(line.get(i + 1), Some(' ' | '\t')));
+                (i, col) = skip_spaces(line, i + 1, col + 1);
+                block = None;
+            } else if !is_blank(&line[i..]) && col.saturating_sub(base) >= c.width {
+                base += c.width;
+            } else if !is_blank(&line[i..]) {
+                // Whether Marked keeps a line left of an item's text in the item: nothing blank
+                // above it, it starts no block, and the line above is no code, fence, heading,
+                // HTML or rule.
+                let above = last.get(matched.min(last.len().saturating_sub(1)));
+                let stays = above.is_some_and(|above| {
+                    if is_blank(&s[above.from..above.to])
+                        || (col.saturating_sub(base) <= 3
+                            && *block.get_or_insert_with(|| starts_block(&line[i..])))
+                    {
+                        return false;
+                    }
+                    // Marked cuts the line above by the item's width, even into its characters.
+                    let pad = above.indent.saturating_sub(c.width);
+                    let skip = c.width.saturating_sub(above.indent);
+                    match asked {
+                        Some((f, k, p, lazy)) if f == above.from && k == skip && p == pad => lazy,
+                        _ => {
+                            let mut cut = vec![' '; pad];
+                            let text = &s[above.from..above.to];
+                            if skip == 0 {
+                                cut.extend_from_slice(text);
+                            } else {
+                                cut.extend(cut_columns(text, above.indent, skip));
+                            }
+                            let lazy = !ends_lazy(&cut);
+                            asked = Some((above.from, skip, pad, lazy));
+                            lazy
+                        }
+                    }
+                });
+                if !stays {
+                    break;
+                }
+            } else if c.empty {
+                break;
             }
+            matched += 1;
+            views.push(view(i, col, base));
+        }
+        let blank = is_blank(&line[i..]);
+        let all = matched == stack.len();
+        if let Some((c, size)) = fence {
+            if all {
+                fill(&mut code, at, next);
+                if col.saturating_sub(base) <= 3
+                    && closing(&line[i..]).is_some_and(|(x, len)| x == c && len >= size)
+                {
+                    fence = None;
+                }
+                std::mem::swap(&mut last, &mut views);
+                text = false;
+                starts[at] = true;
+                at = next;
+                continue;
+            }
+            fence = None;
+        }
+        if let Some(h) = &mut html {
+            if matched < h.depth {
+                html = None;
+            } else {
+                for r in &mut raw[at..=end] {
+                    *r = true;
+                }
+                let ends = if blank {
+                    h.end.is_empty() && !h.over_blank
+                } else {
+                    !h.end.is_empty() && lower_ascii(line).contains(&h.end)
+                };
+                if ends {
+                    html = None;
+                } else {
+                    h.over_blank = false;
+                }
+                std::mem::swap(&mut last, &mut views);
+                text = false;
+                starts[at] = true;
+                at = next;
+                continue;
+            }
+        }
+        let text_before = text;
+        // A line that leaves a quote is more of its paragraph unless it starts a block.
+        let lazy_text = !all
+            && stack[matched].quote
+            && text
+            && !blank
+            && !(col.saturating_sub(base) <= 3 && starts_block(&line[i..]));
+        if !all && !lazy_text {
+            stack.truncate(matched);
+            text = false;
+        }
+        // New containers. A rule is no list marker, and only some markers end a paragraph.
+        let mut opened = false;
+        while !lazy_text && col.saturating_sub(base) <= 3 && stack.len() < MAX_CONTAINERS {
+            if line.get(i) == Some(&'>') {
+                stack.push(Container {
+                    quote: true,
+                    width: 0,
+                    empty: false,
+                });
+                base = col + 1 + usize::from(matches!(line.get(i + 1), Some(' ' | '\t')));
+                (i, col) = skip_spaces(line, i + 1, col + 1);
+            } else {
+                let rest = &line[i..];
+                let Some(width) = list_marker(rest) else {
+                    break;
+                };
+                if is_rule(rest) || (text && !interrupts(rest)) {
+                    break;
+                }
+                let marker_end = col + width;
+                let (after_i, after_col) = skip_spaces(line, i + width, marker_end);
+                let empty = after_i == line.len();
+                let text_col = if empty || after_col - marker_end > 4 {
+                    marker_end + 1
+                } else {
+                    after_col
+                };
+                stack.push(Container {
+                    quote: false,
+                    width: text_col.saturating_sub(base),
+                    empty,
+                });
+                base = text_col;
+                (i, col) = (after_i, after_col);
+            }
+            opened = true;
+            text = false;
+            views.push(view(i, col, base));
+        }
+        let rest = &line[i..];
+        if !opened
+            && all
+            && !blank
+            && let Some(c) = stack.last_mut()
+        {
+            c.empty = false;
+        }
+        let indent = col.saturating_sub(base);
+        if is_blank(rest) {
+            text = false;
+        } else if indent >= 4 && !text {
+            fill(&mut code, at, next);
         } else {
-            None
-        };
-        if let Some((char, size)) = fence {
-            fill(&mut code, at, end + 1);
-            if let Some((c, len, rest)) = run
-                && c == char
-                && len >= size
-                && line[rest..].iter().all(|&x| is_space(x))
-            {
-                fence = None;
-            }
-        } else if let Some((c, len, _)) = run {
-            fence = Some((c, len));
-            fill(&mut code, at, end + 1);
-        }
-        at = end + 1;
-    }
-
-    // Indented code: four spaces or a tab after a blank line, unless the text above is a list, whose items
-    // are indented too.
-    {
-        let is_list = |line: &[char]| {
-            let spaces = line.iter().take_while(|&&c| c == ' ').count();
-            if spaces > 3 {
-                return false;
-            }
-            match line.get(spaces) {
-                Some('-' | '*' | '+') => line.get(spaces + 1).is_some_and(|&c| is_space(c)),
-                Some(c) if c.is_ascii_digit() => {
-                    let digits = line[spaces..]
-                        .iter()
-                        .take_while(|c| c.is_ascii_digit())
-                        .count();
-                    (1..=9).contains(&digits)
-                        && matches!(line.get(spaces + digits), Some('.' | ')'))
-                        && line.get(spaces + digits + 1).is_some_and(|&c| is_space(c))
+            let run = if indent <= 3 && !lazy_text {
+                fence_open(rest)
+            } else {
+                None
+            };
+            let block = if run.is_some() || lazy_text || indent > 3 {
+                None
+            } else {
+                html_start(rest, text)
+            };
+            if run.is_some() {
+                fence = run;
+                fill(&mut code, at, next);
+                text = false;
+            } else if let Some((html_end, over_blank)) = block {
+                for r in &mut raw[at..=end] {
+                    *r = true;
                 }
-                _ => false,
+                if let Some(e) = html_end {
+                    html = Some(Html {
+                        end: e,
+                        over_blank,
+                        depth: stack.len(),
+                    });
+                }
+                text = false;
+            } else {
+                text = lazy_text || indent > 3 || (!is_heading(rest) && !is_rule(rest));
             }
-        };
-        let mut in_list = false;
-        let mut previous_blank = true;
-        let mut in_code = false;
-        let mut at = 0;
-        while at <= n {
-            let end = s[at..]
-                .iter()
-                .position(|&c| c == '\n')
-                .map_or(n, |p| at + p);
-            let line = &s[at..end];
-            let blank = line.iter().all(|&c| is_space(c));
-            let indented = line.starts_with(&[' ', ' ', ' ', ' ']) || line.first() == Some(&'\t');
-            if !blank && !indented {
-                in_list = is_list(line);
-                in_code = false;
-            } else if !blank
-                && indented
-                && !in_list
-                && (previous_blank || in_code)
-                && !code.get(at).copied().unwrap_or(false)
-            {
-                in_code = true;
-                fill(&mut code, at, end + 1);
-            } else if blank && in_code {
-                fill(&mut code, at, end + 1);
-            }
-            previous_blank = blank;
-            at = end + 1;
         }
+        std::mem::swap(&mut last, &mut views);
+        if !text_before || opened || !text {
+            starts[at] = true;
+        }
+        at = next;
     }
 
     // Every maximal run of backticks, by length, for finding where inline code closes.
@@ -248,10 +643,22 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
         };
     }
 
-    // Inline code, then formulas (`$$...$$` and `$...$`), outside what is already code.
+    // Where the next code block, HTML or new block starts, from each character on: inline code
+    // never runs into one.
+    let mut next_block = vec![n + 1; n + 2];
+    for k in (0..=n).rev() {
+        next_block[k] = if code.get(k).copied().unwrap_or(false) || raw[k] || starts[k] {
+            k
+        } else {
+            next_block[k + 1]
+        };
+    }
+
+    // Inline code, then formulas (`$$...$$` and `$...$`), outside what is already code and
+    // outside HTML.
     let mut i = 0;
     while i < n {
-        if code[i] {
+        if code[i] || raw[i] {
             i += 1;
             continue;
         }
@@ -259,10 +666,13 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
             '\\' => i += 2,
             '`' => {
                 let size = s[i..].iter().take_while(|&&c| c == '`').count();
-                let found = runs.get(&size).and_then(|starts| {
-                    let p = starts.partition_point(|&st| st < i + size);
-                    starts.get(p).copied()
-                });
+                let found = runs
+                    .get(&size)
+                    .and_then(|runs| {
+                        let p = runs.partition_point(|&st| st < i + size);
+                        runs.get(p).copied()
+                    })
+                    .filter(|&close| close + size <= next_block[i + 1]);
                 match found {
                     Some(close) => {
                         fill(&mut code, i, close + size);
@@ -411,6 +821,32 @@ pub fn is_highlight_id(id: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
 }
 
+/// A letter or a number as the interface's `[\p{L}\p{N}]` counts them.
+fn letter_or_number() -> &'static Regex {
+    static PATTERN: OnceLock<Regex> = OnceLock::new();
+    PATTERN.get_or_init(|| Regex::new(r"^[\p{L}\p{N}]$").expect("a valid pattern"))
+}
+
+/// Every highlight id written anywhere in `body` as `id=`, whether or not the parser reads a marker
+/// there. What is kept for a highlight goes only when its id has left the text, so a marker the
+/// parser misses (read as code, or broken by an edit) never costs a note or a status.
+pub fn named_ids(body: &str) -> HashSet<&str> {
+    body.match_indices("id=")
+        .filter(|(at, _)| {
+            let mut utf8 = [0; 4];
+            let before = body[..*at].chars().next_back();
+            before.is_none_or(|c| !letter_or_number().is_match(c.encode_utf8(&mut utf8)))
+        })
+        .filter_map(|(at, key)| {
+            let rest = &body[at + key.len()..];
+            let end = rest
+                .find(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit()))
+                .unwrap_or(rest.len());
+            Some(&rest[..end]).filter(|id| is_highlight_id(id))
+        })
+        .collect()
+}
+
 /// The attribute block that starts at `at` (a `{`): where it ends, its color and its id.
 fn attributes(t: &Text, at: usize) -> Option<(usize, Option<&'static str>, String)> {
     if t.at(at) != Some('{') {
@@ -480,7 +916,7 @@ pub fn parse_markers(body: &str) -> Vec<Marker> {
     let mut is_closer = vec![false; n];
     for j in (0..n.saturating_sub(1)).rev() {
         let c = s[j];
-        let here = if c == '\n' || (code[j] && !escaped[j]) {
+        let here = if c == '\n' || c == '\r' || (code[j] && !escaped[j]) {
             true
         } else if c == '=' && s[j + 1] == '=' && !escaped[j] && !escaped[j + 1] {
             let before = if j == 0 { None } else { Some(s[j - 1]) };
@@ -541,13 +977,17 @@ pub fn parse_markers(body: &str) -> Vec<Marker> {
 
 /// The body without its highlights: the `==` and the attribute blocks go, the text stays.
 pub fn plain_text(body: &str) -> String {
-    let markers = parse_markers(body);
+    plain_of(body, &parse_markers(body))
+}
+
+/// [`plain_text`] of a body whose markers are already read.
+fn plain_of(body: &str, markers: &[Marker]) -> String {
     if markers.is_empty() {
         return body.to_string();
     }
     let mut out = String::with_capacity(body.len());
     let mut at = 0;
-    for m in &markers {
+    for m in markers {
         out.push_str(&body[at..m.from]);
         out.push_str(&body[m.text_from..m.text_to]);
         at = m.to;
@@ -619,11 +1059,11 @@ pub fn dedupe_ids(body: &str) -> std::borrow::Cow<'_, str> {
             .collect()
     };
     let before = shape(body, &markers);
-    let plain = plain_text(body);
+    let plain = plain_of(body, &markers);
     for empty_block in [false, true] {
         let out = rewrite(empty_block);
         let after = parse_markers(&out);
-        if shape(&out, &after) == before && plain_text(&out) == plain {
+        if shape(&out, &after) == before && plain_of(&out, &after) == plain {
             return Cow::Owned(out);
         }
     }
@@ -782,6 +1222,128 @@ mod tests {
             "==a=={id=aaaa}\n```\n==a=={id=aaaa}\n```\n`==a=={id=aaaa}` \\==a=={id=aaaa} ==a=="
         );
         assert_eq!(plain_text(&out), plain_text(body));
+    }
+
+    #[test]
+    fn dedupe_never_rewrites_an_id_inside_a_fence() {
+        for code in [
+            "~~~lua\n==a=={id=aaaa}\n~~~",
+            "````\n```\n==a=={id=aaaa}\n```\n````",
+            "```lua\n==a=={id=aaaa}\nprint(1)",
+            "- item\n\n  ```lua\n  ==a=={id=aaaa}\n  ```",
+            "- item\n\n  ~~~\n  ==a=={id=aaaa}\n  ~~~",
+            "1. step\n\n    ~~~\n    ==a=={id=aaaa}\n    ~~~",
+            "- ~~~\n  ==a=={id=aaaa}\n  ~~~",
+            "> ~~~\n> ==a=={id=aaaa}\n> ~~~",
+        ] {
+            let body = format!("==a=={{id=aaaa}}\n\n{code}");
+            assert_eq!(ids(&body), ["aaaa"], "{code}");
+            assert_eq!(dedupe_ids(&body), body, "{code}");
+        }
+        // After the fence, a copy loses its id again.
+        let body = "==a=={id=aaaa}\n\n> ~~~\n> ==a=={id=aaaa}\n> ~~~\n\n==a=={id=aaaa}";
+        assert_eq!(
+            dedupe_ids(body),
+            "==a=={id=aaaa}\n\n> ~~~\n> ==a=={id=aaaa}\n> ~~~\n\n==a=="
+        );
+    }
+
+    #[test]
+    fn dedupe_keeps_the_id_on_the_highlight_after_a_copy_in_code() {
+        for code in [
+            "- > ```\n  > ==a=={id=aaaa}\n  > ```",
+            " > ```\n> ==a=={id=aaaa}\n> ```",
+            "- item\n\n      ==a=={id=aaaa}",
+        ] {
+            let body = format!("{code}\n\n==a=={{id=aaaa}}");
+            assert_eq!(ids(&body), ["aaaa"], "{code}");
+            assert_eq!(dedupe_ids(&body), body, "{code}");
+        }
+    }
+
+    #[test]
+    fn every_shared_case_reads_the_same_with_crlf_and_cr_line_ends() {
+        let cases: Vec<Case> = serde_json::from_str(include_str!(
+            "../../../apps/desktop/src/lib/highlightCases.json"
+        ))
+        .unwrap();
+        for case in cases {
+            for eol in ["\r\n", "\r"] {
+                let body = case.body.replace("\r\n", "\n").replace('\n', eol);
+                assert_eq!(
+                    parse_markers(&body).len(),
+                    parse_markers(&case.body).len(),
+                    "{} {eol:?}",
+                    case.name
+                );
+            }
+        }
+    }
+
+    /// Notes at the 20,000-character limit made to cost the block pass the most.
+    fn hostile_blocks() -> Vec<String> {
+        let fill = |start: String, unit: &str| {
+            let mut body = start;
+            while body.len() < 19_990 {
+                body.push_str(unit);
+            }
+            body.truncate(19_990);
+            body + "\n\n==a=="
+        };
+        vec![
+            fill("- ".repeat(100), "x\n"),
+            fill("- ".repeat(100) + "a\n", "x\n"),
+            fill("> ".repeat(100) + "a\n", "x\n"),
+            fill("- ".repeat(100) + "a\n", "\n"),
+            fill(String::new(), "> "),
+            fill(String::new(), ">\t"),
+            fill(String::new(), "- ~~~\n"),
+            fill(String::new(), &("- ".repeat(100) + "x\n")),
+        ]
+    }
+
+    #[test]
+    fn hostile_lists_quotes_and_fences_are_read_quickly() {
+        for body in hostile_blocks() {
+            let start = std::time::Instant::now();
+            assert_eq!(parse_markers(&body).len(), 1, "{}", &body[..12]);
+            assert!(
+                start.elapsed().as_secs_f64() < 0.5,
+                "slow on {}",
+                &body[..12]
+            );
+        }
+    }
+
+    #[test]
+    fn reads_the_generated_cases_as_the_interface_does() {
+        let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+            "../../../apps/desktop/src/lib/highlightRandomCases.json"
+        ))
+        .unwrap();
+        assert!(cases.len() >= 300);
+        for case in cases {
+            let body = case["body"].as_str().unwrap();
+            let read: Vec<serde_json::Value> = parse_markers(body)
+                .into_iter()
+                .map(|m| {
+                    serde_json::json!({
+                        "text": &body[m.text_from..m.text_to],
+                        "color": m.color.unwrap_or_default(),
+                        "id": m.id,
+                    })
+                })
+                .collect();
+            assert_eq!(serde_json::Value::from(read), case["markers"], "{body:?}");
+        }
+    }
+
+    #[test]
+    fn ids_are_named_as_the_interface_names_them() {
+        let named = named_ids("id=id=abcd \u{24d0}id=efgh {id=ijkl} grid=mnop");
+        let mut named: Vec<_> = named.into_iter().collect();
+        named.sort();
+        assert_eq!(named, ["abcd", "efgh", "ijkl"]);
     }
 
     #[test]

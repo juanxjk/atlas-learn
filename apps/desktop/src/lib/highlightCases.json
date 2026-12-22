@@ -1510,5 +1510,595 @@
     ],
     "plain": "a{id=abcd blue}",
     "stripped": "==a=={id=abcd blue}"
+  },
+  {
+    "name": "tilde fence in a quote",
+    "body": "> ~~~\n> ==a=={id=aaaa}\n> ~~~\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "> ~~~\n> ==a=={id=aaaa}\n> ~~~\nb",
+    "stripped": "> ~~~\n> ==a=={id=aaaa}\n> ~~~\n==b=="
+  },
+  {
+    "name": "a quote ends its fence",
+    "body": "> ~~~\n> ==a==\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "> ~~~\n> ==a==\nb",
+    "stripped": "> ~~~\n> ==a==\n==b=="
+  },
+  {
+    "name": "fence on the line of a list marker",
+    "body": "- ~~~\n  ==a=={id=aaaa}\n  ~~~\n\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- ~~~\n  ==a=={id=aaaa}\n  ~~~\n\nb",
+    "stripped": "- ~~~\n  ==a=={id=aaaa}\n  ~~~\n\n==b=="
+  },
+  {
+    "name": "fence four spaces in under an ordered list",
+    "body": "1. step\n\n    ~~~\n    ==a=={id=aaaa}\n    ~~~\n\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "1. step\n\n    ~~~\n    ==a=={id=aaaa}\n    ~~~\n\nb",
+    "stripped": "1. step\n\n    ~~~\n    ==a=={id=aaaa}\n    ~~~\n\n==b=="
+  },
+  {
+    "name": "backtick fence in a list item",
+    "body": "- item\n\n  ```lua\n  ==a=={id=aaaa}\n  ```\n==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- item\n\n  ```lua\n  ==a=={id=aaaa}\n  ```\nb",
+    "stripped": "- item\n\n  ```lua\n  ==a=={id=aaaa}\n  ```\n==b=="
+  },
+  {
+    "name": "a backtick fence has no backtick after it",
+    "body": "```a`b\n==a==\n",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "```a`b\na\n",
+    "stripped": "```a`b\n==a==\n"
+  },
+  {
+    "name": "indented code after a list that ended",
+    "body": "- item\n\npara\n\n    ~~~\n==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- item\n\npara\n\n    ~~~\na",
+    "stripped": "- item\n\npara\n\n    ~~~\n==a=="
+  },
+  {
+    "name": "an unclosed fence on a list marker ends with its item",
+    "body": "- ```\n==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- ```\na",
+    "stripped": "- ```\n==a=="
+  },
+  {
+    "name": "a fence indented under a list ends with its item",
+    "body": "1. Step:\n\n    ```\n    code\n2. Next ==b=={id=abcd1234}",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": "abcd1234"
+      }
+    ],
+    "plain": "1. Step:\n\n    ```\n    code\n2. Next b",
+    "stripped": "1. Step:\n\n    ```\n    code\n2. Next ==b=="
+  },
+  {
+    "name": "a list fence ends at the text after its item",
+    "body": "- ```\n  x\n\npara ==b=={id=abcd1234}",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": "abcd1234"
+      }
+    ],
+    "plain": "- ```\n  x\n\npara b",
+    "stripped": "- ```\n  x\n\npara ==b=="
+  },
+  {
+    "name": "a fence four in from a list item is indented code",
+    "body": "- item\n\n        ```\n        x\n\npara ==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- item\n\n        ```\n        x\n\npara b",
+    "stripped": "- item\n\n        ```\n        x\n\npara ==b=="
+  },
+  {
+    "name": "a fence after a list fence opens again",
+    "body": "- ```\n\n```\n> ==a==",
+    "markers": [],
+    "plain": "- ```\n\n```\n> ==a==",
+    "stripped": "- ```\n\n```\n> ==a=="
+  },
+  {
+    "name": "a fence two in under a list item ends with the item",
+    "body": "- item\n\n  ```\n  x\n\npara ==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- item\n\n  ```\n  x\n\npara b",
+    "stripped": "- item\n\n  ```\n  x\n\npara ==b=="
+  },
+  {
+    "name": "an ordered marker other than 1 starts no list after text",
+    "body": "x\n2) ```==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "x\n2) ```a",
+    "stripped": "x\n2) ```==a=="
+  },
+  {
+    "name": "HTML takes no list fence",
+    "body": "<div\n- ```==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "<div\n- ```a",
+    "stripped": "<div\n- ```==a=="
+  },
+  {
+    "name": "inline code never runs into a fence",
+    "body": "* ```\n-```==a==\n```",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "* ```\n-```a\n```",
+    "stripped": "* ```\n-```==a==\n```"
+  },
+  {
+    "name": "inline code stops at a new list item",
+    "body": "- ```\n}```\n+ ==a==```",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- ```\n}```\n+ a```",
+    "stripped": "- ```\n}```\n+ ==a==```"
+  },
+  {
+    "name": "a less indented line goes on in a list fence",
+    "body": "+ ```\n  x\n==a==",
+    "markers": [],
+    "plain": "+ ```\n  x\n==a==",
+    "stripped": "+ ```\n  x\n==a=="
+  },
+  {
+    "name": "a line after an indented one ends the item",
+    "body": "1. }\n\t   =\n}\n    ~~~==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "1. }\n\t   =\n}\n    ~~~a",
+    "stripped": "1. }\n\t   =\n}\n    ~~~==a=="
+  },
+  {
+    "name": "a tab after a list marker",
+    "body": "-\t```\n==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "-\t```\na",
+    "stripped": "-\t```\n==a=="
+  },
+  {
+    "name": "a list fence in a quote ends with its item",
+    "body": "> - a\n>\n>   ```\n>   x\n>\n> ==b==",
+    "markers": [
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "> - a\n>\n>   ```\n>   x\n>\n> b",
+    "stripped": "> - a\n>\n>   ```\n>   x\n>\n> ==b=="
+  },
+  {
+    "name": "five spaces after a marker are indented code",
+    "body": "-     ```\n  ==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "-     ```\n  a",
+    "stripped": "-     ```\n  ==a=="
+  },
+  {
+    "name": "a fence after a backtick info line in an item",
+    "body": "*\n  ```x`\n  ```\n==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "*\n  ```x`\n  ```\na",
+    "stripped": "*\n  ```x`\n  ```\n==a=="
+  },
+  {
+    "name": "a fence in an indented quote closes there",
+    "body": " > ```\n> ==in==\n> ```\n> ==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": " > ```\n> ==in==\n> ```\n> out",
+    "stripped": " > ```\n> ==in==\n> ```\n> ==out=="
+  },
+  {
+    "name": "a fence in a quote on a list marker line",
+    "body": "- > ```\n  > ==in==\n  > ```\n  > ==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- > ```\n  > ==in==\n  > ```\n  > out",
+    "stripped": "- > ```\n  > ==in==\n  > ```\n  > ==out=="
+  },
+  {
+    "name": "a fence in a quote on an ordered marker line",
+    "body": "1. > ```\n   > ==in==\n   > ```\n   > ==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "1. > ```\n   > ==in==\n   > ```\n   > out",
+    "stripped": "1. > ```\n   > ==in==\n   > ```\n   > ==out=="
+  },
+  {
+    "name": "a fence in a quote under a wide marker",
+    "body": "10. > ```\n    > ==in==\n    > ```\n    > ==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "10. > ```\n    > ==in==\n    > ```\n    > out",
+    "stripped": "10. > ```\n    > ==in==\n    > ```\n    > ==out=="
+  },
+  {
+    "name": "a tab after a quote mark",
+    "body": ">\t  ```\n> ==p==",
+    "markers": [
+      {
+        "text": "p",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": ">\t  ```\n> p",
+    "stripped": ">\t  ```\n> ==p=="
+  },
+  {
+    "name": "a blank quote line before an indented quote fence",
+    "body": " > ```\n>\n > ```\n > ==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": " > ```\n>\n > ```\n > out",
+    "stripped": " > ```\n>\n > ```\n > ==out=="
+  },
+  {
+    "name": "a paragraph going on under a list item",
+    "body": "- one\ntwo\n\n    ==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- one\ntwo\n\n    out",
+    "stripped": "- one\ntwo\n\n    ==out=="
+  },
+  {
+    "name": "indented code after a heading",
+    "body": "# h\n    ==in==",
+    "markers": [],
+    "plain": "# h\n    ==in==",
+    "stripped": "# h\n    ==in=="
+  },
+  {
+    "name": "indented code in a list item",
+    "body": "- item\n\n      ==in==",
+    "markers": [],
+    "plain": "- item\n\n      ==in==",
+    "stripped": "- item\n\n      ==in=="
+  },
+  {
+    "name": "indented code in a quote",
+    "body": ">     ==in==",
+    "markers": [],
+    "plain": ">     ==in==",
+    "stripped": ">     ==in=="
+  },
+  {
+    "name": "indented code with spaces and a tab",
+    "body": "text\n\n  \t==in==",
+    "markers": [],
+    "plain": "text\n\n  \t==in==",
+    "stripped": "text\n\n  \t==in=="
+  },
+  {
+    "name": "astral and emoji around a list fence",
+    "body": "- ~~~\n  ==𝐀in==\n  ~~~\n==😀out=={id=aaaa}",
+    "markers": [
+      {
+        "text": "😀out",
+        "color": "",
+        "id": "aaaa"
+      }
+    ],
+    "plain": "- ~~~\n  ==𝐀in==\n  ~~~\n😀out",
+    "stripped": "- ~~~\n  ==𝐀in==\n  ~~~\n==😀out=="
+  },
+  {
+    "name": "right to left text around a list fence",
+    "body": "- ~~~\n  ==א=={id=aaaa}\n  ~~~\n==ב=={id=bbbb}",
+    "markers": [
+      {
+        "text": "ב",
+        "color": "",
+        "id": "bbbb"
+      }
+    ],
+    "plain": "- ~~~\n  ==א=={id=aaaa}\n  ~~~\nב",
+    "stripped": "- ~~~\n  ==א=={id=aaaa}\n  ~~~\n==ב=="
+  },
+  {
+    "name": "an ideographic space line in a list fence",
+    "body": "- ~~~\n　\n  ==in==\n  ~~~\n==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- ~~~\n　\n  ==in==\n  ~~~\nout",
+    "stripped": "- ~~~\n　\n  ==in==\n  ~~~\n==out=="
+  },
+  {
+    "name": "tabs around a list fence",
+    "body": "-\t~~~\n\t==in==\n\t~~~\n==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "-\t~~~\n\t==in==\n\t~~~\nout",
+    "stripped": "-\t~~~\n\t==in==\n\t~~~\n==out=="
+  },
+  {
+    "name": "a closing fence three past the item",
+    "body": "- ~~~\n     ~~~\n  ==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- ~~~\n     ~~~\n  out",
+    "stripped": "- ~~~\n     ~~~\n  ==out=="
+  },
+  {
+    "name": "a closing fence four past the item",
+    "body": "- ~~~\n      ~~~\n  ==in==",
+    "markers": [],
+    "plain": "- ~~~\n      ~~~\n  ==in==",
+    "stripped": "- ~~~\n      ~~~\n  ==in=="
+  },
+  {
+    "name": "a nine digit marker opens an item",
+    "body": "123456789. ~~~\n           ==in==\n           ~~~\n==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "123456789. ~~~\n           ==in==\n           ~~~\nout",
+    "stripped": "123456789. ~~~\n           ==in==\n           ~~~\n==out=="
+  },
+  {
+    "name": "ten digits are no marker",
+    "body": "1234567890. ~~~\n==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "1234567890. ~~~\nout",
+    "stripped": "1234567890. ~~~\n==out=="
+  },
+  {
+    "name": "a fence past the deepest list is text",
+    "body": "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ~~~\n                                                                ==in==",
+    "markers": [],
+    "plain": "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ~~~\n                                                                ==in==",
+    "stripped": "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ~~~\n                                                                ==in=="
+  },
+  {
+    "name": "markers only",
+    "body": "- ~~~\n>\n- ",
+    "markers": [],
+    "plain": "- ~~~\n>\n- ",
+    "stripped": "- ~~~\n>\n- "
+  },
+  {
+    "name": "a list fence with CRLF line ends",
+    "body": "- ~~~\r\n  x\r\n---\r\n==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- ~~~\r\n  x\r\n---\r\nout",
+    "stripped": "- ~~~\r\n  x\r\n---\r\n==out=="
+  },
+  {
+    "name": "a fence with lone CR line ends",
+    "body": "~~~\rx\r~~~\r==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "~~~\rx\r~~~\rout",
+    "stripped": "~~~\rx\r~~~\r==out=="
+  },
+  {
+    "name": "a fence cut by an indented item",
+    "body": "   - text\n    ~~~\n    ==w0==",
+    "markers": [
+      {
+        "text": "w0",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "   - text\n    ~~~\n    w0",
+    "stripped": "   - text\n    ~~~\n    ==w0=="
+  },
+  {
+    "name": "a heading cut by an indented item",
+    "body": "   1. Step\n    # x\n    ==w0=={id=aaaa}",
+    "markers": [
+      {
+        "text": "w0",
+        "color": "",
+        "id": "aaaa"
+      }
+    ],
+    "plain": "   1. Step\n    # x\n    w0",
+    "stripped": "   1. Step\n    # x\n    ==w0=="
+  },
+  {
+    "name": "a rule cut by an indented item",
+    "body": "  10. Step\n    ---\n    ==w0==",
+    "markers": [
+      {
+        "text": "w0",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "  10. Step\n    ---\n    w0",
+    "stripped": "  10. Step\n    ---\n    ==w0=="
+  },
+  {
+    "name": "a cut through half of an astral character",
+    "body": "  10. x\n    𝐀~~~\n    ==a==",
+    "markers": [],
+    "plain": "  10. x\n    𝐀~~~\n    ==a==",
+    "stripped": "  10. x\n    𝐀~~~\n    ==a=="
   }
 ]

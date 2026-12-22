@@ -12,7 +12,6 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] First tested downloads for Linux, Windows and macOS
 - [ ] Help guides for every feature
 - [ ] Delete notes, cards, questions, challenges, drawings and code, with a trash
-- [ ] Highlight marks written inside code in lists and quotes stay plain code
 - [ ] Highlighting a selection that includes a math formula works without breaking the formula or the note
 - [ ] A better challenges page: pick which example challenges to add to your list, instead of adding them all, and import new ones made by an AI agent, including agents connected directly (MCP). Each challenge stays an item of its topic, and the page under Study tools only gathers them all
 - [ ] A redesigned Import screen that is easier to follow
@@ -66,6 +65,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Highlights for any subject: highlight terms and phrases in a note, in colors, with notes, and keep them when the text is edited
 - [x] Videos in notes: a YouTube, Vimeo, Dailymotion or Rumble link on its own line becomes a video, with a YouTube transcript on demand, and jump to any moment
 - [x] Vocabulary from highlights: mark words to learn or known, count them, see all your highlights, and make cards from them
+- [x] Highlight marks written inside code in lists and quotes stay plain code
 
 ## Organizing and writing
 
