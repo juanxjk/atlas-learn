@@ -18,7 +18,7 @@ Topics group study content, for example Engineering > Calculus > Differentials.
 | --- | --- |
 | Rename or move a topic | Content and review history go with it |
 | Merge two topics | Items and subtopics combine into one, keeping history |
-| Delete a topic | Only an empty topic can be deleted. Planned: show how many items are affected, then move them to the parent or another chosen topic |
+| Delete a topic | An empty topic is removed. Otherwise you choose a topic that receives its content, which is merged into it |
 
 These actions are available only in the app, not to agents.
 
