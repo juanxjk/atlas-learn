@@ -38,6 +38,7 @@ The checklist is the heart of the plan. **Each item is exactly one commit** in C
 
 - Fill in the security review in the template. Every row that applies becomes a checklist item or a named check on an item. A row that does not apply says `n/a` and why, in one line. No row stays blank and none is answered with prose only.
 - If the plan touches the import contract (format, validation rules, MCP tool inputs or outputs, or the agent prompts in `prompts/`), show in the plan: the full example JSON, the field table, whether `version` changes and how old files are treated, and the full agent system prompt with the changes marked. Add an item to update `docs/import-format.md` or `docs/mcp.md` on the code branch.
+- If anything covered by the compatibility rule in `AGENTS.md` changes after a release, the data and migration section names the released versions, the migration and its test.
 - If the schema changes, fill in the data and migration section: `PRAGMA user_version` bump, snapshot before migrating, a test that migrates a database from the previous version, and what `atlas-learn-mcp` does with an older or newer schema.
 
 ## 5. Edge-case review by Opus

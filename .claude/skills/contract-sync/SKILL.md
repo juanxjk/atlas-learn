@@ -22,6 +22,8 @@ The import format is the one contract every content source follows: files, paste
 
 ## Steps
 
+After a release, the compatibility rule in `AGENTS.md` ("Branches and documentation") applies: released files, payloads and MCP calls must keep working.
+
 1. Change `format.rs`. A breaking change (field removed or renamed, rule made stricter) needs a `version` decision and a plan for stored and older files.
 2. Add a failing case for each new or changed rule to `rejects_each_broken_rule`, then make it pass. Add a case at and just over each new limit.
 3. Update the fragments in `prompts/` so an agent following it produces only valid payloads: every rule `parse` enforces that an author can break is stated there, and nothing the parser rejects is suggested.
