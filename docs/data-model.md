@@ -41,6 +41,10 @@ Cards from highlights (`highlight_cards.rs`):
 
 Highlighted words (`highlight_words(topic?, after?, limit)`): every highlight of the notes, with its number in the note (`index`), id (empty while it carries nothing), text (without formatting marks, at most 200 characters), note, status, whether its card exists (`card`: by the key kept for it or by its text now, as `highlight_cards_made` does), note title and topic, in note order and reading order. Plain highlights are listed too, with an empty note and status. Only the notes whose text holds `==` are read (the rows of each are found by the primary key), a page holds at most 500 highlights, and `next` is a cursor (note id and how many of its highlights were given). A highlight whose id the text repeats is listed with no id, note or status; a row whose id is no longer in the text is not listed. It is a command of the app only; the MCP server has no such tool.
 
+## Video notes
+
+A note keeps the transcript of each YouTube video its text links to in the `video_transcripts` table (one row per note and video): the video id, its title, a language, where the transcript came from and the transcript. It is the person's own copy, like a highlight note: no revision, not in the content hash, never exported, imported, searched or returned by MCP; deleting the item deletes it and `undo_batch` keeps a note that has one. See [Video notes](video-notes.md).
+
 ## Learned state
 
 A note, a quick card or a multiple-choice question can be marked as **learned**. This is the user's own progress, not content.

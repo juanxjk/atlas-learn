@@ -17,6 +17,7 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 - **Notes** in Markdown, with formulas and colored code, organized in topics inside topics.
 - **Cards and multiple-choice questions**, drilled with spaced repetition, which brings weak spots back sooner. A wrong answer comes with an explanation. Mark what you already know as learned to leave it out of drills and exams.
 - **Exams** with a score and a review of your answers.
+- **Videos** in your notes: put a YouTube, Vimeo, Dailymotion or Rumble link on its own line and watch it there. Get a YouTube transcript only if you want it.
 - **Highlights** in your notes, with comments. Track the words you are learning and turn them into cards.
 - **Drawings** with the built-in Excalidraw editor, offline. Paste Mermaid text to get an editable diagram.
 - **Coding practice** in Lua and JavaScript: a scratchpad, runnable code files saved in your topics, and 31 challenges checked against hidden tests.

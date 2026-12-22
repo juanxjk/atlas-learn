@@ -1,16 +1,30 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { mount, unmount, untrack } from "svelte";
+  import { useApi } from "./context";
   import { highlightBlocks } from "./highlight";
   import { render } from "./markdown";
+  import VideoBlock from "./VideoBlock.svelte";
+  import { isSite } from "./videoSites";
+  import { activateTimes } from "./videoTokens";
 
+  // `videos` is given where a link alone on a line can be a video (a note): each one becomes a player, and a time written
+  // in the note, `[1:30]`, is a button that moves the nearest video above it. `itemId` is the saved note whose
+  // transcripts the videos keep.
   let {
     source,
     after,
+    videos = false,
+    itemId,
   }: {
     source: string;
     /** Runs after each new rendering, with the element that holds it; what it returns runs before the next one. */
     after?: (root: HTMLElement) => () => void;
+    videos?: boolean;
+    itemId?: number;
   } = $props();
+  // Read now, while the page is being made: the videos are mounted later, below no context.
+  // svelte-ignore state_referenced_locally
+  const api = videos ? useApi() : undefined;
   let box: HTMLDivElement;
   let html = $derived(render(source));
 
@@ -21,6 +35,35 @@
     highlightBlocks(box);
     const attach = after;
     return attach && untrack(() => attach(box));
+  });
+
+  $effect(() => {
+    if (!html || !box || !videos) return;
+    const blocks: { place: HTMLElement; seek: (seconds: number) => boolean }[] = [];
+    const handles: Record<string, unknown>[] = [];
+    for (const place of box.querySelectorAll<HTMLElement>("div.md-video[data-video]")) {
+      const videoId = place.dataset.video ?? "";
+      const site = place.dataset.site;
+      // Only what `render` wrote is here, but a mark that is not a known site is left as the text it holds.
+      if (!isSite(site)) continue;
+      const hash = place.dataset.hash || undefined;
+      place.replaceChildren();
+      const handle = untrack(() => mount(VideoBlock, { target: place, props: { videoId, site, hash, itemId, api } }));
+      handles.push(handle);
+      blocks.push({ place, seek: handle.seek });
+    }
+    if (blocks.length) {
+      activateTimes(box, (seconds, from) => {
+        // The nearest video above the time that a time can move, or else the first one that can (a player that only
+        // plays, such as Dailymotion's, is skipped).
+        const above = blocks.filter((b) => !!(b.place.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING));
+        const rest = blocks.filter((b) => !above.includes(b));
+        for (const block of [...above.reverse(), ...rest]) if (block.seek(seconds)) return;
+      });
+    }
+    return () => {
+      for (const handle of handles) void unmount(handle);
+    };
   });
 </script>
 

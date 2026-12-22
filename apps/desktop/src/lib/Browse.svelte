@@ -248,7 +248,7 @@
     <div class:opacity-60={isLearned(item)}>
     {#if content.type === "note"}
       <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
-      <h3>{content.title}</h3>
+      <h3 class="[overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <TagList tags={content.tags ?? []} />
       <NoteHighlights itemId={item.id} revision={item.revision} source={content.body} change={(body) => changeNoteBody(item, body)} code={noteCode} />
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>

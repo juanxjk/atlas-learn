@@ -5,6 +5,7 @@
 mod dev_title;
 mod github;
 mod links;
+mod video;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -24,6 +25,7 @@ use atlas_core::prompt;
 use atlas_core::study::Pool;
 use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::{Direction, MergeReport};
+use atlas_core::video_notes::VideoNote;
 use atlas_core::{Db, ImportOptions, ImportReport};
 use atlas_runner::judge::{self, Case, Limits, Report, Task};
 use atlas_runner::{Language, Outcome, process};
@@ -329,6 +331,43 @@ fn update_note(
     app.with(&profile, |db| {
         db.update_note(id, revision, &title, &body, tags, now())
     })
+}
+
+/// The transcript of a video in a note: the one kept, or else the one YouTube has, which is then kept. Only the video
+/// id is sent, and only when none is kept.
+#[tauri::command]
+async fn video_transcript(
+    app: AppHandle,
+    profile: String,
+    item_id: i64,
+    video_id: String,
+    lang: Option<String>,
+) -> Reply<VideoNote> {
+    // The network waits for up to a minute a time: it never holds a worker of the async runtime.
+    tauri::async_runtime::spawn_blocking(move || {
+        video::transcript(
+            &app.state::<App>(),
+            &app.state::<video::Fetching>(),
+            &profile,
+            item_id,
+            &video_id,
+            lang.as_deref(),
+        )
+    })
+    .await
+    .unwrap_or_else(|_| Err(fail("rejected", "the transcript did not finish")))
+}
+
+/// The title and picture of a video, to show before it plays. Only the video id is sent.
+#[tauri::command]
+async fn video_preview(
+    site: String,
+    video_id: String,
+    hash: Option<String>,
+) -> Reply<video::VideoPreview> {
+    tauri::async_runtime::spawn_blocking(move || video::preview(&site, &video_id, hash.as_deref()))
+        .await
+        .unwrap_or_else(|_| Err(fail("rejected", "the preview did not finish")))
 }
 
 /// The notes of a note's highlights, kept apart from its text.
@@ -827,6 +866,7 @@ fn main() {
         .manage(App(session))
         .manage(Runner::default())
         .manage(github::Preview::default())
+        .manage(video::Fetching::default())
         .setup(|app| {
             let handle = app.handle().clone();
             std::thread::spawn(move || watch_for_outside_writes(handle));
@@ -869,6 +909,8 @@ fn main() {
             import_content,
             create_note,
             update_note,
+            video_transcript,
+            video_preview,
             highlight_notes,
             set_highlight_notes,
             create_highlight_cards,

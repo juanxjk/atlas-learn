@@ -56,6 +56,10 @@ export type HighlightCard = { id: string; front: string; back: string };
 export type HighlightWord = { item_id: number; topic_id: number; title: string; index: number; id: string; text: string; note: string; status: HighlightStatus; card: boolean };
 export type WordsCursor = { item_id: number; skip: number };
 export type WordsPage = { words: HighlightWord[]; next: WordsCursor | null };
+/** One line of a transcript: its start in seconds (null for a line with no time) and its text, which is only ever shown as text. */
+export type TranscriptLine = { t: number | null; text: string };
+/** The video a note keeps: a YouTube id (11 characters), its title, and the transcript. */
+export type VideoNote = { video_id: string; title: string; lang: string; source: "fetched" | "pasted"; transcript: TranscriptLine[] };
 export type Item = { id: number; revision: number; content: Content; learned_at: number | null };
 /** What a review would serve now, and the learned items it leaves out. */
 export type Pool = { available: number; learned_excluded: number };
@@ -192,6 +196,9 @@ export type Figures = {
   last_studied: number | null;
 };
 export type ProfileStats = { id: string; figures: Figures | null; available: boolean };
+/** What a video shows before it plays; the picture is a `data:` URL. */
+export type VideoPreview = { title: string; thumbnail: string | null };
+
 export type Failure = { message: string; details: string[] };
 
 /** Data calls for one profile. The backend refuses them once another is open. */
@@ -210,6 +217,11 @@ export const apiFor = (profile: string) => ({
     invoke<Prompt[]>("drill", { profile, topic, includeLearned }),
   drillPool: (topic: number) => invoke<Pool>("drill_pool", { profile, topic }),
   setLearned: (ids: number[], learned: boolean) => invoke<void>("set_learned", { profile, ids, learned }),
+  /** The transcript of a video in a note: the one kept, or else the one YouTube has (asked for only now), which is kept. */
+  videoTranscript: (itemId: number, videoId: string, lang: string | null) =>
+    invoke<VideoNote>("video_transcript", { profile, itemId, videoId, lang }),
+  /** The title and picture of a video, from its site (`youtube`, `vimeo` or `dailymotion`). Only the video id (and an unlisted Vimeo video's hash) is sent. */
+  videoPreview: (site: string, videoId: string, hash?: string) => invoke<VideoPreview>("video_preview", { site, videoId, hash: hash ?? null }),
   /** The notes of the highlights of a note, by the id each highlight carries in the text. */
   highlightNotes: (itemId: number) => invoke<HighlightNote[]>("highlight_notes", { profile, itemId }),
   /** Stores or changes notes and statuses by id, all or none; an empty one takes it off, and one left out stays. */

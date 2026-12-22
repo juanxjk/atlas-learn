@@ -14,6 +14,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Keyboard shortcuts for drilling and editing
 - [x] Skip an item during a drill
 - [x] Highlights for any subject: highlight terms and phrases in a note, in colors, with notes, and keep them when the text is edited
+- [x] Videos in notes: a YouTube, Vimeo, Dailymotion or Rumble link on its own line becomes a video, with a YouTube transcript on demand, and jump to any moment
+- [ ] Seeking on Dailymotion and Rumble videos, writing the current video time into a note, highlights on transcript lines, and searching all notes by transcript
 - [x] Vocabulary from highlights: mark words to learn or known, count them, see all your highlights, and make cards from them
 - [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
 

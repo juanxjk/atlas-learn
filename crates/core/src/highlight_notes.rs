@@ -82,7 +82,7 @@ fn clean_note(note: &str) -> Result<String> {
     Ok(text.to_string())
 }
 
-pub(crate) fn require_note(tx: &Transaction, id: i64) -> Result<()> {
+pub(crate) fn require_note(tx: &rusqlite::Connection, id: i64) -> Result<()> {
     let found: i64 = tx.query_row(
         "SELECT count(*) FROM items WHERE id = ?1 AND kind = 'note'",
         params![id],

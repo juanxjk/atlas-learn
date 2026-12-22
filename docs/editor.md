@@ -45,6 +45,10 @@ Existing cards and multiple-choice questions can be edited from the topic view, 
 
 Not included: creating cards or questions in the app, deleting, images, autosave.
 
+## Video notes
+
+A YouTube link alone on a line of a note is shown as a video, in the list, in the editor's preview and when the note is read. Each video has a player and a **Transcript** button, and a time such as `[1:30]` in the text becomes a button that moves the video above it. See [Video notes](video-notes.md).
+
 ## Highlights
 
 Highlights work for any subject: a term in chemistry, a date in history, a word in another language. A highlight is part of the note's own Markdown text, so editing inside it, pasting it, moving it or deleting around it never breaks it. There is no switch, no setting and no matching: every note has highlights, and a note with none simply has none. The **note written on a highlight, its learning status and the card made from it are not in the text**: they are kept in the database under an opaque id, so they never leave with a copy, an export, a search or an agent.

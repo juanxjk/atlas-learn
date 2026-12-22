@@ -125,6 +125,7 @@ dependencies = [
  "atlas-github",
  "atlas-mcp",
  "atlas-runner",
+ "atlas-video",
  "open",
  "serde",
  "serde_json",
@@ -155,6 +156,17 @@ dependencies = [
  "rquickjs",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "atlas-video"
+version = "0.1.0"
+dependencies = [
+ "atlas-core",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+ "ureq",
 ]
 
 [[package]]

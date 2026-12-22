@@ -6,7 +6,7 @@ Content may come from an agent that read untrusted pages or files. Treat all of 
 
 - Render Markdown with raw HTML disabled, and sanitize the output.
 - A formula longer than 2,000 characters, or one that defines macros, is shown as source; KaTeX runs with expansion and size limits.
-- No remote images or iframes. Formulas are rendered locally.
+- No remote images. The only iframes are the players of the [videos in a note](video-notes.md) (YouTube, Vimeo, Dailymotion, Rumble), allowed by `frame-src` for those four hosts only, loaded only after a click; Settings, Privacy says what the player and the previews reveal. Formulas are rendered locally.
 - Links in study content stay plain text. The app opens only its own project pages (see Opening links).
 - Strict content security policy: no remote sources or inline scripts.
 - Give the window the fewest Tauri capabilities, with no shell or filesystem plugins.
@@ -25,7 +25,7 @@ A profile can live in a folder the user chose ([Adding, choosing and removing pr
 
 ## Network
 
-The app calls no AI provider: agents connect to it, through [MCP](mcp.md) or by the user pasting their reply. The only network call it makes is the download of a shared study from a public GitHub repository, and only after the user pastes a link and presses the button. Nothing else leaves the computer, and the MCP server has no network code.
+The app calls no AI provider: agents connect to it, through [MCP](mcp.md) or by the user pasting their reply. The network calls it makes are the download of a shared study from a public GitHub repository, after the user pastes a link and presses the button, the title and picture of each video in a note shown on screen (the one request made without a click, on by default and turned off in Settings, Privacy), and the captions of a YouTube video when the user presses its Transcript button (see Video notes). Nothing else leaves the computer, and the MCP server has no network code.
 
 ### Importing a study from GitHub
 
@@ -37,6 +37,14 @@ See [Studies shared in a GitHub repository](import-format.md#studies-shared-in-a
 - **Same validation as any import.** Every file goes through the import format's checks. The whole study is first imported into a throwaway in-memory database, and the user sees a summary and confirms before anything is saved. The result is a new profile; an existing profile is never changed.
 - **Code from a repository.** Items are stored with the fixed source `github`, so a challenge from a study is not treated as one that shipped with the app: nothing runs on import, and the warning and the "I read the code" tick stay.
 - **Text from the repository is text.** The study's name, description, topic names and paths are shown as plain text, with format and direction characters refused in the name; notes and the rest render as any import does.
+
+### Video notes
+
+See [Video notes](video-notes.md). Three things reach YouTube. The preview (title and picture) is asked for by itself while a note with a video is shown, unless the person turned it off in Settings, Privacy; the other two wait for a click. Fetching has no dialog: the button is named Transcript, and the help says what it sends. The player has no dialog: Settings, Privacy says that it connects to YouTube and Google. Recognizing a link alone on a line reads only the text and sends nothing:
+- **The title and captions.** Asked for only when the person presses **Transcript** of a video that has none kept; never for one that has a transcript, so nothing is overwritten and nothing is asked twice. Three requests from Rust (`crates/video`) to `www.youtube.com` only, over HTTPS, built from the 11-character video id or from an address YouTube returned that must start with the fixed captions address. No redirect is followed, no cookie, account or identifier is sent, the only headers are a fixed generic `User-Agent`, `Accept` and `Content-Type`, answers are cut at 2 MB while read, connecting and each request are limited to 15 and 60 seconds (5 and 10 for a preview) (a fetch makes three, one after another), nothing the server sends is run, and no text from the server or the libraries is kept in an error. The captions come from an unofficial endpoint that can change; the paste fallback does not depend on it. The fetch never holds the database lock, and one runs at a time. YouTube sees the video id and the network address.
+- **The preview.** Two requests from Rust: the site's oEmbed address, and the picture: YouTube's built from the id, Vimeo's and Dailymotion's taken from the oEmbed answer only if it is on that site's picture host with plain characters and no query. The transport allows a fixed list of addresses (`http::allowed`), no redirect. The picture must be a JPEG of at most 200,000 bytes and is handed to the page as a `data:` URL, which is why the policy allows `img-src 'self' data:` and nothing remote. The title is plain text, cut and cleaned like any title. Only the video id is sent.
+- **The player.** The only iframes in the app: `frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.dailymotion.com https://rumble.com`, a sandbox without popups or navigation of the window, an address built only from a checked id and a whole number of seconds, and, for YouTube and Vimeo, `postMessage` in both directions pinned to that origin and to the iframe's own window (Dailymotion and Rumble get no messages and are believed in none). The site (and Google, for YouTube) sees the network address and which video was opened, and the player can keep its own cookies and storage in the app's window (`allow-same-origin`).
+- The title and transcript are shown as plain text, never as Markdown or HTML. The transcript and the title kept with it are never exported, searched or given to agents. A link alone on a line is the one exception to "links stay plain text": it is recognized only when it is exactly one video of the fixed hosts of a supported site over `https:` (`videoOf` in `videoSites.ts`), its text is kept in the block, and nothing is loaded from the site until the person clicks the video. A player's page cannot call the app's commands: Tauri refuses commands from a remote origin, so no `remote` capability may ever be added for these hosts, and this is worth checking again when Tauri is upgraded.
 
 ### Saving a study as a folder
 

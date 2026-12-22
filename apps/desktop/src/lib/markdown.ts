@@ -3,6 +3,8 @@ import DOMPurify from "dompurify";
 import katex from "katex";
 import { Marked, type TokenizerAndRendererExtension } from "marked";
 import { type Marker, parseMarkers } from "./highlightSyntax";
+import { videoOf } from "./videoSites";
+import { parseTime, TIME_TOKEN } from "./videoTime";
 
 const escape = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -38,8 +40,46 @@ function math(name: string, level: "block" | "inline", rule: RegExp, display: bo
   };
 }
 
+/**
+ * A time in a note, `[1:30]`, is marked with a span so that a player can make it a button afterwards. It is only a
+ * marker: with no player the text is just text. Code, links and an escaped bracket never reach this rule.
+ */
+const time: TokenizerAndRendererExtension = {
+  name: "videoTime",
+  level: "inline",
+  start: (src) => src.indexOf("["),
+  tokenizer(src) {
+    const match = TIME_TOKEN.exec(src);
+    if (match && parseTime(match[1]) !== null) return { type: "videoTime", raw: match[0], time: match[1] };
+  },
+  renderer: (token) => `<span class="md-time">[${escape(token.time)}]</span>`,
+};
+
+/**
+ * A link of a supported video site alone on its line is a video: it is marked here, and the page where a player can be shown puts one in
+ * its place. Anywhere else the link is shown as the text it is, and a link inside a sentence stays text.
+ */
+export const videoBlock: TokenizerAndRendererExtension = {
+  name: "videoBlock",
+  level: "block",
+  // Where a paragraph can be cut: only after a line break (marked looks from the second character, so a start of the text
+  // itself is the tokenizer's, never this).
+  start: (src) => {
+    const found = /\n[ \t]*(?=https:\/\/)/i.exec(src);
+    return found ? found.index + 1 : undefined;
+  },
+  tokenizer(src) {
+    const match = /^[ \t]*(https:\/\/[^\s<>\uE000-\uE002]+)[ \t]*(?:\n|$)/i.exec(src);
+    const video = match ? videoOf(match[1]) : null;
+    if (match && video) return { type: "videoBlock", raw: match[0], video, url: match[1] };
+  },
+  renderer: (token) => `<div class="md-video" data-site="${escape(token.video.site)}" data-video="${escape(token.video.id)}"${token.video.hash ? ` data-hash="${escape(token.video.hash)}"` : ""}><p>${escape(token.url)}</p></div>`,
+};
+
 const marked = new Marked({
   extensions: [
+    videoBlock,
+    time,
     math("blockMath", "block", /^\$\$([\s\S]+?)\$\$(?:\n|$)/, true),
     math("inlineMath", "inline", /^\$((?:\\.|[^$\\\n])+?)\$/, false),
   ],

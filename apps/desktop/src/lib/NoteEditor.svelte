@@ -168,7 +168,9 @@
 
 <article class="panel" bind:this={root}>
   <h3>{start ? t("note.edit") : t("note.new")}</h3>
-  <label>{t("note.title")} <input class="field" type="text" bind:value={title} placeholder={noteTitle("", body, t("note.untitled"))} /></label>
+  <label>{t("note.title")} <input class="field" type="text" dir="auto" bind:value={title} placeholder={noteTitle("", body, t("note.untitled"))} /></label>
+  <div>
+  <div class="min-w-0">
   <div class="mb-2 mt-3 flex flex-wrap items-center gap-1.5">
     <div class="flex gap-1.5" role="tablist" aria-label={t("note.views")}>
       {#each views as id}
@@ -214,6 +216,8 @@
     class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
   >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} change={changeBody} {draftNotes} onNotes={holdNotes} />{/if}</div>
   <div>{t("editor.tags")} <TagInput bind:tags /></div>
+  </div>
+  </div>
   {#if problem}
     <p class="text-bad">{problem.message}</p>
     <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>

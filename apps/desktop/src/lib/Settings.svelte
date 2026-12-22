@@ -5,6 +5,7 @@
   import type { Key } from "./i18n/en";
   import { LOCALES, parseLocale } from "./locale";
   import { profiles, switchProfile } from "./profiles.svelte";
+  import { previewPrefs, setPreviews } from "./videoPreviews.svelte";
   import { chooseTheme, currentTheme, parseTheme, THEMES } from "./theme";
 
   type Tab = "general" | "agents" | "about";
@@ -67,6 +68,18 @@
         {/each}
       </select>
     </label>
+  </article>
+
+  <article class="panel flex flex-col gap-3">
+    <h3 class="m-0">{t("settings.privacy")}</h3>
+    <label class="flex items-start gap-2">
+      <input class="mt-1" type="checkbox" id="setting-video-previews" checked={previewPrefs.on} onchange={(e) => setPreviews(e.currentTarget.checked)} />
+      <span>
+        {t("settings.videoPreviews")}
+        <span class="block text-muted text-[.85rem]">{t("settings.videoPreviews.hint")}</span>
+      </span>
+    </label>
+    <p class="m-0 text-muted text-[.85rem]">{t("settings.videoPlayer")}</p>
   </article>
 
   <article class="panel flex flex-col gap-3">

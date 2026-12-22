@@ -4,8 +4,8 @@
 export const MAX_SENTENCE = 500;
 
 const BLOCK = "p, li, blockquote, td, th, h1, h2, h3, h4, h5, h6";
-/** What is never text of a sentence: code, formulas, the link addresses the renderer prints and the tools the app adds under code. */
-const SKIPPED = "pre, code, .katex, .md-href, [data-note-ui]";
+/** What is never text of a sentence: code, formulas, the link addresses the renderer prints, videos and the tools the app adds under code. */
+const SKIPPED = "pre, code, .katex, .md-href, .md-video, [data-note-ui]";
 
 let segmenter: Intl.Segmenter | null | undefined;
 function sentences(): Intl.Segmenter | null {

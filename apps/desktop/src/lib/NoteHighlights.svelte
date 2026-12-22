@@ -1059,7 +1059,7 @@
     onmouseover={hover}
     onmouseout={unhover}
     onmouseleave={hideTip}
-  ><Markdown {source} after={tools} /></div>
+  ><Markdown {source} {itemId} videos after={tools} /></div>
 
   {#if warn && !listOpen}
     <div

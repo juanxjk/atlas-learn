@@ -21,6 +21,7 @@ pub mod seed;
 pub mod study;
 pub mod topics;
 pub mod undo;
+pub mod video_notes;
 
 pub use db::{Db, ImportOptions, ImportReport};
 

@@ -5,6 +5,9 @@ import download from "../../../../crates/github/src/download.rs?raw";
 import link from "../../../../crates/github/src/link.rs?raw";
 import rust from "../../../../crates/core/src/lib.rs?raw";
 import tauri from "../../src-tauri/src/github.rs?raw";
+import videoFetch from "../../../../crates/video/src/fetch.rs?raw";
+import videoLink from "../../../../crates/video/src/link.rs?raw";
+import videoTauri from "../../src-tauri/src/video.rs?raw";
 import { failure } from "./api";
 import { TRANSLATED, warningText } from "./errors";
 import { setLocale } from "./i18n.svelte";
@@ -48,6 +51,41 @@ describe("highlight note errors", () => {
       const filled = text.replace(/\{MAX_[A-Z_]+\}/g, "5").replace(/\{id\}/g, "7");
       const shown = failure({ message: filled, code: "rejected" }).message;
       expect(shown, text).not.toBe(filled);
+    }
+  });
+});
+
+describe("video note errors", () => {
+  it("writes every code of the video crate and the app in the three languages", () => {
+    const sent = [videoFetch, videoLink].flatMap((source) => [...source.matchAll(/=> "(video_[a-z_]+)",/g)].map((m) => m[1]));
+    sent.push(...[...videoTauri.matchAll(/(?:fail|coded)\(\s*"(video_[a-z_]+)"/g)].map((m) => m[1]));
+    expect(sent.length).toBeGreaterThanOrEqual(19);
+    expect(sent).toContain("video_busy");
+    for (const code of sent) {
+      expect(code in TRANSLATED, code).toBe(true);
+      for (const locale of ["en", "pt-BR", "es"] as const) {
+        setLocale(locale);
+        const shown = failure({ message: "English fallback", code, params: {} }).message;
+        expect(shown, `${code} ${locale}`).not.toBe("English fallback");
+      }
+    }
+  });
+
+  it("writes every refusal of the video notes in the three languages", async () => {
+    const source = (await import("../../../../crates/core/src/video_notes.rs?raw")).default;
+    const written = [...source.matchAll(/Error::Rejected\(\s*(?:format!\(\s*)?"([^"]+)"/g)].map((m) => m[1]);
+    written.push("this note has no video");
+    expect(written.length).toBeGreaterThanOrEqual(12);
+    for (const text of written) {
+      const filled = text.replace(/\{MAX_[A-Z_]+\}/g, "5");
+      for (const locale of ["en", "pt-BR", "es"] as const) {
+        setLocale(locale);
+        const shown = failure({ message: filled, code: "rejected" }).message;
+        // Refusals made only for other things (a note id) are matched elsewhere.
+        if (/^item \{id\}/.test(filled)) continue;
+        expect(shown, `${locale}: ${text}`).not.toBe(filled);
+        expect(shown).not.toMatch(/\{\w+\}/);
+      }
     }
   });
 });
@@ -133,5 +171,18 @@ describe("translated errors", () => {
     expect(warningText("something unknown")).toBe("something unknown");
     setLocale("es");
     expect(warningText("These profiles could not be moved into their own folders and are not listed: \"Bo\" (x). Their files are where they were.")).toContain("Bo");
+  });
+});
+
+describe("the few things a person is told about a video", () => {
+  it("merges the backend's codes into messages that say what to do", () => {
+    setLocale("en");
+    const say = (code: string) => failure({ message: "x", code, params: {} }).message;
+    for (const code of ["video_offline", "video_timeout", "video_insecure"]) expect(say(code)).toBe("Couldn't reach YouTube. Check your internet connection and try again.");
+    for (const code of ["not_found", "unavailable", "restricted", "no_captions", "malformed", "too_large", "too_long", "rate_limited"]) expect(say(`video_${code}`), code).toBe("Couldn't get a transcript for this video. YouTube may not have one, or you may be offline.");
+    for (const code of ["empty", "not_youtube", "playlist", "bad_id"]) expect(say(`video_link_${code}`)).toBe("This isn't a link to a YouTube video.");
+    for (const message of ["a transcript cannot contain control characters", "a transcript has at most 20000 lines", "a transcript has at most 1000000 characters", "a caption has a time that cannot be read"]) {
+      expect(failure({ message, code: "rejected" }).message, message).toBe("Couldn't get a transcript for this video. YouTube may not have one, or you may be offline.");
+    }
   });
 });
