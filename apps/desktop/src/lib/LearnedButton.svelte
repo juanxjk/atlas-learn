@@ -9,7 +9,7 @@
 </script>
 
 <button
-  class="group absolute top-3 right-3 grid size-8 cursor-pointer place-items-center rounded-full border border-transparent bg-transparent hover:border-line hover:bg-bg"
+  class="group absolute top-3 right-3 flex size-8 cursor-pointer items-center justify-center p-0 rounded-full border border-transparent bg-transparent hover:border-line hover:bg-bg"
   class:text-muted={!learned}
   class:text-good={learned}
   aria-label={label}
