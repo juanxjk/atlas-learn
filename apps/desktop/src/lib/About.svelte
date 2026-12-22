@@ -42,7 +42,7 @@
 </script>
 
 {#snippet address(link: LinkName, label: string)}
-  <span class="mt-1 flex flex-wrap items-center gap-2">
+  <span class="flex flex-wrap items-center justify-between gap-2">
     <code class="select-all [overflow-wrap:anywhere]">{LINKS[link]}</code>
     <button class="btn-sm" aria-label={label} disabled={busy} onclick={() => openLink(link)}>
       <ExternalLink size={14} /> {t("about.open")}
@@ -50,59 +50,69 @@
   </span>
 {/snippet}
 
-<div>
-  <article class="panel">
-    <h3>Atlas Learn</h3>
-    <p>{t("about.tagline")}</p>
-    <p class="text-muted">{t("workspace.version", { version: unavailable ? t("about.unavailable") : version })}</p>
-  </article>
-
-  <article class="panel">
-    <p>
-      <strong>{t("about.alphaTitle")}</strong> {t("about.alpha")}
-    </p>
-    <p>
-      <strong>{t("about.vibeTitle")}</strong> {t("about.vibe")}
-    </p>
-  </article>
-
-  <article class="panel">
-    <dl class="[&_dd]:mx-0 [&_dd]:mb-3.5 [&_dd]:mt-0.5 [&_dt]:text-xs [&_dt]:uppercase [&_dt]:tracking-wider [&_dt]:text-muted">
-      <dt>{t("about.author")}</dt>
-      <dd>Juan Carlos {@render address("author", t("about.openAuthor"))}</dd>
-      <dt>{t("about.source")}</dt>
-      <dd>{@render address("repository", t("about.openRepo"))}</dd>
-      <dt>{t("about.license")}</dt>
-      <dd>{t("about.licenseName")}</dd>
+<div class="flex flex-col gap-7">
+  <article class="panel settings-card">
+    <div class="px-5 py-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h3 class="m-0 text-lg font-semibold">Atlas Learn</h3>
+        <span class="text-[.85rem] text-muted">{t("workspace.version", { version: unavailable ? t("about.unavailable") : version })}</span>
+      </div>
+      <p class="m-0 mt-1 text-muted">{t("about.tagline")}</p>
+    </div>
+    <dl class="m-0 divide-y divide-line">
+      <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1 px-5 py-3">
+        <dt class="w-28 flex-none text-muted">{t("about.author")}</dt>
+        <dd class="m-0 min-w-0 flex-[1_1_16rem]">Juan Carlos {@render address("author", t("about.openAuthor"))}</dd>
+      </div>
+      <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1 px-5 py-3">
+        <dt class="w-28 flex-none text-muted">{t("about.source")}</dt>
+        <dd class="m-0 min-w-0 flex-[1_1_16rem]">{@render address("repository", t("about.openRepo"))}</dd>
+      </div>
+      <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1 px-5 py-3">
+        <dt class="w-28 flex-none text-muted">{t("about.license")}</dt>
+        <dd class="m-0 min-w-0 flex-[1_1_16rem]">{t("about.licenseName")}</dd>
+      </div>
     </dl>
-    {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
+    {#if error}<p class="m-0 px-5 py-3 text-bad" role="alert">{error}</p>{/if}
   </article>
 
-  <article class="panel">
-    <h3>{t("about.licensesTitle")}</h3>
-    <p class="text-muted">
-      {t("about.licensesIntro", { count: total })}
+  <article class="panel settings-card">
+    <p class="m-0 px-5 py-4">
+      <strong class="block">{t("about.alphaTitle")}</strong> {t("about.alpha")}
     </p>
-    <label>{t("about.licensesSearch")} <input class="field" type="search" bind:value={search} /></label>
-    {#each shown as group (group.license)}
-      <details
-        ontoggle={(e) => (open[group.license] = (e.currentTarget as HTMLDetailsElement).open)}
-        open={open[group.license] || (search.trim() !== "" && shown.length <= 5)}
-      >
-        <summary><strong>{group.license}</strong> <span class="text-muted">({group.entries.length})</span></summary>
-        {#if open[group.license] || (search.trim() !== "" && shown.length <= 5)}
-          <ul class="m-0 columns-[16rem] list-none p-0 text-[.85rem]">
-            {#each group.entries as entry (entry.kind + entry.name + entry.version)}
-              <li class="[overflow-wrap:anywhere]">
-                {entry.name} <span class="text-muted">{entry.version}</span>
-                {#if !entry.verified}<em class="text-bad" title={entry.note}> {t("about.notVerified")}</em>{/if}
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </details>
-    {:else}
-      <p>{t("about.noMatch")}</p>
-    {/each}
+    <p class="m-0 px-5 py-4">
+      <strong class="block">{t("about.vibeTitle")}</strong> {t("about.vibe")}
+    </p>
   </article>
+
+  <div>
+    <h3 class="settings-heading mb-0!">{t("about.licensesTitle")}</h3>
+    <p class="settings-hint mb-2">{t("about.licensesIntro", { count: total })}</p>
+    <div class="panel settings-card">
+      <label class="m-0 block px-5 py-4">
+        <span class="mb-1 block">{t("about.licensesSearch")}</span>
+        <input class="field" type="search" bind:value={search} />
+      </label>
+      {#each shown as group (group.license)}
+        <details
+          ontoggle={(e) => (open[group.license] = (e.currentTarget as HTMLDetailsElement).open)}
+          open={open[group.license] || (search.trim() !== "" && shown.length <= 5)}
+        >
+          <summary class="cursor-pointer px-5 py-3 transition-colors hover:bg-accent/5 focus-visible:-outline-offset-2"><strong>{group.license}</strong> <span class="text-muted">({group.entries.length})</span></summary>
+          {#if open[group.license] || (search.trim() !== "" && shown.length <= 5)}
+            <ul class="m-0 columns-[16rem] list-none px-5 pb-4 pt-1 text-[.85rem]">
+              {#each group.entries as entry (entry.kind + entry.name + entry.version)}
+                <li class="[overflow-wrap:anywhere]">
+                  {entry.name} <span class="text-muted">{entry.version}</span>
+                  {#if !entry.verified}<em class="text-bad" title={entry.note}> {t("about.notVerified")}</em>{/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </details>
+      {:else}
+        <p class="m-0 px-5 py-4 text-muted">{t("about.noMatch")}</p>
+      {/each}
+    </div>
+  </div>
 </div>
