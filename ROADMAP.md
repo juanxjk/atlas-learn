@@ -16,6 +16,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] A better challenges page: pick which example challenges to add to your list, instead of adding them all, and import new ones made by an AI agent, including agents connected directly (MCP). Each challenge stays an item of its topic, and the page under Study tools only gathers them all
 - [ ] Each challenge in a topic shows its example inputs and expected outputs, without revealing the hidden tests
 - [ ] Up and down arrows on each topic in the sidebar, to reorder it without opening its menu
+- [ ] A redesigned Import screen that is easier to follow
 - [ ] Keep the settings of each exam, so a later score history can include it
 - [ ] Back up a profile and restore it
 - [ ] A warning before closing the window with unsaved text
