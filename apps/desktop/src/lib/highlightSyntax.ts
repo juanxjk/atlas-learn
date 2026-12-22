@@ -31,29 +31,18 @@ const COLOR_NAME = new RegExp(`^(?:${HIGHLIGHT_COLORS.join("|")})$`);
 const WORD = /^(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])[\p{L}\p{N}]$/u;
 const SPACE = /\s/;
 
-/** A line's blockquote markers (`>`, after up to three spaces, with one space or tab after it), at most `limit`, and the rest of the line. */
-function quoted(line: string, limit = Infinity): { quotes: number; rest: string } {
-  let quotes = 0;
-  let rest = line;
-  for (let m = /^ {0,3}>[ \t]?/.exec(rest); m && quotes < limit; m = /^ {0,3}>[ \t]?/.exec(rest)) {
-    quotes++;
-    rest = rest.slice(m[0].length);
-  }
-  return { quotes, rest };
-}
-
-/** Skips the spaces and tabs of `s` from `i`, at column `col`: a tab goes on to the next multiple of four past `origin`. */
-function skipSpaces(s: string, i: number, col: number, origin = 0): { i: number; col: number } {
+/** Skips the spaces and tabs of `s` from `i`, at column `col`: a tab goes on to the next multiple of four. */
+function skipSpaces(s: string, i: number, col: number): { i: number; col: number } {
   for (; i < s.length; i++) {
     if (s[i] === " ") col++;
-    else if (s[i] === "\t") col += 4 - ((col - origin) % 4);
+    else if (s[i] === "\t") col += 4 - (col % 4);
     else break;
   }
   return { i, col };
 }
 
 const LIST_MARKER = /^(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/;
-const MAX_ITEMS = 100;
+const MAX_CONTAINERS = 100;
 // After a line of text, only these start a list: the line is text going on otherwise (`2) x`, `-` alone).
 const INTERRUPTING_MARKER = /^(?:[-+*]|1[.)])[ \t]+[^ \t]/;
 const RULE = /^(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})$/;
@@ -118,15 +107,6 @@ function endsLazy(cut: string): boolean {
   return fenceHeadingOrRule(cut.replace(/^(?: {0,3}(?:(?:[*+-]|\d{1,9}[.)])[ \t]+|>[ \t]?))+/, ""));
 }
 
-/** A line that starts at `col` with `text`, cut at column `at` as marked cuts it: spaces before, or the text cut short. */
-function cutAt(col: number, text: string, at: number): string {
-  if (col >= at) return " ".repeat(col - at) + text;
-  if (!text.includes("\t")) return text.slice(at - col);
-  let spread = "";
-  for (const c of text) spread += c === "\t" ? " ".repeat(4 - ((col + spread.length) % 4)) : c;
-  return spread.slice(at - col);
-}
-
 /** The characters of the source that are code, formulas or escaped, where `==` means nothing. */
 export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
   const n = body.length;
@@ -136,55 +116,69 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
   const raw = new Uint8Array(n + 1);
   // The lines that start a new block rather than go on with the text above: inline code never runs over one.
   const starts = new Uint8Array(n + 1);
-  // Fenced code blocks, line by line. A fence at the start of a line closes only with a fence that starts a line. One in a
-  // quote or a list item (`> ~~~`, `- ~~~`, or indented under a list item) closes with a fence indented at most three
-  // past the item's text, after as many `>`. It also ends with its quote or its item: at a line with fewer `>`, or one
-  // that is not blank and starts left of the item's text. That line is then read again as a line of its own.
-  // In doubt, a fence opens late and ends early: the worst that does is show code as text, never hide a highlight.
+  // Blocks, line by line, as Markdown reads them: a stack of the quotes and list items still open, the outermost first.
+  // Each line goes on in as many of them as it can, may open more, and then holds one leaf: code, HTML or text.
+  // An item's `width` is how far its text is indented past the text of what holds it; a quote has width 0.
   let at = 0;
-  // `lead`: the spaces before the first `>` of the line that opened it. A quote in a list item is indented with the
-  // item's text, and a `>` further left starts another quote.
-  let fence: { char: string; size: number; quotes: number; lead: number; content: number; top: boolean } | null = null;
-  // The column where the text of each list item still open starts, innermost last, in the quotes they were read in (and
-  // the spaces before the first of those `>`).
-  let items: number[] = [];
-  let itemQuotes = 0;
-  let quoteLead = -1;
-  // The line before was text that goes on (a paragraph), so a list marker in the same item may only be more of it, and
-  // where that item's text starts: a marker left of it ends the item and starts the next.
+  let stack: { quote: boolean; width: number; empty: boolean }[] = [];
+  let fence: { char: string; size: number } | null = null;
+  let html: { end: string; overBlank: boolean; depth: number } | null = null;
+  // The line before was text that goes on (a paragraph); and how it looked inside each container, as Marked reads one
+  // level at a time: how far its first character is past that level's text, and the text from there.
   let text = false;
-  let textCol = 0;
-  let textQuotes = 0;
-  // The column and the text of the line before, for whether a line left of an item's text goes on with it (`endsLazy`).
-  let lastCol = 0;
-  let lastText = "";
-  let lastBlank = true;
-  // An item with nothing after its marker, as on the line before: a blank line after it ends it.
-  let empty = false;
-  // An HTML block going on (see `htmlStart`), in the quotes and the item text where it started: it ends with them.
-  let html: { end: string; overBlank: boolean; quotes: number; col: number } | null = null;
+  let last: { indent: number; text: string }[] = [];
   while (at <= n) {
     let end = body.indexOf("\n", at);
     if (end < 0) end = n;
     const line = body.slice(at, end);
+    const lineEnd = Math.min(n, end + 1);
+    // `i` is the next character that is no space or tab, at column `col`; the open container's text starts at `base`.
+    let { i, col } = skipSpaces(line, 0, 0);
+    let base = 0;
+    const quoteHere = () => col - base <= 3 && line[i] === ">";
+    const enterQuote = () => {
+      base = col + 1 + (line[i + 1] === " " || line[i + 1] === "\t" ? 1 : 0);
+      ({ i, col } = skipSpaces(line, i + 1, col + 1));
+    };
+    const views: typeof last = [];
+    const view = () => views.push({ indent: col - base, text: line.slice(i) });
+    view();
+    // Whether Marked keeps a line left of an item's text in the item: nothing blank above it, it starts no block, and
+    // the line above is no code, fence, heading, HTML or rule. Each answer is kept: nested items mostly ask the same.
+    let block: boolean | null = null;
+    let asked: { text: string; pad: number; lazy: boolean } | null = null;
+    const stays = (depth: number, width: number) => {
+      const above = last[Math.min(depth, last.length - 1)];
+      if (above === undefined || BLANK.test(above.text)) return false;
+      if (col - base <= 3 && (block ??= startsBlock(line.slice(i)))) return false;
+      const pad = Math.max(0, above.indent - width);
+      if (asked === null || asked.text !== above.text || asked.pad !== pad)
+        asked = { text: above.text, pad, lazy: !endsLazy(" ".repeat(pad) + above.text) };
+      return asked.lazy;
+    };
+    let matched = 0;
+    for (const c of stack) {
+      if (c.quote) {
+        if (!quoteHere()) break;
+        enterQuote();
+        block = null;
+      } else {
+        const none = BLANK.test(line.slice(i));
+        if (!none && col - base >= c.width) base += c.width;
+        else if (none ? c.empty : !stays(matched, c.width)) break;
+      }
+      matched++;
+      view();
+    }
+    let s = line.slice(i);
+    const blank = BLANK.test(s);
+    const all = matched === stack.length;
     if (fence) {
-      const { quotes, rest } = quoted(line, fence.quotes);
-      const lead = skipSpaces(rest, 0, 0);
-      const inQuote = quotes === fence.quotes && (quotes === 0 || /^ */.exec(line)![0].length >= fence.lead);
-      // A line left of the item's text goes on in its code as marked takes it: when the line before could go on.
-      const lazy = () =>
-        !fence!.top &&
-        !lastBlank &&
-        [...items.filter((c) => c > lead.col), fence!.content].every((c) => !endsLazy(cutAt(lastCol, lastText, c))) &&
-        !(lead.col - Math.max(0, ...items.filter((c) => c <= lead.col)) <= 3 && startsBlock(rest.slice(lead.i)));
-      if (inQuote && (fence.top || lead.col >= fence.content || BLANK.test(rest) || lazy())) {
-        code.fill(1, at, Math.min(n, end + 1));
-        lastCol = lead.col;
-        lastText = rest.slice(lead.i);
-        lastBlank = BLANK.test(rest);
-        const close = /^(`{3,}|~{3,})\s*$/.exec(rest.slice(lead.i));
-        const indented = fence.top ? /^ {0,3}$/.test(rest.slice(0, lead.i)) : lead.col <= fence.content + 3;
-        if (close && close[1][0] === fence.char && close[1].length >= fence.size && indented) fence = null;
+      if (all) {
+        code.fill(1, at, lineEnd);
+        const close = /^(`{3,}|~{3,})\s*$/.exec(s);
+        if (close && close[1][0] === fence.char && close[1].length >= fence.size && col - base <= 3) fence = null;
+        last = views;
         text = false;
         starts[at] = 1;
         at = end + 1;
@@ -193,139 +187,69 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
       fence = null;
     }
     if (html) {
-      const { quotes, rest } = quoted(line, html.quotes);
-      if (quotes < html.quotes || (!BLANK.test(rest) && skipSpaces(rest, 0, 0).col < html.col)) html = null;
+      if (matched < html.depth) html = null;
       else {
         raw.fill(1, at, end + 1);
-        lastBlank = BLANK.test(rest);
-        if (BLANK.test(rest) ? html.end === "" && !html.overBlank : html.end !== "" && lowerAscii(line).includes(html.end)) html = null;
+        if (blank ? html.end === "" && !html.overBlank : html.end !== "" && lowerAscii(line).includes(html.end)) html = null;
         else html.overBlank = false;
+        last = views;
         text = false;
         starts[at] = 1;
         at = end + 1;
         continue;
       }
     }
-    const { quotes, rest } = quoted(line);
-    // A deeper quote starts its own text, and its own lists. A line after a list in a quote may go on in its item, where
-    // marked takes a block start in at any indent.
-    // A `>` left of the one that started a quote in a list item starts another quote.
-    const lineLead = /^ */.exec(line)![0].length;
-    const deeper = quotes > itemQuotes || (quotes > 0 && quotes === itemQuotes && lineLead < quoteLead);
-    const quotedItem = quotes < itemQuotes && items.length > 0;
-    const keep = quotedItem && text && !startsBlock(rest.slice(skipSpaces(rest, 0, 0).i));
-    if (deeper) text = false;
-    if ((quotes !== itemQuotes && !keep) || deeper) {
-      quoteLead = quotes > itemQuotes && items.length > 0 && items[items.length - 1] <= lineLead ? lineLead : -1;
-      items = [];
-      itemQuotes = quotes;
-    }
-    let textBefore: boolean = text;
-    lastBlank = BLANK.test(rest);
-    if (BLANK.test(rest)) {
+    const textBefore = text;
+    // A line that leaves a quote is more of its paragraph unless it starts a block.
+    const lazyText: boolean = !all && stack[matched].quote && text && !blank && !(col - base <= 3 && startsBlock(s));
+    if (!all && !lazyText) {
+      stack.length = matched;
       text = false;
-      if (empty) items.pop();
-      empty = false;
-    } else {
-      // A line that starts left of an item's text ends that item, unless it is more of the item's paragraph: then it
-      // starts no list, code or HTML. A block start ends the paragraph, by its place in the item the line stays in.
-      let { i, col } = skipSpaces(rest, 0, 0);
-      const stays = items.filter((c) => c <= col);
-      const within = stays[stays.length - 1] ?? 0;
-      const leaving = stays.length < items.length;
-      const lazy: boolean =
-        leaving &&
-        textBefore &&
-        items.slice(stays.length).every((c) => !endsLazy(cutAt(lastCol, lastText, c))) &&
-        !(col - within <= 3 && startsBlock(rest.slice(i)));
-      if (leaving && !lazy) {
-        items = stays;
-        textBefore = false;
-      }
-      // List markers, each opening an item whose text starts after one to four spaces (one column past the marker when
-      // more follow, or none). A marker four or more past the text of the item it is in is text, and a rule is no marker.
-      // Tabs are counted from the text of the item a marker is in.
-      let listy = false;
-      // A tab after the marker of an item in an item: its columns are not sure, so no fence opens on the line.
-      let unsure = false;
-      empty = false;
-      while (!lazy) {
-        const parent = items[items.length - 1] ?? 0;
-        // Items nested deeper than any note needs are text, so a line of markers costs no more than a few.
-        const marker = col - parent <= 3 && items.length < MAX_ITEMS ? LIST_MARKER.exec(rest.slice(i)) : null;
-        const more = textBefore && !listy && col >= textCol && quotes === textQuotes;
-        if (!marker || RULE.test(rest.slice(i)) || (more && !INTERRUPTING_MARKER.test(rest.slice(i)))) break;
+    }
+    // New containers. A rule is no list marker, and only some markers end a paragraph.
+    let opened = false;
+    while (!lazyText && col - base <= 3 && stack.length < MAX_CONTAINERS) {
+      if (line[i] === ">") {
+        stack.push({ quote: true, width: 0, empty: false });
+        enterQuote();
+      } else {
+        const rest = line.slice(i);
+        const marker = LIST_MARKER.exec(rest);
+        if (!marker || RULE.test(rest) || (text && !INTERRUPTING_MARKER.test(rest))) break;
         const width = marker[0].length;
-        const after = skipSpaces(rest, i + width, col + width, parent);
-        if (parent > 0 && rest.slice(i + width, after.i).includes("\t")) unsure = true;
-        empty = after.i === rest.length;
-        const plain = after.i === rest.length || after.col - (col + width) > 4;
-        items.push(plain ? col + width + 1 : after.col);
-        listy = true;
+        const markerEnd = col + width;
+        const after = skipSpaces(line, i + width, markerEnd);
+        const empty = after.i === line.length;
+        const textCol = empty || after.col - markerEnd > 4 ? markerEnd + 1 : after.col;
+        stack.push({ quote: false, width: textCol - base, empty });
+        base = textCol;
         ({ i, col } = after);
-        if (plain) break;
       }
-      const content = items[items.length - 1] ?? 0;
-      const after = rest.slice(i);
-      // Four or more past the text it is in: no fence, and indented code unless it is more of a paragraph.
-      const deep = col - content >= 4;
-      const indented: boolean = deep && (listy || !textBefore);
-      const run: RegExpExecArray | null = lazy ? null : /^(`{3,}|~{3,})/.exec(after);
-      const fenced: boolean = run !== null && (run[1][0] !== "`" || !after.slice(run[1].length).includes("`"));
+      opened = true;
+      view();
+      text = false;
+    }
+    if (!opened && all && stack.length > 0 && !blank) stack[stack.length - 1].empty = false;
+    s = line.slice(i);
+    if (BLANK.test(s)) text = false;
+    else if (col - base >= 4 && !text) code.fill(1, at, lineEnd);
+    else {
+      const run = col - base <= 3 && !lazyText ? /^(`{3,}|~{3,})/.exec(s) : null;
+      const fenced = run !== null && (run[1][0] !== "`" || !s.slice(run[1].length).includes("`"));
+      const block = fenced || lazyText || col - base > 3 ? null : htmlStart(s, text);
       if (run && fenced) {
-        if (quotes === 0 && !listy && i <= 3 && /^ *$/.test(rest.slice(0, i)) && items.length === 0) {
-          fence = { char: run[1][0], size: run[1].length, quotes: 0, lead: 0, content: 0, top: true };
-        } else if (!deep && !unsure && (quotes > 0 || items.length > 0)) {
-          fence = { char: run[1][0], size: run[1].length, quotes, lead: /^ */.exec(line)![0].length, content, top: false };
-        }
-      }
-      const block = fenced || deep || lazy ? null : htmlStart(after, textBefore);
-      if (block) {
+        fence = { char: run[1][0], size: run[1].length };
+        code.fill(1, at, lineEnd);
+        text = false;
+      } else if (block) {
         raw.fill(1, at, end + 1);
-        if (block.end !== null) html = { end: block.end, overBlank: block.overBlank, quotes, col: content };
-      }
-      // A fence, even one not taken as such, starts a block of its own.
-      text =
-        lazy ||
-        (deep && !indented && !(quotedItem && startsBlock(after))) ||
-        (!fenced && !deep && !block && after !== "" && !HEADING.test(after) && !RULE.test(after) && after[0] !== ">");
-      lastCol = skipSpaces(rest, 0, 0).col;
-      lastText = rest.slice(skipSpaces(rest, 0, 0).i);
-      if (!textBefore || listy || deeper) starts[at] = 1;
-      if (!textBefore || listy || quotes !== textQuotes) {
-        textCol = content;
-        textQuotes = quotes;
-      }
+        if (block.end !== null) html = { end: block.end, overBlank: block.overBlank, depth: stack.length };
+        text = false;
+      } else text = lazyText || col - base > 3 || (!HEADING.test(s) && !RULE.test(s));
     }
-    if (!text) starts[at] = 1;
-    if (fence) code.fill(1, at, Math.min(n, end + 1));
+    last = views;
+    if (!textBefore || opened || !text) starts[at] = 1;
     at = end + 1;
-  }
-  // Indented code: four spaces or a tab after a blank line, unless the text above is a list, whose items are indented too.
-  {
-    let inList = false;
-    let previousBlank = true;
-    let inCode = false;
-    let at = 0;
-    while (at <= n) {
-      let end = body.indexOf("\n", at);
-      if (end < 0) end = n;
-      const line = body.slice(at, end);
-      const blank = line.trim() === "";
-      const indented = /^( {4}|\t)/.test(line);
-      if (!blank && !indented) {
-        inList = /^ {0,3}(?:[-*+]|\d{1,9}[.)])\s/.test(line);
-        inCode = false;
-      } else if (!blank && indented && !inList && (previousBlank || inCode) && !code[at]) {
-        inCode = true;
-        code.fill(1, at, Math.min(n, end + 1));
-      } else if (blank && inCode) {
-        // A blank line inside indented code belongs to it when more code follows; harmless to mask either way.
-        code.fill(1, at, Math.min(n, end + 1));
-      }
-      previousBlank = blank;
-      at = end + 1;
-    }
   }
   // Where the next code block, HTML or new block starts, from each character on: inline code never runs into one.
   const nextBlock = new Uint32Array(n + 2).fill(n + 1);

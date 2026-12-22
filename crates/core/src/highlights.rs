@@ -14,7 +14,7 @@
 //! it), and the 2,100-unit window for a `$formula$` is counted in UTF-16 units.
 //!
 //! Every function is linear in the length of the note, apart from a bounded scan of each
-//! attribute block and of the list items open on a line (at most `MAX_ITEMS`).
+//! attribute block and of the quotes and list items open on a line (at most `MAX_CONTAINERS`).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -122,61 +122,44 @@ impl Text {
     }
 }
 
-/// An open fenced code block: its character and length, the `>` before it and the spaces before
-/// the first of them (a `>` further left starts another quote), the column where the text of its
-/// list item starts (0 out of a list), and whether it started a line (and so closes only with a
-/// fence that starts one).
-#[derive(Clone, Copy)]
-struct Fence {
-    char: char,
-    size: usize,
-    quotes: usize,
-    lead: usize,
-    content: usize,
-    top: bool,
+/// A quote or a list item still open. An item's `width` is how far its text is indented past the
+/// text of what holds it; a quote has width 0. `empty`: an item with nothing after its marker yet.
+struct Container {
+    quote: bool,
+    width: usize,
+    empty: bool,
+}
+
+/// How a line looked inside one container: how far its first character is past that level's
+/// text, and where the text from there lies.
+struct View {
+    indent: usize,
+    from: usize,
+    to: usize,
 }
 
 /// An HTML block going on: the lower-cased text that ends it (empty for a blank line), whether it
-/// also goes on over the blank line right after it, and the quotes and item text it started in.
+/// also goes on over the blank line right after it, and how many containers it started in.
 struct Html {
     end: String,
     over_blank: bool,
-    quotes: usize,
-    col: usize,
+    depth: usize,
 }
 
-/// Items nested deeper than any note needs are text, so a line of markers costs no more than a few.
-const MAX_ITEMS: usize = 100;
+/// Containers nested deeper than any note needs are text, so a line of markers costs no more
+/// than a few.
+const MAX_CONTAINERS: usize = 100;
 
 /// The block tags that start an HTML block anywhere, as marked has them.
 const HTML_BLOCK_TAGS: &str = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
 
-/// A line's blockquote markers (`>`, after up to three spaces, with one space or tab after it),
-/// at most `limit`, and where the rest of the line starts.
-fn quoted(line: &[char], limit: usize) -> (usize, usize) {
-    let mut quotes = 0;
-    let mut at = 0;
-    while quotes < limit {
-        let spaces = line[at..].iter().take_while(|&&c| c == ' ').count();
-        if spaces > 3 || line.get(at + spaces) != Some(&'>') {
-            break;
-        }
-        at += spaces + 1;
-        if matches!(line.get(at), Some(' ' | '\t')) {
-            at += 1;
-        }
-        quotes += 1;
-    }
-    (quotes, at)
-}
-
 /// Skips the spaces and tabs of `s` from `i`, at column `col`: a tab goes on to the next multiple
-/// of four past `origin`. Where it stops, and the column there.
-fn skip_spaces(s: &[char], mut i: usize, mut col: usize, origin: usize) -> (usize, usize) {
+/// of four. Where it stops, and the column there.
+fn skip_spaces(s: &[char], mut i: usize, mut col: usize) -> (usize, usize) {
     while let Some(&c) = s.get(i) {
         match c {
             ' ' => col += 1,
-            '\t' => col += 4 - col.saturating_sub(origin) % 4,
+            '\t' => col += 4 - col % 4,
             _ => break,
         }
         i += 1;
@@ -328,7 +311,7 @@ fn fence_heading_or_rule(s: &[char]) -> bool {
 /// a less indented line from going on with it: it looks like indented code, a fence, a heading,
 /// block HTML or a rule, with or without the list markers and `>` before it.
 fn ends_lazy(cut: &[char]) -> bool {
-    let (i, col) = skip_spaces(cut, 0, 0, 0);
+    let (i, col) = skip_spaces(cut, 0, 0);
     if col >= 4 || fence_heading_or_rule(cut) || (i <= 3 && html_start(&cut[i..], true).is_some()) {
         return true;
     }
@@ -355,42 +338,6 @@ fn ends_lazy(cut: &[char]) -> bool {
     fence_heading_or_rule(&cut[at..])
 }
 
-/// A line that starts at column `col` with `text`, cut at column `at` as marked cuts it: spaces
-/// before, or the text cut short. Columns past the start count UTF-16 units, as in the interface;
-/// half of a character outside the Basic Multilingual Plane stays as U+FFFD.
-fn cut_at(col: usize, text: &[char], at: usize) -> Vec<char> {
-    if col >= at {
-        let mut out = vec![' '; col - at];
-        out.extend_from_slice(text);
-        return out;
-    }
-    let mut spread = Vec::with_capacity(text.len());
-    let mut units = 0;
-    for &c in text {
-        if c == '\t' {
-            let width = 4 - (col + units) % 4;
-            spread.extend(std::iter::repeat_n(' ', width));
-            units += width;
-        } else {
-            spread.push(c);
-            units += c.len_utf16();
-        }
-    }
-    let mut skip = at - col;
-    let mut k = 0;
-    while skip > 0 && k < spread.len() {
-        let w = spread[k].len_utf16();
-        if w > skip {
-            let mut out = vec!['\u{FFFD}'];
-            out.extend_from_slice(&spread[k + 1..]);
-            return out;
-        }
-        skip -= w;
-        k += 1;
-    }
-    spread[k..].to_vec()
-}
-
 /// The characters that are code, formulas or addresses, and those escaped by a backslash.
 fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
     let s = &t.chars;
@@ -408,82 +355,94 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
     let mut raw = vec![false; n + 1];
     let mut starts = vec![false; n + 1];
 
-    // Fenced code blocks, line by line. A fence at the start of a line closes only with a fence
-    // that starts a line. One in a quote or a list item (`> ~~~`, `- ~~~`, or indented under a
-    // list item) closes with a fence indented at most three past the item's text, after as many
-    // `>`. It also ends with its quote or its item: at a line with fewer `>`, or one that is not
-    // blank and starts left of the item's text, unless marked takes that line into the code as
-    // well. That line is then read again as a line of its own. In doubt, a fence opens late and
-    // ends early: the worst that does is show code as text, never hide a highlight.
+    // Blocks, line by line, as Markdown reads them: a stack of the quotes and list items still
+    // open, the outermost first. Each line goes on in as many of them as it can, may open more,
+    // and then holds one leaf: code, HTML or text.
     let mut at = 0;
-    let mut fence: Option<Fence> = None;
-    // The column where the text of each list item still open starts, innermost last, in the
-    // quotes they were read in (and the spaces before the first `>` of a quote in an item).
-    let mut items: Vec<usize> = Vec::new();
-    let mut item_quotes = 0;
-    let mut quote_lead: Option<usize> = None;
-    // The line before was text that goes on (a paragraph), so a list marker in the same item may
-    // only be more of it; and where that item's text starts: a marker left of it ends the item.
-    let mut text = false;
-    let mut text_col = 0;
-    let mut text_quotes = 0;
-    // The column and the text of the line before (`ends_lazy`), and whether it was blank.
-    let mut last_col = 0;
-    let mut last_text = (0, 0);
-    let mut last_blank = true;
-    // An item with nothing after its marker, on the line before: a blank line after it ends it.
-    let mut empty = false;
+    let mut stack: Vec<Container> = Vec::new();
+    let mut fence: Option<(char, usize)> = None;
     let mut html: Option<Html> = None;
+    // The line before was text that goes on (a paragraph); and how it looked inside each
+    // container, as Marked reads one level at a time.
+    let mut text = false;
+    let mut last: Vec<View> = Vec::new();
+    let mut views: Vec<View> = Vec::new();
     while at <= n {
         let end = s[at..]
             .iter()
             .position(|&c| c == '\n')
             .map_or(n, |p| at + p);
         let line = &s[at..end];
-        let line_lead = line.iter().take_while(|&&c| c == ' ').count();
-        if let Some(f) = fence {
-            let (quotes, from) = quoted(line, f.quotes);
-            let rest = &line[from..];
-            let (li, lcol) = skip_spaces(rest, 0, 0, 0);
-            let in_quote = quotes == f.quotes && (quotes == 0 || line_lead >= f.lead);
-            let blank = is_blank(rest);
-            // A line left of the item's text goes on in its code as marked takes it: when the
-            // line before could go on.
-            let goes_on = f.top
-                || lcol >= f.content
-                || blank
-                || (!last_blank
-                    && items
-                        .iter()
-                        .filter(|&&c| c > lcol)
-                        .chain(std::iter::once(&f.content))
-                        .all(|&c| !ends_lazy(&cut_at(last_col, &s[last_text.0..last_text.1], c)))
-                    && !(lcol
-                        - items
-                            .iter()
-                            .copied()
-                            .filter(|&c| c <= lcol)
-                            .max()
-                            .unwrap_or(0)
-                        <= 3
-                        && starts_block(&rest[li..])));
-            if in_quote && goes_on {
+        // `i` is the next character that is no space or tab, at column `col`; the open
+        // container's text starts at `base`.
+        let (mut i, mut col) = skip_spaces(line, 0, 0);
+        let mut base = 0;
+        views.clear();
+        let view = |i: usize, col: usize, base: usize| View {
+            indent: col.saturating_sub(base),
+            from: at + i,
+            to: end,
+        };
+        views.push(view(i, col, base));
+        // Answers kept for `stays` below, as nested items mostly ask the same: whether the line
+        // starts a block, and whether the line above lets it go on.
+        let mut block: Option<bool> = None;
+        let mut asked: Option<(usize, usize, bool)> = None;
+        let mut matched = 0;
+        for c in &stack {
+            if c.quote {
+                if !(col.saturating_sub(base) <= 3 && line.get(i) == Some(&'>')) {
+                    break;
+                }
+                base = col + 1 + usize::from(matches!(line.get(i + 1), Some(' ' | '\t')));
+                (i, col) = skip_spaces(line, i + 1, col + 1);
+                block = None;
+            } else if !is_blank(&line[i..]) && col.saturating_sub(base) >= c.width {
+                base += c.width;
+            } else if !is_blank(&line[i..]) {
+                // Whether Marked keeps a line left of an item's text in the item: nothing blank
+                // above it, it starts no block, and the line above is no code, fence, heading,
+                // HTML or rule.
+                let above = last.get(matched.min(last.len().saturating_sub(1)));
+                let stays = above.is_some_and(|above| {
+                    if is_blank(&s[above.from..above.to])
+                        || (col.saturating_sub(base) <= 3
+                            && *block.get_or_insert_with(|| starts_block(&line[i..])))
+                    {
+                        return false;
+                    }
+                    let pad = above.indent.saturating_sub(c.width);
+                    match asked {
+                        Some((from, p, lazy)) if from == above.from && p == pad => lazy,
+                        _ => {
+                            let mut cut = vec![' '; pad];
+                            cut.extend_from_slice(&s[above.from..above.to]);
+                            let lazy = !ends_lazy(&cut);
+                            asked = Some((above.from, pad, lazy));
+                            lazy
+                        }
+                    }
+                });
+                if !stays {
+                    break;
+                }
+            } else if c.empty {
+                break;
+            }
+            matched += 1;
+            views.push(view(i, col, base));
+        }
+        let blank = is_blank(&line[i..]);
+        let all = matched == stack.len();
+        if let Some((c, size)) = fence {
+            if all {
                 fill(&mut code, at, end + 1);
-                last_col = lcol;
-                last_text = (at + from + li, end);
-                last_blank = blank;
-                let indented = if f.top {
-                    li <= 3 && rest[..li].iter().all(|&c| c == ' ')
-                } else {
-                    lcol <= f.content + 3
-                };
-                if let Some((c, len)) = closing(&rest[li..])
-                    && c == f.char
-                    && len >= f.size
-                    && indented
+                if col.saturating_sub(base) <= 3
+                    && closing(&line[i..]).is_some_and(|(x, len)| x == c && len >= size)
                 {
                     fence = None;
                 }
+                std::mem::swap(&mut last, &mut views);
                 text = false;
                 starts[at] = true;
                 at = end + 1;
@@ -492,16 +451,12 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
             fence = None;
         }
         if let Some(h) = &mut html {
-            let (quotes, from) = quoted(line, h.quotes);
-            let rest = &line[from..];
-            let blank = is_blank(rest);
-            if quotes < h.quotes || (!blank && skip_spaces(rest, 0, 0, 0).1 < h.col) {
+            if matched < h.depth {
                 html = None;
             } else {
                 for r in &mut raw[at..=end] {
                     *r = true;
                 }
-                last_blank = blank;
                 let ends = if blank {
                     h.end.is_empty() && !h.over_blank
                 } else {
@@ -512,224 +467,112 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
                 } else {
                     h.over_blank = false;
                 }
+                std::mem::swap(&mut last, &mut views);
                 text = false;
                 starts[at] = true;
                 at = end + 1;
                 continue;
             }
         }
-        let (quotes, from) = quoted(line, usize::MAX);
-        let rest = &line[from..];
-        // A deeper quote starts its own text, and its own lists, as does a `>` left of the one
-        // that started a quote in a list item. A line after a list in a quote may go on in its
-        // item, where marked takes a block start in at any indent.
-        let deeper = quotes > item_quotes
-            || (quotes > 0 && quotes == item_quotes && quote_lead.is_some_and(|l| line_lead < l));
-        let quoted_item = quotes < item_quotes && !items.is_empty();
-        let keep = quoted_item && text && !starts_block(&rest[skip_spaces(rest, 0, 0, 0).0..]);
-        if deeper {
+        let text_before = text;
+        // A line that leaves a quote is more of its paragraph unless it starts a block.
+        let lazy_text = !all
+            && stack[matched].quote
+            && text
+            && !blank
+            && !(col.saturating_sub(base) <= 3 && starts_block(&line[i..]));
+        if !all && !lazy_text {
+            stack.truncate(matched);
             text = false;
         }
-        if (quotes != item_quotes && !keep) || deeper {
-            quote_lead = (quotes > item_quotes && items.last().is_some_and(|&c| c <= line_lead))
-                .then_some(line_lead);
-            items.clear();
-            item_quotes = quotes;
-        }
-        let mut text_before = text;
-        last_blank = is_blank(rest);
-        if last_blank {
-            text = false;
-            if empty {
-                items.pop();
-            }
-            empty = false;
-        } else {
-            // A line that starts left of an item's text ends that item, unless it is more of the
-            // item's paragraph: then it starts no list, code or HTML. A block start ends the
-            // paragraph, by its place in the item the line stays in.
-            let (mut i, mut col) = skip_spaces(rest, 0, 0, 0);
-            let stays = items.iter().take_while(|&&c| c <= col).count();
-            let within = if stays > 0 { items[stays - 1] } else { 0 };
-            let leaving = stays < items.len();
-            let lazy = leaving
-                && text_before
-                && items[stays..]
-                    .iter()
-                    .all(|&c| !ends_lazy(&cut_at(last_col, &s[last_text.0..last_text.1], c)))
-                && !(col - within <= 3 && starts_block(&rest[i..]));
-            if leaving && !lazy {
-                items.truncate(stays);
-                text_before = false;
-            }
-            // List markers, each opening an item whose text starts after one to four spaces (one
-            // column past the marker when more follow, or none). A marker four or more past the
-            // text of the item it is in is text, and a rule is no marker. Tabs are counted from
-            // the text of the item a marker is in; after the marker of an item in an item their
-            // columns are not sure, so no fence opens on the line.
-            let mut listy = false;
-            let mut unsure = false;
-            empty = false;
-            loop {
-                if lazy {
+        // New containers. A rule is no list marker, and only some markers end a paragraph.
+        let mut opened = false;
+        while !lazy_text && col.saturating_sub(base) <= 3 && stack.len() < MAX_CONTAINERS {
+            if line.get(i) == Some(&'>') {
+                stack.push(Container {
+                    quote: true,
+                    width: 0,
+                    empty: false,
+                });
+                base = col + 1 + usize::from(matches!(line.get(i + 1), Some(' ' | '\t')));
+                (i, col) = skip_spaces(line, i + 1, col + 1);
+            } else {
+                let rest = &line[i..];
+                let Some(width) = list_marker(rest) else {
                     break;
-                }
-                let parent = items.last().copied().unwrap_or(0);
-                let width = if col.saturating_sub(parent) <= 3 && items.len() < MAX_ITEMS {
-                    list_marker(&rest[i..])
-                } else {
-                    None
                 };
-                let more = text_before && !listy && col >= text_col && quotes == text_quotes;
-                let Some(width) = width else { break };
-                if is_rule(&rest[i..]) || (more && !interrupts(&rest[i..])) {
+                if is_rule(rest) || (text && !interrupts(rest)) {
                     break;
                 }
-                let (ai, acol) = skip_spaces(rest, i + width, col + width, parent);
-                if parent > 0 && rest[i + width..ai].contains(&'\t') {
-                    unsure = true;
-                }
-                empty = ai == rest.len();
-                let plain = ai == rest.len() || acol - (col + width) > 4;
-                items.push(if plain { col + width + 1 } else { acol });
-                listy = true;
-                (i, col) = (ai, acol);
-                if plain {
-                    break;
-                }
+                let marker_end = col + width;
+                let (after_i, after_col) = skip_spaces(line, i + width, marker_end);
+                let empty = after_i == line.len();
+                let text_col = if empty || after_col - marker_end > 4 {
+                    marker_end + 1
+                } else {
+                    after_col
+                };
+                stack.push(Container {
+                    quote: false,
+                    width: text_col.saturating_sub(base),
+                    empty,
+                });
+                base = text_col;
+                (i, col) = (after_i, after_col);
             }
-            let content = items.last().copied().unwrap_or(0);
-            let after = &rest[i..];
-            // Four or more past the text it is in: no fence, and indented code unless it is more
-            // of a paragraph.
-            let deep = col >= content + 4;
-            let indented = deep && (listy || !text_before);
-            let run = if lazy { None } else { fence_open(after) };
-            if let Some((c, size)) = run {
-                if quotes == 0
-                    && !listy
-                    && i <= 3
-                    && rest[..i].iter().all(|&c| c == ' ')
-                    && items.is_empty()
-                {
-                    fence = Some(Fence {
-                        char: c,
-                        size,
-                        quotes: 0,
-                        lead: 0,
-                        content: 0,
-                        top: true,
-                    });
-                } else if !deep && !unsure && (quotes > 0 || !items.is_empty()) {
-                    fence = Some(Fence {
-                        char: c,
-                        size,
-                        quotes,
-                        lead: line_lead,
-                        content,
-                        top: false,
-                    });
-                }
-            }
-            let block = if run.is_some() || deep || lazy {
+            opened = true;
+            text = false;
+            views.push(view(i, col, base));
+        }
+        let rest = &line[i..];
+        if !opened
+            && all
+            && !blank
+            && let Some(c) = stack.last_mut()
+        {
+            c.empty = false;
+        }
+        let indent = col.saturating_sub(base);
+        if is_blank(rest) {
+            text = false;
+        } else if indent >= 4 && !text {
+            fill(&mut code, at, end + 1);
+        } else {
+            let run = if indent <= 3 && !lazy_text {
+                fence_open(rest)
+            } else {
+                None
+            };
+            let block = if run.is_some() || lazy_text || indent > 3 {
                 None
             } else {
-                html_start(after, text_before)
+                html_start(rest, text)
             };
-            if let Some((html_end, over_blank)) = &block {
+            if run.is_some() {
+                fence = run;
+                fill(&mut code, at, end + 1);
+                text = false;
+            } else if let Some((html_end, over_blank)) = block {
                 for r in &mut raw[at..=end] {
                     *r = true;
                 }
                 if let Some(e) = html_end {
                     html = Some(Html {
-                        end: e.clone(),
-                        over_blank: *over_blank,
-                        quotes,
-                        col: content,
+                        end: e,
+                        over_blank,
+                        depth: stack.len(),
                     });
                 }
-            }
-            // A fence, even one not taken as such, starts a block of its own.
-            text = lazy
-                || (deep && !indented && !(quoted_item && starts_block(after)))
-                || (run.is_none()
-                    && !deep
-                    && block.is_none()
-                    && !after.is_empty()
-                    && !is_heading(after)
-                    && !is_rule(after)
-                    && after[0] != '>');
-            let (li, lcol) = skip_spaces(rest, 0, 0, 0);
-            last_col = lcol;
-            last_text = (at + from + li, end);
-            if !text_before || listy || deeper {
-                starts[at] = true;
-            }
-            if !text_before || listy || quotes != text_quotes {
-                text_col = content;
-                text_quotes = quotes;
+                text = false;
+            } else {
+                text = lazy_text || indent > 3 || (!is_heading(rest) && !is_rule(rest));
             }
         }
-        if !text {
+        std::mem::swap(&mut last, &mut views);
+        if !text_before || opened || !text {
             starts[at] = true;
         }
-        if fence.is_some() {
-            fill(&mut code, at, end + 1);
-        }
         at = end + 1;
-    }
-
-    // Indented code: four spaces or a tab after a blank line, unless the text above is a list, whose items
-    // are indented too.
-    {
-        let is_list = |line: &[char]| {
-            let spaces = line.iter().take_while(|&&c| c == ' ').count();
-            if spaces > 3 {
-                return false;
-            }
-            match line.get(spaces) {
-                Some('-' | '*' | '+') => line.get(spaces + 1).is_some_and(|&c| is_space(c)),
-                Some(c) if c.is_ascii_digit() => {
-                    let digits = line[spaces..]
-                        .iter()
-                        .take_while(|c| c.is_ascii_digit())
-                        .count();
-                    (1..=9).contains(&digits)
-                        && matches!(line.get(spaces + digits), Some('.' | ')'))
-                        && line.get(spaces + digits + 1).is_some_and(|&c| is_space(c))
-                }
-                _ => false,
-            }
-        };
-        let mut in_list = false;
-        let mut previous_blank = true;
-        let mut in_code = false;
-        let mut at = 0;
-        while at <= n {
-            let end = s[at..]
-                .iter()
-                .position(|&c| c == '\n')
-                .map_or(n, |p| at + p);
-            let line = &s[at..end];
-            let blank = line.iter().all(|&c| is_space(c));
-            let indented = line.starts_with(&[' ', ' ', ' ', ' ']) || line.first() == Some(&'\t');
-            if !blank && !indented {
-                in_list = is_list(line);
-                in_code = false;
-            } else if !blank
-                && indented
-                && !in_list
-                && (previous_blank || in_code)
-                && !code.get(at).copied().unwrap_or(false)
-            {
-                in_code = true;
-                fill(&mut code, at, end + 1);
-            } else if blank && in_code {
-                fill(&mut code, at, end + 1);
-            }
-            previous_blank = blank;
-            at = end + 1;
-        }
     }
 
     // Every maximal run of backticks, by length, for finding where inline code closes.
@@ -1345,6 +1188,19 @@ mod tests {
             dedupe_ids(body),
             "==a=={id=aaaa}\n\n> ~~~\n> ==a=={id=aaaa}\n> ~~~\n\n==a=="
         );
+    }
+
+    #[test]
+    fn dedupe_keeps_the_id_on_the_highlight_after_a_copy_in_code() {
+        for code in [
+            "- > ```\n  > ==a=={id=aaaa}\n  > ```",
+            " > ```\n> ==a=={id=aaaa}\n> ```",
+            "- item\n\n      ==a=={id=aaaa}",
+        ] {
+            let body = format!("{code}\n\n==a=={{id=aaaa}}");
+            assert_eq!(ids(&body), ["aaaa"], "{code}");
+            assert_eq!(dedupe_ids(&body), body, "{code}");
+        }
     }
 
     #[test]
