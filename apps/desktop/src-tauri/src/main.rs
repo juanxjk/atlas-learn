@@ -473,6 +473,13 @@ fn code_item(app: State<App>, profile: String, id: i64) -> Reply<CodeItem> {
     app.with(&profile, |db| db.code_item(id))
 }
 
+/// Whether the code in a note runs without the user saying they read it, for the revision the
+/// screen shows (false when it changed since). Read only.
+#[tauri::command(async)]
+fn note_own(app: State<App>, profile: String, id: i64, revision: i64) -> Reply<bool> {
+    app.with(&profile, |db| db.note_own(id, revision))
+}
+
 #[tauri::command(async)]
 fn create_code(app: State<App>, profile: String, topic: i64, item: Item) -> Reply<i64> {
     app.with(&profile, |db| db.create_code(topic, item, now()))
@@ -915,6 +922,7 @@ fn main() {
             update_drawing,
             update_item,
             code_item,
+            note_own,
             create_code,
             run_script,
             stop_script,

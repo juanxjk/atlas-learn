@@ -51,6 +51,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Run the code of a saved code item, with files as tabs in a real code editor
 - [x] Ready-made Lua and JavaScript examples to start from in the code editor
 - [x] Coding challenges that check your answer and time it
+- [x] Run or open the code blocks of a note from the note itself
+- [ ] Run and open code in cards and questions, in drills and exams too
 - [ ] Stronger isolation for running code from other people
 - [ ] Python
 
@@ -85,4 +87,4 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Manual workflow to build installers
 - [ ] First tested downloads for Linux, Windows and macOS
 - [ ] Signed installers
-- [ ] Choose a license
+- [x] Choose a license

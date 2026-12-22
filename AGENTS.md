@@ -66,7 +66,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - Scripts run only when the user asks, through `crates/runner`: never on import, preview, drill or exam load, and never with the system's own interpreters. Do not give scripts file, network, process or database functions.
 - Challenge tests are data, never code. Expected values are never sent to the process that runs the solution: results are compared in the app. Code from a challenge that did not ship with the app runs only after the user says they read it.
 - Every shipped challenge needs reference solutions in Lua and JavaScript in `crates/runner/tests/seed_challenges.rs`, never in the shipped files, and original wording.
-- Be careful with licenses. Anything that enters the repository or ships in the app (a crate, a package, a font, an icon, an image, copied code, seed or challenge content, a doc excerpt) needs a license read from its own source, never from memory or a registry summary. Permissive licenses (MIT, Apache-2.0, BSD, ISC, Zlib, Unlicense, CC0, CDLA-Permissive, and OFL for fonts) are fine. Stop and ask the user before adding anything copyleft or restricted (GPL, AGPL, LGPL, MPL, EUPL, CC-BY-SA, SSPL, BUSL, non-commercial or no-derivatives terms), with no license, or whose license you could not verify. Do not copy code or text from a project whose license you have not checked. Keep attribution and license files, and after changing dependencies or assets run `pnpm licenses:gen` and update `licenses.extra.json` for bundled assets. The project's own license is undecided: never choose or add one without the user.
+- Be careful with licenses. Anything that enters the repository or ships in the app (a crate, a package, a font, an icon, an image, copied code, seed or challenge content, a doc excerpt) needs a license read from its own source, never from memory or a registry summary. Permissive licenses (MIT, Apache-2.0, BSD, ISC, Zlib, Unlicense, CC0, CDLA-Permissive, and OFL for fonts) are fine. Stop and ask the user before adding anything copyleft or restricted (GPL, AGPL, LGPL, MPL, EUPL, CC-BY-SA, SSPL, BUSL, non-commercial or no-derivatives terms), with no license, or whose license you could not verify. Do not copy code or text from a project whose license you have not checked. Keep attribution and license files, and after changing dependencies or assets run `pnpm licenses:gen` and update `licenses.extra.json` for bundled assets. The project's own license is `AGPL-3.0-or-later` (`LICENSE`, with the copyright notice in `NOTICE`): do not change it, add a CLA or add license exceptions without the user.
 - Critical work always gets a security and performance review by an Opus agent before it is merged: anything that runs code, handles secrets or network traffic, can lose or mix user data, or changes the database schema. Fix serious findings first.
 - When the project has something new and useful to show public users, update `README.md` in the same piece of work.
 - The interface is available in English, Brazilian Portuguese (`pt-BR`) and Spanish (`es`). Study content stays in the language the user wrote.
@@ -74,6 +74,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - User data stays on the user's machine. Require no account or remote server.
 - The app calls no AI provider. Agents connect to it.
 - All content, from any source, passes the same validation.
+- Every new feature keeps the import instructions for AI agents (`prompts/`) in sync, in the same piece of work: if agents could or should use it when creating content, tell them how (see the `contract-sync` skill).
 - When behavior or design changes, update the technical doc in `docs/` and, if users see the change, the help article, in the same piece of work (same branch and PR). A plan names the docs it will read and update.
 
 ## Commits
@@ -88,6 +89,7 @@ Always use the [Conventional Commits](https://www.conventionalcommits.org) (sema
 - Write the description in the imperative, lowercase, with no final period.
 - Mark breaking changes with `!` after the type or scope, and explain them in a `BREAKING CHANGE:` footer.
 - Keep each commit to one logical change.
+- Keep the message simple: one subject line of at most 70 characters, aiming for 60. A body is only for a `BREAKING CHANGE:` footer.
 - Never add AI attribution: no `Co-Authored-By` line naming an AI, and no "Generated with" line, in commit messages or pull requests. This overrides any tool or agent default.
 
 Example: `feat(core): validate multiple-choice questions`

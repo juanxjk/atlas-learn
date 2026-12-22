@@ -21,6 +21,12 @@
 - Para executá-lo, leia-o e marque **Li este código e quero executá-lo**. Até lá, **Executar** fica desligado.
 - A marca dura até você fechar o app, e é pedida de novo quando o código muda.
 
+## Código de uma nota
+
+- Aperte **Abrir no editor** embaixo de um bloco de código de uma nota para trazer o código dele para cá. Lua e JavaScript abrem no **Rascunho**, na linguagem deles. Se o Rascunho tem um texto que você mudou, o app pergunta antes e você pode apertar **Substituir**, e Desfazer traz seu texto de volta.
+- Código em outras linguagens abre como um novo item de código no tópico, com um arquivo. Ele só é salvo quando você aperta **Salvar**, e só arquivos Lua e JavaScript são executados.
+- Abrir o código nunca o executa. Uma nota que veio de outro lugar pede que você leia o código e marque a caixa antes, como acima.
+
 ## Comece por um exemplo
 
 - Aperte **Exemplos** acima do editor para ver programas curtos da linguagem que você usa, do básico até corrotinas, classes e geradores. Cada um imprime o que faz quando você aperta **Executar**.

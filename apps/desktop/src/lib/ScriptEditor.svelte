@@ -23,6 +23,7 @@
     wrap = false,
     status,
     below,
+    ready,
   }: {
     initial: string;
     /** The language to highlight, or else a file name to guess it from. A new file name changes the highlighting in place. */
@@ -40,6 +41,8 @@
     status?: (status: EditorStatus) => void;
     /** Shown between the editor and the hint under it, such as a status bar. */
     below?: Snippet;
+    /** Told once, when the editor is there: `getText` and `replaceText` work from then on. */
+    ready?: () => void;
   } = $props();
 
   const hintId = $props.id();
@@ -184,6 +187,7 @@
       });
       bytes = byteSize(view.state.doc.sliceString(0, view.state.doc.length, locked ? "\n" : separator));
       report(view.state.doc, view.state.selection.main.head);
+      ready?.();
     });
     return () => {
       closed = true;

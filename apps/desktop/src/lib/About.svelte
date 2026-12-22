@@ -73,7 +73,7 @@
       <dt>{t("about.source")}</dt>
       <dd>{@render address("repository", t("about.openRepo"))}</dd>
       <dt>{t("about.license")}</dt>
-      <dd>{t("about.noLicense")}</dd>
+      <dd>{t("about.licenseName")}</dd>
     </dl>
     {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
   </article>

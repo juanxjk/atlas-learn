@@ -24,6 +24,7 @@
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
   import { render } from "./markdown";
+  import type { NoteCode } from "./noteCode.svelte";
   import { sourceRange } from "./sourceMap";
 
   // A note's text with its highlights. A highlight is part of the Markdown (`==text==`), so every change here is
@@ -36,6 +37,8 @@
     itemId,
     draftNotes,
     onNotes,
+    code,
+    revision = 0,
   }: {
     source: string;
     change: (body: string) => Promise<void>;
@@ -44,6 +47,10 @@
     // to `onNotes` and shown from `draftNotes` over what is stored.
     draftNotes?: ReadonlyMap<string, HighlightChange>;
     onNotes?: (list: HighlightChange[]) => void;
+    /** The Run button under the code blocks, for a saved note in Browse only: the editor's preview has none. */
+    code?: NoteCode;
+    /** The revision of the saved note on show. */
+    revision?: number;
   } = $props();
   const api = useApi();
 
@@ -63,6 +70,20 @@
   // Set while a change is stored: the buttons that change highlights wait, so a quick second click is not lost.
   let busy = $state(false);
   const markers = $derived(parseMarkers(source));
+  // The tools are drawn into the rendered note after each render. They sit in a `data-note-ui` subtree that every handler
+  // here, the mapping to the source and the sentences of cards skip, so they never change a highlight.
+  // Through deriveds of their own, so a list read again with the same note keeps its tools as they are.
+  const noteId = $derived(itemId);
+  const noteRevision = $derived(revision);
+  const noteText = $derived(source);
+  const tools = $derived.by(() => {
+    const id = noteId;
+    const note = { id: id ?? 0, revision: noteRevision };
+    const text = noteText;
+    return code && id !== undefined ? (root: HTMLElement) => code.attach(root, note, text) : undefined;
+  });
+  /** The tools under a code block, which are not the note's text. */
+  const inTools = (target: EventTarget | null) => target instanceof Element && !!target.closest("[data-note-ui]");
   // What is kept for each highlight by its id (note, learning status, whether a card was made), read when the note opens
   // and kept in step with what is stored.
   type Kept = { note: string; status: HighlightStatus; card: boolean };
@@ -497,6 +518,8 @@
   function refreshPop(event?: Event) {
     if (event instanceof KeyboardEvent && (event.key === "Delete" || event.key === "Backspace")) return;
     if (event?.target instanceof Element && event.target.closest("[role=toolbar]")) return;
+    // A press on Run is not a selection to highlight, with or without the pen.
+    if (inTools(event?.target ?? null)) return;
     const live = currentRange();
     if (!live) {
       if (pop?.index === undefined) pop = null;
@@ -841,7 +864,7 @@
     };
     const away = (event: Event) => {
       if (pop?.index === undefined) return;
-      if (event.target instanceof Element && event.target.closest("[role=toolbar], mark.hl, [data-panel-opener]")) return;
+      if (event.target instanceof Element && event.target.closest("[role=toolbar], mark.hl, [data-panel-opener], [data-note-ui]")) return;
       void saveNote();
     };
     const escape = (event: KeyboardEvent) => {
@@ -888,6 +911,8 @@
 
   const KEYS: Record<string, "highlight" | "note" | "study" | "known" | "words"> = { h: "highlight", n: "note", l: "study", k: "known", w: "words" };
   function onkey(event: KeyboardEvent) {
+    // Keys pressed on the tools under a code block are theirs.
+    if (inTools(event.target)) return;
     if ((event.key === "Delete" || event.key === "Backspace") && pop?.overlapping?.length && pop.index === undefined) {
       if (event.repeat || event.isComposing || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       event.preventDefault();
@@ -1034,7 +1059,7 @@
     onmouseover={hover}
     onmouseout={unhover}
     onmouseleave={hideTip}
-  ><Markdown {source} {itemId} videos /></div>
+  ><Markdown {source} {itemId} videos after={tools} /></div>
 
   {#if warn && !listOpen}
     <div

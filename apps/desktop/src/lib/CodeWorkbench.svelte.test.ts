@@ -168,6 +168,10 @@ describe("code workbench buttons", () => {
     invoke.mockImplementation((cmd: string) => (cmd === "run_script" ? new Promise((r) => (finish = r)) : Promise.resolve()));
     const pending = session.script("lua", "x");
     flushSync();
+    // A quick run changes nothing on screen.
+    expect(button(target, "Stop")!.disabled).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 250)); // long enough to show as running
+    flushSync();
     expect(button(target, "Stop")!.disabled).toBe(false);
     expect(button(target, "Running")!.disabled).toBe(true);
     button(target, "Stop")!.click();

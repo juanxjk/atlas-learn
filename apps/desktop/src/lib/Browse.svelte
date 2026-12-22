@@ -5,8 +5,8 @@
   import PenLine from "@lucide/svelte/icons/pen-line";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
-  import { onMount, tick, untrack } from "svelte";
-  import { failure, type CodeItem, type Drawing, type Item } from "./api";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { failure, type CodeFile, type CodeItem, type Drawing, type Item, type Language } from "./api";
   import CodeItemEditor from "./CodeItemEditor.svelte";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
@@ -18,8 +18,10 @@
   import Markdown from "./Markdown.svelte";
   import NoteHighlights from "./NoteHighlights.svelte";
   import NoteEditor from "./NoteEditor.svelte";
+  import { createNoteCode, fileNameFor } from "./noteCode.svelte";
   import TagList from "./TagList.svelte";
   import { outside } from "./outside.svelte";
+  import { profiles } from "./profiles.svelte";
 
   const api = useApi();
 
@@ -29,7 +31,16 @@
     openChallenge,
     focus = null,
     focusDone,
-  }: { topic: number; done: () => void; openChallenge: (id: number) => void; focus?: number | null; focusDone?: () => void } = $props();
+    openScratchpad,
+  }: {
+    topic: number;
+    done: () => void;
+    openChallenge: (id: number) => void;
+    focus?: number | null;
+    focusDone?: () => void;
+    /** Opens the Scratchpad with the text of a Lua or JavaScript block of a note. */
+    openScratchpad?: (code: { language: Language; text: string }) => void;
+  } = $props();
   let items = $state<Item[] | null>(null);
   let error = $state("");
   /** The item being edited, "new" for a new note, or nothing. */
@@ -70,6 +81,25 @@
     }
   }
 
+  // The Run buttons under the code blocks of the notes: one run at a time for the whole page, and none left behind when
+  // the page is left or an editor takes the place of the list.
+  // Open takes Lua and JavaScript to the Scratchpad and any other code to a new saved-code draft in this topic.
+  const noteCode = createNoteCode({
+    noteOwn: (id, revision) => api.noteOwn(id, revision),
+    profile: () => profiles.list?.active ?? "",
+    open: (block) => {
+      if (block.run) openScratchpad?.({ language: block.run, text: block.text });
+      else {
+        codeFiles = [{ name: fileNameFor(block), content: block.text }];
+        code = "new";
+      }
+    },
+  });
+  onDestroy(() => noteCode.dispose());
+  $effect(() => {
+    if (editing || drawing || code) untrack(() => noteCode.leave());
+  });
+
   /** Learned items stay in the list, dimmed and below the others, unless hidden. */
   let showLearned = $state(true);
   const isLearned = (item: Item) => item.learned_at !== null;
@@ -93,6 +123,8 @@
 
   /** The code item being edited, with its files, or a new one. */
   let code = $state<CodeItem | "new" | null>(null);
+  /** The files a new code item starts with, when it was opened from a block of a note. */
+  let codeFiles = $state<CodeFile[] | null>(null);
 
   const openCode = (id: number) =>
     api.codeItem(id).then(
@@ -153,6 +185,7 @@
     editing = null;
     drawing = null;
     code = null;
+    codeFiles = null;
     if (saved) {
       askReset = edited && isLearned(edited) ? edited : null;
       load();
@@ -184,7 +217,7 @@
   </div>
 {/if}
 {#if code}
-  <CodeItemEditor {topic} item={code === "new" ? null : code} {close} />
+  <CodeItemEditor {topic} item={code === "new" ? null : code} files={codeFiles ?? undefined} {close} />
 {:else if drawing}
   <DrawingEditor {topic} drawing={drawing === "new" ? null : drawing} {close} />
 {:else if editing && editing !== "new" && (editing.content.type === "card" || editing.content.type === "multiple_choice")}
@@ -217,7 +250,7 @@
       <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <h3 class="[overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <TagList tags={content.tags ?? []} />
-      <NoteHighlights itemId={item.id} source={content.body} change={(body) => changeNoteBody(item, body)} />
+      <NoteHighlights itemId={item.id} revision={item.revision} source={content.body} change={(body) => changeNoteBody(item, body)} code={noteCode} />
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}
       <small>{t("browse.card")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>

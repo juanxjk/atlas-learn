@@ -78,6 +78,8 @@ interface Mapping {
 }
 
 const OPAQUE = "pre, code, .katex, .katex-display, .katex-error, .md-href, .md-video, math, svg";
+/** What the app adds to a rendered note (the tools under a code block): not the note's text, so never mapped. */
+const ADDED = "[data-note-ui]";
 // Whitespace between these elements is layout from the renderer, not text of the note.
 const STRUCTURE = new Set(["UL", "OL", "LI", "TABLE", "THEAD", "TBODY", "TFOOT", "TR", "BLOCKQUOTE", "DIV"]);
 const PUNCT = /[!-/:-@[-`{-~]/;
@@ -219,7 +221,8 @@ function build(box: HTMLElement, source: string): Mapping {
   }
   const nodes = [...box.childNodes].filter(
     (c) =>
-      c.nodeType === Node.ELEMENT_NODE || (c.nodeType === Node.TEXT_NODE && !BLANK.test((c as Text).data)),
+      (c.nodeType === Node.ELEMENT_NODE && !(c as Element).matches(ADDED)) ||
+      (c.nodeType === Node.TEXT_NODE && !BLANK.test((c as Text).data)),
   );
   const pairable = nodes.length === tokens.length && tokens.every((t, i) => blockFits(t, nodes[i]));
   const skip = skippable(norm, markers);
@@ -259,6 +262,7 @@ function build(box: HTMLElement, source: string): Mapping {
           if (text.data === "" || (BLANK.test(text.data) && STRUCTURE.has((parent as Element).tagName))) continue;
           take(text);
         } else if (child.nodeType === Node.ELEMENT_NODE) {
+          if ((child as Element).matches(ADDED)) continue;
           if ((child as Element).matches(OPAQUE)) opaque(child as Element);
           else walk(child);
         }
@@ -311,6 +315,17 @@ function spans(
     cursor = at + raw.length;
     return at;
   };
+  // A code block in a list item or a quote comes from the lexer without the indent or the `>` its lines have in the
+  // source: its lines are found in order, each after any spaces, tabs and `>`.
+  const locateLines = (raw: string): Span | null => {
+    const lines = raw.replace(/\n+$/, "").split("\n");
+    const pattern = new RegExp(lines.map((line) => line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\n[ \\t>]*"), "g");
+    pattern.lastIndex = cursor;
+    const found = pattern.exec(plain);
+    if (!found || found.index + found[0].length > to) return null;
+    cursor = found.index + found[0].length;
+    return { from: found.index, to: cursor };
+  };
   const visit = (tok: Tok): boolean => {
     switch (tok.type) {
       case "codespan":
@@ -318,8 +333,13 @@ function spans(
       case "code":
       case "blockMath": {
         const at = locate(tok.raw);
-        if (at < 0) return false;
-        opaque.push({ from: at, to: at + tok.raw.length });
+        if (at >= 0) {
+          opaque.push({ from: at, to: at + tok.raw.length });
+          return true;
+        }
+        const lines = tok.type === "code" ? locateLines(tok.raw) : null;
+        if (!lines) return false;
+        opaque.push(lines);
         return true;
       }
       case "link": {
@@ -593,6 +613,8 @@ function resolve(map: Mapping, box: HTMLElement, node: Node, offset: number, for
   if (host && host !== box && box.contains(host) && host.closest(OPAQUE) && box.contains(host.closest(OPAQUE))) {
     return -1;
   }
+  // A point in the tools under a code block is not in the note's text.
+  if (host && host !== box && box.contains(host) && host.closest(ADDED)) return -1;
   const info = node.nodeType === Node.TEXT_NODE ? map.texts.get(node as Text) : undefined;
   if (info) {
     // A selection that starts at the very end of a text starts, in effect, at the next one.

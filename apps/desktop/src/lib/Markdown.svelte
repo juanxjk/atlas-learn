@@ -10,16 +10,31 @@
   // `videos` is given where a link alone on a line can be a video (a note): each one becomes a player, and a time written
   // in the note, `[1:30]`, is a button that moves the nearest video above it. `itemId` is the saved note whose
   // transcripts the videos keep.
-  let { source, videos = false, itemId }: { source: string; videos?: boolean; itemId?: number } = $props();
+  let {
+    source,
+    after,
+    videos = false,
+    itemId,
+  }: {
+    source: string;
+    /** Runs after each new rendering, with the element that holds it; what it returns runs before the next one. */
+    after?: (root: HTMLElement) => () => void;
+    videos?: boolean;
+    itemId?: number;
+  } = $props();
   // Read now, while the page is being made: the videos are mounted later, below no context.
   // svelte-ignore state_referenced_locally
   const api = videos ? useApi() : undefined;
-  let box = $state<HTMLDivElement>();
+  let box: HTMLDivElement;
   let html = $derived(render(source));
 
-  // Runs after each new rendering, since highlighting replaces the plain code.
+  // Runs after each new rendering, since highlighting replaces the plain code. A rendering replaces everything in the
+  // box, so what `after` added is taken away first and added again.
   $effect(() => {
-    if (html && box) highlightBlocks(box);
+    if (!html) return;
+    highlightBlocks(box);
+    const attach = after;
+    return attach && untrack(() => attach(box));
   });
 
   $effect(() => {

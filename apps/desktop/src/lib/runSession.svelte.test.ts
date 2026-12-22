@@ -5,7 +5,7 @@ const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 
 import { setLocale } from "./i18n.svelte";
-import { createRunSession, runnerError } from "./runSession.svelte";
+import { createRunSession, SLOW_RUN_MS, runnerError } from "./runSession.svelte";
 
 const ok = { output: "", error: null, truncated: false };
 const stopCalls = () => invoke.mock.calls.filter(([cmd]) => cmd === "stop_script").length;
@@ -125,5 +125,28 @@ describe("the runner's own messages", () => {
     expect(runnerError("input:3: attempt to call a nil value")).toBe("input:3: attempt to call a nil value");
     expect(runnerError("Stopped")).toBe("Stopped");
     expect(runnerError("")).toBe("");
+  });
+});
+
+describe("a quick run", () => {
+  it("never shows as running and leaves the old output; a long one does both", async () => {
+    vi.useFakeTimers();
+    try {
+      const session = createRunSession();
+      const onSlow = vi.fn();
+      await session.start(async () => 1, onSlow);
+      expect(onSlow).not.toHaveBeenCalled();
+      expect(session.slow).toBe(false);
+      let finish!: () => void;
+      const long = session.start(() => new Promise<void>((resolve) => (finish = resolve)), onSlow);
+      vi.advanceTimersByTime(SLOW_RUN_MS);
+      expect(onSlow).toHaveBeenCalledTimes(1);
+      expect(session.slow).toBe(true);
+      finish();
+      await long;
+      expect(session.slow).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

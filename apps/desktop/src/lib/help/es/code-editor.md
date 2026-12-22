@@ -21,6 +21,12 @@
 - Para ejecutarlo, léelo y marca **He leído este código y quiero ejecutarlo**. Hasta entonces **Ejecutar** sigue apagado.
 - La marca dura hasta que cierras la app, y se pide de nuevo cuando el código cambia.
 
+## Código de una nota
+
+- Pulsa **Abrir en el editor** debajo de un bloque de código de una nota para traer su código aquí. Lua y JavaScript se abren en el **Borrador**, en su lenguaje. Si el Borrador tiene un texto que cambiaste, se te pregunta antes y puedes pulsar **Reemplazar**, y Deshacer recupera tu texto.
+- El código en otros lenguajes se abre como un nuevo elemento de código en el tema, con un archivo. Solo se guarda cuando pulsas **Guardar**, y solo se ejecutan archivos Lua y JavaScript.
+- Abrir el código nunca lo ejecuta. Una nota que vino de otro lugar te pide que leas su código y marques la casilla primero, como arriba.
+
 ## Empieza con un ejemplo
 
 - Pulsa **Ejemplos** sobre el editor para ver programas cortos del lenguaje que usas, desde lo básico hasta corrutinas, clases y generadores. Cada uno imprime lo que hace cuando pulsas **Ejecutar**.

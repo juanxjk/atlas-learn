@@ -122,6 +122,64 @@ function openTag(m: Marker, index: number): string {
   return `<mark class="hl" data-i="${index}"${color}${note}>`;
 }
 
+/** A code block of a note, as the note view shows it. */
+export type CodeBlock = {
+  /** Its place among the code blocks of the note, fenced and indented, in reading order: the n-th `pre > code` of `render`. */
+  index: number;
+  /** Only a fenced block gets tools; an indented one is shown and nothing more. */
+  fenced: boolean;
+  /** The first word after the opening fence, lower-cased; empty when there is none. Never shown or put in HTML as it is. */
+  lang: string;
+  /** The language it can run in, by that word alone, or null. */
+  run: "lua" | "javascript" | null;
+  /** The text as shown, without the one line break the renderer adds after it. */
+  text: string;
+};
+
+/** The language a block runs in, by the first word after its fence: only these words, nothing guessed (`node`, `luau` and `ts` do not run). */
+export function blockLanguage(lang: string): "lua" | "javascript" | null {
+  if (lang === "lua") return "lua";
+  return lang === "js" || lang === "javascript" || lang === "mjs" || lang === "cjs" ? "javascript" : null;
+}
+
+type Token = { type: string; text?: string; lang?: string; codeBlockStyle?: string; tokens?: Token[]; items?: Token[] };
+
+/**
+ * The code blocks of a note, read the way `render` reads it (the same renderer, highlights and cleaning), so the n-th
+ * block is the n-th `pre > code` it draws. Nothing is run or drawn here.
+ */
+export function codeBlocks(source: string): CodeBlock[] {
+  try {
+    const out: CodeBlock[] = [];
+    const walk = (tokens: Token[]) => {
+      for (const token of tokens) {
+        if (token.type === "code") {
+          const fenced = token.codeBlockStyle !== "indented";
+          const lang = fenced ? ((token.lang ?? "").replace(/[\uE000-\uE002]/g, "").trim().split(/\s+/)[0] ?? "").toLowerCase() : "";
+          out.push({ index: out.length, fenced, lang, run: fenced ? blockLanguage(lang) : null, text: (token.text ?? "").replace(/[\uE000-\uE002]/g, "") });
+        }
+        if (token.tokens) walk(token.tokens);
+        if (token.items) walk(token.items);
+      }
+    };
+    walk(marked.lexer(withPlaceholders(source).text) as unknown as Token[]);
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The code elements `render` drew in `root`, each with its block, in order. Empty unless every one lines up with its block,
+ * text included, so a tool can never belong to other code than the one it sits under (a render that fell back to plain
+ * text, for one, has none).
+ */
+export function pairCodeBlocks(root: ParentNode, blocks: CodeBlock[]): { block: CodeBlock; code: HTMLElement }[] {
+  const codes = [...root.querySelectorAll<HTMLElement>("pre > code")].filter((code) => !code.closest("[data-note-ui]"));
+  if (codes.length !== blocks.length || blocks.some((block, i) => codes[i].textContent !== `${block.text}\n`)) return [];
+  return blocks.map((block, i) => ({ block, code: codes[i] }));
+}
+
 export function render(source: string): string {
   try {
     const { text, markers } = withPlaceholders(source);
