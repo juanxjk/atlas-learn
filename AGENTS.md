@@ -28,8 +28,8 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 - `dev` holds the code. `main` is the production version of the app; everything else (`dev`, feature branches) counts as the development version.
 - All worktrees live in `worktrees/` at the repository root, which is gitignored. Never create one elsewhere or commit that folder. Do not run `git clean -x` with `-ff`, which would delete them.
-- `documentation` (an orphan branch with the private plans) and `plans-*` are local only. Never push them, including through `git push --all` or `--mirror`, never open a PR from them, and never merge a plan branch into `dev`. Do not point public files such as `README.md` to them; public files point to `docs/`. A fresh clone does not have `documentation`: carry on without it and say that it is missing.
-- Do not delete unmerged branches, `documentation`, `plans-*`, or a branch or worktree that is in use. Cleaning up after a merge is in `land-on-dev` (plan branches: `digest-plan`).
+- `documentation` (an orphan branch with the private plans) and `plans-*` are local only. Never push them, including through `git push --all` or `--mirror`, never open a PR from them, and never merge a plan branch into `dev`. Do not point public files such as `README.md` to `documentation`; public files point to `docs/`. A fresh clone does not have `documentation`: carry on without it and say that it is missing.
+- When cleaning up after a merge, leave unmerged branches, `documentation`, `plans-*` and anything in use alone (`land-on-dev`). Only `digest-plan` removes a plan branch.
 
 ## Released versions
 
