@@ -48,19 +48,6 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - There are two kinds of documentation. **Technical documentation** (for developers and agents, how things work now) is `docs/` on `dev`; it describes current behavior, not history, and marks what is not built with `Planned:`. **User help** (for people using the app) is the Help section in the app: Markdown articles in `apps/desktop/src/lib/help/`, in all three languages, with no internals and no links; use the `write-help-article` skill. Plans (history and decisions) are archived on `documentation` under `plans/<topic>.md`, never in `dev`.
 - `documentation` keeps a copy of `dev` under `code/`. After anything lands on `dev`, run the `sync-documentation` skill.
 
-## Plans
-
-- Use the `create-plan` skill.
-- A plan has a checklist, and every checklist item is one commit.
-- Write a plan and get it approved before starting implementation work.
-- Every plan has its own branch named `plans-<topic>`, started from the `documentation` branch and checked out in `worktrees/plans-<topic>`: `git worktree add -b plans-<topic> worktrees/plans-<topic> documentation`
-- A plan is written to `plans/<topic>.md` on its branch, never to a root `plan.md`.
-- Before approval, an Opus agent at `xhigh` effort proposes test edge cases for the plan; the ones kept go in the plan's Edge cases section and become tests in the checklist items (see `create-plan`).
-- Every plan has a Digest section: which technical doc changes, and which help article (or `n/a` with a reason). A plan with user-visible changes and no help article is incomplete.
-- When the code is merged, run the `digest-plan` skill: it updates the technical doc, checks the help article, archives the plan on `documentation` and cleans up. Never merge a plan branch into `dev`.
-- Plan-branch commits change only `.md` files under `plans/` (the branch tree also holds the `code/` copy).
-- Plan branches are local only. Never push them.
-
 ## Project rules
 
 - Update `CHANGELOG.md` with every change users or contributors would notice, in the same piece of work. Follow [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/): newest first, under `[Unreleased]`, grouped as `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`.
@@ -78,7 +65,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - The app calls no AI provider. Agents connect to it.
 - All content, from any source, passes the same validation.
 - Every new feature keeps the import instructions for AI agents (`prompts/`) and the MCP server in sync, in the same piece of work: if agents could or should use it when creating content, tell them how and support it through MCP, or say in `docs/mcp.md` why not (see the `contract-sync` skill).
-- When behavior or design changes, update the technical doc in `docs/` and, if users see the change, the help article, in the same piece of work (same branch and PR). A plan names the docs it will read and update.
+- When behavior or design changes, update the technical doc in `docs/` and, if users see the change, the help article, in the same piece of work (same branch and PR).
 
 ## Commits
 

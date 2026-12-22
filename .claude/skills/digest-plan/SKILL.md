@@ -5,7 +5,7 @@ description: Digest a finished Atlas Learn plan into documentation, archive it a
 
 # Digest a plan
 
-A plan records why and how. When it is done, its result goes into two kinds of documentation and the plan itself is archived. Rules are in `AGENTS.md`; commit format in `semantic-commit`. Never push `documentation` or any `plans-*` branch, and add no AI attribution to a commit or merge message.
+A plan records why and how. When it is done, its result goes into two kinds of documentation and the plan itself is archived. Commit format is in `semantic-commit`. Plans (history and decisions) are archived on `documentation` under `plans/<topic>.md`, never in `dev`; never merge a plan branch into `dev`. Never push `documentation` or any `plans-*` branch, and add no AI attribution to a commit or merge message.
 
 Fresh clone without `documentation`: say so, do step 2, skip steps 1 and 3 to 7.
 
