@@ -13,7 +13,7 @@ Atlas Learn es una app para estudiar con notas, tarjetas rápidas y preguntas de
 
 - Abre un tema y usa **Explorar** para leer sus notas, tarjetas y preguntas.
 - Practica tarjetas y preguntas con Practicar, o ponte a prueba con un **Examen**.
-- Para encontrar algo en un tema largo, escribe en **Filtrar elementos** encima de la lista, o elige un tipo en **Todos los tipos**.
+- Para encontrar algo en un tema largo, escribe en **Filtrar elementos** encima de la lista, o pulsa un tipo justo debajo, como **Tarjetas**. El número de cada tipo es cuántos elementos mostraría.
 
 ## Encuentra tu camino
 
