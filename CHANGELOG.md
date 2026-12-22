@@ -107,6 +107,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- A highlight with no color now looks the same in every theme, with dark text, as colored highlights do.
 - Challenge examples and results keep repeated spaces, and right-to-left arguments stay in their own order.
 - In a topic, the buttons at the bottom of each item reach the card's edge instead of leaving a gap under the learned button.
 - Help, Settings and the README now say when the app goes online and which sites it contacts, including the video titles and pictures it fetches by itself.
