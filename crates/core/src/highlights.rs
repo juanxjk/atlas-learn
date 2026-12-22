@@ -338,17 +338,34 @@ fn ends_lazy(cut: &[char]) -> bool {
     fence_heading_or_rule(&cut[at..])
 }
 
-/// `text`, which starts at column `col`, with each tab written as the spaces it stands for.
-fn spread(text: &[char], col: usize) -> Vec<char> {
-    let mut out = Vec::with_capacity(text.len());
+/// `text`, which starts at column `col`, with each tab written as the spaces it stands for and the
+/// first `skip` cut away. Counted in UTF-16 units, as the interface cuts it: half of a character
+/// outside the Basic Multilingual Plane stays as U+FFFD.
+fn cut_columns(text: &[char], col: usize, skip: usize) -> Vec<char> {
+    let mut spread = Vec::with_capacity(text.len());
+    let mut units = 0;
     for &c in text {
         if c == '\t' {
-            out.extend(std::iter::repeat_n(' ', 4 - (col + out.len()) % 4));
+            let width = 4 - (col + units) % 4;
+            spread.extend(std::iter::repeat_n(' ', width));
+            units += width;
         } else {
-            out.push(c);
+            spread.push(c);
+            units += c.len_utf16();
         }
     }
-    out
+    let mut skip = skip;
+    let mut k = 0;
+    while skip > 0 && k < spread.len() {
+        let width = spread[k].len_utf16();
+        if width > skip {
+            spread[k] = '\u{FFFD}';
+            break;
+        }
+        skip -= width;
+        k += 1;
+    }
+    spread.split_off(k)
 }
 
 /// The characters that are code, formulas or addresses, and those escaped by a backslash.
@@ -442,7 +459,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
                             if skip == 0 {
                                 cut.extend_from_slice(text);
                             } else {
-                                cut.extend(spread(text, above.indent).into_iter().skip(skip));
+                                cut.extend(cut_columns(text, above.indent, skip));
                             }
                             let lazy = !ends_lazy(&cut);
                             asked = Some((above.from, skip, pad, lazy));

@@ -2093,5 +2093,12 @@
     ],
     "plain": "  10. Step\n    ---\n    w0",
     "stripped": "  10. Step\n    ---\n    ==w0=="
+  },
+  {
+    "name": "a cut through half of an astral character",
+    "body": "  10. x\n    𝐀~~~\n    ==a==",
+    "markers": [],
+    "plain": "  10. x\n    𝐀~~~\n    ==a==",
+    "stripped": "  10. x\n    𝐀~~~\n    ==a=="
   }
 ]
