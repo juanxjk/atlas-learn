@@ -4,6 +4,8 @@ import { loadCollapsed, saveCollapsed } from "./treeCollapsed";
 export const treeUi = $state({
   input: null as { id: number; kind: "rename" | "add" } | null,
   menu: null as number | null,
+  /** The topic being moved by its arrows. */
+  moving: null as number | null,
   profile: "",
   collapsed: [] as number[],
 });

@@ -11,6 +11,7 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Trash from "@lucide/svelte/icons/trash-2";
+  import { tick } from "svelte";
   import { type Topic } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
@@ -59,11 +60,36 @@
     await changed();
   }
 
+  /** A move by the arrows of a row. The row keeps them shown and, after it moves, gets its focus back. */
+  async function nudge(id: number, direction: "up" | "down", arrow: HTMLButtonElement) {
+    if (treeUi.moving !== null) return;
+    const focused = document.activeElement === arrow;
+    treeUi.moving = id;
+    await reorder(id, direction);
+    await tick();
+    // Moving the row in the page drops its focus. Leave it alone if something else took it since.
+    if (focused && document.activeElement === document.body) arrow.focus();
+    treeUi.moving = null;
+  }
+
   function choose(mode: "move" | "merge" | "delete", topic: Topic) {
     closeTreeUi();
     act(mode, topic);
   }
 </script>
+
+{#snippet arrow(topic: Topic, direction: "up" | "down", atEnd: boolean)}
+  <!-- aria-disabled, not disabled: an arrow that reaches the end keeps the focus it has. -->
+  <button
+    class="inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 text-muted transition-colors hover:bg-accent/10 hover:text-accent aria-disabled:cursor-default aria-disabled:opacity-35 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted"
+    aria-label={t(direction === "up" ? "tree.moveUpTarget" : "tree.moveDownTarget", { name: topic.name })}
+    title={t(direction === "up" ? "tree.moveUp" : "tree.moveDown")}
+    aria-disabled={atEnd}
+    onclick={(e) => !atEnd && nudge(topic.id, direction, e.currentTarget)}
+  >
+    {#if direction === "up"}<ArrowUp size={13} />{:else}<ArrowDown size={13} />{/if}
+  </button>
+{/snippet}
 
 <ul class={["tree m-0 list-none p-0", nested ? "ml-2 border-l border-line pl-1" : "min-h-0 flex-1 overflow-y-auto"]}>
   {#each topics as topic, index (topic.id)}
@@ -87,7 +113,7 @@
             <span class="w-[1.625rem] flex-none" aria-hidden="true"></span>
           {/if}
           <button
-            class={["flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent py-1.5 pr-2 pl-0.5 text-left", topic.id === selected ? "font-medium text-accent" : "text-ink"]}
+            class={["flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent py-1.5 pr-0.5 pl-0.5 text-left", topic.id === selected ? "font-medium text-accent" : "text-ink"]}
             onclick={() => select(topic.id)}
             aria-current={topic.id === selected}
           >
@@ -95,6 +121,10 @@
             <span class="overflow-hidden text-ellipsis whitespace-nowrap">{topic.name}</span>
           </button>
           {#if topic.due}<small class={["px-1.5 text-xs font-medium text-accent", shown ? "hidden" : "group-focus-within:hidden group-hover:hidden"]} title={t("tree.readyToDrill")}>{topic.due}</small>{/if}
+          <span class={["flex-none flex-col", treeUi.moving === topic.id ? "flex" : "hidden group-focus-within:flex group-hover:flex"]}>
+            {@render arrow(topic, "up", index === 0)}
+            {@render arrow(topic, "down", index === topics.length - 1)}
+          </span>
           <span class={["items-center", shown ? "flex" : "hidden group-focus-within:flex group-hover:flex"]}>
             <button class="icon-btn" aria-label={t("tree.addSubtopicTo", { name: topic.name })} title={t("tree.addSubtopic")} onclick={() => start(topic.id, "add")}>
               <Plus size={15} />
