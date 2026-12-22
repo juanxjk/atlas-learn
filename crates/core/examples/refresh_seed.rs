@@ -12,7 +12,7 @@ use atlas_core::db::default_path;
 use atlas_core::profile_folder;
 use atlas_core::profiles::{self, Profiles};
 use atlas_core::{Db, Error, Result};
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, ErrorCode, OpenFlags};
 
 const DEFAULT_ID: &str = "default";
 
@@ -33,11 +33,15 @@ fn seed(staging: &Path, now: i64) -> Result<()> {
 fn fold_log(db: &Path) -> Result<()> {
     let conn = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     conn.busy_timeout(Duration::from_secs(2))?;
-    let mode: String = conn.query_row("PRAGMA journal_mode = DELETE", [], |r| r.get(0))?;
+    let in_use = || Error::Rejected("another program is using the profile; stop it first".into());
+    let mode: String = conn
+        .query_row("PRAGMA journal_mode = DELETE", [], |r| r.get(0))
+        .map_err(|error| match error.sqlite_error_code() {
+            Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => in_use(),
+            _ => error.into(),
+        })?;
     if mode != "delete" {
-        return Err(Error::Rejected(
-            "another program is using the profile; stop it first".into(),
-        ));
+        return Err(in_use());
     }
     Ok(())
 }
@@ -211,7 +215,8 @@ mod tests {
         let dir = scratch("shared");
         let first = refresh(dir.join("dev.db"), 100, seed).unwrap();
         let other = Db::open_shared(&first.db).unwrap();
-        assert!(refresh(dir.join("dev.db"), 101, seed).is_err());
+        let refused = refresh(dir.join("dev.db"), 101, seed).err().unwrap();
+        assert!(refused.to_string().contains("another program"), "{refused}");
         drop(other);
         assert!(refresh(dir.join("dev.db"), 102, seed).is_ok());
         fs::remove_dir_all(dir).unwrap();
