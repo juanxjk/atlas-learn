@@ -42,6 +42,8 @@ node scripts/coverage.mjs --rust       # only the workspace
 
 It prints the coverage of each file and the files with none, and writes `coverage/report.md`, with line-by-line pages in `coverage/frontend/` and `coverage/rust/html/`. `coverage/` is gitignored. Nothing is uploaded, no CI job runs it and low coverage never fails it: it exits 1 only when tests fail or a half could not be measured.
 
+The tools are [Vitest's V8 coverage provider](https://vitest.dev/guide/coverage) (`@vitest/coverage-v8` 5.1.2, MIT) and [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov) (0.9.4 tried here, Apache-2.0 OR MIT). Neither ships in the app.
+
 The script installs nothing, and says what is missing. It needs:
 
 - Frontend: `pnpm install` in `apps/desktop` (`@vitest/coverage-v8`, the same version as Vitest).
