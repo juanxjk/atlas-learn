@@ -1,11 +1,15 @@
 ---
 name: contract-sync
-description: Keep every copy of the Atlas Learn import contract in step. Use whenever a change touches the import format, validation rules or limits in crates/core/src/format.rs, the agent prompts in prompts/, the item types, or documentation that describes them.
+description: Keep every copy of the Atlas Learn import contract in step. Use whenever a change touches the import format, validation rules or limits in crates/core/src/format.rs, the agent prompts in prompts/, the MCP tools, the item types, or documentation that describes them, and for any new feature that agents could use when creating content.
 ---
 
 # Keep the contract in sync
 
 The import format is the one contract every content source follows: files, pasted JSON, seeds, in-app notes (`crates/core/src/notes.rs` runs them through `format::parse`) and the MCP server. Any change to it is planned first (`create-plan`, section "Security, data and contract").
+
+## New features
+
+Every new feature keeps `prompts/` and the MCP server in sync, in the same piece of work (rule in `AGENTS.md`): if agents could or should use it when creating content, tell them how and support it through MCP, or say in `docs/mcp.md` why not.
 
 ## Where the contract lives
 
@@ -22,7 +26,7 @@ The import format is the one contract every content source follows: files, paste
 
 ## Steps
 
-After a release, the compatibility rule in `AGENTS.md` ("Branches and documentation") applies: released files, payloads and MCP calls must keep working.
+After a release, the compatibility rule in `AGENTS.md` ("Released versions") applies: released files, payloads and MCP calls must keep working.
 
 1. Change `format.rs`. A breaking change (field removed or renamed, rule made stricter) needs a `version` decision and a plan for stored and older files.
 2. Add a failing case for each new or changed rule to `rejects_each_broken_rule`, then make it pass. Add a case at and just over each new limit.
