@@ -27,7 +27,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 ## Version 0.2
 
 - [ ] Undo an import made from a file or pasted text
-- [ ] Save an exam you build as an item of its topic, with its questions, so you can take that same version again and compare your scores
+- [ ] Save an exam you build as an item of its topic, with its questions, so you can take that same version again and compare your scores. Each attempt keeps the answer and points of every question, to review later
 - [ ] Exam time limit, pass mark, score history and breakdown by subtopic
 - [ ] Seeking on Dailymotion and Rumble videos, writing the current video time into a note, highlights on transcript lines, and searching all notes by transcript
 - [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
