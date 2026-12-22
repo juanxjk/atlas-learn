@@ -25,3 +25,8 @@ Você pode pular o título. A nota passa a ter o nome da primeira linha do texto
 - Quando você lê um tópico, cada bloco de código mostra **Abrir no editor**, e um bloco em Lua ou JavaScript também mostra **Executar**. O que o código imprime aparece embaixo do bloco. Nada é executado até você apertar **Executar**.
 - **Abrir no editor** leva Lua e JavaScript para o **Rascunho**, e outras linguagens para um novo item de código no mesmo tópico.
 - Se a nota veio de outro lugar, como um estudo importado, leia o código e marque **Li este código e quero executá-lo ou abri-lo** antes.
+
+## Fechar o app
+
+- Se você fechar o app com algo não salvo, ele pergunta antes. Escolha **Continuar editando** para voltar ou **Fechar sem salvar**.
+- No Mac, encerrar pelo menu do app também pergunta, mas encerrar pelo Dock, sair da sessão ou desligar não pergunta.

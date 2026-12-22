@@ -25,3 +25,8 @@ Puedes omitir el título. La nota se llamará como la primera línea de su texto
 - Cuando lees un tema, cada bloque de código muestra **Abrir en el editor**, y un bloque en Lua o JavaScript también muestra **Ejecutar**. Lo que imprime el código aparece debajo del bloque. Nada se ejecuta hasta que pulses **Ejecutar**.
 - **Abrir en el editor** lleva Lua y JavaScript al **Borrador**, y otros lenguajes a un nuevo elemento de código en el mismo tema.
 - Si la nota vino de otro lugar, como un estudio importado, lee el código y marca **He leído este código y quiero ejecutarlo o abrirlo** primero.
+
+## Cerrar la app
+
+- Si cierras la app con algo sin guardar, antes te pregunta. Elige **Seguir editando** para volver o **Cerrar sin guardar**.
+- En un Mac, salir desde el menú de la app también pregunta, pero salir desde el Dock, cerrar la sesión o apagar no pregunta.

@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "The main window gets the core defaults and may set its light or dark look: no shell or filesystem plugins.",
+  "description": "The main window gets the core defaults and may set its light or dark look and close itself after asking about unsaved text: no shell or filesystem plugins.",
   "windows": ["main"],
-  "permissions": ["core:default", "core:window:allow-set-theme"]
+  "permissions": ["core:default", "core:window:allow-destroy", "core:window:allow-set-theme"]
 }

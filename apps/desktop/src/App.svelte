@@ -1,4 +1,6 @@
 <script lang="ts">
+  import CloseDialog from "./lib/CloseDialog.svelte";
+  import { watchClose } from "./lib/closeGuard.svelte";
   import { warningText } from "./lib/errors";
   import { t } from "./lib/i18n.svelte";
   import { loadProfiles, profiles } from "./lib/profiles.svelte";
@@ -6,7 +8,10 @@
   import Workspace from "./lib/Workspace.svelte";
 
   loadProfiles();
+  watchClose();
 </script>
+
+<CloseDialog />
 
 {#if profiles.switching}
   <p class="text-muted" role="status">{t("app.opening")}</p>

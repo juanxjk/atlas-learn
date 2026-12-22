@@ -18,7 +18,6 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] A redesigned Import screen that is easier to follow
 - [ ] Keep the settings of each exam, so a later score history can include it
 - [ ] Back up a profile and restore it
-- [ ] A warning before closing the window with unsaved text
 - [ ] License texts shipped with the app, with every bundled font checked
 - [ ] Settle what cannot easily change later: import format versions, the data format and the app's identifier
 - [ ] A security policy, install steps for unsigned builds, checksums and a link to releases
@@ -51,6 +50,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Reorder topics in the sidebar by drag and drop, keeping Move up and Move down for keyboard use
 - [ ] Your OpenRouter key in Settings
 - [ ] Full keyboard access and clearer feedback for colour-blind users
+- [ ] AI agents connected directly (MCP) can read a whole note, so they can make cards and questions from what you wrote
+- [ ] Private notes, which AI agents cannot read or search
 - [ ] Signed installers
 
 ## Studying
@@ -88,6 +89,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] A copy button next to Edit on each note ("Copy as Markdown"), which leaves out your highlight notes
 - [x] Up and down arrows on each topic in the sidebar
 - [x] A redesigned form for creating a new topic
+- [x] A warning before closing the window with unsaved text
 
 ## Code practice
 

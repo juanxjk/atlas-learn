@@ -2,7 +2,7 @@
 
 ## Dónde escribir código
 
-- El **Borrador** de la barra lateral es una página libre para probar un script. Lo que escribes ahí se conserva hasta que cierras la app, y solo se guarda cuando pulsas **Guardar en un tema**.
+- El **Borrador** de la barra lateral es una página libre para probar un script. Lo que escribes ahí se conserva hasta que cierras la app, y solo se guarda cuando pulsas **Guardar en un tema**. Si lo cambiaste y cierras la app, antes te pregunta.
 - **Nuevo código** en un tema guarda código junto a tus notas. Un elemento de código puede tener hasta 20 archivos.
 
 ## Ejecútalo
