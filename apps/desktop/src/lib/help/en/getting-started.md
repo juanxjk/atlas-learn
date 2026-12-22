@@ -7,7 +7,7 @@ Atlas Learn is an app for studying with notes, quick cards and multiple-choice q
 - Choose **New topic** in the sidebar to start with an empty topic.
 - Or choose **Import** to bring in material that an AI agent prepared for you.
 - **Study tools** gathers the coding challenges, the scratchpad and your words from highlighted notes, by subject area.
-- Use the arrow next to a topic to fold or unfold its subtopics. To put topics in your own order, open the “…” menu of a topic and choose **Move up** or **Move down**.
+- Use the arrow next to a topic to fold or unfold its subtopics. To put topics in your own order, point at a topic, or reach it with the keyboard, and use its up and down arrows. **Move up** and **Move down** are also in its “…” menu.
 
 ## Study it
 

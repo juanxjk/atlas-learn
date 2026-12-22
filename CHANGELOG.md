@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Up and down arrows on each topic in the sidebar reorder it without opening its menu.
 - Each item in a topic shows an icon for its type: note, card, question, challenge, drawing or code.
 - For contributors: `pnpm seed:refresh` reloads the example studies into the default profile's database, keeping the old file.
 - Atlas Learn is now free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later).
@@ -77,6 +78,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- A clearer form for creating topics and subtopics, with a visible label and Create and Cancel buttons.
 - Every note has a Copy as Markdown button next to Edit, keeping highlights and colors but not the highlight notes.
 - For contributors: once a version is released, any change to its data or APIs needs a tested migration, so releases never break each other.
 - Settings has a cleaner look: underlined tabs, settings grouped in rows, and switches for on/off options.
