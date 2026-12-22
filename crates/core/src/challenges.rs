@@ -64,8 +64,8 @@ pub struct Example {
     pub expected: String,
 }
 
-/// The tests that may be shown, and how many others there are. The only place that decides
-/// what of a test leaves the app's storage for the screen.
+/// The tests that may be shown, and how many others there are. The topic list and the challenge
+/// page both get theirs here. Run results are filtered by the judge.
 pub(crate) fn split_tests(tests: &[TestCase]) -> (Vec<Example>, usize) {
     let examples: Vec<Example> = tests
         .iter()
