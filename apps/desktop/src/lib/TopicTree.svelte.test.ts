@@ -83,6 +83,34 @@ describe("topic tree order", () => {
   });
 });
 
+describe("topic tree arrows", () => {
+  it("names the topic in each arrow and marks the ends as disabled", () => {
+    const target = show();
+    const off = (label: string) => button(target, label).getAttribute("aria-disabled");
+    expect(off("Move Algebra up")).toBe("true");
+    expect(off("Move Algebra down")).toBe("false");
+    expect(off("Move Calculus down")).toBe("true");
+    button(target, "Move Algebra up").click();
+    expect(api.reorderTopic).not.toHaveBeenCalled();
+  });
+
+  it("moves the topic and keeps the focus on its arrow, also at the end of the list", async () => {
+    const props = $state({ topics: tree, selected: null, select: () => {}, act: () => {}, changed: async () => {
+      props.topics = [{ ...tree[0], children: [...tree[0].children].reverse() }, tree[1]];
+    } });
+    const target = document.body.appendChild(document.createElement("div"));
+    mounted.push(mount(TopicTree, { target, props }));
+    const down = button(target, "Move Algebra down") as HTMLButtonElement;
+    down.focus();
+    down.click();
+    await settle();
+    expect(api.reorderTopic).toHaveBeenCalledWith(2, "down");
+    expect(document.activeElement).toBe(button(target, "Move Algebra down"));
+    expect(document.activeElement?.getAttribute("aria-disabled")).toBe("true");
+    expect(treeUi.moving).toBeNull();
+  });
+});
+
 describe("forgotten folds", () => {
   it("drops folds of topics that are gone", async () => {
     const { pruneCollapsed } = await import("./tree-ui.svelte");
