@@ -1,5 +1,6 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import Info from "@lucide/svelte/icons/info";
   import WifiOff from "@lucide/svelte/icons/wifi-off";
   import { type Api, failure, type TranscriptLine, type VideoPreview } from "./api";
@@ -23,6 +24,18 @@
 
   // A Rumble link to a video's page names an id that is not the player's: Rumble says the player's id when asked, which
   // happens by itself with the preview, or when the person presses the video.
+  // Dailymotion no longer lets a page embed its player without a player of the page's own, so its video is a card that
+  // opens the video in the browser.
+  const card_only = $derived(site === "dailymotion");
+  let openProblem = $state("");
+  async function openIt() {
+    openProblem = "";
+    try {
+      await api?.openVideo(site, videoId);
+    } catch (e) {
+      openProblem = failure(e).message;
+    }
+  }
   const lookup = $derived(site === "rumble" && page);
   let embed = $state<string | null>(null);
   let resolving = $state(false);
@@ -114,7 +127,18 @@
 </script>
 
 <div class="video-card my-3" bind:this={card}>
-  {#if lookup && !embed}
+  {#if card_only}
+    <button class="video-poster" type="button" onclick={openIt}>
+      {#if previewPrefs.on && preview?.thumbnail}<img src={preview.thumbnail} alt="" draggable="false" />{/if}
+      <span class="video-poster-play"><ExternalLink size={26} /></span>
+      <span class="video-poster-title" dir="auto">{previewPrefs.on && preview?.title ? preview.title : ""}<span class={previewPrefs.on && preview?.title ? "sr-only" : ""}> {t("video.openOn", { site: "Dailymotion" })}</span></span>
+    </button>
+    <button class="video-bar" type="button" onclick={openIt}>
+      <ExternalLink size={16} />
+      <span>{t("video.openOn", { site: "Dailymotion" })}</span>
+    </button>
+    {#if openProblem}<p class="video-notice" data-kind="retry" role="status"><Info size={16} /><span>{openProblem}</span></p>{/if}
+  {:else if lookup && !embed}
     <button class="video-poster" type="button" disabled={resolving} onclick={resolve}>
       {#if previewPrefs.on && preview?.thumbnail}<img src={preview.thumbnail} alt="" draggable="false" />{/if}
       <span class="video-poster-play"><Play size={28} /></span>

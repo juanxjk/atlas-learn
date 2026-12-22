@@ -75,6 +75,17 @@ pub fn is_dailymotion_id(id: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
 }
 
+/// The address of a video's own page, to open in the person's browser: only for the site whose player cannot be shown here
+/// (Dailymotion), and only from a checked id. `None` for anything else.
+pub fn watch_url(site: Site, id: &str) -> Option<String> {
+    match site {
+        Site::Dailymotion if is_dailymotion_id(id) => {
+            Some(format!("https://www.dailymotion.com/video/{id}"))
+        }
+        _ => None,
+    }
+}
+
 fn picture_url(id: &str) -> String {
     format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg")
 }
@@ -276,6 +287,18 @@ mod tests {
     }
 
     const JPEG: [u8; 6] = [0xFF, 0xD8, 0xFF, 0xE0, 0xFF, 0xD9];
+
+    #[test]
+    fn only_a_checked_dailymotion_id_gives_a_page_to_open() {
+        assert_eq!(
+            watch_url(Site::Dailymotion, "x8abc12").as_deref(),
+            Some("https://www.dailymotion.com/video/x8abc12")
+        );
+        for id in ["", "X8ABC12", "x8a/../b", "x8abc12?a=b", "x8"] {
+            assert_eq!(watch_url(Site::Dailymotion, id), None, "{id:?}");
+        }
+        assert_eq!(watch_url(Site::Youtube, "abcDEF_12-x"), None);
+    }
 
     #[test]
     fn base64_matches_the_standard_examples() {

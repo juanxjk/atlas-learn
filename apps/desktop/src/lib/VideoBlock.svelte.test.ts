@@ -192,3 +192,33 @@ describe("a Rumble link to a video's page", () => {
     expect(target.querySelector("iframe")).toBeNull();
   });
 });
+
+describe("a Dailymotion video", () => {
+  beforeEach(() => {
+    forgetPreviews();
+    setPreviews(true);
+  });
+
+  it("is a card with its title and picture that opens the browser, and never a player", async () => {
+    const openVideo = vi.fn(async () => {});
+    const videoPreview = vi.fn(async () => ({ title: "Daily title", thumbnail: "data:image/jpeg;base64,/9j/4P/Z" }));
+    const target = open({ itemId: 1, api: { openVideo, videoPreview }, site: "dailymotion", videoId: "x8abc12" } as never);
+    await settle();
+    expect(target.querySelector("iframe")).toBeNull();
+    expect(target.querySelector(".video-box")).toBeNull();
+    expect(target.querySelector(".video-poster img")?.getAttribute("src")).toContain("data:image/jpeg");
+    expect(target.querySelector(".video-poster-title")?.textContent).toContain("Daily title");
+    button(target, "Open on Dailymotion")!.click();
+    await settle();
+    expect(openVideo).toHaveBeenCalledWith("dailymotion", "x8abc12");
+    expect(button(target, "Transcript")).toBeUndefined();
+  });
+
+  it("says when the browser could not be opened", async () => {
+    const openVideo = vi.fn().mockRejectedValue({ message: "Could not open the browser. Copy the address instead.", code: "browser" });
+    const target = open({ itemId: 1, api: { openVideo }, site: "dailymotion", videoId: "x8abc12" } as never);
+    button(target, "Open on Dailymotion")!.click();
+    await settle();
+    expect(target.querySelector(".video-notice")?.textContent).toContain("Could not open the browser");
+  });
+});

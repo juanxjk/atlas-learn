@@ -7,7 +7,7 @@ Coloque o link de um vídeo do YouTube, Vimeo, Dailymotion ou Rumble em uma linh
 1. Edite uma nota e cole o link de um vídeo em uma linha própria.
 2. Salve a nota. O vídeo aparece onde estava o link.
 
-Um link no meio de uma frase continua sendo texto comum. No Rumble, o link da página do vídeo também funciona. Links de playlists, canais e outros sites não são aceitos, nem links dentro de código.
+Os vídeos do Dailymotion não tocam dentro da nota: você vê o título, a imagem e um botão que abre o vídeo no navegador. Um link no meio de uma frase continua sendo texto comum. No Rumble, o link da página do vídeo também funciona. Links de playlists, canais e outros sites não são aceitos, nem links dentro de código.
 
 ## Assistir ao vídeo
 

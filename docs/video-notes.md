@@ -10,10 +10,10 @@ A YouTube link alone on a line of a [note](editor.md) is shown as a video: the p
 | --- | --- | --- | --- | --- | --- |
 | YouTube | `watch?v=`, `youtu.be`, `shorts`, `live`, `embed` | `youtube-nocookie.com/embed/<id>` | yes (`postMessage`) | yes | yes |
 | Vimeo | `vimeo.com/<id>`, `vimeo.com/<id>/<hash>` (unlisted), `player.vimeo.com/video/<id>?h=<hash>` | `player.vimeo.com/video/<id>?app_id=122963[&h=<hash>]` | yes (player.js `postMessage`) | yes | no |
-| Dailymotion | `dailymotion.com/video/<id>`, `/embed/video/<id>`, `dai.ly/<id>` | `geo.dailymotion.com/player.html?video=<id>` (the old `/embed/video/<id>` only redirects there) | no | yes | no |
+| Dailymotion | `dailymotion.com/video/<id>`, `/embed/video/<id>`, `dai.ly/<id>` | none: a card with the preview and an **Open on Dailymotion** button (`open_video`) | no | yes | no |
 | Rumble | `rumble.com/embed/<id>/`, and a video's page `rumble.com/v<id>-<name>.html` (its id is not the player's) | `rumble.com/embed/<player id>/` | no | yes | no |
 
-A Rumble page link needs Rumble to say the player's id: `video_preview` does it (`https://rumble.com/api/Media/oembed.json?url=https://rumble.com/<page id>`, the `html` of the answer names `https://rumble.com/embed/<id>/`), by itself with the preview, or when the person presses the video while previews are off; no player is built from the page's id. Dailymotion and Rumble only play: their player messages are not documented for an iframe without their script, and no script is loaded, so a time written in a note skips them (it moves the nearest video above that can be moved). Planned: a paste fallback for a transcript (`transcript_from_paste` in core exists, with no caller yet) and seeking on them once it can be checked in a real window. Vimeo has no public captions without an account, so there is no transcript.
+A Rumble page link needs Rumble to say the player's id: `video_preview` does it (`https://rumble.com/api/Media/oembed.json?url=https://rumble.com/<page id>`, the `html` of the answer names `https://rumble.com/embed/<id>/`), by itself with the preview, or when the person presses the video while previews are off; no player is built from the page's id. Dailymotion has no player here: its embed without a Player ID of the page's own is refused (HTTP 403), and a shipped ID would belong to someone else, so the block is a card (title and picture, as the preview) with a button that opens `https://www.dailymotion.com/video/<id>`, built in Rust from the checked id, in the system browser (`open_video`). Planned: playing inside the note with the person's own Dailymotion Player ID. Rumble only plays: their player messages are not documented for an iframe without their script, and no script is loaded, so a time written in a note skips them (it moves the nearest video above that can be moved). Planned: a paste fallback for a transcript (`transcript_from_paste` in core exists, with no caller yet) and seeking on them once it can be checked in a real window. Vimeo has no public captions without an account, so there is no transcript.
 
 ## What is stored
 
@@ -70,7 +70,7 @@ In the note's text, a `[m:ss]` or `[h:mm:ss]` in plain text (not in code, a link
 
 ## Security notes
 
-See [Security](security.md#video-notes). The content security policy gains `frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://geo.dailymotion.com https://rumble.com` (it was `'none'`) and `img-src 'self' data:`; nothing else in it, and nothing in `capabilities/`, changed. A player's page cannot call the app's commands (Tauri refuses a remote origin); no `remote` capability may be added for these hosts.
+See [Security](security.md#video-notes). The content security policy gains `frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://rumble.com` (it was `'none'`) and `img-src 'self' data:`; nothing else in it, and nothing in `capabilities/`, changed. A player's page cannot call the app's commands (Tauri refuses a remote origin); no `remote` capability may be added for these hosts.
 
 ## Planned
 

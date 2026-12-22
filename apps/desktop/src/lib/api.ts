@@ -222,6 +222,8 @@ export const apiFor = (profile: string) => ({
     invoke<VideoNote>("video_transcript", { profile, itemId, videoId, lang }),
   /** The title and picture of a video, from its site (`youtube`, `vimeo`, `dailymotion` or `rumble`). Only the video id (and an unlisted Vimeo video's hash) is sent. */
   videoPreview: (site: string, videoId: string, hash?: string) => invoke<VideoPreview>("video_preview", { site, videoId, hash: hash ?? null }),
+  /** Opens the page of a video whose player cannot be shown (Dailymotion) in the browser. */
+  openVideo: (site: string, videoId: string) => invoke<void>("open_video", { site, videoId }),
   /** The notes of the highlights of a note, by the id each highlight carries in the text. */
   highlightNotes: (itemId: number) => invoke<HighlightNote[]>("highlight_notes", { profile, itemId }),
   /** Stores or changes notes and statuses by id, all or none; an empty one takes it off, and one left out stays. */
