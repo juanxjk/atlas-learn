@@ -30,6 +30,31 @@ ATLAS_LEARN_DB=/tmp/atlas-dev.db pnpm seed:refresh
 
 It gives the default profile a new database loaded from `crates/core/seeds/`, so edited seeds can be seen without deleting files by hand. **Without `ATLAS_LEARN_DB` it acts on your real default profile.** The old database is not deleted: it stays beside the new one as `profile.before-refresh-<time>-<n>.db`. Other profiles and the profile list are not touched. The new database is built first, so a seed that does not load changes nothing. It refuses while the app has the default profile open or another program holds its database, and when that profile is in a folder of your own (`crates/core/examples/refresh_seed.rs`).
 
+## Test coverage
+
+From the repository root:
+
+```bash
+node scripts/coverage.mjs              # frontend and Rust
+node scripts/coverage.mjs --frontend   # only apps/desktop/src
+node scripts/coverage.mjs --rust       # only the workspace
+```
+
+It prints the coverage of each file and the files with none, and writes `coverage/report.md`, with line-by-line pages in `coverage/frontend/` and `coverage/rust/html/`. `coverage/` is gitignored. Nothing is uploaded, no CI job runs it and low coverage never fails it: it exits 1 only when tests fail or a half could not be measured.
+
+The script installs nothing, and says what is missing. It needs:
+
+- Frontend: `pnpm install` in `apps/desktop` (`@vitest/coverage-v8`, the same version as Vitest).
+- Rust: `cargo install --locked cargo-llvm-cov`, `rustup component add llvm-tools-preview`, and `pnpm build` in `apps/desktop` for the Tauri crate. Instrumented builds go to `llvm-cov-target` inside the Cargo target directory (`CARGO_TARGET_DIR` moves it) and take several gigabytes.
+
+Excluded: tests, type declarations, the three interface dictionaries, everything that is not `.ts`, `.svelte` or `.rs` (so also generated JSON), and code outside `apps/desktop/src` and each crate's `src/`. How to read the numbers:
+
+- `#[cfg(test)]` code inside `src/` counts toward the Rust percentages.
+- Code for other operating systems is not compiled, so not measured.
+- A script runner child that is killed records nothing, and the challenge judge kills its child when it is done with it, so code that runs in the child can show less than the tests reach. The child starts with an empty environment, so the script points the temporary folder at one of its own and collects the profiles there.
+- The frontend run allows 30 seconds per test, since instrumented code is slower.
+- A test may read a component as text with `?raw`: `vite.config.ts` keeps that text apart from the component, which would otherwise be left out of the report.
+
 ## MCP program
 
 After changing `atlas-learn-mcp`, rebuild it and reconnect it in your agent. A running process keeps the old code.
