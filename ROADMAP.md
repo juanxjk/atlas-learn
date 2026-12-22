@@ -13,6 +13,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Help guides for every feature
 - [ ] Delete notes, cards, questions, challenges, drawings and code, with a trash
 - [ ] Highlight marks written inside code in lists and quotes stay plain code
+- [ ] A better challenges page that goes beyond the examples, with clear ways to get and add new challenges
 - [ ] Keep the settings of each exam, so a later score history can include it
 - [ ] Back up a profile and restore it
 - [ ] A warning before closing the window with unsaved text
