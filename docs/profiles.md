@@ -14,13 +14,13 @@ Each profile has its own topics, items, history, schedules and exams. Profiles o
   profile.lock   held while the profile is open (see Ownership)
 ```
 
-All names are fixed in `crates/core/src/profile_folder.rs`; none comes from text the user typed. A folder is easy to back up, move or, later, export as a zip; the manifest's `version` is what an import can rely on (manifests written while this was built called it `format`, which is still read). The manifest repeats the id and name; the app database is authoritative for the list.
+All names are fixed in `crates/core/src/profile_folder.rs`; none comes from text the user typed. A folder is easy to back up, move or, later, export as a zip; the manifest's `version` is what an import can rely on (manifests written while this was built called it `format`, which is still read). A newer `version` is refused when a folder is added, adopted or served to agents; opening a profile already listed checks only the database's schema. The manifest repeats the id and name; the app database is authoritative for the list.
 
 A profile with no folder of its own lives in the **data root**: `<system data folder>/atlas.profiles/<id>/` (the default profile: `atlas.profiles/default/`). A profile with its own folder lives wherever the user chose.
 
 ## The app database
 
-The app keeps its own database, `<system data folder>/atlas.app.db` (`app_db.rs`). It never moves and holds no study data. `PRAGMA user_version` 1; WAL, a 5-second busy timeout, short `BEGIN IMMEDIATE` writes, so two copies of the app take turns without a lock file.
+The app keeps its own database, `<system data folder>/atlas.app.db` (`app_db.rs`). It never moves and holds no study data. `PRAGMA user_version` 1; WAL, a 60-second busy timeout, short `BEGIN IMMEDIATE` writes, so two copies of the app take turns without a lock file.
 
 | Table | Columns | Meaning |
 | --- | --- | --- |

@@ -17,7 +17,7 @@ A Rumble page link needs Rumble to say the player's id: `video_preview` does it 
 
 ## What is stored
 
-Only transcripts are stored, one row per note and video in `video_transcripts` (`crates/core/src/video_notes.rs`). The row is the person's own copy, like a [highlight note](data-model.md#highlights): it creates no item revision, is not part of the content hash, is never exported, imported or returned by the [MCP server](mcp.md), and is never searched. The link itself is ordinary note text. Deleting the item deletes its rows (`ON DELETE CASCADE`), and `undo_batch` keeps a note that has one.
+Only transcripts are stored, one row per note and video in `video_transcripts` (`crates/core/src/video_notes.rs`). The row is the person's own copy, like a [highlight note](data-model.md#highlights): it creates no item revision, is not part of the content fingerprint, is never exported, imported or returned by the [MCP server](mcp.md), and is never searched. The link itself is ordinary note text. Deleting the item deletes its rows (`ON DELETE CASCADE`), and `undo_batch` keeps a note that has one.
 
 | Column | Holds |
 | --- | --- |
