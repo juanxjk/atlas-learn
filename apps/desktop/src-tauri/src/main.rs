@@ -5,6 +5,8 @@
 mod dev_title;
 mod github;
 mod links;
+#[cfg(target_os = "macos")]
+mod quit;
 mod video;
 
 use std::collections::BTreeMap;
@@ -874,7 +876,10 @@ fn main() {
         std::process::exit(atlas_mcp::run_from_args(std::env::args().skip(2)));
     }
     let session = open().map(Mutex::new).map_err(|e| e.to_string());
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(quit::menu).on_menu_event(quit::on_menu_event);
+    builder
         .plugin(tauri_plugin_dialog::init())
         // Remembers the main window's size, position and maximized state between runs.
         .plugin(tauri_plugin_window_state::Builder::default().build())
