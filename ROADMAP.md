@@ -14,6 +14,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Delete notes, cards, questions, challenges, drawings and code, with a trash
 - [ ] Highlight marks written inside code in lists and quotes stay plain code
 - [ ] A better challenges page: pick which example challenges to add to your list, instead of adding them all, and import new ones made by an AI agent, including agents connected directly (MCP). Each challenge stays an item of its topic, and the page under Study tools only gathers them all
+- [ ] Each challenge in a topic shows its example inputs and expected outputs, without revealing the hidden tests
 - [ ] Keep the settings of each exam, so a later score history can include it
 - [ ] Back up a profile and restore it
 - [ ] A warning before closing the window with unsaved text
