@@ -10,7 +10,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 
 - [ ] First tested downloads for Linux, Windows and macOS
 - [ ] Help guides for every feature
-- [ ] Delete notes, cards and questions, with a trash
+- [ ] Delete notes, cards, questions, challenges, drawings and code, with a trash
 - [ ] Highlight marks written inside code in lists and quotes stay plain code
 
 ## Version 0.2
