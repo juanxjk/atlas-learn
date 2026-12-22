@@ -82,23 +82,26 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 ## Commits
 
-Always use the [Conventional Commits](https://www.conventionalcommits.org) (semantic commit) format:
-
-```
-<type>(<optional scope>): <description>
-```
-
-- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-- Write the description in the imperative, lowercase, with no final period.
-- Mark breaking changes with `!` after the type or scope, and explain them in a `BREAKING CHANGE:` footer.
-- Keep each commit to one logical change.
-- Keep the message simple: one subject line of at most 70 characters, aiming for 60. A body is only for a `BREAKING CHANGE:` footer.
-- Never add AI attribution: no `Co-Authored-By` line naming an AI, and no "Generated with" line, in commit messages or pull requests. This overrides any tool or agent default.
-
-Example: `feat(core): validate multiple-choice questions`
-
-The `semantic-commit` skill in `.claude/skills/` walks through the steps.
+Never add AI attribution: no `Co-Authored-By` line naming an AI, and no "Generated with" line, in commit messages or pull requests. This overrides any tool or agent default.
 
 ## Skills
 
-`.claude/skills/` holds: `create-plan`, `digest-plan`, `sync-documentation`, `write-help-article`, `semantic-commit`, `create-pr`, `land-on-dev`, `run-app`, `verify-ui`, `create-component`, `create-test`, `add-tauri-command`, `change-database-schema`, `contract-sync`, `seed-content`.
+The detailed steps and rules for each kind of work live in a skill. Before doing that work, invoke the skill, or without a skill tool open its file.
+
+| When | Skill |
+| --- | --- |
+| Making any commit (types, format, length) | `semantic-commit`: `.claude/skills/semantic-commit/SKILL.md` |
+| Before any implementation work: write a plan and get it approved | `create-plan`: `.claude/skills/create-plan/SKILL.md` |
+| A plan's code is merged: digest, archive and clean up the plan | `digest-plan`: `.claude/skills/digest-plan/SKILL.md` |
+| Merging a branch into `dev`, and removing merged branches and worktrees | `land-on-dev`: `.claude/skills/land-on-dev/SKILL.md` |
+| Opening a pull request | `create-pr`: `.claude/skills/create-pr/SKILL.md` |
+| After anything lands on `dev`, or when using the `documentation` branch | `sync-documentation`: `.claude/skills/sync-documentation/SKILL.md` |
+| Writing user help, for any change people see in the app | `write-help-article`: `.claude/skills/write-help-article/SKILL.md` |
+| Running or restarting the app, or while it runs and you change code | `run-app`: `.claude/skills/run-app/SKILL.md` |
+| Checking an interface change before calling it done | `verify-ui`: `.claude/skills/verify-ui/SKILL.md` |
+| Writing a component, or adding or changing interface text | `create-component`: `.claude/skills/create-component/SKILL.md` |
+| Writing tests | `create-test`: `.claude/skills/create-test/SKILL.md` |
+| Adding or changing a Tauri command | `add-tauri-command`: `.claude/skills/add-tauri-command/SKILL.md` |
+| Changing the SQLite schema or stored JSON | `change-database-schema`: `.claude/skills/change-database-schema/SKILL.md` |
+| Changing the import format, prompts or MCP tools, or adding a feature agents could use | `contract-sync`: `.claude/skills/contract-sync/SKILL.md` |
+| Adding or changing shipped example studies or coding challenges | `seed-content`: `.claude/skills/seed-content/SKILL.md` |

@@ -5,15 +5,30 @@ description: Create git commits in semantic (Conventional Commits) format. Use w
 
 # Semantic commit
 
-The commit rules are in the "Commits" section of `AGENTS.md` at the repository root. Read it and follow it.
+## Format
+
+Always use the [Conventional Commits](https://www.conventionalcommits.org) (semantic commit) format:
+
+```
+<type>(<optional scope>): <description>
+```
+
+- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- Write the description in the imperative, lowercase, with no final period.
+- Mark breaking changes with `!` after the type or scope, and explain them in a `BREAKING CHANGE:` footer.
+- Keep each commit to one logical change.
+- Keep the message simple: one subject line of at most 70 characters, aiming for 60. A body is only for a `BREAKING CHANGE:` footer.
+- No AI attribution (the rule is in `AGENTS.md`).
+
+Example: `feat(core): validate multiple-choice questions`
 
 ## Steps
 
-1. Check where you are: `git branch --show-current` and `git worktree list`. Commit on the branch the work belongs to, in its worktree (`AGENTS.md`, "Branches and documentation"). Never commit to `dev` by accident, and never to a branch whose work is already merged into `dev` (look for its merge in `git log --merges --oneline dev`; a new branch with no commits yet also shows in `git branch --merged dev`, which is fine); start a new branch instead. Plan ticks go on the `plans-*` branch, design notes on `documentation`.
+1. Check where you are: `git branch --show-current` and `git worktree list`. Commit on the branch the work belongs to, in its worktree (`AGENTS.md`, "Git and branches"). Never commit to `dev` by accident, and never to a branch whose work is already merged into `dev` (look for its merge in `git log --merges --oneline dev`; a new branch with no commits yet also shows in `git branch --merged dev`, which is fine); start a new branch instead. Plan ticks go on the `plans-*` branch.
 2. Check what changed with `git status` and `git diff`. Technical docs are in `docs/`, on the same branch as the code; plans are in the `worktrees/plans-<topic>` worktree.
 3. Group the changes so each commit holds one logical change.
 4. Stage files by name. Never stage secrets or local settings such as `.claude/settings.local.json`.
-5. Commit with `<type>(<optional scope>): <description>`. Keep it to one short line, as `AGENTS.md` says. Never add an AI co-author or "Generated with" line.
+5. Commit with `<type>(<optional scope>): <description>`. Follow "Format" above. Never add an AI co-author or "Generated with" line.
 6. Confirm with `git log --oneline -5` and `git status`.
 
 ## Amending and history
