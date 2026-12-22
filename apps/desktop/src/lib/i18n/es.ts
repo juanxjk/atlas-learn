@@ -832,7 +832,7 @@ export const es: Record<Entry, string> = {
   "error.video_captions": "No se pudo obtener una transcripción de este video. Puede que YouTube no tenga una, o que no haya conexión.",
   "error.video_link": "Esto no es un enlace a un video de YouTube.",
   "video.panelNamed": "Video: {title}",
-  "error.video_offline": "No se pudo conectar con YouTube. Revisa tu conexión a internet e inténtalo de nuevo.",
+  "error.video_offline": "No se pudo conectar con el sitio del video. Revisa tu conexión a internet e inténtalo de nuevo.",
   "error.video_busy": "Otro video está obteniendo sus subtítulos. Inténtalo en un momento.",
   "rejected.videoNone": "Esta nota no tiene video.",
 };

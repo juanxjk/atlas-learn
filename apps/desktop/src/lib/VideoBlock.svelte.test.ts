@@ -74,7 +74,7 @@ describe("a video block in a note", () => {
     const target = open({ itemId: 9, api: { videoTranscript } });
     button(target, "Transcript")!.click();
     await settle();
-    expect(target.querySelector(".video-notice")?.textContent).toContain("Couldn't reach YouTube");
+    expect(target.querySelector(".video-notice")?.textContent).toContain("Couldn't reach the video site");
     expect(button(target, "Transcript")!.disabled).toBe(false);
     button(target, "Transcript")!.click();
     await settle();
@@ -148,5 +148,47 @@ describe("the picture and title of a video", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("a Rumble link to a video's page", () => {
+  const found = { title: "Page video", thumbnail: null, embed: "v7hxl9q" };
+
+  beforeEach(() => {
+    forgetPreviews();
+    setPreviews(true);
+  });
+
+  it("shows no player, and loads the player of the id Rumble gives, not the page's", async () => {
+    const videoPreview = vi.fn(async () => found);
+    const target = open({ itemId: 1, api: { videoPreview }, site: "rumble", page: true, videoId: "v7k3y78" } as never);
+    await settle();
+    expect(videoPreview).toHaveBeenCalledTimes(1);
+    expect(target.querySelector("iframe")).toBeNull();
+    target.querySelector<HTMLButtonElement>(".video-poster, .video-box button")!.click();
+    flushSync();
+    expect(target.querySelector("iframe")?.getAttribute("src")).toBe("https://rumble.com/embed/v7hxl9q/");
+  });
+
+  it("asks Rumble only when the video is pressed while previews are off", async () => {
+    setPreviews(false);
+    const videoPreview = vi.fn(async () => found);
+    const target = open({ itemId: 1, api: { videoPreview }, site: "rumble", page: true, videoId: "v7k3y78" } as never);
+    await settle();
+    expect(videoPreview).not.toHaveBeenCalled();
+    target.querySelector<HTMLButtonElement>(".video-poster")!.click();
+    await settle();
+    expect(videoPreview).toHaveBeenCalledTimes(1);
+    expect(target.querySelector("iframe")?.getAttribute("src")).toBe("https://rumble.com/embed/v7hxl9q/");
+  });
+
+  it("says why when Rumble cannot be reached, and never builds a player from the page's id", async () => {
+    setPreviews(false);
+    const videoPreview = vi.fn().mockRejectedValue({ message: "x", code: "video_offline", params: {} });
+    const target = open({ itemId: 1, api: { videoPreview }, site: "rumble", page: true, videoId: "v7k3y78" } as never);
+    target.querySelector<HTMLButtonElement>(".video-poster")!.click();
+    await settle();
+    expect(target.querySelector(".video-notice")?.textContent).toContain("Couldn't reach the video site");
+    expect(target.querySelector("iframe")).toBeNull();
   });
 });

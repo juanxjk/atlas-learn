@@ -75,7 +75,7 @@ export const videoBlock: TokenizerAndRendererExtension = {
     const video = match ? videoOf(match[1]) : null;
     if (match && video) return { type: "videoBlock", raw: match[0], video, url: match[1] };
   },
-  renderer: (token) => `<div class="md-video" data-site="${escape(token.video.site)}" data-video="${escape(token.video.id)}"${token.video.hash ? ` data-hash="${escape(token.video.hash)}"` : ""}><p>${escape(token.url)}</p></div>`,
+  renderer: (token) => `<div class="md-video" data-site="${escape(token.video.site)}" data-video="${escape(token.video.id)}"${token.video.hash ? ` data-hash="${escape(token.video.hash)}"` : ""}${token.video.page ? ' data-page="1"' : ""}><p>${escape(token.url)}</p></div>`,
 };
 
 const marked = new Marked({

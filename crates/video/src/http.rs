@@ -41,6 +41,8 @@ pub fn allowed(url: &str) -> bool {
         "vimeo.com" => path.starts_with("api/oembed.json?"),
         "i.vimeocdn.com" => true,
         "www.dailymotion.com" => path.starts_with("services/oembed?"),
+        "rumble.com" => path.starts_with("api/Media/oembed.json?"),
+        _ if host.len() > ".rumble.cloud".len() && host.ends_with(".rumble.cloud") => true,
         _ => host.len() > ".dmcdn.net".len() && host.ends_with(".dmcdn.net"),
     }
 }
@@ -234,6 +236,8 @@ mod tests {
             "https://i.vimeocdn.com/video/123_295x166.jpg",
             "https://www.dailymotion.com/services/oembed?url=x",
             "https://s1.dmcdn.net/v/abc/x240",
+            "https://rumble.com/api/Media/oembed.json?url=x",
+            "https://hugh.cdn.rumble.cloud/video/a/b..jpg",
         ] {
             assert!(allowed(url), "{url}");
         }
@@ -264,6 +268,11 @@ mod tests {
             "https://s1.dmcdn.net.evil.com/x.jpg",
             "https://s1.dmcdn.net:444/x.jpg",
             "https://I.VIMEOCDN.COM/x.jpg",
+            "https://rumble.com/embed/v1abc/",
+            "https://rumble.com.evil.com/api/Media/oembed.json?x",
+            "https://evilrumble.cloud/x.jpg",
+            "https://.rumble.cloud/x.jpg",
+            "https://hugh.cdn.rumble.cloud.evil.com/x.jpg",
         ] {
             assert_eq!(real.get(url).err(), Some(TransportError::Insecure), "{url}");
         }

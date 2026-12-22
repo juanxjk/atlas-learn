@@ -7,7 +7,7 @@ Pon el enlace de un video de YouTube, Vimeo, Dailymotion o Rumble en una línea 
 1. Edita una nota y pega el enlace de un video en una línea propia.
 2. Guarda la nota. El video aparece donde estaba el enlace.
 
-Un enlace dentro de una frase sigue siendo texto normal. No se admiten enlaces a listas de reproducción, canales ni otros sitios (en Rumble, usa el enlace de inserción del video), ni enlaces dentro de código.
+Un enlace dentro de una frase sigue siendo texto normal. En Rumble, también sirve el enlace de la página del video. No se admiten enlaces a listas de reproducción, canales ni otros sitios, ni enlaces dentro de código.
 
 ## Ver el video
 
