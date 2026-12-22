@@ -79,6 +79,7 @@
         <span class="block text-muted text-[.85rem]">{t("settings.videoPreviews.hint")}</span>
       </span>
     </label>
+    <p class="m-0 text-muted text-[.85rem]">{t("settings.videoPlayer")}</p>
   </article>
 
   <article class="panel flex flex-col gap-3">

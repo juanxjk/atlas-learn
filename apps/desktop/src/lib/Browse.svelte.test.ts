@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Item } from "./api";
 import Browse from "./Browse.svelte";
 import { setLocale } from "./i18n.svelte";
-import { forgetConsent } from "./videoConsent";
 import { forgetPositions } from "./videoPosition";
 
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -48,7 +47,6 @@ const press = (root: ParentNode, name: RegExp) => {
 
 beforeEach(() => {
   setLocale("en");
-  forgetConsent();
   forgetPositions();
   stored = [note(1), note(2)];
 });
@@ -61,7 +59,6 @@ describe("a note with a video in the list", () => {
   it("keeps its player when it is marked learned and moves down the list", async () => {
     const target = await open();
     press(article(target, 1), /Load player/);
-    press(document.querySelector("dialog[open]")!, /Load player/);
     const frame = article(target, 1).querySelector("iframe")!;
     expect(frame).not.toBeNull();
     press(article(target, 1), /Mark as learned/);

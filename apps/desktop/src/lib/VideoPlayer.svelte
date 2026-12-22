@@ -1,15 +1,13 @@
 <script lang="ts">
   import Play from "@lucide/svelte/icons/play";
   import { tick } from "svelte";
-  import ConfirmDialog from "./ConfirmDialog.svelte";
   import { t } from "./i18n.svelte";
-  import { giveConsent, hasConsent } from "./videoConsent";
   import { positionOf, rememberPosition } from "./videoPosition";
   import { embedSrc, isReady, isVideoId, listeningMessage, PLAYER_ORIGIN, seekMessage, timeFrom } from "./videoPlayer";
 
   /**
-   * A video in a note. Nothing is loaded, and nothing is sent to anyone, until the user presses the button and
-   * agrees (asked once for the profile and kept until the app closes). The address is built from the stored id,
+   * A video in a note. Nothing is loaded, and nothing is sent to anyone, until the user presses the button (or a
+   * time that asks for the player). The address is built from the stored id,
    * checked again here, and no script from YouTube is loaded: seeking and the time use the player's messages.
    * A time asked for while there is no player asks for one and starts it there; otherwise a player starts at the
    * last time it reported for this video in this session.
@@ -36,7 +34,6 @@
     compact?: boolean;
   } = $props();
 
-  let asking = $state(false);
   let loaded = $state(false);
   let frame = $state<HTMLIFrameElement>();
   let box = $state<HTMLElement>();
@@ -63,7 +60,6 @@
     if (now === shown) return;
     shown = now;
     loaded = false;
-    asking = false;
     last = null;
     pending = null;
   });
@@ -124,22 +120,10 @@
     arrived = true;
   }
 
-  function ask() {
-    if (!valid) return;
-    if (hasConsent()) load();
-    else asking = true;
-  }
-
-  function agree() {
-    giveConsent();
-    asking = false;
-    load();
-  }
-
-  function refuse() {
-    asking = false;
-    pending = null;
-  }
+  /** The player is loaded as soon as it is asked for: the video is the one the note links to. */
+  const ask = () => {
+    if (valid) load();
+  };
 
   function reveal() {
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -147,8 +131,7 @@
   }
 
   /**
-   * Moves the video to `seconds` and brings the player into view. With no player yet, one is asked for (with the
-   * consent dialog when it was not agreed to) and it starts there. False when the time is not one.
+   * Moves the video to `seconds` and brings the player into view. With no player yet, one is asked for and it starts there. False when the time is not one.
    */
   export function seek(seconds: number): boolean {
     const message = seekMessage(seconds);
@@ -211,8 +194,3 @@
     {#if !compact}<p class="text-muted text-[.8rem]">{t("video.player.notLoaded")}</p>{/if}
   {/if}
 </div>
-{#if asking}
-  <ConfirmDialog heading={t("video.player.consentTitle")} ok={t("video.player.load")} confirm={agree} cancel={refuse}>
-    <p class="mt-0">{t("video.player.consentBody")}</p>
-  </ConfirmDialog>
-{/if}

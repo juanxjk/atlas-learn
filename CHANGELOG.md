@@ -11,7 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
-- Videos in notes: a YouTube link alone on a line of a note becomes a video, as many as you like. A Transcript button under each one gets what is said, only when you press it; click a line or a time to jump there. Each video shows its title and picture before it plays (turn this off in Settings, Privacy); the player loads only after you agree.
+- Videos in notes: a YouTube link alone on a line of a note becomes a video, as many as you like. A Transcript button under each one gets what is said, only when you press it; click a line or a time to jump there. Each video shows its title and picture before it plays (turn this off in Settings, Privacy); the player loads when you click it.
 - An Examples menu in the Scratchpad and in code items with ready-made Lua and JavaScript programs, from the basics to coroutines, classes and generators. Picking one fills the editor, and Undo brings your text back.
 - Run the code of a code item with Run or Cmd/Ctrl+Enter, one Lua or JavaScript file at a time, with its output beside the editor. Code that did not start in the app runs only after you tick that you read it.
 - A Help guide on writing and running code.

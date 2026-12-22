@@ -2,7 +2,6 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "./i18n.svelte";
-import { forgetConsent } from "./videoConsent";
 import VideoPlayer from "./VideoPlayer.svelte";
 import { profiles } from "./profiles.svelte";
 import { forgetPositions } from "./videoPosition";
@@ -35,10 +34,8 @@ const load = (target: HTMLElement) => {
   target.querySelector<HTMLButtonElement>("button")!.click();
   flushSync();
 };
-const agree = () => {
-  [...dialog()!.querySelectorAll("button")].at(-1)!.click();
-  flushSync();
-};
+// There is no dialog any more: pressing the button, or asking for a time, loads the player at once.
+const agree = () => flushSync();
 const message = (data: unknown, init: { origin?: string; source?: unknown } = {}) => {
   window.dispatchEvent(new MessageEvent("message", { data, origin: init.origin ?? PLAYER_ORIGIN, source: (init.source ?? null) as MessageEventSource | null }));
   flushSync();
@@ -47,7 +44,6 @@ const info = (currentTime: unknown) => JSON.stringify({ event: "infoDelivery", i
 
 beforeEach(() => {
   setLocale("en");
-  forgetConsent();
   forgetPositions();
 });
 afterEach(() => {
@@ -56,69 +52,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("the player before the user agrees", () => {
-  it("has no iframe, and sends nothing, until the button is pressed and confirmed", () => {
+describe("the player before it is asked for", () => {
+  it("has no iframe, and sends nothing, until the button is pressed, and then loads at once", () => {
     const post = vi.spyOn(window, "postMessage");
     const { target } = open();
     expect(iframe(target)).toBeNull();
-    expect(dialog()).toBeNull();
     expect(post).not.toHaveBeenCalled();
     load(target);
-    expect(dialog()).not.toBeNull();
-    expect(iframe(target)).toBeNull();
-    expect(dialog()!.textContent).toMatch(/YouTube and Google/);
-    expect(dialog()!.textContent).toMatch(/nothing is sent/);
-  });
-
-  it("loads nothing when the dialog is cancelled, with the button, Escape or a click outside", () => {
-    const { target } = open();
-    load(target);
-    [...dialog()!.querySelectorAll("button")][0].click();
-    flushSync();
     expect(dialog()).toBeNull();
-    expect(iframe(target)).toBeNull();
-
-    load(target);
-    const escape = new Event("cancel", { cancelable: true });
-    dialog()!.dispatchEvent(escape);
-    dialog()!.close();
-    flushSync();
-    expect(dialog()).toBeNull();
-    expect(iframe(target)).toBeNull();
-
-    load(target);
-    dialog()!.click();
-    flushSync();
-    expect(dialog()).toBeNull();
-    expect(iframe(target)).toBeNull();
-
-    // A click on the text inside is not a click outside.
-    load(target);
-    dialog()!.querySelector("p")!.click();
-    flushSync();
-    expect(dialog()).not.toBeNull();
-    expect(iframe(target)).toBeNull();
-  });
-
-  it("puts focus on Cancel and gives it back to the button when it closes", () => {
-    const { target } = open();
-    const button = target.querySelector("button")!;
-    button.focus();
-    button.click();
-    flushSync();
-    expect(document.activeElement).toBe([...dialog()!.querySelectorAll("button")][0]);
-    [...dialog()!.querySelectorAll("button")][0].click();
-    flushSync();
-    expect(document.activeElement).toBe(button);
-  });
-
-  it("asks again after a cancel, since nothing was agreed to", () => {
-    const { target } = open();
-    load(target);
-    [...dialog()!.querySelectorAll("button")][0].click();
-    flushSync();
-    load(target);
-    expect(dialog()).not.toBeNull();
+    expect(iframe(target)).not.toBeNull();
   });
 });
 
@@ -135,38 +77,6 @@ describe("the iframe", () => {
     expect(frame.getAttribute("title")).toBe("Video player");
     expect(frame.getAttributeNames().sort()).toEqual(["allow", "class", "referrerpolicy", "sandbox", "src", "title"]);
     expect(document.querySelectorAll("script").length).toBe(0);
-  });
-
-  it("is asked once per session for every note of the profile, and again in another profile", () => {
-    const first = open({ spot: "1" });
-    load(first.target);
-    agree();
-    const other = open({ spot: "2" });
-    load(other.target);
-    expect(dialog()).toBeNull();
-    expect(iframe(other.target)).not.toBeNull();
-    profiles.list = { active: "other", profiles: [] } as unknown as typeof profiles.list;
-    const elsewhere = open({ spot: "1" });
-    load(elsewhere.target);
-    expect(dialog()).not.toBeNull();
-    expect(iframe(elsewhere.target)).toBeNull();
-    profiles.list = null;
-  });
-
-  it("says in the three languages who sees what and that the player keeps its own cookies", () => {
-    for (const [locale, words] of [
-      ["en", ["YouTube and Google", "network address", "cookies"]],
-      ["pt-BR", ["YouTube e ao Google", "endereço de rede", "cookies"]],
-      ["es", ["YouTube y a Google", "dirección de red", "cookies"]],
-    ] as const) {
-      setLocale(locale);
-      forgetConsent();
-      const { target } = open();
-      load(target);
-      for (const word of words) expect(dialog()!.textContent, locale).toContain(word);
-      dialog()!.close();
-      flushSync();
-    }
   });
 
   it("is never built from an id that is not 11 safe characters", () => {
@@ -267,7 +177,7 @@ describe("seek and the time", () => {
   type Player = { seek(s: number): boolean; currentTime(): number | null };
   const src = (target: HTMLElement) => iframe(target)?.getAttribute("src");
 
-  it("asks before loading a player for a time, and starts it there", () => {
+  it("loads a player for a time, and starts it there", () => {
     const times: number[] = [];
     const opened = open({ ontime: (s) => times.push(s) });
     const player = opened.component as unknown as Player;
@@ -275,9 +185,6 @@ describe("seek and the time", () => {
     expect(dialog()).toBeNull();
     expect(player.seek(75.5)).toBe(true);
     flushSync();
-    expect(iframe(opened.target)).toBeNull();
-    expect(player.currentTime()).toBeNull();
-    agree();
     expect(src(opened.target)).toBe(`${base}&start=75`);
     expect(times).toEqual([75.5]);
     expect(player.currentTime()).toBe(75.5);
@@ -290,26 +197,6 @@ describe("seek and the time", () => {
     const sent = post.mock.calls.map((call) => JSON.parse(call[0] as string)).filter((m) => m.func === "seekTo");
     expect(sent).toEqual([{ event: "command", func: "seekTo", args: [75.5, true] }]);
     for (const call of post.mock.calls as unknown[][]) expect(call[1]).toBe(PLAYER_ORIGIN);
-  });
-
-  it("loads at once when already agreed to, and forgets the time when the dialog is cancelled", () => {
-    const first = open();
-    (first.component as unknown as Player).seek(40);
-    flushSync();
-    [...dialog()!.querySelectorAll("button")][0].click();
-    flushSync();
-    expect(iframe(first.target)).toBeNull();
-    load(first.target);
-    agree();
-    expect(src(first.target)).toBe(base);
-
-    unmount(first.component);
-    mounted.pop();
-    const again = open();
-    (again.component as unknown as Player).seek(12);
-    flushSync();
-    expect(dialog()).toBeNull();
-    expect(src(again.target)).toBe(`${base}&start=12`);
   });
 
   it("starts where the note's video was when it is loaded again", () => {
