@@ -314,6 +314,10 @@ describe("the filter of the topic", () => {
     const target = await open();
     expect(target.querySelector('input[type="search"]')).not.toBeNull();
     expect(chips(target)).toEqual([]);
+    type(target, "apple");
+    // No chip shows the count, so the line for screen readers is on screen too.
+    expect(status(target)).toBe("Items shown: 1");
+    expect(target.querySelector('[role="search"] [role="status"]')!.classList.contains("sr-only")).toBe(false);
   });
 
   it("says when nothing matches, or when the matches are learned and hidden", async () => {

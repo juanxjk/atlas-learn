@@ -67,6 +67,7 @@
       {/each}
     </div>
   {/if}
-  <!-- Always in the page, so that screen readers hear the count when it changes. -->
-  <span class="sr-only" role="status">{shown === null ? "" : t("browse.shownCount", { count: shown })}</span>
+  <!-- Always in the page, so that screen readers hear the count when it changes. The chips show it to the eye; without
+       them this line does. -->
+  <span class={present.length > 1 || shown === null ? "sr-only" : "text-[.85rem] text-muted"} role="status">{shown === null ? "" : t("browse.shownCount", { count: shown })}</span>
 </div>
