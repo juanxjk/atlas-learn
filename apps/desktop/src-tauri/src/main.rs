@@ -335,26 +335,39 @@ fn update_note(
 
 /// The transcript of a video in a note: the one kept, or else the one YouTube has, which is then kept. Only the video
 /// id is sent, and only when none is kept.
-#[tauri::command(async)]
-fn video_transcript(
-    app: State<App>,
-    flight: State<video::Fetching>,
+#[tauri::command]
+async fn video_transcript(
+    app: AppHandle,
     profile: String,
     item_id: i64,
     video_id: String,
     lang: Option<String>,
 ) -> Reply<VideoNote> {
-    video::transcript(&app, &flight, &profile, item_id, &video_id, lang.as_deref())
+    // The network waits for up to a minute a time: it never holds a worker of the async runtime.
+    tauri::async_runtime::spawn_blocking(move || {
+        video::transcript(
+            &app.state::<App>(),
+            &app.state::<video::Fetching>(),
+            &profile,
+            item_id,
+            &video_id,
+            lang.as_deref(),
+        )
+    })
+    .await
+    .unwrap_or_else(|_| Err(fail("rejected", "the transcript did not finish")))
 }
 
 /// The title and picture of a video, to show before it plays. Only the video id is sent.
-#[tauri::command(async)]
-fn video_preview(
+#[tauri::command]
+async fn video_preview(
     site: String,
     video_id: String,
     hash: Option<String>,
 ) -> Reply<video::VideoPreview> {
-    video::preview(&site, &video_id, hash.as_deref())
+    tauri::async_runtime::spawn_blocking(move || video::preview(&site, &video_id, hash.as_deref()))
+        .await
+        .unwrap_or_else(|_| Err(fail("rejected", "the preview did not finish")))
 }
 
 /// The notes of a note's highlights, kept apart from its text.

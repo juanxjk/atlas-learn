@@ -11,6 +11,9 @@ use crate::transport::{MAX_BODY_BYTES, Response, Transport, TransportError};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const TOTAL_TIMEOUT: Duration = Duration::from_secs(60);
+/// A preview is only decoration: it gives up sooner.
+const QUICK_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const QUICK_TOTAL_TIMEOUT: Duration = Duration::from_secs(10);
 /// The only things sent besides the address. No cookie, no credential, no identifier.
 const USER_AGENT: &str = "atlas-learn";
 const ACCEPT: &str = "application/json";
@@ -63,6 +66,17 @@ fn config() -> ConfigBuilder<AgentScope> {
 impl Https {
     pub fn new() -> Self {
         Self::with(config(), MAX_BODY_BYTES, true)
+    }
+
+    /// The same transport with short time limits, for a preview.
+    pub fn quick() -> Self {
+        Self::with(
+            config()
+                .timeout_connect(Some(QUICK_CONNECT_TIMEOUT))
+                .timeout_global(Some(QUICK_TOTAL_TIMEOUT)),
+            MAX_BODY_BYTES,
+            true,
+        )
     }
 
     fn with(config: ConfigBuilder<AgentScope>, max_bytes: usize, fixed_host: bool) -> Self {

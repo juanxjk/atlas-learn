@@ -26,6 +26,8 @@ pub const MAX_TITLE_CHARS: usize = 300;
 pub const MAX_SECONDS: u32 = 99 * 3600 + 59 * 60 + 59;
 /// What a stored transcript may weigh when read back, so a hostile database file cannot fill memory.
 const MAX_STORED_BYTES: i64 = 8_000_000;
+/// What a stored language code may weigh, in bytes (35 characters).
+const MAX_STORED_LANG_BYTES: i64 = 100;
 /// What a stored title may weigh, in bytes (300 characters of at most 4 bytes, with room).
 const MAX_STORED_TITLE_BYTES: i64 = 2_000;
 
@@ -376,42 +378,47 @@ impl Db {
     /// database that was not made by this program (a bad id, source or language, or a transcript
     /// that is too heavy) is refused, so it never reaches the interface.
     pub fn video_of(&self, item_id: i64, video_id: &str) -> Result<Option<VideoNote>> {
+        // Sizes first, in bytes, before any value is read: a profile file made elsewhere may hold a huge title,
+        // language or transcript, and none of them is loaded until its size is known.
         let row = self
             .conn
             .query_row(
-                "SELECT video_id, title, lang, source, octet_length(transcript),
-                        octet_length(title)
+                "SELECT video_id, source, octet_length(lang), octet_length(title),
+                        octet_length(transcript)
                  FROM video_transcripts WHERE item_id = ?1 AND video_id = ?2",
                 params![item_id, video_id],
                 |r| {
                     Ok((
                         r.get::<_, String>(0)?,
                         r.get::<_, String>(1)?,
-                        r.get::<_, String>(2)?,
-                        r.get::<_, String>(3)?,
+                        r.get::<_, i64>(2)?,
+                        r.get::<_, i64>(3)?,
                         r.get::<_, i64>(4)?,
-                        r.get::<_, i64>(5)?,
                     ))
                 },
             )
             .optional()?;
-        let Some((video_id, title, lang, source, size, title_size)) = row else {
+        let Some((video_id, source, lang_size, title_size, size)) = row else {
             return Ok(None);
         };
         let bad = || Error::Rejected("the stored video of this note is not valid".into());
-        if !is_video_id(&video_id) || !is_lang(&lang) || !SOURCES.contains(&source.as_str()) {
+        // Bytes, not characters: a value with a NUL or multibyte text must not slip under the cap.
+        if !is_video_id(&video_id)
+            || !SOURCES.contains(&source.as_str())
+            || lang_size > MAX_STORED_LANG_BYTES
+            || size > MAX_STORED_BYTES
+            || title_size > MAX_STORED_TITLE_BYTES
+        {
             return Err(bad());
         }
-        // Bytes, not characters: a value with a NUL or multibyte text must not slip under the cap,
-        // and the transcript is not read at all until its size is known.
-        if size > MAX_STORED_BYTES || title_size > MAX_STORED_TITLE_BYTES {
-            return Err(bad());
-        }
-        let text: String = self.conn.query_row(
-            "SELECT transcript FROM video_transcripts WHERE item_id = ?1 AND video_id = ?2",
+        let (title, lang, text): (String, String, String) = self.conn.query_row(
+            "SELECT title, lang, transcript FROM video_transcripts WHERE item_id = ?1 AND video_id = ?2",
             params![item_id, video_id],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )?;
+        if !is_lang(&lang) {
+            return Err(bad());
+        }
         let transcript: Vec<Line> = serde_json::from_str(&text).map_err(|_| bad())?;
         // The same rules as when it was stored: a file made elsewhere may break any of them.
         let transcript = clean_lines(&transcript).map_err(|_| bad())?;

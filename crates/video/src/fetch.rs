@@ -210,12 +210,13 @@ fn decode_entities(text: &str) -> String {
     while let Some(at) = rest.find('&') {
         out.push_str(&rest[..at]);
         let tail = &rest[at..];
-        // Only the next few bytes can hold a reference, so a file of bare `&` stays linear.
+        // Only the next few bytes can hold a reference, so a file of bare `&` stays linear. Bytes, not
+        // characters: a `;` is one byte whatever surrounds it.
         let end = tail
-            .get(..tail.len().min(12))
-            .or_else(|| tail.get(..tail.len().min(11)))
-            .or_else(|| tail.get(..tail.len().min(10)))
-            .and_then(|w| w.find(';'))
+            .as_bytes()
+            .iter()
+            .take(12)
+            .position(|b| *b == b';')
             .filter(|e| *e <= 10);
         let Some(end) = end else {
             out.push('&');
@@ -686,6 +687,8 @@ so &amp; here</p><p t="5318" d="1">and that&#39;s cool</p>"#),
         assert!(started.elapsed() < std::time::Duration::from_secs(5));
         assert_eq!(decode_entities("a &amp; b &#39;c&#39; &lt;"), "a & b 'c' <");
         assert_eq!(decode_entities("&é;&amp;"), "&é;&");
+        // A reference followed by multi-byte text is still read (the window is in bytes).
+        assert_eq!(decode_entities("&amp;😀😀 &#39;😀😀"), "&😀😀 '😀😀");
     }
 
     #[test]
