@@ -1,15 +1,19 @@
 ---
 name: sync-documentation
-description: Keep the documentation branch in step with dev by merging dev into it under code/. Use after anything lands on dev, after land-on-dev or digest-plan, or when asked to sync documentation with dev.
+description: Keep the documentation branch in step with dev by merging dev into it under code/. Use after anything lands on dev, after land-on-dev or digest-plan, when asked to sync documentation with dev, or when the documentation branch or its worktree is needed or missing.
 ---
 
 # Sync documentation with dev
 
-`documentation` keeps a copy of the code under `code/`, equal to the `dev` tree. It is local only: never push it, and add no AI attribution to the merge message. Without a `documentation` branch (fresh clone), say so and stop.
+After anything lands on `dev`, run this skill.
+
+## The branch
+
+`documentation` is a separate (orphan) branch, local only, checked out as a worktree in `worktrees/documentation`. It holds the **plans** (`plans/<topic>.md`), which are private and noisy, and a copy of the code under `code/`, equal to the `dev` tree. Never push it (see `AGENTS.md`), and add no AI attribution to the merge message. If the branch exists but the worktree is missing: `git worktree add worktrees/documentation documentation`. Without a `documentation` branch (fresh clone), there is nothing to sync: say so and stop.
 
 ## 1. Merge
 
-In `worktrees/documentation` (`git worktree add worktrees/documentation documentation` if the worktree is missing), with a clean tree:
+In `worktrees/documentation`, with a clean tree:
 
 ```sh
 git merge -X subtree=code/ dev -m "chore: sync dev into documentation under code/"

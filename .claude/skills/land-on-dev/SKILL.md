@@ -1,11 +1,11 @@
 ---
 name: land-on-dev
-description: Merge a finished Atlas Learn feature branch into dev and check the result. Use when asked to merge, land or integrate a feat/* or fix/* branch into dev, or to clean up after a merge.
+description: Merge a finished Atlas Learn branch into dev and check the result. Use when asked to merge, land or integrate a feat/*, fix/*, docs/* or chore/* branch into dev, to clean up after a merge, or to remove merged branches or worktrees.
 ---
 
 # Land a branch on dev
 
-Branch and worktree rules are in `AGENTS.md`; commit format in the `semantic-commit` skill. Only merge when the user asked for it.
+Branch safety rules are in `AGENTS.md` ("Git and branches"); commit format in the `semantic-commit` skill. Only merge when the user asked for it. Critical work needs its Opus review before merging (`AGENTS.md`).
 
 ## 1. Know where you are
 
@@ -41,7 +41,7 @@ A green feature branch does not prove the merge is green. If anything fails, fix
 - Do not push unless the user asks. Pushing `dev` starts CI on GitHub. Never push `documentation` or `plans-*`.
 - Update the plan's gates: in `worktrees/plans-<topic>/plans/<topic>.md`, tick the merge gate and commit `docs(plan): tick merge gate` there. If this was the last code branch of the plan and every item and gate except the digest is ticked, run the `digest-plan` skill (it archives the plan on `documentation` and removes the plan branch and worktree). Never merge a plan branch into `dev`. If there is no plan branch (for example in a fresh clone), say so and skip this.
 - Run the `sync-documentation` skill, so `code/` on `documentation` equals the new `dev`.
-- Remove the merged code worktree (`git worktree remove worktrees/feat-<topic>`, then `git branch -d <branch>`) as `AGENTS.md` says, only if it is clean and unused: never one another agent is using or that has uncommitted work. Plan worktrees are removed by `digest-plan`, not here.
+- After a branch is merged into `dev`, remove its worktree and delete the branch (`git worktree remove worktrees/feat-<topic>`, then `git branch -d <branch>`), only if the worktree is clean and unused: never one another agent is using or that has uncommitted work. Leave unmerged branches, `documentation` and `plans-*` alone (plan branches and worktrees are removed by `digest-plan`, not here). A new branch with no commits of its own also looks merged: do not delete one that is still in use.
 - Never rewrite pushed history: no rebase, reset or force-push of `dev` or any pushed branch. Undo with `git revert -m 1 <merge>` instead.
 
 Report: the merge commit, the check results, and what was not done (push, cleanup).
