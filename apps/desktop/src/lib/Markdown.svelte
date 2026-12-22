@@ -47,8 +47,9 @@
       // Only what `render` wrote is here, but a mark that is not a known site is left as the text it holds.
       if (!isSite(site)) continue;
       const hash = place.dataset.hash || undefined;
+      const page = place.dataset.page === "1";
       place.replaceChildren();
-      const handle = untrack(() => mount(VideoBlock, { target: place, props: { videoId, site, hash, itemId, api } }));
+      const handle = untrack(() => mount(VideoBlock, { target: place, props: { videoId, site, hash, page, itemId, api } }));
       handles.push(handle);
       blocks.push({ place, seek: handle.seek });
     }

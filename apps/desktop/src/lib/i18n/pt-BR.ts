@@ -832,7 +832,7 @@ export const ptBR: Record<Entry, string> = {
   "error.video_captions": "Não foi possível obter uma transcrição deste vídeo. O YouTube pode não ter uma, ou você pode estar sem conexão.",
   "error.video_link": "Isso não é um link para um vídeo do YouTube.",
   "video.panelNamed": "Vídeo: {title}",
-  "error.video_offline": "Não foi possível acessar o YouTube. Verifique sua conexão com a internet e tente de novo.",
+  "error.video_offline": "Não foi possível acessar o site do vídeo. Verifique sua conexão com a internet e tente de novo.",
   "error.video_busy": "Outro vídeo está obtendo as legendas. Tente de novo em instantes.",
   "rejected.videoNone": "Esta nota não tem vídeo.",
 };

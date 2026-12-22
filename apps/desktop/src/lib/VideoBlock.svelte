@@ -8,6 +8,8 @@
   import VideoPlayer from "./VideoPlayer.svelte";
   import { spotOf } from "./videoPosition";
   import { type Site } from "./videoSites";
+  import Play from "@lucide/svelte/icons/play";
+  import { tick } from "svelte";
   import { previewOf, previewPrefs } from "./videoPreviews.svelte";
 
   /**
@@ -16,8 +18,16 @@
    * pressed, and then it is kept with the note. The other sites have no transcript here.
    */
   // `api` is given because a block is mounted by the page, below none of its context.
-  let { videoId, itemId, api, site = "youtube", hash }: { videoId: string; itemId?: number; api?: Api; site?: Site; hash?: string } = $props();
+  let { videoId, itemId, api, site = "youtube", hash, page = false }: { videoId: string; itemId?: number; api?: Api; site?: Site; hash?: string; page?: boolean } = $props();
   const transcribable = $derived(site === "youtube");
+
+  // A Rumble link to a video's page names an id that is not the player's: Rumble says the player's id when asked, which
+  // happens by itself with the preview, or when the person presses the video.
+  const lookup = $derived(site === "rumble" && page);
+  let embed = $state<string | null>(null);
+  let resolving = $state(false);
+  let lookupProblem = $state("");
+  const playId = $derived(lookup ? embed : videoId);
 
   let player = $state<VideoPlayer>();
   let now = $state<number | null>(null);
@@ -72,17 +82,50 @@
     let stale = false;
     const ask = api.videoPreview;
     void previewOf(`${site}:${videoId}:${hash ?? ""}`, () => ask(site, videoId, hash)).then((found) => {
-      if (!stale) preview = found;
+      if (stale) return;
+      preview = found;
+      if (found?.embed) embed = found.embed;
     });
     return () => (stale = true);
   });
+
+  /** Asks Rumble for the player of a page link, because the video was pressed, and starts the player. */
+  async function resolve() {
+    if (resolving || !api?.videoPreview) return;
+    resolving = true;
+    lookupProblem = "";
+    try {
+      const found = await api.videoPreview(site, videoId, hash);
+      preview = found;
+      embed = found.embed ?? null;
+      if (!embed) lookupProblem = t("error.video_captions");
+      else {
+        await tick();
+        player?.request();
+      }
+    } catch (e) {
+      lookupProblem = failure(e).message;
+    }
+    resolving = false;
+  }
 
   /** Moves the video to `seconds`; false when the time is not one. */
   export const seek = (seconds: number) => player?.seek(seconds) ?? false;
 </script>
 
 <div class="video-card my-3" bind:this={card}>
-  <VideoPlayer bind:this={player} spot={spotOf(itemId, `${site}:${videoId}`)} {site} {hash} {videoId} title={previewPrefs.on ? (preview?.title ?? "") : ""} poster={previewPrefs.on ? (preview?.thumbnail ?? null) : null} ontime={(seconds) => (now = seconds)} />
+  {#if lookup && !embed}
+    <button class="video-poster" type="button" disabled={resolving} onclick={resolve}>
+      {#if previewPrefs.on && preview?.thumbnail}<img src={preview.thumbnail} alt="" draggable="false" />{/if}
+      <span class="video-poster-play"><Play size={28} /></span>
+      <span class="video-poster-title" dir="auto">{previewPrefs.on && preview?.title ? preview.title : ""}<span class={previewPrefs.on && preview?.title ? "sr-only" : ""}> {t("video.player.load")}</span></span>
+    </button>
+    {#if lookupProblem}
+      <p class="video-notice" data-kind="retry" role="status"><WifiOff size={16} /><span>{lookupProblem}</span></p>
+    {/if}
+  {:else}
+  <VideoPlayer bind:this={player} spot={spotOf(itemId, `${site}:${playId}`)} {site} {hash} videoId={playId ?? videoId} title={previewPrefs.on ? (preview?.title ?? "") : ""} poster={previewPrefs.on ? (preview?.thumbnail ?? null) : null} ontime={(seconds) => (now = seconds)} />
+  {/if}
   {#if itemId !== undefined && api && transcribable}
     <button class="video-bar" type="button" aria-expanded={open} aria-controls={drawer} disabled={busy || problem?.kind === "none"} onclick={toggle}>
       <ChevronDown size={16} class="video-chevron" />

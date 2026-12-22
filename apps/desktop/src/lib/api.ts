@@ -197,7 +197,7 @@ export type Figures = {
 };
 export type ProfileStats = { id: string; figures: Figures | null; available: boolean };
 /** What a video shows before it plays; the picture is a `data:` URL. */
-export type VideoPreview = { title: string; thumbnail: string | null };
+export type VideoPreview = { title: string; thumbnail: string | null; /** Rumble: the id of the video's player. */ embed?: string | null };
 
 export type Failure = { message: string; details: string[] };
 
@@ -220,7 +220,7 @@ export const apiFor = (profile: string) => ({
   /** The transcript of a video in a note: the one kept, or else the one YouTube has (asked for only now), which is kept. */
   videoTranscript: (itemId: number, videoId: string, lang: string | null) =>
     invoke<VideoNote>("video_transcript", { profile, itemId, videoId, lang }),
-  /** The title and picture of a video, from its site (`youtube`, `vimeo` or `dailymotion`). Only the video id (and an unlisted Vimeo video's hash) is sent. */
+  /** The title and picture of a video, from its site (`youtube`, `vimeo`, `dailymotion` or `rumble`). Only the video id (and an unlisted Vimeo video's hash) is sent. */
   videoPreview: (site: string, videoId: string, hash?: string) => invoke<VideoPreview>("video_preview", { site, videoId, hash: hash ?? null }),
   /** The notes of the highlights of a note, by the id each highlight carries in the text. */
   highlightNotes: (itemId: number) => invoke<HighlightNote[]>("highlight_notes", { profile, itemId }),

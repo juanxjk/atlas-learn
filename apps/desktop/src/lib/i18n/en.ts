@@ -832,7 +832,7 @@ export const en = {
   "error.video_captions": "Couldn't get a transcript for this video. YouTube may not have one, or you may be offline.",
   "error.video_link": "This isn't a link to a YouTube video.",
   "video.panelNamed": "Video: {title}",
-  "error.video_offline": "Couldn't reach YouTube. Check your internet connection and try again.",
+  "error.video_offline": "Couldn't reach the video site. Check your internet connection and try again.",
   "error.video_busy": "Another video is getting its captions. Try again in a moment.",
   "rejected.videoNone": "This note has no video.",
 } as const;

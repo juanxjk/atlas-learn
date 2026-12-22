@@ -9,8 +9,11 @@ export type Site = "youtube" | "vimeo" | "dailymotion" | "rumble";
 
 export const isSite = (value: unknown): value is Site => value === "youtube" || value === "vimeo" || value === "dailymotion" || value === "rumble";
 
-/** A video of a site: its id and, for an unlisted Vimeo video, the hash its link carries. */
-export type VideoRef = { site: Site; id: string; hash?: string };
+/**
+ * A video of a site: its id and, for an unlisted Vimeo video, the hash its link carries. For Rumble, `page` says that the id
+ * is the one of the video's page, which is not the id of its player: the player's id comes from Rumble when asked.
+ */
+export type VideoRef = { site: Site; id: string; hash?: string; page?: true };
 
 const VIMEO_ID = /^[0-9]{1,12}$/;
 const VIMEO_HASH = /^[A-Za-z0-9]{6,20}$/;
@@ -73,11 +76,14 @@ function dailymotionOf(url: URL): string | null {
   return id !== undefined && DAILYMOTION_ID.test(id) ? id : null;
 }
 
-/** Only the embed address of Rumble: the id of a video's own page is not the id of its player. */
-function rumbleOf(url: URL): string | null {
+/** Rumble: the embed address (the player's own id), or the address of a video's page (`/v<id>-<name>.html`, whose id is not the player's). */
+function rumbleOf(url: URL): { id: string; page?: true } | null {
   const host = url.hostname.toLowerCase();
   const path = segments(url);
-  return (host === "rumble.com" || host === "www.rumble.com") && path.length === 2 && path[0] === "embed" && RUMBLE_ID.test(path[1]) ? path[1] : null;
+  if (host !== "rumble.com" && host !== "www.rumble.com") return null;
+  if (path.length === 2 && path[0] === "embed" && RUMBLE_ID.test(path[1])) return { id: path[1] };
+  const page = path.length === 1 ? /^(v[a-z0-9]{3,12})-[a-z0-9-]{1,200}\.html$/.exec(path[0]) : null;
+  return page ? { id: page[1], page: true } : null;
 }
 
 /** The video a whole link points at, or `null` when it is not exactly one video of a supported site. */
@@ -100,7 +106,7 @@ export function videoOf(text: string): VideoRef | null {
   const dailymotion = dailymotionOf(url);
   if (dailymotion) return { site: "dailymotion", id: dailymotion };
   const rumble = rumbleOf(url);
-  return rumble ? { site: "rumble", id: rumble } : null;
+  return rumble ? { site: "rumble", ...rumble } : null;
 }
 
 /** Whether the parts are ones a player may be built from (checked again where the address is made). */

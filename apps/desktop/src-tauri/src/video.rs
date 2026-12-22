@@ -95,6 +95,8 @@ pub struct VideoPreview {
     title: String,
     /// `data:image/jpeg;base64,…`, or nothing when there is no usable picture.
     thumbnail: Option<String>,
+    /// For Rumble: the id of the video's player.
+    embed: Option<String>,
 }
 
 /// The title and picture of a video (`site` is `youtube`, `vimeo` or `dailymotion`), from that site; nothing is
@@ -113,6 +115,7 @@ pub fn preview(site: &str, video_id: &str, hash: Option<&str>) -> Reply<VideoPre
     Ok(VideoPreview {
         title: found.title,
         thumbnail: found.thumbnail,
+        embed: found.embed,
     })
 }
 

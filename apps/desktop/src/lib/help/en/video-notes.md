@@ -7,7 +7,7 @@ Put a link to a YouTube, Vimeo, Dailymotion or Rumble video on a line of its own
 1. Edit a note and paste the link of a video on a line of its own.
 2. Save the note. The video appears where the link was.
 
-A link inside a sentence stays plain text. Links to playlists, channels and other sites are not supported (for Rumble, use the video's embed link), and neither are links inside code.
+A link inside a sentence stays plain text. For Rumble, the link of the video's page works too. Links to playlists, channels and other sites are not supported, and neither are links inside code.
 
 ## Watch the video
 

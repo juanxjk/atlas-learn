@@ -64,9 +64,13 @@ describe("videoOf: Vimeo, Dailymotion and Rumble", () => {
     expect(videoOf("https://dai.ly/x8abc12")).toEqual({ site: "dailymotion", id: "x8abc12" });
   });
 
-  it("reads only the embed address of Rumble", () => {
+  it("reads the embed address of Rumble, and the address of a video's page, which names another id", () => {
     expect(videoOf("https://rumble.com/embed/v5abc12/")).toEqual({ site: "rumble", id: "v5abc12" });
-    expect(videoOf("https://rumble.com/v5abc12-some-title.html")).toBeNull();
+    expect(videoOf("https://rumble.com/v7k3y78-she-was-saving-every-dollar-for-repairs-and-couldnt-keep-up.html")).toEqual({ site: "rumble", id: "v7k3y78", page: true });
+    expect(videoOf("https://www.rumble.com/v5abc12-some-title.html?e9s=src_v1_ucp")).toEqual({ site: "rumble", id: "v5abc12", page: true });
+    for (const link of ["https://rumble.com/v5abc12.html", "https://rumble.com/c/SBMowing", "https://rumble.com/v5abc12-a/b.html", "https://rumble.com/V5ABC12-x.html", "https://rumble.com/user/x-y.html"]) {
+      expect(videoOf(link), link).toBeNull();
+    }
   });
 
   it("leaves look-alikes, other pages and odd ids as text", () => {

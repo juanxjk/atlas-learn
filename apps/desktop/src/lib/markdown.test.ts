@@ -155,7 +155,7 @@ describe("a YouTube link alone on its line", () => {
     expect(render("https://vimeo.com/76979871/abcdef1234")).toContain('data-site="vimeo" data-video="76979871" data-hash="abcdef1234"');
     expect(render("https://www.dailymotion.com/video/x8abc12")).toContain('data-site="dailymotion" data-video="x8abc12"');
     expect(render("https://rumble.com/embed/v5abc12/")).toContain('data-site="rumble" data-video="v5abc12"');
-    expect(render("https://rumble.com/v5abc12-a-title.html")).not.toContain("md-video");
+    expect(render("https://rumble.com/v5abc12-a-title.html")).toContain('data-site="rumble" data-video="v5abc12" data-page="1"');
   });
 
   it("does not break ordinary links or text that merely sits next to one", () => {
