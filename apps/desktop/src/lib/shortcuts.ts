@@ -76,13 +76,6 @@ export const isSaveChord = (event: Key, mac: boolean) =>
   !event.altKey &&
   !event.shiftKey;
 
-/**
- * Alt+T (Option+T on a Mac) writes the video's time in the note editor. The key is matched by where it is, as macOS
- * types another character for it; with Ctrl (AltGr) or Cmd it is something else.
- */
-export const isInsertTimeChord = (event: Key & { code: string }) =>
-  event.code === "KeyT" && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.repeat && !event.isComposing && !event.defaultPrevented;
-
 /** Save works while typing in the editor's own fields; cancel only outside any field. */
 export function editorKey(
   event: Key,

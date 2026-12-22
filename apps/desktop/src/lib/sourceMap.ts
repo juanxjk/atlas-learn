@@ -3,6 +3,7 @@
 // go; a boundary is only given where both agree, so the answer is exact or `null`, never a guess.
 import { Marked, type TokenizerAndRendererExtension } from "marked";
 import { type Marker, parseMarkers } from "./highlightSyntax";
+import { videoBlock } from "./markdown";
 
 // The same formula syntax as markdown.ts, so that the tokens line up with what was rendered.
 function math(name: string, level: "block" | "inline", rule: RegExp, display: boolean): TokenizerAndRendererExtension {
@@ -20,6 +21,7 @@ function math(name: string, level: "block" | "inline", rule: RegExp, display: bo
 
 const lexer = new Marked({
   extensions: [
+    videoBlock,
     math("blockMath", "block", /^\$\$([\s\S]+?)\$\$(?:\n|$)/, true),
     math("inlineMath", "inline", /^\$((?:\\.|[^$\\\n])+?)\$/, false),
   ],
@@ -75,7 +77,7 @@ interface Mapping {
   items: Node[];
 }
 
-const OPAQUE = "pre, code, .katex, .katex-display, .katex-error, .md-href, math, svg";
+const OPAQUE = "pre, code, .katex, .katex-display, .katex-error, .md-href, .md-video, math, svg";
 // Whitespace between these elements is layout from the renderer, not text of the note.
 const STRUCTURE = new Set(["UL", "OL", "LI", "TABLE", "THEAD", "TBODY", "TFOOT", "TR", "BLOCKQUOTE", "DIV"]);
 const PUNCT = /[!-/:-@[-`{-~]/;
@@ -170,6 +172,8 @@ function blockFits(token: Tok, node: Node): boolean {
       return tag === "#text";
     case "blockMath":
       return tag !== "#text";
+    case "videoBlock":
+      return tag === "DIV";
     default:
       return false;
   }

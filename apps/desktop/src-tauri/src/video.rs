@@ -84,7 +84,7 @@ pub fn transcript(
     app.with(profile, |db| {
         db.set_video(item_id, &video)?;
         db.video_of(item_id, video_id)?
-            .ok_or_else(|| Error::Rejected("this note has no such video".into()))
+            .ok_or_else(|| Error::Rejected("this note has no video".into()))
     })
 }
 

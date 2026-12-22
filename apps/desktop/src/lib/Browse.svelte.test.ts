@@ -17,11 +17,10 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
 };
 
 const note = (id: number, learned_at: number | null = null) =>
-  ({ id, revision: 1, learned_at, content: { type: "note", title: `Note ${id}`, body: "[0:05]", tags: [] } }) as unknown as Item;
+  ({ id, revision: 1, learned_at, content: { type: "note", title: `Note ${id}`, body: "https://youtu.be/dQw4w9WgXcQ\n\n[0:05]", tags: [] } }) as unknown as Item;
 let stored: Item[] = [];
 const api = {
   items: vi.fn(async () => stored.map((item) => ({ ...item }))),
-  videoOf: vi.fn(async (_id: number) => ({ video_id: "dQw4w9WgXcQ", title: "A talk", lang: "en", source: "pasted", transcript: [] })),
   highlightNotes: vi.fn(async () => []),
   setLearned: vi.fn(async (ids: number[], learned: boolean) => {
     stored = stored.map((item) => (ids.includes(item.id) ? { ...item, learned_at: learned ? 1 : null } : item));
@@ -58,7 +57,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("a video note in the list", () => {
+describe("a note with a video in the list", () => {
   it("keeps its player when it is marked learned and moves down the list", async () => {
     const target = await open();
     press(article(target, 1), /Load player/);

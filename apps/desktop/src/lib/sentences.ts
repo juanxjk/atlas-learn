@@ -5,7 +5,7 @@ export const MAX_SENTENCE = 500;
 
 const BLOCK = "p, li, blockquote, td, th, h1, h2, h3, h4, h5, h6";
 /** What is never text of a sentence: code, formulas and the link addresses the renderer prints. */
-const SKIPPED = "pre, code, .katex, .md-href";
+const SKIPPED = "pre, code, .katex, .md-href, .md-video";
 
 let segmenter: Intl.Segmenter | null | undefined;
 function sentences(): Intl.Segmenter | null {

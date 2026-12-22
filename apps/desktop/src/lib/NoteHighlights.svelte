@@ -36,7 +36,6 @@
     itemId,
     draftNotes,
     onNotes,
-    seek,
   }: {
     source: string;
     change: (body: string) => Promise<void>;
@@ -45,8 +44,6 @@
     // to `onNotes` and shown from `draftNotes` over what is stored.
     draftNotes?: ReadonlyMap<string, HighlightChange>;
     onNotes?: (list: HighlightChange[]) => void;
-    /** Given where a video player is on the page: a time written in the note then moves the video. */
-    seek?: (seconds: number) => void;
   } = $props();
   const api = useApi();
 
@@ -1037,7 +1034,7 @@
     onmouseover={hover}
     onmouseout={unhover}
     onmouseleave={hideTip}
-  ><Markdown {source} {seek} /></div>
+  ><Markdown {source} {itemId} videos /></div>
 
   {#if warn && !listOpen}
     <div

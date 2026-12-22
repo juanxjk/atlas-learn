@@ -16,7 +16,7 @@
   import LearnedButton from "./LearnedButton.svelte";
   import { difficultyText } from "./judging";
   import Markdown from "./Markdown.svelte";
-  import NoteBodyView from "./NoteBodyView.svelte";
+  import NoteHighlights from "./NoteHighlights.svelte";
   import NoteEditor from "./NoteEditor.svelte";
   import TagList from "./TagList.svelte";
   import { outside } from "./outside.svelte";
@@ -217,7 +217,7 @@
       <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
       <h3 class="[overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <TagList tags={content.tags ?? []} />
-      <NoteBodyView itemId={item.id} title={content.title} source={content.body} change={(body) => changeNoteBody(item, body)} />
+      <NoteHighlights itemId={item.id} source={content.body} change={(body) => changeNoteBody(item, body)} />
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}
       <small>{t("browse.card")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>

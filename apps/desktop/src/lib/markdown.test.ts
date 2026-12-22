@@ -126,3 +126,36 @@ describe("highlight markers", () => {
     expect(box.querySelector("script")).toBeNull();
   });
 });
+
+describe("a YouTube link alone on its line", () => {
+  const id = "abcDEF_12-x";
+  const link = `https://www.youtube.com/watch?v=${id}`;
+
+  it("is marked as a video, with the link kept as its text", () => {
+    const html = render(`Before\n\n${link}\n\nAfter`);
+    expect(html).toContain(`<div class="md-video" data-video="${id}"><p>${link}</p></div>`);
+  });
+
+  it("makes one block for each such line, with notes between", () => {
+    const html = render(`${link}\n\nnote\n\nhttps://youtu.be/${id}\n`);
+    expect(html.match(/class="md-video"/g)).toHaveLength(2);
+  });
+
+  it("also works right after a line of text", () => {
+    expect(render(`Watch this:\n${link}`)).toContain('class="md-video"');
+  });
+
+  it("stays text in a sentence, code or when it is not one video", () => {
+    for (const source of [`See ${link} now`, `${link} is good`, "`" + link + "`", "```\n" + link + "\n```", "https://www.youtube.com/@channel", "https://example.com/watch?v=abcDEF_12-x", `[a](${link})`]) {
+      expect(render(source), source).not.toContain("md-video");
+    }
+  });
+
+  it("is also a video as the whole of a list item", () => {
+    expect(render(`- ${link}`)).toContain('class="md-video"');
+  });
+
+  it("never lets the text carry markup", () => {
+    expect(render(`https://youtu.be/${id}?"><img src=x onerror=alert(1)>`)).not.toContain("<img");
+  });
+});

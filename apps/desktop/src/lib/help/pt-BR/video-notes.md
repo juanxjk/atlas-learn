@@ -1,37 +1,30 @@
-# Notas de vídeo
+# Vídeos nas notas
 
-Uma nota de vídeo guarda um vídeo do YouTube, a transcrição dele e as suas anotações num só lugar. Você acompanha a leitura, clica numa linha para ir até ali e escreve o que aprende.
+Coloque o link de um vídeo do YouTube em uma linha própria de uma nota e ele vira um vídeo que você assiste ali mesmo. Uma nota pode ter quantos vídeos você quiser.
 
-## Adicionar um vídeo a uma nota
+## Adicionar um vídeo
 
-1. Escreva o link de um vídeo do YouTube numa nota e salve.
-2. Abaixo do título da nota, escolha **Adicionar vídeo**. Se a nota tiver vários links, escolha antes o vídeo.
-3. Espere um instante enquanto as legendas chegam. Elas viram a transcrição.
+1. Edite uma nota e cole o link de um vídeo do YouTube em uma linha própria.
+2. Salve a nota. O vídeo aparece onde estava o link.
 
-Adicionar o vídeo pede as legendas dele ao YouTube. O YouTube vê seu endereço de rede e qual é o vídeo, e nada mais é enviado. O seu texto não muda. Links de listas de reprodução, de canais e de outros sites não são aceitos, nem links dentro de código.
+Um link no meio de uma frase continua sendo texto comum. Links de playlists, canais e outros sites não são aceitos, nem links dentro de código.
 
 ## Assistir ao vídeo
 
-O player fica desligado até você escolher **Carregar o player**, ou clicar num tempo, e concordar. Carregá-lo conecta ao YouTube e ao Google, que podem ver seu endereço de rede e qual vídeo você abriu. O player pode guardar os próprios cookies dentro da janela do app. A pergunta é feita uma vez enquanto o app está aberto. As anotações e a transcrição funcionam sem o player.
+O vídeo fica desligado até você escolher **Carregar o player** e concordar. Ao carregá-lo, o app se conecta ao YouTube e ao Google, que podem ver seu endereço de rede e qual vídeo você abriu. O player pode guardar seus próprios cookies dentro da janela do app. A pergunta é feita uma vez enquanto o app está aberto.
 
-O player recomeça de onde você parou até você fechar o app.
+O vídeo recomeça de onde você parou até você fechar o app.
 
-## Usar a transcrição
+## Ler a transcrição
 
-- Abra a transcrição e digite na caixa para achar uma linha. Só as linhas que combinam aparecem.
-- Clique numa linha com tempo para ir até aquele momento do vídeo.
-- Use as setas para andar entre as linhas e Enter para ir até ali.
-- A lista acompanha o vídeo. Ela fica parada enquanto você a usa.
+Embaixo de um vídeo, escolha **Transcrição** para ler o que é dito. O app só pede a transcrição ao YouTube nesse momento: o YouTube vê seu endereço de rede e qual é o vídeo, e nada mais é enviado. Depois de obtida, ela fica com a nota.
 
-## Escrever notas com tempos
+- Digite na caixa para encontrar uma linha.
+- Clique em uma linha com tempo para ir a esse momento do vídeo.
+- Use as setas para se mover entre as linhas.
 
-- Enquanto edita a nota, escolha **Inserir o tempo atual do vídeo**, ou aperte Alt+T (Option+T no Mac), para colocar o tempo atual, como `[1:30]`, no seu texto.
-- Depois, clique nesse tempo na nota para voltar ao mesmo momento.
+Nem todo vídeo tem transcrição.
 
-## Quando as legendas não chegam
+## Ir a um momento
 
-Alguns vídeos não têm legendas, ou o YouTube pode recusar. Escolha **Tentar de novo**, ou cole a transcrição você mesmo: no YouTube, abra "Mostrar transcrição" abaixo do vídeo, copie as linhas, cole na caixa e escolha **Salvar**.
-
-## Remover o vídeo
-
-Escolha **Remover vídeo** para tirá-lo da nota. A transcrição salva com ele é apagada, e o texto da nota continua como está.
+Escreva um tempo como `[1:30]` na sua nota. Clique nele para ir a esse momento do vídeo logo acima.

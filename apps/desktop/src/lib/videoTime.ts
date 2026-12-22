@@ -1,6 +1,5 @@
 // Times in a video note, written `m:ss` or `h:mm:ss`. These must read and write times exactly as `parse_time` and
 // `format_time` in crates/core/src/video_notes.rs do: both are tested against crates/core/tests/video_time_cases.json.
-import type { EditorState, TransactionSpec } from "@codemirror/state";
 
 /** The largest time a line or a note can hold: 99:59:59. */
 export const MAX_SECONDS = 99 * 3600 + 59 * 60 + 59;
@@ -42,17 +41,3 @@ export function formatTime(seconds: number): string {
 
 /** A time written in a note, in square brackets, at the start of the text given (and not the start of a link). */
 export const TIME_TOKEN = /^\[([0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)\](?!\()/;
-
-/** The text to put in a note for the player's time: `[m:ss]` of the whole second, or `null` for a time that is not one. */
-export function timestampToken(seconds: number | null): string | null {
-  if (seconds === null || typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0) return null;
-  return `[${formatTime(Math.min(Math.floor(seconds), MAX_SECONDS))}]`;
-}
-
-/** The change that writes the token and a space after the selection, as one step of the editor's undo; `null` if there is no time. */
-export function insertTimeChange(state: EditorState, seconds: number | null): TransactionSpec | null {
-  const token = timestampToken(seconds);
-  if (!token) return null;
-  const at = state.selection.main.to;
-  return { changes: { from: at, insert: `${token} ` }, selection: { anchor: at + token.length + 1 }, userEvent: "input", scrollIntoView: true };
-}

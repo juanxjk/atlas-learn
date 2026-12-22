@@ -8,21 +8,22 @@
   import { embedSrc, isReady, isVideoId, listeningMessage, PLAYER_ORIGIN, seekMessage, timeFrom } from "./videoPlayer";
 
   /**
-   * The video of a note. Nothing is loaded, and nothing is sent to anyone, until the user presses the button and
+   * A video in a note. Nothing is loaded, and nothing is sent to anyone, until the user presses the button and
    * agrees (asked once for the profile and kept until the app closes). The address is built from the stored id,
    * checked again here, and no script from YouTube is loaded: seeking and the time use the player's messages.
    * A time asked for while there is no player asks for one and starts it there; otherwise a player starts at the
-   * last time it reported for this note in this session.
+   * last time it reported for this video in this session.
    */
   let {
-    itemId,
+    spot,
     videoId,
     ready = $bindable(false),
     ontime,
     title = "",
     compact = false,
   }: {
-    itemId: number;
+    /** Where the video is (see `spotOf`), so a player that is made again starts where it was. */
+    spot: string;
     videoId: string;
     ready?: boolean;
     ontime?: (seconds: number) => void;
@@ -53,9 +54,9 @@
 
   // Another note: the player goes away and has to be asked for again.
   // svelte-ignore state_referenced_locally
-  let shown = `${itemId}:${videoId}`;
+  let shown = `${spot}:${videoId}`;
   $effect.pre(() => {
-    const now = `${itemId}:${videoId}`;
+    const now = `${spot}:${videoId}`;
     if (now === shown) return;
     shown = now;
     loaded = false;
@@ -95,12 +96,12 @@
 
   function reached(seconds: number) {
     last = seconds;
-    rememberPosition(itemId, seconds);
+    rememberPosition(spot, seconds);
     ontime?.(seconds);
   }
 
   function load() {
-    startAt = pending ?? positionOf(itemId);
+    startAt = pending ?? positionOf(spot);
     moved = false;
     arrived = false;
     loaded = true;

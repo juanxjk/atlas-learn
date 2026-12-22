@@ -7,7 +7,6 @@
   import Sigma from "@lucide/svelte/icons/sigma";
   import SquareCode from "@lucide/svelte/icons/square-code";
   import X from "@lucide/svelte/icons/x";
-  import Clock from "@lucide/svelte/icons/clock";
   import { failure, type Failure, type HighlightChange } from "./api";
   import { useApi } from "./context";
   import { storeHeld, without } from "./heldNotes";
@@ -17,12 +16,10 @@
   import NoteHighlights from "./NoteHighlights.svelte";
   import { noteTitle } from "./noteTitle";
   import { loadNoteView, type NoteView, saveNoteView } from "./noteView";
-  import { editorKey, isInsertTimeChord, isSaveChord, surroundings } from "./shortcuts";
+  import { editorKey, isSaveChord, surroundings } from "./shortcuts";
   import { codeLanguages } from "./languages";
   import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
-  import { insertTimeChange } from "./videoTime";
   import TagInput from "./TagInput.svelte";
-  import VideoPanel from "./VideoPanel.svelte";
   import { leave, unsaved } from "./unsaved.svelte";
 
   const api = useApi();
@@ -72,26 +69,6 @@
     }
     editor.dispatch({ changes: { from, to: end, insert: next.slice(from, nextEnd) } });
     body = next;
-  }
-  // The video of the note being edited, if it has one: its player gives the time to write into the text.
-  let panel = $state<VideoPanel>();
-  let has = $state(false);
-  let ready = $state(false);
-  // One function for the life of the editor, so the buttons made from the preview never keep an old one.
-  const seek = (seconds: number) => void panel?.seek(seconds);
-  /**
-   * Writes the video's time, `[m:ss]`, after the cursor, as one step of the editor's undo. With no player yet, one is
-   * asked for instead.
-   */
-  function insertTime() {
-    if (!editor || view !== "edit") return;
-    if (!ready) {
-      panel?.loadPlayer();
-      return;
-    }
-    const change = insertTimeChange(editor.state, panel?.currentTime() ?? 0);
-    if (change) editor.dispatch(change);
-    editor.focus();
   }
   const uid = $props.id();
   let view = $state<NoteView>(loadNoteView());
@@ -145,7 +122,6 @@
 
   const mac = navigator.platform.startsWith("Mac");
   const saveKeys = mac ? "Cmd+S" : "Ctrl+S";
-  const timeKeys = mac ? "Option+T" : "Alt+T";
   let root: HTMLElement;
   const cancel = () => leave(() => close(false));
 
@@ -153,13 +129,6 @@
     // The webview's own "save page" never applies here.
     const chord = isSaveChord(event, mac);
     const inside = event.target instanceof Node && root.contains(event.target);
-    if (has && !busy && (inside || event.target === document.body) && isInsertTimeChord(event) && !surroundings(event.target).overlay) {
-      // Before the text editor sees it, which would type the Mac's character for this key.
-      event.preventDefault();
-      event.stopPropagation();
-      insertTime();
-      return;
-    }
     const action = editorKey(event, { busy, mac }, { ...surroundings(event.target), inside });
     if (chord || action) event.preventDefault();
     if (action === "save") save();
@@ -200,9 +169,7 @@
 <article class="panel" bind:this={root}>
   <h3>{start ? t("note.edit") : t("note.new")}</h3>
   <label>{t("note.title")} <input class="field" type="text" dir="auto" bind:value={title} placeholder={noteTitle("", body, t("note.untitled"))} /></label>
-  <!-- With a video, the player and transcript are beside the text in a wide window (app.css). -->
-  <div class={has ? "split video-edit" : ""}>
-  {#if start}<div class="video-column mt-3"><VideoPanel bind:this={panel} bind:has bind:ready layout="editor" noteTitle={title} text={body} itemId={start.id} /></div>{/if}
+  <div>
   <div class="min-w-0">
   <div class="mb-2 mt-3 flex flex-wrap items-center gap-1.5">
     <div class="flex gap-1.5" role="tablist" aria-label={t("note.views")}>
@@ -228,9 +195,6 @@
           {#if Icon}<Icon size={16} />{:else}<strong>B</strong>{/if}
         </button>
       {/each}
-      {#if has}
-        <button class="tool-btn" type="button" aria-label={t("video.insertTime")} title="{t("video.insertTime")} ({timeKeys})" aria-keyshortcuts="Alt+T" onclick={insertTime}><Clock size={16} /></button>
-      {/if}
       <select class="select-field" aria-label={t("note.insertCode")} onchange={insertBlock}>
         <option value="" disabled selected>{t("note.codeBlock")}</option>
         {#each codeLanguages as { name, tag }}
@@ -250,7 +214,7 @@
     class:hidden={view !== "preview"}
     tabindex="0"
     class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
-  >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} change={changeBody} {draftNotes} onNotes={holdNotes} seek={has ? seek : undefined} />{/if}</div>
+  >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} change={changeBody} {draftNotes} onNotes={holdNotes} />{/if}</div>
   <div>{t("editor.tags")} <TagInput bind:tags /></div>
   </div>
   </div>
@@ -264,5 +228,5 @@
       <Save size={16} /> {t("common.save")}
     </button>
   </div>
-  <p class="text-muted text-[.8rem]">{t("note.keys", { keys: saveKeys })}{#if has}{" "}{t("note.keys.video", { keys: timeKeys })}{/if}</p>
+  <p class="text-muted text-[.8rem]">{t("note.keys", { keys: saveKeys })}</p>
 </article>

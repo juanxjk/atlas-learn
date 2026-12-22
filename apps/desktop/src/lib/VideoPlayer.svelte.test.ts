@@ -20,11 +20,11 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
 
 const ID = "dQw4w9WgXcQ";
 const mounted: ReturnType<typeof mount>[] = [];
-type Props = { itemId: number; videoId: string; ontime?: (s: number) => void; ready?: boolean };
+type Props = { spot: string; videoId: string; ontime?: (s: number) => void; ready?: boolean };
 
 function open(props: Partial<Props> = {}) {
   const target = document.body.appendChild(document.createElement("div"));
-  const state = $state<Props>({ itemId: 1, videoId: ID, ...props });
+  const state = $state<Props>({ spot: "1", videoId: ID, ...props });
   const component = mount(VideoPlayer, { target, props: state });
   mounted.push(component);
   return { target, state, component };
@@ -138,15 +138,15 @@ describe("the iframe", () => {
   });
 
   it("is asked once per session for every note of the profile, and again in another profile", () => {
-    const first = open({ itemId: 1 });
+    const first = open({ spot: "1" });
     load(first.target);
     agree();
-    const other = open({ itemId: 2 });
+    const other = open({ spot: "2" });
     load(other.target);
     expect(dialog()).toBeNull();
     expect(iframe(other.target)).not.toBeNull();
     profiles.list = { active: "other", profiles: [] } as unknown as typeof profiles.list;
-    const elsewhere = open({ itemId: 1 });
+    const elsewhere = open({ spot: "1" });
     load(elsewhere.target);
     expect(dialog()).not.toBeNull();
     expect(iframe(elsewhere.target)).toBeNull();
@@ -187,7 +187,7 @@ describe("the iframe", () => {
     const win = frame.contentWindow!;
     message(info(3), { source: win });
     expect(times).toEqual([3]);
-    state.itemId = 2;
+    state.spot = "2";
     flushSync();
     expect(iframe(target)).toBeNull();
     expect(dialog()).toBeNull();
@@ -327,7 +327,7 @@ describe("seek and the time", () => {
     // A player that has not started says 0, which does not lose the place.
     message(info(0), { source: iframe(again.target)!.contentWindow });
     expect((again.component as unknown as Player).currentTime()).toBe(93.2);
-    expect(open({ itemId: 2 }).target.querySelector("iframe")).toBeNull();
+    expect(open({ spot: "2" }).target.querySelector("iframe")).toBeNull();
   });
 
   it("starts again where it was when the frame loads a second time, as when the list moves it", () => {

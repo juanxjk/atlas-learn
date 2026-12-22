@@ -179,10 +179,10 @@ describe("the few things a person is told about a video", () => {
     setLocale("en");
     const say = (code: string) => failure({ message: "x", code, params: {} }).message;
     for (const code of ["video_offline", "video_timeout", "video_insecure"]) expect(say(code)).toBe("Couldn't reach YouTube. Check your internet connection and try again.");
-    for (const code of ["not_found", "unavailable", "restricted", "no_captions", "malformed", "too_large", "too_long", "rate_limited"]) expect(say(`video_${code}`), code).toBe("Couldn't get captions for this video. Try again later, or paste the transcript yourself.");
+    for (const code of ["not_found", "unavailable", "restricted", "no_captions", "malformed", "too_large", "too_long", "rate_limited"]) expect(say(`video_${code}`), code).toBe("Couldn't get a transcript for this video. YouTube may not have one, or you may be offline.");
     for (const code of ["empty", "not_youtube", "playlist", "bad_id"]) expect(say(`video_link_${code}`)).toBe("This isn't a link to a YouTube video.");
     for (const message of ["a transcript cannot contain control characters", "a transcript has at most 20000 lines", "a transcript has at most 1000000 characters", "a caption has a time that cannot be read"]) {
-      expect(failure({ message, code: "rejected" }).message, message).toContain("Show transcript");
+      expect(failure({ message, code: "rejected" }).message, message).toBe("Couldn't get a transcript for this video. YouTube may not have one, or you may be offline.");
     }
   });
 });
