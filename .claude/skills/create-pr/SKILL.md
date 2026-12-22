@@ -5,7 +5,7 @@ description: Open a pull request for Atlas Learn with the project's fixed templa
 
 # Create a pull request
 
-For contributors and maintainers. The template is `.github/pull_request_template.md`: GitHub fills it in by itself on the web, and this skill fills it in properly from the command line. Commit rules are in the `semantic-commit` skill and `AGENTS.md`. Only open a PR when the user asked for it.
+For contributors and maintainers. The template is `.github/pull_request_template.md`: GitHub fills it in by itself on the web, and this skill fills it in properly from the command line. Commit rules are in the `semantic-commit` skill. Only open a PR when the user asked for it.
 
 ## 1. Check the branch
 
@@ -37,7 +37,7 @@ Look at `git diff origin/dev...HEAD --stat` and confirm:
 - A change to anything released on `main` follows the compatibility rule in `AGENTS.md` (migration, test, backup).
 - A behavior or design change updates `docs/` in the same PR.
 - A change people using the app can see has its help article in all three languages (`write-help-article`), or the plan says `n/a` and why.
-- Critical work (runs code, handles secrets or network traffic, can lose or mix user data, changes the database schema) has had the Opus security and performance review. If not, stop and tell the user.
+- Critical work (as `AGENTS.md` defines it) has had the Opus security and performance review. If not, stop and tell the user.
 - Nothing from `worktrees/`, `documentation` or `plans-*`, and no secrets or local settings (`.claude/settings.local.json`).
 
 ## 4. Write the PR
