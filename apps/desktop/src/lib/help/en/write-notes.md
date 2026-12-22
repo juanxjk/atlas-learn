@@ -25,3 +25,8 @@ You can skip the title. The note is then named after the first line of its text,
 - When you read a topic, each code block shows **Open in editor**, and a Lua or JavaScript block also shows **Run**. What the code prints appears under the block. Nothing runs until you press **Run**.
 - **Open in editor** takes Lua and JavaScript to the **Scratchpad**, and other languages to a new code item in the same topic.
 - If the note came from somewhere else, such as an imported study, read the code and tick **I have read this code and want to run or open it** first.
+
+## Close the app
+
+- If you close the app while something is not saved, it asks first. Choose **Keep editing** to go back, or **Close without saving**.
+- On a Mac, Quit in the app's menu asks too, but quitting from the Dock, logging out or shutting down does not.
