@@ -91,6 +91,10 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - A new Settings screen, opened from the sidebar, holds the color theme, language and profile switcher, which used to sit in the sidebar.
 - The app starts even if no profile can be opened, for example when a profile is on a drive that is not connected, and shows the Profiles screen.
 
+### Removed
+
+- The notice about AI-written code, on the About screen and in the README.
+
 ### Fixed
 
 - A quick run no longer makes the output, Run and Stop flicker, in the code editor or under a note's code.

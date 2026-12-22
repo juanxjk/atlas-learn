@@ -433,8 +433,6 @@ export const es: Record<Entry, string> = {
   "about.tagline": "Una app de escritorio de código abierto para estudiar con notas, tarjetas rápidas y preguntas de opción múltiple.",
   "about.alphaTitle": "Fase alfa.",
   "about.alpha": "Atlas Learn no está terminada. Espera errores y cambios que rompan la compatibilidad, incluso en tus datos guardados, y no confíes en ella para nada que no puedas perder.",
-  "about.vibeTitle": "App hecha con vibe coding.",
-  "about.vibe": "El código lo escribe sobre todo un agente de programación con IA, dirigido por una persona. No ha pasado por una revisión de código independiente ni por una auditoría de seguridad. Úsala bajo tu propio riesgo.",
   "about.author": "Autor",
   "about.source": "Código fuente",
   "about.license": "Licencia",

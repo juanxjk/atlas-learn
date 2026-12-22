@@ -9,9 +9,6 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 > [!WARNING]
 > **Alpha stage.** Atlas Learn is unfinished. Expect bugs and breaking changes, including to your saved data, and don't rely on it for anything you can't lose.
 
-> [!CAUTION]
-> **Vibe-coded app.** The code is written mostly by an AI coding agent, directed by a person. It has had no independent code review or security audit. Use it at your own risk.
-
 ## Features
 
 - **Notes** in Markdown, with formulas and colored code, organized in topics inside topics.

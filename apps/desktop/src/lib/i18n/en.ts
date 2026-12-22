@@ -433,8 +433,6 @@ export const en = {
   "about.tagline": "An open-source desktop app for studying with notes, quick cards and multiple-choice questions.",
   "about.alphaTitle": "Alpha stage.",
   "about.alpha": "Atlas Learn is unfinished. Expect bugs and breaking changes, including to your saved data, and don't rely on it for anything you can't lose.",
-  "about.vibeTitle": "Vibe-coded app.",
-  "about.vibe": "The code is written mostly by an AI coding agent, directed by a person. It has had no independent code review or security audit. Use it at your own risk.",
   "about.author": "Author",
   "about.source": "Source code",
   "about.license": "License",
