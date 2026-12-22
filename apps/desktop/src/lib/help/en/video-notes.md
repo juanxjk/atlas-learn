@@ -11,15 +11,15 @@ Dailymotion videos do not play inside the note: you see their title and picture 
 
 ## Watch the video
 
-Before it plays, a video shows its title and picture. To get them the app asks YouTube, which sees your network address and which video it is. You can turn this off in Settings, under Privacy: nothing is then asked until you press a button.
+Before it plays, a video shows its title and picture. The app gets them on its own, without a click, when a note with a video is on screen, also while you preview a note you are writing. It asks the site of that video (YouTube, Vimeo, Dailymotion or Rumble), which sees your network address and which video it is. This is on by default. You can turn it off in **Settings**, under **Privacy**: then nothing is asked until you press a video. For the link of a Rumble video's page, pressing it also gets the title and picture from Rumble.
 
-The video stays off until you choose **Load player**. Loading it connects to YouTube and Google, which can see your network address and which video you opened. The player can keep its own cookies inside the app's window.
+A video does not play until you ask: press it, choose **Load player**, or click a time in the note or in the transcript. This loads the player of its site (YouTube, Vimeo or Rumble), which connects to that site, and for YouTube also to Google. They can see your network address and which video you opened. The player may contact other services of its own and can keep its own cookies inside the app's window. A Dailymotion video opens in your browser instead.
 
 The video starts again where you left it until you close the app.
 
 ## Read the transcript
 
-Under a video, choose **Transcript** to read what is said. The app asks YouTube for it only then: YouTube sees your network address and which video it is, and nothing else is sent. Once you have it, it stays with the note.
+Under a YouTube video, choose **Transcript** to read what is said. The app asks YouTube for it only then: YouTube sees your network address and which video it is. Your notes are never sent. Once you have it, it stays with the note.
 
 - Type in the box to find a line.
 - Click a line with a time to jump to that moment in the video.

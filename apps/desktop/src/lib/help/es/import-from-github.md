@@ -25,7 +25,7 @@ Solo se guarda tu propio contenido. El contenido que venía con la app o de un e
 ## Conviene saber
 
 - El enlace debe ser de un repositorio público en github.com. Los repositorios privados no se admiten.
-- Solo se contacta con GitHub, y únicamente para descargar ese repositorio. No se envía nada tuyo.
+- Solo se contacta con GitHub, y únicamente para descargar ese repositorio. Ve tu dirección de red y qué repositorio pediste. Tus notas nunca se envían.
 - No se guarda nada hasta que eliges **Importar como perfil nuevo**.
 - Un estudio puede incluir desafíos de código y archivos de código. Nada se ejecuta al importar, y antes de ejecutar un desafío se te pide confirmar que leíste su código.
 - Si algo falla, el mensaje dice qué es: un enlace que no es válido, un repositorio que no es un estudio, o un archivo que no sigue el formato de importación.
