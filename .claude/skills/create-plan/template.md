@@ -26,7 +26,7 @@ Full example JSON, field table, `version` decision and handling of older files, 
 - Released versions affected, the migration for each and its test (compatibility rule in `AGENTS.md`), or `n/a: not released`.
 
 - Tables and columns added or changed, and why.
-- `PRAGMA user_version` from N to N+1. Snapshot before migrating. Test: migrate a database at version N.
+- After a release only (unreleased shapes change in place): `PRAGMA user_version` from N to N+1. Snapshot before migrating. Test: migrate a database at version N.
 - `atlas-learn-mcp` with an older or newer schema: refuses with a clear message.
 - Existing data: kept, converted or discarded (prototype databases only, stated plainly).
 

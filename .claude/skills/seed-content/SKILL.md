@@ -1,6 +1,6 @@
 ---
 name: seed-content
-description: Add or change the example studies that ship with Atlas Learn (crates/core/seeds/*.json). Use when asked to add a seed, example study, starter content or sample topic, or to fix content in an existing seed.
+description: Add or change the example studies that ship with Atlas Learn (crates/core/seeds/*.json). Use when asked to add a seed, example study, starter content, sample topic or coding challenge, or to fix content in an existing seed or shipped challenge.
 ---
 
 # Seed content
@@ -17,6 +17,8 @@ Seeds are ordinary import payloads, loaded through the same `Db::import` as any 
 - Give every item a stable `key`, so later fixes update instead of duplicating.
 - Content stays in the language it was written in; the current seeds are English.
 - Write it in your own words. Do not copy or closely paraphrase text, exercises or code from books, courses, docs or repositories, even open ones: their licenses (often CC-BY-SA or GPL) could bind the app. If you must reuse something, check its license first and ask the user unless it is permissive, and keep the attribution.
+
+**Coding challenges** (`challenges-*.json`, see `docs/challenges.md`): every shipped challenge needs reference solutions in Lua and JavaScript in `crates/runner/tests/seed_challenges.rs`, never in the shipped files, and original wording.
 
 ## 2. Check the facts
 
