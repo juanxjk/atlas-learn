@@ -1,6 +1,6 @@
 # Import format
 
-This format is Atlas Learn's public contract. Everything uploaded must follow it, whether an AI agent produced it or you wrote it yourself. The `version` field lets the format change without breaking older files.
+This format is Atlas Learn's public contract. Everything uploaded must follow it, whether an AI agent produced it or you wrote it yourself. The `version` field (only `1` exists) is there so the format can change without breaking older files. An older app may refuse a newer file with a parse error that does not mention the version.
 
 ```json
 {

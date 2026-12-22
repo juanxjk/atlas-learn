@@ -21,7 +21,9 @@ Full example JSON, field table, `version` decision and handling of older files, 
 
 ## Data and migration
 
-<Or "No schema change.">
+<Or "No schema, stored data or released API change.">
+
+- Released versions affected, the migration for each and its test (compatibility rule in `AGENTS.md`), or `n/a: not released`.
 
 - Tables and columns added or changed, and why.
 - `PRAGMA user_version` from N to N+1. Snapshot before migrating. Test: migrate a database at version N.

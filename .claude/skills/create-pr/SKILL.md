@@ -34,6 +34,7 @@ Look at `git diff origin/dev...HEAD --stat` and confirm:
 - `CHANGELOG.md` has an entry under `[Unreleased]` for anything users or contributors would notice (1-2 lines, for users).
 - `ROADMAP.md` is ticked if a feature landed; `README.md` is updated if there is something new for public users.
 - Import format changes followed `contract-sync`.
+- A change to anything released on `main` follows the compatibility rule in `AGENTS.md` (migration, test, backup).
 - A behavior or design change updates `docs/` in the same PR.
 - A change people using the app can see has its help article in all three languages (`write-help-article`), or the plan says `n/a` and why.
 - Critical work (runs code, handles secrets or network traffic, can lose or mix user data, changes the database schema) has had the Opus security and performance review. If not, stop and tell the user.

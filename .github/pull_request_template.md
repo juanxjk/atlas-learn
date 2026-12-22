@@ -28,6 +28,7 @@
 - [ ] `ROADMAP.md` ticked or extended, if a feature lands
 - [ ] `README.md` updated, if there is something new for public users
 - [ ] Import format changes: the prompts in `prompts/` and the docs are in step
+- [ ] Released data or APIs: nothing released on `main` changes, or a tested migration comes with it (`AGENTS.md`)
 - [ ] Behavior or design change: the technical docs in `docs/` are updated in this PR
 - [ ] User-visible change: the help article is written in all three languages (`apps/desktop/src/lib/help/`)
 - [ ] Critical work (runs code, secrets or network, user data, database schema) had a security and performance review
