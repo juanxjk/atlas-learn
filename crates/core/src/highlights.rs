@@ -1265,6 +1265,29 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_generated_cases_as_the_interface_does() {
+        let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+            "../../../apps/desktop/src/lib/highlightRandomCases.json"
+        ))
+        .unwrap();
+        assert!(cases.len() >= 300);
+        for case in cases {
+            let body = case["body"].as_str().unwrap();
+            let read: Vec<serde_json::Value> = parse_markers(body)
+                .into_iter()
+                .map(|m| {
+                    serde_json::json!({
+                        "text": &body[m.text_from..m.text_to],
+                        "color": m.color.unwrap_or_default(),
+                        "id": m.id,
+                    })
+                })
+                .collect();
+            assert_eq!(serde_json::Value::from(read), case["markers"], "{body:?}");
+        }
+    }
+
+    #[test]
     fn dedupe_follows_the_parser_on_every_shared_case() {
         let cases: Vec<Case> = serde_json::from_str(include_str!(
             "../../../apps/desktop/src/lib/highlightCases.json"

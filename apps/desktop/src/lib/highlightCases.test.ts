@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import cases from "./highlightCases.json";
+import randomCases from "./highlightRandomCases.json";
 import { parseMarkers, stripIds } from "./highlightSyntax";
 
 // The same cases are checked against the Rust core (crates/core/src/highlights.rs), so both read
@@ -30,5 +31,13 @@ describe("shared highlight cases", () => {
         const body = c.body.replace(/\r\n/g, "\n").replace(/\n/g, eol);
         expect(parseMarkers(body).length, `${c.name} ${JSON.stringify(eol)}`).toBe(parseMarkers(c.body).length);
       }
+  });
+
+  it("reads the generated cases as recorded", () => {
+    for (const c of randomCases)
+      expect(
+        parseMarkers(c.body).map((m) => ({ text: c.body.slice(m.textFrom, m.textTo), color: m.color, id: m.id })),
+        JSON.stringify(c.body),
+      ).toEqual(c.markers);
   });
 });
