@@ -95,7 +95,7 @@ impl From<TransportError> for FetchError {
     }
 }
 
-fn ok(response: Response) -> Result<Vec<u8>, FetchError> {
+pub(crate) fn ok(response: Response) -> Result<Vec<u8>, FetchError> {
     match response.status {
         200 => Ok(response.body),
         401 | 403 => Err(FetchError::Restricted),
@@ -117,7 +117,7 @@ fn tidy(text: &str) -> String {
     spaced.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn title_of(body: &[u8]) -> Result<String, FetchError> {
+pub(crate) fn title_of(body: &[u8]) -> Result<String, FetchError> {
     let value: Value = serde_json::from_slice(body).map_err(|_| FetchError::Malformed)?;
     let title = value
         .get("title")

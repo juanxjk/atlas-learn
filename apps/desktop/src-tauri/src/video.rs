@@ -7,7 +7,8 @@ use std::sync::Mutex;
 
 use atlas_core::Error;
 use atlas_core::video_notes::{VideoNote, is_lang, is_video_id};
-use atlas_video::{FetchError, Https, LinkError, fetch_with_title};
+use atlas_video::{FetchError, Https, LinkError, fetch_preview, fetch_with_title};
+use serde::Serialize;
 
 use crate::{App, Failure, Reply, fail};
 
@@ -85,6 +86,27 @@ pub fn transcript(
         db.set_video(item_id, &video)?;
         db.video_of(item_id, video_id)?
             .ok_or_else(|| Error::Rejected("this note has no video".into()))
+    })
+}
+
+/// What a video shows before it plays.
+#[derive(Serialize)]
+pub struct VideoPreview {
+    title: String,
+    /// `data:image/jpeg;base64,…`, or nothing when there is no usable picture.
+    thumbnail: Option<String>,
+}
+
+/// The title and picture of a video, from YouTube; nothing is stored. Only the video id is sent. The interface
+/// asks for this by itself when the person has not turned previews off in Settings.
+pub fn preview(video_id: &str) -> Reply<VideoPreview> {
+    if !is_video_id(video_id) {
+        return Err(Error::Rejected("that is not a YouTube video id".into()).into());
+    }
+    let found = fetch_preview(&Https::new(), video_id)?;
+    Ok(VideoPreview {
+        title: found.title,
+        thumbnail: found.thumbnail,
     })
 }
 

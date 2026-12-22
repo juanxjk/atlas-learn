@@ -8,9 +8,11 @@
 pub mod fetch;
 mod http;
 pub mod link;
+pub mod preview;
 pub mod transport;
 
 pub use fetch::{FetchError, fetch_with_title};
 pub use http::Https;
 pub use link::{LinkError, parse_link};
+pub use preview::{Preview, fetch_preview};
 pub use transport::{MAX_BODY_BYTES, Response, Transport, TransportError};

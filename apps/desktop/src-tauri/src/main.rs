@@ -347,6 +347,12 @@ fn video_transcript(
     video::transcript(&app, &flight, &profile, item_id, &video_id, lang.as_deref())
 }
 
+/// The title and picture of a video, to show before it plays. Only the video id is sent.
+#[tauri::command(async)]
+fn video_preview(video_id: String) -> Reply<video::VideoPreview> {
+    video::preview(&video_id)
+}
+
 /// The notes of a note's highlights, kept apart from its text.
 #[tauri::command(async)]
 fn highlight_notes(app: State<App>, profile: String, item_id: i64) -> Reply<Vec<HighlightNote>> {
@@ -880,6 +886,7 @@ fn main() {
             create_note,
             update_note,
             video_transcript,
+            video_preview,
             highlight_notes,
             set_highlight_notes,
             create_highlight_cards,

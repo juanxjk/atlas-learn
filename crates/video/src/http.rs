@@ -1,4 +1,4 @@
-//! The real transport: HTTPS to `www.youtube.com`.
+//! The real transport: HTTPS to `www.youtube.com`, and to `i.ytimg.com/vi/` for a thumbnail.
 
 use std::io;
 use std::time::Duration;
@@ -16,6 +16,8 @@ const USER_AGENT: &str = "atlas-learn";
 const ACCEPT: &str = "application/json";
 /// The one host a request goes to.
 pub const HOST: &str = "www.youtube.com";
+/// The only other address asked: the pictures of videos.
+pub const THUMBNAIL_PREFIX: &str = "https://i.ytimg.com/vi/";
 
 /// Gets from YouTube over HTTPS. Redirects are never followed and a status is never an error, so
 /// the caller sees exactly what came back.
@@ -57,7 +59,10 @@ impl Default for Https {
 
 impl Https {
     fn check(&self, url: &str) -> Result<(), TransportError> {
-        if self.fixed_host && !url.starts_with(&format!("https://{HOST}/")) {
+        if self.fixed_host
+            && !url.starts_with(&format!("https://{HOST}/"))
+            && !url.starts_with(THUMBNAIL_PREFIX)
+        {
             return Err(TransportError::Insecure);
         }
         Ok(())
@@ -199,6 +204,10 @@ mod tests {
             "https://www.youtube.com@evil.test/oembed",
             "https://youtu.be/abcDEF_12-x",
             "https://www.youtube.com:8443/oembed",
+            "https://i.ytimg.com/other/x.jpg",
+            "https://i.ytimg.com.evil.com/vi/x.jpg",
+            "https://i.ytimg.com@evil.test/vi/x.jpg",
+            "http://i.ytimg.com/vi/x.jpg",
         ] {
             assert_eq!(real.get(url).err(), Some(TransportError::Insecure), "{url}");
         }
