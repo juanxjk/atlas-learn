@@ -18,13 +18,10 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Each challenge in a topic shows its example inputs and expected outputs, without revealing the hidden tests
 - [ ] Up and down arrows on each topic in the sidebar, to reorder it without opening its menu
 - [ ] A redesigned Import screen that is easier to follow
-- [ ] A redesigned topic view, where an icon on each item shows its type: note, card, question, challenge, drawing or code
 - [ ] A redesigned, better looking form for creating a new topic
-- [ ] A simple copy button on each note, next to Edit, explained only as "Copy as Markdown". It leaves out your highlight notes
 - [ ] Keep the settings of each exam, so a later score history can include it
 - [ ] Back up a profile and restore it
 - [ ] A warning before closing the window with unsaved text
-- [ ] Privacy text that says exactly what the app sends and to whom
 - [ ] License texts shipped with the app, with every bundled font checked
 - [ ] Settle what cannot easily change later: import format versions, the data format and the app's identifier
 - [ ] A security policy, install steps for unsigned builds, checksums and a link to releases
@@ -90,6 +87,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Save code with several files under a topic
 - [x] Import a study shared as a public GitHub repository, as a new profile
 - [x] Share a profile's content as a GitHub repository (export)
+- [x] Each item in a topic shows an icon for its type
+- [x] A copy button next to Edit on each note ("Copy as Markdown"), which leaves out your highlight notes
 
 ## Code practice
 
@@ -113,6 +112,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Color themes built in: light, dark, black-and-white (Vercel style), GitHub style and colorful
 - [x] English, Brazilian Portuguese and Spanish
 - [x] Command picker opened with Cmd+K or Ctrl+K, like in VS Code, to find and run any action
+- [x] Privacy text that says exactly what the app sends and to whom
 
 ## Releases and project
 

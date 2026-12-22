@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Each item in a topic shows an icon for its type: note, card, question, challenge, drawing or code.
 - For contributors: `pnpm seed:refresh` reloads the example studies into the default profile's database, keeping the old file.
 - Atlas Learn is now free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later).
 - Run a Lua or JavaScript code block of a note right from the note, with its output under it, or open any code block in the Scratchpad or a new code item. Code from an imported note runs or opens only after you tick that you read it.
@@ -76,6 +77,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- Every note has a Copy as Markdown button next to Edit, keeping highlights and colors but not the highlight notes.
+- For contributors: once a version is released, any change to its data or APIs needs a tested migration, so releases never break each other.
 - Settings has a cleaner look: underlined tabs, settings grouped in rows, and switches for on/off options.
 - The Scratchpad, challenges and code items share one editor with a status bar (line, column, size), a wrap switch and text size keys. In a code item the files are tabs you can close and rename in place, the details fold away, new items start as `main.lua` with a title already filled in, and tags are pills.
 - Challenges, Scratchpad and Words now sit together on a new Study tools page, grouped by Programming and Languages. Import stays in the sidebar.
@@ -97,6 +100,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- Help, Settings and the README now say when the app goes online and which sites it contacts, including the video titles and pictures it fetches by itself.
 - A quick run no longer makes the output, Run and Stop flicker, in the code editor or under a note's code.
 - Text in a list or quote that also holds a code block can be highlighted again.
 - Importing many large items no longer freezes the app for many seconds.

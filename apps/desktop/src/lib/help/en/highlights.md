@@ -62,7 +62,7 @@ Every note can be highlighted: open a note, select some text and use the buttons
 
 ## Copy your note
 
-- The notes you write on highlights are kept apart from the text, so they never leave with a copy, an export or a search. Choose **Copy Markdown without notes** to copy the note's Markdown with its highlights and colors.
+- The notes you write on highlights are kept apart from the text, so they never leave with a copy, an export or a search. Choose **Copy as Markdown**, the button next to **Edit** under a note, to copy the note's Markdown with its highlights and colors.
 
 ## Good to know
 

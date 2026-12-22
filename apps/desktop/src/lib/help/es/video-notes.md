@@ -11,15 +11,15 @@ Los videos de Dailymotion no se reproducen dentro de la nota: ves su título y s
 
 ## Ver el video
 
-Antes de reproducirse, un video muestra su título y su imagen. Para obtenerlos, la app se los pide a YouTube, que ve tu dirección de red y qué video es. Puedes desactivarlo en Ajustes, en Privacidad: entonces no se pide nada hasta que pulses un botón.
+Antes de reproducirse, un video muestra su título y su imagen. La app los obtiene sola, sin ningún clic, cuando hay en pantalla una nota con un video, también en la vista previa de una nota que estás escribiendo. Se los pide al sitio del video (YouTube, Vimeo, Dailymotion o Rumble), que ve tu dirección de red y qué video es. Viene activado. Puedes desactivarlo en **Ajustes**, en **Privacidad**: entonces no se pide nada hasta que pulses un video. En el enlace de la página de un video de Rumble, al pulsarlo también se piden a Rumble el título y la imagen.
 
-El video queda apagado hasta que eliges **Cargar el reproductor**. Al cargarlo se conecta con YouTube y Google, que pueden ver tu dirección de red y qué video abriste. El reproductor puede guardar sus propias cookies dentro de la ventana de la app.
+Un video no se reproduce hasta que lo pides: púlsalo, elige **Cargar el reproductor** o haz clic en un tiempo de la nota o de la transcripción. Así se carga el reproductor de su sitio (YouTube, Vimeo o Rumble), que se conecta con ese sitio y, en YouTube, también con Google. Pueden ver tu dirección de red y qué video abriste. El reproductor puede contactar otros servicios propios y guardar sus propias cookies dentro de la ventana de la app. Un video de Dailymotion se abre en tu navegador.
 
 El video vuelve a empezar donde lo dejaste hasta que cierres la app.
 
 ## Leer la transcripción
 
-Bajo un video, elige **Transcripción** para leer lo que se dice. La app se la pide a YouTube solo entonces: YouTube ve tu dirección de red y qué video es, y no se envía nada más. Una vez obtenida, se queda con la nota.
+Bajo un video de YouTube, elige **Transcripción** para leer lo que se dice. La app se la pide a YouTube solo entonces: YouTube ve tu dirección de red y qué video es. Tus notas nunca se envían. Una vez obtenida, se queda con la nota.
 
 - Escribe en el cuadro para encontrar una línea.
 - Haz clic en una línea con tiempo para saltar a ese momento del video.

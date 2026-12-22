@@ -25,7 +25,7 @@ Only your own content is saved. Content that came with the app or from a GitHub 
 ## Good to know
 
 - The link must be a public repository on github.com. Private repositories are not supported.
-- Only GitHub is contacted, and only to download that one repository. Nothing of yours is sent.
+- Only GitHub is contacted, and only to download that one repository. It sees your network address and which repository you asked for. Your notes are never sent.
 - Nothing is saved until you choose **Import as a new profile**.
 - A study can include coding challenges and code files. Nothing runs when you import them, and before you run a challenge you are asked to confirm that you read its code.
 - If something is wrong, the message says what: a link that is not valid, a repository that is not a study, or a file that does not follow the import format.

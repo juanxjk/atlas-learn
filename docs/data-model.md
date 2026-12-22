@@ -5,7 +5,7 @@
 - The app gives every stored item its own ID.
 - An item may carry an optional `key`, chosen by its author and unique within its topic.
 - Importing a key that already exists in the topic updates that item and keeps its schedule. A new key adds an item.
-- A content hash is stored, to warn about exact duplicates, with or without a key.
+- Exact duplicates are counted at import, with or without a key, by comparing content fingerprints computed then; no hash is stored.
 
 ## History
 
@@ -25,12 +25,12 @@ Items can be edited in the app, through the same validation as imports. Notes ha
 
 ## Highlights
 
-A highlight is part of a note's `body`: a `==text==` marker with an optional attribute block that holds only a color and an opaque id, `{blue}`, `{id=k7f2m9qa}` or `{blue id=k7f2m9qa}` (syntax in [editor](editor.md#highlights)). The id is `[a-z0-9]{4,16}`. A highlight change is a note edit, so it creates an item revision and changes the content hash like any other edit, and the marker (with its color and id) is part of the body in an export. An id names one highlight: whenever a note's body is stored (`create_note`, `update_note`, an import that adds or replaces a note, and its preview), core keeps each id on its first marker only (`highlights::dedupe_ids`, through `db::stored_content`, before the comparison with the stored note, so the same payload imports again as unchanged, and before `prune`). A later marker with the same id, such as a highlighted passage copied in the editor, loses its `id=` and keeps its color, or loses its block; if taking the block out would change how the text reads (a letter right after it, or a literal `{blue}` that would become the block) it keeps an empty `{}`, and the visible text never changes. Core ignores the markers where they must not matter (`highlights.rs`): comparing and fingerprinting a note's body for re-import and update, and `search_items`. `undo_batch` keeps a note that was changed after the batch, highlights included, as for any edit.
+A highlight is part of a note's `body`: a `==text==` marker with an optional attribute block that holds only a color and an opaque id, `{blue}`, `{id=k7f2m9qa}` or `{blue id=k7f2m9qa}` (syntax in [editor](editor.md#highlights)). The id is `[a-z0-9]{4,16}`. A highlight change is a note edit, so it creates an item revision like any other edit, and the marker (with its color and id) is part of the body in an export. An id names one highlight: whenever a note's body is stored (`create_note`, `update_note`, an import that adds or replaces a note, and its preview), core keeps each id on its first marker only (`highlights::dedupe_ids`, through `db::stored_content`, before the comparison with the stored note, so the same payload imports again as unchanged, and before `prune`). A later marker with the same id, such as a highlighted passage copied in the editor, loses its `id=` and keeps its color, or loses its block; if taking the block out would change how the text reads (a letter right after it, or a literal `{blue}` that would become the block) it keeps an empty `{}`, and the visible text never changes. Core ignores the markers where they must not matter (`highlights.rs`): comparing and fingerprinting a note's body for re-import and update, and `search_items`. `undo_batch` keeps a note that was changed after the batch, highlights included, as for any edit.
 
 The note a person writes on a highlight, its learning status and the key of the card made from it are never in the text. They are kept in the `highlight_notes` table (`highlight_notes.rs`), under the highlight's id:
 
 - Columns: `item_id` (references `items`, `ON DELETE CASCADE`), `hid` (the id, 4 to 16 characters), `note` (empty when none), `status` (`''`, `study` or `known`, by a `CHECK` and `STATUSES`), `card_key` (empty, or the folded text the highlight's card was made under, written only by core); the primary key is `(item_id, hid)`. A row exists only while it has a note, a status or a card key. A schema-3 database made by an earlier development build may lack `status` and `card_key` (and have `note` with no default): when the app opens it, `ensure_highlight_columns` in `db.rs` adds the missing ones with `ALTER TABLE` (checked again inside a `BEGIN IMMEDIATE`, safe to run twice, no version bump). `Db::open_shared` never adds them; the MCP server only takes rows by `(item_id, hid)` when an import replaces a note, which works on either shape.
-- Like the learned mark, it is the user's own work: writing one creates no item revision, is not part of the content hash, and never reaches an export, the [import format](import-format.md), the MCP server or search. `update_note`, an update by `key` and a re-import never write to the table, apart from `prune` below; a note whose id is no longer in the text is simply not shown. Deleting the item deletes its highlight notes, and `undo_batch` keeps an item that has any.
+- Like the learned mark, it is the user's own work: writing one creates no item revision, is not part of the content fingerprint, and never reaches an export, the [import format](import-format.md), the MCP server or search. `update_note`, an update by `key` and a re-import never write to the table, apart from `prune` below; a note whose id is no longer in the text is simply not shown. Deleting the item deletes its highlight notes, and `undo_batch` keeps an item that has any.
 - `Db::highlight_notes(item_id)` lists them ordered by id, as `{id, note, status, card}` (`card` says a card key is kept; the key itself is not returned). `Db::set_highlight_notes(item_id, changes)` writes `{id, note?, status?}` in one `BEGIN IMMEDIATE` transaction, all or nothing: the item must be a note, each id must match `[a-z0-9]{4,16}`, each note is stored NFC and trimmed, on one line, with no control or invisible characters and at most 500 characters, and a status must be one of the three. A field that is given replaces the stored one (empty clears it) and one that is left out stays; a row left with no note, no status and no card key is deleted. At most 500 entries per call and 2000 per note. Saving the text of a note (`update_note`, or an import that replaces it) deletes, in the same transaction, the rows whose id the new text no longer names (`highlight_notes::prune`), so a removed highlight's note is really gone; the interface writes it back if the removal is undone.
 
 Cards from highlights (`highlight_cards.rs`):
@@ -43,14 +43,14 @@ Highlighted words (`highlight_words(topic?, after?, limit)`): every highlight of
 
 ## Video notes
 
-A note keeps the transcript of each YouTube video its text links to in the `video_transcripts` table (one row per note and video): the video id, its title, a language, where the transcript came from and the transcript. It is the person's own copy, like a highlight note: no revision, not in the content hash, never exported, imported, searched or returned by MCP; deleting the item deletes it and `undo_batch` keeps a note that has one. See [Video notes](video-notes.md).
+A note keeps the transcript of each YouTube video its text links to in the `video_transcripts` table (one row per note and video): the video id, its title, a language, where the transcript came from and the transcript. It is the person's own copy, like a highlight note: no revision, not in the content fingerprint, never exported, imported, searched or returned by MCP; deleting the item deletes it and `undo_batch` keeps a note that has one. See [Video notes](video-notes.md).
 
 ## Learned state
 
 A note, a quick card or a multiple-choice question can be marked as **learned**. This is the user's own progress, not content.
 
 - Stored in the `learned` table: `item_id` (primary key, references `items`, `ON DELETE CASCADE`) and `at`, the time it was first marked. A row means learned; no row means active.
-- It is a separate table, so marking creates no item revision, is not part of the content hash, and never reaches an export or the [import format](import-format.md). Importing never sets it, and an update by `key` or an edit in the app keeps it.
+- It is a separate table, so marking creates no item revision, is not part of the content fingerprint, and never reaches an export or the [import format](import-format.md). Importing never sets it, and an update by `key` or an edit in the app keeps it.
 - It does not touch the schedule or the review log. Drawings and challenges cannot be marked yet.
 - `set_learned` changes at most 500 items per call and refuses a missing id or an unsupported kind, all or nothing.
 
@@ -72,6 +72,7 @@ Each [profile](profiles.md) is a folder whose `profile.db` is a separate SQLite 
 
 - The database is copied before every migration (see Sharing the database), keeping the newest three. Planned: copies on a schedule. Moving a profile does not move its `backups/` folder yet.
 - Planned: export a topic or the whole library in the [import format](import-format.md), including keys; a full export may also include the review log.
-- A file with a newer format `version` than the app supports is rejected with a clear message.
+- An import with a `version` other than 1 is refused. The file is read strictly before the version is checked, so a newer file with an unknown field or item type gets that parse error, not a message to update the app.
+- A database of a newer schema is refused, unchanged. Stored item JSON is read with the same strict types: an unknown field or item type under a known schema version fails whole lists as unreadable data.
 
 Where a profile's folder lives is recorded in the app database, not in the profile: see [The app database](profiles.md#the-app-database) for its schema. The schema of each profile database is unchanged.

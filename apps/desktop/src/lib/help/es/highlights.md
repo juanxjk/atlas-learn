@@ -62,7 +62,7 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 
 ## Copia tu nota
 
-- Las notas que escribes en los resaltados se guardan aparte del texto, así que nunca salen con una copia, una exportación o una búsqueda. Elige **Copiar Markdown sin notas** para copiar el Markdown de la nota con los resaltados y los colores.
+- Las notas que escribes en los resaltados se guardan aparte del texto, así que nunca salen con una copia, una exportación o una búsqueda. Elige **Copiar como Markdown**, el botón junto a **Editar** debajo de la nota, para copiar el Markdown de la nota con los resaltados y los colores.
 
 ## Bueno saber
 

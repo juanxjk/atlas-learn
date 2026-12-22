@@ -11,27 +11,24 @@ A schema change needs an approved plan with the "Data and migration" section fil
 
 In `crates/core/src/db.rs`:
 
-- `SCHEMA` creates every table; `SCHEMA_VERSION` is `1` and is stored in `PRAGMA user_version`.
-- `Db::init` reads `user_version`: `0` (new file) runs `SCHEMA` and sets the version in one transaction; `SCHEMA_VERSION` opens as is; any other value is refused with `Error::Rejected`.
-
-What does **not** exist yet, so the first schema change must build it:
-
-- No migration code: there is no step from version 1 to 2.
-- No backup or snapshot before migrating (the design asks for one).
-- No MCP program (`atlas-learn-mcp` is planned) to refuse an older or newer schema.
-- The refusal message does not yet distinguish an older database from a newer one.
+- `SCHEMA` creates every table; `SCHEMA_VERSION` (now `3`) is stored in `PRAGMA user_version`.
+- `Db::init` runs `SCHEMA` on a new file, migrates versions 1 and 2 after a snapshot (`snapshot`, in `backups/` beside the file), and refuses any other version. `Db::open_shared` (the MCP server) never migrates and accepts only the current version.
+- Some shapes of development builds are still repaired on every open, with no version bump (`ensure_topic_position`, `ensure_highlight_columns`).
+- The app database (`app_db.rs`, its own `VERSION`) has no migration or backup yet: its first change must build both.
 
 ## Steps
 
-1. Change `SCHEMA` so a new database is created directly at the new version, and bump `SCHEMA_VERSION`.
-2. Add a migration from each older version, run by `init` before the database is used: one step per version (`1 => 2`, later `2 => 3`), each in a single transaction that also sets `user_version`. Use `ALTER TABLE` where SQLite allows it; otherwise create the new table, copy, drop, rename. Keep `foreign_keys` in mind during table rebuilds.
-3. Before migrating a file database, back it up next to it, for example with SQLite's `VACUUM INTO '<file>.v<N>.bak'`, and stop if the backup fails. `Db::in_memory()` has nothing to back up. Decide in the plan how many backups to keep.
+Whether a migration is needed follows the compatibility rule in `AGENTS.md` ("Branches and documentation"): only versions released on `main` are migrated from; unreleased shapes change in place.
+
+1. Change `SCHEMA` so a new database is created directly at the new version. After a release, bump `SCHEMA_VERSION`, for a change of stored JSON shape too.
+2. Add one step per version, run by `init` before the database is used, in a transaction that reads `user_version` again after taking the write lock and sets the new one. Use `ALTER TABLE` where SQLite allows it; otherwise create the new table, copy, drop, rename. Keep `foreign_keys` in mind during table rebuilds. Do not add unversioned repairs for released shapes.
+3. Keep the snapshot before migrating, and stop if it fails.
 4. Only the app migrates. A newer version than the app knows stays refused, with a message telling the user to update the app.
 5. If item content (the JSON in `items.content` and `item_revisions.content`) changes shape, that is also an import contract change: see `contract-sync`.
 
 ## Tests (in `crates/core/tests/`, see `create-test`)
 
-- Build a database at the previous version with the old `SCHEMA` text (copied into the test as a fixture), fill it with some rows, open it with `Db::open`, and check `user_version`, the new columns and that every old row survived.
+- Build a database at each released version from a frozen copy of that release's `SCHEMA` (a fixture in the test, never cut from the current text), fill it with some rows, open it with `Db::open`, and check `user_version`, the new columns and that every old row survived.
 - Opening twice migrates once.
 - A database with a higher `user_version` is refused and left unchanged.
 - The backup file exists and opens at the old version.
@@ -39,4 +36,4 @@ What does **not** exist yet, so the first schema change must build it:
 
 ## Check by hand
 
-Run the app (`run-app`) against a copy of a temporary database made by the previous build. Never test a migration on the real database, and never delete user data to "fix" a migration: prototype databases may only be discarded if the plan says so plainly.
+Run the app (`run-app`) against a copy of a temporary database made by the previous build. Never test a migration on the real database, and never delete user data to "fix" a migration: only databases of unreleased builds may be discarded, and only if the plan says so plainly.

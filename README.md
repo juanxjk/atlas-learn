@@ -4,7 +4,7 @@
 
 **Organize what you study, then drill it until it sticks.**
 
-Atlas Learn is an open-source desktop app that keeps your study material in one place and helps you review it. Your data stays on your computer, with no account needed.
+Atlas Learn is an open-source desktop app that keeps your study material in one place and helps you review it. Your data stays on your computer, with no account needed. The app goes online only for videos in notes and to import studies from GitHub (see below).
 
 > [!WARNING]
 > **Alpha stage.** Atlas Learn is unfinished. Expect bugs and breaking changes, including to your saved data, and don't rely on it for anything you can't lose.
@@ -14,7 +14,7 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 - **Notes** in Markdown, with formulas and colored code, organized in topics inside topics.
 - **Cards and multiple-choice questions**, drilled with spaced repetition, which brings weak spots back sooner. A wrong answer comes with an explanation. Mark what you already know as learned to leave it out of drills and exams.
 - **Exams** with a score and a review of your answers.
-- **Videos** in your notes: put a YouTube, Vimeo, Dailymotion or Rumble link on its own line and watch it there. Get a YouTube transcript only if you want it.
+- **Videos** in your notes: put a YouTube, Vimeo, Dailymotion or Rumble link on its own line and watch it there (Dailymotion videos open in your browser). Get a YouTube transcript only if you want it.
 - **Highlights** in your notes, with comments. Track the words you are learning and turn them into cards.
 - **Drawings** with the built-in Excalidraw editor, offline. Paste Mermaid text to get an editable diagram.
 - **Coding practice** in Lua and JavaScript: a scratchpad, runnable code files saved in your topics, and 31 challenges checked against hidden tests.
@@ -25,6 +25,15 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 Scripts run on your computer, only when you ask. They get no file or network functions, but this is not a full sandbox. Code from someone else, such as a shared study or an AI agent, never runs on import, and the app asks you to read it before you run it. Only run code you understand.
 
 See the [roadmap](ROADMAP.md) for what comes next and the [changelog](CHANGELOG.md) for what changed.
+
+## What goes online
+
+- **Video titles and pictures** are fetched from YouTube, Vimeo, Dailymotion or Rumble as soon as a note with a video is shown. This is on by default; turn it off in Settings, Privacy.
+- **Playing a video** loads its site's player, which connects to that site (and, for YouTube, to Google) and may contact other services of its own.
+- **Transcripts** are asked of YouTube, and **studies** are downloaded from GitHub, only when you press the button.
+- Some buttons open a web page in your browser: a Dailymotion video, the project and its author.
+
+The app never sends your notes. An AI agent you use with it may send what it reads to its own service.
 
 ## Bring your own AI
 
