@@ -2,7 +2,39 @@
 
 What Atlas Learn does and what is still to come. It is an alpha: plans can change, and there are no dates.
 
+Open tasks are listed by the version they are planned for, and checked ones by area. Some version 0.2 tasks are large and may move to a later version.
+
 A box is checked when the feature is in the `dev` branch. It does not mean it is finished or well tested.
+
+## Version 0.1
+
+- [ ] First tested downloads for Linux, Windows and macOS
+- [ ] Help guides for every feature
+- [ ] Delete notes, cards and questions, with a trash
+- [ ] Highlight marks written inside code in lists and quotes stay plain code
+
+## Version 0.2
+
+- [ ] Undo an import made from a file or pasted text
+- [ ] Exam time limit, pass mark, score history and breakdown by subtopic
+- [ ] Seeking on Dailymotion and Rumble videos, writing the current video time into a note, highlights on transcript lines, and searching all notes by transcript
+- [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
+- [ ] Math graph plotter with sliders, opened from the formulas in notes
+- [ ] Backup and export
+- [ ] Export and import a whole profile as a single zip file
+- [ ] Delete a profile, with a safeguard against doing it by mistake
+- [ ] A progress bar and a cancel button when a large profile is copied to another folder
+- [ ] Remember which version of the app last saved each profile, and warn before opening data from a newer or older one
+- [ ] Run and open code in cards and questions, in drills and exams too
+- [ ] Stronger isolation for running code from other people
+- [ ] Run Python code
+- [ ] Music theory tools
+- [ ] Sheet music editor and player
+- [ ] Optional note review with your own OpenRouter key
+- [ ] Color themes from an external provider
+- [ ] Your OpenRouter key in Settings
+- [ ] Full keyboard access and clearer feedback for colour-blind users
+- [ ] Signed installers
 
 ## Studying
 
@@ -10,15 +42,11 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Drilling with spaced repetition, with an explanation when you get one wrong
 - [x] Exam mode with a score and review at the end
 - [x] Example studies: basic math, Python, JavaScript, Rust and Lua for beginners, and reading texts in English and Spanish
-- [ ] Exam time limit, pass mark, score history and breakdown by subtopic
 - [x] Keyboard shortcuts for drilling and editing
 - [x] Skip an item during a drill
 - [x] Highlights for any subject: highlight terms and phrases in a note, in colors, with notes, and keep them when the text is edited
 - [x] Videos in notes: a YouTube, Vimeo, Dailymotion or Rumble link on its own line becomes a video, with a YouTube transcript on demand, and jump to any moment
-- [ ] Seeking on Dailymotion and Rumble videos, writing the current video time into a note, highlights on transcript lines, and searching all notes by transcript
 - [x] Vocabulary from highlights: mark words to learn or known, count them, see all your highlights, and make cards from them
-- [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
-- [ ] Math graph plotter with sliders, opened from the formulas in notes (planned for version 0.2)
 
 ## Organizing and writing
 
@@ -35,16 +63,10 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Drawings with the Excalidraw editor, saved under a topic
 - [x] Turn Mermaid text into editable drawings
 - [x] List the licenses of everything the app uses in the About page
-- [ ] Delete items, with a trash, and undo an import
 - [x] Friendlier code editor: Tab indent, auto-closing brackets, suggestions and search
 - [x] Save code with several files under a topic
 - [x] Import a study shared as a public GitHub repository, as a new profile
 - [x] Share a profile's content as a GitHub repository (export)
-- [ ] Backup and export
-- [ ] Export and import a whole profile as a single zip file
-- [ ] Delete a profile, with a safeguard against doing it by mistake
-- [ ] A progress bar and a cancel button when a large profile is copied to another folder
-- [ ] Remember which version of the app last saved each profile, and warn before opening data from a newer or older one
 
 ## Code practice
 
@@ -53,20 +75,11 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Ready-made Lua and JavaScript examples to start from in the code editor
 - [x] Coding challenges that check your answer and time it
 - [x] Run or open the code blocks of a note from the note itself
-- [ ] Run and open code in cards and questions, in drills and exams too
-- [ ] Stronger isolation for running code from other people
-- [ ] Python
-
-## Music theory
-
-- [ ] Music theory tools
-- [ ] Sheet music editor and player
 
 ## Working with AI
 
 - [x] Import content, with a ready-made prompt for your own AI agent
 - [x] Import instructions for one category only, in the language you choose
-- [ ] Optional note review with your own OpenRouter key
 - [x] Let AI agents add content directly (MCP)
 - [x] Undo what an AI agent imported, and switch agent reading and writing off for each profile
 
@@ -74,18 +87,12 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 
 - [x] About page
 - [x] Help section with guides in three languages
-- [ ] Help guides for every feature
 - [x] Color themes built in: light, dark, black-and-white (Vercel style), GitHub style and colorful
-- [ ] Color themes from an external provider
-- [ ] Your OpenRouter key in Settings
 - [x] English, Brazilian Portuguese and Spanish
 - [x] Command picker opened with Cmd+K or Ctrl+K, like in VS Code, to find and run any action
-- [ ] Full keyboard access and clearer feedback for colour-blind users
 
 ## Releases and project
 
 - [x] Automatic checks on Linux, Windows and macOS
 - [x] Manual workflow to build installers
-- [ ] First tested downloads for Linux, Windows and macOS
-- [ ] Signed installers
 - [x] Choose a license
