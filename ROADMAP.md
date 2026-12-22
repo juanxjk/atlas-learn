@@ -13,7 +13,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Help guides for every feature
 - [ ] Delete notes, cards, questions, challenges, drawings and code, with a trash
 - [ ] Highlight marks written inside code in lists and quotes stay plain code
-- [ ] A better challenges page: pick which example challenges to add to your list, instead of adding them all, and import new ones made by an AI agent, including agents connected directly (MCP)
+- [ ] A better challenges page: pick which example challenges to add to your list, instead of adding them all, and import new ones made by an AI agent, including agents connected directly (MCP). Each challenge stays an item of its topic, and the page under Study tools only gathers them all
 - [ ] Keep the settings of each exam, so a later score history can include it
 - [ ] Back up a profile and restore it
 - [ ] A warning before closing the window with unsaved text
@@ -38,7 +38,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Stronger isolation for running code from other people
 - [ ] Run Python code
 - [ ] History of your solutions to a coding challenge: when you change one, offer to keep it as another version, and track how long each version takes to run, with a chart that compares all versions to see which performs best
-- [ ] Challenge creator: design your own coding challenge in the app, with its description and tests, and edit it later
+- [ ] Challenge creator: design your own coding challenge inside a topic, with its description and tests, and edit it later
 - [ ] Several files in the challenge editor, for challenges that need the code split up
 - [ ] Load test: run the same script many times and show statistics of its performance, such as the fastest, average, median and slowest run
 - [ ] Music theory tools
