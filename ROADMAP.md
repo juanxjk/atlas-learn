@@ -13,6 +13,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Help guides for every feature
 - [ ] Delete notes, cards, questions, challenges, drawings and code, with a trash
 - [ ] Highlight marks written inside code in lists and quotes stay plain code
+- [ ] Highlighting a selection that includes a math formula works without breaking the formula or the note
 - [ ] A better challenges page: pick which example challenges to add to your list, instead of adding them all, and import new ones made by an AI agent, including agents connected directly (MCP). Each challenge stays an item of its topic, and the page under Study tools only gathers them all
 - [ ] Each challenge in a topic shows its example inputs and expected outputs, without revealing the hidden tests
 - [ ] Up and down arrows on each topic in the sidebar, to reorder it without opening its menu
