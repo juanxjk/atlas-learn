@@ -333,47 +333,18 @@ fn update_note(
     })
 }
 
-/// The video of a note (id, title, transcript), or nothing for a note that has none.
+/// The transcript of a video in a note: the one kept, or else the one YouTube has, which is then kept. Only the video
+/// id is sent, and only when none is kept.
 #[tauri::command(async)]
-fn video_of(app: State<App>, profile: String, item_id: i64) -> Reply<Option<VideoNote>> {
-    app.with(&profile, |db| db.video_of(item_id))
-}
-
-/// The YouTube videos a text links to, as ids. Only the text is read: nothing is sent.
-#[tauri::command(async)]
-fn find_video_links(text: String) -> Vec<String> {
-    atlas_video::find_links(&text)
-}
-
-/// Gives a note the video of a link. Nothing is sent: `fetch_video` asks for its captions. The note's title
-/// and text are not changed.
-#[tauri::command(async)]
-fn attach_video(app: State<App>, profile: String, item_id: i64, link: String) -> Reply<()> {
-    video::attach(&app, &profile, item_id, &link)
-}
-
-/// Deletes a note's video and the transcript saved with it. The note stays.
-#[tauri::command(async)]
-fn remove_video(app: State<App>, profile: String, item_id: i64) -> Reply<()> {
-    app.with(&profile, |db| db.remove_video(item_id))
-}
-
-/// Asks for the title and captions of a note's video that has no transcript yet. Only the video id is sent.
-#[tauri::command(async)]
-fn fetch_video(
+fn video_transcript(
     app: State<App>,
     flight: State<video::Fetching>,
     profile: String,
     item_id: i64,
+    video_id: String,
     lang: Option<String>,
-) -> Reply<()> {
-    video::refetch(&app, &flight, &profile, item_id, lang.as_deref())
-}
-
-/// Gives a video with no transcript one from pasted text.
-#[tauri::command(async)]
-fn set_video_transcript(app: State<App>, profile: String, item_id: i64, text: String) -> Reply<()> {
-    video::paste(&app, &profile, item_id, &text)
+) -> Reply<VideoNote> {
+    video::transcript(&app, &flight, &profile, item_id, &video_id, lang.as_deref())
 }
 
 /// The notes of a note's highlights, kept apart from its text.
@@ -908,12 +879,7 @@ fn main() {
             import_content,
             create_note,
             update_note,
-            video_of,
-            find_video_links,
-            attach_video,
-            remove_video,
-            fetch_video,
-            set_video_transcript,
+            video_transcript,
             highlight_notes,
             set_highlight_notes,
             create_highlight_cards,
