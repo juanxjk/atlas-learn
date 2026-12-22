@@ -3,7 +3,7 @@
 //! Two requests. The title comes from the public oEmbed address of the site. The picture of a YouTube video is at
 //! `https://i.ytimg.com/vi/<id>/mqdefault.jpg`, built from the checked id; for Vimeo and Dailymotion the oEmbed
 //! answer names the picture, and its address is used only if it is on that site's picture host, written with plain
-//! characters and no query. The picture is kept only if it is a small JPEG, and is handed over as a `data:` URL so
+//! characters and at most a plain query. The picture is kept only if it is a small JPEG, and is handed over as a `data:` URL so
 //! that the page loads nothing from the web. A picture that fails is simply left out; a title that fails is the error.
 
 use atlas_core::video_notes::is_video_id;
@@ -89,7 +89,7 @@ fn is_jpeg(bytes: &[u8]) -> bool {
 }
 
 /// Whether the picture address an oEmbed answer gave is one that may be asked: the site's own picture host, plain
-/// characters, no query, no fragment. (The transport checks the host again.)
+/// characters, at most a plain query, no fragment. (The transport checks the host again.)
 fn picture_address_ok(site: Site, url: &str) -> bool {
     let host_ok = match site {
         Site::Vimeo => url.starts_with("https://i.vimeocdn.com/"),
@@ -99,12 +99,16 @@ fn picture_address_ok(site: Site, url: &str) -> bool {
             .is_some_and(|h| h.ends_with(".dmcdn.net")),
         Site::Youtube => false,
     };
-    host_ok
-        && url.len() <= 300
-        && !url.contains("..")
-        && url.bytes().all(|b| {
-            b.is_ascii_alphanumeric() || matches!(b, b':' | b'/' | b'.' | b'-' | b'_' | b'~' | b'%')
+    // The path in plain characters; after one `?`, a plain query (Vimeo's pictures can end in `?region=us`). No fragment.
+    let (path, query) = url.split_once('?').unwrap_or((url, ""));
+    let plain = |text: &str, extra: &[u8]| {
+        text.bytes().all(|b| {
+            b.is_ascii_alphanumeric()
+                || matches!(b, b':' | b'/' | b'.' | b'-' | b'_' | b'~' | b'%')
+                || extra.contains(&b)
         })
+    };
+    host_ok && url.len() <= 300 && !url.contains("..") && plain(path, b"") && plain(query, b"=&")
 }
 
 fn oembed_picture(body: &[u8]) -> Option<String> {
@@ -302,6 +306,15 @@ mod tests {
                 ("https://evil.test/", body(&JPEG)),
             ])
         };
+        // A plain query is fine.
+        let queried = fetch_preview(
+            &vimeo("https://i.vimeocdn.com/video/1_295x166.jpg?region=us"),
+            Site::Vimeo,
+            "76979871",
+            None,
+        )
+        .unwrap();
+        assert!(queried.thumbnail.is_some());
         let good = fetch_preview(
             &vimeo("https://i.vimeocdn.com/video/1_295x166.jpg"),
             Site::Vimeo,
@@ -315,7 +328,9 @@ mod tests {
             "https://evil.test/x.jpg",
             "https://i.vimeocdn.com.evil.test/x.jpg",
             "https://i.vimeocdn.com/video/../x.jpg",
-            "https://i.vimeocdn.com/x.jpg?a=b",
+            "https://i.vimeocdn.com/x.jpg?a=b#frag",
+            "https://i.vimeocdn.com/x.jpg?a=<b>",
+            "https://i.vimeocdn.com/x.jpg?a=b?c=d",
             "http://i.vimeocdn.com/x.jpg",
         ] {
             assert_eq!(
