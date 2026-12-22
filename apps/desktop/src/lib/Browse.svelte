@@ -274,7 +274,7 @@
 </div>
 {#each shown as item (item.id)}
   {@const content = item.content}
-  <article class="panel relative" class:ring-2={flashed === item.id} class:ring-accent={flashed === item.id} data-item={item.id}>
+  <article class="panel relative transition-shadow hover:shadow-md" class:ring-2={flashed === item.id} class:ring-accent={flashed === item.id} data-item={item.id}>
     {#if content.type === "note" || content.type === "card" || content.type === "multiple_choice"}
       <LearnedButton learned={isLearned(item)} toggle={() => toggleLearned(item)} />
     {/if}
@@ -284,7 +284,7 @@
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <TagList tags={content.tags ?? []} />
       <NoteHighlights itemId={item.id} revision={item.revision} source={content.body} change={(body) => changeNoteBody(item, body)} code={noteCode} />
-      <div class="actions flex flex-wrap items-center gap-2">
+      <div class="card-actions">
         <button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button>
         <span class="relative inline-flex self-stretch">
           <button class="btn" aria-label={t("browse.copyMarkdown")} title={t("browse.copyMarkdown")} onclick={() => copyMarkdown(item.id, content.body)}>
@@ -302,12 +302,12 @@
       <TagList tags={content.tags ?? []} />
       <Markdown source={content.front} />
       <details><summary>{t("browse.answer")}</summary><Markdown source={content.back} /></details>
-      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
+      <div class="card-actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "drawing"}
       {@render type(PenLine, t("browse.drawing"), false)}
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <DrawingPreview id={item.id} title={content.title} />
-      <div class="actions"><button class="btn" onclick={() => openDrawing(item.id)}><Pencil size={15} /> {t("common.edit")}</button></div>
+      <div class="card-actions"><button class="btn" onclick={() => openDrawing(item.id)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "code"}
       {@render type(FileCode, t("browse.code"), false)}
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
@@ -315,12 +315,12 @@
       <ul class="file-names" aria-label={t("code.files")}>
         {#each content.files as name}<li><bdi>{name}</bdi></li>{/each}
       </ul>
-      <div class="actions"><button class="btn" onclick={() => openCode(item.id)}><Pencil size={15} /> {t("browse.openCode")}</button></div>
+      <div class="card-actions"><button class="btn" onclick={() => openCode(item.id)}><Pencil size={15} /> {t("browse.openCode")}</button></div>
     {:else if content.type === "challenge"}
       {@render type(Trophy, t("browse.challenge", { difficulty: difficultyText(content.difficulty) }), false)}
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <Markdown source={content.prompt} />
-      <div class="actions"><button class="btn" onclick={() => openChallenge(item.id)}>{t("browse.openChallenge")}</button></div>
+      <div class="card-actions"><button class="btn" onclick={() => openChallenge(item.id)}>{t("browse.openChallenge")}</button></div>
     {:else}
       {@render type(CircleQuestionMark, t("browse.question"), isLearned(item))}
       <TagList tags={content.tags ?? []} />
@@ -334,7 +334,7 @@
           </div>
         {/each}
       </details>
-      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
+      <div class="card-actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {/if}
     </div>
   </article>
