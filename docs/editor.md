@@ -36,7 +36,7 @@ Not included: creating cards or questions in the app, deleting, images, autosave
 
 ## Video notes
 
-A saved note that links to a YouTube video offers to add it, which asks for its captions. A note that has a video shows the player and the transcript above its text when it is read, and beside the text in a wide editor. **Insert the current video time** puts `[m:ss]` at the cursor, and such a mark in the text becomes a button that seeks the player. See [Video notes](video-notes.md).
+A YouTube link alone on a line of a note is shown as a video, in the list, in the editor's preview and when the note is read. Each video has a player and a **Transcript** button, and a time such as `[1:30]` in the text becomes a button that moves the video above it. See [Video notes](video-notes.md).
 
 ## Highlights
 

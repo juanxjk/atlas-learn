@@ -43,7 +43,7 @@ Highlighted words (`highlight_words(topic?, after?, limit)`): every highlight of
 
 ## Video notes
 
-A note can keep a YouTube video in the `note_videos` table: the video id, its title, a language, where the transcript came from and the transcript. It is the person's own copy, like a highlight note: no revision, not in the content hash, never exported, imported, searched or returned by MCP. It is added to an existing note and removed from it without changing the note or its revision; deleting the item deletes it and `undo_batch` keeps a note that has one. See [Video notes](video-notes.md).
+A note keeps the transcript of each YouTube video its text links to in the `video_transcripts` table (one row per note and video): the video id, its title, a language, where the transcript came from and the transcript. It is the person's own copy, like a highlight note: no revision, not in the content hash, never exported, imported, searched or returned by MCP; deleting the item deletes it and `undo_batch` keeps a note that has one. See [Video notes](video-notes.md).
 
 ## Learned state
 

@@ -12,7 +12,7 @@ The code is a Cargo workspace:
 | `desktop` | The Tauri app, whose interface calls `core` through Tauri commands |
 | `runner` | Restricted Lua and JavaScript, run in a child process; also judges coding challenges |
 | `mcp` | `atlas-mcp`: the MCP server for AI agents, built on `core`. The app runs it with `--mcp`; `atlas-learn-mcp` is the same code as its own program |
-| `video` | `atlas-video`: video notes: the YouTube link, the one-time fetch of a video's title and captions (HTTPS to `www.youtube.com` only) and a transport that follows no redirect. It is built on `core`; `core` and `mcp` do not depend on it |
+| `video` | `atlas-video`: videos in notes: the YouTube link, the fetch of a video's title and captions when asked for (HTTPS to `www.youtube.com` only) and a transport that follows no redirect. It is built on `core`; `core` and `mcp` do not depend on it |
 | `github` | `atlas-github`: studies shared as public GitHub repositories: the link, the download (the only network code in the app, HTTPS to one fixed address), the zip reader and the check that turns a study into a new profile. It is built on `core`; `core` and `mcp` do not depend on it |
 
 The frontend is [Svelte](https://svelte.dev) with TypeScript.
