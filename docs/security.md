@@ -9,7 +9,7 @@ Content may come from an agent that read untrusted pages or files. Treat all of 
 - No remote images. The only iframes are the players of the [videos in a note](video-notes.md) (YouTube, Vimeo, Rumble), allowed by `frame-src` for those three hosts only, loaded only after a click; Settings, Privacy says what the player and the previews reveal. `frame-src` limits which pages are framed, not what those pages then contact. Formulas are rendered locally.
 - Links in study content stay plain text. The app opens only a few fixed addresses (see Opening links).
 - Strict content security policy: no remote sources or inline scripts.
-- Give the window the fewest Tauri capabilities, with no shell or filesystem plugins.
+- Give the window the fewest Tauri capabilities, with no shell or filesystem plugins. Added to the core defaults: setting the light or dark look, and destroying the window (to close it after asking about unsaved text).
 
 ## Input limits
 

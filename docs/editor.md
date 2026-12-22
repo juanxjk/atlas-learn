@@ -10,7 +10,9 @@ Notes can be created and edited in the app.
 - Tags are shown as chips (`Tag.svelte`, `TagList.svelte`) in Browse for notes, cards and questions, and in the challenge list. Chips are plain text, escaped by Svelte.
 - In Browse, each item's header shows an icon for its type (note, card, question, challenge, drawing or code) beside the type's name. The icon is decoration, hidden from screen readers.
 - A save goes through import validation, adds a revision and keeps the `key`. A stale save is refused.
-- Leaving with unsaved text asks first. Closing the window does not yet ask.
+- Leaving with unsaved text asks first.
+- **Closing the window** asks too (`closeGuard.svelte.ts`, `CloseDialog.svelte`) when an editor holds unsaved text, or the Scratchpad or a challenge solution, both held only in memory, was changed. Blank text, a starter, an example, a note's code and what was saved with Save to topic do not count until edited. The question is its own modal dialog, so it shows over any other. Tauri prevents the native close once the interface listens, so it needs `core:window:allow-destroy`, and a window whose interface stopped responding cannot be closed. The window is shown and unminimized first (`main.rs`).
+- On macOS the system's Quit cannot be cancelled, so the app menu has its own with Cmd+Q, which closes the window (`quit.rs`). Dock > Quit, logout and shutdown, and Windows logoff and shutdown, do not ask. An exam in progress, pasted import text, short form fields and a note typed in an open highlight panel are not covered.
 
 ## Code blocks in notes
 
