@@ -17,6 +17,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Each challenge in a topic shows its example inputs and expected outputs, without revealing the hidden tests
 - [ ] Up and down arrows on each topic in the sidebar, to reorder it without opening its menu
 - [ ] A redesigned Import screen that is easier to follow
+- [ ] A redesigned topic view, where an icon on each item shows its type: note, card, question, challenge, drawing or code
 - [ ] Keep the settings of each exam, so a later score history can include it
 - [ ] Back up a profile and restore it
 - [ ] A warning before closing the window with unsaved text
@@ -50,7 +51,6 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Optional note review with your own OpenRouter key
 - [ ] More built-in color themes, picked from the command picker with a live preview as you move through the list, as in VS Code
 - [ ] Color themes from an external provider
-- [ ] A redesigned topic view, where an icon on each item shows its type: note, card, question, challenge, drawing or code
 - [ ] Reorder topics in the sidebar by drag and drop, keeping Move up and Move down for keyboard use
 - [ ] Your OpenRouter key in Settings
 - [ ] Full keyboard access and clearer feedback for colour-blind users
