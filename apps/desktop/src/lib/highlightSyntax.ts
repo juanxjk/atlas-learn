@@ -392,6 +392,16 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
 /** An id is a short opaque key for the note of a highlight, which is kept apart from the text. */
 export const HIGHLIGHT_ID = /^[a-z0-9]{4,16}$/;
 
+/**
+ * Every highlight id written anywhere in `body` as `id=`, whether or not a marker is read there (the twin of
+ * `named_ids` in the core). What is kept for a highlight goes only when its id has left the text.
+ */
+export function namedIds(body: string): Set<string> {
+  const ids = new Set<string>();
+  for (const m of body.matchAll(/(?<![\p{L}\p{N}])id=([a-z0-9]+)/gu)) if (HIGHLIGHT_ID.test(m[1])) ids.add(m[1]);
+  return ids;
+}
+
 /** The attribute block that starts at `at` (a `{`), or `null` when it is not a valid one. */
 function attributes(body: string, at: number): { end: number; color: HighlightColor; id: string } | null {
   if (body[at] !== "{") return null;

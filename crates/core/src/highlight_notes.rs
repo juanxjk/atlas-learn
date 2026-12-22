@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::format::invisible;
-use crate::highlights::is_highlight_id;
+use crate::highlights::{is_highlight_id, named_ids};
 use crate::{Db, Error, Result};
 
 /// Longest note on a highlight, in characters.
@@ -96,8 +96,8 @@ pub(crate) fn require_note(tx: &rusqlite::Connection, id: i64) -> Result<()> {
     Ok(())
 }
 
-/// Takes the notes of highlights that the text of a note no longer names. Run in the transaction that stores
-/// the text, so a note never outlives its highlight; the interface keeps what it needs to undo a removal.
+/// Takes the notes of highlights whose id the text of a note no longer holds ([`named_ids`]). Run in the
+/// transaction that stores the text, so a note never outlives its id; the interface keeps what it needs to undo a removal.
 /// `content` is the stored item; anything but a note is left alone.
 pub(crate) fn prune(tx: &Transaction, item_id: i64, content: &str) -> Result<()> {
     if !crate::db::is_stored_note(content) {
@@ -105,11 +105,7 @@ pub(crate) fn prune(tx: &Transaction, item_id: i64, content: &str) -> Result<()>
     }
     let value: serde_json::Value = serde_json::from_str(content)?;
     let body = value.get("body").and_then(|b| b.as_str()).unwrap_or("");
-    let ids: Vec<String> = crate::highlights::parse_markers(body)
-        .into_iter()
-        .filter(|m| !m.id.is_empty())
-        .map(|m| m.id)
-        .collect();
+    let ids: Vec<&str> = named_ids(body).into_iter().collect();
     tx.execute(
         "DELETE FROM highlight_notes WHERE item_id = ?1
          AND hid NOT IN (SELECT value FROM json_each(?2))",
@@ -318,6 +314,55 @@ mod tests {
         )
         .unwrap();
         assert!(db.highlight_notes(note).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_note_is_kept_while_the_text_holds_its_id() {
+        // Inside code, or in a marker an edit broke: not a highlight, but the id is still there.
+        for body in [
+            "~~~\n==cup=={id=k7f2m9qa}\n~~~",
+            "`==cup=={blue id=k7f2m9qa}`",
+            "==cup{id=k7f2m9qa}",
+        ] {
+            let (mut db, note, _) = setup();
+            db.set_highlight_notes(note, &[hn("k7f2m9qa", "kept")])
+                .unwrap();
+            db.update_note(note, 1, "Tea", body, Vec::new(), 2).unwrap();
+            assert_eq!(db.highlight_notes(note).unwrap().len(), 1, "{body}");
+        }
+    }
+
+    #[test]
+    fn only_a_whole_id_in_the_body_keeps_a_note() {
+        for (title, body) in [
+            ("Tea", "==cup=={id=k7f2m9qa1234}"),
+            ("Tea", "==cup=={id=k7f2m9qa123456789}"),
+            ("Tea", "grid=k7f2m9qa and ?id=k7f2"),
+            ("id=k7f2m9qa", "A cup of tea."),
+        ] {
+            let (mut db, note, _) = setup();
+            db.set_highlight_notes(note, &[hn("k7f2m9qa", "gone")])
+                .unwrap();
+            db.update_note(note, 1, title, body, Vec::new(), 2).unwrap();
+            assert!(db.highlight_notes(note).unwrap().is_empty(), "{body}");
+        }
+    }
+
+    #[test]
+    fn a_refused_save_takes_no_note() {
+        let (mut db, note, _) = setup();
+        db.set_highlight_notes(note, &[hn("k7f2m9qa", "kept")])
+            .unwrap();
+        assert!(
+            db.update_note(note, 7, "Tea", "A cup.", Vec::new(), 2)
+                .is_err()
+        );
+        let long = "a".repeat(20_001);
+        assert!(
+            db.update_note(note, 1, "Tea", &long, Vec::new(), 2)
+                .is_err()
+        );
+        assert_eq!(db.highlight_notes(note).unwrap().len(), 1);
     }
 
     fn message(result: Result<()>) -> String {

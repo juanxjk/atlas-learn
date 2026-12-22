@@ -22,6 +22,13 @@ describe("storing the held highlight notes", () => {
     expect([...kept.keys()]).toEqual(["gone", "lost"]);
   });
 
+  it("writes a note and a clear for an id the text holds only inside code", async () => {
+    const write = vi.fn(async (_part: HighlightChange[]) => {});
+    const changes = held([{ id: "aaaa", note: "kept" }, { id: "bbbb", note: "" }, { id: "cccc", note: "orphan" }]);
+    await storeHeld(changes, "~~~\n==a=={id=aaaa}\n~~~\n`id=bbbb` grid=cccc", write, () => {});
+    expect(write.mock.calls[0][0].map((c) => c.id)).toEqual(["aaaa", "bbbb"]);
+  });
+
   it("writes in parts and keeps what was not stored after a failure", async () => {
     const n = PER_CALL * 2 + 10;
     let kept = held(Array.from({ length: n }, (_, i) => ({ id: id(i), status: "study" as const })));

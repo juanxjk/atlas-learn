@@ -16,7 +16,7 @@
 //! Every function is linear in the length of the note, apart from a bounded scan of each
 //! attribute block and of the list items open on a line (at most `MAX_ITEMS`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use regex::Regex;
@@ -932,6 +932,22 @@ pub fn is_highlight_id(id: &str) -> bool {
         && id
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+}
+
+/// Every highlight id written anywhere in `body` as `id=`, whether or not the parser reads a marker
+/// there. What is kept for a highlight goes only when its id has left the text, so a marker the
+/// parser misses (read as code, or broken by an edit) never costs a note or a status.
+pub fn named_ids(body: &str) -> HashSet<&str> {
+    body.match_indices("id=")
+        .filter(|(at, _)| !body[..*at].ends_with(char::is_alphanumeric))
+        .filter_map(|(at, key)| {
+            let rest = &body[at + key.len()..];
+            let end = rest
+                .find(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit()))
+                .unwrap_or(rest.len());
+            Some(&rest[..end]).filter(|id| is_highlight_id(id))
+        })
+        .collect()
 }
 
 /// The attribute block that starts at `at` (a `{`): where it ends, its color and its id.
