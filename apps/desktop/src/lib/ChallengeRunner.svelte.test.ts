@@ -73,6 +73,16 @@ const button = (target: HTMLElement, label: string) =>
 const view = (target: HTMLElement) => EditorView.findFromDOM(target.querySelector<HTMLElement>(".cm-editor")!)!;
 
 describe("challenge page", () => {
+  it("shows each example, how many tests are hidden and whether order matters", async () => {
+    challenge = { ...base, any_order: true, examples: [{ args: ["1", "2"], expected: "3" }, { args: ["4", "5"], expected: "9" }] };
+    const target = await open();
+    const section = target.querySelector('section[aria-label="Challenge"], section')!;
+    expect([...section.querySelectorAll("h3")].map((h) => h.textContent)).toContain("Examples");
+    expect([...section.querySelectorAll("dl.example-list code")].map((c) => c.textContent)).toEqual(["add(1, 2)", "3", "add(4, 5)", "9"]);
+    expect(section.textContent).toContain("Submit also tries 2 hidden tests.");
+    expect(section.textContent).toContain("The order of the returned list does not matter.");
+  });
+
   it("starts with the starter code and runs the examples with the text in the editor", async () => {
     const target = await open();
     expect(view(target).state.doc.toString()).toBe(base.starter.lua);

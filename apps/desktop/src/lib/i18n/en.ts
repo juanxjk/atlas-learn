@@ -230,6 +230,8 @@ export const en = {
   "browse.answer": "Answer",
   "browse.drawing": "Drawing",
   "browse.challenge": "Challenge ({difficulty})",
+  "browse.hiddenTests.one": "{count} hidden test.",
+  "browse.hiddenTests.other": "{count} hidden tests.",
   "browse.openChallenge": "Open challenge",
   "browse.question": "Question",
   "browse.optionsAnswer": "Options and answer",

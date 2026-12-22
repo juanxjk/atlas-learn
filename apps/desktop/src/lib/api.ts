@@ -20,11 +20,24 @@ export type Choice = { text: string; correct: boolean; explanation?: string };
 
 export type Difficulty = "easy" | "medium" | "hard";
 
+/** A visible test of a challenge, each value as JSON text. */
+export type Example = { args: string[]; expected: string };
+
 export type Content =
   | { type: "note"; title: string; body: string; tags: string[] }
   | { type: "card"; front: string; back: string; tags: string[] }
   | { type: "multiple_choice"; prompt: string; options: Choice[]; tags: string[] }
-  | { type: "challenge"; title: string; prompt: string; difficulty: Difficulty }
+  /** As listed: only the visible tests, and how many others there are. */
+  | {
+      type: "challenge";
+      title: string;
+      prompt: string;
+      difficulty: Difficulty;
+      function: string;
+      any_order: boolean;
+      examples: Example[];
+      hidden: number;
+    }
   /** The scene is left out of lists: `drawing` fetches it when the drawing opens. */
   | { type: "drawing"; title: string; tags: string[] }
   /** As listed: `codeItem` brings the file contents. */
@@ -161,7 +174,7 @@ export type Challenge = ChallengeSummary & {
   function: string;
   starter: Partial<Record<Language, string>>;
   any_order: boolean;
-  examples: { args: string[]; expected: string }[];
+  examples: Example[];
   hidden: number;
 };
 export type TestStatus = "passed" | "failed" | "error" | "timed_out" | "not_run";

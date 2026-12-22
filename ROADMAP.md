@@ -15,7 +15,6 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Highlight marks written inside code in lists and quotes stay plain code
 - [ ] Highlighting a selection that includes a math formula works without breaking the formula or the note
 - [ ] A better challenges page: pick which example challenges to add to your list, instead of adding them all, and import new ones made by an AI agent, including agents connected directly (MCP). Each challenge stays an item of its topic, and the page under Study tools only gathers them all
-- [ ] Each challenge in a topic shows its example inputs and expected outputs, without revealing the hidden tests
 - [ ] A redesigned Import screen that is easier to follow
 - [ ] Keep the settings of each exam, so a later score history can include it
 - [ ] Back up a profile and restore it
@@ -96,6 +95,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Run the code of a saved code item, with files as tabs in a real code editor
 - [x] Ready-made Lua and JavaScript examples to start from in the code editor
 - [x] Coding challenges that check your answer and time it
+- [x] Each challenge in a topic shows its example inputs and expected outputs, without revealing the hidden tests
 - [x] Run or open the code blocks of a note from the note itself
 
 ## Working with AI

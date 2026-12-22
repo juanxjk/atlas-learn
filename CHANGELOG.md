@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- A challenge in a topic shows its example inputs and expected outputs, and how many tests are hidden.
 - Up and down arrows on each topic in the sidebar reorder it without opening its menu.
 - Each item in a topic shows an icon for its type: note, card, question, challenge, drawing or code.
 - For contributors: `pnpm seed:refresh` reloads the example studies into the default profile's database, keeping the old file.

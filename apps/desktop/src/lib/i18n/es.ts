@@ -230,6 +230,8 @@ export const es: Record<Entry, string> = {
   "browse.answer": "Respuesta",
   "browse.drawing": "Dibujo",
   "browse.challenge": "Desafío ({difficulty})",
+  "browse.hiddenTests.one": "{count} prueba oculta.",
+  "browse.hiddenTests.other": "{count} pruebas ocultas.",
   "browse.openChallenge": "Abrir desafío",
   "browse.question": "Pregunta",
   "browse.optionsAnswer": "Opciones y respuesta",
