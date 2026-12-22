@@ -25,31 +25,28 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 @media (prefers-reduced-motion: reduce) { .md [data-note-ui] .note-code-bar button { transition: none; } }
 .md [data-note-ui] pre { -webkit-user-select: text; user-select: text; }
 .md [data-note-ui] .panel { margin: .5rem 0 0; }
-/* A highlight in a note: tinted. Only one with a note has an underline, so the line also tells which ones carry a note. */
-.md mark.hl { color: inherit; border-radius: 2px; cursor: pointer; }
-.md mark.hl { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.md mark.hl[data-note] { border-bottom: 2px solid var(--accent); }
-/* A highlight with a color: a bright Tailwind 300 fill behind the text, with dark text, and the 500 shade for the
-   underline, the swatch edge and the dot edge. The same in light and dark themes. The status stays in the
-   underline, so the color is never the only cue. */
+/* A highlight in a note: a fill behind the text, with dark text and its own line color. All are fixed colors, not theme
+   tokens, so a highlight looks the same in every theme. Without a chosen color it is a pale indigo. Only one with a note
+   has an underline, so the line also tells which ones carry a note. */
+.md mark.hl { --hl: #4f46e5; --tint: #d8d6f9; background: var(--tint); color: #14171f; border-radius: 2px; cursor: pointer; }
+.md mark.hl[data-note] { border-bottom: 2px solid var(--hl); }
+/* A chosen color: a bright Tailwind 300 fill, and the 500 shade for the lines. The status stays in the underline, so
+   the color is never the only cue. */
 :is(.hl-color, .md mark.hl)[data-color="yellow"] { --hl: #facc15; --tint: #fef08a; }
 :is(.hl-color, .md mark.hl)[data-color="green"] { --hl: #22c55e; --tint: #86efac; }
 :is(.hl-color, .md mark.hl)[data-color="blue"] { --hl: #3b82f6; --tint: #93c5fd; }
 :is(.hl-color, .md mark.hl)[data-color="pink"] { --hl: #ec4899; --tint: #f9a8d4; }
 :is(.hl-color, .md mark.hl)[data-color="orange"] { --hl: #f97316; --tint: #fdba74; }
 :is(.hl-color, .md mark.hl)[data-color="purple"] { --hl: #a855f7; --tint: #d8b4fe; }
-.md mark.hl[data-color] { background: var(--tint); color: #14171f; }
-.md mark.hl[data-color][data-note] { border-bottom-color: var(--hl); }
 /* A learning status, drawn from what is kept for the highlight (never from the text): an underline under the words, apart
-   from the note's line below the box, dashed for something to learn and double for something known, so the status is
+   from the note's line below the box, in the highlight's line color darkened so it shows on yellow too, dashed for something to learn and double for something known, so the status is
    never told by color alone. */
-.md mark.hl[data-status] { text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; text-decoration-skip-ink: none; text-decoration-color: var(--accent); }
+.md mark.hl[data-status] { text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; text-decoration-skip-ink: none; text-decoration-color: color-mix(in srgb, var(--hl) 55%, #000); }
 .md mark.hl[data-status="study"] { text-decoration-style: dashed; }
 .md mark.hl[data-status="known"] { text-decoration-style: double; text-decoration-thickness: 1px; }
-/* On a bright fill the line is the highlight's color darkened, so it shows on yellow too. */
-.md mark.hl[data-color][data-status] { text-decoration-color: color-mix(in srgb, var(--hl) 55%, #000); }
-/* With a note as well, the note's line goes a little lower, so it never runs into the status line. */
-.md mark.hl[data-note][data-status] { padding-bottom: 3px; }
+/* The fill reaches a little lower under a status, so the dark line stays on it in dark themes too, and a note's line
+   never runs into it. */
+.md mark.hl[data-status] { padding-bottom: 3px; }
 /* A highlight with a note: a small round badge with three dots, like an ellipsis, floating at the top right corner of its
    last piece. It is out of the text flow (it takes no room and moves nothing) and cannot be clicked, so the highlight is
    still the click target and shows the note as its tooltip. A ring in the page color cuts it out of any fill and of the
