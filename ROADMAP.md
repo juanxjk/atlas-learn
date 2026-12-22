@@ -38,6 +38,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Stronger isolation for running code from other people
 - [ ] Run Python code
 - [ ] History of your solutions to a coding challenge: when you change one, offer to keep it as another version, and track how long each version takes to run, with a chart that compares all versions to see which performs best
+- [ ] Several files in the challenge editor, for challenges that need the code split up
 - [ ] Load test: run the same script many times and show statistics of its performance, such as the fastest, average, median and slowest run
 - [ ] Music theory tools
 - [ ] Sheet music editor and player
