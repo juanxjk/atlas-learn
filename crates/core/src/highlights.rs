@@ -1229,6 +1229,41 @@ mod tests {
         }
     }
 
+    /// Notes at the 20,000-character limit made to cost the block pass the most.
+    fn hostile_blocks() -> Vec<String> {
+        let fill = |start: String, unit: &str| {
+            let mut body = start;
+            while body.len() < 19_990 {
+                body.push_str(unit);
+            }
+            body.truncate(19_990);
+            body + "\n\n==a=="
+        };
+        vec![
+            fill("- ".repeat(100), "x\n"),
+            fill("- ".repeat(100) + "a\n", "x\n"),
+            fill("> ".repeat(100) + "a\n", "x\n"),
+            fill("- ".repeat(100) + "a\n", "\n"),
+            fill(String::new(), "> "),
+            fill(String::new(), ">\t"),
+            fill(String::new(), "- ~~~\n"),
+            fill(String::new(), &("- ".repeat(100) + "x\n")),
+        ]
+    }
+
+    #[test]
+    fn hostile_lists_quotes_and_fences_are_read_quickly() {
+        for body in hostile_blocks() {
+            let start = std::time::Instant::now();
+            assert_eq!(parse_markers(&body).len(), 1, "{}", &body[..12]);
+            assert!(
+                start.elapsed().as_secs_f64() < 0.5,
+                "slow on {}",
+                &body[..12]
+            );
+        }
+    }
+
     #[test]
     fn dedupe_follows_the_parser_on_every_shared_case() {
         let cases: Vec<Case> = serde_json::from_str(include_str!(

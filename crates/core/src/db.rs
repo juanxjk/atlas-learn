@@ -1798,6 +1798,25 @@ mod highlight_tests {
     }
 
     #[test]
+    fn importing_many_hostile_notes_with_repeated_ids_is_bounded() {
+        // Every id is repeated, so each body is parsed inside the write transaction.
+        let mut body = "- ".repeat(100) + "a\n";
+        while body.len() < 19_900 {
+            body.push_str("x\n");
+        }
+        body.push_str("\n==a=={id=aaaa} ==b=={id=aaaa}");
+        let items: Vec<_> = (0..20)
+            .map(|i| serde_json::json!({"type": "note", "key": format!("n{i}"), "title": format!("{i}"), "body": body}))
+            .collect();
+        let payload = serde_json::json!({"version": 1, "topic": ["T"], "items": items}).to_string();
+        let mut db = Db::in_memory().unwrap();
+        let start = std::time::Instant::now();
+        let report = db.import(&payload, "t", options(false), 1).unwrap();
+        assert_eq!(report.added, 20);
+        assert!(start.elapsed().as_secs_f64() < 10.0, "slow import");
+    }
+
+    #[test]
     fn importing_a_note_again_keeps_its_highlights() {
         let mut db = Db::in_memory().unwrap();
         db.import(
