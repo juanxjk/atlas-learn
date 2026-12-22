@@ -216,3 +216,56 @@ describe("a challenge in the list", () => {
     expect([...target.querySelectorAll("dl.example-list dd")].map((d) => d.getAttribute("tabindex"))).toEqual([null, "0"]);
   });
 });
+
+describe("the filter of the topic", () => {
+  const item = (id: number, content: object, learned_at: number | null = null) => ({ id, revision: 1, learned_at, content }) as unknown as Item;
+  const listed = (target: HTMLElement) => [...target.querySelectorAll("[data-item]")].map((a) => Number(a.getAttribute("data-item")));
+  const type = (target: HTMLElement, value: string) => {
+    const input = target.querySelector<HTMLInputElement>('input[type="search"]')!;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+  };
+  const choose = (target: HTMLElement, value: string) => {
+    const select = target.querySelector("select")!;
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+  };
+
+  beforeEach(() => {
+    stored = [
+      item(1, { type: "note", title: "Apples", body: "fruit", tags: [] }),
+      item(2, { type: "card", front: "Apple pie", back: "dessert", tags: [] }),
+      item(3, { type: "card", front: "Bread", back: "flour", tags: [] }, 1),
+    ];
+  });
+
+  it("narrows the list by text and type and says how many are shown", async () => {
+    const target = await open();
+    expect([...target.querySelectorAll("option")].map((o) => o.value)).toEqual(["all", "note", "card"]);
+    type(target, "apple");
+    expect(listed(target)).toEqual([1, 2]);
+    choose(target, "card");
+    expect(listed(target)).toEqual([2]);
+    expect(target.querySelector('[role="status"].text-muted')?.textContent).toBe("Items shown: 1");
+  });
+
+  it("says when nothing matches, or when the matches are learned and hidden", async () => {
+    const target = await open();
+    type(target, "zzz");
+    expect(target.textContent).toContain("No item matches the filter.");
+    type(target, "bread");
+    expect(listed(target)).toEqual([3]);
+    target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    flushSync();
+    expect(listed(target)).toEqual([]);
+    expect(target.textContent).toContain("The matching items are learned and hidden.");
+  });
+
+  it("is not there for a single item", async () => {
+    stored = stored.slice(0, 1);
+    const target = await open();
+    expect(target.querySelector('input[type="search"]')).toBeNull();
+  });
+});

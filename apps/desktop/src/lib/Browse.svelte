@@ -27,6 +27,7 @@
   import NoteEditor from "./NoteEditor.svelte";
   import { createNoteCode, fileNameFor } from "./noteCode.svelte";
   import TagList from "./TagList.svelte";
+  import { ITEM_TYPES, topicFilter, type ItemType } from "./topicFilter";
   import { outside } from "./outside.svelte";
   import { profiles } from "./profiles.svelte";
 
@@ -80,6 +81,7 @@
     try {
       const title = file.name.replace(/\.excalidraw$/i, "").trim().slice(0, 120) || "Drawing";
       await api.importExcalidraw(topic, title, await file.text());
+      clearFilter();
       await load();
       done();
     } catch (e) {
@@ -111,8 +113,28 @@
   let showLearned = $state(true);
   const isLearned = (item: Item) => item.learned_at !== null;
   const learnedCount = $derived((items ?? []).filter(isLearned).length);
+  // The filter narrows what is listed. It starts empty in every topic.
+  let query = $state("");
+  let wantedType = $state<ItemType | "all">("all");
+  const filtering = $derived(query.trim() !== "" || wantedType !== "all");
+  const present = $derived(ITEM_TYPES.filter((type) => (items ?? []).some((i) => i.content.type === type)));
+  const search = $derived(topicFilter(items ?? []));
+  const matching = $derived(search(query, wantedType));
+  const typeName = (type: ItemType) =>
+    ({
+      note: t("browse.note"),
+      card: t("browse.card"),
+      multiple_choice: t("browse.question"),
+      code: t("browse.code"),
+      drawing: t("browse.drawing"),
+      challenge: t("browse.typeChallenge"),
+    })[type];
+  function clearFilter() {
+    query = "";
+    wantedType = "all";
+  }
   const shown = $derived.by(() => {
-    const all = items ?? [];
+    const all = matching;
     const active = all.filter((i) => !isLearned(i));
     return showLearned ? [...active, ...all.filter(isLearned)] : active;
   });
@@ -208,6 +230,8 @@
 
   function close(saved: boolean) {
     const edited = editing !== "new" ? editing : null;
+    // A new item must not be saved out of sight.
+    if (saved && (editing === "new" || drawing === "new" || code === "new")) clearFilter();
     editing = null;
     drawing = null;
     code = null;
@@ -273,6 +297,19 @@
     </label>
   {/if}
 </div>
+{#if (items && items.length > 1) || filtering}
+  <div class="mb-3 flex flex-wrap items-center gap-2" role="search">
+    <input class="field !w-56" type="search" bind:value={query} placeholder={t("browse.filter")} aria-label={t("browse.filter")} />
+    <select class="select-field" bind:value={wantedType} aria-label={t("browse.filterType")}>
+      <option value="all">{t("browse.allTypes")}</option>
+      {#each present as type (type)}
+        <option value={type}>{typeName(type)}</option>
+      {/each}
+    </select>
+    <!-- Always in the page, so that screen readers hear the count when it changes. -->
+    <small class="text-muted" role="status">{filtering ? t("browse.shownCount", { count: shown.length }) : ""}</small>
+  </div>
+{/if}
 {#each shown as item (item.id)}
   {@const content = item.content}
   <article class="panel relative transition-shadow hover:shadow-md" class:ring-2={flashed === item.id} class:ring-accent={flashed === item.id} data-item={item.id}>
@@ -347,5 +384,9 @@
     </div>
   </article>
 {/each}
-{#if items && !items.length}<p>{t("browse.empty")}</p>{:else if items && !shown.length}<p>{t("browse.allHidden")}</p>{/if}
+{#if items && !items.length}
+  <p>{t("browse.empty")}</p>
+{:else if items && !shown.length}
+  <p>{!filtering ? t("browse.allHidden") : matching.length ? t("browse.matchesHidden") : t("browse.noMatch")}</p>
+{/if}
 {/if}

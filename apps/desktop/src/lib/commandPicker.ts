@@ -12,7 +12,8 @@ export const isPickerChord = (event: Key, mac: boolean) =>
   !event.repeat &&
   !event.isComposing;
 
-const plain = (text: string) =>
+/** Text without case and accents, for searching. */
+export const plain = (text: string) =>
   text
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
