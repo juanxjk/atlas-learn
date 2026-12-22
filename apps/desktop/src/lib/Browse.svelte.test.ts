@@ -21,6 +21,7 @@ let stored: Item[] = [];
 const api = {
   items: vi.fn(async () => stored.map((item) => ({ ...item }))),
   highlightNotes: vi.fn(async () => []),
+  drawing: vi.fn(async () => ({ scene: "{}" })),
   setLearned: vi.fn(async (ids: number[], learned: boolean) => {
     stored = stored.map((item) => (ids.includes(item.id) ? { ...item, learned_at: learned ? 1 : null } : item));
   }),
@@ -65,5 +66,26 @@ describe("a note with a video in the list", () => {
     await settle();
     expect([...target.querySelectorAll("[data-item]")].map((a) => a.getAttribute("data-item"))).toEqual(["2", "1"]);
     expect(article(target, 1).querySelector("iframe")).toBe(frame);
+  });
+});
+
+describe("the header of an item", () => {
+  it("shows an icon hidden from screen readers beside the name of each type", async () => {
+    const item = (id: number, content: object) => ({ id, revision: 1, learned_at: null, content }) as unknown as Item;
+    stored = [
+      item(1, { type: "note", title: "N", body: "text", tags: [] }),
+      item(2, { type: "card", front: "f", back: "b", tags: [] }),
+      item(3, { type: "multiple_choice", prompt: "p", options: [], tags: [] }),
+      item(4, { type: "challenge", title: "C", prompt: "p", difficulty: "easy" }),
+      item(5, { type: "drawing", title: "D" }),
+      item(6, { type: "code", title: "S", description: "", files: [] }),
+    ];
+    const target = await open();
+    const names = ["Note", "Card", "Question", "Challenge (Easy)", "Drawing", "Code"];
+    names.forEach((name, i) => {
+      const header = article(target, i + 1).querySelector(".item-type")!;
+      expect(header.textContent?.trim()).toBe(name);
+      expect(header.querySelector('[aria-hidden="true"] svg')).not.toBeNull();
+    });
   });
 });

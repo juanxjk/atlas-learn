@@ -1,10 +1,14 @@
 <script lang="ts">
+  import CircleQuestionMark from "@lucide/svelte/icons/circle-question-mark";
   import FileCode from "@lucide/svelte/icons/file-code";
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import FileUp from "@lucide/svelte/icons/file-up";
+  import Layers from "@lucide/svelte/icons/layers";
   import PenLine from "@lucide/svelte/icons/pen-line";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import StickyNote from "@lucide/svelte/icons/sticky-note";
+  import Trophy from "@lucide/svelte/icons/trophy";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { failure, type CodeFile, type CodeItem, type Drawing, type Item, type Language } from "./api";
   import CodeItemEditor from "./CodeItemEditor.svelte";
@@ -206,6 +210,14 @@
       : null;
 </script>
 
+<!-- What an item is: an icon for the eye and the name of the type in words. -->
+{#snippet type(Icon: typeof StickyNote, name: string, learned: boolean)}
+  <div class="item-type mb-2 flex items-center gap-2 text-[.8rem] text-muted">
+    <span class="inline-flex shrink-0 rounded-md border border-line bg-bg p-1 text-accent" aria-hidden="true"><Icon size={15} /></span>
+    <span>{name}{#if learned} · {t("browse.learned")}{/if}</span>
+  </div>
+{/snippet}
+
 {#if error}<p class="text-bad">{error}</p>{/if}
 {#if askReset && !editing && !drawing && !code}
   <div class="panel" role="alert">
@@ -247,37 +259,37 @@
     {/if}
     <div class:opacity-60={isLearned(item)}>
     {#if content.type === "note"}
-      <small>{t("browse.note")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
-      <h3 class="[overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
+      {@render type(StickyNote, t("browse.note"), isLearned(item))}
+      <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <TagList tags={content.tags ?? []} />
       <NoteHighlights itemId={item.id} revision={item.revision} source={content.body} change={(body) => changeNoteBody(item, body)} code={noteCode} />
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "card"}
-      <small>{t("browse.card")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
+      {@render type(Layers, t("browse.card"), isLearned(item))}
       <TagList tags={content.tags ?? []} />
       <Markdown source={content.front} />
       <details><summary>{t("browse.answer")}</summary><Markdown source={content.back} /></details>
       <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "drawing"}
-      <small>{t("browse.drawing")}</small>
-      <h3>{content.title}</h3>
+      {@render type(PenLine, t("browse.drawing"), false)}
+      <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <DrawingPreview id={item.id} title={content.title} />
       <div class="actions"><button class="btn" onclick={() => openDrawing(item.id)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "code"}
-      <small>{t("browse.code")}</small>
-      <h3>{content.title}</h3>
+      {@render type(FileCode, t("browse.code"), false)}
+      <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <Markdown source={content.description} />
       <ul class="file-names" aria-label={t("code.files")}>
         {#each content.files as name}<li><bdi>{name}</bdi></li>{/each}
       </ul>
       <div class="actions"><button class="btn" onclick={() => openCode(item.id)}><Pencil size={15} /> {t("browse.openCode")}</button></div>
     {:else if content.type === "challenge"}
-      <small>{t("browse.challenge", { difficulty: difficultyText(content.difficulty) })}</small>
-      <h3>{content.title}</h3>
+      {@render type(Trophy, t("browse.challenge", { difficulty: difficultyText(content.difficulty) }), false)}
+      <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <Markdown source={content.prompt} />
       <div class="actions"><button class="btn" onclick={() => openChallenge(item.id)}>{t("browse.openChallenge")}</button></div>
     {:else}
-      <small>{t("browse.question")}{#if isLearned(item)} · {t("browse.learned")}{/if}</small>
+      {@render type(CircleQuestionMark, t("browse.question"), isLearned(item))}
       <TagList tags={content.tags ?? []} />
       <Markdown source={content.prompt} />
       <details>
