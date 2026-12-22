@@ -41,6 +41,9 @@ describe("videoOf: YouTube", () => {
       `https://youtu.be/${YT}/more`,
       `https://www.youtube.com/watch`,
       `https://${"a".repeat(2100)}.com`,
+      `https://youtube.com:443/watch?v=${YT}`,
+      `https://youtube\u3002com/watch?v=${YT}`,
+      `https://youtube\uFF0Ecom/watch?v=${YT}`,
     ])
       expect(videoOf(link), link).toBeNull();
   });

@@ -65,6 +65,8 @@ export const videoBlock: TokenizerAndRendererExtension = {
   // Where a paragraph can be cut: only after a line break (marked looks from the second character, so a start of the text
   // itself is the tokenizer's, never this).
   start: (src) => {
+    // `marked` asks this for every paragraph of the note: most texts hold no such link, and a plain search says so first.
+    if (!src.includes("https://")) return undefined;
     const found = /\n[ \t]*(?=https:\/\/)/i.exec(src);
     return found ? found.index + 1 : undefined;
   },
