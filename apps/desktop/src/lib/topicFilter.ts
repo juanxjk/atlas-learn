@@ -5,7 +5,7 @@ import { parseMarkers } from "./highlightSyntax";
 
 export type ItemType = Content["type"];
 
-/** The types in the order the type menu lists them. */
+/** The types in the order the filter shows them. */
 export const ITEM_TYPES: ItemType[] = ["note", "card", "multiple_choice", "code", "drawing", "challenge"];
 
 /** A note as it is read: highlighted words without their `==` and attributes. */

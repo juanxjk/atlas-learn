@@ -61,6 +61,30 @@
   @apply flex items-center justify-end gap-2;
 }
 
+/* A toggle in a row of filters. The pressed one has a thicker border as well as the tint, so it is not told by color
+   alone; the padding gives back the extra pixel, so nothing moves. One that would list nothing is quiet but still works. */
+@utility chip {
+  @apply inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-line bg-panel px-2.5 py-1 text-[.85rem] text-ink transition-colors hover:border-accent motion-reduce:transition-none;
+  & > svg {
+    @apply flex-none text-muted;
+  }
+  & > .chip-count {
+    @apply text-[.8rem] tabular-nums text-muted;
+  }
+  &.empty {
+    @apply border-dashed bg-transparent text-muted;
+  }
+  &[aria-pressed="true"] {
+    @apply border-2 border-solid border-accent bg-accent/20 px-[calc(.625rem-1px)] py-[calc(.25rem-1px)] text-ink;
+    & > svg {
+      @apply text-accent;
+    }
+    & > .chip-count {
+      @apply text-ink;
+    }
+  }
+}
+
 /* Settings: one flat card per group, with a thin line between its rows. */
 @utility settings-card {
   @apply m-0! min-w-0 divide-y divide-line overflow-hidden p-0!;
