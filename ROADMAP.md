@@ -18,6 +18,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Seeking on Dailymotion and Rumble videos, writing the current video time into a note, highlights on transcript lines, and searching all notes by transcript
 - [x] Vocabulary from highlights: mark words to learn or known, count them, see all your highlights, and make cards from them
 - [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
+- [ ] Math graph plotter with sliders, opened from the formulas in notes (planned for version 0.2)
 
 ## Organizing and writing
 
