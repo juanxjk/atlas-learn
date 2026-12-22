@@ -2,7 +2,7 @@
 
 What Atlas Learn does and what is still to come. It is an alpha: plans can change, and there are no dates.
 
-Open tasks are listed by the version they are planned for, and checked ones by area. Some version 0.2 tasks are large and may move to a later version.
+Open tasks are listed under version 0.1 or under next releases, and checked ones by area. Tasks under next releases are not tied to a version: they will arrive over several of them.
 
 A box is checked when the feature is in the `dev` branch. It does not mean it is finished or well tested.
 
@@ -22,7 +22,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Settle what cannot easily change later: import format versions, the data format and the app's identifier
 - [ ] A security policy, install steps for unsigned builds, checksums and a link to releases
 
-## Version 0.2
+## Next releases
 
 - [ ] Undo an import made from a file or pasted text
 - [ ] Save an exam you build as an item of its topic, with its questions, so you can take that same version again and compare your scores. Each attempt keeps the answer and points of every question, to review later
