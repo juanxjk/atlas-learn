@@ -52,6 +52,8 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Reorder topics in the sidebar by drag and drop, keeping Move up and Move down for keyboard use
 - [ ] Your OpenRouter key in Settings
 - [ ] Full keyboard access and clearer feedback for colour-blind users
+- [ ] AI agents connected directly (MCP) can read a whole note, so they can make cards and questions from what you wrote
+- [ ] Private notes, which AI agents cannot read or search
 - [ ] Signed installers
 
 ## Studying
