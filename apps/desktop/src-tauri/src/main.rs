@@ -893,6 +893,14 @@ fn main() {
             }
             Ok(())
         })
+        // The interface may ask about unsaved text before the window closes: show it first.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             pick_folder,
             old_data_folder,
