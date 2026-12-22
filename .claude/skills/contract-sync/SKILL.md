@@ -5,7 +5,7 @@ description: Keep every copy of the Atlas Learn import contract in step. Use whe
 
 # Keep the contract in sync
 
-The import format is the one contract every content source follows: files, pasted JSON, seeds, in-app notes (`crates/core/src/notes.rs` runs them through `format::parse`) and, later, the MCP server. Any change to it is planned first (`create-plan`, section "Security, data and contract").
+The import format is the one contract every content source follows: files, pasted JSON, seeds, in-app notes (`crates/core/src/notes.rs` runs them through `format::parse`) and the MCP server. Any change to it is planned first (`create-plan`, section "Security, data and contract").
 
 ## Where the contract lives
 
