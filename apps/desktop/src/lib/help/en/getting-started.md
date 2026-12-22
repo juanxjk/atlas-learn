@@ -13,6 +13,7 @@ Atlas Learn is an app for studying with notes, quick cards and multiple-choice q
 
 - Open a topic and use **Browse** to read its notes, cards and questions.
 - Practice cards and questions with Drill, or test yourself with an **Exam**.
+- To find something in a long topic, type in **Filter items** above the list, or pick a type under **All types**.
 
 ## Find your way
 

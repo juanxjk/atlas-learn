@@ -13,6 +13,7 @@ O Atlas Learn é um app para estudar com notas, cartões rápidos e questões de
 
 - Abra um tópico e use **Explorar** para ler suas notas, cartões e questões.
 - Pratique cartões e questões com o Praticar, ou teste-se com uma **Prova**.
+- Para achar algo num tópico longo, digite em **Filtrar itens** acima da lista, ou escolha um tipo em **Todos os tipos**.
 
 ## Encontre o caminho
 
