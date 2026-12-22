@@ -30,4 +30,4 @@ Add an entry to `THEMES` in `src/lib/theme.ts`, a block in `themes.css` with a f
 - Before the page loads, the native window still has the system's own background.
 - Colors that study content sets itself, such as `\color` in a formula, are not adjusted.
 
-The theme is chosen in Settings (Appearance), opened from the sidebar.
+The theme is chosen in Settings (Appearance and language), opened from the sidebar.
