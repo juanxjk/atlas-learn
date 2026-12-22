@@ -32,6 +32,7 @@
   onMount(() => form.querySelector("textarea")?.focus());
 
   $effect(() => {
+    void unsaved.discards;
     unsaved.dirty = JSON.stringify(draft) !== initial;
   });
   $effect(() => () => {

@@ -149,9 +149,9 @@
     language={scratch.language}
     source={scratch.source[scratch.language]}
     close={() => (saving = false)}
-    saved={(path) => {
+    saved={(path, language, source) => {
       saving = false;
-      scratch.clean[scratch.language] = scratch.source[scratch.language];
+      scratch.clean[language] = source;
       savedTo = path;
       saved();
     }}

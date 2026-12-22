@@ -14,7 +14,7 @@ import CodeItemEditor from "./CodeItemEditor.svelte";
 import { drafts } from "./drafts.svelte";
 import { examplesFor, loadExample } from "./examples";
 import { setLocale } from "./i18n.svelte";
-import { unsaved } from "./unsaved.svelte";
+import { discard, leave, unsaved } from "./unsaved.svelte";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect = () => new DOMRect();
@@ -108,6 +108,16 @@ describe("running a code item", () => {
     runButton(target).click();
     await settle();
     expect(runCalls()[0][1]).toEqual({ language: "lua", source: "-- edit\nprint('a')" });
+    expect(unsaved.dirty).toBe(true);
+  });
+
+  it("guards the text again when the editor stays open after a Discard", async () => {
+    const { target } = await open();
+    editorOf(panel(target)).dispatch({ changes: { from: 0, insert: "one" } });
+    flushSync();
+    leave(() => {});
+    discard();
+    flushSync();
     expect(unsaved.dirty).toBe(true);
   });
 

@@ -9,14 +9,19 @@ export type Loss = "editor" | "scratchpad" | "challenges";
 
 export const closing = $state({ asked: false, error: "" });
 
-/** What closing the window now would throw away. */
+/** What closing the window now would throw away. If the check itself fails, the reader is asked. */
 export function losses(): Loss[] {
-  const lost: Loss[] = [];
-  if (unsaved.dirty) lost.push("editor");
-  const languages = Object.keys(STARTER) as Language[];
-  if (languages.some((l) => changed(scratch.source[l], STARTER[l], scratch.clean[l]))) lost.push("scratchpad");
-  if (Object.entries(drafts.source).some(([key, text]) => changed(text, drafts.starter[key] ?? ""))) lost.push("challenges");
-  return lost;
+  try {
+    const lost: Loss[] = [];
+    if (unsaved.dirty) lost.push("editor");
+    const languages = Object.keys(STARTER) as Language[];
+    if (languages.some((l) => changed(scratch.source[l], STARTER[l], scratch.clean[l]))) lost.push("scratchpad");
+    if (Object.entries(drafts.source).some(([key, text]) => changed(text, drafts.starter[key] ?? ""))) lost.push("challenges");
+    return lost;
+  } catch (e) {
+    console.error(e);
+    return ["editor"];
+  }
 }
 
 const lines = (text: string) => text.replace(/\r\n?/g, "\n");
@@ -37,7 +42,7 @@ function safeLosses(): Loss[] {
 
 export function closeRequested(event: { preventDefault(): void }) {
   closing.error = "";
-  closing.asked = safeLosses().length > 0;
+  closing.asked = losses().length > 0;
   if (closing.asked) event.preventDefault();
 }
 

@@ -145,3 +145,17 @@ describe("closing with text held only in memory", () => {
     expect(close()).not.toHaveBeenCalled();
   });
 });
+
+describe("the close guard's failure paths", () => {
+  it("still shows the question when the check itself fails", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    drafts.source = new Proxy({} as Record<string, string>, {
+      ownKeys: () => {
+        throw new Error("broken");
+      },
+    });
+    expect(close()).toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+    vi.restoreAllMocks();
+  });
+});

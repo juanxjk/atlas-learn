@@ -101,6 +101,7 @@
 
   let anyChanged = $derived(draftChanged(opened, draft));
   $effect(() => {
+    void unsaved.discards;
     unsaved.dirty = anyChanged;
   });
   $effect(() => () => {
