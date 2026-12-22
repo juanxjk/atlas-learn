@@ -78,6 +78,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- Item cards in a topic look lighter, with a round learned button and a quiet footer for their actions.
 - A clearer form for creating topics and subtopics, with a visible label and Create and Cancel buttons.
 - Every note has a Copy as Markdown button next to Edit, keeping highlights and colors but not the highlight notes.
 - For contributors: once a version is released, any change to its data or APIs needs a tested migration, so releases never break each other.
