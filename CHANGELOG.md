@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- For contributors: `pnpm seed:refresh` reloads the example studies into the default profile's database, keeping the old file.
 - Atlas Learn is now free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later).
 - Run a Lua or JavaScript code block of a note right from the note, with its output under it, or open any code block in the Scratchpad or a new code item. Code from an imported note runs or opens only after you tick that you read it.
 - Videos in notes (YouTube, Vimeo, Dailymotion and Rumble): a video link alone on a line of a note becomes a video, as many as you like. A Transcript button under each one gets what is said, only when you press it; click a line or a time to jump there. Each video shows its title and picture before it plays (turn this off in Settings, Privacy); the player loads when you click it.

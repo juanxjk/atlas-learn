@@ -11,7 +11,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "licenses:gen": "node scripts/licenses.mjs",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "seed:refresh": "cargo run -q -p atlas-core --example refresh_seed"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",

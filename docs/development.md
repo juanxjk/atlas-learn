@@ -20,6 +20,16 @@ We do not plan to swap Rust code into a running app. Tools such as [`hot-lib-rel
 - Keep the logic in the `core` crate and test it without opening the app.
 - Use [`bacon`](https://github.com/Canop/bacon) to rerun tests on save.
 
+## Refreshing the example data
+
+In `apps/desktop`, with the app closed and agents that use the [MCP server](mcp.md) stopped:
+
+```bash
+ATLAS_LEARN_DB=/tmp/atlas-dev.db pnpm seed:refresh
+```
+
+It gives the default profile a new database loaded from `crates/core/seeds/`, so edited seeds can be seen without deleting files by hand. **Without `ATLAS_LEARN_DB` it acts on your real default profile.** The old database is not deleted: it stays beside the new one as `profile.before-refresh-<time>-<n>.db`. Other profiles and the profile list are not touched. The new database is built first, so a seed that does not load changes nothing. It refuses while the app has the default profile open or another program holds its database, and when that profile is in a folder of your own (`crates/core/examples/refresh_seed.rs`).
+
 ## MCP program
 
 After changing `atlas-learn-mcp`, rebuild it and reconnect it in your agent. A running process keeps the old code.
