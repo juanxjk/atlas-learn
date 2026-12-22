@@ -11,6 +11,8 @@ A link inside a sentence stays plain text. Links to playlists, channels and othe
 
 ## Watch the video
 
+Before it plays, a video shows its title and picture. To get them the app asks YouTube, which sees your network address and which video it is. You can turn this off in Settings, under Privacy: nothing is then asked until you press a button.
+
 The video stays off until you choose **Load player** and agree. Loading it connects to YouTube and Google, which can see your network address and which video you opened. The player can keep its own cookies inside the app's window. You are asked once while the app is open.
 
 The video starts again where you left it until you close the app.

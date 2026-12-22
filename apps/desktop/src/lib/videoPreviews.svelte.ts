@@ -1,0 +1,62 @@
+// The title and picture shown on a video before it plays. They come from YouTube, so asking is a choice about this
+// device (Settings), on by default and kept in the webview's storage like the theme. Answers are kept in memory for the
+// session, so a video is asked about once; a failure is kept too and is silent: the video is just shown plainly.
+import type { VideoPreview } from "./api";
+
+export const PREVIEWS_KEY = "atlas-learn.videoPreviews";
+
+/** Previews are on unless the stored value says "off". */
+export const parsePreviews = (value: unknown): boolean => value !== "off";
+
+function read(): string | null {
+  try {
+    return localStorage.getItem(PREVIEWS_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export const previewPrefs = $state({ on: parsePreviews(read()) });
+
+export function setPreviews(on: boolean) {
+  previewPrefs.on = on;
+  try {
+    localStorage.setItem(PREVIEWS_KEY, on ? "on" : "off");
+  } catch {
+    // Storage can be blocked; the choice then lasts until the app closes.
+  }
+}
+
+/** Most requests at once, so a note with many videos does not open many connections together. */
+const AT_ONCE = 3;
+const seen = new Map<string, Promise<VideoPreview | null>>();
+const waiting: (() => void)[] = [];
+let running = 0;
+
+function next() {
+  while (running < AT_ONCE && waiting.length) {
+    running++;
+    waiting.shift()!();
+  }
+}
+
+/** The preview of a video, asked of YouTube the first time only. `null` when it could not be had. */
+export function previewOf(videoId: string, ask: (videoId: string) => Promise<VideoPreview>): Promise<VideoPreview | null> {
+  let found = seen.get(videoId);
+  if (!found) {
+    found = new Promise<VideoPreview | null>((resolve) => {
+      waiting.push(() => {
+        ask(videoId).then(resolve, () => resolve(null)).finally(() => {
+          running--;
+          next();
+        });
+      });
+      next();
+    });
+    seen.set(videoId, found);
+  }
+  return found;
+}
+
+/** Forgets everything, for tests. */
+export const forgetPreviews = () => seen.clear();

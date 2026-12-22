@@ -20,6 +20,7 @@
     ready = $bindable(false),
     ontime,
     title = "",
+    poster = null,
     compact = false,
   }: {
     /** Where the video is (see `spotOf`), so a player that is made again starts where it was. */
@@ -29,6 +30,8 @@
     ontime?: (seconds: number) => void;
     /** The video's title, to name the frame. */
     title?: string;
+    /** The video's picture (a `data:` URL), shown with its title until the player is asked for. */
+    poster?: string | null;
     /** In a list of notes: a line instead of the box while there is no player. */
     compact?: boolean;
   } = $props();
@@ -194,6 +197,12 @@
         onload={framed}
       ></iframe>
     </div>
+  {:else if poster || title}
+    <button class="video-poster" type="button" onclick={() => { pending = null; fromButton = true; ask(); }}>
+      {#if poster}<img src={poster} alt="" draggable="false" />{/if}
+      <span class="video-poster-play"><Play size={28} /></span>
+      <span class="video-poster-title" dir="auto">{title}<span class="sr-only"> {t("video.player.load")}</span></span>
+    </button>
   {:else}
     <div class={compact ? "flex flex-wrap items-center gap-2" : "flex aspect-video w-full items-center justify-center rounded-lg border border-dashed border-line"}>
       <button class={compact ? "btn" : "btn-primary"} type="button" onclick={() => { pending = null; fromButton = true; ask(); }}><Play size={16} /> {t("video.player.load")}</button>

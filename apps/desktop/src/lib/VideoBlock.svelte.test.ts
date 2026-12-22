@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "./i18n.svelte";
 import VideoBlock from "./VideoBlock.svelte";
+import { forgetPreviews, setPreviews } from "./videoPreviews.svelte";
 
 const ID = "dQw4w9WgXcQ";
 const transcript = { video_id: ID, title: "A talk", lang: "en", source: "fetched", transcript: [{ t: 3, text: "hello there" }] };
@@ -20,7 +21,10 @@ const settle = async () => {
 };
 const button = (target: HTMLElement, name: string) => [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
 
-beforeEach(() => setLocale("en"));
+beforeEach(() => {
+  setLocale("en");
+  forgetPreviews();
+});
 afterEach(() => {
   for (const m of mounted.splice(0)) unmount(m);
   document.body.innerHTML = "";
@@ -76,5 +80,47 @@ describe("a video block in a note", () => {
     await settle();
     expect(target.querySelector(".video-notice")).toBeNull();
     expect(target.textContent).toContain("hello there");
+  });
+});
+
+describe("the picture and title of a video", () => {
+  const picture = { title: "Great talk", thumbnail: "data:image/jpeg;base64,/9j/4P/Z" };
+
+  beforeEach(() => {
+    forgetPreviews();
+    setPreviews(true);
+  });
+
+  it("are shown on the video before it plays, asked for once however many blocks show it", async () => {
+    const videoPreview = vi.fn(async () => picture);
+    const first = open({ itemId: 1, api: { videoPreview } });
+    const second = open({ itemId: 2, api: { videoPreview } });
+    await settle();
+    expect(videoPreview).toHaveBeenCalledTimes(1);
+    for (const target of [first, second]) {
+      expect(target.querySelector(".video-poster img")?.getAttribute("src")).toBe(picture.thumbnail);
+      expect(target.querySelector(".video-poster-title")?.textContent).toContain("Great talk");
+    }
+    // The poster is still the way to ask for the player.
+    expect(first.querySelector<HTMLButtonElement>(".video-poster")!.textContent).toContain("Load player");
+  });
+
+  it("are not asked for when Settings turn previews off, and the plain player shows", async () => {
+    setPreviews(false);
+    const videoPreview = vi.fn(async () => picture);
+    const target = open({ itemId: 1, api: { videoPreview } });
+    await settle();
+    expect(videoPreview).not.toHaveBeenCalled();
+    expect(target.querySelector(".video-poster")).toBeNull();
+    expect(button(target, "Load player")).toBeDefined();
+  });
+
+  it("leave the plain player, silently, when YouTube cannot be reached", async () => {
+    const videoPreview = vi.fn().mockRejectedValue({ message: "x", code: "video_offline" });
+    const target = open({ itemId: 1, api: { videoPreview } });
+    await settle();
+    expect(target.querySelector(".video-poster")).toBeNull();
+    expect(target.querySelector("[role=alert], .video-notice")).toBeNull();
+    expect(button(target, "Load player")).toBeDefined();
   });
 });

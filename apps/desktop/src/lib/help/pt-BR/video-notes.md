@@ -11,6 +11,8 @@ Um link no meio de uma frase continua sendo texto comum. Links de playlists, can
 
 ## Assistir ao vídeo
 
+Antes de tocar, um vídeo mostra seu título e sua imagem. Para obtê-los, o app os pede ao YouTube, que vê seu endereço de rede e qual é o vídeo. Você pode desativar isso em Configurações, em Privacidade: então nada é pedido até você apertar um botão.
+
 O vídeo fica desligado até você escolher **Carregar o player** e concordar. Ao carregá-lo, o app se conecta ao YouTube e ao Google, que podem ver seu endereço de rede e qual vídeo você abriu. O player pode guardar seus próprios cookies dentro da janela do app. A pergunta é feita uma vez enquanto o app está aberto.
 
 O vídeo recomeça de onde você parou até você fechar o app.

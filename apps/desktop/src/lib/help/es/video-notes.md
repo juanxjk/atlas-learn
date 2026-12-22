@@ -11,6 +11,8 @@ Un enlace dentro de una frase sigue siendo texto normal. No se admiten enlaces a
 
 ## Ver el video
 
+Antes de reproducirse, un video muestra su título y su imagen. Para obtenerlos, la app se los pide a YouTube, que ve tu dirección de red y qué video es. Puedes desactivarlo en Ajustes, en Privacidad: entonces no se pide nada hasta que pulses un botón.
+
 El video queda apagado hasta que eliges **Cargar el reproductor** y aceptas. Al cargarlo se conecta con YouTube y Google, que pueden ver tu dirección de red y qué video abriste. El reproductor puede guardar sus propias cookies dentro de la ventana de la app. Se te pregunta una vez mientras la app está abierta.
 
 El video vuelve a empezar donde lo dejaste hasta que cierres la app.

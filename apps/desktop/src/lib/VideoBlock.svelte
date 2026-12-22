@@ -2,11 +2,12 @@
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Info from "@lucide/svelte/icons/info";
   import WifiOff from "@lucide/svelte/icons/wifi-off";
-  import { type Api, failure, type TranscriptLine } from "./api";
+  import { type Api, failure, type TranscriptLine, type VideoPreview } from "./api";
   import { i18n, t } from "./i18n.svelte";
   import Transcript from "./Transcript.svelte";
   import VideoPlayer from "./VideoPlayer.svelte";
   import { spotOf } from "./videoPosition";
+  import { previewOf, previewPrefs } from "./videoPreviews.svelte";
 
   /**
    * A YouTube link alone on a line of a note, as a video: the player (nothing is loaded until it is asked for) and, in
@@ -22,6 +23,7 @@
   let open = $state(false);
   let busy = $state(false);
   /** `none`: this video has no transcript to get, so the button stays off. `retry`: it may work later, so it stays on. */
+  let preview = $state.raw<VideoPreview | null>(null);
   let problem = $state.raw<{ kind: "none" | "retry"; text: string } | null>(null);
   const TRANSIENT = new Set(["video_offline", "video_timeout", "video_insecure", "video_busy", "video_rate_limited"]);
   const uid = $props.id();
@@ -47,12 +49,22 @@
     busy = false;
   }
 
+  // The title and picture come from YouTube, so they are asked for only while Settings allow it.
+  $effect(() => {
+    if (!previewPrefs.on || !api?.videoPreview) return;
+    let stale = false;
+    void previewOf(videoId, api.videoPreview).then((found) => {
+      if (!stale) preview = found;
+    });
+    return () => (stale = true);
+  });
+
   /** Moves the video to `seconds`; false when the time is not one. */
   export const seek = (seconds: number) => player?.seek(seconds) ?? false;
 </script>
 
 <div class="video-card my-3">
-  <VideoPlayer bind:this={player} spot={spotOf(itemId, videoId)} {videoId} ontime={(seconds) => (now = seconds)} />
+  <VideoPlayer bind:this={player} spot={spotOf(itemId, videoId)} {videoId} title={previewPrefs.on ? (preview?.title ?? "") : ""} poster={previewPrefs.on ? (preview?.thumbnail ?? null) : null} ontime={(seconds) => (now = seconds)} />
   {#if itemId !== undefined && api}
     <button class="video-bar" type="button" aria-expanded={open} aria-controls={drawer} disabled={busy || problem?.kind === "none"} onclick={toggle}>
       <ChevronDown size={16} class="video-chevron" />
