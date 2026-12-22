@@ -62,7 +62,7 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 
 ## Copie sua nota
 
-- As notas que você escreve nos destaques ficam separadas do texto, então nunca saem junto com uma cópia, uma exportação ou uma busca. Escolha **Copiar Markdown sem notas** para copiar o Markdown da nota com os destaques e as cores.
+- As notas que você escreve nos destaques ficam separadas do texto, então nunca saem junto com uma cópia, uma exportação ou uma busca. Escolha **Copiar como Markdown**, o botão ao lado de **Editar** abaixo da nota, para copiar o Markdown da nota com os destaques e as cores.
 
 ## Bom saber
 

@@ -602,17 +602,6 @@ describe("the pen, the eraser and the list", () => {
     expect(lastBody()).toBe("a and ==b== and c");
   });
 
-  it("copies the Markdown without the notes", async () => {
-    const writeText = vi.fn(async (_text: string) => {});
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    const target = await open("A ==cup=={blue id=abcd1234} and ==tea==");
-    (target.querySelector('button[aria-label="Copy Markdown without notes"]') as HTMLElement).click();
-    await settle();
-    expect(writeText).toHaveBeenCalledWith("A ==cup=={blue} and ==tea==");
-    // A small tooltip on the button, not a message in the page.
-    expect(target.querySelector(".phrase-tip[role=status]")?.textContent).toBe("Copied");
-  });
-
   it("does not add highlights to a note that is already at the size limit", async () => {
     const target = await open("word " + "x".repeat(19_993));
     selectText(target, "word");
