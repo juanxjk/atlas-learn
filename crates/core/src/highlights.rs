@@ -368,10 +368,17 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
     let mut last: Vec<View> = Vec::new();
     let mut views: Vec<View> = Vec::new();
     while at <= n {
+        // A line ends with `\n`, `\r\n` or a lone `\r`, as Marked reads it.
         let end = s[at..]
             .iter()
-            .position(|&c| c == '\n')
+            .position(|&c| c == '\n' || c == '\r')
             .map_or(n, |p| at + p);
+        let next = end
+            + if s[end..].starts_with(&['\r', '\n']) {
+                2
+            } else {
+                1
+            };
         let line = &s[at..end];
         // `i` is the next character that is no space or tab, at column `col`; the open
         // container's text starts at `base`.
@@ -436,7 +443,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
         let all = matched == stack.len();
         if let Some((c, size)) = fence {
             if all {
-                fill(&mut code, at, end + 1);
+                fill(&mut code, at, next);
                 if col.saturating_sub(base) <= 3
                     && closing(&line[i..]).is_some_and(|(x, len)| x == c && len >= size)
                 {
@@ -445,7 +452,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
                 std::mem::swap(&mut last, &mut views);
                 text = false;
                 starts[at] = true;
-                at = end + 1;
+                at = next;
                 continue;
             }
             fence = None;
@@ -470,7 +477,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
                 std::mem::swap(&mut last, &mut views);
                 text = false;
                 starts[at] = true;
-                at = end + 1;
+                at = next;
                 continue;
             }
         }
@@ -536,7 +543,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
         if is_blank(rest) {
             text = false;
         } else if indent >= 4 && !text {
-            fill(&mut code, at, end + 1);
+            fill(&mut code, at, next);
         } else {
             let run = if indent <= 3 && !lazy_text {
                 fence_open(rest)
@@ -550,7 +557,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
             };
             if run.is_some() {
                 fence = run;
-                fill(&mut code, at, end + 1);
+                fill(&mut code, at, next);
                 text = false;
             } else if let Some((html_end, over_blank)) = block {
                 for r in &mut raw[at..=end] {
@@ -572,7 +579,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
         if !text_before || opened || !text {
             starts[at] = true;
         }
-        at = end + 1;
+        at = next;
     }
 
     // Every maximal run of backticks, by length, for finding where inline code closes.
@@ -862,7 +869,7 @@ pub fn parse_markers(body: &str) -> Vec<Marker> {
     let mut is_closer = vec![false; n];
     for j in (0..n.saturating_sub(1)).rev() {
         let c = s[j];
-        let here = if c == '\n' || (code[j] && !escaped[j]) {
+        let here = if c == '\n' || c == '\r' || (code[j] && !escaped[j]) {
             true
         } else if c == '=' && s[j + 1] == '=' && !escaped[j] && !escaped[j + 1] {
             let before = if j == 0 { None } else { Some(s[j - 1]) };
@@ -1200,6 +1207,25 @@ mod tests {
             let body = format!("{code}\n\n==a=={{id=aaaa}}");
             assert_eq!(ids(&body), ["aaaa"], "{code}");
             assert_eq!(dedupe_ids(&body), body, "{code}");
+        }
+    }
+
+    #[test]
+    fn every_shared_case_reads_the_same_with_crlf_and_cr_line_ends() {
+        let cases: Vec<Case> = serde_json::from_str(include_str!(
+            "../../../apps/desktop/src/lib/highlightCases.json"
+        ))
+        .unwrap();
+        for case in cases {
+            for eol in ["\r\n", "\r"] {
+                let body = case.body.replace("\r\n", "\n").replace('\n', eol);
+                assert_eq!(
+                    parse_markers(&body).len(),
+                    parse_markers(&case.body).len(),
+                    "{} {eol:?}",
+                    case.name
+                );
+            }
         }
     }
 

@@ -128,10 +128,12 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
   let text = false;
   let last: { indent: number; text: string }[] = [];
   while (at <= n) {
-    let end = body.indexOf("\n", at);
-    if (end < 0) end = n;
+    // A line ends with `\n`, `\r\n` or a lone `\r`, as Marked reads it.
+    let end = at;
+    while (end < n && body[end] !== "\n" && body[end] !== "\r") end++;
+    const next = end + (body[end] === "\r" && body[end + 1] === "\n" ? 2 : 1);
     const line = body.slice(at, end);
-    const lineEnd = Math.min(n, end + 1);
+    const lineEnd = Math.min(n, next);
     // `i` is the next character that is no space or tab, at column `col`; the open container's text starts at `base`.
     let { i, col } = skipSpaces(line, 0, 0);
     let base = 0;
@@ -181,7 +183,7 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
         last = views;
         text = false;
         starts[at] = 1;
-        at = end + 1;
+        at = next;
         continue;
       }
       fence = null;
@@ -195,7 +197,7 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
         last = views;
         text = false;
         starts[at] = 1;
-        at = end + 1;
+        at = next;
         continue;
       }
     }
@@ -249,7 +251,7 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
     }
     last = views;
     if (!textBefore || opened || !text) starts[at] = 1;
-    at = end + 1;
+    at = next;
   }
   // Where the next code block, HTML or new block starts, from each character on: inline code never runs into one.
   const nextBlock = new Uint32Array(n + 2).fill(n + 1);
@@ -375,7 +377,7 @@ export function parseMarkers(body: string): Marker[] {
     let close = -1;
     for (let j = i + 3; j < n - 1; j++) {
       const c = body[j];
-      if (c === "\n") break;
+      if (c === "\n" || c === "\r") break;
       if (code[j] && !escaped[j]) {
         // Code or a formula inside is not allowed in a highlight.
         close = -2;

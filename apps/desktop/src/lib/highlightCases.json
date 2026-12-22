@@ -2028,5 +2028,31 @@
     "markers": [],
     "plain": "- ~~~\n>\n- ",
     "stripped": "- ~~~\n>\n- "
+  },
+  {
+    "name": "a list fence with CRLF line ends",
+    "body": "- ~~~\r\n  x\r\n---\r\n==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "- ~~~\r\n  x\r\n---\r\nout",
+    "stripped": "- ~~~\r\n  x\r\n---\r\n==out=="
+  },
+  {
+    "name": "a fence with lone CR line ends",
+    "body": "~~~\rx\r~~~\r==out==",
+    "markers": [
+      {
+        "text": "out",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "~~~\rx\r~~~\rout",
+    "stripped": "~~~\rx\r~~~\r==out=="
   }
 ]

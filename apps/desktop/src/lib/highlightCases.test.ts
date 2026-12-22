@@ -23,4 +23,12 @@ describe("shared highlight cases", () => {
       expect(stripIds(c.body)).toBe(c.stripped);
     });
   }
+
+  it("reads every case the same with CRLF and CR line ends", () => {
+    for (const c of cases)
+      for (const eol of ["\r\n", "\r"]) {
+        const body = c.body.replace(/\r\n/g, "\n").replace(/\n/g, eol);
+        expect(parseMarkers(body).length, `${c.name} ${JSON.stringify(eol)}`).toBe(parseMarkers(c.body).length);
+      }
+  });
 });
