@@ -1,5 +1,6 @@
 <script lang="ts">
   import CircleQuestionMark from "@lucide/svelte/icons/circle-question-mark";
+  import Copy from "@lucide/svelte/icons/copy";
   import FileCode from "@lucide/svelte/icons/file-code";
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import FileUp from "@lucide/svelte/icons/file-up";
@@ -18,6 +19,7 @@
   import DrawingPreview from "./DrawingPreview.svelte";
   import ItemEditor from "./ItemEditor.svelte";
   import LearnedButton from "./LearnedButton.svelte";
+  import { stripIds } from "./highlightSyntax";
   import { difficultyText } from "./judging";
   import Markdown from "./Markdown.svelte";
   import NoteHighlights from "./NoteHighlights.svelte";
@@ -149,10 +151,29 @@
       },
       (e) => (error = failure(e).message),
     );
+  // What the last press of a note's copy button did, said beside that button for a moment (a failure stays).
+  let copy = $state<{ id: number; ok: boolean } | null>(null);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The note's Markdown with its highlights and colors. The ids go, and the highlight notes were never in the text. */
+  async function copyMarkdown(id: number, body: string) {
+    clearTimeout(copyTimer);
+    copy = null;
+    try {
+      await navigator.clipboard.writeText(stripIds(body));
+      clearTimeout(copyTimer);
+      copy = { id, ok: true };
+      copyTimer = setTimeout(() => (copy = null), 1600);
+    } catch {
+      copy = { id, ok: false };
+    }
+  }
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
   onMount(() => {
     load();
-    return () => clearTimeout(flashTimer);
+    return () => {
+      clearTimeout(flashTimer);
+      clearTimeout(copyTimer);
+    };
   });
   // A note asked for by a link (from the Highlights screen) is brought into view once the list is there, and marked for a
   // moment so it is easy to find.
@@ -263,7 +284,19 @@
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <TagList tags={content.tags ?? []} />
       <NoteHighlights itemId={item.id} revision={item.revision} source={content.body} change={(body) => changeNoteBody(item, body)} code={noteCode} />
-      <div class="actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
+      <div class="actions flex flex-wrap items-center gap-2">
+        <button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button>
+        <span class="relative inline-flex self-stretch">
+          <button class="btn" aria-label={t("browse.copyMarkdown")} title={t("browse.copyMarkdown")} onclick={() => copyMarkdown(item.id, content.body)}>
+            <Copy size={15} aria-hidden="true" />
+          </button>
+          <!-- Always in the page, so that screen readers hear the text when it appears. -->
+          <span role="status" class="pointer-events-none absolute bottom-full left-0 z-50 mb-1.5 w-max">
+            {#if copy?.id === item.id && copy.ok}<span class="block rounded-lg border border-line bg-panel px-2.5 py-1 text-[.85rem] shadow-lg">{t("phrases.copied")}</span>{/if}
+          </span>
+        </span>
+        {#if copy?.id === item.id && !copy.ok}<span class="text-bad" role="alert">{t("browse.copyFailed")}</span>{/if}
+      </div>
     {:else if content.type === "card"}
       {@render type(Layers, t("browse.card"), isLearned(item))}
       <TagList tags={content.tags ?? []} />

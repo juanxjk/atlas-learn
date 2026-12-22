@@ -4,7 +4,6 @@
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import CircleDashed from "@lucide/svelte/icons/circle-dashed";
-  import Copy from "@lucide/svelte/icons/copy";
   import Eraser from "@lucide/svelte/icons/eraser";
   import Highlighter from "@lucide/svelte/icons/highlighter";
   import Layers from "@lucide/svelte/icons/layers";
@@ -20,7 +19,7 @@
   import HighlightCardsDialog from "./HighlightCardsDialog.svelte";
   import { type CardWord, cardWords, countByStatus } from "./highlightWords";
   import { sentencesOfMarks } from "./sentences";
-  import { type Marker, newHighlightId, parseMarkers, stripIds } from "./highlightSyntax";
+  import { type Marker, newHighlightId, parseMarkers } from "./highlightSyntax";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
   import { render } from "./markdown";
@@ -756,21 +755,6 @@
     ticked = next;
   }
 
-  // "Copied" is a small tooltip on the button for a moment, not a message in the page.
-  let copied = $state(false);
-  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
-  async function copyWithoutNotes() {
-    problem = null;
-    try {
-      await navigator.clipboard.writeText(stripIds(source));
-      copied = true;
-      clearTimeout(copiedTimer);
-      copiedTimer = setTimeout(() => (copied = false), 1600);
-    } catch (e) {
-      problem = failure(e);
-    }
-  }
-
   function useMarker() {
     if (selected()) void act("highlight");
     else {
@@ -1000,14 +984,6 @@
         <ListIcon size={16} /> {t("phrases.list", { count: markers.length })}
       </button>
     {/if}
-    <span class="relative inline-flex">
-      <button class="btn !px-2 !py-1.5" aria-label={t("phrases.copyNoNotes")} title={t("phrases.copyNoNotesTitle")} onclick={copyWithoutNotes}>
-        <Copy size={16} />
-      </button>
-      {#if copied}
-        <span role="status" class="phrase-tip pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 w-max max-w-[16rem] -translate-x-1/2 rounded-lg border border-line px-2.5 py-1 text-[.85rem] shadow-lg" style="background: var(--panel); color: var(--text);">{t("phrases.copied")}</span>
-      {/if}
-    </span>
   </div>
   {#if markers.length === 0}<p class="text-muted m-0 text-[.8rem]">{t("phrases.key")}</p>{/if}
   {#if counts.known || counts.study}

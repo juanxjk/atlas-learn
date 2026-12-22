@@ -89,3 +89,51 @@ describe("the header of an item", () => {
     });
   });
 });
+
+describe("the copy button of a note", () => {
+  const writeText = vi.fn(async (_text: string) => {});
+  const noteWith = (id: number, body: string) =>
+    ({ id, revision: 1, learned_at: null, content: { type: "note", title: `Note ${id}`, body, tags: [] } }) as unknown as Item;
+  const button = (target: HTMLElement, id: number) => article(target, id).querySelector<HTMLButtonElement>('button[aria-label="Copy as Markdown"]')!;
+  const said = (target: HTMLElement, id: number) =>
+    [...article(target, id).querySelectorAll('[role="status"]')].map((e) => e.textContent?.trim()).join("");
+
+  beforeEach(() => {
+    writeText.mockReset();
+    writeText.mockImplementation(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    stored = [noteWith(1, "Plain **text**"), noteWith(2, "A ==cup=={blue id=abcd1234} and ==tea=={id=efgh5678}")];
+  });
+
+  it("copies a note without highlights as it is, and says so beside that note only", async () => {
+    const target = await open();
+    expect(button(target, 1).title).toBe("Copy as Markdown");
+    button(target, 1).click();
+    await settle();
+    expect(writeText).toHaveBeenCalledWith("Plain **text**");
+    expect(said(target, 1)).toBe("Copied");
+    expect(said(target, 2)).not.toContain("Copied");
+  });
+
+  it("keeps highlights and colors and leaves the ids out", async () => {
+    const target = await open();
+    button(target, 2).click();
+    await settle();
+    expect(writeText).toHaveBeenCalledWith("A ==cup=={blue} and ==tea==");
+  });
+
+  it("says when the text could not be copied", async () => {
+    writeText.mockRejectedValue(new Error("denied"));
+    const target = await open();
+    button(target, 1).click();
+    await settle();
+    expect(article(target, 1).querySelector('[role="alert"]')?.textContent).toBe("Could not copy.");
+    expect(said(target, 1)).not.toContain("Copied");
+  });
+
+  it("is only on notes", async () => {
+    stored = [{ id: 3, revision: 1, learned_at: null, content: { type: "card", front: "f", back: "b", tags: [] } } as unknown as Item];
+    const target = await open();
+    expect(target.querySelector('button[aria-label="Copy as Markdown"]')).toBeNull();
+  });
+});
