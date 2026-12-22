@@ -1,11 +1,11 @@
 ---
 name: run-app
-description: Start, restart or move the running Atlas Learn desktop app during development. Use when asked to run, launch, restart or show the app, when work moves to another worktree, or when a change must be seen in the running app.
+description: Start, restart or move the running Atlas Learn desktop app during development. Use when asked to run, launch, restart or show the app, when work moves to another worktree, when asked for an alternative app for a branch, while the app is running and code changes, or when a change must be seen in the running app.
 ---
 
 # Run the app
 
-The rule is in `AGENTS.md` ("Toolchain and checks"): run `pnpm tauri dev` from the worktree being changed, with `ATLAS_LEARN_DB` pointing at a temporary file.
+While the app is running, keep it up to date: run `pnpm tauri dev` from the worktree being changed, with `ATLAS_LEARN_DB` pointing at a temporary file, so the interface hot reloads and Rust changes rebuild and restart it. If work moves to another worktree, restart it from there, keeping the same `ATLAS_LEARN_DB`. After a change, confirm the running app picked it up and report build errors.
 
 ## 1. Find what is already running
 
@@ -38,7 +38,7 @@ Run it in the background. Svelte and CSS changes hot reload; Rust changes rebuil
 ATLAS_LEARN_DB=<temp dir>/<branch>/atlas-dev.db pnpm tauri dev --config '{"build":{"devUrl":"http://localhost:<free port>","beforeDevCommand":"pnpm exec vite --port <free port>"}}'
 ```
 
-Check the port is free first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`). Say in the reply which branch, worktree and port it runs from, and add nothing else to the app to identify it. Planned: a development build names its branch in the window title, with "not committed" while tracked files have changes (branch `feat/dev-window-title`); then the title is how the branch is told apart.
+Check the port is free first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`). Say in the reply which branch, worktree and port it runs from. A development build also names its branch in the window title, with "not committed" while tracked files have changes (`docs/development.md`); nothing else is needed to identify it.
 
 To move to another worktree: stop the old one (only if it is yours or you were told to), then start from the new worktree with the same `ATLAS_LEARN_DB`.
 
