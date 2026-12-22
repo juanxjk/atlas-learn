@@ -90,6 +90,9 @@ export function videoOf(text: string): VideoRef | null {
     return null;
   }
   if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+  // The host as written must be the host that was read: a default port (`:443`) or a look-alike dot (full-width, ideographic)
+  // that the URL parser quietly turns into the real host is text, not a video link.
+  if (text.slice("https://".length).split(/[/?#]/, 1)[0].toLowerCase() !== url.hostname) return null;
   const youtube = youtubeOf(url);
   if (youtube) return { site: "youtube", id: youtube };
   const vimeo = vimeoOf(url);

@@ -4,7 +4,7 @@ A YouTube link alone on a line of a [note](editor.md) is shown as a video: the p
 
 ## Sites
 
-`videoSites.ts` holds everything that differs: which links are a video (`videoOf`: `https:` only, fixed hosts, no user name or port, exact ids), the player's address, and what is said to the player.
+`videoSites.ts` holds everything that differs: which links are a video (`videoOf`: `https:` only, fixed hosts written exactly (no port, not even a default one, and no look-alike dot that the URL parser would fold into the real host), no user name, exact ids), the player's address, and what is said to the player.
 
 | Site | Links read | Player | Time buttons | Preview | Transcript |
 | --- | --- | --- | --- | --- | --- |
@@ -64,7 +64,7 @@ This is the one request made without a click. It is on by default and turned off
 - A time pressed with no player asks for one and starts it there. Every seek scrolls the player into view.
 - The last time of each video (by note and video id) is kept in memory, per profile, until the app closes (`videoPosition.ts`), and a player loaded again starts there. A frame that the page moves (a note marked learned goes down the list) reloads, and is given the same place; it does not start playing by itself.
 
-The transcript (`Transcript.svelte`) is plain text: it is never Markdown, never HTML. It has a filter box (the number of matching lines is shown only while filtering), draws 300 lines at a time (always including the line being said), and is one tab stop with the arrow keys moving between lines. The last line that started at or before the video's time is marked with `aria-current`, a bar and a heavier weight. The list, not the page, scrolls to it, except while the pointer or the focus is in the list; with reduced motion it does not animate. A timed line is a button that seeks the player.
+The transcript (`Transcript.svelte`) is plain text: it is never Markdown, never HTML. It has a filter box (the number of matching lines is shown only while filtering), draws 300 lines at a time (always including the line being said; rows off screen are skipped by the browser with `content-visibility: auto`), and is one tab stop with the arrow keys moving between lines. The last line that started at or before the video's time is marked with `aria-current`, a bar and a heavier weight. The list, not the page, scrolls to it, except while the pointer or the focus is in the list; with reduced motion it does not animate. A timed line is a button that seeks the player.
 
 In the note's text, a `[m:ss]` or `[h:mm:ss]` in plain text (not in code, a link or written as `\[`) becomes a seek button when the note has a video; it moves the nearest video above it, or the first one when none is above. Planned: a way to write the current time into the note.
 
