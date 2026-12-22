@@ -2016,11 +2016,11 @@
     "stripped": "1234567890. ~~~\n==out=="
   },
   {
-    "name": "a fence a hundred items deep",
-    "body": "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ~~~\n                                                                                                                                                                                                        ==in==",
+    "name": "a fence past the deepest list is text",
+    "body": "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ~~~\n                                                                ==in==",
     "markers": [],
-    "plain": "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ~~~\n                                                                                                                                                                                                        ==in==",
-    "stripped": "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ~~~\n                                                                                                                                                                                                        ==in=="
+    "plain": "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ~~~\n                                                                ==in==",
+    "stripped": "- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ~~~\n                                                                ==in=="
   },
   {
     "name": "markers only",
@@ -2054,5 +2054,44 @@
     ],
     "plain": "~~~\rx\r~~~\rout",
     "stripped": "~~~\rx\r~~~\r==out=="
+  },
+  {
+    "name": "a fence cut by an indented item",
+    "body": "   - text\n    ~~~\n    ==w0==",
+    "markers": [
+      {
+        "text": "w0",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "   - text\n    ~~~\n    w0",
+    "stripped": "   - text\n    ~~~\n    ==w0=="
+  },
+  {
+    "name": "a heading cut by an indented item",
+    "body": "   1. Step\n    # x\n    ==w0=={id=aaaa}",
+    "markers": [
+      {
+        "text": "w0",
+        "color": "",
+        "id": "aaaa"
+      }
+    ],
+    "plain": "   1. Step\n    # x\n    w0",
+    "stripped": "   1. Step\n    # x\n    ==w0=="
+  },
+  {
+    "name": "a rule cut by an indented item",
+    "body": "  10. Step\n    ---\n    ==w0==",
+    "markers": [
+      {
+        "text": "w0",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "  10. Step\n    ---\n    w0",
+    "stripped": "  10. Step\n    ---\n    ==w0=="
   }
 ]

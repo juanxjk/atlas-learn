@@ -148,7 +148,7 @@ struct Html {
 
 /// Containers nested deeper than any note needs are text, so a line of markers costs no more
 /// than a few.
-const MAX_CONTAINERS: usize = 100;
+const MAX_CONTAINERS: usize = 32;
 
 /// The block tags that start an HTML block anywhere, as marked has them.
 const HTML_BLOCK_TAGS: &str = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul";
@@ -338,6 +338,19 @@ fn ends_lazy(cut: &[char]) -> bool {
     fence_heading_or_rule(&cut[at..])
 }
 
+/// `text`, which starts at column `col`, with each tab written as the spaces it stands for.
+fn spread(text: &[char], col: usize) -> Vec<char> {
+    let mut out = Vec::with_capacity(text.len());
+    for &c in text {
+        if c == '\t' {
+            out.extend(std::iter::repeat_n(' ', 4 - (col + out.len()) % 4));
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// The characters that are code, formulas or addresses, and those escaped by a backslash.
 fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
     let s = &t.chars;
@@ -394,7 +407,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
         // Answers kept for `stays` below, as nested items mostly ask the same: whether the line
         // starts a block, and whether the line above lets it go on.
         let mut block: Option<bool> = None;
-        let mut asked: Option<(usize, usize, bool)> = None;
+        let mut asked: Option<(usize, usize, usize, bool)> = None;
         let mut matched = 0;
         for c in &stack {
             if c.quote {
@@ -418,14 +431,21 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
                     {
                         return false;
                     }
+                    // Marked cuts the line above by the item's width, even into its characters.
                     let pad = above.indent.saturating_sub(c.width);
+                    let skip = c.width.saturating_sub(above.indent);
                     match asked {
-                        Some((from, p, lazy)) if from == above.from && p == pad => lazy,
+                        Some((f, k, p, lazy)) if f == above.from && k == skip && p == pad => lazy,
                         _ => {
                             let mut cut = vec![' '; pad];
-                            cut.extend_from_slice(&s[above.from..above.to]);
+                            let text = &s[above.from..above.to];
+                            if skip == 0 {
+                                cut.extend_from_slice(text);
+                            } else {
+                                cut.extend(spread(text, above.indent).into_iter().skip(skip));
+                            }
                             let lazy = !ends_lazy(&cut);
-                            asked = Some((above.from, pad, lazy));
+                            asked = Some((above.from, skip, pad, lazy));
                             lazy
                         }
                     }
@@ -784,12 +804,22 @@ pub fn is_highlight_id(id: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
 }
 
+/// A letter or a number as the interface's `[\p{L}\p{N}]` counts them.
+fn letter_or_number() -> &'static Regex {
+    static PATTERN: OnceLock<Regex> = OnceLock::new();
+    PATTERN.get_or_init(|| Regex::new(r"^[\p{L}\p{N}]$").expect("a valid pattern"))
+}
+
 /// Every highlight id written anywhere in `body` as `id=`, whether or not the parser reads a marker
 /// there. What is kept for a highlight goes only when its id has left the text, so a marker the
 /// parser misses (read as code, or broken by an edit) never costs a note or a status.
 pub fn named_ids(body: &str) -> HashSet<&str> {
     body.match_indices("id=")
-        .filter(|(at, _)| !body[..*at].ends_with(char::is_alphanumeric))
+        .filter(|(at, _)| {
+            let mut utf8 = [0; 4];
+            let before = body[..*at].chars().next_back();
+            before.is_none_or(|c| !letter_or_number().is_match(c.encode_utf8(&mut utf8)))
+        })
         .filter_map(|(at, key)| {
             let rest = &body[at + key.len()..];
             let end = rest
@@ -930,13 +960,17 @@ pub fn parse_markers(body: &str) -> Vec<Marker> {
 
 /// The body without its highlights: the `==` and the attribute blocks go, the text stays.
 pub fn plain_text(body: &str) -> String {
-    let markers = parse_markers(body);
+    plain_of(body, &parse_markers(body))
+}
+
+/// [`plain_text`] of a body whose markers are already read.
+fn plain_of(body: &str, markers: &[Marker]) -> String {
     if markers.is_empty() {
         return body.to_string();
     }
     let mut out = String::with_capacity(body.len());
     let mut at = 0;
-    for m in &markers {
+    for m in markers {
         out.push_str(&body[at..m.from]);
         out.push_str(&body[m.text_from..m.text_to]);
         at = m.to;
@@ -1008,11 +1042,11 @@ pub fn dedupe_ids(body: &str) -> std::borrow::Cow<'_, str> {
             .collect()
     };
     let before = shape(body, &markers);
-    let plain = plain_text(body);
+    let plain = plain_of(body, &markers);
     for empty_block in [false, true] {
         let out = rewrite(empty_block);
         let after = parse_markers(&out);
-        if shape(&out, &after) == before && plain_text(&out) == plain {
+        if shape(&out, &after) == before && plain_of(&out, &after) == plain {
             return Cow::Owned(out);
         }
     }
@@ -1285,6 +1319,14 @@ mod tests {
                 .collect();
             assert_eq!(serde_json::Value::from(read), case["markers"], "{body:?}");
         }
+    }
+
+    #[test]
+    fn ids_are_named_as_the_interface_names_them() {
+        let named = named_ids("id=id=abcd \u{24d0}id=efgh {id=ijkl} grid=mnop");
+        let mut named: Vec<_> = named.into_iter().collect();
+        named.sort();
+        assert_eq!(named, ["abcd", "efgh", "ijkl"]);
     }
 
     #[test]

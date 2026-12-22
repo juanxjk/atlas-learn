@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HIGHLIGHT_ID, formatAttributes, newHighlightId, parseMarkers, stripIds } from "./highlightSyntax";
+import { HIGHLIGHT_ID, formatAttributes, namedIds, newHighlightId, parseMarkers, stripIds } from "./highlightSyntax";
 
 const texts = (body: string) => parseMarkers(body).map((m) => body.slice(m.textFrom, m.textTo));
 
@@ -104,5 +104,11 @@ describe("writing attributes, ids and copying", () => {
 
   it("returns a note without ids unchanged", () => {
     expect(stripIds("plain **text** ==a==")).toBe("plain **text** ==a==");
+  });
+});
+
+describe("the ids a text holds", () => {
+  it("names them as the core does", () => {
+    expect([...namedIds("id=id=abcd \u24d0id=efgh {id=ijkl} grid=mnop")].sort()).toEqual(["abcd", "efgh", "ijkl"]);
   });
 });

@@ -42,7 +42,7 @@ function skipSpaces(s: string, i: number, col: number): { i: number; col: number
 }
 
 const LIST_MARKER = /^(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/;
-const MAX_CONTAINERS = 100;
+const MAX_CONTAINERS = 32;
 // After a line of text, only these start a list: the line is text going on otherwise (`2) x`, `-` alone).
 const INTERRUPTING_MARKER = /^(?:[-+*]|1[.)])[ \t]+[^ \t]/;
 const RULE = /^(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})$/;
@@ -107,6 +107,14 @@ function endsLazy(cut: string): boolean {
   return fenceHeadingOrRule(cut.replace(/^(?: {0,3}(?:(?:[*+-]|\d{1,9}[.)])[ \t]+|>[ \t]?))+/, ""));
 }
 
+/** `text`, which starts at column `col`, with each tab written as the spaces it stands for. */
+function spread(text: string, col: number): string {
+  if (!text.includes("\t")) return text;
+  let out = "";
+  for (const c of text) out += c === "\t" ? " ".repeat(4 - ((col + out.length) % 4)) : c;
+  return out;
+}
+
 /** The characters of the source that are code, formulas or escaped, where `==` means nothing. */
 export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
   const n = body.length;
@@ -153,9 +161,11 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
       const above = last[Math.min(depth, last.length - 1)];
       if (above === undefined || BLANK.test(above.text)) return false;
       if (col - base <= 3 && (block ??= startsBlock(line.slice(i)))) return false;
+      // Marked cuts the line above by the item's width, even into its characters.
       const pad = Math.max(0, above.indent - width);
-      if (asked === null || asked.text !== above.text || asked.pad !== pad)
-        asked = { text: above.text, pad, lazy: !endsLazy(" ".repeat(pad) + above.text) };
+      const cut = Math.max(0, width - above.indent);
+      const text = cut === 0 ? above.text : spread(above.text, above.indent).slice(cut);
+      if (asked === null || asked.text !== text || asked.pad !== pad) asked = { text, pad, lazy: !endsLazy(" ".repeat(pad) + text) };
       return asked.lazy;
     };
     let matched = 0;
@@ -324,7 +334,7 @@ export const HIGHLIGHT_ID = /^[a-z0-9]{4,16}$/;
  */
 export function namedIds(body: string): Set<string> {
   const ids = new Set<string>();
-  for (const m of body.matchAll(/(?<![\p{L}\p{N}])id=([a-z0-9]+)/gu)) if (HIGHLIGHT_ID.test(m[1])) ids.add(m[1]);
+  for (const m of body.matchAll(/(?<![\p{L}\p{N}])id=(?=([a-z0-9]+))/gu)) if (HIGHLIGHT_ID.test(m[1])) ids.add(m[1]);
   return ids;
 }
 

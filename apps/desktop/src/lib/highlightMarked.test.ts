@@ -41,7 +41,7 @@ function blocks(r: R, depth: number, next: () => string): string[] {
   return out;
 }
 
-const PREFIXES = ["", "", "", " ", "  ", "    ", "- ", "* ", "1. ", "> ", ">", " > ", "\t", ">\t", "  - ", "   "];
+const PREFIXES = ["   - ", "   1. ", "  10. ", "", "", "", " ", "  ", "    ", "- ", "* ", "1. ", "> ", ">", " > ", "\t", ">\t", "  - ", "   "];
 const BODIES = ["@", "@", "@", "```", "~~~", "````", "", "# h", "---", "<div>", "<!-- c", "-->", "text", "`", "```js"];
 
 /** Lines of any shape. */
