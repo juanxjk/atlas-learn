@@ -233,7 +233,7 @@
 
 <!-- What an item is: an icon for the eye and the name of the type in words. -->
 {#snippet type(Icon: typeof StickyNote, name: string, learned: boolean)}
-  <div class="item-type mb-2 flex items-center gap-2 text-[.8rem] text-muted">
+  <div class="item-type mb-2 flex items-center gap-2 pr-10 text-[.8rem] text-muted">
     <span class="inline-flex shrink-0 rounded-md border border-line bg-bg p-1 text-accent" aria-hidden="true"><Icon size={15} /></span>
     <span>{name}{#if learned} · {t("browse.learned")}{/if}</span>
   </div>
@@ -274,7 +274,7 @@
 </div>
 {#each shown as item (item.id)}
   {@const content = item.content}
-  <article class="panel relative pr-12" class:ring-2={flashed === item.id} class:ring-accent={flashed === item.id} data-item={item.id}>
+  <article class="panel relative" class:ring-2={flashed === item.id} class:ring-accent={flashed === item.id} data-item={item.id}>
     {#if content.type === "note" || content.type === "card" || content.type === "multiple_choice"}
       <LearnedButton learned={isLearned(item)} toggle={() => toggleLearned(item)} />
     {/if}
