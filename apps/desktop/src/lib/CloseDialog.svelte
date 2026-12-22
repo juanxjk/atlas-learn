@@ -9,11 +9,18 @@
     if (closing.asked && !lost.length) closing.asked = false;
   });
 
-  // A modal dialog, so it is reachable over any other dialog; closing it gives the focus back.
+  // A modal dialog, so it is reachable over any other dialog. It is removed rather than closed, so the
+  // focus is given back by hand.
   function modal(dialog: HTMLDialogElement) {
+    const before = document.activeElement;
     dialog.showModal();
     dialog.querySelector<HTMLElement>("[data-keep]")?.focus();
-    return { destroy: () => dialog.close?.() };
+    return {
+      destroy: () => {
+        dialog.close?.();
+        queueMicrotask(() => before instanceof HTMLElement && before.isConnected && before.focus());
+      },
+    };
   }
 </script>
 
