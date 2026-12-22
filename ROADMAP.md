@@ -37,6 +37,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Run and open code in cards and questions, in drills and exams too
 - [ ] Stronger isolation for running code from other people
 - [ ] Run Python code
+- [ ] History of your solutions to a coding challenge: when you change one, offer to keep it as another version, and track how long each version takes to run
 - [ ] Music theory tools
 - [ ] Sheet music editor and player
 - [ ] Optional note review with your own OpenRouter key
