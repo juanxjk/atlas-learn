@@ -158,6 +158,13 @@ describe("a YouTube link alone on its line", () => {
     expect(render("https://rumble.com/v5abc12-a-title.html")).not.toContain("md-video");
   });
 
+  it("does not break ordinary links or text that merely sits next to one", () => {
+    expect(render("<https://example.com> is good")).not.toContain("<br");
+    expect(render("(https://example.com) note")).not.toContain("<br");
+    expect(render(`x${link}`)).not.toContain("md-video");
+    expect(render(`${link}x y`)).not.toContain("md-video");
+  });
+
   it("is also a video as the whole of a list item", () => {
     expect(render(`- ${link}`)).toContain('class="md-video"');
   });

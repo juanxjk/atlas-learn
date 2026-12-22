@@ -123,4 +123,30 @@ describe("the picture and title of a video", () => {
     expect(target.querySelector("[role=alert], .video-notice")).toBeNull();
     expect(button(target, "Load player")).toBeDefined();
   });
+
+  it("wait until the block is near the screen before asking", async () => {
+    const watchers: ((entries: { isIntersecting: boolean }[]) => void)[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          watchers.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      const videoPreview = vi.fn(async () => picture);
+      const target = open({ itemId: 1, api: { videoPreview } });
+      await settle();
+      expect(videoPreview).not.toHaveBeenCalled();
+      watchers.forEach((w) => w([{ isIntersecting: true }]));
+      await settle();
+      expect(videoPreview).toHaveBeenCalledTimes(1);
+      expect(target.querySelector(".video-poster")).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -13,7 +13,7 @@ A YouTube link alone on a line of a [note](editor.md) is shown as a video: the p
 | Dailymotion | `dailymotion.com/video/<id>`, `/embed/video/<id>`, `dai.ly/<id>` | `dailymotion.com/embed/video/<id>` | no | yes | no |
 | Rumble | `rumble.com/embed/<id>/` only (a video page's id is not its player's id) | `rumble.com/embed/<id>/` | no | no | no |
 
-Dailymotion and Rumble only play: their player messages are not documented for an iframe without their script, and no script is loaded, so a time written in a note skips them (it moves the nearest video above that can be moved). Planned: seeking on them once it can be checked in a real window. Vimeo has no public captions without an account, so there is no transcript.
+Dailymotion and Rumble only play: their player messages are not documented for an iframe without their script, and no script is loaded, so a time written in a note skips them (it moves the nearest video above that can be moved). Planned: a paste fallback for a transcript (`transcript_from_paste` in core exists, with no caller yet) and seeking on them once it can be checked in a real window. Vimeo has no public captions without an account, so there is no transcript.
 
 ## What is stored
 
@@ -43,7 +43,7 @@ The network code is the `atlas-video` crate (`crates/video`); `core` and the MCP
 
 ## In a note
 
-`videoLink.ts` (`videoIdOf`) decides what is a video, the same way `parse_link` does for the forms a person pastes (`https:` only). `markdown.ts` marks a line that holds only such a link as `div.md-video[data-video]` with the link as its text (the `videoBlock` extension; also the whole of a list item). A link inside a sentence, in code or in a Markdown link stays text, and a page that does not ask for videos shows the link as text. `Markdown.svelte` with `videos` mounts a `VideoBlock.svelte` in each such place after the text is sanitized; `NoteHighlights.svelte` asks for it, so a saved note, a note being previewed in the editor and a note in the list all show videos.
+`videoSites.ts` (`videoOf`) decides what is a video, with the same rules as `parse_link` for YouTube (`https:` only; `parse_link` itself has no caller in the app and is kept as the reference the interface follows). `markdown.ts` marks a line that holds only such a link as `div.md-video[data-video]` with the link as its text (the `videoBlock` extension; also the whole of a list item). A link inside a sentence, in code or in a Markdown link stays text, and a page that does not ask for videos shows the link as text. `Markdown.svelte` with `videos` mounts a `VideoBlock.svelte` in each such place after the text is sanitized; `NoteHighlights.svelte` asks for it, so a saved note, a note being previewed in the editor and a note in the list all show videos.
 
 - A block is the player and, in a saved note, one **Transcript** button. Nothing is fetched until it is pressed; then "Getting the captions…" shows, and the transcript (or one line saying none could be had) replaces it. Closing and opening it again asks for nothing.
 - A highlight made in the note never covers a video: the block is opaque to the source map (`sourceMap.ts`) and to the sentence finder.
@@ -70,7 +70,7 @@ In the note's text, a `[m:ss]` or `[h:mm:ss]` in plain text (not in code, a link
 
 ## Security notes
 
-See [Security](security.md#video-notes). The content security policy gains `frame-src https://www.youtube-nocookie.com` (it was `'none'`); nothing else in it, and nothing in `capabilities/`, changed.
+See [Security](security.md#video-notes). The content security policy gains `frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.dailymotion.com https://rumble.com` (it was `'none'`) and `img-src 'self' data:`; nothing else in it, and nothing in `capabilities/`, changed. A player's page cannot call the app's commands (Tauri refuses a remote origin); no `remote` capability may be added for these hosts.
 
 ## Planned
 

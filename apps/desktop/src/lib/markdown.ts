@@ -62,9 +62,11 @@ const time: TokenizerAndRendererExtension = {
 export const videoBlock: TokenizerAndRendererExtension = {
   name: "videoBlock",
   level: "block",
+  // Where a paragraph can be cut: only after a line break (marked looks from the second character, so a start of the text
+  // itself is the tokenizer's, never this).
   start: (src) => {
-    const found = /(^|\n)[ \t]*(?=https:\/\/)/i.exec(src);
-    return found ? found.index + found[1].length : undefined;
+    const found = /\n[ \t]*(?=https:\/\/)/i.exec(src);
+    return found ? found.index + 1 : undefined;
   },
   tokenizer(src) {
     const match = /^[ \t]*(https:\/\/[^\s<>\uE000-\uE002]+)[ \t]*(?:\n|$)/i.exec(src);

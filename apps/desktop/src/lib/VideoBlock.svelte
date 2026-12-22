@@ -51,9 +51,24 @@
     busy = false;
   }
 
-  // The title and picture come from YouTube, so they are asked for only while Settings allow it.
+  // Asked for only once the block is near the screen (a long note of videos does not ask for all of them at once).
+  let card = $state<HTMLElement>();
+  let near = $state(typeof IntersectionObserver === "undefined");
   $effect(() => {
-    if (!previewPrefs.on || !api?.videoPreview) return;
+    if (near || !card) return;
+    const watch = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) near = true;
+      },
+      { rootMargin: "300px" },
+    );
+    watch.observe(card);
+    return () => watch.disconnect();
+  });
+
+  // The title and picture come from the video's site, so they are asked for only while Settings allow it.
+  $effect(() => {
+    if (!previewPrefs.on || !near || !api?.videoPreview) return;
     let stale = false;
     const ask = api.videoPreview;
     void previewOf(`${site}:${videoId}:${hash ?? ""}`, () => ask(site, videoId, hash)).then((found) => {
@@ -66,7 +81,7 @@
   export const seek = (seconds: number) => player?.seek(seconds) ?? false;
 </script>
 
-<div class="video-card my-3">
+<div class="video-card my-3" bind:this={card}>
   <VideoPlayer bind:this={player} spot={spotOf(itemId, `${site}:${videoId}`)} {site} {hash} {videoId} title={previewPrefs.on ? (preview?.title ?? "") : ""} poster={previewPrefs.on ? (preview?.thumbnail ?? null) : null} ontime={(seconds) => (now = seconds)} />
   {#if itemId !== undefined && api && transcribable}
     <button class="video-bar" type="button" aria-expanded={open} aria-controls={drawer} disabled={busy || problem?.kind === "none"} onclick={toggle}>

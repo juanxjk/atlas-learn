@@ -29,6 +29,8 @@ export function setPreviews(on: boolean) {
 
 /** Most requests at once, so a note with many videos does not open many connections together. */
 const AT_ONCE = 3;
+/** Most previews kept (a picture is up to about 270 KB as text): the oldest are forgotten first. */
+const KEEP = 60;
 const seen = new Map<string, Promise<VideoPreview | null>>();
 const waiting: (() => void)[] = [];
 let running = 0;
@@ -40,23 +42,44 @@ function next() {
   }
 }
 
-/** The preview of a video (`key` names it: site, id and hash), asked of its site the first time only. `null` when it could not be had. */
+/**
+ * The preview of a video (`key` names it: site, id and hash), asked of its site the first time only. `null` when it
+ * could not be had, or when previews were turned off while it waited: neither is kept, so the next time asks again.
+ */
 export function previewOf(key: string, ask: () => Promise<VideoPreview>): Promise<VideoPreview | null> {
   let found = seen.get(key);
   if (!found) {
     found = new Promise<VideoPreview | null>((resolve) => {
+      const forget = () => {
+        seen.delete(key);
+        resolve(null);
+      };
       waiting.push(() => {
-        ask().then(resolve, () => resolve(null)).finally(() => {
+        // A request still waiting when the person turns previews off is never sent.
+        if (!previewPrefs.on) {
           running--;
+          forget();
           next();
-        });
+          return;
+        }
+        ask()
+          .then(resolve, forget)
+          .finally(() => {
+            running--;
+            next();
+          });
       });
       next();
     });
     seen.set(key, found);
+    // Bounded: a long session over many notes does not keep every picture.
+    if (seen.size > KEEP) seen.delete(seen.keys().next().value as string);
   }
   return found;
 }
 
 /** Forgets everything, for tests. */
-export const forgetPreviews = () => seen.clear();
+export const forgetPreviews = () => {
+  seen.clear();
+  waiting.length = 0;
+};
