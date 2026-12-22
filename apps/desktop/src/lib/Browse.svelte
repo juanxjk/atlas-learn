@@ -1,15 +1,11 @@
 <script lang="ts">
-  import CircleQuestionMark from "@lucide/svelte/icons/circle-question-mark";
   import Copy from "@lucide/svelte/icons/copy";
   import FileCode from "@lucide/svelte/icons/file-code";
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import FileUp from "@lucide/svelte/icons/file-up";
-  import Layers from "@lucide/svelte/icons/layers";
   import PenLine from "@lucide/svelte/icons/pen-line";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
-  import StickyNote from "@lucide/svelte/icons/sticky-note";
-  import Trophy from "@lucide/svelte/icons/trophy";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { failure, type CodeFile, type CodeItem, type Drawing, type Item, type Language } from "./api";
   import ChallengeExamples from "./ChallengeExamples.svelte";
@@ -20,6 +16,7 @@
   import DrawingPreview from "./DrawingPreview.svelte";
   import ItemEditor from "./ItemEditor.svelte";
   import LearnedButton from "./LearnedButton.svelte";
+  import { ITEM_ICONS } from "./itemIcons";
   import { stripIds } from "./highlightSyntax";
   import { difficultyText } from "./judging";
   import Markdown from "./Markdown.svelte";
@@ -27,6 +24,7 @@
   import NoteEditor from "./NoteEditor.svelte";
   import { createNoteCode, fileNameFor } from "./noteCode.svelte";
   import TagList from "./TagList.svelte";
+  import TopicFilter from "./TopicFilter.svelte";
   import { ITEM_TYPES, topicFilter, type ItemType } from "./topicFilter";
   import { outside } from "./outside.svelte";
   import { profiles } from "./profiles.svelte";
@@ -120,15 +118,16 @@
   const present = $derived(ITEM_TYPES.filter((type) => (items ?? []).some((i) => i.content.type === type)));
   const search = $derived(topicFilter(items ?? []));
   const matching = $derived(search(query, wantedType));
-  const typeName = (type: ItemType) =>
-    ({
-      note: t("browse.note"),
-      card: t("browse.card"),
-      multiple_choice: t("browse.question"),
-      code: t("browse.code"),
-      drawing: t("browse.drawing"),
-      challenge: t("browse.typeChallenge"),
-    })[type];
+  /** How many items each type would list with this text; learned items that are hidden do not count. */
+  const counts = $derived.by(() => {
+    const n = { all: 0, note: 0, card: 0, multiple_choice: 0, code: 0, drawing: 0, challenge: 0 };
+    for (const item of search(query, "all")) {
+      if (!showLearned && isLearned(item)) continue;
+      n.all += 1;
+      n[item.content.type] += 1;
+    }
+    return n;
+  });
   function clearFilter() {
     query = "";
     wantedType = "all";
@@ -171,6 +170,8 @@
     api.items(topic).then(
       (v) => {
         items = v;
+        // The last item of the chosen type is gone, and its chip with it.
+        if (wantedType !== "all" && !v.some((i) => i.content.type === wantedType)) wantedType = "all";
       },
       (e) => (error = failure(e).message),
     );
@@ -257,7 +258,8 @@
 </script>
 
 <!-- What an item is: an icon for the eye and the name of the type in words. -->
-{#snippet type(Icon: typeof StickyNote, name: string, learned: boolean)}
+{#snippet type(kind: ItemType, name: string, learned: boolean)}
+  {@const Icon = ITEM_ICONS[kind]}
   <div class="item-type mb-2 flex items-center gap-2 pr-10 text-[.8rem] text-muted">
     <span class="inline-flex shrink-0 rounded-md border border-line bg-bg p-1 text-accent" aria-hidden="true"><Icon size={15} /></span>
     <span>{name}{#if learned} · {t("browse.learned")}{/if}</span>
@@ -283,7 +285,7 @@
 {:else if editing}
   <NoteEditor {topic} note={draft(editing)} {close} />
 {:else}
-<div class="actions">
+<div class="actions flex-wrap !justify-start">
   <button class="btn" onclick={() => (editing = "new")}><FilePlus size={16} /> {t("browse.newNote")}</button>
   <button class="btn" onclick={() => (code = "new")}><FileCode size={16} /> {t("browse.newCode")}</button>
   <button class="btn" onclick={() => (drawing = "new")}><PenLine size={16} /> {t("browse.newDrawing")}</button>
@@ -291,24 +293,18 @@
     <FileUp size={16} /> {t("browse.importDrawing")}
     <input class="sr-only" type="file" accept=".excalidraw,application/json" onchange={importFile} />
   </label>
+</div>
+{#snippet learnedToggle()}
   {#if learnedCount}
-    <label class="inline-flex items-center gap-2">
-      <input type="checkbox" bind:checked={showLearned} /> {t("browse.showLearned", { count: learnedCount })}
+    <label class="!my-0 inline-flex items-center gap-2">
+      <input class="m-0" type="checkbox" bind:checked={showLearned} /> {t("browse.showLearned", { count: learnedCount })}
     </label>
   {/if}
-</div>
+{/snippet}
 {#if (items && items.length > 1) || filtering}
-  <div class="mb-3 flex flex-wrap items-center gap-2" role="search">
-    <input class="field !w-56" type="search" bind:value={query} placeholder={t("browse.filter")} aria-label={t("browse.filter")} />
-    <select class="select-field" bind:value={wantedType} aria-label={t("browse.filterType")}>
-      <option value="all">{t("browse.allTypes")}</option>
-      {#each present as type (type)}
-        <option value={type}>{typeName(type)}</option>
-      {/each}
-    </select>
-    <!-- Always in the page, so that screen readers hear the count when it changes. -->
-    <small class="text-muted" role="status">{filtering ? t("browse.shownCount", { count: shown.length }) : ""}</small>
-  </div>
+  <TopicFilter bind:query bind:type={wantedType} {present} {counts} shown={filtering ? shown.length : null}>{@render learnedToggle()}</TopicFilter>
+{:else if learnedCount}
+  <div class="my-4 flex justify-end">{@render learnedToggle()}</div>
 {/if}
 {#each shown as item (item.id)}
   {@const content = item.content}
@@ -318,7 +314,7 @@
     {/if}
     <div class:opacity-60={isLearned(item)}>
     {#if content.type === "note"}
-      {@render type(StickyNote, t("browse.note"), isLearned(item))}
+      {@render type("note", t("browse.note"), isLearned(item))}
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <TagList tags={content.tags ?? []} />
       <NoteHighlights itemId={item.id} revision={item.revision} source={content.body} change={(body) => changeNoteBody(item, body)} code={noteCode} />
@@ -336,18 +332,18 @@
         {#if copy?.id === item.id && !copy.ok}<span class="text-bad" role="alert">{t("browse.copyFailed")}</span>{/if}
       </div>
     {:else if content.type === "card"}
-      {@render type(Layers, t("browse.card"), isLearned(item))}
+      {@render type("card", t("browse.card"), isLearned(item))}
       <TagList tags={content.tags ?? []} />
       <Markdown source={content.front} />
       <details><summary>{t("browse.answer")}</summary><Markdown source={content.back} /></details>
       <div class="card-actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "drawing"}
-      {@render type(PenLine, t("browse.drawing"), false)}
+      {@render type("drawing", t("browse.drawing"), false)}
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <DrawingPreview id={item.id} title={content.title} />
       <div class="card-actions"><button class="btn" onclick={() => openDrawing(item.id)}><Pencil size={15} /> {t("common.edit")}</button></div>
     {:else if content.type === "code"}
-      {@render type(FileCode, t("browse.code"), false)}
+      {@render type("code", t("browse.code"), false)}
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <Markdown source={content.description} />
       <ul class="file-names" aria-label={t("code.files")}>
@@ -355,7 +351,7 @@
       </ul>
       <div class="card-actions"><button class="btn" onclick={() => openCode(item.id)}><Pencil size={15} /> {t("browse.openCode")}</button></div>
     {:else if content.type === "challenge"}
-      {@render type(Trophy, t("browse.challenge", { difficulty: difficultyText(content.difficulty) }), false)}
+      {@render type("challenge", t("browse.challenge", { difficulty: difficultyText(content.difficulty) }), false)}
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <Markdown source={content.prompt} />
       <ChallengeExamples
@@ -367,7 +363,7 @@
       />
       <div class="card-actions"><button class="btn" onclick={() => openChallenge(item.id)}>{t("browse.openChallenge")}</button></div>
     {:else}
-      {@render type(CircleQuestionMark, t("browse.question"), isLearned(item))}
+      {@render type("multiple_choice", t("browse.question"), isLearned(item))}
       <TagList tags={content.tags ?? []} />
       <Markdown source={content.prompt} />
       <details>

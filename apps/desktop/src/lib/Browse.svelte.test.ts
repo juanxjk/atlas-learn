@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Item } from "./api";
 import Browse from "./Browse.svelte";
 import { setLocale } from "./i18n.svelte";
+import { outside } from "./outside.svelte";
 import { forgetPositions } from "./videoPosition";
 
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -22,6 +23,7 @@ const api = {
   items: vi.fn(async () => stored.map((item) => ({ ...item }))),
   highlightNotes: vi.fn(async () => []),
   drawing: vi.fn(async () => ({ scene: "{}" })),
+  importExcalidraw: vi.fn(async () => 4),
   setLearned: vi.fn(async (ids: number[], learned: boolean) => {
     stored = stored.map((item) => (ids.includes(item.id) ? { ...item, learned_at: learned ? 1 : null } : item));
   }),
@@ -226,12 +228,14 @@ describe("the filter of the topic", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     flushSync();
   };
+  const chips = (target: HTMLElement) => [...target.querySelectorAll<HTMLButtonElement>("[data-type]")];
+  const chipTexts = (target: HTMLElement) => chips(target).map((c) => c.textContent!.replace(/\s+/g, " ").trim());
+  const pressed = (target: HTMLElement) => chips(target).filter((c) => c.getAttribute("aria-pressed") === "true").map((c) => c.dataset.type);
   const choose = (target: HTMLElement, value: string) => {
-    const select = target.querySelector("select")!;
-    select.value = value;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
+    chips(target).find((c) => c.dataset.type === value)!.click();
     flushSync();
   };
+  const status = (target: HTMLElement) => target.querySelector('[role="search"] [role="status"]')!.textContent;
 
   beforeEach(() => {
     stored = [
@@ -243,12 +247,73 @@ describe("the filter of the topic", () => {
 
   it("narrows the list by text and type and says how many are shown", async () => {
     const target = await open();
-    expect([...target.querySelectorAll("option")].map((o) => o.value)).toEqual(["all", "note", "card"]);
+    expect(chipTexts(target)).toEqual(["All 3", "Notes 1", "Cards 2"]);
+    expect(pressed(target)).toEqual(["all"]);
+    expect(status(target)).toBe("");
     type(target, "apple");
     expect(listed(target)).toEqual([1, 2]);
     choose(target, "card");
     expect(listed(target)).toEqual([2]);
-    expect(target.querySelector('[role="status"].text-muted')?.textContent).toBe("Items shown: 1");
+    expect(pressed(target)).toEqual(["card"]);
+    expect(status(target)).toBe("Items shown: 1");
+    choose(target, "all");
+    expect(listed(target)).toEqual([1, 2]);
+  });
+
+  it("counts on each type what it would list, and keeps a type without matches", async () => {
+    const target = await open();
+    choose(target, "card");
+    type(target, "fruit");
+    expect(chipTexts(target)).toEqual(["All 1", "Notes 1", "Cards 0"]);
+    expect(target.textContent).toContain("No item matches the filter.");
+    type(target, "");
+    target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    flushSync();
+    expect(chipTexts(target)).toEqual(["All 2", "Notes 1", "Cards 1"]);
+    expect(listed(target)).toEqual([2]);
+  });
+
+  it("clears the text with its button and gives the focus back to the field", async () => {
+    const target = await open();
+    const clear = () => target.querySelector<HTMLButtonElement>('button[aria-label="Clear the text"]');
+    expect(clear()).toBeNull();
+    type(target, "apple");
+    clear()!.click();
+    flushSync();
+    expect(listed(target)).toEqual([1, 2, 3]);
+    expect(clear()).toBeNull();
+    expect(document.activeElement).toBe(target.querySelector('input[type="search"]'));
+  });
+
+  it("starts over when a new item is stored, so that it is in sight", async () => {
+    const target = await open();
+    type(target, "apple");
+    choose(target, "card");
+    stored = [...stored, item(4, { type: "drawing", title: "Tree" })];
+    const input = target.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { value: [{ name: "Tree.excalidraw", size: 2, text: async () => "{}" }] });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(pressed(target)).toEqual(["all"]);
+    expect(listed(target)).toEqual([1, 2, 4, 3]);
+  });
+
+  it("goes back to all when the chosen type is gone from the topic", async () => {
+    const target = await open();
+    choose(target, "note");
+    stored = [stored[1], stored[2], item(4, { type: "drawing", title: "Tree" })];
+    outside.count += 1;
+    await settle();
+    expect(chipTexts(target)).toEqual(["All 3", "Cards 2", "Drawings 1"]);
+    expect(pressed(target)).toEqual(["all"]);
+    expect(listed(target)).toEqual([2, 4, 3]);
+  });
+
+  it("has no row of types when the topic has only one", async () => {
+    stored = stored.slice(1);
+    const target = await open();
+    expect(target.querySelector('input[type="search"]')).not.toBeNull();
+    expect(chips(target)).toEqual([]);
   });
 
   it("says when nothing matches, or when the matches are learned and hidden", async () => {
@@ -264,8 +329,10 @@ describe("the filter of the topic", () => {
   });
 
   it("is not there for a single item", async () => {
-    stored = stored.slice(0, 1);
+    stored = stored.slice(2);
     const target = await open();
     expect(target.querySelector('input[type="search"]')).toBeNull();
+    // A single learned item can still be hidden and brought back.
+    expect(target.querySelector('input[type="checkbox"]')).not.toBeNull();
   });
 });
