@@ -20,6 +20,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] A redesigned Import screen that is easier to follow
 - [ ] A redesigned topic view, where an icon on each item shows its type: note, card, question, challenge, drawing or code
 - [ ] A redesigned, better looking form for creating a new topic
+- [ ] A simple Copy button on each note, next to Edit, that copies the Markdown without your highlight notes
 - [ ] Keep the settings of each exam, so a later score history can include it
 - [ ] Back up a profile and restore it
 - [ ] A warning before closing the window with unsaved text
