@@ -36,7 +36,7 @@ The network code is the `atlas-video` crate (`crates/video`); `core` and the MCP
 - A highlight made in the note never covers a video: the block is opaque to the source map (`sourceMap.ts`) and to the sentence finder.
 - Players are made again when the note's text changes; each starts where it was (below).
 
-The errors a person sees are few (`errors.ts`): YouTube could not be reached (offline, timeout, insecure connection), no transcript could be had (every other failure, including a transcript the checks refuse), and another video is being fetched.
+A failed fetch shows a quiet note under the bar, never an alarm or a form. When the video has no transcript to get (no captions, unavailable, restricted, unreadable) the note says so and the button stays off for that player; when it may work later (offline, timeout, rate limit, another fetch running) the note says why and the button stays on, so the next press tries again. The messages are in `errors.ts`.
 
 ## The player
 

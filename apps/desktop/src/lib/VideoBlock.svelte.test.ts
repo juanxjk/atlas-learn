@@ -53,17 +53,28 @@ describe("a video block in a note", () => {
     expect(target.textContent).toContain("hello there");
   });
 
-  it("says in one line that there is no transcript, with no form, and tries again on the next press", async () => {
-    const videoTranscript = vi.fn().mockRejectedValueOnce({ message: "x", code: "video_no_captions", params: {} }).mockResolvedValueOnce(transcript);
+  it("says there is no transcript and turns the button off for good", async () => {
+    const videoTranscript = vi.fn().mockRejectedValue({ message: "x", code: "video_no_captions", params: {} });
     const target = open({ itemId: 9, api: { videoTranscript } });
     button(target, "Transcript")!.click();
     await settle();
-    expect(target.querySelector("[role=alert]")?.textContent).toContain("Couldn't get a transcript");
-    expect(target.querySelector("textarea")).toBeNull();
-    button(target, "Transcript")!.click();
-    flushSync();
+    expect(target.querySelector(".video-notice")?.textContent).toContain("This video has no transcript.");
+    expect(button(target, "Transcript")!.disabled).toBe(true);
+    expect(target.querySelector("textarea, [role=alert]")).toBeNull();
+    expect(target.querySelector(".video-drawer.open")).toBeNull();
+    expect(videoTranscript).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the button on when it may work later, and tries again on the next press", async () => {
+    const videoTranscript = vi.fn().mockRejectedValueOnce({ message: "x", code: "video_offline", params: {} }).mockResolvedValueOnce(transcript);
+    const target = open({ itemId: 9, api: { videoTranscript } });
     button(target, "Transcript")!.click();
     await settle();
+    expect(target.querySelector(".video-notice")?.textContent).toContain("Couldn't reach YouTube");
+    expect(button(target, "Transcript")!.disabled).toBe(false);
+    button(target, "Transcript")!.click();
+    await settle();
+    expect(target.querySelector(".video-notice")).toBeNull();
     expect(target.textContent).toContain("hello there");
   });
 });

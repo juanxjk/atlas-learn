@@ -810,6 +810,7 @@ export const es: Record<Entry, string> = {
   "video.player.consentBody": "El reproductor viene de YouTube. Al cargarlo, la app se conecta a YouTube y a Google, que pueden ver tu dirección de red y qué video abriste. El reproductor puede guardar sus propias cookies y datos dentro de la ventana de la app. Tus notas no se envían. Si cancelas, no se envía nada. Se pregunta una vez mientras la app está abierta, para todos los videos de este perfil.",
   "rejected.videoStored": "El video guardado con esta nota no es válido, así que no se muestra.",
   "video.transcript": "Transcripción",
+  "video.transcript.none": "Este video no tiene transcripción.",
   "video.transcript.filter": "Buscar en la transcripción",
   "video.transcript.count": "{shown} de {total} líneas",
   "video.transcript.noMatch": "Ninguna línea coincide.",

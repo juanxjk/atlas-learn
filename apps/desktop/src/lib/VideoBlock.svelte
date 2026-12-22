@@ -1,5 +1,7 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Info from "@lucide/svelte/icons/info";
+  import WifiOff from "@lucide/svelte/icons/wifi-off";
   import { type Api, failure, type TranscriptLine } from "./api";
   import { i18n, t } from "./i18n.svelte";
   import Transcript from "./Transcript.svelte";
@@ -19,11 +21,14 @@
   let lines = $state.raw<TranscriptLine[] | null>(null);
   let open = $state(false);
   let busy = $state(false);
-  let problem = $state("");
+  /** `none`: this video has no transcript to get, so the button stays off. `retry`: it may work later, so it stays on. */
+  let problem = $state.raw<{ kind: "none" | "retry"; text: string } | null>(null);
+  const TRANSIENT = new Set(["video_offline", "video_timeout", "video_insecure", "video_busy", "video_rate_limited"]);
   const uid = $props.id();
   const drawer = `video-transcript-${uid}`;
 
   async function toggle() {
+    problem = null;
     if (open) {
       open = false;
       return;
@@ -31,11 +36,13 @@
     open = true;
     if (lines || busy || itemId === undefined || !api) return;
     busy = true;
-    problem = "";
+    problem = null;
     try {
       lines = (await api.videoTranscript(itemId, videoId, i18n.locale)).transcript;
     } catch (e) {
-      problem = failure(e).message;
+      const code = (e as { code?: unknown } | null)?.code;
+      open = false;
+      problem = TRANSIENT.has(String(code)) ? { kind: "retry", text: failure(e).message } : { kind: "none", text: t("video.transcript.none") };
     }
     busy = false;
   }
@@ -47,17 +54,21 @@
 <div class="video-card my-3">
   <VideoPlayer bind:this={player} spot={spotOf(itemId, videoId)} {videoId} ontime={(seconds) => (now = seconds)} />
   {#if itemId !== undefined && api}
-    <button class="video-bar" type="button" aria-expanded={open} aria-controls={drawer} disabled={busy} onclick={toggle}>
+    <button class="video-bar" type="button" aria-expanded={open} aria-controls={drawer} disabled={busy || problem?.kind === "none"} onclick={toggle}>
       <ChevronDown size={16} class="video-chevron" />
       <span>{t("video.transcript")}</span>
       {#if busy}<span class="video-spinner" role="status" aria-label={t("video.getting")}></span>{/if}
     </button>
+    {#if problem}
+      <p class="video-notice" data-kind={problem.kind} role="status">
+        {#if problem.kind === "retry"}<WifiOff size={16} />{:else}<Info size={16} />{/if}
+        <span>{problem.text}</span>
+      </p>
+    {/if}
     <!-- Opens by growing from nothing; closed, it is also out of the tab order and the reading order. -->
     <div class="video-drawer" class:open id={drawer} inert={!open}>
       <div class="video-drawer-inner">
-        {#if problem}
-          <p class="m-0 text-bad" role="alert">{problem}</p>
-        {:else if lines}
+        {#if lines}
           <Transcript {lines} {now} seek={(seconds) => void player?.seek(seconds)} />
         {/if}
       </div>

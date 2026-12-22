@@ -810,6 +810,7 @@ export const ptBR: Record<Entry, string> = {
   "video.player.consentBody": "O player vem do YouTube. Ao carregá-lo, o app se conecta ao YouTube e ao Google, que podem ver seu endereço de rede e qual vídeo você abriu. O player pode guardar os próprios cookies e dados dentro da janela do app. Suas anotações não são enviadas. Se você cancelar, nada é enviado. A pergunta é feita uma vez enquanto o app está aberto, para todos os vídeos deste perfil.",
   "rejected.videoStored": "O vídeo salvo com esta nota não é válido, então não é mostrado.",
   "video.transcript": "Transcrição",
+  "video.transcript.none": "Este vídeo não tem transcrição.",
   "video.transcript.filter": "Buscar na transcrição",
   "video.transcript.count": "{shown} de {total} linhas",
   "video.transcript.noMatch": "Nenhuma linha corresponde.",

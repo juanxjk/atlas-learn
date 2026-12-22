@@ -810,6 +810,7 @@ export const en = {
   "video.player.consentBody": "The player comes from YouTube. Loading it connects to YouTube and Google, which can see your network address and which video you opened. The player can keep its own cookies and storage inside the app's window. Your notes are not sent. If you cancel, nothing is sent. You are asked once while the app is open, for every video in this profile.",
   "rejected.videoStored": "The video saved with this note is not valid, so it is not shown.",
   "video.transcript": "Transcript",
+  "video.transcript.none": "This video has no transcript.",
   "video.transcript.filter": "Find in the transcript",
   "video.transcript.count": "{shown} of {total} lines",
   "video.transcript.noMatch": "No line matches.",
