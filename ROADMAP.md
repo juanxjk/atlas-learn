@@ -86,6 +86,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Import a study shared as a public GitHub repository, as a new profile
 - [x] Share a profile's content as a GitHub repository (export)
 - [x] Each item in a topic shows an icon for its type
+- [x] Filter the items of a topic by text and type
 - [x] A copy button next to Edit on each note ("Copy as Markdown"), which leaves out your highlight notes
 - [x] Up and down arrows on each topic in the sidebar
 - [x] A redesigned form for creating a new topic
