@@ -66,7 +66,7 @@ export type HighlightChange = { id: string; note?: string; status?: HighlightSta
 /** A card to make from a highlight, by its id. */
 export type HighlightCard = { id: string; front: string; back: string };
 /** A highlight of a note, with its note's title and topic; `id` is empty while it carries no note or status. */
-export type HighlightWord = { item_id: number; topic_id: number; title: string; index: number; id: string; text: string; note: string; status: HighlightStatus; card: boolean };
+export type HighlightWord = { item_id: number; topic_id: number; title: string; index: number; id: string; text: string; source: string; cut: boolean; note: string; status: HighlightStatus; card: boolean };
 export type WordsCursor = { item_id: number; skip: number };
 export type WordsPage = { words: HighlightWord[]; next: WordsCursor | null };
 /** One line of a transcript: its start in seconds (null for a line with no time) and its text, which is only ever shown as text. */

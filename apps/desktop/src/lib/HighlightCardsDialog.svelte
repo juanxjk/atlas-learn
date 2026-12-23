@@ -3,7 +3,8 @@
   import { onMount } from "svelte";
   import { failure, type HighlightStatus } from "./api";
   import { useApi } from "./context";
-  import { escapeMarkdown, phraseFront } from "./escapeMarkdown";
+  import { plainWord } from "./highlightWords";
+  import { escapeMarkdown, sourceFront } from "./escapeMarkdown";
   import type { CardWord as Word } from "./highlightWords";
   import { t } from "./i18n.svelte";
 
@@ -83,7 +84,7 @@
       for (let at = 0; at < chosen.length; at += 500) {
         const part = await api.createHighlightCards(
           itemId,
-          chosen.slice(at, at + 500).map((r, k) => ({ id: ready.ids[at + k], front: phraseFront(r.shown, r.sentence), back: escapeMarkdown(r.note) })),
+          chosen.slice(at, at + 500).map((r, k) => ({ id: ready.ids[at + k], front: sourceFront(r.source, r.sentence), back: escapeMarkdown(r.note) })),
         );
         report = { added: (report?.added ?? 0) + part.added, skipped: (report?.skipped ?? 0) + part.skipped };
       }
@@ -121,7 +122,7 @@
               <strong class="break-words">{row.shown}</strong>
               {#if row.made}<small class="text-muted"> — {t("phrases.cardsMade")}</small>
               {:else if row.status === "known"}<small class="text-muted"> — {t("phrases.knownBtn")}</small>{/if}
-              {#if row.sentence}<div class="text-muted break-words text-[.85rem]">{row.sentence}</div>{/if}
+              {#if row.sentence}<div class="text-muted break-words text-[.85rem]">{plainWord(row.sentence)}</div>{/if}
               <input
                 class="field mt-1 block w-full"
                 type="text"

@@ -83,34 +83,23 @@ fn is_ascii_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
-/// The body as characters, with each character's byte and UTF-16 position.
+/// The body as characters, with each character's byte position.
 struct Text {
     chars: Vec<char>,
     /// Byte position of each character, and one past the end.
     bytes: Vec<usize>,
-    /// UTF-16 position of each character, and one past the end.
-    units: Vec<usize>,
 }
 
 impl Text {
     fn new(body: &str) -> Self {
         let mut chars = Vec::with_capacity(body.len());
         let mut bytes = Vec::with_capacity(body.len() + 1);
-        let mut units = Vec::with_capacity(body.len() + 1);
-        let mut unit = 0;
         for (at, c) in body.char_indices() {
             chars.push(c);
             bytes.push(at);
-            units.push(unit);
-            unit += c.len_utf16();
         }
         bytes.push(body.len());
-        units.push(unit);
-        Text {
-            chars,
-            bytes,
-            units,
-        }
+        Text { chars, bytes }
     }
 
     fn at(&self, i: usize) -> Option<char> {
@@ -366,6 +355,31 @@ fn cut_columns(text: &[char], col: usize, skip: usize) -> Vec<char> {
         k += 1;
     }
     spread.split_off(k)
+}
+
+/// Where the inline formula (`$...$`) that starts at `i` ends: `^\$((?:\\.|[^$\\\n])+?)\$` over the
+/// next [`FORMULA_WINDOW`] UTF-16 units, the rule the interface draws formulas by.
+pub(crate) fn formula_at(s: &[char], i: usize) -> Option<usize> {
+    let mut units = 1;
+    let mut j = i + 1;
+    while j < s.len() && units + s[j].len_utf16() <= FORMULA_WINDOW {
+        match s[j] {
+            '$' if j > i + 1 => return Some(j + 1),
+            '$' | '\n' => return None,
+            '\\' => match s.get(j + 1) {
+                Some('\n' | '\r' | '\u{2028}' | '\u{2029}') | None => return None,
+                Some(next) => {
+                    units += 1 + next.len_utf16();
+                    j += 2;
+                }
+            },
+            c => {
+                units += c.len_utf16();
+                j += 1;
+            }
+        }
+    }
+    None
 }
 
 /// Where the formula that holds the character at `k` ends.
@@ -710,34 +724,14 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>, Vec<usize>) {
                     i += 2;
                 }
             }
-            '$' => {
-                // `^\$((?:\\.|[^$\\\n])+?)\$` over the next 2,100 UTF-16 units.
-                let limit = t.units[i] + FORMULA_WINDOW;
-                let mut j = i + 1;
-                let mut end = None;
-                while j < n && t.units[j + 1] <= limit {
-                    match s[j] {
-                        '$' if j > i + 1 => {
-                            end = Some(j + 1);
-                            break;
-                        }
-                        '$' | '\n' => break,
-                        '\\' => match s.get(j + 1) {
-                            Some('\n' | '\r' | '\u{2028}' | '\u{2029}') | None => break,
-                            Some(_) => j += 2,
-                        },
-                        _ => j += 1,
-                    }
+            '$' => match formula_at(s, i) {
+                Some(end) => {
+                    fill(&mut code, i, end);
+                    formula[i..end].fill(i + 1);
+                    i = end;
                 }
-                match end {
-                    Some(end) => {
-                        fill(&mut code, i, end);
-                        formula[i..end].fill(i + 1);
-                        i = end;
-                    }
-                    None => i += 1,
-                }
-            }
+                None => i += 1,
+            },
             _ => i += 1,
         }
     }

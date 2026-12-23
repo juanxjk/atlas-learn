@@ -5,7 +5,7 @@
   import { onMount, untrack } from "svelte";
   import { failure, type HighlightStatus, type HighlightWord, type WordsCursor } from "./api";
   import { useApi } from "./context";
-  import { escapeMarkdown, phraseFront } from "./escapeMarkdown";
+  import { escapeMarkdown, sourceFront } from "./escapeMarkdown";
   import { t } from "./i18n.svelte";
   import { outside } from "./outside.svelte";
 
@@ -98,8 +98,8 @@
   // call). The word is on the front and its note on the back; the sentence is in the note's text, which this screen does
   // not read, so the note's own cards dialog is the way to get it on the front.
   let making = $state(false);
-  // A text of 200 characters or more arrives cut short, so its card would have a cut-off front: it is made from the note.
-  const makeable = $derived(shown.filter((w) => !w.card && w.note.trim() !== "" && [...w.text].length < 200));
+  // A long text arrives cut short, so its card would have a cut-off front: it is made from the note.
+  const makeable = $derived(shown.filter((w) => !w.card && w.note.trim() !== "" && !w.cut));
   async function makeCards() {
     if (making || makeable.length === 0) return;
     making = true;
@@ -110,7 +110,7 @@
       for (const [itemId, group] of byNote) {
         for (let at = 0; at < group.length; at += 500) {
           const part = group.slice(at, at + 500);
-          await api.createHighlightCards(itemId, part.map((w) => ({ id: w.id, front: phraseFront(w.text, ""), back: escapeMarkdown(w.note) })));
+          await api.createHighlightCards(itemId, part.map((w) => ({ id: w.id, front: sourceFront(w.source, ""), back: escapeMarkdown(w.note) })));
           const done = new Set(part.map(wordKey));
           words = words.map((w) => (done.has(wordKey(w)) ? { ...w, card: true } : w));
         }

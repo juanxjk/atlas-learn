@@ -670,6 +670,12 @@ function resolve(map: Mapping, box: HTMLElement, node: Node, offset: number, for
 
 const toSource = (map: Mapping, at: number) => (at < 0 ? null : map.orig[at]);
 
+/** How each inline formula drawn in `box`, which holds `render(source)`, is written. */
+export function formulaSources(box: HTMLElement, source: string): Map<Node, string> {
+  const map = build(box, source);
+  return new Map([...map.formulas].map(([element, span]) => [element, map.norm.slice(span.from, span.to)]));
+}
+
 /**
  * The index in `source` of a DOM boundary point inside `box`, which holds `render(source)`; `null` when the
  * point cannot be placed exactly (inside code, a formula, a link address, an entity, an escape, or text

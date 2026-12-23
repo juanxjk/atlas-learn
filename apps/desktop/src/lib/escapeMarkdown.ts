@@ -1,3 +1,5 @@
+import { splitFormulas } from "./highlightSyntax";
+
 /**
  * Makes text show as itself when it is read as Markdown: no formula, emphasis, code, link, HTML, highlight, heading,
  * list or table. Line breaks and runs of spaces become one space, so the text stays one line and cannot start a block
@@ -11,9 +13,30 @@ export function escapeMarkdown(text: string): string {
     .replace(/^(\d+)([.)])/, "$1\\$2");
 }
 
-/** The front of a card for a highlighted word: the word in bold, its sentence below as a quotation. */
+/** Escapes what is not a formula in a highlight's text, or in a sentence, so that a card draws the formulas. */
+function escapeAround(text: string): string {
+  const parts = splitFormulas(text).map((p) => {
+    if (p.tex) return p.text;
+    const plain = p.text.replace(/\\(.)|[*~]/gsu, "$1");
+    // The spaces at the ends stay: they part the text from a formula.
+    const inner = plain.trim();
+    if (!inner) return plain ? " " : "";
+    return (/^\s/.test(plain) ? " " : "") + escapeMarkdown(inner) + (/\s$/.test(plain) ? " " : "");
+  });
+  return parts.join("").trim();
+}
+
+/** The front of a card for a highlighted word: the word in bold, its sentence below as a quotation. Both are plain text. */
 export function phraseFront(phrase: string, sentence: string): string {
-  const bold = `**${escapeMarkdown(phrase)}**`;
-  const quoted = escapeMarkdown(sentence);
-  return quoted ? `${bold}\n\n> ${quoted}` : bold;
+  return front(escapeMarkdown(phrase), escapeMarkdown(sentence));
+}
+
+const front = (word: string, sentence: string) => (sentence ? `**${word}**\n\n> ${sentence}` : `**${word}**`);
+
+/**
+ * {@link phraseFront} for a highlight as it is written in a note, and a sentence of `sentencesOfMarks`: in both, `\x` is
+ * the character itself and `$...$` a formula, which the card draws.
+ */
+export function sourceFront(phrase: string, sentence: string): string {
+  return front(escapeAround(phrase), escapeAround(sentence));
 }

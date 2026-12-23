@@ -24,7 +24,7 @@
   import Markdown from "./Markdown.svelte";
   import { render } from "./markdown";
   import type { NoteCode } from "./noteCode.svelte";
-  import { sourceRange } from "./sourceMap";
+  import { formulaSources, sourceRange } from "./sourceMap";
 
   // A note's text with its highlights. A highlight is part of the Markdown (`==text==`), so every change here is
   // a new text for the note, which `change` stores (and the parent then gives back as `source`).
@@ -713,7 +713,7 @@
     const marks = new Map<number, Element>();
     for (const mark of box?.querySelectorAll<HTMLElement>("mark.hl[data-i]") ?? []) if (!marks.has(Number(mark.dataset.i))) marks.set(Number(mark.dataset.i), mark);
     const found = [...marks.values()];
-    const sentence = new Map(sentencesOfMarks(found).map((text, k) => [found[k], text]));
+    const sentence = new Map(sentencesOfMarks(found, box ? formulaSources(rendered(), source) : new Map()).map((text, k) => [found[k], text]));
     cardsFor = cardWords(
       markers.map((m, i) => {
         const mark = marks.get(i);

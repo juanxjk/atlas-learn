@@ -1,6 +1,12 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { countOccurrences, erase, paint, paintEvery, paintWords, splitMarker, wordCount } from "./highlightEdits";
 import { masks, parseMarkers } from "./highlightSyntax";
+import { foldWord, plainWord } from "./highlightWords";
+import { sourceFront } from "./escapeMarkdown";
+import { render } from "./markdown";
+import { sentencesOfMarks } from "./sentences";
+import { formulaSources } from "./sourceMap";
 
 const SENTENCE = "The form $ax + b = 0$, with $a \\neq 0$. It gives $x = -\\frac{b}{a}$.";
 const body = (edit: ReturnType<typeof paint>) => (edit.ok ? edit.body : edit.reason);
@@ -76,5 +82,32 @@ describe("painting over inline formulas", () => {
       }
       expect(plain + edit.body.slice(at), JSON.stringify(text)).toBe(text);
     }
+  });
+});
+
+describe("formulas in cards and lists", () => {
+  it("keeps formulas as written and folds only the rest", () => {
+    expect(plainWord("**Area** $\\frac{a}{b}*c$")).toBe("Area $\\frac{a}{b}*c$");
+    expect(foldWord("Area $X$")).toBe("area $X$");
+    expect(foldWord("$ℝ$ ℝ")).toBe("$ℝ$ r");
+    expect(foldWord("costs \\$A\\$")).toBe("costs $a$");
+  });
+
+  it("draws formulas on a card front, and keeps escaped dollars as text", () => {
+    const front = render(sourceFront("**the** $x^2$", "costs \\$5 or \\$6 for $x$."));
+    const box = document.createElement("div");
+    box.innerHTML = front;
+    expect(box.querySelectorAll("strong .katex")).toHaveLength(1);
+    expect(box.querySelectorAll("blockquote .katex")).toHaveLength(1);
+    expect(box.querySelector("blockquote")!.textContent).toContain("costs $5 or $6 for");
+    expect(render(sourceFront("$\\href{javascript:alert(1)}{y}$ <script>", ""))).not.toMatch(/<script|<a /);
+  });
+
+  it("puts the formulas in the sentence of a highlight", () => {
+    const source = "First one here. Second costs \\$5 with ==$x$== inside 3.5 of it. Third.";
+    const box = document.createElement("div");
+    box.innerHTML = render(source);
+    const marks = [...box.querySelectorAll("mark")];
+    expect(sentencesOfMarks(marks, formulaSources(box, source))).toEqual(["Second costs \\$5 with $x$ inside 3.5 of it."]);
   });
 });

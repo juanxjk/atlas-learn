@@ -115,6 +115,34 @@ function spread(text: string, col: number): string {
   return out;
 }
 
+/** Where the inline formula (`$...$`) that starts at `i` ends, or -1: the rule `markdown.ts` draws formulas by. */
+export function formulaAt(text: string, i: number): number {
+  const m = /^\$((?:\\.|[^$\\\n])+?)\$/.exec(text.slice(i, i + 2100));
+  return m ? i + m[0].length : -1;
+}
+
+/**
+ * The text of a highlight cut into its inline formulas and the rest. An escaped `\$` and a `$$` start no formula.
+ */
+export function splitFormulas(text: string): { tex: boolean; text: string }[] {
+  const out: { tex: boolean; text: string }[] = [];
+  let from = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\\" || (text[i] === "$" && text[i + 1] === "$")) {
+      i++;
+      continue;
+    }
+    const end = text[i] === "$" ? formulaAt(text, i) : -1;
+    if (end < 0) continue;
+    if (i > from) out.push({ tex: false, text: text.slice(from, i) });
+    out.push({ tex: true, text: text.slice(i, end) });
+    from = end;
+    i = end - 1;
+  }
+  if (from < text.length) out.push({ tex: false, text: text.slice(from) });
+  return out;
+}
+
 /**
  * The characters of the source that are code, formulas or escaped, where `==` means nothing. `formula` tells the
  * inline formulas (`$...$`) apart, which a highlight may hold whole: for each of their characters, where the formula
@@ -306,11 +334,11 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; fo
           i = k + 1;
         } else i++;
       } else {
-        const m = /^\$((?:\\.|[^$\\\n])+?)\$/.exec(body.slice(i, i + 2100));
-        if (m) {
-          code.fill(1, i, i + m[0].length);
-          formula.fill(i + 1, i, i + m[0].length);
-          i += m[0].length - 1;
+        const end = formulaAt(body, i);
+        if (end > i) {
+          code.fill(1, i, end);
+          formula.fill(i + 1, i, end);
+          i = end - 1;
         }
       }
     }
