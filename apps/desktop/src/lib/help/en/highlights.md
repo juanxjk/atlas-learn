@@ -13,7 +13,8 @@ Every note can be highlighted: open a note, select some text and use the buttons
 - A highlight that has a note shows a small round badge with three dots floating at its corner and is underlined; its note appears when you hold the mouse over it.
 - Highlighting changes the text of the note, so it is saved with the note, and each change is a version in the note's history. If the note changed somewhere else meanwhile, the highlight is refused instead of overwriting it.
 - You can also highlight in the **Preview** tab while editing, even before saving.
-- Code and formulas cannot be highlighted, so highlight the words around them.
+- A highlight can include formulas in a line of text: select across them, or select one on its own. A selection that starts or ends inside a formula takes all of it.
+- Code and formulas shown on their own lines cannot be highlighted, so highlight the words around them.
 
 ## Use the highlighter
 

@@ -13,7 +13,8 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 - Um destaque com nota mostra um pequeno selo redondo com três pontos no canto e fica sublinhado; a nota aparece quando você passa o mouse sobre ele.
 - Destacar muda o texto da nota, então fica salvo com a nota, e cada mudança é uma versão no histórico dela. Se a nota mudou em outro lugar nesse meio tempo, o destaque é recusado em vez de sobrescrevê-la.
 - Você também pode destacar na aba **Prévia** enquanto edita, mesmo antes de salvar.
-- Código e fórmulas não podem ser destacados; destaque as palavras ao redor.
+- Um destaque pode incluir fórmulas de uma linha de texto: selecione passando por elas, ou selecione uma sozinha. Uma seleção que começa ou termina dentro de uma fórmula pega a fórmula inteira.
+- Código e fórmulas exibidas em linhas próprias não podem ser destacados; destaque as palavras ao redor.
 
 ## Use o marca-texto
 

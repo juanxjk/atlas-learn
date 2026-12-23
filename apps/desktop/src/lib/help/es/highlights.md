@@ -13,7 +13,8 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 - Un resaltado con nota muestra una pequeña insignia redonda con tres puntos en la esquina y está subrayado; la nota aparece al pasar el ratón por encima.
 - Resaltar cambia el texto de la nota, así que se guarda con la nota, y cada cambio es una versión en su historial. Si la nota cambió en otro sitio mientras tanto, el resaltado se rechaza en vez de sobrescribirla.
 - También puedes resaltar en la pestaña **Vista previa** mientras editas, incluso antes de guardar.
-- El código y las fórmulas no se pueden resaltar; resalta las palabras de alrededor.
+- Un resaltado puede incluir fórmulas de una línea de texto: selecciona a través de ellas, o selecciona una sola. Una selección que empieza o termina dentro de una fórmula toma la fórmula entera.
+- El código y las fórmulas que van en líneas propias no se pueden resaltar; resalta las palabras de alrededor.
 
 ## Usa el marcador
 
