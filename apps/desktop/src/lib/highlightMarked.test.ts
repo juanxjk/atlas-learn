@@ -1,7 +1,7 @@
 // Compares the highlight parser with Marked, which draws the note, on seeded random notes.
 import { Marked } from "marked";
 import { describe, expect, it } from "vitest";
-import { parseMarkers } from "./highlightSyntax";
+import { masks, parseMarkers } from "./highlightSyntax";
 
 const marked = new Marked();
 
@@ -94,4 +94,42 @@ describe("the parser against Marked", () => {
     expect(compared).toBeGreaterThan(SEEDS / 20);
     expect(unexplained.sort((a, b) => a.length - b.length).slice(0, 3)).toEqual([]);
   }, 600_000);
+});
+
+describe("inline formulas against Marked", () => {
+  // The rule of `math` in markdown.ts.
+  const formulas = new Marked({
+    extensions: [
+      {
+        name: "inlineMath",
+        level: "inline",
+        start: (src: string) => /\$/.exec(src)?.index,
+        tokenizer(src: string) {
+          const match = /^\$((?:\\.|[^$\\\n])+?)\$/.exec(src);
+          if (match) return { type: "inlineMath", raw: match[0] };
+        },
+      },
+    ],
+  });
+
+  it("reads the same formulas in a line of text", () => {
+    const parts = ["$", "$", "a", "b", " ", "=", "==", "\\", "."];
+    for (let seed = 0; seed < SEEDS; seed++) {
+      const r = random(seed);
+      const body = "w " + Array.from({ length: 1 + Math.floor(r() * 12) }, () => pick(r, parts)).join("");
+      if (body.includes("$$")) continue;
+      const theirs: string[] = [];
+      formulas.walkTokens(formulas.lexer(body), (t) => {
+        if (t.type === "inlineMath") theirs.push(t.raw);
+      });
+      const { formula } = masks(body);
+      const ours: string[] = [];
+      for (let i = 0; i < body.length; i++) {
+        if (!formula[i]) continue;
+        if (formula[i] === i + 1) ours.push("");
+        ours[ours.length - 1] += body[i];
+      }
+      expect(ours, JSON.stringify(body)).toEqual(theirs);
+    }
+  });
 });

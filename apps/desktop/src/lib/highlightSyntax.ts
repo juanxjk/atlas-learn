@@ -115,11 +115,16 @@ function spread(text: string, col: number): string {
   return out;
 }
 
-/** The characters of the source that are code, formulas or escaped, where `==` means nothing. */
-export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
+/**
+ * The characters of the source that are code, formulas or escaped, where `==` means nothing. `formula` tells the
+ * inline formulas (`$...$`) apart, which a highlight may hold whole: for each of their characters, where the formula
+ * starts plus one, and 0 for every other character.
+ */
+export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; formula: Int32Array } {
   const n = body.length;
   const code = new Uint8Array(n);
   const escaped = new Uint8Array(n);
+  const formula = new Int32Array(n);
   // Lines of HTML blocks, shown as they are: no inline code or formula in them.
   const raw = new Uint8Array(n + 1);
   // The lines that start a new block rather than go on with the text above: inline code never runs over one.
@@ -304,6 +309,7 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
         const m = /^\$((?:\\.|[^$\\\n])+?)\$/.exec(body.slice(i, i + 2100));
         if (m) {
           code.fill(1, i, i + m[0].length);
+          formula.fill(i + 1, i, i + m[0].length);
           i += m[0].length - 1;
         }
       }
@@ -311,7 +317,20 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
   }
   // Link addresses, `<autolinks>` and bare addresses: `==` in them is part of the address.
   for (const re of [/\]\([^)\n]*\)/g, /<[a-z][a-z0-9+.-]*:[^>\s]*>/gi, /\bhttps?:\/\/[^\s<>)]*/gi]) {
-    for (const m of body.matchAll(re)) code.fill(1, m.index, m.index + m[0].length);
+    re.lastIndex = 0;
+    for (let m = re.exec(body); m; m = re.exec(body)) {
+      const inside = formula[m.index];
+      if (inside) {
+        // TeX, not an address: look again after the formula.
+        let end = m.index;
+        while (formula[end] === inside) end++;
+        re.lastIndex = end;
+        continue;
+      }
+      code.fill(1, m.index, m.index + m[0].length);
+      // An address that runs into a formula is an address: the formula cannot be held by a highlight.
+      formula.fill(0, m.index, m.index + m[0].length);
+    }
   }
   // A backslash escapes the next character: `\==` is not a marker.
   for (let i = 0; i < n - 1; i++) {
@@ -322,7 +341,7 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
       i++;
     }
   }
-  return { code, escaped };
+  return { code, escaped, formula };
 }
 
 /** An id is a short opaque key for the note of a highlight, which is kept apart from the text. */
@@ -370,7 +389,7 @@ function attributes(body: string, at: number): { end: number; color: HighlightCo
 export function parseMarkers(body: string): Marker[] {
   const found: Marker[] = [];
   if (!body.includes("==")) return found;
-  const { code, escaped } = masks(body);
+  const { code, escaped, formula } = masks(body);
   const n = body.length;
   let i = 0;
   while (i < n - 1) {
@@ -388,8 +407,10 @@ export function parseMarkers(body: string): Marker[] {
     for (let j = i + 3; j < n - 1; j++) {
       const c = body[j];
       if (c === "\n" || c === "\r") break;
+      // A highlight holds an inline formula whole: an `==` in it is TeX.
+      if (formula[j]) continue;
       if (code[j] && !escaped[j]) {
-        // Code or a formula inside is not allowed in a highlight.
+        // Code or a display formula inside is not allowed in a highlight.
         close = -2;
         break;
       }
