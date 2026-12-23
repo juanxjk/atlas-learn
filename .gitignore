@@ -4,5 +4,5 @@ node_modules/
 dist/
 /apps/desktop/src-tauri/gen/
 /coverage/
-# Local settings of any coding agent
+# Local agent and editor settings
 /.*/settings*.json

@@ -646,7 +646,7 @@ export const es: Record<Entry, string> = {
   "agents.intro": "Los agentes que admiten MCP pueden leer y buscar en este perfil y añadir notas, tarjetas y preguntas de opción múltiple, con el mismo formato que la pantalla Importar. No pueden borrar nada, mover temas ni cambiar tu historial de repaso, pero importar de nuevo un elemento con la misma clave y con “Actualizar los elementos con la misma clave” activado lo reemplaza, incluso uno que importaste tú.",
   "agents.writesTo": "Los agentes escriben en: {name}",
   "agents.warning": "Lo que añade un agente va directo a este perfil. Puedes deshacer una importación abajo. Revísalo en Explorar.",
-  "agents.config": "Añade esto a la configuración de MCP de tu agente. Si pide un comando, usa los valores de command y args:",
+  "agents.config": "Añade esto a la configuración de MCP de tu agente. Si usa otro formato o pide un comando, usa los mismos valores de command y args:",
   "agents.moved": "Si mueves o actualizas la app, copia la configuración otra vez.",
   "agents.failed": "No se pudo preparar la configuración.",
   "agents.access": "Qué pueden hacer los agentes en este perfil",

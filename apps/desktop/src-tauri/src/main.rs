@@ -710,7 +710,7 @@ fn open() -> Result<Session, Box<dyn std::error::Error>> {
     Ok(Session::start(Profiles::new(path)?, now())?)
 }
 
-/// What an AI agent needs to start the MCP server: the standard entry for its MCP settings. It
+/// What an AI agent needs to start the MCP server: the common `mcpServers` JSON entry. It
 /// names this program with `--mcp`, so nothing else ships.
 #[derive(serde::Serialize)]
 struct AgentSetup {

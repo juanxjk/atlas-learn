@@ -14,7 +14,7 @@ The project works with any coding agent. The rules are in `AGENTS.md` and the sk
 | Gemini CLI (its documentation says Antigravity CLI replaced it) | Reads the skills; add `AGENTS.md` to `context.fileName` in its settings |
 | Any other | Open `AGENTS.md`; its table gives the path of each skill |
 
-On Windows without symlink support, Git writes `.claude/skills` as a small text file and Claude Code lists no skills. To repair it, turn on Developer Mode, then:
+On Windows without symlink support, Git writes `.claude/skills` as a small text file and agents that rely on that link find no skills. To repair it, turn on Developer Mode, then:
 
 ```sh
 git config core.symlinks true

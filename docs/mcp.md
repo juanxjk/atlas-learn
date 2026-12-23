@@ -2,7 +2,7 @@
 
 Agents that support the [Model Context Protocol](https://modelcontextprotocol.io) can read, search and add content directly, with no copying and pasting. The server is the `atlas-mcp` crate (`crates/mcp`), built on the official Rust SDK ([`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) 3.13.0, Apache-2.0, pinned with `=`, only the `server` and `transport-io` features), over stdio.
 
-It ships inside the app: `"Atlas Learn" --mcp --profile-id <id>` runs it with no window. There is no sidecar. The same code builds as a small `atlas-learn-mcp` program, used by tests and development. The AI agents tab of Settings shows the standard entry for an agent's MCP settings, with the real path (the AppImage itself on Linux, and `ATLAS_LEARN_DB` when set).
+It ships inside the app: `"Atlas Learn" --mcp --profile-id <id>` runs it with no window. There is no sidecar. The same code builds as a small `atlas-learn-mcp` program, used by tests and development. The AI agents tab of Settings shows the common `mcpServers` JSON entry for an agent's MCP settings, with the real path (the AppImage itself on Linux, and `ATLAS_LEARN_DB` when set).
 
 ## Tools
 

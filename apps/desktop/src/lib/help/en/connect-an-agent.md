@@ -5,7 +5,7 @@ Agents that support MCP can work with Atlas Learn directly. They read and search
 ## Connect one
 
 1. Open **Settings** and choose the **AI agents** tab.
-2. Choose **Copy** and add the entry to your agent's MCP settings. If your agent asks for a command instead, use the `command` and `args` values of the entry.
+2. Choose **Copy** and add the entry to your agent's MCP settings. If your agent uses another format or asks for a command, use the same `command` and `args` values.
 3. Ask your agent to prepare material. It appears in Atlas Learn as it is added.
 
 ## Stay in control
