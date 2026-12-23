@@ -4,3 +4,4 @@ node_modules/
 dist/
 /apps/desktop/src-tauri/gen/
 /coverage/
+/.claude/settings*.json
