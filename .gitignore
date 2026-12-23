@@ -4,5 +4,8 @@ node_modules/
 dist/
 /apps/desktop/src-tauri/gen/
 /coverage/
+# Links to the skills made by scripts/link-skills.mjs
+/.*/skills
+!/.agents/skills
 # Local agent and editor settings
 /.*/settings*.json
