@@ -167,6 +167,16 @@ export type ChallengeSummary = {
   solved: boolean;
   shipped: boolean;
 };
+/** A challenge that ships with the app, as the picker lists it. */
+export type ExampleChallenge = {
+  key: string;
+  title: string;
+  difficulty: Difficulty;
+  tags: string[];
+  topic: string;
+  /** Some item of the profile already has its key. */
+  added: boolean;
+};
 export type Challenge = ChallengeSummary & {
   revision: number;
   prompt: string;
@@ -287,7 +297,8 @@ export const apiFor = (profile: string) => ({
   createCode: (topic: number, item: CodeContent) => invoke<number>("create_code", { profile, topic, item }),
   challenges: () => invoke<ChallengeSummary[]>("challenges", { profile }),
   challenge: (id: number) => invoke<Challenge>("challenge", { profile, id }),
-  addExampleChallenges: () => invoke<number>("add_example_challenges", { profile }),
+  exampleChallenges: () => invoke<ExampleChallenge[]>("example_challenges", { profile }),
+  addExampleChallenges: (keys: string[]) => invoke<number>("add_example_challenges", { profile, keys }),
   /** Runs the user's code: call only from a Run or Submit button. */
   runChallenge: (id: number, revision: number, language: Language, source: string, submit: boolean) =>
     invoke<ChallengeRun>("run_challenge", { profile, id, revision, language, source, submit }),

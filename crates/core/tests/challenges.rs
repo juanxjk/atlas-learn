@@ -31,6 +31,16 @@ fn import(db: &mut Db, source: &str, topic: &[&str], items: &[Value]) {
     db.import(&json, source, CREATE, NOW).unwrap();
 }
 
+/// Asks for every shipped challenge.
+fn add_all(db: &mut Db) -> atlas_core::Result<usize> {
+    let keys: Vec<String> = db
+        .example_challenges()?
+        .into_iter()
+        .map(|c| c.key)
+        .collect();
+    db.add_example_challenges(&keys, NOW)
+}
+
 #[test]
 fn lists_by_topic_and_difficulty_and_says_what_shipped() {
     let mut db = Db::in_memory().unwrap();
@@ -109,13 +119,23 @@ fn only_a_passing_attempt_at_the_current_revision_solves_it() {
 }
 
 #[test]
-fn a_new_database_has_the_shipped_challenges_with_nothing_solved() {
+fn a_new_database_has_no_challenges_until_they_are_chosen() {
     let mut db = Db::in_memory().unwrap();
     db.seed_if_empty(NOW).unwrap();
+    assert!(db.challenges().unwrap().is_empty());
+    let programming = db
+        .topics(NOW)
+        .unwrap()
+        .into_iter()
+        .find(|t| t.name == "Programming")
+        .unwrap();
+    assert!(programming.children.iter().all(|t| t.name != "Challenges"));
+    assert!(db.example_challenges().unwrap().iter().all(|c| !c.added));
+
+    assert_eq!(add_all(&mut db).unwrap(), 31);
     let list = db.challenges().unwrap();
     assert_eq!(list.len(), 31);
     assert!(list.iter().all(|c| c.shipped && !c.solved));
-    assert_eq!(db.add_example_challenges(NOW).unwrap(), 0);
 }
 
 #[test]
@@ -136,8 +156,8 @@ fn adding_examples_is_safe_to_repeat_and_changes_nothing_else() {
         &[challenge("atlas-sum-list", "easy")],
     );
 
-    assert_eq!(db.add_example_challenges(NOW).unwrap(), 30);
-    assert_eq!(db.add_example_challenges(NOW).unwrap(), 0);
+    assert_eq!(add_all(&mut db).unwrap(), 30);
+    assert_eq!(add_all(&mut db).unwrap(), 0);
     let list = db.challenges().unwrap();
     assert_eq!(list.len(), 31);
     assert_eq!(list.iter().filter(|c| c.shipped).count(), 30);
@@ -153,7 +173,7 @@ fn adding_examples_is_safe_to_repeat_and_changes_nothing_else() {
     let challenges = programming.children[0].id;
     db.rename_topic(challenges, "Practice").unwrap();
     db.move_topic(challenges, None).unwrap();
-    assert_eq!(db.add_example_challenges(NOW).unwrap(), 0);
+    assert_eq!(add_all(&mut db).unwrap(), 0);
     assert_eq!(db.topics(NOW).unwrap().len(), 3);
 }
 

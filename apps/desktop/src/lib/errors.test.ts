@@ -44,13 +44,28 @@ describe("highlight note errors", () => {
 
   it("match the refusals in the core source", async () => {
     const source =
-      (await import("../../../../crates/core/src/highlight_notes.rs?raw")).default + (await import("../../../../crates/core/src/highlight_cards.rs?raw")).default;
+      (await import("../../../../crates/core/src/highlight_notes.rs?raw")).default +
+      (await import("../../../../crates/core/src/highlight_cards.rs?raw")).default +
+      (await import("../../../../crates/core/src/seed.rs?raw")).default;
     const written = [...source.matchAll(/Error::Rejected\(\s*(?:format!\(\s*)?"([^"]+)"/g)].map((m) => m[1]);
     expect(written.length).toBeGreaterThanOrEqual(messages.length);
     for (const text of written) {
       const filled = text.replace(/\{MAX_[A-Z_]+\}/g, "5").replace(/\{id\}/g, "7");
       const shown = failure({ message: filled, code: "rejected" }).message;
       expect(shown, text).not.toBe(filled);
+    }
+  });
+});
+
+describe("example challenge errors", () => {
+  it("are written in each language", () => {
+    for (const locale of ["en", "pt-BR", "es"] as const) {
+      setLocale(locale);
+      for (const message of ["more keys were sent than there are example challenges", "one of the chosen challenges is not an example of this app"]) {
+        const shown = failure({ message, code: "rejected" }).message;
+        expect(shown, `${locale}: ${message}`).not.toBe(message);
+        expect(shown).not.toContain("{");
+      }
     }
   });
 });

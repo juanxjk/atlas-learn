@@ -80,6 +80,8 @@ const REJECTED: [RegExp, Key][] = [
   [/^this item is not a challenge$/, "rejected.notChallenge"],
   [/^this challenge no longer exists$/, "rejected.challengeGone"],
   [/^this challenge changed since you opened it; open it again$/, "rejected.challengeChanged"],
+  [/^more keys were sent than there are example challenges$/, "rejected.examplesCount"],
+  [/^one of the chosen challenges is not an example of this app$/, "rejected.examplesUnknown"],
   [/^there are no questions to ask$/, "rejected.noQuestions"],
   [/^no such exam$/, "rejected.noExam"],
   [/^this exam was already submitted$/, "rejected.examSubmitted"],

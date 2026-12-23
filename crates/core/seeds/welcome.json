@@ -48,7 +48,7 @@
       "type": "note",
       "key": "welcome-code",
       "title": "Code: challenges and the scratchpad",
-      "body": "**Challenges** are short programming exercises. You write a function in Lua or JavaScript, it runs on your computer, and it is checked against examples and hidden tests. The app shows how long it took and remembers which ones you solved, but not your code.\n\nThe **scratchpad** lets you try Lua or JavaScript freely.\n\nScripts only run when you ask, can't reach your files or the network, and stop after 5 seconds. This is not a full sandbox, so run only code you understand. If you do not see the example challenges, open Challenges and press **Add example challenges**.",
+      "body": "**Challenges** are short programming exercises. You write a function in Lua or JavaScript, it runs on your computer, and it is checked against examples and hidden tests. The app shows how long it took and remembers which ones you solved, but not your code.\n\nThe **scratchpad** lets you try Lua or JavaScript freely.\n\nScripts only run when you ask, can't reach your files or the network, and stop after 5 seconds. This is not a full sandbox, so run only code you understand. No challenges are added until you choose them: open Challenges, press **Add example challenges** and pick the ones you want.",
       "tags": ["tour", "code"]
     },
     {
