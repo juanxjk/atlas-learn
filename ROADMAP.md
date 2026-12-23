@@ -2,7 +2,7 @@
 
 What Atlas Learn does and what is still to come. It is an alpha: plans can change, and there are no dates.
 
-Open tasks are listed under version 0.1 or under next releases, and checked ones by area. Tasks under next releases are not tied to a version: they will arrive over several of them.
+Open tasks are listed under version 0.1, version 0.2 or later, and checked ones by area. Tasks under later are not tied to a version: they will arrive over several releases.
 
 A box is checked when the feature is in the `dev` branch. It does not mean it is finished or well tested.
 
@@ -20,15 +20,31 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] License texts shipped with the app, with every bundled font checked
 - [ ] Settle what cannot easily change later: import format versions, the data format and the app's identifier
 - [ ] A security policy, install steps for unsigned builds, checksums and a link to releases
+- [ ] Create cards and questions by hand
+- [ ] A warning before leaving an exam in progress
 
-## Next releases
+## Version 0.2
+
+- [ ] Drill everything that is due, from all topics, in one session
+- [ ] Search all your notes, cards and questions from one place
+- [ ] Choose how many new cards and questions you see each day
+- [ ] Continue an exam you left halfway
+- [ ] After an exam, practice only the questions you got wrong
+- [ ] See the cards and questions you keep getting wrong, so you can rewrite or split them
+- [ ] Move a single card, question or note to another topic
+- [ ] See and restore earlier versions of a note
+- [ ] Reset the review progress of an item or a topic
+- [ ] Import cards from a spreadsheet (CSV) or a text export from Anki
+- [ ] Text size for the whole app, not only the code editors
+- [ ] Math graph plotter with sliders, opened from the formulas in notes
+
+## Later
 
 - [ ] Undo an import made from a file or pasted text
 - [ ] Save an exam you build as an item of its topic, with its questions, so you can take that same version again and compare your scores. Each attempt keeps the answer and points of every question, to review later
 - [ ] Exam time limit, pass mark, score history and breakdown by subtopic
 - [ ] Seeking on Dailymotion and Rumble videos, writing the current video time into a note, highlights on transcript lines, and searching all notes by transcript
 - [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
-- [ ] Math graph plotter with sliders, opened from the formulas in notes
 - [ ] Export a topic or the whole library to a file
 - [ ] Export and import a whole profile as a single zip file
 - [ ] Delete a profile, with a safeguard against doing it by mistake
@@ -53,6 +69,13 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Private notes, which AI agents cannot read or search
 - [ ] Error log: when something serious goes wrong, the app records it in a log file on your computer and offers you that file to send to support
 - [ ] Signed installers
+- [ ] Drill or take an exam on a tag, across topics
+- [ ] Cards that can be asked in both directions
+- [ ] Cards where you type the answer and the app checks it
+- [ ] Undo the last answer in a drill
+- [ ] Print a note or save it as a PDF
+- [ ] Open web links found in notes
+- [ ] Import errors in your own language
 
 ## Studying
 
