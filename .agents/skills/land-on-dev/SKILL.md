@@ -5,7 +5,7 @@ description: Merge a finished Atlas Learn branch into dev and check the result. 
 
 # Land a branch on dev
 
-Branch safety rules are in `AGENTS.md` ("Git and branches"); commit format in the `semantic-commit` skill. Only merge when the user asked for it. Before merging, `git ls-tree -r --name-only <branch> | grep -E '^\.[^/]+/skills' | grep -v '^\.agents/'` must print nothing: a skill added in an agent's own folder belongs in `.agents/skills`. Critical work needs its independent review by a high-level agent (`model-levels`; a fresh one, never yourself) before merging (`AGENTS.md`).
+Branch safety rules are in `AGENTS.md` ("Git and branches"); commit format in the `semantic-commit` skill. Only merge when the user asked for it. Before merging, `git diff --no-renames --diff-filter=A --name-only dev...<branch> -- '.*/skills/*' ':!.agents'` must print nothing: a skill added in an agent's own folder belongs in `.agents/skills` (move it there, then run `node scripts/link-skills.mjs` if the local link was replaced). Critical work needs its independent review by a high-level agent (`model-levels`; a fresh one, never yourself) before merging (`AGENTS.md`).
 
 ## 1. Know where you are
 
