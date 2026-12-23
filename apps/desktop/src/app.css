@@ -47,6 +47,15 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 /* The fill reaches a little lower under a status, so the dark line stays on it in dark themes too, and a note's line
    never runs into it. */
 .md mark.hl[data-status] { padding-bottom: 3px; }
+/* A formula in a highlight is drawn by KaTeX in boxes of its own, taller than the line: each takes the fill, so the
+   dark glyphs never sit on a dark page, and the status line, which does not reach into them. */
+.md mark.hl .katex .katex-base { background: var(--tint); }
+/* KaTeX's own sheet sets every border to the text color and wins over layered rules. */
+.md mark.hl[data-status] .katex .katex-base { border-color: color-mix(in srgb, var(--hl) 55%, #000) !important; }
+/* The fill of those boxes paints over the note's line, so they draw their own, below the status line. */
+.md mark.hl[data-note] .katex .katex-base { box-shadow: 0 2px 0 var(--hl); }
+.md mark.hl[data-status] .katex .katex-base { border-bottom: 2px dashed color-mix(in srgb, var(--hl) 55%, #000); }
+.md mark.hl[data-status="known"] .katex .katex-base { border-bottom: 3px double color-mix(in srgb, var(--hl) 55%, #000); }
 /* A highlight with a note: a small round badge with three dots, like an ellipsis, floating at the top right corner of its
    last piece. It is out of the text flow (it takes no room and moves nothing) and cannot be clicked, so the highlight is
    still the click target and shows the note as its tooltip. A ring in the page color cuts it out of any fill and of the
