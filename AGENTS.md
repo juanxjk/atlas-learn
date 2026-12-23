@@ -71,7 +71,7 @@ Never add AI attribution: no `Co-Authored-By` line naming an AI, and no "Generat
 
 The detailed steps and rules for each kind of work live in a skill. Before doing that work, invoke the skill, or without a skill tool open its file.
 
-The project works with any coding agent. Skills live in `.agents/skills`: edit and stage them there. If your agent does not list them, it looks in a folder of its own: run `node scripts/link-skills.mjs .<that folder>` once, which links it there (never commit the link). In rules and skills, name no model or tool of one vendor outside `model-levels`, and use only `name` and `description` in skill frontmatter. Everywhere else too (app, help, README, docs, changelog): name several agents or vendors, or none, never just one.
+The project works with any coding agent. Skills live in `.agents/skills`: edit and stage them there. If your agent does not list them, it looks in a folder of its own: run `node scripts/link-skills.mjs .<that folder>` once, which links it there (never commit the link). Until the session restarts, open the skill files by path. In rules and skills, name no model or tool of one vendor outside `model-levels`, and use only `name` and `description` in skill frontmatter. Everywhere else too (app, help, README, docs, changelog): name several agents or vendors, or none, never just one.
 
 | When | Skill |
 | --- | --- |

@@ -2,7 +2,7 @@
 // `.agents/skills`: `node scripts/link-skills.mjs .<folder>`. The link is local and never
 // committed, and being a link it is always in step. On Windows it is a junction, which needs no
 // special rights.
-import { existsSync, lstatSync, mkdirSync, realpathSync, symlinkSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, realpathSync, symlinkSync, unlinkSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,7 +20,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = join(root, ".agents", "skills");
 const link = join(root, folder, "skills");
 
-if (lstatSync(link, { throwIfNoEntry: false })) {
+const found = lstatSync(link, { throwIfNoEntry: false });
+if (found?.isSymbolicLink() && !existsSync(link)) {
+  // Its target is gone (a junction keeps an absolute path, so moving the clone breaks it).
+  unlinkSync(link);
+} else if (found) {
   if (existsSync(link) && realpathSync(link) === realpathSync(source)) {
     console.log(`${folder}/skills is already linked`);
     process.exit(0);
