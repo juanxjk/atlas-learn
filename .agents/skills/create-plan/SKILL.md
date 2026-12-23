@@ -43,9 +43,9 @@ The checklist is the heart of the plan. **Each item is exactly one commit** in C
 - If anything covered by the compatibility rule in `AGENTS.md` changes after a release, the data and migration section names the released versions, the migration and its test.
 - If the schema changes, fill in the data and migration section: for released data (unreleased shapes change in place) the `PRAGMA user_version` bump, snapshot before migrating and a test that migrates a database from the previous version; and what `atlas-learn-mcp` does with an older or newer schema.
 
-## 5. Edge-case review by Opus
+## 5. Independent edge-case review
 
-Before asking for approval, have an Opus agent at `xhigh` effort propose test edge cases for the plan. Use the Agent tool with `model: "opus"` and `effort: "xhigh"` (a fresh agent, not a resumed one).
+Before asking for approval, start a high-level agent at extra high effort to propose test edge cases for the plan (`model-levels` says how; a fresh agent, not a resumed one, never yourself).
 
 - Give it a short handoff: the plan path, the files and docs it names, and the contract and security rows that apply. It only reads; it writes no files and no code.
 - Ask for concrete scenarios, grouped by checklist item: empty, minimal and maximal input; limits and one over; Unicode (NFC, control characters, RTL, emoji); concurrent access and interrupted writes; undo, redo and trash; old data and old schema; keyboard-only and screen-reader use; the three interface languages; failure paths and error text. For each: the input or steps, the expected result, and the layer to test it in (`cargo test`, Vitest, or a manual step in the app).

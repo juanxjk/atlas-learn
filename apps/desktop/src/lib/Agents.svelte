@@ -3,7 +3,7 @@
   import Copy from "@lucide/svelte/icons/copy";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import { appApi, failure, type AgentAccess, type AgentBatch, type AgentSetup } from "./api";
-  import { formatDate, t } from "./i18n.svelte";
+  import { codeSpans, formatDate, t } from "./i18n.svelte";
   import { outside } from "./outside.svelte";
   import { profiles } from "./profiles.svelte";
 
@@ -113,16 +113,7 @@
       <div class="panel settings-card">
         <div class="flex min-w-0 flex-col gap-2 px-5 py-4">
           <div class="flex items-center justify-between gap-4">
-            <p class="m-0 min-w-0" id="agent-claude-label">{t("agents.claude")}</p>
-            <button class="btn-sm flex-none" aria-describedby="agent-claude-label" onclick={() => copy(setup!.claude)}>
-              {#if copied === setup.claude}<Check size={14} /> {t("import.copied")}{:else}<Copy size={14} /> {t("import.copy")}{/if}
-            </button>
-          </div>
-          <pre class="field m-0 max-w-full overflow-x-auto whitespace-pre-wrap break-all">{setup.claude}</pre>
-        </div>
-        <div class="flex min-w-0 flex-col gap-2 px-5 py-4">
-          <div class="flex items-center justify-between gap-4">
-            <p class="m-0 min-w-0" id="agent-config-label">{t("agents.config")}</p>
+            <p class="m-0 min-w-0" id="agent-config-label">{#each codeSpans(t("agents.config")) as part}{#if part.code}<code>{part.text}</code>{:else}{part.text}{/if}{/each}</p>
             <button class="btn-sm flex-none" aria-describedby="agent-config-label" onclick={() => copy(setup!.config)}>
               {#if copied === setup.config}<Check size={14} /> {t("import.copied")}{:else}<Copy size={14} /> {t("import.copy")}{/if}
             </button>

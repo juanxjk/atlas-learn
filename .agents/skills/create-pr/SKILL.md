@@ -37,8 +37,8 @@ Look at `git diff origin/dev...HEAD --stat` and confirm:
 - A change to anything released on `main` follows the compatibility rule in `AGENTS.md` (migration, test, backup).
 - A behavior or design change updates `docs/` in the same PR.
 - A change people using the app can see has its help article in all three languages (`write-help-article`), or the plan says `n/a` and why.
-- Critical work (as `AGENTS.md` defines it) has had the Opus security and performance review. If not, stop and tell the user.
-- Nothing from `worktrees/`, `documentation` or `plans-*`, and no secrets or local settings (`.claude/settings.local.json`).
+- Critical work (as `AGENTS.md` defines it) has had the independent security and performance review by a high-level agent (`model-levels`; a fresh one, never yourself). If not, stop and tell the user.
+- Nothing from `worktrees/`, `documentation` or `plans-*`, and no secrets or any agent's local settings.
 
 ## 4. Write the PR
 

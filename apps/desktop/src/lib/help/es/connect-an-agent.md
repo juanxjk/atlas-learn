@@ -1,11 +1,11 @@
 # Conectar un agente de IA (MCP)
 
-Los agentes que admiten MCP, como Claude Code, pueden trabajar directamente con Atlas Learn. Leen y buscan en tus temas y añaden notas, tarjetas y preguntas de opción múltiple, sin copiar y pegar. El propio Atlas Learn nunca llama a una IA.
+Los agentes que admiten MCP pueden trabajar directamente con Atlas Learn. Leen y buscan en tus temas y añaden notas, tarjetas y preguntas de opción múltiple, sin copiar y pegar. El propio Atlas Learn nunca llama a una IA.
 
 ## Conecta uno
 
 1. Abre **Ajustes** y elige la pestaña **Agentes de IA**.
-2. Elige **Copiar** en el comando de Claude Code y ejecútalo en tu terminal. Para otros agentes, copia la entrada de configuración.
+2. Elige **Copiar** y añade la entrada a la configuración de MCP de tu agente. Si tu agente usa otro formato o pide un comando, usa los mismos valores de `command`, `args` y, si aparece, `env`. En un comando, pon entre comillas una ruta con espacios.
 3. Pide al agente que prepare material. Aparece en Atlas Learn a medida que se añade.
 
 ## Mantén el control

@@ -27,6 +27,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 ## Git and branches
 
 - `dev` holds the code; work happens on a `feat/*`, `fix/*`, `docs/*` or `chore/*` branch and pull requests target `dev`. `main` is the production version of the app; everything else (`dev`, feature branches) counts as the development version.
+- Start a coding agent in the main checkout or a code worktree: `plans-*` and `documentation` worktrees hold the rules and skills only under `code/`.
 - All worktrees live in `worktrees/` at the repository root, which is gitignored. Never create one elsewhere or commit that folder. Do not run `git clean -x` with `-ff`, which would delete them.
 - `documentation` (an orphan branch with the private plans) and `plans-*` are local only. Never push them, including through `git push --all` or `--mirror`, never open a PR from them, and never merge a plan branch into `dev`. Do not point public files such as `README.md` to `documentation`; public files point to `docs/`. A fresh clone does not have `documentation`: carry on without it and say that it is missing.
 - After a branch is merged into `dev`, you may clean it up (remove its worktree and delete the branch) when that is useful and it is no longer used.
@@ -36,7 +37,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 - Changes not yet published on `main` need no backfills, no migrations for earlier unpublished shapes and no internal API or format version bumps: change the schema, formats and APIs in place. What has shipped on `main` must never break between releases.
   - "API" means everything another version or program depends on: database schema and stored JSON shape (the app database too), import format, profile folder and manifest, GitHub repository layout, MCP tools and the `--mcp` command saved in agents' settings, settings stored on the device, app identifier.
-  - After release, a change to any of it needs: its own versioned migration (script or step) from every released version, tested with data made by that version; a backup before migrating; a changelog entry; and a plan if it is not purely additive or could lose data. Schema and data changes also get the Opus review. Where no script can run (import files, MCP calls, settings, identifier), old input keeps working or is converted.
+  - After release, a change to any of it needs: its own versioned migration (script or step) from every released version, tested with data made by that version; a backup before migrating; a changelog entry; and a plan if it is not purely additive or could lose data. Schema and data changes also get the independent review (`model-levels`: a fresh high-level agent, never yourself). Where no script can run (import files, MCP calls, settings, identifier), old input keeps working or is converted.
   - An older app must refuse newer data with a clear message, never damage it. If an older app cannot read an addition (stored JSON and the import format are strict), it is a version bump.
 
 ## Documentation
@@ -54,7 +55,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - Scripts run only when the user asks, through `crates/runner`: never on import, preview, drill or exam load, and never with the system's own interpreters. Do not give scripts file, network, process or database functions.
 - Challenge tests are data, never code. Expected values are never sent to the process that runs the solution: results are compared in the app. Code from a challenge that did not ship with the app runs only after the user says they read it.
 - Be careful with licenses. Anything that enters the repository or ships in the app (a crate, a package, a font, an icon, an image, copied code, seed or challenge content, a doc excerpt) needs a license read from its own source, never from memory or a registry summary. Permissive licenses (MIT, Apache-2.0, BSD, ISC, Zlib, Unlicense, CC0, CDLA-Permissive, and OFL for fonts) are fine. Stop and ask the user before adding anything copyleft or restricted (GPL, AGPL, LGPL, MPL, EUPL, CC-BY-SA, SSPL, BUSL, non-commercial or no-derivatives terms), with no license, or whose license you could not verify. Do not copy code or text from a project whose license you have not checked. Keep attribution and license files, and after changing dependencies or assets run `pnpm licenses:gen` and update `licenses.extra.json` for bundled assets. The project's own license is `AGPL-3.0-or-later` (`LICENSE`, with the copyright notice in `NOTICE`): do not change it, add a CLA or add license exceptions without the user.
-- Critical work always gets a security and performance review by an Opus agent before it is merged: anything that runs code, handles secrets or network traffic, can lose or mix user data, or changes the database schema. Fix serious findings first.
+- Critical work always gets a security and performance review by a fresh high-level agent that did not do the work, never by yourself (`model-levels`), before it is merged: anything that runs code, handles secrets or network traffic, can lose or mix user data, or changes the database schema. Fix serious findings first.
 - The interface is available in English, Brazilian Portuguese (`pt-BR`) and Spanish (`es`). Study content stays in the language the user wrote.
 - Every new or changed label, title, placeholder, `aria-label`, message or error text in the interface gets a key in all three dictionaries (`apps/desktop/src/lib/i18n/en.ts`, `pt-BR.ts`, `es.ts`) in the same piece of work, and is shown through `t(...)`. Never write literal interface text in a component. `pnpm check` and `pnpm test` fail otherwise. Details: `create-component`.
 - User data stays on the user's machine. Require no account or remote server.
@@ -70,21 +71,24 @@ Never add AI attribution: no `Co-Authored-By` line naming an AI, and no "Generat
 
 The detailed steps and rules for each kind of work live in a skill. Before doing that work, invoke the skill, or without a skill tool open its file.
 
+The project works with any coding agent. Skills live in `.agents/skills`: edit and stage them there. If your agent looks for skills only in a folder of its own, make sure `<that folder>/skills` exists in the checkout you are working in: each clone and each worktree needs its own, and an agent may list another checkout's skills instead. Run `node scripts/link-skills.mjs .<that folder>` to link it (never commit the link). `.agents/linked` lists the folders already set up; if one of them lost its link, run the script with no argument. Until the session restarts, open the skill files by path. In rules and skills, name no model or tool of one vendor outside `model-levels`, and use only `name` and `description` in skill frontmatter. Everywhere else too (app, help, README, docs, changelog): name several agents or vendors, or none, never just one.
+
 | When | Skill |
 | --- | --- |
-| Making any commit (types, format, length) | `semantic-commit`: `.claude/skills/semantic-commit/SKILL.md` |
-| Before any implementation work: write a plan and get it approved | `create-plan`: `.claude/skills/create-plan/SKILL.md` |
-| A plan's code is merged: digest, archive and clean up the plan | `digest-plan`: `.claude/skills/digest-plan/SKILL.md` |
-| Merging a branch into `dev`, and removing merged branches and worktrees | `land-on-dev`: `.claude/skills/land-on-dev/SKILL.md` |
-| Opening a pull request | `create-pr`: `.claude/skills/create-pr/SKILL.md` |
-| After anything lands on `dev`, or when using the `documentation` branch | `sync-documentation`: `.claude/skills/sync-documentation/SKILL.md` |
-| Writing user help, for any change people see in the app | `write-help-article`: `.claude/skills/write-help-article/SKILL.md` |
-| Releasing to `main`, changing the version or building installers | `release`: `.claude/skills/release/SKILL.md` |
-| Running or restarting the app, or while it runs and you change code | `run-app`: `.claude/skills/run-app/SKILL.md` |
-| Checking an interface change before calling it done | `verify-ui`: `.claude/skills/verify-ui/SKILL.md` |
-| Writing a component, or adding or changing interface text | `create-component`: `.claude/skills/create-component/SKILL.md` |
-| Writing tests | `create-test`: `.claude/skills/create-test/SKILL.md` |
-| Adding or changing a Tauri command | `add-tauri-command`: `.claude/skills/add-tauri-command/SKILL.md` |
-| Changing the SQLite schema or stored JSON | `change-database-schema`: `.claude/skills/change-database-schema/SKILL.md` |
-| Changing the import format, prompts or MCP tools, or adding a feature agents could use | `contract-sync`: `.claude/skills/contract-sync/SKILL.md` |
-| Adding or changing shipped example studies or coding challenges | `seed-content`: `.claude/skills/seed-content/SKILL.md` |
+| Making any commit (types, format, length) | `semantic-commit`: `.agents/skills/semantic-commit/SKILL.md` |
+| Before any implementation work: write a plan and get it approved | `create-plan`: `.agents/skills/create-plan/SKILL.md` |
+| A plan's code is merged: digest, archive and clean up the plan | `digest-plan`: `.agents/skills/digest-plan/SKILL.md` |
+| Merging a branch into `dev`, and removing merged branches and worktrees | `land-on-dev`: `.agents/skills/land-on-dev/SKILL.md` |
+| Opening a pull request | `create-pr`: `.agents/skills/create-pr/SKILL.md` |
+| After anything lands on `dev`, or when using the `documentation` branch | `sync-documentation`: `.agents/skills/sync-documentation/SKILL.md` |
+| Writing user help, for any change people see in the app | `write-help-article`: `.agents/skills/write-help-article/SKILL.md` |
+| Releasing to `main`, changing the version or building installers | `release`: `.agents/skills/release/SKILL.md` |
+| Running or restarting the app, or while it runs and you change code | `run-app`: `.agents/skills/run-app/SKILL.md` |
+| Checking an interface change before calling it done | `verify-ui`: `.agents/skills/verify-ui/SKILL.md` |
+| Writing a component, or adding or changing interface text | `create-component`: `.agents/skills/create-component/SKILL.md` |
+| Writing tests | `create-test`: `.agents/skills/create-test/SKILL.md` |
+| Adding or changing a Tauri command | `add-tauri-command`: `.agents/skills/add-tauri-command/SKILL.md` |
+| Changing the SQLite schema or stored JSON | `change-database-schema`: `.agents/skills/change-database-schema/SKILL.md` |
+| Changing the import format, prompts or MCP tools, or adding a feature agents could use | `contract-sync`: `.agents/skills/contract-sync/SKILL.md` |
+| Adding or changing shipped example studies or coding challenges | `seed-content`: `.agents/skills/seed-content/SKILL.md` |
+| Starting another agent, or when a rule names a model level | `model-levels`: `.agents/skills/model-levels/SKILL.md` |

@@ -47,7 +47,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Better editors: Tab indents, brackets and quotes close, and Ctrl/Cmd-F searches. Scripts suggest words and the Lua and JavaScript library names, notes suggest code block languages.
 - Development builds show their commit next to the version (for example `v0.1.0+7e5c93f`), and the version now lives in a single `VERSION` file.
 - Import instructions for your AI agent for one category only (notes, cards, questions or coding challenges), in the language, topic, amount and difficulty you pick, with the material you want imported written into the instructions and a live preview. Your choices are remembered, and every topic has an Import button.
-- AI agents that support MCP, such as Claude Code, can read, search and add notes, cards and questions to a profile. The AI agents screen in the sidebar shows the command to connect one. The app updates when an agent adds content.
+- AI agents that support MCP can read, search and add notes, cards and questions to a profile. The AI agents tab of Settings shows the settings entry to connect one, for any agent. The app updates when an agent adds content.
 - Undo an AI agent's import from the AI agents screen, which keeps anything you reviewed or changed since, and switch agent reading and writing off for each profile. A new profile starts with writing off.
 - A "Welcome" topic on first start: a short tour of topics, notes, drilling, exams, drawings, challenges, import and settings, with cards and questions to try.
 - Mark notes, cards and questions as learned. They are dimmed and listed last, can be hidden, and drills and exams leave them out unless you include them.
@@ -82,6 +82,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- For contributors: skills moved to `.agents/skills`, which any coding agent can use; `node scripts/link-skills.mjs` links them into a folder of its own.
 - For contributors: detailed agent instructions now live in their skills, and AGENTS.md links to them.
 - Item cards in a topic look lighter, with a round learned button and a quiet footer for their actions.
 - A clearer form for creating topics and subtopics, with a visible label and Create and Cancel buttons.
