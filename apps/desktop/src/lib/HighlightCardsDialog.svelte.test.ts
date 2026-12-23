@@ -28,7 +28,9 @@ beforeEach(() => {
   api.createHighlightCards.mockClear();
 });
 
-const word = (index: number, shown: string, note = "", status: CardWord["status"] = ""): CardWord => ({ indexes: [index], index, shown, sentence: `I like ${shown}.`, note, status });
+// As a note writes it: literal marks are escaped.
+const literal = (text: string) => text.replace(/[\\$*~]/g, "\\$&");
+const word = (index: number, shown: string, note = "", status: CardWord["status"] = ""): CardWord => ({ indexes: [index], index, shown, source: literal(shown), sentence: `I like ${literal(shown)}.`, note, status });
 
 type Prepare = (chosen: { index: number; note: string }[]) => Promise<{ ids: string[] } | { error: string }>;
 async function open(words: CardWord[], prepare = vi.fn<Prepare>(async (chosen) => ({ ids: chosen.map((c) => `id${c.index}xx`) }))) {

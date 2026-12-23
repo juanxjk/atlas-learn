@@ -525,3 +525,53 @@ describe("code blocks in lists and quotes, and the tools under code", () => {
     }
   });
 });
+
+describe("sourceRange: inline formulas are taken whole", () => {
+  const source = "The area $x^2$ of x";
+  /** A selection between two points: `[selector or text, offset]`. */
+  const between = (md: string, ends: (box: HTMLElement) => [Node, number, Node, number]) => {
+    const box = dom(md);
+    const range = document.createRange();
+    const [a, i, b, j] = ends(box);
+    range.setStart(a, i);
+    range.setEnd(b, j);
+    const found = sourceRange(box, md, range);
+    return found && md.slice(found.from, found.to);
+  };
+  const inside = (box: HTMLElement, nth = 0) => textNodes(box.querySelectorAll(".katex-html")[nth])[0];
+  const text = (box: HTMLElement, start: string) => textNodes(box).find((n) => n.data.startsWith(start))!;
+
+  it("from, to, across and inside a formula", () => {
+    expect(between(source, (b) => [inside(b), 1, text(b, " of"), 3])).toBe("$x^2$ of");
+    expect(between(source, (b) => [text(b, "The"), 4, inside(b), 1])).toBe("area $x^2$");
+    expect(between(source, (b) => [inside(b), 0, inside(b), 1])).toBe("$x^2$");
+    expect(between(source, (b) => [text(b, "The"), 0, text(b, " of"), 5])).toBe(source);
+  });
+
+  it("starts and ends on two formulas", () => {
+    const md = "$a$ and $b$.";
+    expect(between(md, (b) => [inside(b), 0, inside(b, 1), 1])).toBe("$a$ and $b$");
+  });
+
+  it("maps a block that is only a formula, and element ends around it", () => {
+    for (const md of ["$a+b$", "- $a+b$", "| $a+b$ |\n| --- |\n| c |"]) {
+      expect(between(md, (b) => [inside(b), 0, inside(b), 1]), md).toBe("$a+b$");
+    }
+    expect(between("$a+b$", (b) => [b.querySelector("p")!, 0, b.querySelector("p")!, 1])).toBe("$a+b$");
+    expect(between("sum $a+b$\n\nnext", (b) => [b.querySelector("p")!, 0, b.querySelectorAll("p")[1], 0])).toBe("sum $a+b$");
+  });
+
+  it("takes the right one of two equal formulas, and a formula shown as source or as an error", () => {
+    expect(between("$x$ then $x$", (b) => [inside(b, 1), 0, inside(b, 1), 1])).toBe("$x$");
+    for (const md of ["a $\\def\\y{1}\\y$ b", "a $\\frac{$ b"]) {
+      const box = dom(md);
+      const el = box.querySelector("code, .katex-error")!;
+      expect(between(md, (b) => [textNodes(b.querySelector("code, .katex-error")!)[0], 1, text(b, " b"), 2]), el.outerHTML).toBe(md.slice(2));
+    }
+  });
+
+  it("still refuses a start inside code or a display formula", () => {
+    expect(between("`ab` $x$", (b) => [textNodes(b.querySelector("code")!)[0], 1, inside(b), 1])).toBeNull();
+    expect(between("$$y$$\n\nand $x$", (b) => [inside(b), 0, inside(b, 1), 1])).toBeNull();
+  });
+});

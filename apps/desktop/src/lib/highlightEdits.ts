@@ -5,7 +5,8 @@ import { type HighlightColor, MAX_MARKERS, formatAttributes, masks, newHighlight
 
 /** A highlight cut in two keeps its id on the first piece; the second gets a new one, and its note is a copy of the first one's. */
 export type Copy = { from: string; to: string };
-export type Edit = { ok: true; body: string; count: number; copies: Copy[] } | { ok: false; reason: "none" | "limit" | "touching" | "invalid" };
+/** `at`: for a paint, where the first of what was painted starts in the text without marker syntax. */
+export type Edit = { ok: true; body: string; count: number; copies: Copy[]; at?: number } | { ok: false; reason: "none" | "limit" | "touching" | "invalid" };
 
 /** A highlight in the "plain" text: the source with every marker's `==` and attribute block taken out. */
 interface Span {
@@ -41,12 +42,40 @@ function toPlain(body: string) {
 
 const PREFIX = /^[ \t]*(?:>[ \t]*)*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/;
 
+const WORD_CHAR = /[\p{L}\p{N}\p{M}]/u;
+const SCRIPTLESS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+/** A character a marker cannot sit against: a letter or digit of a script that uses spaces. */
+const isWord = (c: string | undefined) => c !== undefined && WORD_CHAR.test(c) && !SCRIPTLESS.test(c);
+
+/** `text` with every character of its inline formulas replaced, so that nothing in a formula reads as text. */
+function withoutFormulas(text: string, by: "x" | " "): string {
+  if (!text.includes("$")) return text;
+  const { formula } = masks(text);
+  let out = "";
+  for (let i = 0; i < text.length; i++) out += formula[i] ? by : text[i];
+  return out;
+}
+
+/** Where the formula that holds the character at `i` ends. */
+function formulaEnd(formula: Int32Array, i: number): number {
+  let end = i;
+  while (formula[end] === formula[i]) end++;
+  return end;
+}
+
 /**
  * The pieces of [from, to) of the plain text that a highlight can cover: one per line and per table cell, without
- * the spaces around it, the marks that start a list item, quote or heading, code and formulas.
+ * the spaces around it, the marks that start a list item, quote or heading, and code. An inline formula is held
+ * whole, or left out when the range or a table cell cuts it.
  */
-function pieces(plain: string, from: number, to: number): [number, number][] {
-  const { code } = masks(plain);
+/** What {@link pieces} reads of a plain text: computed once for all the ranges of it. */
+function reading(plain: string) {
+  // `shown`: to the helpers below a formula is one word, its marks and punctuation being TeX.
+  return { ...masks(plain), shown: withoutFormulas(plain, "x") };
+}
+
+function pieces(plain: string, from: number, to: number, read = reading(plain)): [number, number][] {
+  const { code, formula, shown } = read;
   const out: [number, number][] = [];
   let lineStart = from === 0 ? 0 : plain.lastIndexOf("\n", from - 1) + 1;
   while (lineStart <= to && lineStart <= plain.length) {
@@ -72,12 +101,13 @@ function pieces(plain: string, from: number, to: number): [number, number][] {
         }
       } else cells.push([a, b]);
       for (const [ca, cb] of cells) {
-        // Without code and formulas: what is left between them.
+        // Without code, display formulas and cut inline ones: what is left between them.
+        const out_ = (i: number) => code[i] === 1 && !(formula[i] && formula[i] - 1 >= ca && formulaEnd(formula, i) <= cb);
         let i = ca;
         while (i < cb) {
-          while (i < cb && code[i]) i++;
+          while (i < cb && out_(i)) i++;
           const start = i;
-          while (i < cb && !code[i]) i++;
+          while (i < cb && !out_(i)) i++;
           if (i > start) out.push([start, i]);
         }
       }
@@ -93,12 +123,16 @@ function pieces(plain: string, from: number, to: number): [number, number][] {
     while (b > a && /\s/.test(plain[b - 1])) b--;
     // A hard break written as a backslash at the end of a line is not text.
     if (b > a && plain[b - 1] === "\\" && (b === plain.length || plain[b] === "\n" || plain[b] === "\r")) b--;
-    if (b > a) trimmedPieces.push(hoist(plain, ...reach(plain, a, b)));
+    if (b > a) {
+      // A marker cannot sit between a formula and a letter or digit (`$n$th`, `2$x$`): the piece takes them in.
+      if (formula[a]) while (!code[a - 1] && isWord(plain[a - 1])) a--;
+      if (formula[b - 1]) while (!code[b] && isWord(plain[b])) b++;
+      trimmedPieces.push(hoist(shown, ...reach(shown, a, b)));
+    }
   }
   return trimmedPieces;
 }
 
-const WORD_CHAR = /[\p{L}\p{N}\p{M}]/u;
 const CLOSING = /^[\p{Pe}\p{Pf}.,;:!?…。，、！？；："'’”]$/u;
 const OPENING = /^[\p{Ps}\p{Pi}¿¡"'“‘]$/u;
 
@@ -148,6 +182,11 @@ function hoist(plain: string, from: number, to: number): [number, number] {
   return [a, b];
 }
 
+/** The highlights of a note in reading order, as ranges of its text without any marker syntax. */
+export function plainSpans(body: string): readonly Readonly<Span>[] {
+  return toPlain(body).spans;
+}
+
 /** The source again from the plain text and the highlights of it, or why it cannot be. */
 function build(plain: string, spans: Span[]): Edit {
   const ordered = spans.filter((s) => s.b > s.a).sort((x, y) => x.a - y.a || x.b - y.b);
@@ -156,8 +195,9 @@ function build(plain: string, spans: Span[]): Edit {
     const last = merged[merged.length - 1];
     if (last && span.a < last.b) return { ok: false, reason: "invalid" };
     if (last && span.a === last.b) {
-      // Two highlights with nothing between cannot be written; with the same look they are one.
-      if (last.color === span.color && last.id === span.id) {
+      // Two highlights with nothing between cannot be written; with the same color and at most one id they are one.
+      if (last.color === span.color && (last.id === span.id || !last.id || !span.id)) {
+        last.id ||= span.id;
         last.b = span.b;
         continue;
       }
@@ -220,40 +260,54 @@ function tidy(plain: string, spans: Span[]): Span[] {
   return out;
 }
 
-function paintPlain(plain: string, spans: Span[], ranges: [number, number][], color: HighlightColor): Edit {
+const NOTHING: ReadonlySet<string> = new Set();
+
+/** `held` are the ids something is kept for (a note, a status, a card). */
+function paintPlain(plain: string, spans: Span[], ranges: [number, number][], color: HighlightColor, held: ReadonlySet<string>): Edit {
+  // More than a note holds is refused before any of the work.
+  if (ranges.length > MAX_MARKERS) return { ok: false, reason: "limit" };
   let next = spans;
   const fresh: Span[] = [];
+  const read = reading(plain);
   for (const [from, to] of ranges) {
-    for (const [a, b] of pieces(plain, from, to)) fresh.push({ a, b, color, id: "" });
+    for (const [a, b] of pieces(plain, from, to, read)) fresh.push({ a, b, color, id: "" });
   }
   fresh.sort((x, y) => x.a - y.a);
   if (fresh.length === 0) return { ok: false, reason: "none" };
   for (const span of fresh) {
+    // A highlight painted over whole hands its id, and so what is kept for it, to the new one. Of several, one with
+    // something kept goes on; the caller asks before the others are lost.
+    span.id = next.find((old) => old.id && held.has(old.id) && old.a >= span.a && old.b <= span.b)?.id ?? "";
     next = carve(next, span.a, span.b);
     next.push(span);
   }
-  return build(plain, tidy(plain, next));
+  const edit = build(plain, tidy(plain, next));
+  return edit.ok ? { ...edit, at: fresh[0].a } : edit;
 }
 
 /**
  * Highlights the source range [from, to) in a color. What it covers of other highlights is
  * taken from them, as a marker pen paints: the new one wins and the old one keeps the rest.
  */
-export function paint(body: string, from: number, to: number, color: HighlightColor = ""): Edit {
-  return paintAll(body, [[from, to]], color);
+export function paint(body: string, from: number, to: number, color: HighlightColor = "", held = NOTHING): Edit {
+  return paintAll(body, [[from, to]], color, held);
 }
 
 /** The same for several ranges at once. */
-export function paintAll(body: string, ranges: [number, number][], color: HighlightColor = ""): Edit {
+export function paintAll(body: string, ranges: [number, number][], color: HighlightColor = "", held = NOTHING): Edit {
   const { plain, map, spans } = toPlain(body);
-  return paintPlain(plain, spans, ranges.map(([from, to]) => [map(from), map(to)] as [number, number]), color);
+  return paintPlain(plain, spans, ranges.map(([from, to]) => [map(from), map(to)] as [number, number]), color, held);
 }
 
 /** Takes the highlighting off the source range [from, to): a highlight it cuts through keeps what is outside. */
 export function erase(body: string, from: number, to: number): Edit {
   const { plain, map, spans } = toPlain(body);
-  const a = map(from);
-  const b = map(to);
+  let a = map(from);
+  let b = map(to);
+  // A formula goes whole: a marker cannot be written inside one.
+  const { formula } = masks(plain);
+  if (formula[a]) a = formula[a] - 1;
+  if (b > 0 && formula[b - 1]) b = formulaEnd(formula, b - 1);
   if (!spans.some((s) => s.a < b && s.b > a)) return { ok: false, reason: "none" };
   return build(plain, tidy(plain, carve(spans, a, b)));
 }
@@ -287,25 +341,28 @@ export function colorMarkers(body: string, indexes: number[], color: HighlightCo
   return build(plain, spans.map((s, i) => (chosen.has(i) ? { ...s, color } : s)));
 }
 
-const WORDISH = /[\p{L}\p{N}\p{M}]/u;
-const SCRIPTLESS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
-
-/** Where `text` is in the plain text, as whole words, outside code and formulas, on one line. */
+/** Where `text` is in the plain text, as whole words, outside code, on one line. It may hold whole inline formulas. */
 function matchesIn(plain: string, text: string): [number, number][] {
   const needle = text.trim();
   if (!needle || needle.includes("\n")) return [];
-  const { code } = masks(plain);
+  const { code, formula } = masks(plain);
+  const shown = withoutFormulas(plain, "x");
   const found: [number, number][] = [];
-  const word = (c: string | undefined) => c !== undefined && WORDISH.test(c) && !SCRIPTLESS.test(c);
   // Case-insensitive without changing lengths (lowercasing "İ" would).
   const finder = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
+  const own = masks(needle).formula;
   for (const hit of plain.matchAll(finder)) {
     const at = hit.index;
     const end = at + hit[0].length;
-    if (word(plain[at - 1]) && word(plain[at])) continue;
-    if (word(plain[end]) && word(plain[end - 1])) continue;
-    if (code.subarray(at, end).some((c) => c)) continue;
-    found.push([at, end]);
+    if (isWord(shown[at - 1]) && isWord(shown[at])) continue;
+    if (isWord(shown[end]) && isWord(shown[end - 1])) continue;
+    let fits = true;
+    for (let i = at; fits && i < end; i++) {
+      // A formula is matched whole and as written (`$X$` is not `$x$`); anything else in code is no match.
+      if (formula[i]) fits = formula[i] - 1 >= at && formulaEnd(formula, i) <= end && own[i - at] !== 0 && plain[i] === needle[i - at];
+      else fits = !code[i] && own[i - at] === 0;
+    }
+    if (fits) found.push([at, end]);
   }
   return found;
 }
@@ -321,15 +378,15 @@ export function plainPosition(body: string, index: number): number {
   return index - removed;
 }
 
-/** How many times `text` is in the note as whole words outside code and formulas, highlighted or not. */
+/** How many times `text` is in the note as whole words outside code, highlighted or not. */
 export function countOccurrences(body: string, text: string): number {
   return matchesIn(toPlain(body).plain, text).length;
 }
 
-/** Highlights every occurrence of `text` in the note (whole words, outside code and formulas). */
-export function paintEvery(body: string, text: string, color: HighlightColor = ""): Edit {
+/** Highlights every occurrence of `text` in the note (whole words, outside code). */
+export function paintEvery(body: string, text: string, color: HighlightColor = "", held = NOTHING): Edit {
   const { plain, spans } = toPlain(body);
-  return paintPlain(plain, spans, matchesIn(plain, text), color);
+  return paintPlain(plain, spans, matchesIn(plain, text), color, held);
 }
 
 /** The words of a text, as ranges of it: by the segmenter where there is one (so Chinese and Japanese split too). */
@@ -349,9 +406,9 @@ function wordRanges(text: string): [number, number][] {
   return found;
 }
 
-/** How many words a text has. */
+/** How many words a text has, formulas aside. */
 export function wordCount(text: string): number {
-  return wordRanges(text).length;
+  return wordRanges(withoutFormulas(text, " ")).length;
 }
 
 /** Replaces a highlight of several words with one highlight per word, in its color; the id (its note) stays with the first. */
@@ -359,10 +416,12 @@ export function splitMarker(body: string, index: number): Edit {
   const { plain, spans } = toPlain(body);
   const span = spans[index];
   if (!span) return { ok: false, reason: "none" };
-  const words = wordRanges(plain.slice(span.a, span.b));
+  // Words break at formulas, which then lose the highlight.
+  const words = wordRanges(withoutFormulas(plain, " ").slice(span.a, span.b));
   if (words.length < 2) return { ok: false, reason: "none" };
+  const shown = withoutFormulas(plain, "x");
   const pieces: Span[] = words.map(([a, b], i) => {
-    const [x, y] = hoist(plain, span.a + a, span.a + b);
+    const [x, y] = hoist(shown, span.a + a, span.a + b);
     return { a: Math.max(span.a, x), b: Math.min(span.b, y), color: span.color, id: i === 0 ? span.id : "" };
   });
   // A mark between two words (`a-b`, a comma) is left out of the highlights; the words keep a space or mark between them.
@@ -388,9 +447,11 @@ export function paintWords(body: string, from: number, to: number, color: Highli
   const b = map(to);
   if (spans.some((s) => s.a < b && s.b > a)) return { ok: false, reason: "none" };
   const fresh: Span[] = [];
+  const blank = withoutFormulas(plain, " ");
+  const shown = withoutFormulas(plain, "x");
   for (const [pa, pb] of pieces(plain, a, b)) {
-    for (const [x, y] of wordRanges(plain.slice(pa, pb))) {
-      const [wa, wb] = hoist(plain, pa + x, pa + y);
+    for (const [x, y] of wordRanges(blank.slice(pa, pb))) {
+      const [wa, wb] = hoist(shown, pa + x, pa + y);
       fresh.push({ a: Math.max(pa, wa), b: Math.min(pb, wb), color, id: newId() });
     }
   }

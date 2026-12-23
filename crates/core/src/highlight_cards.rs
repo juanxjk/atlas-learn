@@ -14,7 +14,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::db::add_revision;
 use crate::format::{Item, invisible};
 use crate::highlight_notes::{MAX_HIGHLIGHT_NOTES_PER_NOTE, require_note};
-use crate::highlights::{Marker, parse_markers, repeated_ids};
+use crate::highlights::{Marker, formula_at, parse_markers, repeated_ids};
 use crate::notes::{edit_batch, validate};
 use crate::{Db, Error, Result};
 
@@ -40,10 +40,38 @@ pub struct HighlightCards {
     pub skipped: usize,
 }
 
-/// The text of a highlight as a person reads it: without the inline formatting marks and escapes.
-pub fn highlight_text(inner: &str) -> String {
-    let mut out = String::with_capacity(inner.len());
-    let mut chars = inner.chars().peekable();
+/// The text of a highlight cut into its inline formulas (`true`) and the rest. An escaped `\$` and a
+/// `$$` start no formula.
+fn split_formulas(inner: &str) -> Vec<(bool, String)> {
+    let s: Vec<char> = inner.chars().collect();
+    let mut out = Vec::new();
+    let (mut from, mut i) = (0, 0);
+    while i < s.len() {
+        if s[i] == '\\' || (s[i] == '$' && s.get(i + 1) == Some(&'$')) {
+            i += 2;
+            continue;
+        }
+        let end = (s[i] == '$').then(|| formula_at(&s, i)).flatten();
+        let Some(end) = end else {
+            i += 1;
+            continue;
+        };
+        if i > from {
+            out.push((false, s[from..i].iter().collect()));
+        }
+        out.push((true, s[i..end].iter().collect()));
+        (from, i) = (end, end);
+    }
+    if from < s.len() {
+        out.push((false, s[from..].iter().collect()));
+    }
+    out
+}
+
+/// A stretch of text outside formulas without the inline formatting marks and escapes.
+fn unmarked(part: &str) -> String {
+    let mut out = String::with_capacity(part.len());
+    let mut chars = part.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
             '\\' => {
@@ -55,13 +83,42 @@ pub fn highlight_text(inner: &str) -> String {
             other => out.push(other),
         }
     }
-    out.split_whitespace().collect::<Vec<_>>().join(" ")
+    out
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The text of a highlight as a person reads it: without the inline formatting marks and escapes,
+/// with its formulas as they are written.
+pub fn highlight_text(inner: &str) -> String {
+    let joined: String = split_formulas(inner)
+        .into_iter()
+        .map(|(tex, part)| if tex { part } else { unmarked(&part) })
+        .collect();
+    one_line(&joined)
 }
 
 /// The key a card is made under for a highlight's text: NFKC, lowercase, one kind of apostrophe and
-/// hyphen, no invisible characters, one space. Two highlights with the same folded text share a card.
+/// hyphen, no invisible characters, one space. Formulas are not folded: `$X$` is not `$x$`. Two
+/// highlights with the same folded text share a card.
 pub fn fold_text(text: &str) -> String {
-    let folded: String = highlight_text(text)
+    let joined: String = split_formulas(text)
+        .into_iter()
+        .map(|(tex, part)| {
+            if tex {
+                part
+            } else {
+                fold_plain(&unmarked(&part))
+            }
+        })
+        .collect();
+    one_line(&joined)
+}
+
+fn fold_plain(part: &str) -> String {
+    let folded: String = part
         .nfkc()
         .filter(|c| !invisible(*c))
         .map(|c| match c {
@@ -70,11 +127,39 @@ pub fn fold_text(text: &str) -> String {
             other => other,
         })
         .collect();
-    folded
-        .to_lowercase()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    folded.to_lowercase()
+}
+
+/// The text of a highlight for a page of words, at most [`MAX_WORD_CHARS`] long without splitting a
+/// formula (a first formula longer than that is kept whole); the same stretch as it is written, for
+/// a list that draws the formulas; and whether it was cut.
+fn word_text(inner: &str) -> (String, String, bool) {
+    let full = highlight_text(inner);
+    if full.chars().count() <= MAX_WORD_CHARS {
+        return (full, inner.to_string(), false);
+    }
+    let mut out = String::new();
+    let mut source = String::new();
+    let mut used = 0;
+    for (tex, raw) in split_formulas(inner) {
+        let part = if tex { raw.clone() } else { unmarked(&raw) };
+        let size = part.chars().count();
+        if used + size <= MAX_WORD_CHARS {
+            out.push_str(&part);
+            source.push_str(&raw);
+            used += size;
+            continue;
+        }
+        if !tex {
+            out.extend(part.chars().take(MAX_WORD_CHARS - used));
+            source.extend(raw.chars().take(MAX_WORD_CHARS - used));
+        } else if out.trim().is_empty() {
+            out.push_str(&part);
+            source.push_str(&raw);
+        }
+        break;
+    }
+    (one_line(&out), one_line(&source), true)
 }
 
 /// The key of the card made from a highlight: stable forever, so asking again finds the same card.
@@ -167,6 +252,10 @@ pub struct HighlightWord {
     /// The id it carries in the text: empty when it has none (it carries no data) or the text repeats it.
     pub id: String,
     pub text: String,
+    /// `text` as it is written, for a list and a card front that draw the formulas.
+    pub source: String,
+    /// Whether `text` is not the whole highlight.
+    pub cut: bool,
     pub note: String,
     pub status: String,
     /// Its card exists in the note's topic (a key kept for a card that is gone does not count).
@@ -414,10 +503,8 @@ impl Db {
                         }),
                     });
                 }
-                let text: String = highlight_text(&body[m.text_from..m.text_to])
-                    .chars()
-                    .take(MAX_WORD_CHARS)
-                    .collect();
+                let inner = &body[m.text_from..m.text_to];
+                let (text, source, cut) = word_text(inner);
                 // Made by the key kept for it, or by its text now (as `highlight_cards_made` does): two highlights
                 // of one word share their card.
                 let card = (!key.is_empty()
@@ -438,6 +525,8 @@ impl Db {
                         m.id
                     },
                     text,
+                    source,
+                    cut,
                     note,
                     status,
                     card,
@@ -450,6 +539,26 @@ impl Db {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn formulas_stay_whole_in_card_text() {
+        use super::{fold_text, highlight_text, word_text};
+        assert_eq!(
+            highlight_text("**Area** $\\frac{a}{b}*c$"),
+            "Area $\\frac{a}{b}*c$"
+        );
+        assert_eq!(fold_text("Area $X$"), "area $X$");
+        assert_eq!(fold_text("$ℝ$ ℝ"), "$ℝ$ r");
+        assert_eq!(fold_text("costs \\$A\\$"), "costs $a$");
+        let long = format!("{}$x+y$ tail", "a".repeat(197));
+        let short = "a".repeat(197);
+        assert_eq!(word_text(&long), (short.clone(), short, true));
+        let formula = format!("${}$", "x".repeat(300));
+        let long = word_text(&format!("{formula} end"));
+        assert_eq!(long, (formula.clone(), formula, true));
+        let plain = ("x y".to_string(), "**x** y".to_string(), false);
+        assert_eq!(word_text("**x** y"), plain);
+    }
+
     use super::*;
     use crate::ImportOptions;
     use crate::highlight_notes::HighlightChange;

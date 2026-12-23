@@ -26,6 +26,11 @@ function formula(tex: string, display: boolean): string {
   }
 }
 
+/** A formula of a line of text, drawn on its own, with the limits a note's formulas have. */
+export function renderFormula(tex: string): string {
+  return DOMPurify.sanitize(formula(tex, false), { FORBID_TAGS: ["img", "iframe", "a", "form", "style"] });
+}
+
 function math(name: string, level: "block" | "inline", rule: RegExp, display: boolean): TokenizerAndRendererExtension {
   return {
     name,

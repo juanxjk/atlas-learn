@@ -981,3 +981,77 @@ describe("many highlights at once", () => {
     expect(target.textContent).toContain("Choose at most 500 highlights at a time.");
   });
 });
+
+describe("painting over highlights that keep something", () => {
+  it("hands the note of the only one to the new highlight, without asking", async () => {
+    api.highlightNotes.mockResolvedValueOnce([{ id: "aaaa", note: "mine" }]);
+    const target = await open("==The area=={id=aaaa} $A$ ==is big==");
+    selectText(target, "The", "big");
+    named(target, "Highlight").click();
+    await settle();
+    expect(lastBody()).toBe("==The area $A$ is big=={id=aaaa}");
+  });
+
+  it("asks before the notes of several are lost, and Undo brings them back", async () => {
+    api.highlightNotes.mockResolvedValueOnce([
+      { id: "aaaa", note: "one" },
+      { id: "bbbb", note: "two" },
+    ]);
+    const target = await open("==tea=={id=aaaa} and ==cake=={id=bbbb} now");
+    change.mockClear();
+    selectText(target, "tea", "now");
+    named(target, "Highlight").click();
+    await settle();
+    flushSync();
+    expect(change).not.toHaveBeenCalled();
+    // Releasing the key that asked, or a scroll, leaves the question, with its button focused for the keyboard.
+    document.dispatchEvent(new KeyboardEvent("keyup", { key: "h", bubbles: true }));
+    window.dispatchEvent(new Event("scroll"));
+    flushSync();
+    expect(document.activeElement).toBe(named(target, "Confirm"));
+    expect(toolbar(target)!.textContent).toContain("1");
+    named(target, "Confirm").click();
+    await settle();
+    expect(lastBody()).toBe("==tea and cake now=={id=aaaa}");
+    api.setHighlightNotes.mockClear();
+    [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo")!.click();
+    await settle();
+    expect(lastBody()).toBe("==tea=={id=aaaa} and ==cake=={id=bbbb} now");
+    expect(api.setHighlightNotes.mock.calls.flatMap((c) => c[1])).toContainEqual({ id: "bbbb", note: "two", status: "" });
+  });
+
+  it.each([
+    ["==a b c==\nnext line", "c", "next", /^==a b== ==c=={id=(\w+)}\n==next== line$/],
+    ["==1. tea pot=={id=bbbb} and more", "tea", "more", /^==1\.=={id=bbbb} ==tea pot and more=={id=(\w+)}$/],
+  ])("Known gives the status to the newly painted highlight: %j", async (text, from, to, expected) => {
+    api.highlightNotes.mockResolvedValueOnce([{ id: "bbbb", note: "mine" }]);
+    const target = await open(text);
+    selectText(target, from, to);
+    api.setHighlightNotes.mockClear();
+    named(target, "Known").click();
+    await settle();
+    const written = api.setHighlightNotes.mock.calls.flatMap((c) => c[1]);
+    const body = lastBody()!;
+    const id = expected.exec(body)?.[1];
+    expect(id, body).toBeTruthy();
+    expect(written).toEqual([{ id, status: "known" }]);
+  });
+
+  it("does nothing when the text changed while the question waited", async () => {
+    api.highlightNotes.mockResolvedValueOnce([
+      { id: "aaaa", note: "one" },
+      { id: "bbbb", note: "two" },
+    ]);
+    const target = await open("==tea=={id=aaaa} and ==cake=={id=bbbb} now");
+    change.mockClear();
+    selectText(target, "tea", "now");
+    named(target, "Highlight").click();
+    await settle();
+    flushSync();
+    const button = named(target, "Confirm");
+    host.source = "==tea=={id=aaaa} and ==cake=={id=bbbb} **now**";
+    button.click();
+    await settle();
+    expect(change).not.toHaveBeenCalled();
+  });
+});

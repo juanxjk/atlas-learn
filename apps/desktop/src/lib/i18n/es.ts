@@ -686,6 +686,7 @@ export const es: Record<Entry, string> = {
   "phrases.splitDone": "Dividido en {count} palabras",
   "phrases.removeInConfirm": "Haz clic otra vez para quitar {count} resaltados y {notes} notas",
   "phrases.filter": "Filtrar resaltados",
+  "phrases.mergeWarn": "Resaltados con nota, estado o tarjeta que se perderán: {count}. ¿Pintar encima de todos modos?",
   "phrases.confirmShort": "Confirmar",
   "phrases.saveNoteFirst": "Guarda la nota antes de añadir notas a los resaltados.",
   "phrases.every": "Resaltar todos ({count})",

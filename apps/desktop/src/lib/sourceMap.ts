@@ -42,6 +42,8 @@ interface Tok {
 interface Span {
   from: number;
   to: number;
+  /** An inline formula: a selection that enters it takes all of it. */
+  formula?: boolean;
 }
 /** A stretch of source drawn as a known text: an entity or an image's description. */
 interface Repl extends Span {
@@ -75,6 +77,8 @@ interface Mapping {
   texts: Map<Text, TextInfo>;
   /** Mapped text nodes and opaque elements, in document order. */
   items: Node[];
+  /** Where each drawn inline formula is in `norm`. */
+  formulas: Map<Node, Span>;
 }
 
 const OPAQUE = "pre, code, .katex, .katex-display, .katex-error, .md-href, .md-video, math, svg";
@@ -196,7 +200,8 @@ function build(box: HTMLElement, source: string): Mapping {
   const { norm, orig } = normalize(source);
   const texts = new Map<Text, TextInfo>();
   const items: Node[] = [];
-  const mapping: Mapping = { norm, orig, texts, items };
+  const formulas = new Map<Node, Span>();
+  const mapping: Mapping = { norm, orig, texts, items, formulas };
 
   // The source as the renderer reads it: the `==` of each highlight and its attributes are not Markdown.
   // Same length as `norm`, so indexes carry over.
@@ -248,7 +253,9 @@ function build(box: HTMLElement, source: string): Mapping {
       owners.push([length, count++]);
       length += len;
     };
+    const elements: Element[] = [];
     const opaque = (e: Element) => {
+      elements.push(e);
       items.push(e);
       markers.push(length);
       parts.push("￿");
@@ -281,7 +288,8 @@ function build(box: HTMLElement, source: string): Mapping {
     }
     const to = from + token.raw.length;
     cursor = to;
-    if (texts.size === before) continue;
+    // A block with neither text nor a formula has nothing to map.
+    if (texts.size === before && markers.length === 0) continue;
 
     const t = parts.join("");
     block.t = t;
@@ -293,7 +301,9 @@ function build(box: HTMLElement, source: string): Mapping {
       const end = k + 1 < owners.length ? owners[k + 1][0] : t.length;
       block.node.fill(id, start, end);
     }
-    align(block, norm, plain, skip, token, from, to);
+    align(block, norm, plain, skip, token, from, to)?.forEach((span, i) => {
+      if (span.formula) formulas.set(elements[i], span);
+    });
   }
   return mapping;
 }
@@ -334,7 +344,7 @@ function spans(
       case "blockMath": {
         const at = locate(tok.raw);
         if (at >= 0) {
-          opaque.push({ from: at, to: at + tok.raw.length });
+          opaque.push({ from: at, to: at + tok.raw.length, formula: tok.type === "inlineMath" });
           return true;
         }
         const lines = tok.type === "code" ? locateLines(tok.raw) : null;
@@ -385,7 +395,8 @@ function spans(
   return { opaque, repl };
 }
 
-function align(block: Block, norm: string, plain: string, skip: Uint8Array, token: Tok, from: number, to: number) {
+/** Maps a block; returns its opaque stretches, one for each opaque element, when it could. */
+function align(block: Block, norm: string, plain: string, skip: Uint8Array, token: Tok, from: number, to: number): Span[] | undefined {
   const found = spans(token, plain, skip, from, to);
   const { t, marker, node } = block;
   const n = t.length;
@@ -569,6 +580,7 @@ function align(block: Block, norm: string, plain: string, skip: Uint8Array, toke
   }
 
   Object.assign(block, { ok: true, sF, eF, sB, eB });
+  return opaque;
 }
 
 function escapedBy(norm: string, at: number): boolean {
@@ -610,6 +622,20 @@ function neighbor(map: Mapping, node: Node, offset: number, forward: boolean): N
 function resolve(map: Mapping, box: HTMLElement, node: Node, offset: number, forward: boolean, edge: boolean): number {
   if (!box.contains(node)) return -1;
   const host = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+  // An end of a selection inside a formula goes to the formula's edge; one that only touches the far side of it
+  // takes none of it.
+  if (edge) {
+    for (let el = host; el && el !== box; el = el.parentElement) {
+      const span = map.formulas.get(el);
+      if (!span) continue;
+      const range = el.ownerDocument.createRange();
+      range.selectNodeContents(el);
+      if (forward) range.setStart(node, offset);
+      else range.setEnd(node, offset);
+      const some = range.toString() !== "";
+      return forward === some ? span.from : span.to;
+    }
+  }
   if (host && host !== box && box.contains(host) && host.closest(OPAQUE) && box.contains(host.closest(OPAQUE))) {
     return -1;
   }
@@ -635,6 +661,8 @@ function resolve(map: Mapping, box: HTMLElement, node: Node, offset: number, for
     return textPoint(map, info, offset);
   }
   const near = neighbor(map, node, offset, forward);
+  const formula = edge && near ? map.formulas.get(near) : undefined;
+  if (formula) return forward ? formula.from : formula.to;
   const nearInfo = near && near.nodeType === Node.TEXT_NODE ? map.texts.get(near as Text) : undefined;
   if (!nearInfo) return -1;
   return textPoint(map, nearInfo, forward ? 0 : nearInfo.len);
@@ -642,10 +670,16 @@ function resolve(map: Mapping, box: HTMLElement, node: Node, offset: number, for
 
 const toSource = (map: Mapping, at: number) => (at < 0 ? null : map.orig[at]);
 
+/** How each inline formula drawn in `box`, which holds `render(source)`, is written. */
+export function formulaSources(box: HTMLElement, source: string): Map<Node, string> {
+  const map = build(box, source);
+  return new Map([...map.formulas].map(([element, span]) => [element, map.norm.slice(span.from, span.to)]));
+}
+
 /**
  * The index in `source` of a DOM boundary point inside `box`, which holds `render(source)`; `null` when the
  * point cannot be placed exactly (inside code, a formula, a link address, an entity, an escape, or text
- * that does not line up with the source unambiguously).
+ * that does not line up with the source unambiguously). {@link sourceRange} takes an inline formula whole instead.
  */
 export function sourceOffset(box: HTMLElement, source: string, node: Node, offset: number): number | null {
   const map = build(box, source);

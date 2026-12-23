@@ -423,13 +423,6 @@
     "stripped": "==a `code` b=="
   },
   {
-    "name": "formula inside a marker",
-    "body": "==a $x$ b==",
-    "markers": [],
-    "plain": "==a $x$ b==",
-    "stripped": "==a $x$ b=="
-  },
-  {
     "name": "broken block: unknown color",
     "body": "==a=={bluee}",
     "markers": [
@@ -2100,5 +2093,181 @@
     "markers": [],
     "plain": "  10. x\n    𝐀~~~\n    ==a==",
     "stripped": "  10. x\n    𝐀~~~\n    ==a=="
+  },
+  {
+    "name": "formula inside a marker",
+    "body": "==a $x$ b==",
+    "markers": [
+      {
+        "text": "a $x$ b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "a $x$ b",
+    "stripped": "==a $x$ b=="
+  },
+  {
+    "name": "a formula on its own",
+    "body": "==$x$==",
+    "markers": [
+      {
+        "text": "$x$",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "$x$",
+    "stripped": "==$x$=="
+  },
+  {
+    "name": "a formula starting with the marker signs",
+    "body": "==$==x$==",
+    "markers": [
+      {
+        "text": "$==x$",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "$==x$",
+    "stripped": "==$==x$=="
+  },
+  {
+    "name": "marker signs inside a formula",
+    "body": "==$a==b$ c==",
+    "markers": [
+      {
+        "text": "$a==b$ c",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "$a==b$ c",
+    "stripped": "==$a==b$ c=="
+  },
+  {
+    "name": "two dollar amounts read as one formula",
+    "body": "==$5== and ==$10==",
+    "markers": [
+      {
+        "text": "$5== and ==$10",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "$5== and ==$10",
+    "stripped": "==$5== and ==$10=="
+  },
+  {
+    "name": "an address inside a formula",
+    "body": "==see $\\url{https://x.y/z}$==",
+    "markers": [
+      {
+        "text": "see $\\url{https://x.y/z}$",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "see $\\url{https://x.y/z}$",
+    "stripped": "==see $\\url{https://x.y/z}$=="
+  },
+  {
+    "name": "brackets inside a formula",
+    "body": "==$f[x](y)$ z==",
+    "markers": [
+      {
+        "text": "$f[x](y)$ z",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "$f[x](y)$ z",
+    "stripped": "==$f[x](y)$ z=="
+  },
+  {
+    "name": "angle brackets inside a formula",
+    "body": "==$a<b:c>d$ e==",
+    "markers": [
+      {
+        "text": "$a<b:c>d$ e",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "$a<b:c>d$ e",
+    "stripped": "==$a<b:c>d$ e=="
+  },
+  {
+    "name": "an address running into a formula",
+    "body": "==https://a.b/$x$==",
+    "markers": [],
+    "plain": "==https://a.b/$x$==",
+    "stripped": "==https://a.b/$x$=="
+  },
+  {
+    "name": "a lone CR inside a formula",
+    "body": "==a $x\ry$ b==",
+    "markers": [],
+    "plain": "==a $x\ry$ b==",
+    "stripped": "==a $x\ry$ b=="
+  },
+  {
+    "name": "a display formula inside a marker",
+    "body": "==a $$x$$ b==",
+    "markers": [],
+    "plain": "==a $$x$$ b==",
+    "stripped": "==a $$x$$ b=="
+  },
+  {
+    "name": "code and a formula inside a marker",
+    "body": "==a `c` $x$ b==",
+    "markers": [],
+    "plain": "==a `c` $x$ b==",
+    "stripped": "==a `c` $x$ b=="
+  },
+  {
+    "name": "a marker starting before another one",
+    "body": "==a $x$ ==b=={id=bbbb}",
+    "markers": [
+      {
+        "text": "a $x$ ==b",
+        "color": "",
+        "id": "bbbb"
+      }
+    ],
+    "plain": "a $x$ ==b",
+    "stripped": "==a $x$ ==b=="
+  },
+  {
+    "name": "the sentence with three formulas",
+    "body": "==The form $ax + b = 0$, with $a \\neq 0$. It gives $x = -\\frac{b}{a}$.=={green id=abcd}",
+    "markers": [
+      {
+        "text": "The form $ax + b = 0$, with $a \\neq 0$. It gives $x = -\\frac{b}{a}$.",
+        "color": "green",
+        "id": "abcd"
+      }
+    ],
+    "plain": "The form $ax + b = 0$, with $a \\neq 0$. It gives $x = -\\frac{b}{a}$.",
+    "stripped": "==The form $ax + b = 0$, with $a \\neq 0$. It gives $x = -\\frac{b}{a}$.=={green}"
+  },
+  {
+    "name": "emoji in a formula",
+    "body": "==$😀==$ ok== and ==b==",
+    "markers": [
+      {
+        "text": "$😀==$ ok",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "b",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "$😀==$ ok and b",
+    "stripped": "==$😀==$ ok== and ==b=="
   }
 ]

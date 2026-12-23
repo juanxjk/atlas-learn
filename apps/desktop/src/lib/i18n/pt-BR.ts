@@ -686,6 +686,7 @@ export const ptBR: Record<Entry, string> = {
   "phrases.splitDone": "Dividido em {count} palavras",
   "phrases.removeInConfirm": "Clique de novo para remover {count} destaques e {notes} notas",
   "phrases.filter": "Filtrar destaques",
+  "phrases.mergeWarn": "Destaques com nota, status ou cartão que serão perdidos: {count}. Pintar por cima assim mesmo?",
   "phrases.confirmShort": "Confirmar",
   "phrases.saveNoteFirst": "Salve a nota antes de adicionar notas aos destaques.",
   "phrases.every": "Destacar todos ({count})",

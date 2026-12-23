@@ -44,14 +44,14 @@ describe("finding highlights in a note", () => {
     }
   });
 
-  it("is not a highlight across a line break, in code or in a formula", () => {
+  it("is not a highlight across a line break, in code or in a formula, though it may hold one", () => {
     expect(texts("==one\ntwo==")).toEqual([]);
     expect(texts("`==a==` and ==b==")).toEqual(["b"]);
     expect(texts("```\n==a==\n```\n==b==")).toEqual(["b"]);
     expect(texts("~~~js\n==a==\n~~~\n==b==")).toEqual(["b"]);
     expect(texts("$a==b$ and ==c==")).toEqual(["c"]);
     expect(texts("==a `code` b==")).toEqual([]);
-    expect(texts("==a $x$ b==")).toEqual([]);
+    expect(texts("==a $x$ b==")).toEqual(["a $x$ b"]);
   });
 
   it("does not read equals signs in link addresses or autolinks", () => {

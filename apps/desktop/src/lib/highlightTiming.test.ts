@@ -20,3 +20,12 @@ describe("hostile notes", () => {
     expect(performance.now() - start).toBeLessThan(500);
   });
 });
+
+describe("notes full of formulas", () => {
+  it.each(["==a $x$ ", "==$x$ "])("reads %j repeated quickly", (unit) => {
+    const body = unit.repeat(Math.ceil(20_000 / unit.length)).slice(0, 20_000);
+    const start = performance.now();
+    expect(parseMarkers(body)).toHaveLength(0);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
