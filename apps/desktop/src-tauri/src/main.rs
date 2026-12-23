@@ -8,6 +8,7 @@ mod links;
 #[cfg(target_os = "macos")]
 mod quit;
 mod video;
+mod window_state;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -862,8 +863,6 @@ fn main() {
     let builder = builder.menu(quit::menu).on_menu_event(quit::on_menu_event);
     builder
         .plugin(tauri_plugin_dialog::init())
-        // Remembers the main window's size, position and maximized state between runs.
-        .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(App(session))
         .manage(Runner::default())
         .manage(github::Preview::default())
@@ -871,6 +870,9 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             std::thread::spawn(move || watch_for_outside_writes(handle));
+            if let Some(window) = app.get_webview_window("main") {
+                window_state::restore(&window.as_ref().window());
+            }
             // Development builds name their branch in the window title.
             #[cfg(debug_assertions)]
             {
@@ -880,12 +882,18 @@ fn main() {
             Ok(())
         })
         // The interface may ask about unsaved text before the window closes: show it first.
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { .. } = event {
+        .on_window_event(|window, event| match event {
+            tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                window_state::follow(window)
+            }
+            tauri::WindowEvent::CloseRequested { .. } => {
+                window_state::follow(window);
+                window_state::save(window);
                 let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
             }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             pick_folder,
@@ -953,8 +961,13 @@ fn main() {
             open_link,
             open_video
         ])
-        .run(tauri::generate_context!())
-        .expect("could not start Atlas Learn");
+        .build(tauri::generate_context!())
+        .expect("could not start Atlas Learn")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                window_state::save(app);
+            }
+        });
 }
 
 #[cfg(test)]
