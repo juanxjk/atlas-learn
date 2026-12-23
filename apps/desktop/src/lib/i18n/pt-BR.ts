@@ -376,6 +376,8 @@ export const ptBR: Record<Entry, string> = {
   "import.checkKeys": "Verificar (Cmd/Ctrl+Enter)",
   "import.edit": "Editar o texto",
   "import.done": "Importado",
+  "import.openTopic": "Abrir tópico",
+  "import.topicGone": "Esse tópico não existe mais.",
   "import.another": "Importar outra coisa",
   "import.type.note": "nota",
   "import.type.card": "cartão",

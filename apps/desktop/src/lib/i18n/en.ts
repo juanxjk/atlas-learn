@@ -376,6 +376,8 @@ export const en = {
   "import.checkKeys": "Check (Cmd/Ctrl+Enter)",
   "import.edit": "Edit the text",
   "import.done": "Imported",
+  "import.openTopic": "Open topic",
+  "import.topicGone": "That topic is no longer there.",
   "import.another": "Import something else",
   "import.type.note": "note",
   "import.type.card": "card",

@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- After an import, Open topic takes you to the items.
 - Filter the items of a topic by text and by type.
 - A challenge in a topic shows its example inputs and expected outputs, and how many tests are hidden.
 - Closing the window, or Quit on macOS, now asks first when unsaved text, Scratchpad text or challenge solutions would be lost.

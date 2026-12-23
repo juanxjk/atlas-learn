@@ -30,7 +30,7 @@ const CHECK: Check = {
   code_items: 0,
   seal: "s1",
 };
-const REPORT = { added: 2, updated: 0, unchanged: 0, duplicates: 0 };
+const REPORT = { added: 2, updated: 0, unchanged: 0, duplicates: 0, topic_id: 9 };
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const mounted: ReturnType<typeof mount>[] = [];
@@ -46,7 +46,8 @@ afterEach(() => {
 function show(props: Record<string, unknown> = {}) {
   const target = document.body.appendChild(document.createElement("div"));
   const done = vi.fn();
-  mounted.push(mount(Import, { target, props: { done, ...props } }));
+  const openTopic = vi.fn();
+  mounted.push(mount(Import, { target, props: { done, openTopic, ...props } }));
   flushSync();
   const box = target.querySelectorAll<HTMLTextAreaElement>("article textarea")[1]!;
   const picker = target.querySelector<HTMLInputElement>("input[type=file]")!;
@@ -69,7 +70,7 @@ function show(props: Record<string, unknown> = {}) {
     flushSync();
   };
   const panel = () => target.querySelector<HTMLElement>("section");
-  return { target, box, button, type, press, choose, done, panel };
+  return { target, box, button, type, press, choose, done, openTopic, panel };
 }
 const checked = async (check: Partial<Check> = {}, props: Record<string, unknown> = {}) => {
   api.importCheck.mockResolvedValue({ ...CHECK, ...check });
@@ -91,6 +92,13 @@ describe("importing", () => {
     expect(done).toHaveBeenCalledTimes(1);
     expect(panel()!.textContent).toContain("Added 2");
     expect(document.activeElement).toBe(panel()!.querySelector("h4"));
+  });
+
+  it("opens the topic that was imported into", async () => {
+    const { press, openTopic } = await checked();
+    await press("Import 2 items");
+    await press("Open topic");
+    expect(openTopic).toHaveBeenCalledWith(9);
   });
 
   it("asks to create topics only when the check said one is new", async () => {

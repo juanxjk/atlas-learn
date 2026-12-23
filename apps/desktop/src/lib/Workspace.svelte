@@ -166,6 +166,13 @@
     });
   }
 
+  /** Opens the topic that was just imported into, once the tree holds it. */
+  async function openImported(id: number) {
+    await refresh();
+    if (find(topics, id)) select(id);
+    else error ||= t("import.topicGone");
+  }
+
   function challenges(id: number | null) {
     leave(() => {
       notice = "";
@@ -302,7 +309,7 @@
     {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
     {#if view === "import"}
       {#key importTopic}
-        <Import done={refresh} topic={importTopic} {topics} />
+        <Import done={refresh} openTopic={openImported} topic={importTopic} {topics} />
       {/key}
     {:else if view === "tools"}
       <StudyTools challenges={() => challenges(null)} scratchpad={() => open("run")} words={() => open("words")} />

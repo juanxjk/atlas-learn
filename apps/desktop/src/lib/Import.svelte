@@ -12,7 +12,12 @@
 
   const api = useApi();
 
-  let { done, topic = null, topics = [] }: { done: () => void; topic?: number | null; topics?: Topic[] } = $props();
+  let {
+    done,
+    openTopic,
+    topic = null,
+    topics = [],
+  }: { done: () => void; openTopic: (id: number) => void; topic?: number | null; topics?: Topic[] } = $props();
 
   let json = $state("");
   /** The check on show, and the exact text it is of. */
@@ -176,7 +181,10 @@
         {t("import.report", { added: report.added, updated: report.updated, unchanged: report.unchanged })}
         {#if report.duplicates}{t("import.duplicates", { count: report.duplicates })}{/if}
       </p>
-      <div class="actions"><button type="button" class="btn" onclick={edit}>{t("import.another")}</button></div>
+      <div class="actions">
+        <button type="button" class="btn" onclick={edit}>{t("import.another")}</button>
+        <button type="button" class="btn-primary" onclick={() => openTopic(report!.topic_id)}>{t("import.openTopic")}</button>
+      </div>
     </section>
   {/if}
 </article>

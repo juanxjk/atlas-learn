@@ -132,7 +132,7 @@ export type PromptOptions = {
   /** Challenges only: null means both languages. */
   starters?: "lua" | "javascript" | null;
 };
-export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number };
+export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number; topic_id: number };
 export type ItemKind = "note" | "card" | "multiple_choice" | "challenge" | "drawing" | "code";
 /** What an import would do, as `ImportCheck` in `crates/core/src/import_check.rs`. */
 export type ImportCheck = {

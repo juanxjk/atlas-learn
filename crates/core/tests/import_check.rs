@@ -539,3 +539,16 @@ fn import_seal_is_refused_when_empty() {
     assert!(matches!(error, Error::Changed), "{error}");
     assert!(db.is_empty().unwrap());
 }
+
+#[test]
+fn import_report_names_the_topic_new_or_existing() {
+    let mut file = File::new();
+    let incoming = payload(&["A", "B"], &[keyless("q")]);
+    let new = file.db.import_payload(&incoming, "app", ALL, NOW).unwrap();
+    let again = file.db.import_payload(&incoming, "app", ALL, NOW).unwrap();
+    let stored: i64 = file
+        .raw()
+        .query_row("SELECT id FROM topics WHERE name = 'B'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!((new.topic_id, again.topic_id), (stored, stored));
+}

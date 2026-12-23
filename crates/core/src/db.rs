@@ -314,6 +314,8 @@ pub struct ImportReport {
     pub unchanged: usize,
     /// Added items whose content already existed in the topic.
     pub duplicates: usize,
+    /// The topic the items went into.
+    pub topic_id: i64,
 }
 
 /// Where the database lives. Every program must use this, so they agree.
@@ -603,7 +605,10 @@ pub(crate) fn apply(
     )?;
     let batch = tx.last_insert_rowid();
 
-    let mut report = ImportReport::default();
+    let mut report = ImportReport {
+        topic_id,
+        ..Default::default()
+    };
     let mut blocked = Vec::new();
     let mut contents = Contents::default();
     for item in &payload.items {

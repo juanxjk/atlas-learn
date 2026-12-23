@@ -376,6 +376,8 @@ export const es: Record<Entry, string> = {
   "import.checkKeys": "Revisar (Cmd/Ctrl+Enter)",
   "import.edit": "Editar el texto",
   "import.done": "Importado",
+  "import.openTopic": "Abrir tema",
+  "import.topicGone": "Ese tema ya no está.",
   "import.another": "Importar otra cosa",
   "import.type.note": "nota",
   "import.type.card": "tarjeta",
