@@ -45,9 +45,9 @@ fn seeds_follow_the_contract() {
     let names: Vec<&str> = tree.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(names, ["Math", "Programming", "Languages", "Welcome"]);
     assert_eq!(tree[0].children.len(), 4);
-    assert_eq!(tree[1].children.len(), 5);
+    assert_eq!(tree[1].children.len(), 4);
     assert!(tree[1].notes == 8 && tree[1].questions == 20);
-    assert_eq!((tree[0].challenges, tree[1].challenges), (0, 31));
+    assert_eq!((tree[0].challenges, tree[1].challenges), (0, 0));
     assert!(tree[0].notes == 4 && tree[0].questions >= 10);
     assert_eq!(tree[2].children.len(), 2);
     assert!(tree[2].notes == 6 && tree[2].questions == 0);

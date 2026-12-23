@@ -60,7 +60,8 @@ fn challenge_payloads() -> Result<Vec<Payload>> {
 }
 
 impl Db {
-    /// Loads the examples into an empty database. Returns whether it did.
+    /// Loads the examples into an empty database, leaving out the challenges: the reader chooses
+    /// those (see [`Db::add_example_challenges`]). Returns whether it did.
     pub fn seed_if_empty(&mut self, now: i64) -> Result<bool> {
         if !self.is_empty()? {
             return Ok(false);
@@ -70,7 +71,14 @@ impl Db {
             update_existing: false,
         };
         for json in SEEDS {
-            self.import(json, "seed", options, now)?;
+            let mut payload = format::parse(json)?;
+            payload
+                .items
+                .retain(|item| !matches!(item, Item::Challenge { .. }));
+            // A file of challenges only would leave its topics behind, empty.
+            if !payload.items.is_empty() {
+                self.import_payload(&payload, "seed", options, now)?;
+            }
         }
         Ok(true)
     }

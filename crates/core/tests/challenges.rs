@@ -119,13 +119,23 @@ fn only_a_passing_attempt_at_the_current_revision_solves_it() {
 }
 
 #[test]
-fn a_new_database_has_the_shipped_challenges_with_nothing_solved() {
+fn a_new_database_has_no_challenges_until_they_are_chosen() {
     let mut db = Db::in_memory().unwrap();
     db.seed_if_empty(NOW).unwrap();
+    assert!(db.challenges().unwrap().is_empty());
+    let programming = db
+        .topics(NOW)
+        .unwrap()
+        .into_iter()
+        .find(|t| t.name == "Programming")
+        .unwrap();
+    assert!(programming.children.iter().all(|t| t.name != "Challenges"));
+    assert!(db.example_challenges().unwrap().iter().all(|c| !c.added));
+
+    assert_eq!(add_all(&mut db).unwrap(), 31);
     let list = db.challenges().unwrap();
     assert_eq!(list.len(), 31);
     assert!(list.iter().all(|c| c.shipped && !c.solved));
-    assert_eq!(add_all(&mut db).unwrap(), 0);
 }
 
 #[test]
