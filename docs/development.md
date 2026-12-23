@@ -2,6 +2,26 @@
 
 Rust and Node are managed with asdf (`.tool-versions`).
 
+## Coding agents
+
+The project works with any coding agent. The rules are in `AGENTS.md` and the skills in `.agents/skills/`, one folder per skill. Model names are only in the `model-levels` skill.
+
+An agent that looks for skills only in a folder of its own needs a link there, made once in each clone and each worktree (without it, an agent may load another checkout's skills):
+
+```sh
+node scripts/link-skills.mjs .<your agent's folder>
+```
+
+The link is not committed, is ignored by git and is always in step with `.agents/skills`. On Windows it is a junction, so no special rights are needed (not tried on Windows yet). Checking out a commit from before the skills moved can replace it: run the script with no argument: the folders already set up are listed in `.agents/linked` (local too, with the date and commit of the last run), and each gets its link back.
+
+| Agent | What it needs |
+| --- | --- |
+| Codex | Nothing: it reads `AGENTS.md` and `.agents/skills` |
+| GitHub Copilot | Its documentation says it reads both, with differences between its products; not tried here |
+| Claude Code 2.1.281 or later | Run the script with `.claude`. Reads `AGENTS.md` only when there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the folder or above it. The repository has none; if you keep a `CLAUDE.local.md`, the rules are not loaded |
+| Gemini CLI (its documentation says Antigravity CLI replaced it) | Reads the skills; add `AGENTS.md` to `context.fileName` in its settings |
+| Any other | Open `AGENTS.md`; its table gives the path of each skill |
+
 ## Reloading
 
 Run the app with `tauri dev` (`cargo tauri dev` with the Cargo CLI).
@@ -79,5 +99,5 @@ The interface is styled with [Tailwind CSS](https://tailwindcss.com) v4 (`tailwi
 
 - The app shows `vM.m.p+<short commit>` for every build except one from a commit tagged `vM.m.p`, which shows `vM.m.p`. `src-tauri/build.rs` adds the commit at build time (the `app_version` command returns it); `ATLAS_BUILD_VERSION` overrides it and `ATLAS_RELEASE=1` forces the plain version. `build.yml` sets the same value and names artifacts `atlas-learn-<platform>-<version>`. Build metadata does not change semver precedence, so `0.1.0+abc` and `0.1.0` rank equal.
 - A development build (`debug_assertions`, `pnpm tauri dev`) puts the branch in the window title: `Atlas Learn — <branch>`, with `· not committed` while tracked files have uncommitted changes (`src-tauri/src/dev_title.rs`: it reads the repository the app was compiled from with `git`, every 3 seconds; a detached HEAD shows the short commit, untracked files do not count). A release build is plain `Atlas Learn` and has no such code. It lets several running copies, for example one per branch, be told apart.
-- Releasing (bumping, tagging, installers): the release skill, `.claude/skills/release/SKILL.md`.
+- Releasing (bumping, tagging, installers): the release skill, `.agents/skills/release/SKILL.md`.
 - Not yet verified: that Tauri's MSI/NSIS bundlers accept the plain version only (they never see the commit).

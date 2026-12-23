@@ -83,34 +83,23 @@ fn is_ascii_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
-/// The body as characters, with each character's byte and UTF-16 position.
+/// The body as characters, with each character's byte position.
 struct Text {
     chars: Vec<char>,
     /// Byte position of each character, and one past the end.
     bytes: Vec<usize>,
-    /// UTF-16 position of each character, and one past the end.
-    units: Vec<usize>,
 }
 
 impl Text {
     fn new(body: &str) -> Self {
         let mut chars = Vec::with_capacity(body.len());
         let mut bytes = Vec::with_capacity(body.len() + 1);
-        let mut units = Vec::with_capacity(body.len() + 1);
-        let mut unit = 0;
         for (at, c) in body.char_indices() {
             chars.push(c);
             bytes.push(at);
-            units.push(unit);
-            unit += c.len_utf16();
         }
         bytes.push(body.len());
-        units.push(unit);
-        Text {
-            chars,
-            bytes,
-            units,
-        }
+        Text { chars, bytes }
     }
 
     fn at(&self, i: usize) -> Option<char> {
@@ -368,12 +357,64 @@ fn cut_columns(text: &[char], col: usize, skip: usize) -> Vec<char> {
     spread.split_off(k)
 }
 
-/// The characters that are code, formulas or addresses, and those escaped by a backslash.
-fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
+/// Where the inline formula (`$...$`) that starts at `i` ends: `^\$((?:\\.|[^$\\\n])+?)\$` over the
+/// next [`FORMULA_WINDOW`] UTF-16 units, the rule the interface draws formulas by.
+pub(crate) fn formula_at(s: &[char], i: usize) -> Option<usize> {
+    let mut units = 1;
+    let mut j = i + 1;
+    while j < s.len() && units + s[j].len_utf16() <= FORMULA_WINDOW {
+        match s[j] {
+            '$' if j > i + 1 => return Some(j + 1),
+            '$' | '\n' => return None,
+            '\\' => match s.get(j + 1) {
+                Some('\n' | '\r' | '\u{2028}' | '\u{2029}') | None => return None,
+                Some(next) => {
+                    units += 1 + next.len_utf16();
+                    j += 2;
+                }
+            },
+            c => {
+                units += c.len_utf16();
+                j += 1;
+            }
+        }
+    }
+    None
+}
+
+/// Where the formula that holds the character at `k` ends.
+fn formula_end(formula: &[usize], mut k: usize) -> usize {
+    let start = formula[k];
+    while formula.get(k) == Some(&start) {
+        k += 1;
+    }
+    k
+}
+
+/// Marks an address. One that runs into a formula is an address: the formula cannot be held by a
+/// highlight.
+fn address(code: &mut [bool], formula: &mut [usize], from: usize, to: usize) {
+    let to = to.min(code.len());
+    code[from..to].fill(true);
+    let mut end = to;
+    for at in from..to {
+        let own = formula[at];
+        while own != 0 && formula.get(end) == Some(&own) {
+            end += 1;
+        }
+    }
+    formula[from..end].fill(0);
+}
+
+/// The characters that are code, formulas or addresses, those escaped by a backslash, and those of
+/// inline formulas (`$...$`), which a highlight may hold whole: for each, where the formula starts
+/// plus one, and 0 for every other character.
+fn masks(t: &Text) -> (Vec<bool>, Vec<bool>, Vec<usize>) {
     let s = &t.chars;
     let n = s.len();
     let mut code = vec![false; n];
     let mut escaped = vec![false; n];
+    let mut formula = vec![0; n];
     let fill = |code: &mut Vec<bool>, from: usize, to: usize| {
         for c in &mut code[from..to.min(n)] {
             *c = true;
@@ -690,33 +731,14 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
                     i += 2;
                 }
             }
-            '$' => {
-                // `^\$((?:\\.|[^$\\\n])+?)\$` over the next 2,100 UTF-16 units.
-                let limit = t.units[i] + FORMULA_WINDOW;
-                let mut j = i + 1;
-                let mut end = None;
-                while j < n && t.units[j + 1] <= limit {
-                    match s[j] {
-                        '$' if j > i + 1 => {
-                            end = Some(j + 1);
-                            break;
-                        }
-                        '$' | '\n' => break,
-                        '\\' => match s.get(j + 1) {
-                            Some('\n' | '\r' | '\u{2028}' | '\u{2029}') | None => break,
-                            Some(_) => j += 2,
-                        },
-                        _ => j += 1,
-                    }
+            '$' => match formula_at(s, i) {
+                Some(end) => {
+                    fill(&mut code, i, end);
+                    formula[i..end].fill(i + 1);
+                    i = end;
                 }
-                match end {
-                    Some(end) => {
-                        fill(&mut code, i, end);
-                        i = end;
-                    }
-                    None => i += 1,
-                }
-            }
+                None => i += 1,
+            },
             _ => i += 1,
         }
     }
@@ -725,13 +747,17 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
     // `\]\([^)\n]*\)`
     let mut k = 0;
     while k + 1 < n {
+        if formula[k] != 0 {
+            k = formula_end(&formula, k);
+            continue;
+        }
         if s[k] == ']' && s[k + 1] == '(' {
             let mut j = k + 2;
             while j < n && s[j] != ')' && s[j] != '\n' {
                 j += 1;
             }
             if j < n && s[j] == ')' {
-                fill(&mut code, k, j + 1);
+                address(&mut code, &mut formula, k, j + 1);
                 k = j + 1;
             } else {
                 // No start before `j` can find a `)` either.
@@ -744,6 +770,10 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
     // `<[a-z][a-z0-9+.-]*:[^>\s]*>`, ignoring case.
     let mut k = 0;
     while k < n {
+        if formula[k] != 0 {
+            k = formula_end(&formula, k);
+            continue;
+        }
         if s[k] != '<' || !s.get(k + 1).is_some_and(|c| c.is_ascii_alphabetic()) {
             k += 1;
             continue;
@@ -761,7 +791,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
             j += 1;
         }
         if j < n && s[j] == '>' {
-            fill(&mut code, k, j + 1);
+            address(&mut code, &mut formula, k, j + 1);
             k = j + 1;
         } else {
             // Every `<` before `j` runs into the same space or end.
@@ -771,6 +801,10 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
     // `\bhttps?:\/\/[^\s<>)]*`, ignoring case.
     let mut k = 0;
     while k < n {
+        if formula[k] != 0 {
+            k = formula_end(&formula, k);
+            continue;
+        }
         let boundary = k == 0 || !is_ascii_word(s[k - 1]);
         let scheme = if boundary && s[k].eq_ignore_ascii_case(&'h') {
             let http = s[k..]
@@ -792,7 +826,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
                 while j < n && !is_space(s[j]) && !matches!(s[j], '<' | '>' | ')') {
                     j += 1;
                 }
-                fill(&mut code, k, j);
+                address(&mut code, &mut formula, k, j);
                 k = j.max(k + 1);
             }
             None => k += 1,
@@ -810,7 +844,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>) {
             i += 1;
         }
     }
-    (code, escaped)
+    (code, escaped, formula)
 }
 
 /// Whether `id` is a valid highlight id: `[a-z0-9]{4,16}`, the key of the highlight's note.
@@ -906,7 +940,7 @@ pub fn parse_markers(body: &str) -> Vec<Marker> {
     let t = Text::new(body);
     let s = &t.chars;
     let n = s.len();
-    let (code, escaped) = masks(&t);
+    let (code, escaped, formula) = masks(&t);
 
     // For each position, the first one at or after it where a search for a closer stops: a line
     // break, code, or a valid closer. Which it is depends only on the position, so this holds for
@@ -916,8 +950,11 @@ pub fn parse_markers(body: &str) -> Vec<Marker> {
     let mut is_closer = vec![false; n];
     for j in (0..n.saturating_sub(1)).rev() {
         let c = s[j];
-        let here = if c == '\n' || c == '\r' || (code[j] && !escaped[j]) {
+        // A highlight holds an inline formula whole: an `==` in it is TeX.
+        let here = if c == '\n' || c == '\r' || (code[j] && !escaped[j] && formula[j] == 0) {
             true
+        } else if formula[j] != 0 {
+            false
         } else if c == '=' && s[j + 1] == '=' && !escaped[j] && !escaped[j + 1] {
             let before = if j == 0 { None } else { Some(s[j - 1]) };
             let next = s.get(j + 2).copied();

@@ -5,7 +5,7 @@ import { outside } from "./outside.svelte";
 import Words from "./Words.svelte";
 
 let at = 0;
-const word = (item_id: number, id: string, text: string, status: "" | "study" | "known", note = "") => ({ item_id, topic_id: 2, title: `Note ${item_id}`, index: at++, id, text, note, status, card: false });
+const word = (item_id: number, id: string, text: string, status: "" | "study" | "known", note = "") => ({ item_id, topic_id: 2, title: `Note ${item_id}`, index: at++, id, text, source: text, cut: [...text].length >= 200, note, status, card: false });
 const api = {
   createHighlightCards: vi.fn(async (_item: number, cards: unknown[]) => ({ added: cards.length, skipped: 0 })),
   highlightWords: vi.fn(async (_topic: number | null, after: { item_id: number; skip: number } | null) =>

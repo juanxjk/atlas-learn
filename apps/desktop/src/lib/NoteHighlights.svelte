@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormulaText from "./FormulaText.svelte";
   import BookOpen from "@lucide/svelte/icons/book-open";
   import Check from "@lucide/svelte/icons/check";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
@@ -15,7 +16,7 @@
   import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightChange, type HighlightColor, type HighlightStatus } from "./api";
   import { useApi } from "./context";
   import { defaultColor, setDefaultColor } from "./defaultColor.svelte";
-  import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, paintWords, plainPosition, removeMarker, removeMarkers, setIds, splitMarker, wordCount } from "./highlightEdits";
+  import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, paintWords, plainPosition, plainSpans, removeMarker, removeMarkers, setIds, splitMarker, wordCount } from "./highlightEdits";
   import HighlightCardsDialog from "./HighlightCardsDialog.svelte";
   import { type CardWord, cardWords, countByStatus } from "./highlightWords";
   import { sentencesOfMarks } from "./sentences";
@@ -24,7 +25,7 @@
   import Markdown from "./Markdown.svelte";
   import { render } from "./markdown";
   import type { NoteCode } from "./noteCode.svelte";
-  import { sourceRange } from "./sourceMap";
+  import { formulaSources, sourceRange } from "./sourceMap";
 
   // A note's text with its highlights. A highlight is part of the Markdown (`==text==`), so every change here is
   // a new text for the note, which `change` stores (and the parent then gives back as `source`).
@@ -187,7 +188,7 @@
   }
 
   // Where the buttons float, and the panel of a highlight when `index` is given.
-  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string; words?: boolean; status?: HighlightStatus; inside?: boolean } | null>(null);
+  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string; words?: boolean; status?: HighlightStatus; inside?: boolean; merge?: { lost: number; source: string; range: Range | undefined; run: () => void } } | null>(null);
   let draft = $state("");
   let pickingColor = $state(false);
   let colorBox = $state<HTMLElement>();
@@ -340,6 +341,22 @@
     invalid: "phrases.cannotHere",
   };
 
+  /** The ids something is kept for: a note, a status or a card. */
+  const heldIds = () => new Set(markers.flatMap((m) => (noteOf(m) || statusOf(m) || kept.get(m.id)?.card ? [m.id] : [])).filter(Boolean));
+
+  /**
+   * Painting over several highlights that keep something keeps one of them: before the others are lost, asks, and runs
+   * `run` only when confirmed. Returns whether it asked.
+   */
+  function asked(edit: Edit, rect: DOMRect | undefined, run: () => void, range?: Range): boolean {
+    if (!edit.ok || !rect) return false;
+    const named = new Set(parseMarkers(edit.body).map((m) => m.id));
+    const lost = [...heldIds()].filter((id) => !named.has(id)).length;
+    if (lost === 0) return false;
+    pop = placed(rect, { merge: { lost, source, range: range?.cloneRange(), run } });
+    return true;
+  }
+
   /** Stores an edit: refused ones say why, and one that would change the visible text is never stored. */
   async function apply(edit: Edit, kind: "removed" | "added" | "changed", count: number, written: HighlightChange[] = []): Promise<boolean> {
     if (busy) return false;
@@ -445,18 +462,28 @@
       await apply(erase(source, from, to), "removed", 1);
       return;
     }
-    if (covering < 0) {
-      const ok = await apply(paint(source, from, to, defaultColor.value), "added", 1);
-      if (!ok || action === "highlight") return;
+    if (covering >= 0) {
+      if (action === "note") await noteAt(before, from);
+      return;
     }
-    if (action === "note") {
-      await tick();
-      // The highlight that now holds the position the selection started at (the markers moved the text on).
-      const start = plainPosition(before, from);
-      const index = parseMarkers(source).findIndex((m) => plainPosition(source, m.textFrom) <= start && start < plainPosition(source, m.textTo));
-      const mark = index >= 0 ? box?.querySelector<HTMLElement>(`mark[data-i="${index}"]`) : null;
-      if (mark) openPanel(index, mark.getBoundingClientRect());
-    }
+    await loading;
+    // The positions were read in the text as it was.
+    if (source !== before) return refuse(t("phrases.cannotHere"));
+    const painted = paint(source, from, to, defaultColor.value, heldIds());
+    const run = async () => {
+      if ((await apply(painted, "added", 1)) && action === "note") await noteAt(before, from);
+    };
+    if (!asked(painted, chosen.range.getBoundingClientRect(), () => void run(), chosen.range)) await run();
+  }
+
+  /** Opens the panel of the highlight that holds the source position `from` of the text `before` a change. */
+  async function noteAt(before: string, from: number) {
+    await tick();
+    // The highlight that now holds the position the selection started at (the markers moved the text on).
+    const start = plainPosition(before, from);
+    const index = plainSpans(source).findIndex((s) => s.a <= start && start < s.b);
+    const mark = index >= 0 ? box?.querySelector<HTMLElement>(`mark[data-i="${index}"]`) : null;
+    if (mark) openPanel(index, mark.getBoundingClientRect());
   }
 
   /**
@@ -474,15 +501,24 @@
       await setStatus([covering], statusOf(markers[covering]) === status ? "" : status);
       return;
     }
-    const painted = paint(source, from, to, defaultColor.value);
-    if (!painted.ok) return void (await apply(painted, "added", 1));
-    // The new highlight is the one that holds where the selection started; it gets an id and the status at once.
-    const start = plainPosition(source, from);
-    const after = parseMarkers(painted.body);
-    const index = after.findIndex((m) => !m.id && plainPosition(painted.body, m.textFrom) <= start && start < plainPosition(painted.body, m.textTo));
-    if (index < 0) return void (await apply(painted, "added", 1));
-    const id = newHighlightId(new Set(after.map((m) => m.id).filter(Boolean)));
-    await apply(setIds(painted.body, new Map([[index, id]])), "added", 1, [{ id, status }]);
+    const before = source;
+    await loading;
+    if (source !== before) return refuse(t("phrases.cannotHere"));
+    const painted = paint(source, from, to, defaultColor.value, heldIds());
+    const run = async () => {
+      if (!painted.ok) return void (await apply(painted, "added", 1));
+      const after = parseMarkers(painted.body);
+      // The new highlight is the one that holds where the painting starts. It gets the status at once.
+      const at = painted.at ?? 0;
+      const index = plainSpans(painted.body).findIndex((s) => s.a <= at && at < s.b);
+      if (index < 0) return void (await apply(painted, "added", 1));
+      // It may have taken over the id of one it painted over.
+      const own = after[index].id;
+      const id = own || newHighlightId(new Set(after.map((m) => m.id).filter(Boolean)));
+      const edit = own ? painted : setIds(painted.body, new Map([[index, id]]));
+      await apply(edit.ok ? { ...edit, copies: painted.copies } : edit, "added", 1, [{ id, status }]);
+    };
+    if (!asked(painted, chosen.range.getBoundingClientRect(), () => void run(), chosen.range)) await run();
   }
 
   /** Highlights every occurrence of the selected words in the note, in the pen's color. */
@@ -490,7 +526,12 @@
     const text = pop?.text;
     pop = null;
     if (!text) return;
-    await apply(paintEvery(source, text, defaultColor.value), "added", 1);
+    const before = source;
+    await loading;
+    if (source !== before) return refuse(t("phrases.cannotHere"));
+    const painted = paintEvery(source, text, defaultColor.value, heldIds());
+    const run = () => void apply(painted, "added", 1);
+    if (!asked(painted, anchor, run)) run();
   }
 
   async function eraseSelection() {
@@ -515,6 +556,13 @@
 
   /** Shows the buttons next to the selection, or paints or erases at once when the pen or the eraser is on. */
   function refreshPop(event?: Event) {
+    // A question waits for its answer: releasing the key that asked it, or scrolling, leaves it while the selection stays.
+    if (pop?.merge && event?.type !== "mouseup") {
+      const chosen = window.getSelection();
+      const now = chosen && chosen.rangeCount > 0 && !chosen.isCollapsed ? chosen.getRangeAt(0) : undefined;
+      const asked = pop.merge.range;
+      if (!now || !asked || (now.compareBoundaryPoints(Range.START_TO_START, asked) === 0 && now.compareBoundaryPoints(Range.END_TO_END, asked) === 0)) return;
+    }
     if (event instanceof KeyboardEvent && (event.key === "Delete" || event.key === "Backspace")) return;
     if (event?.target instanceof Element && event.target.closest("[role=toolbar]")) return;
     // A press on Run is not a selection to highlight, with or without the pen.
@@ -556,7 +604,7 @@
     const touching = where ? overlapping(where.from, where.to) : [];
     // The status of the highlight the selection is in, which To learn and Known show as pressed.
     const inside = where ? markers.find((m) => m.textFrom <= where.from && where.to <= m.textTo) : undefined;
-    pop = placed(range.getBoundingClientRect(), { overlapping: touching, every: every > 1 ? every : undefined, text, words: !!where && touching.length === 0 && wordCount(range.toString()) > 1, status: statusOf(inside), inside: !!inside });
+    pop = placed(range.getBoundingClientRect(), { overlapping: touching, every: every > 1 ? every : undefined, text, words: !!where && touching.length === 0 && wordCount(source.slice(where.from, where.to)) > 1, status: statusOf(inside), inside: !!inside });
   }
 
   function openPanel(index: number, rect: DOMRect) {
@@ -679,7 +727,7 @@
     const marks = new Map<number, Element>();
     for (const mark of box?.querySelectorAll<HTMLElement>("mark.hl[data-i]") ?? []) if (!marks.has(Number(mark.dataset.i))) marks.set(Number(mark.dataset.i), mark);
     const found = [...marks.values()];
-    const sentence = new Map(sentencesOfMarks(found).map((text, k) => [found[k], text]));
+    const sentence = new Map(sentencesOfMarks(found, box ? formulaSources(rendered(), source) : new Map()).map((text, k) => [found[k], text]));
     cardsFor = cardWords(
       markers.map((m, i) => {
         const mark = marks.get(i);
@@ -834,7 +882,8 @@
   $effect(() => {
     const hideIfEmpty = () => {
       const chosen = window.getSelection();
-      if (pop?.index === undefined && (!chosen || chosen.isCollapsed)) pop = null;
+      // Not while a question waits: focusing its button may empty the selection.
+      if (pop?.index === undefined && !pop?.merge && (!chosen || chosen.isCollapsed)) pop = null;
       // A selection dragged past the note is pulled back to its edge, so nothing outside is ever painted selected.
       if (!chosen || !box || chosen.rangeCount === 0 || chosen.isCollapsed) return;
       const anchor = chosen.anchorNode;
@@ -1128,6 +1177,25 @@
             </button>
           </div>
         </div>
+      {:else if pop.merge}
+        {@const merge = pop.merge}
+        <span class="max-w-[18rem] self-center px-1 text-[.85rem]" role="alert">{t("phrases.mergeWarn", { count: merge.lost })}</span>
+        <button
+          class="btn text-bad"
+          {@attach (button) => button.focus()}
+          disabled={busy}
+          onmousedown={(e) => e.preventDefault()}
+          onclick={() => {
+            // Read before the popup goes: `merge` follows it.
+            const { run, source: asked } = merge;
+            pop = null;
+            // The edit was made from the text as it was.
+            if (source !== asked) return refuse(t("phrases.cannotHere"));
+            run();
+          }}
+        >
+          {t("phrases.confirmShort")}
+        </button>
       {:else}
         <button class="btn" disabled={busy} class:active={pop.inside} aria-pressed={!!pop.inside} title={t("phrases.withKey", { action: t("phrases.highlightTitle"), key: "H" })} onmousedown={(e) => e.preventDefault()} onclick={() => act("highlight")} aria-keyshortcuts="H">
           <Highlighter size={16} /> {t("phrases.highlight")}
@@ -1246,7 +1314,7 @@
             >
               <span class="block">
                 {#if marker.color}<span class="hl-color dot" data-color={marker.color} role="img" aria-label={colorName(marker.color)}></span>{/if}
-                {textOf(marker)}
+                <FormulaText source={textOf(marker)} />
               </span>
               {#if noteOf(marker)}<span class="row-note text-muted line-clamp-2 block text-[.8rem] leading-snug" title={noteOf(marker)}>{noteOf(marker)}</span>{/if}
             </button>

@@ -12,7 +12,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] First tested downloads for Linux, Windows and macOS
 - [ ] Help guides for every feature
 - [ ] Delete notes, cards, questions, challenges, drawings and code, with a trash
-- [ ] Highlighting a selection that includes a math formula works without breaking the formula or the note
+- [x] Highlighting a selection that includes a math formula works without breaking the formula or the note
 - [ ] Pick which example challenges to add to your list, instead of adding them all. Each challenge stays an item of its topic, and the page under Study tools only gathers them all
 - [ ] Import new challenges made by an AI agent from the challenges page, including agents connected directly (MCP)
 - [ ] A redesigned Import screen that is easier to follow

@@ -115,11 +115,44 @@ function spread(text: string, col: number): string {
   return out;
 }
 
-/** The characters of the source that are code, formulas or escaped, where `==` means nothing. */
-export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
+/** Where the inline formula (`$...$`) that starts at `i` ends, or -1: the rule `markdown.ts` draws formulas by. */
+export function formulaAt(text: string, i: number): number {
+  const m = /^\$((?:\\.|[^$\\\n])+?)\$/.exec(text.slice(i, i + 2100));
+  return m ? i + m[0].length : -1;
+}
+
+/**
+ * The text of a highlight cut into its inline formulas and the rest. An escaped `\$` and a `$$` start no formula.
+ */
+export function splitFormulas(text: string): { tex: boolean; text: string }[] {
+  const out: { tex: boolean; text: string }[] = [];
+  let from = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\\" || (text[i] === "$" && text[i + 1] === "$")) {
+      i++;
+      continue;
+    }
+    const end = text[i] === "$" ? formulaAt(text, i) : -1;
+    if (end < 0) continue;
+    if (i > from) out.push({ tex: false, text: text.slice(from, i) });
+    out.push({ tex: true, text: text.slice(i, end) });
+    from = end;
+    i = end - 1;
+  }
+  if (from < text.length) out.push({ tex: false, text: text.slice(from) });
+  return out;
+}
+
+/**
+ * The characters of the source that are code, formulas or escaped, where `==` means nothing. `formula` tells the
+ * inline formulas (`$...$`) apart, which a highlight may hold whole: for each of their characters, where the formula
+ * starts plus one, and 0 for every other character.
+ */
+export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; formula: Int32Array } {
   const n = body.length;
   const code = new Uint8Array(n);
   const escaped = new Uint8Array(n);
+  const formula = new Int32Array(n);
   // Lines of HTML blocks, shown as they are: no inline code or formula in them.
   const raw = new Uint8Array(n + 1);
   // The lines that start a new block rather than go on with the text above: inline code never runs over one.
@@ -301,17 +334,36 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
           i = k + 1;
         } else i++;
       } else {
-        const m = /^\$((?:\\.|[^$\\\n])+?)\$/.exec(body.slice(i, i + 2100));
-        if (m) {
-          code.fill(1, i, i + m[0].length);
-          i += m[0].length - 1;
+        const end = formulaAt(body, i);
+        if (end > i) {
+          code.fill(1, i, end);
+          formula.fill(i + 1, i, end);
+          i = end - 1;
         }
       }
     }
   }
   // Link addresses, `<autolinks>` and bare addresses: `==` in them is part of the address.
   for (const re of [/\]\([^)\n]*\)/g, /<[a-z][a-z0-9+.-]*:[^>\s]*>/gi, /\bhttps?:\/\/[^\s<>)]*/gi]) {
-    for (const m of body.matchAll(re)) code.fill(1, m.index, m.index + m[0].length);
+    re.lastIndex = 0;
+    for (let m = re.exec(body); m; m = re.exec(body)) {
+      const inside = formula[m.index];
+      if (inside) {
+        // TeX, not an address: look again after the formula.
+        let end = m.index;
+        while (formula[end] === inside) end++;
+        re.lastIndex = end;
+        continue;
+      }
+      code.fill(1, m.index, m.index + m[0].length);
+      // An address that runs into a formula is an address: none of that formula can be held by a highlight.
+      let end = m.index + m[0].length;
+      for (let at = m.index; at < end; at++) {
+        const own = formula[at];
+        while (own && formula[end] === own) end++;
+      }
+      formula.fill(0, m.index, end);
+    }
   }
   // A backslash escapes the next character: `\==` is not a marker.
   for (let i = 0; i < n - 1; i++) {
@@ -322,7 +374,7 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array } {
       i++;
     }
   }
-  return { code, escaped };
+  return { code, escaped, formula };
 }
 
 /** An id is a short opaque key for the note of a highlight, which is kept apart from the text. */
@@ -370,8 +422,28 @@ function attributes(body: string, at: number): { end: number; color: HighlightCo
 export function parseMarkers(body: string): Marker[] {
   const found: Marker[] = [];
   if (!body.includes("==")) return found;
-  const { code, escaped } = masks(body);
+  const { code, escaped, formula } = masks(body);
   const n = body.length;
+  // For each position, the first one at or after it where a search for a closer stops: a line break, code or a display
+  // formula, or a valid closer. It depends only on the position, so this holds for every opener, and a note is read once.
+  const stop = new Int32Array(n + 1).fill(-1);
+  const closes = new Uint8Array(n);
+  for (let j = n - 2; j >= 0; j--) {
+    const c = body[j];
+    let here = false;
+    if (c === "\n" || c === "\r") here = true;
+    // A highlight holds an inline formula whole: an `==` in it is TeX.
+    else if (formula[j]) here = false;
+    else if (code[j] && !escaped[j]) here = true;
+    else if (c === "=" && body[j + 1] === "=" && !escaped[j] && !escaped[j + 1]) {
+      const before = body[j - 1];
+      const next = body[j + 2];
+      // A run of three or more, a space before, or a letter after is not a closer.
+      here = !(before === "=" || SPACE.test(before ?? "") || next === "=" || (next !== undefined && WORD.test(next)));
+      if (here) closes[j] = 1;
+    }
+    stop[j] = here ? j : stop[j + 1];
+  }
   let i = 0;
   while (i < n - 1) {
     if (body[i] !== "=" || body[i + 1] !== "=" || code[i] || escaped[i] || escaped[i + 1]) {
@@ -384,28 +456,8 @@ export function parseMarkers(body: string): Marker[] {
       i++;
       continue;
     }
-    let close = -1;
-    for (let j = i + 3; j < n - 1; j++) {
-      const c = body[j];
-      if (c === "\n" || c === "\r") break;
-      if (code[j] && !escaped[j]) {
-        // Code or a formula inside is not allowed in a highlight.
-        close = -2;
-        break;
-      }
-      if (c === "=" && body[j + 1] === "=" && !escaped[j] && !escaped[j + 1]) {
-        const before = body[j - 1];
-        const next = body[j + 2];
-        if (before === "=" || SPACE.test(before) || next === "=" || (next !== undefined && WORD.test(next))) {
-          // A run of three or more, a space before, or a letter after is not a closer.
-          if (next === "=") while (body[j + 1] === "=") j++;
-          continue;
-        }
-        close = j;
-        break;
-      }
-    }
-    if (close < 0) {
+    const close = i + 3 < n ? stop[i + 3] : -1;
+    if (close < 0 || !closes[close]) {
       i++;
       continue;
     }
