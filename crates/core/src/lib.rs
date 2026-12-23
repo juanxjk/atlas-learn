@@ -12,6 +12,7 @@ pub mod format;
 pub mod highlight_cards;
 pub mod highlight_notes;
 pub mod highlights;
+pub mod import_check;
 pub mod learned;
 pub mod notes;
 pub mod profile_folder;

@@ -1,0 +1,335 @@
+//! Checking an import: it says what the import does and saves nothing.
+
+use std::path::PathBuf;
+
+use atlas_core::format::{self, MAX_DEPTH, MAX_ITEMS, Payload};
+use atlas_core::highlight_notes::HighlightChange;
+use atlas_core::import_check::{ImportCheck, Lost};
+use atlas_core::{Db, Error, ImportOptions};
+use rusqlite::Connection;
+use serde_json::{Value, json};
+
+const NOW: i64 = 1_800_000_000;
+const ALL: ImportOptions = ImportOptions {
+    create_topics: true,
+    update_existing: true,
+};
+
+/// A database in a file of its own, so a test can read it from a second connection.
+struct File {
+    dir: PathBuf,
+    db: Db,
+}
+
+impl File {
+    fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!("atlas-check-{:x}", rand::random::<u64>()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Db::open(&dir.join("atlas.db")).unwrap();
+        File { dir, db }
+    }
+
+    fn raw(&self) -> Connection {
+        Connection::open(self.dir.join("atlas.db")).unwrap()
+    }
+
+    /// Every row an import could touch.
+    fn rows(&self) -> Vec<String> {
+        let conn = self.raw();
+        let mut all = Vec::new();
+        for table in [
+            "topics",
+            "items",
+            "item_revisions",
+            "import_batches",
+            "highlight_notes",
+            "review_log",
+        ] {
+            let mut stmt = conn
+                .prepare(&format!("SELECT * FROM {table} ORDER BY rowid"))
+                .unwrap();
+            let columns = stmt.column_count();
+            let rows = stmt
+                .query_map([], |r| {
+                    (0..columns)
+                        .map(|i| r.get::<_, rusqlite::types::Value>(i))
+                        .collect::<rusqlite::Result<Vec<_>>>()
+                })
+                .unwrap();
+            for row in rows {
+                all.push(format!("{table} {:?}", row.unwrap()));
+            }
+        }
+        all
+    }
+
+    fn id(&self, key: &str) -> i64 {
+        self.raw()
+            .query_row("SELECT id FROM items WHERE key = ?1", [key], |r| r.get(0))
+            .unwrap()
+    }
+}
+
+impl Drop for File {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn payload(topic: &[&str], items: &[Value]) -> Payload {
+    let json = json!({ "version": 1, "topic": topic, "items": items }).to_string();
+    format::parse(&json).unwrap_or_else(|e| panic!("{:?}", e.details()))
+}
+
+fn card(key: &str, back: &str) -> Value {
+    json!({ "type": "card", "key": key, "front": format!("front {key}"), "back": back })
+}
+
+fn keyless(front: &str) -> Value {
+    json!({ "type": "card", "front": front, "back": "b" })
+}
+
+fn note(key: &str, body: &str) -> Value {
+    json!({ "type": "note", "key": key, "title": format!("note {key}"), "body": body })
+}
+
+fn challenge(key: &str, prompt: &str) -> Value {
+    json!({
+        "type": "challenge", "key": key, "title": key, "difficulty": "easy", "prompt": prompt,
+        "function": "same", "starter": { "lua": "function same(x) end" },
+        "tests": [{ "args": [1], "expected": 1 }]
+    })
+}
+
+fn drawing() -> Value {
+    let scene = json!({ "elements": [{ "id": "a", "type": "rectangle", "x": 0, "y": 0, "width": 1, "height": 1 }], "appState": {}, "files": {} });
+    json!({ "type": "drawing", "title": "d", "scene": scene.to_string() })
+}
+
+fn store(db: &mut Db, topic: &[&str], items: &[Value]) {
+    db.import_payload(&payload(topic, items), "app", ALL, NOW)
+        .unwrap();
+}
+
+/// The check, then the import of the same payload, which must do what the check said.
+fn check_and_import(db: &mut Db, payload: &Payload) -> ImportCheck {
+    let check = db.check_import(payload).unwrap();
+    let report = db.import_payload(payload, "app", ALL, NOW).unwrap();
+    assert_eq!(
+        (
+            check.added,
+            check.replaced,
+            check.unchanged,
+            check.duplicates
+        ),
+        (
+            report.added,
+            report.updated,
+            report.unchanged,
+            report.duplicates
+        )
+    );
+    check
+}
+
+#[test]
+fn import_check_describes_a_new_topic_and_saves_nothing() {
+    let mut file = File::new();
+    store(&mut file.db, &["Math", "Calculus"], &[card("a", "1")]);
+    let before = file.rows();
+    let incoming = payload(
+        &["MATH", " calculus ", "Li\u{301}mites"],
+        &[keyless("x"), note("n", "body"), challenge("c", "p")],
+    );
+    let check = file.db.check_import(&incoming).unwrap();
+    let levels: Vec<_> = check
+        .levels
+        .iter()
+        .map(|l| (l.name.as_str(), l.new))
+        .collect();
+    assert_eq!(
+        levels,
+        [("Math", false), ("Calculus", false), ("L\u{ed}mites", true)]
+    );
+    assert_eq!(check.topic_id, None);
+    assert_eq!((check.added, check.code_items), (3, 1));
+    let kinds: Vec<_> = check.kinds.iter().map(|k| (k.kind, k.count)).collect();
+    assert_eq!(kinds, [("card", 1), ("note", 1), ("challenge", 1)]);
+    assert_eq!(file.rows(), before);
+}
+
+#[test]
+fn import_check_counts_repeats_as_the_import_does() {
+    let mut db = Db::in_memory().unwrap();
+    store(&mut db, &["T"], &[card("two", "old")]);
+    let mut old = card("two", "old");
+    old.as_object_mut().unwrap().remove("key");
+    // The update comes first: the card with the old content is then no repeat.
+    let check = check_and_import(&mut db, &payload(&["T"], &[card("two", "new"), old]));
+    assert_eq!((check.replaced, check.added, check.duplicates), (1, 1, 0));
+
+    let check = check_and_import(&mut db, &payload(&["Drawings"], &[drawing(), drawing()]));
+    assert_eq!(check.duplicates, 1);
+    let check = check_and_import(&mut db, &payload(&["Cards"], &[keyless("q"), keyless("q")]));
+    assert_eq!(check.duplicates, 1);
+}
+
+#[test]
+fn import_check_counts_what_replacing_a_highlighted_note_deletes() {
+    let mut file = File::new();
+    let body = "==one=={id=aaaa1111} and ==two=={id=bbbb2222}";
+    store(&mut file.db, &["T"], &[note("n", body)]);
+    let id = file.id("n");
+    let change = |hid: &str, note: Option<&str>, status: Option<&str>| HighlightChange {
+        id: hid.into(),
+        note: note.map(Into::into),
+        status: status.map(Into::into),
+    };
+    file.db
+        .set_highlight_notes(
+            id,
+            &[
+                change("aaaa1111", Some("mine"), Some("study")),
+                change("bbbb2222", Some("also"), None),
+            ],
+        )
+        .unwrap();
+
+    let same = file
+        .db
+        .check_import(&payload(&["T"], &[note("n", "one and two")]))
+        .unwrap();
+    assert_eq!((same.unchanged, same.lost), (1, Lost::default()));
+
+    let before = file.rows();
+    let changed = payload(&["T"], &[note("n", "one and three")]);
+    let check = file.db.check_import(&changed).unwrap();
+    assert_eq!(check.replaced, 1);
+    assert_eq!(
+        check.lost,
+        Lost {
+            notes: 2,
+            statuses: 1,
+            cards: 0
+        }
+    );
+    assert_eq!(file.rows(), before);
+}
+
+#[test]
+fn import_check_lists_what_is_replaced_and_what_the_user_loses() {
+    let mut file = File::new();
+    let own = file
+        .db
+        .create_topic(None, "T")
+        .and_then(|topic| {
+            file.db
+                .create_note(topic, "Mine", "```lua\nprint(1)\n```", vec![], NOW)
+        })
+        .unwrap();
+    file.raw()
+        .execute("UPDATE items SET key = 'own' WHERE id = ?1", [own])
+        .unwrap();
+    store(
+        &mut file.db,
+        &["T"],
+        &[challenge("c", "p"), card("plain", "1")],
+    );
+    file.raw()
+        .execute(
+            "INSERT INTO review_log (item_id, revision, at, rating, response_ms, source)
+             VALUES (?1, 1, 1, 3, 0, 'challenge')",
+            [file.id("c")],
+        )
+        .unwrap();
+
+    let check = file
+        .db
+        .check_import(&payload(
+            &["T"],
+            &[note("own", "new"), challenge("c", "q"), card("plain", "2")],
+        ))
+        .unwrap();
+    assert_eq!(check.replaced, 3);
+    assert_eq!(
+        (check.edited, check.own_code_notes, check.solved_lost),
+        (1, 1, 1)
+    );
+    let listed: Vec<_> = check
+        .replacements
+        .iter()
+        .map(|r| (r.old.as_str(), r.new.as_str(), r.edited))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("Mine", "note own", true),
+            ("c", "c", false),
+            ("front plain", "front plain", false)
+        ]
+    );
+}
+
+#[test]
+fn import_check_lists_every_key_of_another_type_and_the_import_stops() {
+    let mut db = Db::in_memory().unwrap();
+    store(
+        &mut db,
+        &["T"],
+        &[card("a", "1"), card("b", "1"), card("c", "1")],
+    );
+    let incoming = payload(&["T"], &[note("a", "x"), note("b", "x"), note("c", "x")]);
+    let check = db.check_import(&incoming).unwrap();
+    let clashes: Vec<_> = check
+        .clashes
+        .iter()
+        .map(|c| (c.key.as_str(), c.from.as_str(), c.to))
+        .collect();
+    assert_eq!(
+        clashes,
+        [
+            ("a", "card", "note"),
+            ("b", "card", "note"),
+            ("c", "card", "note")
+        ]
+    );
+    assert!(matches!(
+        db.import_payload(&incoming, "app", ALL, NOW),
+        Err(Error::Rejected(_))
+    ));
+}
+
+#[test]
+fn import_check_agrees_with_the_import_on_old_rows() {
+    let mut file = File::new();
+    store(&mut file.db, &["T"], &[card("a", "1")]);
+    file.raw()
+        .execute(
+            r#"UPDATE items SET content = '{"back":"1","front":"front a","key":"a","type":"card"}'"#,
+            [],
+        )
+        .unwrap();
+    check_and_import(&mut file.db, &payload(&["T"], &[card("a", "1")]));
+}
+
+#[test]
+fn import_check_takes_the_largest_import() {
+    let mut db = Db::in_memory().unwrap();
+    let names: Vec<String> = (0..MAX_DEPTH).map(|i| format!("t{i}")).collect();
+    let topic: Vec<&str> = names.iter().map(String::as_str).collect();
+    let items: Vec<Value> = (0..MAX_ITEMS).map(|i| keyless(&i.to_string())).collect();
+    let check = db.check_import(&payload(&topic, &items)).unwrap();
+    assert_eq!((check.added, check.levels.len()), (MAX_ITEMS, MAX_DEPTH));
+    assert!(db.is_empty().unwrap());
+}
+
+#[test]
+fn import_check_fails_and_writes_nothing_while_another_program_is_writing() {
+    let mut file = File::new();
+    let other = file.raw();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let result = file.db.check_import(&payload(&["T"], &[keyless("q")]));
+    assert!(matches!(result, Err(Error::Sql(_))));
+    other.execute_batch("ROLLBACK").unwrap();
+    assert!(file.db.is_empty().unwrap());
+}

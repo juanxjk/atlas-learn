@@ -6,11 +6,12 @@ use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
 use crate::format::{self, Item};
 use crate::highlights;
+use crate::import_check::{self, Action, Clash, Level, Lost, Trace};
 use crate::{Error, Result};
 
 pub(crate) const SCHEMA_VERSION: i64 = 3;
@@ -329,7 +330,7 @@ pub struct Db {
     pub(crate) conn: Connection,
     /// Opened by a program beside the app: it refuses a profile marked as moved. The app itself
     /// may open a marked file, for instance a kept copy that the user added back by hand.
-    shared: bool,
+    pub(crate) shared: bool,
 }
 
 impl Db {
@@ -496,129 +497,203 @@ impl Db {
         options: ImportOptions,
         now: i64,
     ) -> Result<ImportReport> {
-        // `edit` marks what the user wrote in the app, which code items run without being asked about.
-        // No import may claim it, or imported code would pass for the user's own.
-        if source == crate::notes::APP_EDIT {
-            return Err(Error::Rejected(
-                "an import cannot use the source of the user's own edits".into(),
-            ));
-        }
+        let shared = self.shared;
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        // Another program may have migrated the database or moved the profile since it was opened.
-        let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        let mark: i64 = tx.pragma_query_value(None, "application_id", |r| r.get(0))?;
-        if version != SCHEMA_VERSION || (self.shared && mark == MOVED_MARK) {
-            return Err(Error::Rejected(
-                "the profile changed while it was open, so nothing was imported; try again".into(),
-            ));
+        let applied = apply(&tx, shared, payload, source, options, now, None)?;
+        if !applied.blocked.is_empty() {
+            return Err(Error::ExistingKeys(applied.blocked));
         }
+        tx.commit()?;
+        Ok(applied.report)
+    }
+}
 
-        let mut parent: Option<i64> = None;
-        for name in &payload.topic {
-            let fold = name.to_lowercase();
-            let found: Option<i64> = tx
+/// What [`apply`] wrote in its transaction. It must be rolled back when `blocked` has keys.
+pub(crate) struct Applied {
+    pub report: ImportReport,
+    /// Keys with different content that `update_existing` did not allow to replace.
+    pub blocked: Vec<String>,
+}
+
+/// The import itself, inside a transaction the caller commits or rolls back. With a `trace`, what
+/// happens is noted there, and keys of another type are noted and skipped instead of refused at the
+/// first one.
+pub(crate) fn apply(
+    tx: &Transaction,
+    shared: bool,
+    payload: &format::Payload,
+    source: &str,
+    options: ImportOptions,
+    now: i64,
+    mut trace: Option<&mut Trace>,
+) -> Result<Applied> {
+    // `edit` marks what the user wrote in the app, which code items run without being asked about.
+    // No import may claim it, or imported code would pass for the user's own.
+    if source == crate::notes::APP_EDIT {
+        return Err(Error::Rejected(
+            "an import cannot use the source of the user's own edits".into(),
+        ));
+    }
+    // Another program may have migrated the database or moved the profile since it was opened.
+    let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    let mark: i64 = tx.pragma_query_value(None, "application_id", |r| r.get(0))?;
+    if version != SCHEMA_VERSION || (shared && mark == MOVED_MARK) {
+        return Err(Error::Rejected(
+            "the profile changed while it was open, so nothing was imported; try again".into(),
+        ));
+    }
+
+    let mut parent: Option<i64> = None;
+    let mut created = false;
+    for name in &payload.topic {
+        let fold = name.to_lowercase();
+        let found: Option<(i64, String)> = tx
+            .query_row(
+                "SELECT id, name FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2",
+                params![parent, fold],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        if let Some(trace) = trace.as_deref_mut() {
+            trace.levels.push(match &found {
+                Some((_, stored)) => Level {
+                    name: import_check::cut(stored),
+                    new: false,
+                },
+                None => Level {
+                    name: import_check::cut(name),
+                    new: true,
+                },
+            });
+            trace
+                .ids
+                .push(found.as_ref().filter(|_| !created).map(|(id, _)| *id));
+        }
+        parent = Some(match found {
+            Some((id, _)) => id,
+            None if options.create_topics => {
+                created = true;
+                tx.execute(
+                    "INSERT INTO topics (parent_id, name, name_fold, position)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    params![
+                        parent,
+                        name,
+                        fold,
+                        crate::topics::next_position(tx, parent)?
+                    ],
+                )?;
+                tx.last_insert_rowid()
+            }
+            None => {
+                return Err(Error::MissingTopic {
+                    path: payload.topic.join(" > "),
+                    similar: similar_paths(tx, &payload.topic)?,
+                });
+            }
+        });
+    }
+    let topic_id = parent.expect("validation guarantees a topic");
+
+    tx.execute(
+        "INSERT INTO import_batches (source, format_version, created_at) VALUES (?1, ?2, ?3)",
+        params![source, payload.version, now],
+    )?;
+    let batch = tx.last_insert_rowid();
+
+    let mut report = ImportReport::default();
+    let mut blocked = Vec::new();
+    let mut contents = Contents::default();
+    for item in &payload.items {
+        let content = stored_content(item)?;
+        let existing: Option<(i64, String, i64, String)> = match item.key() {
+            Some(key) => tx
                 .query_row(
-                    "SELECT id FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2",
-                    params![parent, fold],
-                    |r| r.get(0),
+                    "SELECT id, content, revision, kind FROM items WHERE topic_id = ?1 AND key = ?2",
+                    params![topic_id, key],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
                 )
-                .optional()?;
-            parent = Some(match found {
-                Some(id) => id,
-                None if options.create_topics => {
-                    tx.execute(
-                        "INSERT INTO topics (parent_id, name, name_fold, position)
-                         VALUES (?1, ?2, ?3, ?4)",
-                        params![
-                            parent,
-                            name,
-                            fold,
-                            crate::topics::next_position(&tx, parent)?
-                        ],
-                    )?;
-                    tx.last_insert_rowid()
+                .optional()?,
+            None => None,
+        };
+        match existing {
+            // A note the person highlighted is the same note: it stays as it is, highlights and all.
+            Some((_, old, _, _)) if same_content(&old, &content)? => {
+                report.unchanged += 1;
+                if let Some(trace) = trace.as_deref_mut() {
+                    trace.actions.push(Action::Keep);
+                }
+            }
+            Some((id, _, _, kind)) if kind != item.kind() => match trace.as_deref_mut() {
+                Some(trace) => {
+                    trace.actions.push(Action::Clash { id });
+                    if trace.clashes.len() < import_check::MAX_LISTED {
+                        trace.clashes.push(Clash {
+                            key: import_check::cut(item.key().unwrap_or_default()),
+                            from: kind,
+                            to: item.kind(),
+                        });
+                    }
                 }
                 None => {
-                    return Err(Error::MissingTopic {
-                        path: payload.topic.join(" > "),
-                        similar: similar_paths(&tx, &payload.topic)?,
-                    });
-                }
-            });
-        }
-        let topic_id = parent.expect("validation guarantees a topic");
-
-        tx.execute(
-            "INSERT INTO import_batches (source, format_version, created_at) VALUES (?1, ?2, ?3)",
-            params![source, payload.version, now],
-        )?;
-        let batch = tx.last_insert_rowid();
-
-        let mut report = ImportReport::default();
-        let mut blocked = Vec::new();
-        let mut contents = Contents::default();
-        for item in &payload.items {
-            let content = stored_content(item)?;
-            let existing: Option<(i64, String, i64, String)> = match item.key() {
-                Some(key) => tx
-                    .query_row(
-                        "SELECT id, content, revision, kind FROM items WHERE topic_id = ?1 AND key = ?2",
-                        params![topic_id, key],
-                        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-                    )
-                    .optional()?,
-                None => None,
-            };
-            match existing {
-                // A note the person highlighted is the same note: it stays as it is, highlights and all.
-                Some((_, old, _, _)) if same_content(&old, &content)? => report.unchanged += 1,
-                Some((_, _, _, kind)) if kind != item.kind() => {
                     return Err(Error::Rejected(format!(
                         "key \"{}\" belongs to a {kind} and cannot become a {}",
                         item.key().unwrap_or_default(),
                         item.kind()
                     )));
                 }
-                Some(_) if !options.update_existing => {
-                    blocked.push(item.key().unwrap_or_default().to_string())
-                }
-                Some((id, old, revision, _)) => {
-                    contents.replace(item.kind(), &old, &content)?;
-                    tx.execute(
-                        "UPDATE items SET content = ?1, revision = ?2 WHERE id = ?3",
-                        params![content, revision + 1, id],
-                    )?;
-                    add_revision(&tx, id, revision + 1, &content, batch)?;
-                    crate::highlight_notes::prune(&tx, id, &content)?;
-                    report.updated += 1;
-                }
-                None => {
-                    // Drawings are compared in SQLite, so their scenes are never read into Rust.
-                    let repeated = if matches!(item, Item::Drawing { .. }) {
-                        is_duplicate_drawing(&tx, topic_id, item, &content)?
-                    } else {
-                        contents.add(&tx, topic_id, item.kind(), &content)?
-                    };
-                    if repeated {
-                        report.duplicates += 1;
+            },
+            Some(_) if !options.update_existing => {
+                blocked.push(item.key().unwrap_or_default().to_string())
+            }
+            Some((id, old, revision, _)) => {
+                let before = match trace.as_deref_mut() {
+                    Some(trace) => {
+                        trace.replacing(tx, id, revision, item, &old)?;
+                        import_check::highlight_rows(tx, id)?
                     }
-                    tx.execute(
-                        "INSERT INTO items (topic_id, kind, key, content, revision) VALUES (?1, ?2, ?3, ?4, 1)",
-                        params![topic_id, item.kind(), item.key(), content],
-                    )?;
-                    add_revision(&tx, tx.last_insert_rowid(), 1, &content, batch)?;
-                    report.added += 1;
+                    None => Lost::default(),
+                };
+                contents.replace(item.kind(), &old, &content)?;
+                tx.execute(
+                    "UPDATE items SET content = ?1, revision = ?2 WHERE id = ?3",
+                    params![content, revision + 1, id],
+                )?;
+                add_revision(tx, id, revision + 1, &content, batch)?;
+                crate::highlight_notes::prune(tx, id, &content)?;
+                if let Some(trace) = trace.as_deref_mut() {
+                    let after = import_check::highlight_rows(tx, id)?;
+                    trace.lost.notes += before.notes - after.notes;
+                    trace.lost.statuses += before.statuses - after.statuses;
+                    trace.lost.cards += before.cards - after.cards;
+                }
+                report.updated += 1;
+            }
+            None => {
+                // Drawings are compared in SQLite, so their scenes are never read into Rust.
+                let repeated = if matches!(item, Item::Drawing { .. }) {
+                    is_duplicate_drawing(tx, topic_id, item, &content)?
+                } else {
+                    contents.add(tx, topic_id, item.kind(), &content)?
+                };
+                if repeated {
+                    report.duplicates += 1;
+                }
+                tx.execute(
+                    "INSERT INTO items (topic_id, kind, key, content, revision) VALUES (?1, ?2, ?3, ?4, 1)",
+                    params![topic_id, item.kind(), item.key(), content],
+                )?;
+                add_revision(tx, tx.last_insert_rowid(), 1, &content, batch)?;
+                report.added += 1;
+                if let Some(trace) = trace.as_deref_mut() {
+                    trace.actions.push(Action::Add);
                 }
             }
         }
-        if !blocked.is_empty() {
-            return Err(Error::ExistingKeys(blocked));
-        }
-        tx.commit()?;
-        Ok(report)
     }
+    Ok(Applied { report, blocked })
 }
 
 /// The item kinds an AI agent may import. Anything else, including kinds added later, is refused:
