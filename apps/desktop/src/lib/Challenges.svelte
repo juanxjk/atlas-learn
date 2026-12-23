@@ -4,6 +4,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import { onMount } from "svelte";
   import { failure, type ChallengeSummary } from "./api";
+  import ChallengePicker, { type Attempt } from "./ChallengePicker.svelte";
   import { useApi } from "./context";
   import { drafts } from "./drafts.svelte";
   import { t } from "./i18n.svelte";
@@ -17,7 +18,7 @@
   let list = $state<ChallengeSummary[] | null>(null);
   let error = $state("");
   let notice = $state("");
-  let busy = $state(false);
+  let picking = $state(false);
 
   let groups = $derived(grouped(list ?? [], drafts.filter));
   let solved = $derived((list ?? []).filter((c) => c.solved).length);
@@ -28,19 +29,19 @@
     load();
   });
 
-  async function addExamples() {
-    if (busy) return;
-    busy = true;
+  function pick() {
     error = "";
-    try {
-      const count = await api.addExampleChallenges();
-      notice = count ? t("challenges.added", { count }) : t("challenges.haveAll");
-      await load();
-      added();
-    } catch (e) {
-      error = failure(e).message;
-    }
-    busy = false;
+    notice = "";
+    picking = true;
+  }
+
+  // The app's own writes do not refresh the screens, so both lists are read again after every attempt, failed ones
+  // included: part of it may be saved.
+  function attempted(attempt: Attempt, shown: boolean) {
+    if ("count" in attempt) notice = attempt.count ? t("challenges.added", { count: attempt.count }) : t("challenges.addedNone");
+    else if (!shown) error = attempt.error;
+    added();
+    load();
   }
   const LEVEL: Record<string, string> = { easy: "text-good", medium: "text-accent", hard: "text-bad" };
 </script>
@@ -48,7 +49,7 @@
 <div class="challenge-list">
   <header class="flex flex-wrap items-center justify-between gap-4">
     <h2>{t("workspace.challenges")}</h2>
-    <button class="btn" onclick={addExamples} disabled={busy}><Plus size={16} /> {t("challenges.addExamples")}</button>
+    <button class="btn" onclick={pick}><Plus size={16} /> {t("challenges.addExamples")}</button>
   </header>
   <p class="text-muted">{t("challenges.intro")}</p>
   {#if error}<p class="text-bad">{error}</p>{/if}
@@ -94,4 +95,5 @@
   {:else if list}
     <p>{t("challenges.none")}</p>
   {/if}
+  {#if picking}<ChallengePicker {attempted} close={() => (picking = false)} />{/if}
 </div>

@@ -75,33 +75,6 @@ impl Db {
         Ok(true)
     }
 
-    /// Adds the example challenges whose key no item has yet, wherever it is now.
-    /// Existing content is never changed, so asking twice adds nothing the second
-    /// time. Returns how many were added.
-    pub fn add_example_challenges(&mut self, now: i64) -> Result<usize> {
-        let options = ImportOptions {
-            create_topics: true,
-            update_existing: false,
-        };
-        let mut added = 0;
-        for json in SEEDS {
-            let mut payload = format::parse(json)?;
-            let mut missing = Vec::new();
-            for item in payload.items {
-                if matches!(item, Item::Challenge { .. }) && !self.has_key(item.key())? {
-                    missing.push(item);
-                }
-            }
-            if missing.is_empty() {
-                continue;
-            }
-            payload.items = missing;
-            let json = serde_json::to_string(&payload)?;
-            added += self.import(&json, "seed", options, now)?.added;
-        }
-        Ok(added)
-    }
-
     /// The challenges that ship with the app, in the order of the seed files.
     pub fn example_challenges(&self) -> Result<Vec<ExampleChallenge>> {
         let mut list = Vec::new();
@@ -134,7 +107,7 @@ impl Db {
     /// Adds the shipped challenges with these keys, skipping any key an item already has. Only the
     /// keys come from the caller: the content is the app's own, which is why it counts as shipped.
     /// Every key is checked before anything is written. Returns how many were added.
-    pub fn add_chosen_examples(&mut self, keys: &[String], now: i64) -> Result<usize> {
+    pub fn add_example_challenges(&mut self, keys: &[String], now: i64) -> Result<usize> {
         let payloads = challenge_payloads()?;
         let shipped: HashSet<&str> = payloads
             .iter()

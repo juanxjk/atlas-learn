@@ -24,6 +24,7 @@ use atlas_core::highlight_notes::{HighlightChange, HighlightNote};
 use atlas_core::notes::CodeItem;
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::prompt;
+use atlas_core::seed::ExampleChallenge;
 use atlas_core::study::Pool;
 use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::{Direction, MergeReport};
@@ -510,8 +511,13 @@ fn challenge(app: State<App>, profile: String, id: i64) -> Reply<ChallengeView> 
 }
 
 #[tauri::command(async)]
-fn add_example_challenges(app: State<App>, profile: String) -> Reply<usize> {
-    app.with(&profile, |db| db.add_example_challenges(now()))
+fn example_challenges(app: State<App>, profile: String) -> Reply<Vec<ExampleChallenge>> {
+    app.with(&profile, |db| db.example_challenges())
+}
+
+#[tauri::command(async)]
+fn add_example_challenges(app: State<App>, profile: String, keys: Vec<String>) -> Reply<usize> {
+    app.with(&profile, |db| db.add_example_challenges(&keys, now()))
 }
 
 #[derive(Serialize)]
@@ -956,6 +962,7 @@ fn main() {
             stop_script,
             challenges,
             challenge,
+            example_challenges,
             add_example_challenges,
             run_challenge,
             import_prompt,

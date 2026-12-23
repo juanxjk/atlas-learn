@@ -27,7 +27,7 @@ fn keys() -> Vec<String> {
 
 fn add(db: &mut Db, keys: &[&str]) -> atlas_core::Result<usize> {
     let keys: Vec<String> = keys.iter().map(|k| k.to_string()).collect();
-    db.add_chosen_examples(&keys, NOW)
+    db.add_example_challenges(&keys, NOW)
 }
 
 fn import(db: &mut Db, source: &str, topic: &[&str], item: Value) {
@@ -120,8 +120,8 @@ fn adds_only_the_chosen_ones_once() {
     }
 
     let all = keys();
-    assert_eq!(db.add_chosen_examples(&all, NOW).unwrap(), 30);
-    assert_eq!(db.add_chosen_examples(&all, NOW).unwrap(), 0);
+    assert_eq!(db.add_example_challenges(&all, NOW).unwrap(), 30);
+    assert_eq!(db.add_example_challenges(&all, NOW).unwrap(), 0);
     assert_eq!(db.challenges().unwrap().len(), 31);
     assert!(examples(&db).iter().all(|c| c.added));
 }
@@ -131,11 +131,11 @@ fn counts_a_repeated_key_once_and_caps_the_list_as_sent() {
     let mut db = Db::in_memory().unwrap();
     let key = keys().remove(0);
     assert!(matches!(
-        db.add_chosen_examples(&vec![key.clone(); 32], NOW),
+        db.add_example_challenges(&vec![key.clone(); 32], NOW),
         Err(Error::Rejected(_))
     ));
     assert!(db.is_empty().unwrap());
-    assert_eq!(db.add_chosen_examples(&vec![key; 31], NOW).unwrap(), 1);
+    assert_eq!(db.add_example_challenges(&vec![key; 31], NOW).unwrap(), 1);
 }
 
 #[test]
@@ -267,14 +267,14 @@ fn a_failure_part_way_keeps_whole_topics_and_a_retry_completes_them() {
         ))
         .unwrap();
     assert!(matches!(
-        db.add_chosen_examples(&keys(), NOW),
+        db.add_example_challenges(&keys(), NOW),
         Err(Error::Sql(_))
     ));
     assert_eq!(db.challenges().unwrap().len(), first_count);
 
     other.execute_batch("DROP TRIGGER boom").unwrap();
     assert_eq!(
-        db.add_chosen_examples(&keys(), NOW).unwrap(),
+        db.add_example_challenges(&keys(), NOW).unwrap(),
         31 - first_count
     );
     assert_eq!(count(&file, "items"), 31);
@@ -293,7 +293,7 @@ fn two_connections_adding_the_same_key_leave_one_item() {
             let (barrier, key) = (&barrier, key.clone());
             scope.spawn(move || {
                 barrier.wait();
-                db.add_chosen_examples(&[key], NOW).unwrap()
+                db.add_example_challenges(&[key], NOW).unwrap()
             })
         });
         threads.map(|t| t.join().unwrap()).into_iter().sum()
@@ -311,7 +311,7 @@ fn a_held_write_lock_is_a_database_error_and_adds_nothing() {
     let other = Connection::open(&file).unwrap();
     other.execute_batch("BEGIN IMMEDIATE").unwrap();
     assert!(matches!(
-        db.add_chosen_examples(&keys(), NOW),
+        db.add_example_challenges(&keys(), NOW),
         Err(Error::Sql(_))
     ));
     other.execute_batch("ROLLBACK").unwrap();
