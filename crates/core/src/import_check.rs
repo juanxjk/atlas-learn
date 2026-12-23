@@ -17,6 +17,8 @@ use crate::{Db, Error, Result};
 pub const MAX_LISTED: usize = 20;
 /// Characters of a title or key sent to the interface.
 const MAX_LABEL: usize = 200;
+/// Characters of one line that explains a refusal.
+const MAX_LINE: usize = 300;
 /// Most existing topics suggested for a new one.
 const MAX_SIMILAR: usize = 5;
 /// A longer name is only compared whole, so a huge one costs little.
@@ -291,7 +293,27 @@ pub(crate) fn cut(text: &str) -> String {
     }
 }
 
+/// A refusal with each of its lines cut: a line can quote a field name of any length.
+fn bounded(error: Error) -> Error {
+    let short = |line: String| match line.char_indices().nth(MAX_LINE) {
+        Some((at, _)) => format!("{}…", &line[..at]),
+        None => line,
+    };
+    match error {
+        Error::Invalid(lines) => Error::Invalid(lines.into_iter().map(short).collect()),
+        other => other,
+    }
+}
+
 impl Db {
+    /// Checks pasted text: the import is found in it, parsed and checked, as an import would read it.
+    pub fn check_text(&mut self, text: &str) -> Result<ImportCheck> {
+        let payload = format::extract(text)
+            .and_then(format::parse)
+            .map_err(bounded)?;
+        self.check_import(&payload)
+    }
+
     /// Imports a payload only if it still does what [`Db::check_import`] said, by the seal of that
     /// check. Any difference, in the profile or in the payload, saves nothing.
     pub fn import_checked(

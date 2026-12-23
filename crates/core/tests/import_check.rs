@@ -492,3 +492,39 @@ fn similar_topics_are_five_at_most() {
     }
     assert_eq!(suggested(&mut db, &["Topic x"]).len(), 5);
 }
+
+#[test]
+fn import_check_reads_a_pasted_reply_as_the_import_does() {
+    let mut db = Db::in_memory().unwrap();
+    let object = json!({ "version": 1, "topic": ["T"], "items": [keyless("q")] }).to_string();
+    let reply = format!("Here it is:\n```json\n{object}\n```\n");
+    assert_eq!(db.check_text(&reply).unwrap().added, 1);
+
+    let long = "x".repeat(100_000);
+    let unknown = object.replace("\"version\"", &format!("\"{long}\":1,\"version\""));
+    let Err(Error::Invalid(lines)) = db.check_text(&unknown) else {
+        panic!("an unknown field is refused");
+    };
+    assert!(
+        lines.iter().all(|line| line.chars().count() <= 301),
+        "{}",
+        lines[0].len()
+    );
+}
+
+#[test]
+fn import_check_limits_the_paste_in_bytes() {
+    let mut db = Db::in_memory().unwrap();
+    let object = json!({ "version": 1, "topic": ["T"], "items": [keyless("q")] }).to_string();
+    let fill = |bytes: usize| format!("{object}{}", " ".repeat(bytes - object.len()));
+    assert!(
+        db.check_text(&fill(atlas_core::format::MAX_PAYLOAD_BYTES))
+            .is_ok()
+    );
+    for too_big in [
+        fill(atlas_core::format::MAX_PAYLOAD_BYTES + 1),
+        "é".repeat(2_500_001),
+    ] {
+        assert!(matches!(db.check_text(&too_big), Err(Error::Invalid(_))));
+    }
+}

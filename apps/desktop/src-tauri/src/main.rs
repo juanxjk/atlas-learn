@@ -21,6 +21,7 @@ use atlas_core::folders;
 use atlas_core::format::{self, Item};
 use atlas_core::highlight_cards::{HighlightCard, HighlightCards, WordsCursor, WordsPage};
 use atlas_core::highlight_notes::{HighlightChange, HighlightNote};
+use atlas_core::import_check::ImportCheck;
 use atlas_core::notes::CodeItem;
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::prompt;
@@ -300,11 +301,22 @@ fn import_content(
     profile: String,
     json: String,
     options: ImportOptions,
+    seal: Option<String>,
 ) -> Reply<ImportReport> {
     // A pasted reply may come with a code fence or words around it; `import` still checks the JSON.
     app.with(&profile, |db| {
-        db.import(format::extract(&json)?, "app", options, now())
+        let text = format::extract(&json)?;
+        match seal {
+            Some(seal) => db.import_checked(&format::parse(text)?, "app", options, &seal, now()),
+            None => db.import(text, "app", options, now()),
+        }
     })
+}
+
+/// What importing the pasted text would do. It saves nothing.
+#[tauri::command(async)]
+fn import_check(app: State<App>, profile: String, json: String) -> Reply<ImportCheck> {
+    app.with(&profile, |db| db.check_text(&json))
 }
 
 #[tauri::command(async)]
@@ -915,6 +927,7 @@ fn main() {
             start_exam,
             exam_pool,
             submit_exam,
+            import_check,
             import_content,
             create_note,
             update_note,
