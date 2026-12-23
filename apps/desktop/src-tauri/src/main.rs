@@ -301,15 +301,13 @@ fn import_content(
     profile: String,
     json: String,
     options: ImportOptions,
-    seal: Option<String>,
+    seal: String,
 ) -> Reply<ImportReport> {
-    // A pasted reply may come with a code fence or words around it; `import` still checks the JSON.
+    // A pasted reply may come with a code fence or words around it; `parse` still checks the JSON.
+    // `seal` is of the check the user saw: an import that would now do something else is refused.
     app.with(&profile, |db| {
-        let text = format::extract(&json)?;
-        match seal {
-            Some(seal) => db.import_checked(&format::parse(text)?, "app", options, &seal, now()),
-            None => db.import(text, "app", options, now()),
-        }
+        let payload = format::parse(format::extract(&json)?)?;
+        db.import_checked(&payload, "app", options, &seal, now())
     })
 }
 

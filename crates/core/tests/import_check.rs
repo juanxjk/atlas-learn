@@ -528,3 +528,14 @@ fn import_check_limits_the_paste_in_bytes() {
         assert!(matches!(db.check_text(&too_big), Err(Error::Invalid(_))));
     }
 }
+
+#[test]
+fn import_seal_is_refused_when_empty() {
+    let mut db = Db::in_memory().unwrap();
+    let incoming = payload(&["T"], &[keyless("a")]);
+    let error = db
+        .import_checked(&incoming, "app", ALL, "", NOW)
+        .unwrap_err();
+    assert!(matches!(error, Error::Changed), "{error}");
+    assert!(db.is_empty().unwrap());
+}

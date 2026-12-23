@@ -1,17 +1,25 @@
 # Importar desde un agente de IA
 
-Puedes pedirle a un agente de IA, como un chatbot, que prepare material de estudio para ti y luego traerlo a Atlas Learn. Atlas Learn no habla con ninguna IA: tú copias y pegas entre las dos.
+Puedes pedir a un agente de IA, como un chatbot, que prepare material de estudio para ti y luego traerlo a Atlas Learn. Atlas Learn no habla con ninguna IA: tú copias y pegas entre los dos.
 
-## Pasos
+## Pregunta a tu IA
 
 1. Elige **Importar** en la barra lateral.
-2. En **1. Pregunta a tu IA**, describe el material que quieres y elige **Copiar instrucciones**.
-3. Pega las instrucciones en tu agente de IA y envíalas.
-4. Copia la respuesta del agente, usando el botón de copiar de su bloque de código para que no se cuelen caracteres extraños, y pégala en el cuadro de la pantalla de importación, o elige un **Archivo** que la contenga.
-5. Revisa la **Vista previa** y elige **Importar**.
+2. En **1. Pregunta a tu IA**, describe el material que quieres y elige una categoría.
+3. Abre **Más opciones** si quieres fijar el idioma, la dificultad o cuántos elementos recibirás.
+4. Elige **Copiar instrucciones**, pégalas en tu agente de IA y envíalas.
+
+## Trae la respuesta
+
+1. Copia la respuesta del agente con el botón de copiar de su bloque de código, para que no se cuele ningún carácter.
+2. Pégala en la caja bajo **2. Trae la respuesta** o usa **Elegir archivo**.
+3. Elige **Revisar**. Todavía no se guarda nada.
+4. Mira adónde van los elementos y qué cambiaría, y elige el botón **Importar** que muestra cuántos elementos añade.
 
 ## Conviene saber
 
-- Todo se comprueba antes de guardarse. Si algo está mal, ves qué corregir y no se importa nada.
-- Activa **Crear los temas que falten** si el material menciona temas que aún no tienes.
-- El material de estudio se guarda en el idioma en que fue escrito.
+- Todo se revisa antes de guardarse. Si algo está mal, ves qué corregir y no se importa nada.
+- Un tema marcado como nuevo se crea al importar. Se muestran temas parecidos que ya tienes, para que notes un error al escribir.
+- Si se van a reemplazar elementos, primero tienes que marcar una casilla. Reemplazar sobrescribe tus cambios y puede eliminar las notas, el estado de aprendizaje y los vínculos con tarjetas de los resaltados. No se puede deshacer.
+- Si tus datos cambian mientras miras, no se importa nada y ves una nueva revisión.
+- El material de estudio se guarda en el idioma en que se escribió.

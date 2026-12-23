@@ -2,16 +2,24 @@
 
 Você pode pedir a um agente de IA, como um chatbot, que prepare material de estudo para você e depois trazê-lo para o Atlas Learn. O Atlas Learn não conversa com nenhuma IA: você copia e cola entre os dois.
 
-## Passos
+## Pergunte à sua IA
 
 1. Escolha **Importar** na barra lateral.
-2. Em **1. Pergunte à sua IA**, descreva o material que você quer e escolha **Copiar instruções**.
-3. Cole as instruções no seu agente de IA e envie.
-4. Copie a resposta do agente, usando o botão de copiar do bloco de código dela para não trazer caracteres estranhos, e cole na caixa da tela de importação, ou escolha um **Arquivo** que a contenha.
-5. Confira a **Prévia** e escolha **Importar**.
+2. Em **1. Pergunte à sua IA**, descreva o material que você quer e escolha uma categoria.
+3. Abra **Mais opções** se quiser definir o idioma, a dificuldade ou quantos itens vai receber.
+4. Escolha **Copiar instruções**, cole-as no seu agente de IA e envie.
+
+## Traga a resposta
+
+1. Copie a resposta do agente, usando o botão de copiar do bloco de código, para não vir nenhum caractere a mais.
+2. Cole na caixa em **2. Traga a resposta** ou use **Escolher arquivo**.
+3. Escolha **Verificar**. Nada é salvo ainda.
+4. Veja para onde os itens vão e o que mudaria, depois escolha o botão **Importar** que mostra quantos itens ele adiciona.
 
 ## Bom saber
 
 - Tudo é verificado antes de ser salvo. Se algo estiver errado, você vê o que corrigir e nada é importado.
-- Ative **Criar tópicos que faltam** se o material citar tópicos que você ainda não tem.
+- Um tópico marcado como novo é criado quando você importa. Tópicos parecidos que você já tem aparecem, para você notar um erro de digitação.
+- Se itens forem substituídos, você precisa marcar uma caixa antes. Substituir sobrescreve suas mudanças e pode excluir as anotações, o estado de aprendizado e as ligações com cartões dos destaques. Não dá para desfazer.
+- Se seus dados mudarem enquanto você olha, nada é importado e você vê uma nova verificação.
 - O material de estudo é salvo no idioma em que foi escrito.

@@ -9,13 +9,17 @@
   import type { Topic } from "./api";
 
   /** The topic the screen was opened from, if any, and the topic tree as it is now. */
-  let { topic = null, topics: tree = [] }: { topic?: number | null; topics?: Topic[] } = $props();
+  let { topic = null, topics: tree = [], chosen = $bindable(null) }: { topic?: number | null; topics?: Topic[]; chosen?: string[] | null } = $props();
 
   let form = $state<PromptForm>(storedChoices());
   /** The id of the chosen topic, or "" for none. */
   // svelte-ignore state_referenced_locally
   let topicId = $state(topic === null ? "" : String(topic));
   let topics = $derived(paths(tree));
+  // The names of the chosen topic, for the check to say when the reply goes elsewhere.
+  $effect(() => {
+    chosen = topics.find((one) => String(one.id) === topicId)?.names ?? null;
+  });
   let preview = $state("");
   let problem = $state<string | null>(null);
   /** The option the core refused, to show the message beside it. */

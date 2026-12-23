@@ -291,8 +291,8 @@ export const apiFor = (profile: string) => ({
   exportStudy: (title: string) => invoke<ExportedStudy | null>("export_study", { profile, title }),
   /** What importing the pasted text would do. Nothing is saved. */
   importCheck: (json: string) => invoke<ImportCheck>("import_check", { profile, json }),
-  /** With the `seal` of a check, the import is refused unless it still does what the check said. */
-  importContent: (json: string, createTopics: boolean, updateExisting: boolean, seal?: string) =>
+  /** Refused unless it still does what the check with this `seal` said. */
+  importContent: (json: string, createTopics: boolean, updateExisting: boolean, seal: string) =>
     invoke<ImportReport>("import_content", {
       profile,
       json,

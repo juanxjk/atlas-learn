@@ -3,33 +3,62 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Import from "./Import.svelte";
 import { MAX_IMPORT_BYTES } from "./importFile";
+import type { ImportCheck as Check } from "./api";
 
 const api = {
+  importCheck: vi.fn(),
   importContent: vi.fn(),
 };
 vi.mock("./context", () => ({ useApi: () => api }));
 
+const CHECK: Check = {
+  levels: [{ name: "Math", new: false }],
+  topic_id: 1,
+  similar: [],
+  kinds: [{ kind: "card", count: 2 }],
+  added: 2,
+  replaced: 0,
+  unchanged: 0,
+  duplicates: 0,
+  replacements: [],
+  edited: 0,
+  lost: { notes: 0, statuses: 0, cards: 0 },
+  solved_lost: 0,
+  own_code_notes: 0,
+  clashes: [],
+  code_items: 0,
+  seal: "s1",
+};
+const REPORT = { added: 2, updated: 0, unchanged: 0, duplicates: 0 };
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const mounted: ReturnType<typeof mount>[] = [];
 beforeEach(() => {
-  api.importContent.mockReset();
+  api.importCheck.mockReset().mockResolvedValue(CHECK);
+  api.importContent.mockReset().mockResolvedValue(REPORT);
 });
 afterEach(() => {
   for (const m of mounted.splice(0)) unmount(m);
   document.body.innerHTML = "";
 });
 
-function show() {
+function show(props: Record<string, unknown> = {}) {
   const target = document.body.appendChild(document.createElement("div"));
   const done = vi.fn();
-  mounted.push(mount(Import, { target, props: { done } }));
+  mounted.push(mount(Import, { target, props: { done, ...props } }));
   flushSync();
   const box = target.querySelectorAll<HTMLTextAreaElement>("article textarea")[1]!;
   const picker = target.querySelector<HTMLInputElement>("input[type=file]")!;
-  const submit = [...target.querySelectorAll("button")].find((b) => b.textContent === "Import")!;
+  const button = (name: string | RegExp) =>
+    [...target.querySelectorAll("button")].find((b) => (typeof name === "string" ? b.textContent!.trim() === name : name.test(b.textContent!.trim())))!;
   const type = (text: string) => {
     box.value = text;
     box.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+  };
+  const press = async (name: string | RegExp) => {
+    button(name).click();
+    await settle();
     flushSync();
   };
   const choose = async (file: File) => {
@@ -38,36 +67,168 @@ function show() {
     await settle();
     flushSync();
   };
-  return { target, box, submit, type, choose, done };
+  const panel = () => target.querySelector<HTMLElement>("section");
+  return { target, box, button, type, press, choose, done, panel };
 }
+const checked = async (check: Partial<Check> = {}, props: Record<string, unknown> = {}) => {
+  api.importCheck.mockResolvedValue({ ...CHECK, ...check });
+  const screen = show(props);
+  screen.type("{}");
+  await screen.press("Check");
+  return screen;
+};
 
 describe("importing", () => {
-  it("imports once for two presses, then clears the box", async () => {
-    let answer = (_: unknown) => {};
-    api.importContent.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
-    const { box, submit, type, done } = show();
-    type("{}");
-    submit.click();
-    submit.click();
-    flushSync();
-    expect(api.importContent).toHaveBeenCalledTimes(1);
-    expect(submit.disabled).toBe(true);
-    answer({ added: 1, updated: 0, unchanged: 0, duplicates: 0 });
-    await settle();
-    flushSync();
+  it("saves nothing until the check is confirmed, then sends the checked text and seal", async () => {
+    const { box, press, done, panel, button } = await checked();
+    expect(api.importContent).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(panel()!.querySelector("h4"));
+    expect(button("Import 2 items").disabled).toBe(false);
+    await press("Import 2 items");
+    expect(api.importContent).toHaveBeenCalledWith("{}", false, false, "s1");
     expect(box.value).toBe("");
     expect(done).toHaveBeenCalledTimes(1);
+    expect(panel()!.textContent).toContain("Added 2");
+    expect(document.activeElement).toBe(panel()!.querySelector("h4"));
   });
 
-  it("keeps the text when the import is refused", async () => {
-    api.importContent.mockRejectedValue({ message: "no", details: [] });
-    const { box, submit, type } = show();
-    type("{}");
-    submit.click();
+  it("asks to create topics only when the check said one is new", async () => {
+    const { target, press } = await checked({ levels: [{ name: "Math", new: false }, { name: "Limits", new: true }], topic_id: null, similar: [["Math", "Limit"]] });
+    expect(target.textContent).toContain("new");
+    expect(target.textContent).toContain("Math › Limit");
+    await press("Import 2 items");
+    expect(api.importContent).toHaveBeenCalledWith("{}", true, false, "s1");
+  });
+
+  it("imports once for two presses", async () => {
+    let answer = (_: unknown) => {};
+    api.importContent.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const { button } = await checked();
+    button("Import 2 items").click();
+    button("Import 2 items").click();
+    flushSync();
+    expect(api.importContent).toHaveBeenCalledTimes(1);
+    expect(button("Import 2 items").disabled).toBe(true);
+    answer(REPORT);
+    await settle();
+  });
+
+  it("keeps Import off until replacing is ticked, and says what is lost", async () => {
+    const { target, button, press } = await checked({
+      added: 0,
+      replaced: 25,
+      replacements: [{ kind: "note", old: "Old", new: "New", edited: true }],
+      edited: 1,
+      lost: { notes: 2, statuses: 1, cards: 0 },
+      solved_lost: 1,
+      own_code_notes: 1,
+    });
+    expect(button("Import 25 items").disabled).toBe(true);
+    const why = target.querySelector(`#${button("Import 25 items").getAttribute("aria-describedby")}`)!;
+    expect(why.textContent).toContain("Tick the box");
+    for (const text of ["Old", "New", "edited by you", "and 24 more", "2 highlight notes will be deleted", "learning status of 1 highlight", "1 challenge loses", "cannot be undone"]) {
+      expect(target.textContent).toContain(text);
+    }
+    target.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
+    flushSync();
+    await press("Import 25 items");
+    expect(api.importContent).toHaveBeenCalledWith("{}", false, true, "s1");
+  });
+
+  it("blocks Import on a key of another type", async () => {
+    const { target, button } = await checked({ clashes: [{ key: "k", from: "card", to: "note" }] });
+    expect(button("Import 2 items").disabled).toBe(true);
+    expect(target.textContent).toContain("k: now a card, sent as a note");
+  });
+
+  it("offers no Import when nothing would change, and states repeats and code", async () => {
+    const nothing = await checked({ added: 0, unchanged: 2 });
+    expect(nothing.target.textContent).toContain("Nothing new to import.");
+    expect(nothing.button(/^Import \d/)).toBeUndefined();
+    const loud = await checked({ duplicates: 2, code_items: 1 });
+    expect(loud.target.textContent).toContain("2 added items repeat existing content.");
+    expect(loud.target.textContent).toContain("code that comes from outside");
+  });
+
+  it("says when the reply goes elsewhere than the topic chosen in step 1", async () => {
+    const topics = [{ id: 7, name: "Art", notes: 0, cards: 0, questions: 0, challenges: 0, drawings: 0, code: 0, due: 0, children: [] }];
+    const { target } = await checked({}, { topic: 7, topics });
+    expect(target.textContent).toContain("You chose Art in step 1.");
+  });
+
+  it("writes out invisible and turning characters in names", async () => {
+    const { target } = await checked({ levels: [{ name: "Math\u200B<img src=x>\u202E", new: true }] });
+    expect(target.textContent).toContain("Math⟨U+200B⟩<img src=x>⟨U+202E⟩");
+    expect(target.querySelector("img")).toBeNull();
+  });
+
+  it("drops the panel on an edit and ignores a late answer", async () => {
+    const { type, panel } = await checked();
+    type("{ }");
+    expect(panel()).toBeNull();
+    let answer = (_: unknown) => {};
+    api.importCheck.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const screen = show();
+    screen.type("a");
+    screen.button("Check").click();
+    screen.type("b");
+    answer(CHECK);
     await settle();
     flushSync();
+    expect(screen.panel()).toBeNull();
+  });
+
+  it("goes back to the text with Back", async () => {
+    const { box, press, panel } = await checked();
+    await press("Back");
+    expect(panel()).toBeNull();
     expect(box.value).toBe("{}");
-    expect(submit.disabled).toBe(false);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("checks again, unticked, when the data changed", async () => {
+    const { target, press, box } = await checked({ added: 0, replaced: 1 });
+    target.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
+    flushSync();
+    api.importContent.mockRejectedValue({ message: "raw", code: "changed_since_check", details: [] });
+    await press("Import 1 item");
+    expect(api.importCheck).toHaveBeenCalledTimes(2);
+    expect(target.querySelector("[role=alert]")!.textContent).toContain("changed since the check");
+    expect(target.querySelector<HTMLInputElement>("input[type=checkbox]")!.checked).toBe(false);
+    expect(box.value).toBe("{}");
+  });
+
+  it("shows a refusal with its lines and keeps the text", async () => {
+    api.importCheck.mockRejectedValue({ message: "no", details: ["items[0]: bad"] });
+    const { box, type, press, panel, target } = show();
+    type("{}");
+    await press("Check");
+    expect(panel()).toBeNull();
+    expect(target.querySelector("[role=alert]")!.textContent).toContain("items[0]: bad");
+    await press("Edit the text");
+    expect(document.activeElement).toBe(box);
+    expect(box.value).toBe("{}");
+  });
+
+  it("checks on Cmd or Ctrl+Enter, never imports, and ignores held or composing keys", async () => {
+    const { box, type, panel } = show();
+    const enter = (init: KeyboardEventInit) => {
+      box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init }));
+      flushSync();
+    };
+    enter({ metaKey: true });
+    type("{}");
+    enter({});
+    enter({ metaKey: true, repeat: true });
+    enter({ ctrlKey: true, isComposing: true });
+    expect(api.importCheck).not.toHaveBeenCalled();
+    enter({ ctrlKey: true });
+    await settle();
+    flushSync();
+    expect(panel()).not.toBeNull();
+    enter({ metaKey: true });
+    expect(api.importCheck).toHaveBeenCalledTimes(1);
+    expect(api.importContent).not.toHaveBeenCalled();
   });
 });
 
