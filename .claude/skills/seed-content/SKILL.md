@@ -29,11 +29,11 @@ Seeds are ordinary import payloads, loaded through the same `Db::import` as any 
 ## 3. Register it
 
 - Add `include_str!("../seeds/<name>.json")` to `SEEDS` in `crates/core/src/seed.rs`, in the order topics should be created.
-- Update the counts in `seeds_follow_the_contract` (`crates/core/tests/prototype.rs`): top-level topic names, children per topic, notes and questions. Change the numbers to the new exact values; do not loosen them.
+- Update the counts in `seeds_follow_the_contract` (`crates/core/tests/prototype.rs`): top-level topic names, children per topic, notes and questions. Change the numbers to the new exact values; do not loosen them. Challenges are not seeded, so their total (31) is asserted in `crates/core/tests/examples.rs` and `challenges.rs` instead.
 - Run `cargo test --locked` and the rest of the checks in `AGENTS.md`.
 
 ## 4. Know when seeds load
 
 - `seed_if_empty` imports them only when the database has no topics. Existing databases never get a new seed. To see it, use a new temporary `ATLAS_LEARN_DB` file.
-- There is no in-app way to add seeds to a database that already has content; say so if a user expects it.
+- Challenges are never seeded. The user adds the ones they want, to any profile, from **Add example challenges** on the Challenges page (`docs/challenges.md`). There is no in-app way to add the other seeds to a database that already has content; say so if a user expects it.
 - If users can see the new studies, update "What works today" in `README.md`.
