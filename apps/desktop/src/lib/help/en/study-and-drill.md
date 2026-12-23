@@ -15,7 +15,7 @@ The app comes with example coding challenges. They are not in your topics until 
 3. Tick the ones you want. There is also a box that selects them all, and one for each topic.
 4. Confirm with the button that shows how many you picked.
 
-Each challenge is added to the topic shown above it. One marked **In your library** is already there.
+Each challenge is added to the topic shown above it. One marked **In your library** is already somewhere in your topics.
 
 ## Drill
 

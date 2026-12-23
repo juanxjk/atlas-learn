@@ -15,7 +15,7 @@ O app vem com desafios de código de exemplo. Eles não ficam nos seus tópicos 
 3. Marque os que você quer. Há também uma caixa que seleciona todos e uma para cada tópico.
 4. Confirme no botão que mostra quantos você escolheu.
 
-Cada desafio é adicionado ao tópico mostrado acima dele. O que está marcado como **Na sua biblioteca** já está lá.
+Cada desafio é adicionado ao tópico mostrado acima dele. O que está marcado como **Na sua biblioteca** já está em algum dos seus tópicos.
 
 ## Praticar
 

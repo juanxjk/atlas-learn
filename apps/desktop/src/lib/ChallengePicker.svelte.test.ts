@@ -170,6 +170,41 @@ describe("the example picker", () => {
     expect(added).toHaveBeenCalledOnce();
   });
 
+  it("shows the notice on the page when closed early and the add succeeds", async () => {
+    const { target } = await open();
+    click(boxes(target)[0]);
+    let finish = (_count: number) => {};
+    api.addExampleChallenges.mockImplementation(() => new Promise<number>((resolve) => (finish = resolve)));
+    click(submit(target));
+    dialog(target)!.close();
+    flushSync();
+    finish(1);
+    await settle();
+    expect(target.querySelector("[role=status]")!.textContent).toBe("Added 1 example challenge.");
+  });
+
+  it("keeps the list, the error and the buttons when the reload after a failure fails too", async () => {
+    const { target } = await open();
+    click(boxes(target)[0]);
+    api.addExampleChallenges.mockRejectedValue({ message: "boom" });
+    api.exampleChallenges.mockRejectedValue({ message: "again" });
+    click(submit(target));
+    await settle();
+    expect(target.querySelector("dialog [role=alert]")!.textContent).toBe("boom");
+    expect(boxes(target).some((b) => b.checked)).toBe(true);
+    expect(submit(target).disabled).toBe(false);
+    expect(document.activeElement).toBe(submit(target));
+  });
+
+  it("does not add on Enter in a checkbox", async () => {
+    const { target } = await open();
+    for (const box of boxes(target).filter((b) => !b.disabled)) {
+      const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+      box.dispatchEvent(enter);
+      expect(enter.defaultPrevented).toBe(true);
+    }
+  });
+
   it("stays open on a failure, reloads both lists and keeps the ticks still possible", async () => {
     const { target, added } = await open();
     click(selectAll(target));

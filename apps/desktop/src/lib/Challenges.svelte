@@ -52,7 +52,7 @@
     <button class="btn" onclick={pick}><Plus size={16} /> {t("challenges.addExamples")}</button>
   </header>
   <p class="text-muted">{t("challenges.intro")}</p>
-  {#if error}<p class="text-bad">{error}</p>{/if}
+  {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
   {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
   {#if list?.length}
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2">

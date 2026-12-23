@@ -3,13 +3,13 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick as rendered } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { failure, type ExampleChallenge } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import { difficultyText } from "./judging";
-  import TagList from "./TagList.svelte";
+  import Tag from "./Tag.svelte";
 
   // The challenges that ship with the app, to choose which to add. Only their keys are sent back: the core adds its
   // own copy of each.
@@ -30,6 +30,7 @@
   let closed = false;
   const ticked = new SvelteSet<string>();
   let dialog: HTMLDialogElement;
+  let submit = $state<HTMLButtonElement>();
 
   onMount(() => {
     dialog.showModal();
@@ -74,6 +75,9 @@
         // The list on screen stays, with the error of the attempt.
       }
       busy = false;
+      // The disabled button lost the focus while adding.
+      await rendered();
+      submit?.focus();
     }
   }
 
@@ -100,7 +104,7 @@
     {:else}
       {#if open.length}
         <label class="mb-0 mt-3 flex items-center gap-2">
-          <input type="checkbox" class="check" disabled={busy} checked={all(open)} indeterminate={some(open)} onchange={(e) => tick(open, e.currentTarget.checked)} />
+          <input type="checkbox" class="check" disabled={busy} checked={all(open)} indeterminate={some(open)} onchange={(e) => tick(open, e.currentTarget.checked)} onkeydown={(e) => e.key === "Enter" && e.preventDefault()} />
           {t("challenges.pickSelectAll", { count: open.length })}
         </label>
       {:else}
@@ -123,6 +127,7 @@
                   checked={all(left)}
                   indeterminate={some(left)}
                   onchange={(e) => tick(left, e.currentTarget.checked)}
+                  onkeydown={(e) => e.key === "Enter" && e.preventDefault()}
                 />
                 {t("challenges.pickGroup")}
               </label>
@@ -132,10 +137,11 @@
             {#each entries as row (row.key)}
               <li>
                 <label class={["m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md px-1 py-1.5", !row.added && !busy && "cursor-pointer hover:bg-accent/10"]}>
-                  <input type="checkbox" class="check" disabled={row.added || busy} checked={ticked.has(row.key)} onchange={(e) => tick([row], e.currentTarget.checked)} />
+                  <!-- Enter would add at once, and items cannot be deleted: only the button submits. -->
+                  <input type="checkbox" class="check" disabled={row.added || busy} checked={ticked.has(row.key)} onchange={(e) => tick([row], e.currentTarget.checked)} onkeydown={(e) => e.key === "Enter" && e.preventDefault()} />
                   <span class={["min-w-0 flex-[1_1_9rem] [overflow-wrap:anywhere]", row.added && "text-muted"]}>{row.title}</span>
                   <span class={["text-xs", LEVEL[row.difficulty]]}>{difficultyText(row.difficulty)}</span>
-                  <TagList tags={row.tags} />
+                  {#each row.tags as tag}<Tag label={tag} />{/each}
                   {#if row.added}<small class="text-muted">{t("challenges.pickAdded")}</small>{/if}
                 </label>
               </li>
@@ -148,7 +154,7 @@
     <div class="actions mt-3">
       <button class="btn" type="button" disabled={busy} onclick={() => dialog.close()}>{loadError ? t("challenges.pickClose") : t("common.cancel")}</button>
       {#if !loadError}
-        <button class="btn-primary" disabled={busy || chosen.length === 0}>{t("challenges.pickAdd", { count: chosen.length })}</button>
+        <button class="btn-primary" bind:this={submit} disabled={busy || chosen.length === 0}>{t("challenges.pickAdd", { count: chosen.length })}</button>
       {/if}
     </div>
   </form>

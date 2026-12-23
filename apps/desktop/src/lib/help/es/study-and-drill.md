@@ -15,7 +15,7 @@ La app trae desafíos de código de ejemplo. No están en tus temas hasta que lo
 3. Marca los que quieras. También hay una casilla que los selecciona todos y otra para cada tema.
 4. Confirma con el botón que muestra cuántos elegiste.
 
-Cada desafío se añade al tema que aparece encima de él. El que dice **En tu biblioteca** ya está ahí.
+Cada desafío se añade al tema que aparece encima de él. El que dice **En tu biblioteca** ya está en alguno de tus temas.
 
 ## Practicar
 
