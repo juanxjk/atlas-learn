@@ -2,6 +2,29 @@
 
 Rust and Node are managed with asdf (`.tool-versions`).
 
+## Coding agents
+
+The project works with any coding agent. The rules are in `AGENTS.md` and the skills in `.agents/skills/`, one folder per skill. Model names are only in the `model-levels` skill. `.claude/skills` is a link to `.agents/skills` for Claude Code: edit and stage files under `.agents/skills`, because Git refuses a path beyond a link.
+
+| Agent | What it needs |
+| --- | --- |
+| Codex, GitHub Copilot | Nothing: they read `AGENTS.md` and `.agents/skills` |
+| Claude Code 2.1.281 or later | Reads `AGENTS.md` only when there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the folder or above it. The repository has none; if you keep a `CLAUDE.local.md`, the rules are not loaded |
+| Gemini CLI | Reads the skills; add `AGENTS.md` to `context.fileName` in its settings |
+| Any other | Open `AGENTS.md`; its table gives the path of each skill |
+
+Start an agent in the main checkout or a code worktree: `plans-*` and `documentation` worktrees hold these files only under `code/`.
+
+On Windows without symlink support, Git writes `.claude/skills` as a small text file and Claude Code lists no skills. To repair it, turn on Developer Mode, then:
+
+```sh
+git config core.symlinks true
+rm .claude/skills
+git checkout -- .claude/skills
+```
+
+A plain checkout does not repair it, and committing in that state would replace the link with a regular file.
+
 ## Reloading
 
 Run the app with `tauri dev` (`cargo tauri dev` with the Cargo CLI).

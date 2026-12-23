@@ -25,6 +25,8 @@ Setting `ATLAS_LEARN_DB` to a temporary file keeps your own data out of developm
 - `apps/desktop`: Svelte interface and the Tauri app in `src-tauri`
 - `prompts/`: system prompts for AI agents, kept in step with the import format
 
+Using a coding agent? Any one works: the rules are in [`AGENTS.md`](AGENTS.md), and [`docs/development.md`](docs/development.md#coding-agents) says what each needs.
+
 ## Making a change
 
 1. Branch from `dev`, named `feat/*`, `fix/*`, `docs/*` or `chore/*`.
