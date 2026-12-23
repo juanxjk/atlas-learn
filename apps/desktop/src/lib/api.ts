@@ -112,10 +112,9 @@ export interface UndoReport {
 }
 
 export type PromptLanguage = { preset: "en" | "pt-BR" | "es" } | { other: string };
-/** The command and settings entry that connect an AI agent to the open profile. */
+/** The settings entry that connects an AI agent to the open profile. */
 export interface AgentSetup {
   profile: string;
-  claude: string;
   config: string;
 }
 

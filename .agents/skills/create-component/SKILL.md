@@ -39,7 +39,7 @@ All study content is untrusted (it may come from an agent that read hostile page
 - Keep strings short and whole, never built from pieces. Variable parts are `{name}` parameters: `t("key", { name })`. Plurals use `key.one` and `key.other` and a `count` parameter. Dates and numbers go through `formatDate` and `formatNumber`. Code in a text uses backticks and `codeSpans(text)`; never `{@html}`.
 - Do not translate study content, code samples or proper names (Atlas Learn, Lua, JavaScript, Markdown, JSON). If one must stay as is, add it to the allowed list in `no-literal-text.test.ts`.
 - Keep the same wording for the same term across screens; copy it from the existing keys instead of inventing a new one.
-- Translation of plain labels may go to a small agent (Haiku) using the glossary in the existing dictionaries.
+- Translation of plain labels may go to a light-level agent (`model-levels`) using the glossary in the existing dictionaries.
 - For interface text, update `CHANGELOG.md` only for new screens or languages, and `docs/i18n.md` when the mechanism changes.
 
 ## Accessibility

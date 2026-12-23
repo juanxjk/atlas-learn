@@ -28,7 +28,7 @@ The Help section is the documentation for people using the app. Technical materi
 
 ## Translate it
 
-- Translate to `pt-BR` and `es` keeping the same structure: the same number of headings, list items, code spans and bold labels (the test fails otherwise). A small agent (Haiku) may draft, using the glossary in the existing dictionaries. Keep the same wording for the same term, keep every step and every warning.
+- Translate to `pt-BR` and `es` keeping the same structure: the same number of headings, list items, code spans and bold labels (the test fails otherwise). A light-level agent (`model-levels`) may draft, using the glossary in the existing dictionaries. Keep the same wording for the same term, keep every step and every warning.
 - Add the title key in all three dictionaries and an entry in `HELP`. New articles in a new language folder need the same slugs in every language.
 - A person reads the first drafts of a new area once; later changes can be reviewed in the PR.
 

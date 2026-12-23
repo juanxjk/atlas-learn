@@ -40,7 +40,7 @@ The app never sends your notes. An AI agent you use with it may send what it rea
 Atlas Learn calls no AI provider. Use the agent you already have to turn your material into notes, cards, questions, code files or coding challenges:
 
 - **Copy and paste:** the Import screen writes the instructions for your agent. Paste the reply back, and it is checked before anything is saved.
-- **MCP:** agents that support it, such as Claude Code, can search and add notes, cards and questions directly. They cannot delete, you can undo what they imported, and you switch their reading and writing on or off for each profile.
+- **MCP:** agents that support it can search and add notes, cards and questions directly. They cannot delete, you can undo what they imported, and you switch their reading and writing on or off for each profile.
 
 ## Languages
 

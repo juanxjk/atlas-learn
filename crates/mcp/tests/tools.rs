@@ -429,7 +429,7 @@ fn hostile_text_is_stored_and_returned_as_data() {
 
 #[test]
 fn the_batch_source_names_a_cleaned_client() {
-    assert_eq!(source_for("claude-code"), "mcp:claude-code");
+    assert_eq!(source_for("example-agent"), "mcp:example-agent");
     assert_eq!(source_for(""), "mcp:unknown");
     assert_eq!(source_for("\u{202E}  \n"), "mcp:unknown");
     let long = source_for(&"n".repeat(500));

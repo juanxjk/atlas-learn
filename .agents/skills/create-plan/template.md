@@ -55,14 +55,14 @@ Each row: the checklist item or check that covers it, or `n/a: <reason>`.
 | Concurrent access | WAL, busy timeout, short writes, `BEGIN IMMEDIATE` for imports, `PRAGMA data_version` refresh; only the app migrates | |
 | Destructive actions | Delete goes to trash, imports can be undone, reset and topic delete confirm with counts, not reachable through MCP | |
 | Privacy and network | No network calls, telemetry or AI provider calls; data stays local | |
-| Secrets | None in code, plans or logs; no `.env` or `.claude/settings.local.json` staged; signing keys only as CI secrets | |
+| Secrets | None in code, plans or logs; no `.env` or agent's local settings staged; signing keys only as CI secrets | |
 | Dependencies and licenses | Name, version, license of each new crate, package or bundled asset, read from its source; permissive only, anything copyleft, restricted or unverified is an open question for the user; compatible with the project's AGPL-3.0-or-later license; `cargo audit` or `cargo deny`, `pnpm audit` clean | |
 | Supply chain | `Cargo.lock` and `pnpm-lock.yaml` committed; versions pinned; no `curl \| sh`; package install scripts not allowed by default; toolchain from `.tool-versions` | |
 | CI | `permissions: contents: read`, actions pinned by commit SHA, no `pull_request_target`, no secrets in PR jobs. Confirmed only after an approved push | |
 
 ## Edge cases
 
-From the Opus `xhigh` review (`create-plan`, step 5). Each row is covered by a named test in an item's check, or says `skipped: <reason>`.
+From the independent high-level review (`model-levels`, extra high effort; a fresh agent, never yourself; `create-plan`, step 5). Each row is covered by a named test in an item's check, or says `skipped: <reason>`.
 
 | Scenario (input or steps) | Expected result | Test layer | Covered by |
 | --- | --- | --- | --- |
