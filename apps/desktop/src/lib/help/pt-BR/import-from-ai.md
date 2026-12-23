@@ -9,6 +9,8 @@ Você pode pedir a um agente de IA, como um chatbot, que prepare material de est
 3. Abra **Mais opções** se quiser definir o idioma, a dificuldade ou quantos itens vai receber.
 4. Escolha **Copiar instruções**, cole-as no seu agente de IA e envie.
 
+Para colocar o material em um tópico novo, escolha essa opção na lista de tópicos e digite o nome.
+
 ## Traga a resposta
 
 1. Copie a resposta do agente, usando o botão de copiar do bloco de código, para não vir nenhum caractere a mais.
@@ -22,4 +24,5 @@ Você pode pedir a um agente de IA, como um chatbot, que prepare material de est
 - Um tópico marcado como novo é criado quando você importa. Tópicos parecidos que você já tem aparecem, para você notar um erro de digitação.
 - Se itens forem substituídos, você precisa marcar uma caixa antes. Substituir sobrescreve suas mudanças e pode excluir as anotações, o estado de aprendizado e as ligações com cartões dos destaques. Não dá para desfazer.
 - Se seus dados mudarem enquanto você olha, nada é importado e você vê uma nova verificação.
+- Se uma resposta for recusada, **Copiar pedido de correção para a sua IA** dá uma mensagem que pede uma corrigida.
 - O material de estudo é salvo no idioma em que foi escrito.

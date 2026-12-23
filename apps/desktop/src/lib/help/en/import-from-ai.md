@@ -9,6 +9,8 @@ You can ask an AI agent, such as a chatbot, to prepare study material for you, t
 3. Open **More options** if you want to set the language, the difficulty or how many items you get.
 4. Choose **Copy instructions**, paste them into your AI agent and send them.
 
+To put the material in a new topic, choose it in the topic list and type its name.
+
 ## Bring back the reply
 
 1. Copy the agent's reply, using the copy button of its code block so no stray characters come along.
@@ -22,4 +24,5 @@ You can ask an AI agent, such as a chatbot, to prepare study material for you, t
 - A topic marked as new is created when you import. Similar topics you already have are listed, so you can spot a typo.
 - If items would be replaced, you have to tick a box first. Replacing overwrites your changes and can delete the notes, learning status and card links of highlights. It cannot be undone.
 - If your data changes while you are looking, nothing is imported and you see a new check.
+- If a reply is refused, **Copy a fix request for your AI** gives you a message that asks for a corrected one.
 - Study material is saved in the language it was written in.
