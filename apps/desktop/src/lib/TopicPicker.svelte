@@ -89,12 +89,14 @@
 
 <div class="relative flex flex-col gap-1" bind:this={wrapper} onfocusout={focusout}>
   <span id="{id}-label">{label}</span>
-  <button bind:this={button} type="button" class="btn justify-between! text-left" aria-haspopup="listbox" aria-expanded={open} aria-labelledby="{id}-label {id}-value" onclick={toggle}>
+  <button bind:this={button} type="button" class="btn justify-between! text-left" aria-haspopup="listbox" aria-expanded={open} aria-labelledby="{id}-label {id}-value" onmousedown={(event) => event.preventDefault()} onclick={toggle}>
     <span id="{id}-value" class="min-w-0 truncate">{#if Array.isArray(shown)}<bdi>{path(shown)}</bdi>{:else}{shown ?? none}{/if}</span>
     <ChevronDown size={16} aria-hidden="true" />
   </button>
   {#if open}
-    <div class="absolute left-0 right-0 top-full z-20 mt-1 rounded-lg border border-line bg-panel p-1 shadow-lg">
+    <!-- Pressing the scrollbar or a gap keeps the focus in the filter, so the list stays open. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="absolute left-0 right-0 top-full z-20 mt-1 rounded-lg border border-line bg-panel p-1 shadow-lg" onmousedown={(event) => { if (!(event.target instanceof HTMLInputElement)) event.preventDefault(); }}>
       <input
         class="field"
         type="text"
@@ -118,7 +120,6 @@
             role="option"
             aria-selected={i === at}
             class="cursor-pointer rounded-md px-2 py-1.5 [overflow-wrap:anywhere] aria-selected:bg-side aria-selected:text-accent"
-            onmousedown={(event) => event.preventDefault()}
             onmousemove={() => (active = i)}
             onclick={() => choose(option.value)}
           >

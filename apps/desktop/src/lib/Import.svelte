@@ -100,6 +100,8 @@
       if (json === text) json = "";
       checked = null;
       report = result;
+      // A question about losing the paste, left open, has nothing left to ask.
+      if (!json) unsaved.pending = null;
       done();
     } catch (e) {
       const refusal = failure(e);

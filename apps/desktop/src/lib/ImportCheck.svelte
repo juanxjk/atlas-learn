@@ -29,6 +29,8 @@
   let blocked = $derived(check.clashes.length ? t("import.check.clashBlocks") : check.replaced && !replace ? t("import.check.tickFirst") : "");
 
   const path = (names: string[]) => names.map(shownText).join(" › ");
+  /** A card's side may have several lines; the list shows it on one. */
+  const line = (text: string) => shownText(text.replace(/[\r\n\t]+/g, " "));
   const focus = (node: HTMLElement) => node.focus();
 </script>
 
@@ -75,7 +77,7 @@
       <ul class="m-0">
         {#each check.replacements as item, i (i)}
           <li>
-            <bdi>{shownText(item.old)}</bdi><span aria-hidden="true"> → </span><span class="sr-only"> {t("import.check.becomes")} </span><bdi>{shownText(item.new)}</bdi>
+            <bdi>{line(item.old)}</bdi><span aria-hidden="true"> → </span><span class="sr-only"> {t("import.check.becomes")} </span><bdi>{line(item.new)}</bdi>
             {#if item.edited}<span class="text-bad"> ({t("import.check.edited")})</span>{/if}
           </li>
         {/each}
@@ -99,7 +101,8 @@
   <div class="actions m-0">
     <button type="button" class="btn" disabled={busy} onclick={back}>{t("import.check.back")}</button>
     {#if changes || check.clashes.length}
-      <button type="button" class="btn-primary" disabled={busy || !!blocked} aria-describedby={blocked ? `${id}-why` : undefined} onclick={() => confirm(replace)}>
+      <!-- Blocked, not disabled: the keyboard still reaches it, so the reason is read out. -->
+      <button type="button" class="btn-primary aria-disabled:cursor-default aria-disabled:opacity-50" disabled={busy} aria-disabled={blocked ? true : undefined} aria-describedby={blocked ? `${id}-why` : undefined} onclick={() => blocked || confirm(replace)}>
         {t("import.check.confirm", { count: changes })}
       </button>
     {/if}

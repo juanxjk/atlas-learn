@@ -133,7 +133,9 @@ describe("importing", () => {
       solved_lost: 1,
       own_code_notes: 1,
     });
-    expect(button("Import 25 items").disabled).toBe(true);
+    expect(button("Import 25 items").getAttribute("aria-disabled")).toBe("true");
+    await press("Import 25 items");
+    expect(api.importContent).not.toHaveBeenCalled();
     const why = target.querySelector(`#${button("Import 25 items").getAttribute("aria-describedby")}`)!;
     expect(why.textContent).toContain("Tick the box");
     for (const text of ["Old", "New", "edited by you", "and 24 more", "2 highlight notes will be deleted", "learning status of 1 highlight", "1 challenge loses", "cannot be undone"]) {
@@ -147,7 +149,7 @@ describe("importing", () => {
 
   it("blocks Import on a key of another type", async () => {
     const { target, button } = await checked({ clashes: [{ key: "k", from: "card", to: "note" }] });
-    expect(button("Import 2 items").disabled).toBe(true);
+    expect(button("Import 2 items").getAttribute("aria-disabled")).toBe("true");
     expect(target.textContent).toContain("k: now a card, sent as a note");
   });
 
@@ -232,6 +234,14 @@ describe("importing", () => {
     writeText.mockRejectedValue(new Error("refused"));
     await press("Copied");
     expect(target.querySelector("pre")!.textContent).toBe("please fix");
+  });
+
+  it("keeps the fix request of a refusal that has a translated code", async () => {
+    api.importCheck.mockRejectedValue({ message: "raw", code: "not_json", params: { line: "1", column: "2" }, details: [], fix: "please fix" });
+    const { type, press, button } = show();
+    type("{");
+    await press("Check");
+    expect(button("Copy a fix request for your AI")).toBeDefined();
   });
 
   it("offers no fix request without one, and the panel offers it for a type clash", async () => {
