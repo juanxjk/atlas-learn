@@ -27,7 +27,7 @@ Example: `feat(core): validate multiple-choice questions`
 1. Check where you are: `git branch --show-current` and `git worktree list`. Commit on the branch the work belongs to, in its worktree (`AGENTS.md`, "Git and branches"). Never commit to `dev` by accident, and never to a branch whose work is already merged into `dev` (look for its merge in `git log --merges --oneline dev`; a new branch with no commits yet also shows in `git branch --merged dev`, which is fine); start a new branch instead. Plan ticks go on the `plans-*` branch.
 2. Check what changed with `git status` and `git diff`. Technical docs are in `docs/`, on the same branch as the code; plans are in the `worktrees/plans-<topic>` worktree.
 3. Group the changes so each commit holds one logical change.
-4. Stage files by name. Never stage secrets or local settings such as `.claude/settings.local.json`.
+4. Stage files by name. Never stage secrets or any agent's local settings.
 5. Commit with `<type>(<optional scope>): <description>`. Follow "Format" above. Never add an AI co-author or "Generated with" line.
 6. Confirm with `git log --oneline -5` and `git status`.
 
