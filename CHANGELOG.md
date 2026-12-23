@@ -82,6 +82,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- For contributors: skills moved to `.agents/skills`, so any coding agent can use them; Claude Code reads them through a link.
 - For contributors: detailed agent instructions now live in their skills, and AGENTS.md links to them.
 - Item cards in a topic look lighter, with a round learned button and a quiet footer for their actions.
 - A clearer form for creating topics and subtopics, with a visible label and Create and Cancel buttons.

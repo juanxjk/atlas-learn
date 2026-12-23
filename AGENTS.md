@@ -72,19 +72,19 @@ The detailed steps and rules for each kind of work live in a skill. Before doing
 
 | When | Skill |
 | --- | --- |
-| Making any commit (types, format, length) | `semantic-commit`: `.claude/skills/semantic-commit/SKILL.md` |
-| Before any implementation work: write a plan and get it approved | `create-plan`: `.claude/skills/create-plan/SKILL.md` |
-| A plan's code is merged: digest, archive and clean up the plan | `digest-plan`: `.claude/skills/digest-plan/SKILL.md` |
-| Merging a branch into `dev`, and removing merged branches and worktrees | `land-on-dev`: `.claude/skills/land-on-dev/SKILL.md` |
-| Opening a pull request | `create-pr`: `.claude/skills/create-pr/SKILL.md` |
-| After anything lands on `dev`, or when using the `documentation` branch | `sync-documentation`: `.claude/skills/sync-documentation/SKILL.md` |
-| Writing user help, for any change people see in the app | `write-help-article`: `.claude/skills/write-help-article/SKILL.md` |
-| Releasing to `main`, changing the version or building installers | `release`: `.claude/skills/release/SKILL.md` |
-| Running or restarting the app, or while it runs and you change code | `run-app`: `.claude/skills/run-app/SKILL.md` |
-| Checking an interface change before calling it done | `verify-ui`: `.claude/skills/verify-ui/SKILL.md` |
-| Writing a component, or adding or changing interface text | `create-component`: `.claude/skills/create-component/SKILL.md` |
-| Writing tests | `create-test`: `.claude/skills/create-test/SKILL.md` |
-| Adding or changing a Tauri command | `add-tauri-command`: `.claude/skills/add-tauri-command/SKILL.md` |
-| Changing the SQLite schema or stored JSON | `change-database-schema`: `.claude/skills/change-database-schema/SKILL.md` |
-| Changing the import format, prompts or MCP tools, or adding a feature agents could use | `contract-sync`: `.claude/skills/contract-sync/SKILL.md` |
-| Adding or changing shipped example studies or coding challenges | `seed-content`: `.claude/skills/seed-content/SKILL.md` |
+| Making any commit (types, format, length) | `semantic-commit`: `.agents/skills/semantic-commit/SKILL.md` |
+| Before any implementation work: write a plan and get it approved | `create-plan`: `.agents/skills/create-plan/SKILL.md` |
+| A plan's code is merged: digest, archive and clean up the plan | `digest-plan`: `.agents/skills/digest-plan/SKILL.md` |
+| Merging a branch into `dev`, and removing merged branches and worktrees | `land-on-dev`: `.agents/skills/land-on-dev/SKILL.md` |
+| Opening a pull request | `create-pr`: `.agents/skills/create-pr/SKILL.md` |
+| After anything lands on `dev`, or when using the `documentation` branch | `sync-documentation`: `.agents/skills/sync-documentation/SKILL.md` |
+| Writing user help, for any change people see in the app | `write-help-article`: `.agents/skills/write-help-article/SKILL.md` |
+| Releasing to `main`, changing the version or building installers | `release`: `.agents/skills/release/SKILL.md` |
+| Running or restarting the app, or while it runs and you change code | `run-app`: `.agents/skills/run-app/SKILL.md` |
+| Checking an interface change before calling it done | `verify-ui`: `.agents/skills/verify-ui/SKILL.md` |
+| Writing a component, or adding or changing interface text | `create-component`: `.agents/skills/create-component/SKILL.md` |
+| Writing tests | `create-test`: `.agents/skills/create-test/SKILL.md` |
+| Adding or changing a Tauri command | `add-tauri-command`: `.agents/skills/add-tauri-command/SKILL.md` |
+| Changing the SQLite schema or stored JSON | `change-database-schema`: `.agents/skills/change-database-schema/SKILL.md` |
+| Changing the import format, prompts or MCP tools, or adding a feature agents could use | `contract-sync`: `.agents/skills/contract-sync/SKILL.md` |
+| Adding or changing shipped example studies or coding challenges | `seed-content`: `.agents/skills/seed-content/SKILL.md` |
