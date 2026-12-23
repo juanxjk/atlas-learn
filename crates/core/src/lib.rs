@@ -52,6 +52,8 @@ pub enum Error {
     },
     #[error("the prompt option \"{0}\" is not valid")]
     PromptOption(&'static str),
+    #[error("the data changed since it was checked, so nothing was imported")]
+    Changed,
 }
 
 impl Error {
@@ -68,6 +70,7 @@ impl Error {
             Error::Json(_) => "unreadable_data",
             Error::Scheduling(_) => "scheduling",
             Error::PromptOption(_) => "prompt_option",
+            Error::Changed => "changed_since_check",
             Error::NotJson {
                 copied_from_chat: true,
                 ..
@@ -88,7 +91,9 @@ impl Error {
             Error::NotJson { line, column, .. } => {
                 vec![("line", line.to_string()), ("column", column.to_string())]
             }
-            Error::Invalid(_) | Error::ExistingKeys(_) | Error::Rejected(_) => Vec::new(),
+            Error::Invalid(_) | Error::ExistingKeys(_) | Error::Rejected(_) | Error::Changed => {
+                Vec::new()
+            }
         }
     }
 
@@ -123,6 +128,7 @@ mod tests {
             Error::Json(serde_json::from_str::<u8>("x").unwrap_err()),
             Error::Scheduling("x".into()),
             Error::PromptOption("language"),
+            Error::Changed,
             Error::NotJson {
                 line: 1,
                 column: 1,

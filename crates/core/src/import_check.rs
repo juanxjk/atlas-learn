@@ -6,9 +6,9 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::Serialize;
 
-use crate::db::ImportOptions;
+use crate::db::{ImportOptions, ImportReport};
 use crate::format::{self, Item};
-use crate::{Db, Result};
+use crate::{Db, Error, Result};
 
 /// Most replaced items and type clashes listed. The totals always count all of them.
 pub const MAX_LISTED: usize = 20;
@@ -199,6 +199,40 @@ pub(crate) fn cut(text: &str) -> String {
 }
 
 impl Db {
+    /// Imports a payload only if it still does what [`Db::check_import`] said, by the seal of that
+    /// check. Any difference, in the profile or in the payload, saves nothing.
+    pub fn import_checked(
+        &mut self,
+        payload: &format::Payload,
+        source: &str,
+        options: ImportOptions,
+        seal: &str,
+        now: i64,
+    ) -> Result<ImportReport> {
+        let shared = self.shared;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut trace = Trace::default();
+        // A missing topic or a refusal here is a difference too: the check would have said it.
+        let applied =
+            crate::db::apply(&tx, shared, payload, source, options, now, Some(&mut trace))
+                .map_err(|error| match error {
+                    Error::MissingTopic { .. } | Error::Rejected(_) => Error::Changed,
+                    other => other,
+                })?;
+        if !applied.blocked.is_empty() || trace.seal(payload, applied.report.duplicates)? != seal {
+            return Err(Error::Changed);
+        }
+        if !trace.clashes.is_empty() {
+            return Err(Error::Rejected(
+                "a key belongs to an item of another type".into(),
+            ));
+        }
+        tx.commit()?;
+        Ok(applied.report)
+    }
+
     /// What importing the payload would do if missing topics were created and existing keys
     /// replaced. It runs the import and rolls it back, so it takes the write lock as long as an
     /// import would, and nothing is ever saved.

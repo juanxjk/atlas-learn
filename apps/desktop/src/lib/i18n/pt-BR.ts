@@ -148,6 +148,7 @@ export const ptBR: Record<Entry, string> = {
   "export.working": "Salvando…",
   "export.hint": "Salva o seu próprio conteúdo numa pasta que você pode publicar como repositório público do GitHub. O conteúdo que veio com o app ou de um estudo do GitHub fica de fora.",
   "export.done": "{items} itens salvos em {files} arquivos em {folder}. Para compartilhar, publique essa pasta como repositório público do GitHub.",
+  "error.changed_since_check": "Seus dados mudaram desde a verificação, por isso nada foi importado. Veja a nova verificação.",
   "error.export_empty": "Você ainda não tem nada seu para compartilhar. O conteúdo que veio com o app ou de um estudo do GitHub não é exportado.",
   "error.export_too_many_files": "Este perfil tem tópicos com conteúdo demais, ou conteúdo demais no total, para compartilhar como um estudo (o limite é 200 arquivos).",
   "error.export_too_big": "Este perfil é grande demais para compartilhar como um estudo (o limite é 50 MB).",

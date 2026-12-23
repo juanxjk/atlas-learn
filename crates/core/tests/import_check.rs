@@ -333,3 +333,115 @@ fn import_check_fails_and_writes_nothing_while_another_program_is_writing() {
     other.execute_batch("ROLLBACK").unwrap();
     assert!(file.db.is_empty().unwrap());
 }
+
+/// The check of `incoming`, then whatever happens, then the import held to that check.
+fn after(file: &mut File, incoming: &Payload, meanwhile: impl FnOnce(&mut Db)) -> Error {
+    let check = file.db.check_import(incoming).unwrap();
+    let mut other = Db::open(&file.dir.join("atlas.db")).unwrap();
+    meanwhile(&mut other);
+    let before = file.rows();
+    let error = file
+        .db
+        .import_checked(incoming, "app", ALL, &check.seal, NOW)
+        .unwrap_err();
+    assert_eq!(file.rows(), before);
+    error
+}
+
+#[test]
+fn import_seal_lets_the_checked_import_through() {
+    let mut file = File::new();
+    store(&mut file.db, &["T"], &[card("a", "1")]);
+    let incoming = payload(&["T", "New"], &[card("a", "2"), keyless("q")]);
+    let check = file.db.check_import(&incoming).unwrap();
+    // Writing elsewhere changes nothing the check said.
+    store(&mut file.db, &["Elsewhere"], &[keyless("z")]);
+    let report = file
+        .db
+        .import_checked(&incoming, "app", ALL, &check.seal, NOW)
+        .unwrap();
+    assert_eq!((report.added, report.updated), (2, 0));
+}
+
+#[test]
+fn import_seal_refuses_items_added_twice() {
+    let mut file = File::new();
+    let incoming = payload(&["T"], &[keyless("1"), keyless("2"), keyless("3")]);
+    store(&mut file.db, &["T"], &[card("x", "1")]);
+    let error = after(&mut file, &incoming, |other| {
+        store(other, &["T"], &[keyless("1"), keyless("2"), keyless("3")]);
+    });
+    assert!(matches!(error, Error::Changed), "{error}");
+}
+
+#[test]
+fn import_seal_refuses_swapped_and_newer_items() {
+    let mut file = File::new();
+    store(&mut file.db, &["T"], &[card("a", "old"), card("b", "new")]);
+    let incoming = payload(&["T"], &[card("a", "new"), card("b", "new")]);
+    let error = after(&mut file, &incoming, |other| {
+        store(other, &["T"], &[card("a", "new"), card("b", "old")]);
+    });
+    assert!(matches!(error, Error::Changed), "{error}");
+    let error = after(&mut file, &incoming, |other| {
+        store(other, &["T"], &[card("b", "newest")]);
+    });
+    assert!(matches!(error, Error::Changed), "{error}");
+}
+
+#[test]
+fn import_seal_refuses_a_renamed_parent_without_making_it_again() {
+    let mut file = File::new();
+    store(&mut file.db, &["Math", "Calculus"], &[keyless("seed")]);
+    let calculus: i64 = file
+        .raw()
+        .query_row("SELECT id FROM topics WHERE name = 'Calculus'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    let incoming = payload(&["Math", "Calculus", "Limits"], &[keyless("q")]);
+    let error = after(&mut file, &incoming, |other| {
+        other.rename_topic(calculus, "Analysis").unwrap();
+    });
+    assert!(matches!(error, Error::Changed), "{error}");
+}
+
+#[test]
+fn import_seal_gives_one_error_for_every_difference() {
+    let mut file = File::new();
+    store(&mut file.db, &["T"], &[card("seed", "1")]);
+    let topic: i64 = file
+        .raw()
+        .query_row("SELECT id FROM topics", [], |r| r.get(0))
+        .unwrap();
+    // A key appears with other content, then another type takes a key, then the topic goes.
+    let error = after(&mut file, &payload(&["T"], &[card("k", "mine")]), |other| {
+        store(other, &["T"], &[card("k", "theirs")]);
+    });
+    assert!(matches!(error, Error::Changed), "{error}");
+    let error = after(&mut file, &payload(&["T"], &[card("n", "mine")]), |other| {
+        store(other, &["T"], &[note("n", "x")]);
+    });
+    assert!(matches!(error, Error::Changed), "{error}");
+    let incoming = payload(&["T"], &[keyless("late")]);
+    let check = file.db.check_import(&incoming).unwrap();
+    file.db.rename_topic(topic, "Gone").unwrap();
+    let options = ImportOptions::default();
+    let error = file
+        .db
+        .import_checked(&incoming, "app", options, &check.seal, NOW)
+        .unwrap_err();
+    assert!(matches!(error, Error::Changed), "{error}");
+}
+
+#[test]
+fn import_seal_belongs_to_the_text_that_was_checked() {
+    let mut db = Db::in_memory().unwrap();
+    let check = db.check_import(&payload(&["T"], &[keyless("a")])).unwrap();
+    let other = payload(&["T"], &[keyless("b")]);
+    let error = db
+        .import_checked(&other, "app", ALL, &check.seal, NOW)
+        .unwrap_err();
+    assert!(matches!(error, Error::Changed), "{error}");
+    assert!(db.is_empty().unwrap());
+}

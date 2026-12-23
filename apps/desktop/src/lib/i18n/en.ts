@@ -148,6 +148,7 @@ export const en = {
   "export.working": "Saving…",
   "export.hint": "Saves your own content as a folder you can publish as a public GitHub repository. Content that came with the app or from a GitHub study is left out.",
   "export.done": "Saved {items} items in {files} files to {folder}. To share it, publish that folder as a public GitHub repository.",
+  "error.changed_since_check": "Your data changed since the check, so nothing was imported. Look at the new check.",
   "error.export_empty": "There is nothing of yours to share yet. Content that came with the app or from a GitHub study is not exported.",
   "error.export_too_many_files": "This profile has too many topics with content, or too much of it, to share as one study (the limit is 200 files).",
   "error.export_too_big": "This profile is too big to share as one study (the limit is 50 MB).",
