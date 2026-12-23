@@ -4,7 +4,7 @@ Rust and Node are managed with asdf (`.tool-versions`).
 
 ## Coding agents
 
-The project works with any coding agent. The rules are in `AGENTS.md` and the skills in `.agents/skills/`, one folder per skill. Model names are only in the `model-levels` skill. `.claude/skills` is a link to `.agents/skills` for Claude Code: edit and stage files under `.agents/skills`, because Git refuses a path beyond a link.
+The project works with any coding agent. The rules are in `AGENTS.md` and the skills in `.agents/skills/`, one folder per skill. Model names are only in the `model-levels` skill. Where an agent looks only in a folder of its own, a link there points to `.agents/skills` (`.claude/skills`): edit and stage files under `.agents/skills`, because Git refuses a path beyond a link.
 
 | Agent | What it needs |
 | --- | --- |

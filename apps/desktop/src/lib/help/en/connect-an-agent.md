@@ -1,11 +1,11 @@
 # Connect an AI agent (MCP)
 
-Agents that support MCP, such as Claude Code, can work with Atlas Learn directly. They read and search your topics and add notes, cards and multiple-choice questions, without any copying and pasting. Atlas Learn itself never calls an AI.
+Agents that support MCP can work with Atlas Learn directly. They read and search your topics and add notes, cards and multiple-choice questions, without any copying and pasting. Atlas Learn itself never calls an AI.
 
 ## Connect one
 
 1. Open **Settings** and choose the **AI agents** tab.
-2. Choose **Copy** under the command for Claude Code, and run it in your terminal. For other agents, copy the settings entry instead.
+2. Choose **Copy** and add the entry to your agent's MCP settings. If your agent asks for a command instead, use the `command` and `args` values of the entry.
 3. Ask your agent to prepare material. It appears in Atlas Learn as it is added.
 
 ## Stay in control
