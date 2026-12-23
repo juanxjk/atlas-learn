@@ -7,5 +7,6 @@ dist/
 # Links to the skills made by scripts/link-skills.mjs
 /.*/skills
 !/.agents/skills
+/.agents/linked
 # Local agent and editor settings
 /.*/settings*.json
