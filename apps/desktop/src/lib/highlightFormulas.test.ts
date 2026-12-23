@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { countOccurrences, erase, paint, paintEvery, paintWords, splitMarker, wordCount } from "./highlightEdits";
+import { masks, parseMarkers } from "./highlightSyntax";
+
+const SENTENCE = "The form $ax + b = 0$, with $a \\neq 0$. It gives $x = -\\frac{b}{a}$.";
+const body = (edit: ReturnType<typeof paint>) => (edit.ok ? edit.body : edit.reason);
+const all = (text: string) => body(paint(text, 0, text.length));
+/** Paints the source range that runs from the start of `from` to the end of `to`. */
+const over = (text: string, from: string, to = from) => body(paint(text, text.indexOf(from), text.indexOf(to) + to.length));
+
+describe("painting over inline formulas", () => {
+  it("makes one highlight of a sentence with formulas, and erasing gives the source back", () => {
+    const painted = all(SENTENCE);
+    expect(painted).toBe(`==${SENTENCE}==`);
+    expect(body(erase(painted, 0, painted.length))).toBe(SENTENCE);
+  });
+
+  it.each([
+    ["The $n$th term", "The", "$n$", "==The $n$th== term"],
+    ["a 2$x$ b", "$x$", "b", "a ==2$x$ b=="],
+    ["see $\\url{https://x.y/z}$, now", "see", "now", "==see $\\url{https://x.y/z}$, now=="],
+    ["a $x$, b", "$x$", "$x$", "a ==$x$,== b"],
+    ["a ($x$) b", "$x$", "$x$", "a ==($x$)== b"],
+    ["$a$$b$", "$a$", "$a$", "==$a$==$b$"],
+    ["_$a_1$ b_ c", "$a_1$", "b", "_==$a_1$ b==_ c"],
+    ["**$x$** y", "$x$", "$x$", "**==$x$==** y"],
+    ["a $$x$$ b", "a", "b", "==a== $$x$$ ==b=="],
+  ])("paints %s from %s to %s", (text, from, to, expected) => {
+    expect(over(text, from, to)).toBe(expected);
+  });
+
+  it("never writes a marker across a table cell", () => {
+    const table = "| costs $5 | or $10 |\n| --- | --- |";
+    for (const m of parseMarkers(all(table))) expect(all(table).slice(m.textFrom, m.textTo)).not.toContain("|");
+  });
+
+  it("takes a formula whole when erasing part of it", () => {
+    const text = "==a $x+y$ b==";
+    expect(body(erase(text, text.indexOf("+"), text.indexOf("+") + 1))).toBe("==a== $x+y$ ==b==");
+  });
+
+  it("breaks words at formulas", () => {
+    const text = "==area $x^2$ grows=={id=aaaa}";
+    expect(body(splitMarker(text, 0))).toBe("==area=={id=aaaa} $x^2$ ==grows==");
+    expect(splitMarker("==area $x^2$==", 0).ok).toBe(false);
+    let n = 0;
+    expect(body(paintWords("area $x^2$ grows", 0, 16, "", () => `id${n++}x`))).toBe("==area=={id=id0x} $x^2$ ==grows=={id=id1x}");
+    expect(wordCount("$a+b$")).toBe(0);
+    expect(wordCount("area $x^2$")).toBe(1);
+  });
+
+  it("highlights all of a word outside formulas, and whole formulas as written", () => {
+    expect(countOccurrences("Tea and $tea$", "tea")).toBe(1);
+    expect(countOccurrences("$X$ and $x$", "$x$")).toBe(1);
+    expect(countOccurrences("a $x$ b, a $x$ b", "a $x$ b")).toBe(2);
+    expect(body(paintEvery("$n$ and the $n$th", "$n$"))).toBe("==$n$== and the $n$th");
+  });
+
+  it("keeps the text of random notes and never cuts a formula", () => {
+    const parts = ["$x$", "$a*b$", "$", "a", "b", " ", " ", ".", ",", "*", "_", "\n", "`c`", "| ", "2"];
+    let seed = 3;
+    const r = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (let k = 0; k < 4_000; k++) {
+      const text = Array.from({ length: 2 + Math.floor(r() * 12) }, () => parts[Math.floor(r() * parts.length)]).join("");
+      const from = Math.floor(r() * text.length);
+      const to = from + 1 + Math.floor(r() * (text.length - from));
+      const edit = paint(text, from, to);
+      if (!edit.ok) continue;
+      let plain = "";
+      let at = 0;
+      const { formula } = masks(edit.body);
+      for (const m of parseMarkers(edit.body)) {
+        plain += edit.body.slice(at, m.from) + edit.body.slice(m.textFrom, m.textTo);
+        at = m.to;
+        for (const edge of [m.from, m.to]) expect(formula[edge] && formula[edge - 1] === formula[edge], `${JSON.stringify(text)} ${from} ${to}`).toBeFalsy();
+      }
+      expect(plain + edit.body.slice(at), JSON.stringify(text)).toBe(text);
+    }
+  });
+});

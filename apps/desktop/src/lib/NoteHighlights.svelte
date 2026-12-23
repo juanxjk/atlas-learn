@@ -556,7 +556,7 @@
     const touching = where ? overlapping(where.from, where.to) : [];
     // The status of the highlight the selection is in, which To learn and Known show as pressed.
     const inside = where ? markers.find((m) => m.textFrom <= where.from && where.to <= m.textTo) : undefined;
-    pop = placed(range.getBoundingClientRect(), { overlapping: touching, every: every > 1 ? every : undefined, text, words: !!where && touching.length === 0 && wordCount(range.toString()) > 1, status: statusOf(inside), inside: !!inside });
+    pop = placed(range.getBoundingClientRect(), { overlapping: touching, every: every > 1 ? every : undefined, text, words: !!where && touching.length === 0 && wordCount(source.slice(where.from, where.to)) > 1, status: statusOf(inside), inside: !!inside });
   }
 
   function openPanel(index: number, rect: DOMRect) {
