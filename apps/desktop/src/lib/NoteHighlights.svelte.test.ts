@@ -1013,6 +1013,28 @@ describe("painting over highlights that keep something", () => {
     named(target, "Confirm").click();
     await settle();
     expect(lastBody()).toBe("==tea and cake now=={id=aaaa}");
+    api.setHighlightNotes.mockClear();
+    [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo")!.click();
+    await settle();
+    expect(lastBody()).toBe("==tea=={id=aaaa} and ==cake=={id=bbbb} now");
+    expect(api.setHighlightNotes.mock.calls.flatMap((c) => c[1])).toContainEqual({ id: "bbbb", note: "two", status: "" });
+  });
+
+  it.each([
+    ["==a b c==\nnext line", "c", "next", /^==a b== ==c=={id=(\w+)}\n==next== line$/],
+    ["==1. tea pot=={id=bbbb} and more", "tea", "more", /^==1\.=={id=bbbb} ==tea pot and more=={id=(\w+)}$/],
+  ])("Known gives the status to the newly painted highlight: %j", async (text, from, to, expected) => {
+    api.highlightNotes.mockResolvedValueOnce([{ id: "bbbb", note: "mine" }]);
+    const target = await open(text);
+    selectText(target, from, to);
+    api.setHighlightNotes.mockClear();
+    named(target, "Known").click();
+    await settle();
+    const written = api.setHighlightNotes.mock.calls.flatMap((c) => c[1]);
+    const body = lastBody()!;
+    const id = expected.exec(body)?.[1];
+    expect(id, body).toBeTruthy();
+    expect(written).toEqual([{ id, status: "known" }]);
   });
 
   it("does nothing when the text changed while the question waited", async () => {

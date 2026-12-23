@@ -5,7 +5,8 @@ import { type HighlightColor, MAX_MARKERS, formatAttributes, masks, newHighlight
 
 /** A highlight cut in two keeps its id on the first piece; the second gets a new one, and its note is a copy of the first one's. */
 export type Copy = { from: string; to: string };
-export type Edit = { ok: true; body: string; count: number; copies: Copy[] } | { ok: false; reason: "none" | "limit" | "touching" | "invalid" };
+/** `at`: for a paint, where the first of what was painted starts in the text without marker syntax. */
+export type Edit = { ok: true; body: string; count: number; copies: Copy[]; at?: number } | { ok: false; reason: "none" | "limit" | "touching" | "invalid" };
 
 /** A highlight in the "plain" text: the source with every marker's `==` and attribute block taken out. */
 interface Span {
@@ -280,7 +281,8 @@ function paintPlain(plain: string, spans: Span[], ranges: [number, number][], co
     next = carve(next, span.a, span.b);
     next.push(span);
   }
-  return build(plain, tidy(plain, next));
+  const edit = build(plain, tidy(plain, next));
+  return edit.ok ? { ...edit, at: fresh[0].a } : edit;
 }
 
 /**

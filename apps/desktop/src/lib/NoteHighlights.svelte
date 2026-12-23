@@ -504,15 +504,12 @@
     await loading;
     if (source !== before) return refuse(t("phrases.cannotHere"));
     const painted = paint(source, from, to, defaultColor.value, heldIds());
-    const [start, end] = [plainPosition(source, from), plainPosition(source, to)];
-    const old = plainSpans(source);
     const run = async () => {
       if (!painted.ok) return void (await apply(painted, "added", 1));
       const after = parseMarkers(painted.body);
-      // The new highlight: the first in the selection that is not what was left of an old one. It gets the status at once.
-      const index = plainSpans(painted.body).findIndex(
-        (s) => s.b > start && s.a < end && !old.some((o) => o.id === s.id && o.a <= s.a && s.b <= o.b && s.b - s.a < o.b - o.a),
-      );
+      // The new highlight is the one that holds where the painting starts. It gets the status at once.
+      const at = painted.at ?? 0;
+      const index = plainSpans(painted.body).findIndex((s) => s.a <= at && at < s.b);
       if (index < 0) return void (await apply(painted, "added", 1));
       // It may have taken over the id of one it painted over.
       const own = after[index].id;
@@ -563,7 +560,7 @@
       const chosen = window.getSelection();
       const now = chosen && chosen.rangeCount > 0 && !chosen.isCollapsed ? chosen.getRangeAt(0) : undefined;
       const asked = pop.merge.range;
-      if (!now || (asked && now.compareBoundaryPoints(Range.START_TO_START, asked) === 0 && now.compareBoundaryPoints(Range.END_TO_END, asked) === 0)) return;
+      if (!now || !asked || (now.compareBoundaryPoints(Range.START_TO_START, asked) === 0 && now.compareBoundaryPoints(Range.END_TO_END, asked) === 0)) return;
     }
     if (event instanceof KeyboardEvent && (event.key === "Delete" || event.key === "Backspace")) return;
     if (event?.target instanceof Element && event.target.closest("[role=toolbar]")) return;

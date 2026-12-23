@@ -135,12 +135,23 @@ describe("what the review found", () => {
     expect(body(paint(text, 0, text.indexOf("pot") + 3, "", new Set(["aaaa"])))).toBe("==tea and pot/cup=={id=aaaa}");
   });
 
-  it("answers quickly on repeated words and formulas", () => {
-    for (const [unit, needle] of [["$x$ ", "$x$"], ["$](x$ ", "$](x$"], ["point $y$ ", "point"]]) {
-      const text = unit.repeat(Math.floor(20_000 / unit.length));
-      const start = performance.now();
-      paintEvery(text, needle);
-      expect(performance.now() - start, unit).toBeLessThan(1500);
-    }
+  // Under the 2,000 matches that are refused at once, in a note as long as the interface allows.
+  it.each([
+    ["$x$ ", "$x$"],
+    ["$](x$ ", "$](x$"],
+    ["point $y$ ", "point"],
+  ])("highlights all of 1,900 %j quickly", (unit, needle) => {
+    const units = unit.repeat(1_900);
+    const text = units.slice(0, 20_000) + "z".repeat(Math.max(0, 20_000 - units.length));
+    const start = performance.now();
+    paintEvery(text, needle);
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+
+  it("splits 1,900 words quickly", () => {
+    const text = `==$x$ ${"a ".repeat(1_900)}b==`;
+    const start = performance.now();
+    expect(splitMarker(text, 0).ok).toBe(true);
+    expect(performance.now() - start).toBeLessThan(1500);
   });
 });
