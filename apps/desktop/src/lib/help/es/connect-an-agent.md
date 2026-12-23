@@ -5,7 +5,7 @@ Los agentes que admiten MCP pueden trabajar directamente con Atlas Learn. Leen y
 ## Conecta uno
 
 1. Abre **Ajustes** y elige la pestaña **Agentes de IA**.
-2. Elige **Copiar** y añade la entrada a la configuración de MCP de tu agente. Si tu agente usa otro formato o pide un comando, usa los mismos valores `command` y `args`.
+2. Elige **Copiar** y añade la entrada a la configuración de MCP de tu agente. Si tu agente usa otro formato o pide un comando, usa los mismos valores de `command`, `args` y, si aparece, `env`. En un comando, pon entre comillas una ruta con espacios.
 3. Pide al agente que prepare material. Aparece en Atlas Learn a medida que se añade.
 
 ## Mantén el control

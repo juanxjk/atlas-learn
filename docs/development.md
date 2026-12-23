@@ -6,7 +6,7 @@ Rust and Node are managed with asdf (`.tool-versions`).
 
 The project works with any coding agent. The rules are in `AGENTS.md` and the skills in `.agents/skills/`, one folder per skill. Model names are only in the `model-levels` skill.
 
-An agent that looks for skills only in a folder of its own needs a link there, made once in each clone:
+An agent that looks for skills only in a folder of its own needs a link there, made once in each clone and each worktree (without it, an agent may load another checkout's skills):
 
 ```sh
 node scripts/link-skills.mjs .<your agent's folder>

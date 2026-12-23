@@ -646,7 +646,7 @@ export const ptBR: Record<Entry, string> = {
   "agents.intro": "Agentes que aceitam MCP podem ler e buscar neste perfil e adicionar anotações, cartões e questões de múltipla escolha, no mesmo formato da tela de Importar. Eles não podem apagar nada, mover tópicos nem mudar o seu histórico de revisões, mas importar de novo um item com a mesma chave e com “Atualizar itens que têm a mesma chave” ligado o substitui, até um que você mesmo importou.",
   "agents.writesTo": "Os agentes escrevem em: {name}",
   "agents.warning": "O que um agente adiciona vai direto para este perfil. Você pode desfazer uma importação abaixo. Confira em Explorar.",
-  "agents.config": "Adicione isto às configurações de MCP do seu agente. Se ele usar outro formato ou pedir um comando, use os mesmos valores de command e args:",
+  "agents.config": "Adicione isto às configurações de MCP do seu agente. Se ele usar outro formato ou pedir um comando, use os mesmos valores de `command`, `args` e, se aparecer, `env`. Coloque entre aspas um caminho com espaços:",
   "agents.moved": "Se você mover ou atualizar o app, copie as configurações de novo.",
   "agents.failed": "Não foi possível preparar a configuração.",
   "agents.access": "O que os agentes podem fazer neste perfil",

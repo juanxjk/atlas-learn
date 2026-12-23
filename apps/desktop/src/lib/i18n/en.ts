@@ -646,7 +646,7 @@ export const en = {
   "agents.intro": "Agents that support MCP can read and search this profile and add notes, cards and multiple-choice questions to it, in the same format as the Import screen. They cannot delete anything, move topics or change your review history, but importing an item again with the same key and “Update items that have the same key” turned on replaces it, even one you imported yourself.",
   "agents.writesTo": "Agents write to: {name}",
   "agents.warning": "What an agent adds goes straight into this profile. You can undo an import below. Check it in Browse.",
-  "agents.config": "Add this to your agent's MCP settings. If your agent uses another format or asks for a command, use the same command and args values:",
+  "agents.config": "Add this to your agent's MCP settings. If your agent uses another format or asks for a command, use the same `command`, `args` and, if shown, `env` values. Quote a path that has spaces:",
   "agents.moved": "If you move or update the app, copy the settings again.",
   "agents.failed": "Could not prepare the setup.",
   "agents.access": "What agents may do in this profile",

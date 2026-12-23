@@ -14,7 +14,7 @@ Rules and skills name a level, not a model. This is the only file with model nam
 | Standard | Implementing | `sonnet` | `gpt-6.1-terra` | Its balanced, faster model |
 | Light | Drafts that are then checked | `haiku` | `gpt-6-luna` | Its cheapest capable model |
 
-The levels pair models by each vendor's own ordering, not by measured ability. Names were checked on 2026-12-23 ([Claude Code](https://code.claude.com/docs/en/model-config), [Codex](https://learn.chatgpt.com/docs/models)). If one is gone, use that vendor's equivalent and update the table. An agent that offers several vendors' models uses the column of the family in use.
+The levels pair models by what each vendor recommends them for, not by measured ability. Names were checked on 2026-12-23 ([Claude Code](https://code.claude.com/docs/en/model-config), [Codex](https://learn.chatgpt.com/docs/models)). If one is gone, use that vendor's equivalent and update the table. An agent that offers several vendors' models uses the column of the family in use.
 
 ## Independent review
 
