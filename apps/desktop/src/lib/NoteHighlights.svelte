@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormulaText from "./FormulaText.svelte";
   import BookOpen from "@lucide/svelte/icons/book-open";
   import Check from "@lucide/svelte/icons/check";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
@@ -1313,7 +1314,7 @@
             >
               <span class="block">
                 {#if marker.color}<span class="hl-color dot" data-color={marker.color} role="img" aria-label={colorName(marker.color)}></span>{/if}
-                {textOf(marker)}
+                <FormulaText source={textOf(marker)} />
               </span>
               {#if noteOf(marker)}<span class="row-note text-muted line-clamp-2 block text-[.8rem] leading-snug" title={noteOf(marker)}>{noteOf(marker)}</span>{/if}
             </button>

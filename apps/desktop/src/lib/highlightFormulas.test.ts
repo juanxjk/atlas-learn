@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
+import FormulaText from "./FormulaText.svelte";
 import { countOccurrences, erase, paint, paintEvery, paintWords, splitMarker, wordCount } from "./highlightEdits";
 import { masks, parseMarkers } from "./highlightSyntax";
 import { foldWord, plainWord } from "./highlightWords";
@@ -153,5 +155,18 @@ describe("what the review found", () => {
     const start = performance.now();
     expect(splitMarker(text, 0).ok).toBe(true);
     expect(performance.now() - start).toBeLessThan(1500);
+  });
+});
+
+describe("highlight text in a list", () => {
+  it("draws the formulas and shows the rest as plain text", () => {
+    const target = document.createElement("div");
+    const view = mount(FormulaText, { target, props: { source: "**Form** $ax+b=0$, costs \\$5 <img src=x> $\\frac{b}{a}$." } });
+    flushSync();
+    expect(target.querySelectorAll(".katex")).toHaveLength(2);
+    expect(target.querySelector("img")).toBeNull();
+    target.querySelectorAll(".katex").forEach((e) => e.replaceWith("F"));
+    expect(target.textContent!.trim()).toBe("Form F, costs $5 <img src=x> F.");
+    unmount(view);
   });
 });

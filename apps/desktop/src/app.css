@@ -49,6 +49,9 @@ pre { white-space: pre-wrap; font-size: .85rem; }
 .md mark.hl[data-status] { padding-bottom: 3px; }
 /* A formula in a highlight is drawn by KaTeX in boxes of its own, taller than the line: each takes the fill, so the
    dark glyphs never sit on a dark page, and the status line, which does not reach into them. */
+/* A highlight with a formula is as tall as an ordinary formula all along, so its edge is not ragged. */
+.md mark.hl:has(.katex) { padding-block: .22em; }
+.md mark.hl[data-status]:has(.katex) { text-underline-offset: .32em; padding-bottom: calc(.22em + 2px); }
 .md mark.hl .katex .katex-base { background: var(--tint); }
 /* KaTeX's own sheet sets every border to the text color and wins over layered rules. */
 .md mark.hl[data-status] .katex .katex-base { border-color: color-mix(in srgb, var(--hl) 55%, #000) !important; }

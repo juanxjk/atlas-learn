@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FormulaText from "./FormulaText.svelte";
   import BookOpen from "@lucide/svelte/icons/book-open";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Layers from "@lucide/svelte/icons/layers";
@@ -176,7 +177,7 @@
     {#each shown as word (wordKey(word))}
       {@const path = topicPath(word.topic_id)}
       <li class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-line py-1.5">
-        <strong class="break-words">{word.text}</strong>
+        <strong class="break-words"><FormulaText source={word.source} />{word.cut ? "…" : ""}</strong>
         {#if word.status}
           <span class="inline-flex items-center gap-1 text-[.85rem]">
             {#if word.status === "study"}<BookOpen size={14} />{:else}<CircleCheck size={14} />{/if}{statusName(word.status)}

@@ -131,30 +131,35 @@ fn fold_plain(part: &str) -> String {
 }
 
 /// The text of a highlight for a page of words, at most [`MAX_WORD_CHARS`] long without splitting a
-/// formula (a first formula longer than that is kept whole), and whether it was cut.
-fn word_text(inner: &str) -> (String, bool) {
+/// formula (a first formula longer than that is kept whole); the same stretch as it is written, for
+/// a list that draws the formulas; and whether it was cut.
+fn word_text(inner: &str) -> (String, String, bool) {
     let full = highlight_text(inner);
     if full.chars().count() <= MAX_WORD_CHARS {
-        return (full, false);
+        return (full, inner.to_string(), false);
     }
     let mut out = String::new();
+    let mut source = String::new();
     let mut used = 0;
-    for (tex, part) in split_formulas(inner) {
-        let part = if tex { part } else { unmarked(&part) };
+    for (tex, raw) in split_formulas(inner) {
+        let part = if tex { raw.clone() } else { unmarked(&raw) };
         let size = part.chars().count();
         if used + size <= MAX_WORD_CHARS {
             out.push_str(&part);
+            source.push_str(&raw);
             used += size;
             continue;
         }
         if !tex {
             out.extend(part.chars().take(MAX_WORD_CHARS - used));
+            source.extend(raw.chars().take(MAX_WORD_CHARS - used));
         } else if out.trim().is_empty() {
             out.push_str(&part);
+            source.push_str(&raw);
         }
         break;
     }
-    (one_line(&out), true)
+    (one_line(&out), one_line(&source), true)
 }
 
 /// The key of the card made from a highlight: stable forever, so asking again finds the same card.
@@ -247,7 +252,7 @@ pub struct HighlightWord {
     /// The id it carries in the text: empty when it has none (it carries no data) or the text repeats it.
     pub id: String,
     pub text: String,
-    /// The highlight as written, for a card front; empty when `text` is cut.
+    /// `text` as it is written, for a list and a card front that draw the formulas.
     pub source: String,
     /// Whether `text` is not the whole highlight.
     pub cut: bool,
@@ -499,13 +504,7 @@ impl Db {
                     });
                 }
                 let inner = &body[m.text_from..m.text_to];
-                let (text, cut) = word_text(inner);
-                // The source goes too, for a card front that draws the formulas.
-                let source = if cut {
-                    String::new()
-                } else {
-                    inner.to_string()
-                };
+                let (text, source, cut) = word_text(inner);
                 // Made by the key kept for it, or by its text now (as `highlight_cards_made` does): two highlights
                 // of one word share their card.
                 let card = (!key.is_empty()
@@ -551,10 +550,13 @@ mod tests {
         assert_eq!(fold_text("$ℝ$ ℝ"), "$ℝ$ r");
         assert_eq!(fold_text("costs \\$A\\$"), "costs $a$");
         let long = format!("{}$x+y$ tail", "a".repeat(197));
-        assert_eq!(word_text(&long), ("a".repeat(197), true));
+        let short = "a".repeat(197);
+        assert_eq!(word_text(&long), (short.clone(), short, true));
         let formula = format!("${}$", "x".repeat(300));
-        assert_eq!(word_text(&format!("{formula} end")), (formula, true));
-        assert_eq!(word_text("$x$"), ("$x$".to_string(), false));
+        let long = word_text(&format!("{formula} end"));
+        assert_eq!(long, (formula.clone(), formula, true));
+        let plain = ("x y".to_string(), "**x** y".to_string(), false);
+        assert_eq!(word_text("**x** y"), plain);
     }
 
     use super::*;

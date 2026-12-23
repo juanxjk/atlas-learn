@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { failure, type HighlightStatus } from "./api";
   import { useApi } from "./context";
-  import { plainWord } from "./highlightWords";
+  import FormulaText from "./FormulaText.svelte";
   import { escapeMarkdown, sourceFront } from "./escapeMarkdown";
   import type { CardWord as Word } from "./highlightWords";
   import { t } from "./i18n.svelte";
@@ -119,10 +119,10 @@
           <div class="flex items-start gap-2">
             <input type="checkbox" class="mt-1" aria-label={row.shown} disabled={row.made} bind:checked={row.checked} />
             <div class="min-w-0 flex-1">
-              <strong class="break-words">{row.shown}</strong>
+              <strong class="break-words"><FormulaText source={row.source} /></strong>
               {#if row.made}<small class="text-muted"> — {t("phrases.cardsMade")}</small>
               {:else if row.status === "known"}<small class="text-muted"> — {t("phrases.knownBtn")}</small>{/if}
-              {#if row.sentence}<div class="text-muted break-words text-[.85rem]">{plainWord(row.sentence)}</div>{/if}
+              {#if row.sentence}<div class="text-muted break-words text-[.85rem]"><FormulaText source={row.sentence} /></div>{/if}
               <input
                 class="field mt-1 block w-full"
                 type="text"
