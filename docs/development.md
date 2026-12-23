@@ -8,12 +8,11 @@ The project works with any coding agent. The rules are in `AGENTS.md` and the sk
 
 | Agent | What it needs |
 | --- | --- |
-| Codex, GitHub Copilot | Nothing: they read `AGENTS.md` and `.agents/skills` |
+| Codex | Nothing: it reads `AGENTS.md` and `.agents/skills` |
+| GitHub Copilot | Its documentation says it reads both, with differences between its products; not tried here |
 | Claude Code 2.1.281 or later | Reads `AGENTS.md` only when there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the folder or above it. The repository has none; if you keep a `CLAUDE.local.md`, the rules are not loaded |
-| Gemini CLI | Reads the skills; add `AGENTS.md` to `context.fileName` in its settings |
+| Gemini CLI (its documentation says Antigravity CLI replaced it) | Reads the skills; add `AGENTS.md` to `context.fileName` in its settings |
 | Any other | Open `AGENTS.md`; its table gives the path of each skill |
-
-Start an agent in the main checkout or a code worktree: `plans-*` and `documentation` worktrees hold these files only under `code/`.
 
 On Windows without symlink support, Git writes `.claude/skills` as a small text file and Claude Code lists no skills. To repair it, turn on Developer Mode, then:
 

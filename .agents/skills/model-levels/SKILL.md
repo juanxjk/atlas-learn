@@ -9,8 +9,8 @@ Rules and skills name a level, not a model. This is the only file with model nam
 
 | Level | Used for | Claude Code | Codex | Any other agent |
 | --- | --- | --- | --- | --- |
-| Top | Only when the user asks | `fable` | `gpt-6.3-astra` | The vendor's strongest model |
-| High | Independent reviews | `opus` | `gpt-6.2-sol` | One step below the strongest |
+| Top | Only when the user asks | `fable` | `gpt-6.3-astra` | A premium tier above its usual strongest, if it has one |
+| High | Independent reviews | `opus` | `gpt-6.2-sol` | Its strongest reasoning model, not counting a premium tier |
 | Standard | Implementing | `sonnet` | `gpt-6.1-terra` | Its balanced, faster model |
 | Light | Drafts that are then checked | `haiku` | `gpt-6-luna` | Its cheapest capable model |
 
