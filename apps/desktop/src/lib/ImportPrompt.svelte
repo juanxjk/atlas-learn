@@ -7,6 +7,8 @@
   import { DIFFICULTIES, guessKind, LANGUAGES, SCOPES, STARTERS, toOptions, type PromptForm } from "./promptOptions";
   import { paths } from "./tree";
   import type { Topic } from "./api";
+  import { newTopic } from "./newTopic";
+  import TopicPicker from "./TopicPicker.svelte";
 
   /** The topic the screen was opened from, if any, and the topic tree as it is now. */
   let { topic = null, topics: tree = [], chosen = $bindable(null) }: { topic?: number | null; topics?: Topic[]; chosen?: string[] | null } = $props();
@@ -16,9 +18,15 @@
   // svelte-ignore state_referenced_locally
   let topicId = $state(topic === null ? "" : String(topic));
   let topics = $derived(paths(tree));
-  // The names of the chosen topic, for the check to say when the reply goes elsewhere.
+  /** For a new topic: its name, and the id of the topic it goes in, or "" for the top level. */
+  let newName = $state("");
+  let parentId = $state("");
+  const namesOf = (id: string) => topics.find((one) => String(one.id) === id)?.names;
+  let made = $derived(topicId === "new" ? newTopic(topics, namesOf(parentId) ?? [], newName) : null);
+  let names = $derived(topicId === "new" ? (Array.isArray(made) ? made : null) : (namesOf(topicId) ?? null));
+  // For the check to say when the reply goes elsewhere.
   $effect(() => {
-    chosen = topics.find((one) => String(one.id) === topicId)?.names ?? null;
+    chosen = names;
   });
   let preview = $state("");
   let problem = $state<string | null>(null);
@@ -53,7 +61,7 @@
       copyError = false;
       return;
     }
-    const options = toOptions({ ...form, topic: topics.find((one) => String(one.id) === topicId)?.names ?? null });
+    const options = toOptions({ ...form, topic: names });
     const ask = ++latest;
     pending = true;
     copied = false;
@@ -151,15 +159,17 @@
 
   {@render chips(t("import.scope"), SCOPES.map((scope) => ({ value: scope, label: t(`import.scope.${scope}`) })), form.scope, (value) => (form.scope = value as PromptForm["scope"]))}
 
-  <label>
-    {t("import.topic")}
-    <select class="field" bind:value={topicId}>
-      <option value="">{t("import.topic.none")}</option>
-      {#each topics as topic (topic.id)}
-        <option value={String(topic.id)}>{topic.names.join(" › ")}</option>
-      {/each}
-    </select>
-  </label>
+  <TopicPicker {topics} bind:value={topicId} label={t("import.topic")} none={t("import.topic.none")} allowNew />
+  {#if topicId === "new"}
+    <div class="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+      <label class="m-0">
+        {t("import.topic.name")}
+        <input class="field" bind:value={newName} spellcheck="false" autocomplete="off" />
+      </label>
+      <TopicPicker {topics} bind:value={parentId} label={t("import.topic.inside")} none={t("import.topic.top")} />
+    </div>
+    {#if made === "deep"}<p class="m-0 text-bad" role="alert">{t("import.topic.deep")}</p>{/if}
+  {/if}
   {@render refusedMessage("topic")}
 
   <details class="rounded-lg border border-line px-3 py-2" bind:open={moreOpen}>

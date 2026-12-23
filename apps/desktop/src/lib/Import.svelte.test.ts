@@ -317,7 +317,7 @@ describe("asking your AI", () => {
     const details = target.querySelector("details")!;
     expect(details.open).toBe(false);
     expect(details.querySelector("summary")!.textContent).toContain("Same as my material");
-    expect(target.querySelectorAll("select")).toHaveLength(1);
+    expect(target.querySelectorAll("select")).toHaveLength(0);
     const names = [...target.querySelectorAll("[role=group]")].map((g) => g.getAttribute("aria-label"));
     expect(names).toEqual(["Category", "The material is", "Language of the content", "Difficulty"]);
   });
