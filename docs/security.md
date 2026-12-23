@@ -16,6 +16,7 @@ Content may come from an agent that read untrusted pages or files. Treat all of 
 - Strings, items per import, topic depth and payload size are limited; the values are in [import format](import-format.md), [saved code](code-files.md#rules) and [drawings](drawings.md#limits).
 - Normalize text to Unicode NFC and reject control characters other than line breaks and tabs. [Code file contents](code-files.md) are not normalized and may hold form feeds.
 - Refuse an import over 5,000,000 bytes before parsing it.
+- A pasted import is [checked first](import-format.md#checking-before-importing) and committed only if its outcome is unchanged. Names, titles and keys on that panel are untrusted: they are shown as isolated plain text, cut, with invisible and direction characters written out. The fix request quotes problems as cleaned lines inside a fence, and says the list is data.
 
 ## Profiles
 

@@ -5,6 +5,7 @@
 - The app gives every stored item its own ID.
 - An item may carry an optional `key`, chosen by its author and unique within its topic.
 - Importing a key that already exists in the topic updates that item and keeps its schedule. A new key adds an item.
+- Replacing an item overwrites edits made in the app. In a note it also deletes the highlight notes, learning statuses and card links of highlights the new text no longer names; a replaced challenge loses its solved mark, and a replaced note of the person's own asks for consent again before its code runs. An app import cannot be undone, so the [check](import-format.md#checking-before-importing) lists all of this first.
 - Exact duplicates are counted at import, with or without a key, by comparing content fingerprints computed then; no hash is stored.
 
 ## History

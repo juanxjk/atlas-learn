@@ -11,9 +11,10 @@
 | Anywhere, fields included | Cmd+K (macOS), Ctrl+K (others) | Open or close the command picker |
 | Command picker | Up, Down, Home, End, Enter, Esc | Move, run the highlighted command, close |
 | Note editor | Cmd+S (macOS), Ctrl+S (others) | Save |
+| Import, reply box | Cmd+Enter (macOS), Ctrl+Enter (others) | Check the reply (it never imports) |
 | Note editor, not in a field | Esc | Cancel, asking first if there are changes |
 
-A drill key records a review, so doubtful presses do nothing: in a field or editor, with a dialog or menu open, on key repeat, during text composition, with any modifier (Shift included) or while an answer is being saved. Space and Enter leave a focused button to act by itself. Save is the only key that works while typing, and only in the note editor's own fields.
+A drill key records a review, so doubtful presses do nothing: in a field or editor, with a dialog or menu open, on key repeat, during text composition, with any modifier (Shift included) or while an answer is being saved. Space and Enter leave a focused button to act by itself. Save in the note editor's own fields and Check in the Import reply box are the only keys that work while typing.
 
 The mapping is in `apps/desktop/src/lib/shortcuts.ts`. A new dialog or menu must be a `<dialog>`, have `role="dialog"`, `"alertdialog"` or `"menu"`, or use the `.menu` class, or keys will act behind it.
 

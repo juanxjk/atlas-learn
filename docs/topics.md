@@ -43,4 +43,4 @@ Names are unique among siblings, ignoring surrounding spaces and case (Unicode c
 
 ## Allowing new topics
 
-Permission to create topics is an option of the import, not part of the content: a `create_topics` argument (default `false`) on the MCP `import_content` tool, and a confirmation in the app.
+Permission to create topics is an option of the import, not part of the content: a `create_topics` argument (default `false`) on the MCP `import_content` tool. In the app the [check before an import](import-format.md#checking-before-importing) marks the levels that would be created, and pressing Import creates them; there is no separate switch.
