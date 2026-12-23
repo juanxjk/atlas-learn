@@ -89,6 +89,8 @@ pub struct ImportCheck {
     pub clashes: Vec<Clash>,
     /// Challenges and code items.
     pub code_items: usize,
+    /// For keys of another type: what to tell the AI.
+    pub fix: Option<String>,
     pub seal: String,
 }
 
@@ -387,7 +389,21 @@ impl Db {
             .iter()
             .filter(|i| matches!(i, Item::Challenge { .. } | Item::Code { .. }))
             .count();
+        let fix = (!trace.clashes.is_empty()).then(|| {
+            let lines: Vec<String> = trace
+                .clashes
+                .iter()
+                .map(|c| {
+                    format!(
+                        "key \"{}\" belongs to a {} and cannot become a {}; use another key",
+                        c.key, c.from, c.to
+                    )
+                })
+                .collect();
+            crate::prompt::fix_request(&lines)
+        });
         Ok(ImportCheck {
+            fix,
             seal: trace.seal(payload, report.duplicates)?,
             levels: trace.levels,
             topic_id,

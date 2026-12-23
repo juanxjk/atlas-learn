@@ -26,6 +26,10 @@ const CARD: &str = include_str!("../../../prompts/agent/card.txt");
 const CHOICE: &str = include_str!("../../../prompts/agent/multiple_choice.txt");
 const CODE: &str = include_str!("../../../prompts/agent/code.txt");
 const CHALLENGE: &str = include_str!("../../../prompts/challenge.txt");
+const FIX: &str = include_str!("../../../prompts/agent/fix.txt");
+/// Most problems a fix request lists, and the characters of each.
+const FIX_LINES: usize = 20;
+const FIX_LINE: usize = 200;
 
 /// A fragment with several parts is cut at lines that hold only `===`.
 const PARTS: &str = "===\n";
@@ -281,6 +285,76 @@ fn language_line(language: Option<&Language>) -> Result<String> {
 /// included), line and paragraph separators, and invisible format characters.
 fn unsafe_in_a_line(c: char) -> bool {
     c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') || format::invisible(c)
+}
+
+/// What to tell the AI about a refused paste, when another reply from it can fix the refusal. Not
+/// for a chat copy, two imports in one paste, too many items or a paste that is too big (the
+/// person has to act), nor for anything that is not about the content.
+pub fn fix_for(error: &Error, pasted_bytes: usize) -> Option<String> {
+    if pasted_bytes > format::MAX_PAYLOAD_BYTES {
+        return None;
+    }
+    match error {
+        Error::NotJson {
+            copied_from_chat: false,
+            ..
+        } => Some(fix_request(&["the reply is not valid JSON; the usual causes are a missing quote, comma or bracket, or a backslash that is not doubled".to_string()])),
+        Error::Invalid(lines) => {
+            let by_the_person = lines.iter().any(|line| {
+                line == format::TWO_IMPORTS
+                    || line.starts_with(&format!("items: {}", format::ITEM_COUNT))
+            });
+            (!by_the_person).then(|| fix_request(lines))
+        }
+        _ => None,
+    }
+}
+
+/// The instructions to correct a refused reply. The problems may quote the reply, so each is one
+/// cleaned and cut line inside a fence they cannot close.
+pub fn fix_request(problems: &[String]) -> String {
+    // The list may already end with how many problems it left out.
+    let omitted = problems.last().and_then(|line| {
+        line.strip_prefix("and ")?
+            .strip_suffix(" more")?
+            .parse::<usize>()
+            .ok()
+    });
+    let listed = &problems[..problems.len() - usize::from(omitted.is_some())];
+    let lines: Vec<String> = listed
+        .iter()
+        .take(FIX_LINES)
+        .map(|problem| {
+            let clean: String = problem
+                .chars()
+                .map(|c| if unsafe_in_a_line(c) { ' ' } else { c })
+                .collect();
+            match clean.char_indices().nth(FIX_LINE) {
+                Some((at, _)) => format!("{}…", &clean[..at]),
+                None => clean,
+            }
+        })
+        .collect();
+    let longest = lines
+        .iter()
+        .flat_map(|line| line.split(|c| c != '`'))
+        .map(str::len)
+        .max()
+        .unwrap_or(0);
+    let fence = "`".repeat((longest + 1).max(3));
+    let mut out = lf(FIX);
+    out.push_str(&format!("\n{fence}text\n"));
+    for line in &lines {
+        out.push_str(line);
+        out.push('\n');
+    }
+    let hidden = listed.len() - lines.len() + omitted.unwrap_or(0);
+    if hidden > 0 {
+        out.push_str(&format!("and {hidden} more\n"));
+    }
+    out.push_str(&fence);
+    out.push('\n');
+    out
 }
 
 /// The instructions for one scope, with no options.

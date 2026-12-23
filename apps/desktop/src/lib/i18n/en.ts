@@ -448,6 +448,7 @@ export const en = {
   "import.starters.both": "Both",
   "import.preview": "Show the instructions",
   "import.loading": "Building the instructions…",
+  "import.copyFix": "Copy a fix request for your AI",
   "import.copy": "Copy",
   "import.copyInstructions": "Copy instructions",
   "import.copyFailed": "Could not copy. Select the text and copy it by hand.",

@@ -125,6 +125,20 @@ impl From<atlas_core::Error> for Failure {
     }
 }
 
+/// A refused check: the failure, and what to tell the AI when another reply can fix it.
+#[derive(Debug, Serialize)]
+struct Refusal {
+    #[serde(flatten)]
+    failure: Failure,
+    fix: Option<String>,
+}
+
+impl From<Failure> for Refusal {
+    fn from(failure: Failure) -> Self {
+        Refusal { failure, fix: None }
+    }
+}
+
 // Database commands are `command(async)`, so a slow one never freezes the window.
 type Reply<T> = Result<T, Failure>;
 
@@ -313,8 +327,14 @@ fn import_content(
 
 /// What importing the pasted text would do. It saves nothing.
 #[tauri::command(async)]
-fn import_check(app: State<App>, profile: String, json: String) -> Reply<ImportCheck> {
-    app.with(&profile, |db| db.check_text(&json))
+fn import_check(app: State<App>, profile: String, json: String) -> Result<ImportCheck, Refusal> {
+    let mut session = app.session()?;
+    let db = session.db(&profile).map_err(Failure::from)?;
+    db.check_text(&json).map_err(|error| Refusal {
+        // Built now, so the copy has nothing left to wait for.
+        fix: prompt::fix_for(&error, json.len()),
+        failure: error.into(),
+    })
 }
 
 #[tauri::command(async)]

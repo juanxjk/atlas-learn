@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- When a reply is refused, Copy a fix request for your AI gives you a message that asks for a corrected one.
 - After an import, Open topic takes you to the items.
 - Filter the items of a topic by text and by type.
 - A challenge in a topic shows its example inputs and expected outputs, and how many tests are hidden.

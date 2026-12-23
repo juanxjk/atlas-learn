@@ -28,6 +28,7 @@ const CHECK: Check = {
   own_code_notes: 0,
   clashes: [],
   code_items: 0,
+  fix: null,
   seal: "s1",
 };
 const REPORT = { added: 2, updated: 0, unchanged: 0, duplicates: 0, topic_id: 9 };
@@ -217,6 +218,30 @@ describe("importing", () => {
     await press("Edit the text");
     expect(document.activeElement).toBe(box);
     expect(box.value).toBe("{}");
+  });
+
+  it("copies the fix request that came with a refusal, or shows it", async () => {
+    const writeText = vi.fn(async (_: string) => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    api.importCheck.mockRejectedValue({ message: "no", details: [], fix: "please fix" });
+    const { type, press, target } = show();
+    type("{}");
+    await press("Check");
+    await press("Copy a fix request for your AI");
+    expect(writeText).toHaveBeenCalledWith("please fix");
+    writeText.mockRejectedValue(new Error("refused"));
+    await press("Copied");
+    expect(target.querySelector("pre")!.textContent).toBe("please fix");
+  });
+
+  it("offers no fix request without one, and the panel offers it for a type clash", async () => {
+    api.importCheck.mockRejectedValue({ message: "no", details: [], fix: null });
+    const refused = show();
+    refused.type("{}");
+    await refused.press("Check");
+    expect(refused.button(/fix request/)).toBeUndefined();
+    const clash = await checked({ clashes: [{ key: "k", from: "card", to: "note" }], fix: "other keys" });
+    expect(clash.button("Copy a fix request for your AI")).toBeDefined();
   });
 
   it("checks on Cmd or Ctrl+Enter, never imports, and ignores held or composing keys", async () => {

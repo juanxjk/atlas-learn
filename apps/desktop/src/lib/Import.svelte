@@ -5,6 +5,7 @@
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
+  import FixRequest from "./FixRequest.svelte";
   import ImportCheck from "./ImportCheck.svelte";
   import { readImportFile } from "./importFile";
   import ImportPrompt from "./ImportPrompt.svelte";
@@ -23,7 +24,7 @@
   /** The check on show, and the exact text it is of. */
   let checked = $state<{ check: Check; text: string; round: number } | null>(null);
   let report = $state<ImportReport | null>(null);
-  let problem = $state<Failure | null>(null);
+  let problem = $state<(Failure & { fix?: string | null }) | null>(null);
   /** Said when an import was refused because the data had changed. */
   let changed = $state("");
   let chosen = $state<string[] | null>(null);
@@ -167,6 +168,7 @@
       <p class="m-0">{problem.message}</p>
       <ul class="m-0">{#each problem.details as line}<li><bdi>{line}</bdi></li>{/each}</ul>
     </div>
+    {#if problem.fix}{#key problem}<FixRequest text={problem.fix} />{/key}{/if}
     <div class="actions m-0"><button type="button" class="btn" onclick={edit}>{t("import.edit")}</button></div>
   {/if}
   {#if checked}

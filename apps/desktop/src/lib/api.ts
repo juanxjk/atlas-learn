@@ -151,6 +151,8 @@ export type ImportCheck = {
   own_code_notes: number;
   clashes: { key: string; from: ItemKind; to: ItemKind }[];
   code_items: number;
+  /** For keys of another type: what to tell the AI. */
+  fix: string | null;
   seal: string;
 };
 /** What a public GitHub repository holds, shown before anything is saved. */

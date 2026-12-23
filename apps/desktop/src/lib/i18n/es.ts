@@ -448,6 +448,7 @@ export const es: Record<Entry, string> = {
   "import.starters.both": "Ambos",
   "import.preview": "Mostrar las instrucciones",
   "import.loading": "Preparando las instrucciones…",
+  "import.copyFix": "Copiar petición de corrección para tu IA",
   "import.copy": "Copiar",
   "import.copyInstructions": "Copiar instrucciones",
   "import.copyFailed": "No se pudo copiar. Selecciona el texto y cópialo a mano.",

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ImportCheck } from "./api";
+  import FixRequest from "./FixRequest.svelte";
   import { t } from "./i18n.svelte";
   import { shownText } from "./shownText";
 
@@ -65,6 +66,7 @@
         {/each}
       </ul>
     </div>
+    {#if check.fix}<FixRequest text={check.fix} />{/if}
   {/if}
 
   {#if check.replaced}
