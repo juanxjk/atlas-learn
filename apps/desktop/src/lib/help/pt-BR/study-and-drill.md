@@ -6,6 +6,17 @@
 - Um desafio ali mostra as chamadas e os resultados de exemplo, e quantos testes são ocultos. Escolha **Abrir desafio** para resolvê-lo.
 - Escolha **Editar** em um item para alterá-lo e depois **Salvar**.
 
+## Desafios de exemplo
+
+O app vem com desafios de código de exemplo. Eles não ficam nos seus tópicos até você escolher.
+
+1. Abra **Ferramentas de estudo** e depois **Desafios**.
+2. Escolha **Adicionar desafios de exemplo**.
+3. Marque os que você quer. Há também uma caixa que seleciona todos e uma para cada tópico.
+4. Confirme no botão que mostra quantos você escolheu.
+
+Cada desafio é adicionado ao tópico mostrado acima dele. O que está marcado como **Na sua biblioteca** já está lá.
+
 ## Praticar
 
 O Praticar mostra os itens que estão na hora de revisar.

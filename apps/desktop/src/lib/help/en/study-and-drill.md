@@ -6,6 +6,17 @@
 - A challenge there shows its example calls and results, and how many tests are hidden. Choose **Open challenge** to solve it.
 - Choose **Edit** on an item to change it, then **Save**.
 
+## Example challenges
+
+The app comes with example coding challenges. They are not in your topics until you choose them.
+
+1. Open **Study tools**, then **Challenges**.
+2. Choose **Add example challenges**.
+3. Tick the ones you want. There is also a box that selects them all, and one for each topic.
+4. Confirm with the button that shows how many you picked.
+
+Each challenge is added to the topic shown above it. One marked **In your library** is already there.
+
 ## Drill
 
 Drill shows you the items that are due for review.

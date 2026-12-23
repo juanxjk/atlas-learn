@@ -45,6 +45,10 @@ describe("help articles", () => {
     expect(Object.keys(FILES).sort()).toEqual(expected);
   });
 
+  it("says where the example challenges are added from, in each language", () => {
+    for (const { id } of LOCALES) expect(boldLabels(FILES[`./${id}/study-and-drill.md`]), id).toContain(dictionaries[id]["challenges.addExamples"]);
+  });
+
   for (const [path, source] of Object.entries(FILES)) {
     const locale = path.split("/")[1];
     describe(path, () => {
