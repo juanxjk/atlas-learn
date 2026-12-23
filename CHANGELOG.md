@@ -82,6 +82,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- Add example challenges now lets you choose which ones to add. A new database starts without them.
 - For contributors: detailed agent instructions now live in their skills, and AGENTS.md links to them.
 - Item cards in a topic look lighter, with a round learned button and a quiet footer for their actions.
 - A clearer form for creating topics and subtopics, with a visible label and Create and Cancel buttons.
