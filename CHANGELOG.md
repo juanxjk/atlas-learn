@@ -82,6 +82,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- The Import screen asks your AI first: category, language and difficulty are buttons, and the less used options stay closed until you need them.
 - Add example challenges now lets you choose which ones to add. A new database starts without them.
 - For contributors: skills moved to `.agents/skills`, which any coding agent can use; `node scripts/link-skills.mjs` links them into a folder of its own.
 - For contributors: detailed agent instructions now live in their skills, and AGENTS.md links to them.

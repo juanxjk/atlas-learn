@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { failure, type Failure, type ImportReport } from "./api";
+  import { failure, type Failure, type ImportReport, type Topic } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
@@ -8,7 +8,7 @@
 
   const api = useApi();
 
-  let { done, topic = null }: { done: () => void; topic?: number | null } = $props();
+  let { done, topic = null, topics = [] }: { done: () => void; topic?: number | null; topics?: Topic[] } = $props();
 
   let json = $state("");
   let createTopics = $state(false);
@@ -63,7 +63,10 @@
 </script>
 
 <header class="flex flex-wrap items-center justify-between gap-4"><h2>{t("workspace.import")}</h2></header>
+<ImportPrompt {topic} {topics} />
+
 <article class="panel">
+  <h3 class="mt-0">{t("import.step2")}</h3>
   <label>{t("import.file")} <input type="file" accept=".json,application/json" onchange={load} /></label>
   <textarea class="field font-mono text-[.85rem]" bind:value={json} oninput={typed} rows="14" spellcheck="false" placeholder={t("import.paste")}></textarea>
   <p class="text-muted">{t("import.pasteHint")}</p>
@@ -82,5 +85,3 @@
     <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
   {/if}
 </article>
-
-<ImportPrompt {topic} />

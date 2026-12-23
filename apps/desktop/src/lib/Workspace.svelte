@@ -301,7 +301,7 @@
     {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
     {#if view === "import"}
       {#key importTopic}
-        <Import done={refresh} topic={importTopic} />
+        <Import done={refresh} topic={importTopic} {topics} />
       {/key}
     {:else if view === "tools"}
       <StudyTools challenges={() => challenges(null)} scratchpad={() => open("run")} words={() => open("words")} />

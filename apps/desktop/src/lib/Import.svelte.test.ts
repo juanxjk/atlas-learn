@@ -6,7 +6,6 @@ import { MAX_IMPORT_BYTES } from "./importFile";
 
 const api = {
   importContent: vi.fn(),
-  topics: vi.fn(async () => []),
 };
 vi.mock("./context", () => ({ useApi: () => api }));
 
@@ -25,7 +24,7 @@ function show() {
   const done = vi.fn();
   mounted.push(mount(Import, { target, props: { done } }));
   flushSync();
-  const box = target.querySelector<HTMLTextAreaElement>("article textarea")!;
+  const box = target.querySelectorAll<HTMLTextAreaElement>("article textarea")[1]!;
   const picker = target.querySelector<HTMLInputElement>("input[type=file]")!;
   const submit = [...target.querySelectorAll("button")].find((b) => b.textContent === "Import")!;
   const type = (text: string) => {
@@ -112,5 +111,29 @@ describe("choosing a file", () => {
     await settle();
     flushSync();
     expect(box.value).toBe("newer");
+  });
+});
+
+describe("asking your AI", () => {
+  it("comes first, with the options collapsed and no select but the topic", () => {
+    const { target } = show();
+    const headings = [...target.querySelectorAll("h3")].map((h) => h.textContent);
+    expect(headings).toEqual(["1. Ask your AI", "2. Bring back the reply"]);
+    const details = target.querySelector("details")!;
+    expect(details.open).toBe(false);
+    expect(details.querySelector("summary")!.textContent).toContain("Same as my material");
+    expect(target.querySelectorAll("select")).toHaveLength(1);
+    const names = [...target.querySelectorAll("[role=group]")].map((g) => g.getAttribute("aria-label"));
+    expect(names).toEqual(["Category", "The material is", "Language of the content", "Difficulty"]);
+  });
+
+  it("presses one chip at a time and says so in the summary", () => {
+    const { target } = show();
+    const chip = (name: string) => [...target.querySelectorAll<HTMLButtonElement>(".chip")].find((b) => b.textContent === name)!;
+    chip("Hard").click();
+    flushSync();
+    expect(chip("Hard").getAttribute("aria-pressed")).toBe("true");
+    expect(chip("Any").getAttribute("aria-pressed")).toBe("false");
+    expect(target.querySelector("summary")!.textContent).toContain("Hard");
   });
 });
