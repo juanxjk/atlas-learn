@@ -356,8 +356,13 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; fo
         continue;
       }
       code.fill(1, m.index, m.index + m[0].length);
-      // An address that runs into a formula is an address: the formula cannot be held by a highlight.
-      formula.fill(0, m.index, m.index + m[0].length);
+      // An address that runs into a formula is an address: none of that formula can be held by a highlight.
+      let end = m.index + m[0].length;
+      for (let at = m.index; at < end; at++) {
+        const own = formula[at];
+        while (own && formula[end] === own) end++;
+      }
+      formula.fill(0, m.index, end);
     }
   }
   // A backslash escapes the next character: `\==` is not a marker.
@@ -419,6 +424,26 @@ export function parseMarkers(body: string): Marker[] {
   if (!body.includes("==")) return found;
   const { code, escaped, formula } = masks(body);
   const n = body.length;
+  // For each position, the first one at or after it where a search for a closer stops: a line break, code or a display
+  // formula, or a valid closer. It depends only on the position, so this holds for every opener, and a note is read once.
+  const stop = new Int32Array(n + 1).fill(-1);
+  const closes = new Uint8Array(n);
+  for (let j = n - 2; j >= 0; j--) {
+    const c = body[j];
+    let here = false;
+    if (c === "\n" || c === "\r") here = true;
+    // A highlight holds an inline formula whole: an `==` in it is TeX.
+    else if (formula[j]) here = false;
+    else if (code[j] && !escaped[j]) here = true;
+    else if (c === "=" && body[j + 1] === "=" && !escaped[j] && !escaped[j + 1]) {
+      const before = body[j - 1];
+      const next = body[j + 2];
+      // A run of three or more, a space before, or a letter after is not a closer.
+      here = !(before === "=" || SPACE.test(before ?? "") || next === "=" || (next !== undefined && WORD.test(next)));
+      if (here) closes[j] = 1;
+    }
+    stop[j] = here ? j : stop[j + 1];
+  }
   let i = 0;
   while (i < n - 1) {
     if (body[i] !== "=" || body[i + 1] !== "=" || code[i] || escaped[i] || escaped[i + 1]) {
@@ -431,30 +456,8 @@ export function parseMarkers(body: string): Marker[] {
       i++;
       continue;
     }
-    let close = -1;
-    for (let j = i + 3; j < n - 1; j++) {
-      const c = body[j];
-      if (c === "\n" || c === "\r") break;
-      // A highlight holds an inline formula whole: an `==` in it is TeX.
-      if (formula[j]) continue;
-      if (code[j] && !escaped[j]) {
-        // Code or a display formula inside is not allowed in a highlight.
-        close = -2;
-        break;
-      }
-      if (c === "=" && body[j + 1] === "=" && !escaped[j] && !escaped[j + 1]) {
-        const before = body[j - 1];
-        const next = body[j + 2];
-        if (before === "=" || SPACE.test(before) || next === "=" || (next !== undefined && WORD.test(next))) {
-          // A run of three or more, a space before, or a letter after is not a closer.
-          if (next === "=") while (body[j + 1] === "=") j++;
-          continue;
-        }
-        close = j;
-        break;
-      }
-    }
-    if (close < 0) {
+    const close = i + 3 < n ? stop[i + 3] : -1;
+    if (close < 0 || !closes[close]) {
       i++;
       continue;
     }

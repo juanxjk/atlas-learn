@@ -396,7 +396,14 @@ fn formula_end(formula: &[usize], mut k: usize) -> usize {
 fn address(code: &mut [bool], formula: &mut [usize], from: usize, to: usize) {
     let to = to.min(code.len());
     code[from..to].fill(true);
-    formula[from..to].fill(0);
+    let mut end = to;
+    for at in from..to {
+        let own = formula[at];
+        while own != 0 && formula.get(end) == Some(&own) {
+            end += 1;
+        }
+    }
+    formula[from..end].fill(0);
 }
 
 /// The characters that are code, formulas or addresses, those escaped by a backslash, and those of

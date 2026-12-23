@@ -31,12 +31,17 @@ export function phraseFront(phrase: string, sentence: string): string {
   return front(escapeMarkdown(phrase), escapeMarkdown(sentence));
 }
 
-const front = (word: string, sentence: string) => (sentence ? `**${word}**\n\n> ${sentence}` : `**${word}**`);
+const front = (word: string, sentence: string, bold = true) => {
+  const shown = bold ? `**${word}**` : word;
+  return sentence ? `${shown}\n\n> ${sentence}` : shown;
+};
 
 /**
  * {@link phraseFront} for a highlight as it is written in a note, and a sentence of `sentencesOfMarks`: in both, `\x` is
  * the character itself and `$...$` a formula, which the card draws.
  */
 export function sourceFront(phrase: string, sentence: string): string {
-  return front(escapeAround(phrase), escapeAround(sentence));
+  // Markdown would pair the bold's stars with a star in a formula and break it.
+  const bold = !splitFormulas(phrase).some((p) => p.tex && p.text.includes("*"));
+  return front(escapeAround(phrase), escapeAround(sentence), bold);
 }

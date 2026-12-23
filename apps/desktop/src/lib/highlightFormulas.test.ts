@@ -111,3 +111,36 @@ describe("formulas in cards and lists", () => {
     expect(sentencesOfMarks(marks, formulaSources(box, source))).toEqual(["Second costs \\$5 with $x$ inside 3.5 of it."]);
   });
 });
+
+describe("what the review found", () => {
+  it.each(["$A^* x = b$", "$x^* \\in X$", "$p^* = 2$", "$V^{**}$", "$a**b$", "$T^*M$"])("draws %s on a card front", (formula) => {
+    const box = document.createElement("div");
+    box.innerHTML = render(sourceFront(`see ${formula}`, "it is here."));
+    expect(box.querySelectorAll(".katex")).toHaveLength(1);
+    box.querySelector(".katex")!.remove();
+    expect(box.textContent).not.toContain("*");
+  });
+
+  it.each(["Price list https://x.y/?$top=5 says $9 each", "see [x](a$b) c$ d", "see <a:$b> c$ d e"])("paints around an address that runs into a formula: %s", (text) => {
+    expect(paint(text, 0, text.length).ok).toBe(true);
+  });
+
+  it("does not take letters into an address", () => {
+    const text = "$x$https://x.y/ z";
+    expect(body(paint(text, 0, text.length))).not.toContain("https:==");
+  });
+
+  it("joins a painted highlight with a touching one of the same color, keeping its id", () => {
+    const text = "==tea=={id=aaaa} and ==pot/cup==";
+    expect(body(paint(text, 0, text.indexOf("pot") + 3, "", new Set(["aaaa"])))).toBe("==tea and pot/cup=={id=aaaa}");
+  });
+
+  it("answers quickly on repeated words and formulas", () => {
+    for (const [unit, needle] of [["$x$ ", "$x$"], ["$](x$ ", "$](x$"], ["point $y$ ", "point"]]) {
+      const text = unit.repeat(Math.floor(20_000 / unit.length));
+      const start = performance.now();
+      paintEvery(text, needle);
+      expect(performance.now() - start, unit).toBeLessThan(1500);
+    }
+  });
+});

@@ -67,10 +67,14 @@ function formulaEnd(formula: Int32Array, i: number): number {
  * the spaces around it, the marks that start a list item, quote or heading, and code. An inline formula is held
  * whole, or left out when the range or a table cell cuts it.
  */
-function pieces(plain: string, from: number, to: number): [number, number][] {
-  const { code, formula } = masks(plain);
-  // To the helpers below a formula is one word: its marks and punctuation are TeX.
-  const shown = withoutFormulas(plain, "x");
+/** What {@link pieces} reads of a plain text: computed once for all the ranges of it. */
+function reading(plain: string) {
+  // `shown`: to the helpers below a formula is one word, its marks and punctuation being TeX.
+  return { ...masks(plain), shown: withoutFormulas(plain, "x") };
+}
+
+function pieces(plain: string, from: number, to: number, read = reading(plain)): [number, number][] {
+  const { code, formula, shown } = read;
   const out: [number, number][] = [];
   let lineStart = from === 0 ? 0 : plain.lastIndexOf("\n", from - 1) + 1;
   while (lineStart <= to && lineStart <= plain.length) {
@@ -120,8 +124,8 @@ function pieces(plain: string, from: number, to: number): [number, number][] {
     if (b > a && plain[b - 1] === "\\" && (b === plain.length || plain[b] === "\n" || plain[b] === "\r")) b--;
     if (b > a) {
       // A marker cannot sit between a formula and a letter or digit (`$n$th`, `2$x$`): the piece takes them in.
-      if (formula[a]) while (!formula[a - 1] && isWord(plain[a - 1])) a--;
-      if (formula[b - 1]) while (!formula[b] && isWord(plain[b])) b++;
+      if (formula[a]) while (!code[a - 1] && isWord(plain[a - 1])) a--;
+      if (formula[b - 1]) while (!code[b] && isWord(plain[b])) b++;
       trimmedPieces.push(hoist(shown, ...reach(shown, a, b)));
     }
   }
@@ -177,6 +181,11 @@ function hoist(plain: string, from: number, to: number): [number, number] {
   return [a, b];
 }
 
+/** The highlights of a note in reading order, as ranges of its text without any marker syntax. */
+export function plainSpans(body: string): readonly Readonly<Span>[] {
+  return toPlain(body).spans;
+}
+
 /** The source again from the plain text and the highlights of it, or why it cannot be. */
 function build(plain: string, spans: Span[]): Edit {
   const ordered = spans.filter((s) => s.b > s.a).sort((x, y) => x.a - y.a || x.b - y.b);
@@ -185,8 +194,9 @@ function build(plain: string, spans: Span[]): Edit {
     const last = merged[merged.length - 1];
     if (last && span.a < last.b) return { ok: false, reason: "invalid" };
     if (last && span.a === last.b) {
-      // Two highlights with nothing between cannot be written; with the same look they are one.
-      if (last.color === span.color && last.id === span.id) {
+      // Two highlights with nothing between cannot be written; with the same color and at most one id they are one.
+      if (last.color === span.color && (last.id === span.id || !last.id || !span.id)) {
+        last.id ||= span.id;
         last.b = span.b;
         continue;
       }
@@ -253,10 +263,13 @@ const NOTHING: ReadonlySet<string> = new Set();
 
 /** `held` are the ids something is kept for (a note, a status, a card). */
 function paintPlain(plain: string, spans: Span[], ranges: [number, number][], color: HighlightColor, held: ReadonlySet<string>): Edit {
+  // More than a note holds is refused before any of the work.
+  if (ranges.length > MAX_MARKERS) return { ok: false, reason: "limit" };
   let next = spans;
   const fresh: Span[] = [];
+  const read = reading(plain);
   for (const [from, to] of ranges) {
-    for (const [a, b] of pieces(plain, from, to)) fresh.push({ a, b, color, id: "" });
+    for (const [a, b] of pieces(plain, from, to, read)) fresh.push({ a, b, color, id: "" });
   }
   fresh.sort((x, y) => x.a - y.a);
   if (fresh.length === 0) return { ok: false, reason: "none" };
@@ -404,8 +417,9 @@ export function splitMarker(body: string, index: number): Edit {
   // Words break at formulas, which then lose the highlight.
   const words = wordRanges(withoutFormulas(plain, " ").slice(span.a, span.b));
   if (words.length < 2) return { ok: false, reason: "none" };
+  const shown = withoutFormulas(plain, "x");
   const pieces: Span[] = words.map(([a, b], i) => {
-    const [x, y] = hoist(withoutFormulas(plain, "x"), span.a + a, span.a + b);
+    const [x, y] = hoist(shown, span.a + a, span.a + b);
     return { a: Math.max(span.a, x), b: Math.min(span.b, y), color: span.color, id: i === 0 ? span.id : "" };
   });
   // A mark between two words (`a-b`, a comma) is left out of the highlights; the words keep a space or mark between them.

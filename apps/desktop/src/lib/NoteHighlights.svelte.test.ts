@@ -1004,9 +1004,32 @@ describe("painting over highlights that keep something", () => {
     await settle();
     flushSync();
     expect(change).not.toHaveBeenCalled();
+    // Releasing the key that asked, or a scroll, leaves the question, with its button focused for the keyboard.
+    document.dispatchEvent(new KeyboardEvent("keyup", { key: "h", bubbles: true }));
+    window.dispatchEvent(new Event("scroll"));
+    flushSync();
+    expect(document.activeElement).toBe(named(target, "Confirm"));
     expect(toolbar(target)!.textContent).toContain("1");
     named(target, "Confirm").click();
     await settle();
     expect(lastBody()).toBe("==tea and cake now=={id=aaaa}");
+  });
+
+  it("does nothing when the text changed while the question waited", async () => {
+    api.highlightNotes.mockResolvedValueOnce([
+      { id: "aaaa", note: "one" },
+      { id: "bbbb", note: "two" },
+    ]);
+    const target = await open("==tea=={id=aaaa} and ==cake=={id=bbbb} now");
+    change.mockClear();
+    selectText(target, "tea", "now");
+    named(target, "Highlight").click();
+    await settle();
+    flushSync();
+    const button = named(target, "Confirm");
+    host.source = "==tea=={id=aaaa} and ==cake=={id=bbbb} **now**";
+    button.click();
+    await settle();
+    expect(change).not.toHaveBeenCalled();
   });
 });
