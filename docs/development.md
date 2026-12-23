@@ -12,7 +12,7 @@ An agent that looks for skills only in a folder of its own needs a link there, m
 node scripts/link-skills.mjs .<your agent's folder>
 ```
 
-The link is not committed, is ignored by git and is always in step with `.agents/skills`. On Windows it is a junction, so no special rights are needed (not tried on Windows yet). Checking out a commit from before the skills moved can replace it: run the script with no argument: the folders already set up are listed in `.agents/linked` (local too), and each gets its link back.
+The link is not committed, is ignored by git and is always in step with `.agents/skills`. On Windows it is a junction, so no special rights are needed (not tried on Windows yet). Checking out a commit from before the skills moved can replace it: run the script with no argument: the folders already set up are listed in `.agents/linked` (local too, with the date and commit of the last run), and each gets its link back.
 
 | Agent | What it needs |
 | --- | --- |
