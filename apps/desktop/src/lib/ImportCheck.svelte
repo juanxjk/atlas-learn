@@ -41,7 +41,7 @@
     <p class="m-0 text-muted">{t("import.check.destination")}</p>
     <p class="m-0">
       {#each check.levels as level, i (i)}
-        {#if i}<span aria-hidden="true"> › </span>{/if}<bdi class="font-medium">{shownText(level.name)}</bdi>{#if level.new}{" "}<span class="rounded-full border border-accent px-1.5 text-[.75rem] text-accent">{t("import.check.new")}</span>{/if}
+        {#if i}<span aria-hidden="true">{" › "}</span>{/if}<bdi class="font-medium">{shownText(level.name)}</bdi>{#if level.new}{" "}<span class="rounded-full border border-accent px-1.5 text-[.75rem] text-accent">{t("import.check.new")}</span>{/if}
       {/each}
     </p>
     {#if check.similar.length}
@@ -77,7 +77,7 @@
       <ul class="m-0">
         {#each check.replacements as item, i (i)}
           <li>
-            <bdi>{line(item.old)}</bdi><span aria-hidden="true"> → </span><span class="sr-only"> {t("import.check.becomes")} </span><bdi>{line(item.new)}</bdi>
+            <bdi>{line(item.old)}</bdi><span aria-hidden="true">{" → "}</span><span class="sr-only">{` ${t("import.check.becomes")} `}</span><bdi>{line(item.new)}</bdi>
             {#if item.edited}<span class="text-bad"> ({t("import.check.edited")})</span>{/if}
           </li>
         {/each}
