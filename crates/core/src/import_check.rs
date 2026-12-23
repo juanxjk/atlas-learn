@@ -1,10 +1,13 @@
 //! What an import would do, found by running it and rolling it back, so the check and the import are
 //! the same code. The result carries a seal of the outcome, which the import can be held to.
 
+use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::Serialize;
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
 
 use crate::db::{ImportOptions, ImportReport};
 use crate::format::{self, Item};
@@ -14,6 +17,10 @@ use crate::{Db, Error, Result};
 pub const MAX_LISTED: usize = 20;
 /// Characters of a title or key sent to the interface.
 const MAX_LABEL: usize = 200;
+/// Most existing topics suggested for a new one.
+const MAX_SIMILAR: usize = 5;
+/// A longer name is only compared whole, so a huge one costs little.
+const MAX_COMPARED: usize = 100;
 
 /// One name of the destination path.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -166,6 +173,92 @@ impl Trace {
     }
 }
 
+/// A name without case, accents or odd spaces, for comparing how it looks.
+fn plain(name: &str) -> Vec<char> {
+    let spaced = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    spaced
+        .to_lowercase()
+        .nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .collect()
+}
+
+/// Whether two plain names are likely the same name mistyped: one change for a short name, two for
+/// a longer one. Names of one or two characters must be equal.
+fn close(a: &[char], b: &[char]) -> bool {
+    if a == b {
+        return true;
+    }
+    let shortest = a.len().min(b.len());
+    let allowed = match shortest {
+        0..=2 => 0,
+        3..=4 => 1,
+        _ => 2,
+    };
+    if allowed == 0 || a.len().abs_diff(b.len()) > allowed || a.len().max(b.len()) > MAX_COMPARED {
+        return false;
+    }
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, x) in a.iter().enumerate() {
+        let mut previous = row[0];
+        row[0] = i + 1;
+        for (j, y) in b.iter().enumerate() {
+            let cost = previous + usize::from(x != y);
+            previous = row[j + 1];
+            row[j + 1] = cost.min(row[j] + 1).min(previous + 1);
+        }
+    }
+    row[b.len()] <= allowed
+}
+
+/// Existing topics a new destination may have meant, as lists of names: close spellings beside the
+/// first new level, then the same name anywhere else. Empty when nothing is new.
+fn similar_topics(
+    conn: &Connection,
+    wanted: &[String],
+    ids: &[Option<i64>],
+) -> Result<Vec<Vec<String>>> {
+    let Some(first_new) = ids.iter().position(Option::is_none) else {
+        return Ok(Vec::new());
+    };
+    let parent = first_new.checked_sub(1).and_then(|i| ids[i]);
+    let topics: Vec<(i64, Option<i64>, String)> = conn
+        .prepare("SELECT id, parent_id, name FROM topics ORDER BY name_fold, id")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let by_id: HashMap<i64, (Option<i64>, &str)> = topics
+        .iter()
+        .map(|(id, parent, name)| (*id, (*parent, name.as_str())))
+        .collect();
+    let new_name = plain(&wanted[first_new]);
+    let leaf = wanted.last().map(|name| plain(name)).unwrap_or_default();
+    let beside = topics
+        .iter()
+        .filter(|(_, above, name)| *above == parent && close(&plain(name), &new_name));
+    let elsewhere = topics.iter().filter(|(_, above, name)| {
+        let name = plain(name);
+        *above != parent && (name == new_name || name == leaf)
+    });
+    Ok(beside
+        .chain(elsewhere)
+        .take(MAX_SIMILAR)
+        .map(|(id, _, _)| {
+            let mut names = Vec::new();
+            let mut at = Some(*id);
+            // A profile from elsewhere could hold a loop; no real path is longer than the limit.
+            while let Some((above, name)) = at.and_then(|id| by_id.get(&id)) {
+                names.push(cut(name));
+                if names.len() == format::MAX_DEPTH {
+                    break;
+                }
+                at = *above;
+            }
+            names.reverse();
+            names
+        })
+        .collect())
+}
+
 /// How many highlights of an item have a note, a status and a card.
 pub(crate) fn highlight_rows(conn: &Connection, item: i64) -> Result<Lost> {
     Ok(conn.query_row(
@@ -249,6 +342,8 @@ impl Db {
         // The source and time are of rows that are rolled back.
         let applied = crate::db::apply(&tx, shared, payload, "app", options, 0, Some(&mut trace))?;
         tx.rollback()?;
+        // Read after the rollback, so the topics the check made for a moment are not among them.
+        let similar = similar_topics(&self.conn, &payload.topic, &trace.ids)?;
 
         let report = applied.report;
         let mut kinds: Vec<KindCount> = Vec::new();
@@ -274,7 +369,7 @@ impl Db {
             seal: trace.seal(payload, report.duplicates)?,
             levels: trace.levels,
             topic_id,
-            similar: Vec::new(),
+            similar,
             kinds,
             added: report.added,
             replaced: report.updated,

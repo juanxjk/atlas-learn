@@ -445,3 +445,50 @@ fn import_seal_belongs_to_the_text_that_was_checked() {
     assert!(matches!(error, Error::Changed), "{error}");
     assert!(db.is_empty().unwrap());
 }
+
+fn suggested(db: &mut Db, topic: &[&str]) -> Vec<String> {
+    let check = db.check_import(&payload(topic, &[keyless("q")])).unwrap();
+    check.similar.iter().map(|names| names.join("/")).collect()
+}
+
+#[test]
+fn similar_topics_catch_typos_accents_and_odd_spaces() {
+    let mut db = Db::in_memory().unwrap();
+    for topic in [
+        &["Math", "Calculus"][..],
+        &["Math", "Cálculo"],
+        &["Math", "Linear Algebra"],
+        &["C"],
+        &["Physics", "Waves"],
+    ] {
+        store(&mut db, topic, &[keyless("seed")]);
+    }
+    assert_eq!(
+        suggested(&mut db, &["Math", "Calculas"]),
+        ["Math/Calculus", "Math/Cálculo"]
+    );
+    assert_eq!(
+        suggested(&mut db, &["Math", "Calculo"]),
+        ["Math/Calculus", "Math/Cálculo"]
+    );
+    assert_eq!(
+        suggested(&mut db, &["Math", "Linear\u{a0} Algebr"]),
+        ["Math/Linear Algebra"]
+    );
+    // A typo in an upper level, above a new leaf.
+    assert_eq!(suggested(&mut db, &["Phisics", "Optics"]), ["Physics"]);
+    // The same name elsewhere.
+    assert_eq!(suggested(&mut db, &["Art", "Waves"]), ["Physics/Waves"]);
+    // A one-letter topic matches only itself, and nothing is suggested when nothing is new.
+    assert!(suggested(&mut db, &["Cooking"]).is_empty());
+    assert!(suggested(&mut db, &["Math", "Calculus"]).is_empty());
+}
+
+#[test]
+fn similar_topics_are_five_at_most() {
+    let mut db = Db::in_memory().unwrap();
+    for i in 0..8 {
+        store(&mut db, &[&format!("Topic {i}")], &[keyless("seed")]);
+    }
+    assert_eq!(suggested(&mut db, &["Topic x"]).len(), 5);
+}
