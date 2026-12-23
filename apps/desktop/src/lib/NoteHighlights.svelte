@@ -187,7 +187,7 @@
   }
 
   // Where the buttons float, and the panel of a highlight when `index` is given.
-  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string; words?: boolean; status?: HighlightStatus; inside?: boolean } | null>(null);
+  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string; words?: boolean; status?: HighlightStatus; inside?: boolean; merge?: { lost: number; run: () => void } } | null>(null);
   let draft = $state("");
   let pickingColor = $state(false);
   let colorBox = $state<HTMLElement>();
@@ -340,6 +340,22 @@
     invalid: "phrases.cannotHere",
   };
 
+  /** The ids something is kept for: a note, a status or a card. */
+  const heldIds = () => new Set(markers.flatMap((m) => (noteOf(m) || statusOf(m) || kept.get(m.id)?.card ? [m.id] : [])).filter(Boolean));
+
+  /**
+   * Painting over several highlights that keep something keeps one of them: before the others are lost, asks, and runs
+   * `run` only when confirmed. Returns whether it asked.
+   */
+  function asked(edit: Edit, rect: DOMRect | undefined, run: () => void): boolean {
+    if (!edit.ok || !rect) return false;
+    const named = new Set(parseMarkers(edit.body).map((m) => m.id));
+    const lost = [...heldIds()].filter((id) => !named.has(id)).length;
+    if (lost === 0) return false;
+    pop = placed(rect, { merge: { lost, run } });
+    return true;
+  }
+
   /** Stores an edit: refused ones say why, and one that would change the visible text is never stored. */
   async function apply(edit: Edit, kind: "removed" | "added" | "changed", count: number, written: HighlightChange[] = []): Promise<boolean> {
     if (busy) return false;
@@ -445,18 +461,26 @@
       await apply(erase(source, from, to), "removed", 1);
       return;
     }
-    if (covering < 0) {
-      const ok = await apply(paint(source, from, to, defaultColor.value), "added", 1);
-      if (!ok || action === "highlight") return;
+    if (covering >= 0) {
+      if (action === "note") await noteAt(before, from);
+      return;
     }
-    if (action === "note") {
-      await tick();
-      // The highlight that now holds the position the selection started at (the markers moved the text on).
-      const start = plainPosition(before, from);
-      const index = parseMarkers(source).findIndex((m) => plainPosition(source, m.textFrom) <= start && start < plainPosition(source, m.textTo));
-      const mark = index >= 0 ? box?.querySelector<HTMLElement>(`mark[data-i="${index}"]`) : null;
-      if (mark) openPanel(index, mark.getBoundingClientRect());
-    }
+    await loading;
+    const painted = paint(source, from, to, defaultColor.value, heldIds());
+    const run = async () => {
+      if ((await apply(painted, "added", 1)) && action === "note") await noteAt(before, from);
+    };
+    if (!asked(painted, chosen.range.getBoundingClientRect(), () => void run())) await run();
+  }
+
+  /** Opens the panel of the highlight that holds the source position `from` of the text `before` a change. */
+  async function noteAt(before: string, from: number) {
+    await tick();
+    // The highlight that now holds the position the selection started at (the markers moved the text on).
+    const start = plainPosition(before, from);
+    const index = parseMarkers(source).findIndex((m) => plainPosition(source, m.textFrom) <= start && start < plainPosition(source, m.textTo));
+    const mark = index >= 0 ? box?.querySelector<HTMLElement>(`mark[data-i="${index}"]`) : null;
+    if (mark) openPanel(index, mark.getBoundingClientRect());
   }
 
   /**
@@ -474,15 +498,22 @@
       await setStatus([covering], statusOf(markers[covering]) === status ? "" : status);
       return;
     }
-    const painted = paint(source, from, to, defaultColor.value);
-    if (!painted.ok) return void (await apply(painted, "added", 1));
+    await loading;
+    const painted = paint(source, from, to, defaultColor.value, heldIds());
     // The new highlight is the one that holds where the selection started; it gets an id and the status at once.
     const start = plainPosition(source, from);
-    const after = parseMarkers(painted.body);
-    const index = after.findIndex((m) => !m.id && plainPosition(painted.body, m.textFrom) <= start && start < plainPosition(painted.body, m.textTo));
-    if (index < 0) return void (await apply(painted, "added", 1));
-    const id = newHighlightId(new Set(after.map((m) => m.id).filter(Boolean)));
-    await apply(setIds(painted.body, new Map([[index, id]])), "added", 1, [{ id, status }]);
+    const run = async () => {
+      if (!painted.ok) return void (await apply(painted, "added", 1));
+      const after = parseMarkers(painted.body);
+      const index = after.findIndex((m) => plainPosition(painted.body, m.textFrom) <= start && start < plainPosition(painted.body, m.textTo));
+      if (index < 0) return void (await apply(painted, "added", 1));
+      // It may have taken over the id of one it painted over.
+      const own = after[index].id;
+      const id = own || newHighlightId(new Set(after.map((m) => m.id).filter(Boolean)));
+      const edit = own ? painted : setIds(painted.body, new Map([[index, id]]));
+      await apply(edit.ok ? { ...edit, copies: painted.copies } : edit, "added", 1, [{ id, status }]);
+    };
+    if (!asked(painted, chosen.range.getBoundingClientRect(), () => void run())) await run();
   }
 
   /** Highlights every occurrence of the selected words in the note, in the pen's color. */
@@ -490,7 +521,10 @@
     const text = pop?.text;
     pop = null;
     if (!text) return;
-    await apply(paintEvery(source, text, defaultColor.value), "added", 1);
+    await loading;
+    const painted = paintEvery(source, text, defaultColor.value, heldIds());
+    const run = () => void apply(painted, "added", 1);
+    if (!asked(painted, anchor, run)) run();
   }
 
   async function eraseSelection() {
@@ -1128,6 +1162,22 @@
             </button>
           </div>
         </div>
+      {:else if pop.merge}
+        {@const merge = pop.merge}
+        <span class="max-w-[18rem] self-center px-1 text-[.85rem]" role="alert">{t("phrases.mergeWarn", { count: merge.lost })}</span>
+        <button
+          class="btn text-bad"
+          disabled={busy}
+          onmousedown={(e) => e.preventDefault()}
+          onclick={() => {
+            // Read before the popup goes: `merge` follows it.
+            const { run } = merge;
+            pop = null;
+            run();
+          }}
+        >
+          {t("phrases.confirmShort")}
+        </button>
       {:else}
         <button class="btn" disabled={busy} class:active={pop.inside} aria-pressed={!!pop.inside} title={t("phrases.withKey", { action: t("phrases.highlightTitle"), key: "H" })} onmousedown={(e) => e.preventDefault()} onclick={() => act("highlight")} aria-keyshortcuts="H">
           <Highlighter size={16} /> {t("phrases.highlight")}

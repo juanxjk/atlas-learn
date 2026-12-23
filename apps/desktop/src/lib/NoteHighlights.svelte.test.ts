@@ -981,3 +981,32 @@ describe("many highlights at once", () => {
     expect(target.textContent).toContain("Choose at most 500 highlights at a time.");
   });
 });
+
+describe("painting over highlights that keep something", () => {
+  it("hands the note of the only one to the new highlight, without asking", async () => {
+    api.highlightNotes.mockResolvedValueOnce([{ id: "aaaa", note: "mine" }]);
+    const target = await open("==The area=={id=aaaa} $A$ ==is big==");
+    selectText(target, "The", "big");
+    named(target, "Highlight").click();
+    await settle();
+    expect(lastBody()).toBe("==The area $A$ is big=={id=aaaa}");
+  });
+
+  it("asks before the notes of several are lost, and Undo brings them back", async () => {
+    api.highlightNotes.mockResolvedValueOnce([
+      { id: "aaaa", note: "one" },
+      { id: "bbbb", note: "two" },
+    ]);
+    const target = await open("==tea=={id=aaaa} and ==cake=={id=bbbb} now");
+    change.mockClear();
+    selectText(target, "tea", "now");
+    named(target, "Highlight").click();
+    await settle();
+    flushSync();
+    expect(change).not.toHaveBeenCalled();
+    expect(toolbar(target)!.textContent).toContain("1");
+    named(target, "Confirm").click();
+    await settle();
+    expect(lastBody()).toBe("==tea and cake now=={id=aaaa}");
+  });
+});

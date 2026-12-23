@@ -249,7 +249,10 @@ function tidy(plain: string, spans: Span[]): Span[] {
   return out;
 }
 
-function paintPlain(plain: string, spans: Span[], ranges: [number, number][], color: HighlightColor): Edit {
+const NOTHING: ReadonlySet<string> = new Set();
+
+/** `held` are the ids something is kept for (a note, a status, a card). */
+function paintPlain(plain: string, spans: Span[], ranges: [number, number][], color: HighlightColor, held: ReadonlySet<string>): Edit {
   let next = spans;
   const fresh: Span[] = [];
   for (const [from, to] of ranges) {
@@ -258,6 +261,9 @@ function paintPlain(plain: string, spans: Span[], ranges: [number, number][], co
   fresh.sort((x, y) => x.a - y.a);
   if (fresh.length === 0) return { ok: false, reason: "none" };
   for (const span of fresh) {
+    // A highlight painted over whole hands its id, and so what is kept for it, to the new one. Of several, one with
+    // something kept goes on; the caller asks before the others are lost.
+    span.id = next.find((old) => old.id && held.has(old.id) && old.a >= span.a && old.b <= span.b)?.id ?? "";
     next = carve(next, span.a, span.b);
     next.push(span);
   }
@@ -268,14 +274,14 @@ function paintPlain(plain: string, spans: Span[], ranges: [number, number][], co
  * Highlights the source range [from, to) in a color. What it covers of other highlights is
  * taken from them, as a marker pen paints: the new one wins and the old one keeps the rest.
  */
-export function paint(body: string, from: number, to: number, color: HighlightColor = ""): Edit {
-  return paintAll(body, [[from, to]], color);
+export function paint(body: string, from: number, to: number, color: HighlightColor = "", held = NOTHING): Edit {
+  return paintAll(body, [[from, to]], color, held);
 }
 
 /** The same for several ranges at once. */
-export function paintAll(body: string, ranges: [number, number][], color: HighlightColor = ""): Edit {
+export function paintAll(body: string, ranges: [number, number][], color: HighlightColor = "", held = NOTHING): Edit {
   const { plain, map, spans } = toPlain(body);
-  return paintPlain(plain, spans, ranges.map(([from, to]) => [map(from), map(to)] as [number, number]), color);
+  return paintPlain(plain, spans, ranges.map(([from, to]) => [map(from), map(to)] as [number, number]), color, held);
 }
 
 /** Takes the highlighting off the source range [from, to): a highlight it cuts through keeps what is outside. */
@@ -363,9 +369,9 @@ export function countOccurrences(body: string, text: string): number {
 }
 
 /** Highlights every occurrence of `text` in the note (whole words, outside code). */
-export function paintEvery(body: string, text: string, color: HighlightColor = ""): Edit {
+export function paintEvery(body: string, text: string, color: HighlightColor = "", held = NOTHING): Edit {
   const { plain, spans } = toPlain(body);
-  return paintPlain(plain, spans, matchesIn(plain, text), color);
+  return paintPlain(plain, spans, matchesIn(plain, text), color, held);
 }
 
 /** The words of a text, as ranges of it: by the segmenter where there is one (so Chinese and Japanese split too). */

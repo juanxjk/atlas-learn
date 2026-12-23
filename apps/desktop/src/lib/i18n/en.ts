@@ -687,6 +687,7 @@ export const en = {
   "phrases.splitDone": "Split into {count} words",
   "phrases.removeInConfirm": "Click again to remove {count} highlights and {notes} notes",
   "phrases.filter": "Filter highlights",
+  "phrases.mergeWarn": "Highlights with a note, status or card that would be lost: {count}. Paint over anyway?",
   "phrases.confirmShort": "Confirm",
   "phrases.saveNoteFirst": "Save the note before adding notes to highlights.",
   "phrases.every": "Highlight all ({count})",
