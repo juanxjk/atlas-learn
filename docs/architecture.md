@@ -25,7 +25,7 @@ file or pasted JSON ─┘
 
 See also [data model](data-model.md), [scheduling](scheduling.md) and [security](security.md).
 
-The main window's size, position and maximized state are saved by `tauri-plugin-window-state` (Rust only, no permission added to `capabilities/`) in the app's config folder, and restored at start. The 1100x760 in `tauri.conf.json` is only the first-run size.
+The main window's size, position, maximized and fullscreen state are saved by `src-tauri/src/window_state.rs` in `window.json` in the app's config folder (on close and on exit; a killed process saves nothing), and restored at start. Values are points on macOS and Linux and physical pixels on Windows, the units in which all monitors share one coordinate space, so mixed scales do not move the window. A window whose title bar would not be reachable is centred on the primary monitor. The 1100x760 in `tauri.conf.json` is only the first-run size.
 
 ## Sidebar
 
