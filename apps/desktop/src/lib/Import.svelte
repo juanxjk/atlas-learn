@@ -1,6 +1,6 @@
 <script lang="ts">
   import FileUp from "@lucide/svelte/icons/file-up";
-  import { tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { failure, type Failure, type ImportCheck as Check, type ImportReport, type Topic } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
@@ -8,6 +8,7 @@
   import ImportCheck from "./ImportCheck.svelte";
   import { readImportFile } from "./importFile";
   import ImportPrompt from "./ImportPrompt.svelte";
+  import { unsaved } from "./unsaved.svelte";
 
   const api = useApi();
 
@@ -28,6 +29,16 @@
   let rounds = 0;
   let box: HTMLTextAreaElement;
   let picker: HTMLInputElement;
+
+  // Asks before the pasted text is lost. A discard that left the screen open makes this raise the flag again.
+  $effect(() => {
+    void unsaved.discards;
+    unsaved.pasted = json.trim() !== "";
+  });
+  onDestroy(() => {
+    unsaved.pasted = false;
+    unsaved.pending = null;
+  });
 
   /** Drops whatever was said about the text that was in the box. */
   function replaced() {

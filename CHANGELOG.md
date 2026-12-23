@@ -82,6 +82,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- Leaving the Import screen or closing the window now asks first while pasted text has not been imported.
 - Importing now starts with Check: you see where the items go and what would be added or replaced, and what replacing deletes, before anything is saved.
 - The Import screen asks your AI first: category, language and difficulty are buttons, and the less used options stay closed until you need them.
 - Add example challenges now lets you choose which ones to add. A new database starts without them.

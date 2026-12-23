@@ -3,6 +3,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Import from "./Import.svelte";
 import { MAX_IMPORT_BYTES } from "./importFile";
+import { discard, leave, unsaved } from "./unsaved.svelte";
 import type { ImportCheck as Check } from "./api";
 
 const api = {
@@ -296,5 +297,29 @@ describe("asking your AI", () => {
     expect(chip("Hard").getAttribute("aria-pressed")).toBe("true");
     expect(chip("Any").getAttribute("aria-pressed")).toBe("false");
     expect(target.querySelector("summary")!.textContent).toContain("Hard");
+  });
+});
+
+describe("leaving with pasted text", () => {
+  it("asks, except for an action that stays, and stops asking once imported", async () => {
+    const { type, press } = await checked();
+    const away = vi.fn();
+    const stay = vi.fn();
+    expect(unsaved.pasted).toBe(true);
+    leave(stay, true);
+    expect(stay).toHaveBeenCalled();
+    leave(away);
+    expect(away).not.toHaveBeenCalled();
+    discard();
+    expect(away).toHaveBeenCalled();
+    // The screen is still there with its text, so it asks again.
+    flushSync();
+    expect(unsaved.pasted).toBe(true);
+    await press("Import 2 items");
+    expect(unsaved.pasted).toBe(false);
+    type("x");
+    expect(unsaved.pasted).toBe(true);
+    unmount(mounted.pop()!);
+    expect(unsaved.pasted).toBe(false);
   });
 });
