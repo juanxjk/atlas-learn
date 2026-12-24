@@ -252,6 +252,16 @@ pub fn is_plain_file(path: &Path) -> bool {
 /// Checks a folder the user points at before it is used as a profile. Its database never went
 /// through import validation, so it is opened read-only with the schema not trusted.
 pub fn check_foreign(folder: &Path) -> Result<Manifest> {
+    check_folder(folder, true)
+}
+
+/// The same checks without the schema's: for a folder this app already lists, whose recovery
+/// must never set it aside and put an old copy in its place.
+pub(crate) fn check_recovered(folder: &Path) -> Result<Manifest> {
+    check_folder(folder, false)
+}
+
+fn check_folder(folder: &Path, strict: bool) -> Result<Manifest> {
     let manifest = read_manifest(folder)?
         .ok_or_else(|| Error::Rejected("that folder does not hold a profile".into()))?;
     let db = db_path(folder);
@@ -275,6 +285,10 @@ pub fn check_foreign(folder: &Path) -> Result<Manifest> {
     }
     if version < OLDEST_SCHEMA_VERSION {
         return Err(unreadable());
+    }
+    // Before anything reads the data, and so before a check that would run a rule of its own.
+    if strict {
+        crate::schema_check::check(&conn, version)?;
     }
     let answer: String = conn
         .query_row("PRAGMA quick_check", [], |r| r.get(0))

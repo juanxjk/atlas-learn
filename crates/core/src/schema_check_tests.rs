@@ -1,0 +1,135 @@
+use rusqlite::Connection;
+
+use super::*;
+use crate::db::SCHEMA_VERSION;
+
+const BEFORE_TRASH: &str = include_str!("../tests/fixtures/before_trash.sql");
+
+fn database(sql: &str) -> Connection {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch(sql).unwrap();
+    conn
+}
+
+/// Case 42: every shape a real database can have.
+#[test]
+fn every_schema_this_app_wrote_is_accepted() {
+    check(&database(SCHEMA), SCHEMA_VERSION).unwrap();
+    check(&database(BEFORE_TRASH), SCHEMA_VERSION).unwrap();
+    let v1 = BEFORE_TRASH.split("CREATE TABLE learned").next().unwrap();
+    check(&database(v1), 1).unwrap();
+    let v2 = BEFORE_TRASH
+        .split("CREATE TABLE highlight_notes")
+        .next()
+        .unwrap();
+    check(&database(v2), 2).unwrap();
+    let dev = format!(
+        "{v2}
+         CREATE TABLE highlight_notes (
+           item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+           hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
+           note TEXT NOT NULL,
+           PRIMARY KEY (item_id, hid));
+         CREATE TABLE note_videos (
+           item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+           transcript TEXT NOT NULL DEFAULT '[]');"
+    );
+    check(&database(&dev), SCHEMA_VERSION).unwrap();
+}
+
+/// A database of an earlier build, opened by this one, still passes: the repairs write their
+/// statements into the file.
+#[test]
+fn a_repaired_database_is_accepted() {
+    let path = std::env::temp_dir().join(format!("atlas-schema-{:016x}.db", rand::random::<u64>()));
+    let old = BEFORE_TRASH.replace("  position INTEGER NOT NULL DEFAULT 0,\n", "");
+    let old = old.replace(",\n  position INTEGER NOT NULL DEFAULT 0", "");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(&format!("{old} PRAGMA user_version = 3;"))
+        .unwrap();
+    drop(crate::Db::open(&path).unwrap());
+    check(&Connection::open(&path).unwrap(), 3).unwrap();
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_dir_all(path.with_file_name("backups"));
+}
+
+/// Cases 16 and 41: one database for each thing that could act on its own.
+#[test]
+fn anything_the_app_did_not_write_is_refused() {
+    let changed = |from: &str, to: &str| {
+        assert!(SCHEMA.contains(from), "{from}");
+        SCHEMA.replacen(from, to, 1)
+    };
+    let with = |extra: &str| format!("{SCHEMA} {extra}");
+    for (what, sql) in [
+        (
+            "trigger",
+            with("CREATE TRIGGER t AFTER INSERT ON items BEGIN DELETE FROM learned; END;"),
+        ),
+        ("view", with("CREATE VIEW v AS SELECT 1;")),
+        (
+            "virtual table",
+            with("CREATE VIRTUAL TABLE s USING fts5(a);"),
+        ),
+        ("unknown table", with("CREATE TABLE extra (a);")),
+        (
+            "shadow of a pragma",
+            with("CREATE TABLE pragma_table_info (name);"),
+        ),
+        ("unknown index", with("CREATE INDEX extra ON items (kind);")),
+        (
+            "other index",
+            changed(
+                "CREATE INDEX review_log_item ON review_log (item_id)",
+                "CREATE INDEX review_log_item ON review_log (length(source))",
+            ),
+        ),
+        (
+            "generated column",
+            changed(
+                "  kind TEXT NOT NULL,\n",
+                "  kind TEXT NOT NULL,\n  big AS (zeroblob(9)),\n",
+            ),
+        ),
+        (
+            "costly check",
+            changed(
+                "  content TEXT NOT NULL,\n  revision",
+                "  content TEXT NOT NULL CHECK (length(zeroblob(100000000)) > 0),\n  revision",
+            ),
+        ),
+        (
+            "hidden check",
+            changed(
+                "  kind TEXT NOT NULL,\n",
+                "  kind TEXT NOT NULL CHECK/**/(kind <> ''),\n",
+            ),
+        ),
+        (
+            "cascade",
+            changed(
+                "topic_id INTEGER NOT NULL REFERENCES topics(id),",
+                "topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,",
+            ),
+        ),
+        (
+            "replace",
+            changed(
+                "  PRIMARY KEY (item_id, revision)",
+                "  PRIMARY KEY (item_id, revision) ON CONFLICT REPLACE",
+            ),
+        ),
+        (
+            "default that runs",
+            changed(
+                "position INTEGER NOT NULL DEFAULT 0",
+                "position INTEGER NOT NULL DEFAULT (length(zeroblob(9)))",
+            ),
+        ),
+        ("missing table", with("DROP TABLE exam_questions;")),
+    ] {
+        let conn = database(&sql);
+        assert!(check(&conn, SCHEMA_VERSION).is_err(), "{what}");
+    }
+}

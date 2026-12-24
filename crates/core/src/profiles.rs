@@ -711,7 +711,7 @@ impl Profiles {
     /// The folder holds this very profile, whole enough to open.
     fn adoptable(&self, folder: &Path, id: &str) -> bool {
         matches!(profile_folder::read_manifest(folder), Ok(Some(m)) if m.id == id)
-            && profile_folder::check_foreign(folder).is_ok()
+            && profile_folder::check_recovered(folder).is_ok()
     }
 
     /// Profile folders in the data root that the list does not know, for example profiles made after

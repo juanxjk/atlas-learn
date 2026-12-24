@@ -108,7 +108,7 @@ fn ensure_highlight_columns(conn: &Connection) -> Result<()> {
     }
 }
 
-const SCHEMA: &str = "
+pub(crate) const SCHEMA: &str = "
 CREATE TABLE topics (
   id INTEGER PRIMARY KEY,
   parent_id INTEGER REFERENCES topics(id),

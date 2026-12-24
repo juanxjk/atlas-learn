@@ -19,6 +19,7 @@ pub mod notes;
 pub mod profile_folder;
 pub mod profiles;
 pub mod prompt;
+mod schema_check;
 pub mod seed;
 pub mod study;
 pub mod topics;

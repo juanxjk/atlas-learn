@@ -980,4 +980,5 @@ export const ptBR: Record<Entry, string> = {
   "trash.confirmItems": "Exclusão definitiva de {items}, com o histórico de revisões e provas. Não é possível desfazer.",
   "rejected.filesNotFolder": "A pasta de arquivos deste perfil é um link ou um arquivo, por isso não foi copiada.",
   "rejected.fileChanged": "Um arquivo deste perfil mudou durante a cópia.",
+  "rejected.unexpectedSchema": "O banco de dados desse perfil não tem a estrutura que o Atlas Learn grava, por isso não foi aberto.",
 };
