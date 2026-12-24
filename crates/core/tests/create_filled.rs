@@ -228,3 +228,12 @@ fn a_half_made_profile_is_not_taken_for_one_later() {
         folder.folders()
     );
 }
+
+#[test]
+fn a_filled_profile_lets_agents_read_and_not_write() {
+    let folder = Folder::new();
+    let store = folder.store();
+    let profile = store.create_filled("Shared", |_| Ok(())).unwrap();
+    let access = store.agents_access(&profile.id).unwrap();
+    assert_eq!((access.read, access.write), (true, false));
+}

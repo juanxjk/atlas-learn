@@ -111,8 +111,8 @@ pub struct ProfileStats {
 /// The agents' switches a profile gets when it is listed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Agents {
-    /// Both on, as nothing stored means.
-    Both,
+    /// Reading on and writing off, as for any profile made now.
+    ReadOnly,
     /// Neither, until the user allows it. Used by restoring a backup.
     Neither,
 }
@@ -984,7 +984,7 @@ impl Profiles {
             let mut db = Db::open(&profile_folder::db_path(staging))?;
             fill(&mut db)?;
         }
-        self.list_staged(base, id, staging, folder, Agents::Both, || Ok(()))
+        self.list_staged(base, id, staging, folder, Agents::ReadOnly, || Ok(()))
     }
 
     /// Lists a folder that is ready: inside one transaction on the app database it takes a free
@@ -1016,7 +1016,7 @@ impl Profiles {
                 )?;
             }
             fs::rename(staging, folder)?;
-            app_db::insert(
+            app_db::insert_new(
                 tx,
                 &Row {
                     id: id.to_string(),
