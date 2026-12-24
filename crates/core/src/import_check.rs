@@ -254,7 +254,7 @@ fn similar_topics(
     };
     let parent = first_new.checked_sub(1).and_then(|i| ids[i]);
     let topics: Vec<(i64, Option<i64>, String)> = conn
-        .prepare("SELECT id, parent_id, name FROM topics ORDER BY name_fold, id")?
+        .prepare("SELECT id, parent_id, name FROM live_topics ORDER BY name_fold, id")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?;
     let by_id: HashMap<i64, (Option<i64>, &str)> = topics

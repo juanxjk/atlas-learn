@@ -17,7 +17,7 @@ pub enum Direction {
 /// The position after the last sibling under `parent`, for a topic that goes at the end.
 pub(crate) fn next_position(conn: &Connection, parent: Option<i64>) -> Result<i64> {
     Ok(conn.query_row(
-        "SELECT ifnull(max(position) + 1, 0) FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0)",
+        "SELECT ifnull(max(position) + 1, 0) FROM live_topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0)",
         params![parent],
         |r| r.get(0),
     )?)
@@ -93,7 +93,7 @@ impl Db {
         let parent = exists(&tx, id)?;
         let siblings: Vec<i64> = {
             let mut stmt = tx.prepare(
-                "SELECT id FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0)
+                "SELECT id FROM live_topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0)
                  ORDER BY position, name_fold",
             )?;
             stmt.query_map(params![parent], |r| r.get(0))?
@@ -171,7 +171,7 @@ impl Db {
 /// The parent of an existing topic.
 fn exists(conn: &Connection, id: i64) -> Result<Option<i64>> {
     conn.query_row(
-        "SELECT parent_id FROM topics WHERE id = ?1",
+        "SELECT parent_id FROM live_topics WHERE id = ?1",
         params![id],
         |r| r.get(0),
     )
@@ -207,7 +207,7 @@ fn check_free(
     except: Option<i64>,
 ) -> Result<()> {
     let taken: bool = conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0)
+        "SELECT EXISTS (SELECT 1 FROM live_topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0)
          AND name_fold = ?2 AND id != ifnull(?3, 0))",
         params![parent, name.to_lowercase(), except],
         |r| r.get(0),
@@ -260,21 +260,32 @@ fn merge(
     )?;
     move_items(conn, source, target, now, report)?;
 
+    // Trashed subtopics come along too, so none is left under a topic that is gone.
     let children = {
-        let mut stmt = conn.prepare("SELECT id, name_fold FROM topics WHERE parent_id = ?1")?;
+        let mut stmt = conn.prepare(
+            "SELECT id, name_fold, trash_id IS NOT NULL FROM topics WHERE parent_id = ?1",
+        )?;
         stmt.query_map(params![source], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, bool>(2)?,
+            ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?
     };
-    for (child, fold) in children {
-        let twin: Option<i64> = conn
-            .query_row(
-                "SELECT id FROM topics WHERE parent_id = ?1 AND name_fold = ?2",
+    for (child, fold, trashed) in children {
+        // A trashed one is never joined with a live topic of the same name.
+        let twin: Option<i64> = if trashed {
+            None
+        } else {
+            conn.query_row(
+                "SELECT id FROM live_topics WHERE parent_id = ?1 AND name_fold = ?2",
                 params![target, fold],
                 |r| r.get(0),
             )
-            .optional()?;
+            .optional()?
+        };
         match twin {
             Some(twin) => merge(conn, child, twin, now, report)?,
             None => {
@@ -299,28 +310,39 @@ fn move_items(
     report: &mut MergeReport,
 ) -> Result<()> {
     let items = {
-        let mut stmt = conn.prepare("SELECT id, key, revision FROM items WHERE topic_id = ?1")?;
+        let mut stmt = conn.prepare(
+            "SELECT id, key, revision, trash_id IS NOT NULL FROM items WHERE topic_id = ?1",
+        )?;
         stmt.query_map(params![source], |r| {
             Ok((
                 r.get::<_, i64>(0)?,
                 r.get::<_, Option<String>>(1)?,
                 r.get::<_, i64>(2)?,
+                r.get::<_, bool>(3)?,
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?
     };
     let used = |key: &str| -> Result<bool> {
         Ok(conn.query_row(
-            "SELECT EXISTS (SELECT 1 FROM items WHERE topic_id IN (?1, ?2) AND key = ?3)",
+            "SELECT EXISTS (SELECT 1 FROM live_items WHERE topic_id IN (?1, ?2) AND key = ?3)",
             params![source, target, key],
             |r| r.get(0),
         )?)
     };
     let mut batch = None;
-    for (id, key, revision) in items {
+    for (id, key, revision, trashed) in items {
+        // What is in the Trash goes along quietly: no clash, no rename, not counted as moved.
+        if trashed {
+            conn.execute(
+                "UPDATE items SET topic_id = ?1 WHERE id = ?2",
+                params![target, id],
+            )?;
+            continue;
+        }
         let clash = match &key {
             Some(key) => conn.query_row(
-                "SELECT EXISTS (SELECT 1 FROM items WHERE topic_id = ?1 AND key = ?2)",
+                "SELECT EXISTS (SELECT 1 FROM live_items WHERE topic_id = ?1 AND key = ?2)",
                 params![target, key],
                 |r| r.get::<_, bool>(0),
             )?,

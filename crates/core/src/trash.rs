@@ -137,6 +137,33 @@ impl Db {
         tx.commit()?;
         Ok(entry)
     }
+
+    /// Moves a topic, its subtopics and their items to the Trash under one new entry, and returns
+    /// it. What was already there keeps its own entry.
+    pub fn trash_topic(&mut self, id: i64, now: i64) -> Result<i64> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if !is_live_topic(&tx, id)? {
+            return Err(Error::Rejected("this topic no longer exists".into()));
+        }
+        let entry = new_entry(&tx, Some(id), now)?;
+        // `UNION` stops at a loop of parents, which only a damaged file could hold.
+        tx.execute(
+            "WITH RECURSIVE sub(id) AS (
+               SELECT ?2 UNION SELECT t.id FROM topics t JOIN sub ON t.parent_id = sub.id
+               WHERE t.trash_id IS NULL)
+             UPDATE topics SET trash_id = ?1 WHERE id IN sub",
+            params![entry, id],
+        )?;
+        tx.execute(
+            "UPDATE items SET trash_id = ?1 WHERE trash_id IS NULL
+             AND topic_id IN (SELECT id FROM topics WHERE trash_id = ?1)",
+            params![entry],
+        )?;
+        tx.commit()?;
+        Ok(entry)
+    }
 }
 
 /// Where a restored entry should go.
@@ -697,15 +724,17 @@ mod shape_tests {
 mod source_tests {
     /// How many times each file reads `items` itself, trashed rows included. A new read goes
     /// through `live_items`; if it must see the Trash, raise the number here and say why.
-    const RAW_ITEMS: [(&str, usize); 4] = [
+    const RAW_ITEMS: [(&str, usize); 5] = [
         // Figures of a file that may have no trash columns yet.
         ("profiles.rs", 1),
         // Moving content carries what is trashed.
-        ("topics.rs", 5),
+        ("topics.rs", 3),
         // An item the user trashed counts as kept.
-        ("undo.rs", 4),
+        ("undo.rs", 5),
         // The Trash itself.
         ("trash.rs", 6),
+        // Counts what is in the Trash under each topic.
+        ("study.rs", 1),
     ];
 
     #[test]
@@ -727,6 +756,49 @@ mod source_tests {
                 })
                 .count();
             let allowed = RAW_ITEMS
+                .iter()
+                .find(|(file, _)| *file == name)
+                .map_or(0, |(_, n)| *n);
+            assert_eq!(raw, allowed, "{name}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod topic_source_tests {
+    /// How many times each file reads `topics` itself. A new read goes through `live_topics`.
+    const RAW_TOPICS: [(&str, usize); 5] = [
+        // Whether the library was ever used.
+        ("db.rs", 1),
+        // Figures of a file that may have no trash columns yet.
+        ("profiles.rs", 1),
+        // Counts what is in the Trash under each topic.
+        ("study.rs", 1),
+        // Moving content and checking a topic is empty see what is trashed.
+        ("topics.rs", 6),
+        // The Trash itself.
+        ("trash.rs", 4),
+    ];
+
+    #[test]
+    fn topics_are_read_through_the_view() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        for entry in std::fs::read_dir(src).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_str().unwrap().to_string();
+            let text = std::fs::read_to_string(&path).unwrap();
+            let code = text.split("#[cfg(test)]").next().unwrap();
+            let words: Vec<&str> = code.split_whitespace().collect();
+            let raw = words
+                .windows(2)
+                .filter(|w| {
+                    (w[0].ends_with("FROM") || w[0].ends_with("JOIN"))
+                        && w[1].strip_prefix("topics").is_some_and(|rest| {
+                            !rest.starts_with(|c: char| c.is_alphanumeric() || c == '_')
+                        })
+                })
+                .count();
+            let allowed = RAW_TOPICS
                 .iter()
                 .find(|(file, _)| *file == name)
                 .map_or(0, |(_, n)| *n);

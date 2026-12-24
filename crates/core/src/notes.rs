@@ -209,6 +209,14 @@ impl Db {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let live: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM live_topics WHERE id = ?1)",
+            params![topic],
+            |r| r.get(0),
+        )?;
+        if !live {
+            return Err(Error::Rejected("this topic no longer exists".into()));
+        }
         let batch = edit_batch(&tx, now)?;
         let id = crate::trash::next_item_id(&tx)?;
         tx.execute(

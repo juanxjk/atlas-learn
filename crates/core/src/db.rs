@@ -502,11 +502,16 @@ impl Db {
         })
     }
 
+    /// Whether nothing was ever put in this database, so the examples may be. A library the user
+    /// emptied is not: it has trashed topics, a removed id or an import behind it.
     pub fn is_empty(&self) -> Result<bool> {
-        let n: i64 = self
-            .conn
-            .query_row("SELECT count(*) FROM topics", [], |r| r.get(0))?;
-        Ok(n == 0)
+        Ok(self.conn.query_row(
+            "SELECT NOT EXISTS (SELECT 1 FROM topics)
+                AND NOT EXISTS (SELECT 1 FROM import_batches)
+                AND ifnull((SELECT last FROM item_ids WHERE id = 1), 0) <= 0",
+            [],
+            |r| r.get(0),
+        )?)
     }
 
     /// Validates and stores one payload. Nothing is stored if any part fails.
@@ -584,7 +589,7 @@ pub(crate) fn apply(
         let fold = name.to_lowercase();
         let found: Option<(i64, String)> = tx
             .query_row(
-                "SELECT id, name FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2",
+                "SELECT id, name FROM live_topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2",
                 params![parent, fold],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
@@ -786,7 +791,7 @@ impl Db {
         for name in &payload.topic {
             let found: Option<i64> = tx
                 .query_row(
-                    "SELECT id FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2",
+                    "SELECT id FROM live_topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2",
                     params![parent, name.to_lowercase()],
                     |r| r.get(0),
                 )
@@ -1056,9 +1061,9 @@ fn similar_paths(conn: &Connection, wanted: &[String]) -> Result<Vec<String>> {
     let last = wanted.last().map(|s| s.to_lowercase()).unwrap_or_default();
     let mut stmt = conn.prepare(
         "WITH RECURSIVE tree(id, path, fold) AS (
-           SELECT id, name, name_fold FROM topics WHERE parent_id IS NULL
+           SELECT id, name, name_fold FROM live_topics WHERE parent_id IS NULL
            UNION ALL
-           SELECT t.id, tree.path || ' > ' || t.name, t.name_fold FROM topics t JOIN tree ON t.parent_id = tree.id
+           SELECT t.id, tree.path || ' > ' || t.name, t.name_fold FROM live_topics t JOIN tree ON t.parent_id = tree.id
          )
          SELECT path, fold FROM tree ORDER BY path",
     )?;

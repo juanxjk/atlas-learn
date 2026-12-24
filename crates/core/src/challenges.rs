@@ -16,9 +16,9 @@ const SHIPPED: &str = "seed";
 /// A challenge with its topic path, whether its current revision is solved and
 /// whether that revision came with the app.
 const SELECT: &str = "WITH RECURSIVE tree(id, path) AS (
-  SELECT id, name FROM topics WHERE parent_id IS NULL
+  SELECT id, name FROM live_topics WHERE parent_id IS NULL
   UNION ALL
-  SELECT t.id, tree.path || ' > ' || t.name FROM topics t JOIN tree ON t.parent_id = tree.id
+  SELECT t.id, tree.path || ' > ' || t.name FROM live_topics t JOIN tree ON t.parent_id = tree.id
 )
 SELECT i.id, i.revision, i.content, tree.path, b.source,
   -- Read once for the whole list: the log has no index and only grows.

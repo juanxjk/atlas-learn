@@ -432,3 +432,159 @@ fn long_and_odd_titles_are_cut_by_characters() {
         .collect();
     assert_eq!(lengths, [201, 201, 200]);
 }
+
+/// The ids of the topics by name, over the whole live tree.
+fn topic_ids(db: &Db) -> std::collections::HashMap<String, i64> {
+    fn walk(list: &[atlas_core::study::Topic], out: &mut std::collections::HashMap<String, i64>) {
+        for topic in list {
+            out.insert(topic.name.clone(), topic.id);
+            walk(&topic.children, out);
+        }
+    }
+    let mut out = Default::default();
+    walk(&db.topics(NOW).unwrap(), &mut out);
+    out
+}
+
+/// `T > U > V`, with the six kinds spread over the three levels.
+fn tree() -> (Db, std::collections::HashMap<String, i64>) {
+    let mut db = Db::in_memory().unwrap();
+    let items = six();
+    for (path, items) in [
+        (vec!["T"], &items[0..2]),
+        (vec!["T", "U"], &items[2..4]),
+        (vec!["T", "U", "V"], &items[4..6]),
+    ] {
+        db.import(&payload(&path, items), "mcp:t", CREATE, NOW)
+            .unwrap();
+    }
+    let ids = topic_ids(&db);
+    (db, ids)
+}
+
+#[test]
+fn a_trashed_topic_leaves_nothing_live() {
+    let (mut db, topics) = tree();
+    db.trash_topic(topics["T"], NOW).unwrap();
+    assert!(db.topics(NOW).unwrap().is_empty());
+    for id in topics.values() {
+        assert!(db.items(*id).unwrap().is_empty());
+    }
+    assert!(db.challenges().unwrap().is_empty());
+    assert!(db.search_items(SECRET, None, 20).unwrap().hits.is_empty());
+    assert!(db.search_items(SECRET, Some(&["T".into()]), 20).is_err());
+    assert!(db.highlight_words(None, None, 10).unwrap().words.is_empty());
+    assert!(
+        db.export_payloads(atlas_core::export::Limits {
+            max_items: 500,
+            max_bytes: 4_000_000
+        })
+        .unwrap()
+        .is_empty()
+    );
+    let parsed = format::parse(&payload(
+        &["T2"],
+        &[json!({ "type": "card", "front": "f", "back": "b" })],
+    ))
+    .unwrap();
+    assert!(db.check_import(&parsed).unwrap().similar.is_empty());
+    let refused = db.import_payload(&parsed, "t", ImportOptions::default(), NOW);
+    assert!(matches!(refused, Err(Error::MissingTopic { similar, .. }) if similar.is_empty()));
+    // The library was emptied, not never used.
+    assert!(!db.is_empty().unwrap());
+    assert!(!db.seed_if_empty(NOW).unwrap());
+    assert!(db.agent_batches().unwrap().len() == 3);
+    assert!(matches!(
+        db.trash_topic(topics["T"], NOW),
+        Err(Error::Rejected(_))
+    ));
+}
+
+#[test]
+fn a_trashed_topic_takes_nothing_new() {
+    let (mut db, topics) = tree();
+    let (top, sub) = (topics["T"], topics["U"]);
+    db.trash_topic(sub, NOW).unwrap();
+    let other = db.create_topic(None, "Other").unwrap();
+    assert!(db.create_note(sub, "t", "b", vec![], NOW).is_err());
+    assert!(db.create_topic(Some(sub), "x").is_err());
+    assert!(db.rename_topic(sub, "x").is_err());
+    assert!(db.move_topic(sub, None).is_err());
+    assert!(db.move_topic(other, Some(sub)).is_err());
+    assert!(db.merge_topic(other, sub, NOW).is_err());
+    assert!(db.merge_topic(sub, other, NOW).is_err());
+    // Its name is free for a live one.
+    db.create_topic(Some(top), "U").unwrap();
+}
+
+#[test]
+fn counts_show_drawings_and_what_is_in_the_trash() {
+    let mut db = Db::in_memory().unwrap();
+    let topic = db.create_topic(None, "D").unwrap();
+    let scene = r#"{"elements":[]}"#;
+    let drawing = db.create_drawing(topic, "d", scene, NOW).unwrap();
+    let found = &db.topics(NOW).unwrap()[0];
+    assert_eq!((found.drawings, found.trashed), (1, 0));
+    assert!(db.delete_topic(topic, None, NOW).is_err());
+    db.trash_item(drawing, NOW).unwrap();
+    let found = &db.topics(NOW).unwrap()[0];
+    assert_eq!((found.drawings, found.trashed), (0, 1));
+    assert!(db.delete_topic(topic, None, NOW).is_err(), "not empty");
+}
+
+#[test]
+fn moving_and_merging_carry_what_is_trashed_without_joining_or_counting_it() {
+    let mut db = Db::in_memory().unwrap();
+    let card = json!({ "type": "card", "key": "k", "front": "f", "back": "b" });
+    for path in [vec!["A"], vec!["A", "Same"], vec!["B"], vec!["B", "Same"]] {
+        db.import(
+            &payload(&path, std::slice::from_ref(&card)),
+            "t",
+            CREATE,
+            NOW,
+        )
+        .unwrap();
+    }
+    let tree = db.topics(NOW).unwrap();
+    let (a, b) = (tree[0].id, tree[1].id);
+    let same_a = tree[0].children[0].id;
+    let own = db.items(a).unwrap().iter().find(|i| i.id == 1).unwrap().id;
+    db.trash_item(own, NOW).unwrap();
+    db.trash_topic(same_a, NOW).unwrap();
+
+    let report = db.merge_topic(a, b, NOW).unwrap();
+    assert_eq!((report.items_moved, report.renamed_keys.len()), (0, 0));
+    let found = db.topics(NOW).unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].children.len(), 1, "the trashed one did not join");
+    assert_eq!(found[0].trashed, 2);
+    assert_eq!(db.list_trash().unwrap().len(), 2);
+}
+
+#[test]
+fn undoing_an_import_keeps_what_is_in_the_trash_and_hides_empty_imports() {
+    let mut db = Db::in_memory().unwrap();
+    let card = |front: &str| json!({ "type": "card", "front": front, "back": "b" });
+    db.import(
+        &payload(&["T"], &[card("1"), card("2")]),
+        "mcp:x",
+        CREATE,
+        NOW,
+    )
+    .unwrap();
+    let topic = root(&db);
+    db.trash_item(ids(&db, topic)[0], NOW).unwrap();
+    let batch = db.agent_batches().unwrap()[0].id;
+    let report = db.undo_batch(batch).unwrap();
+    assert_eq!((report.removed, report.kept), (1, 1));
+    assert_eq!(db.list_trash().unwrap().len(), 1);
+
+    // More than a page of imports that hold nothing do not push a real one out of the list.
+    for _ in 0..55 {
+        db.import(&payload(&["T"], &[card("same")]), "mcp:y", CREATE, NOW)
+            .unwrap();
+        let newest = db.agent_batches().unwrap()[0].id;
+        db.undo_batch(newest).unwrap();
+    }
+    assert_eq!(db.agent_batches().unwrap().len(), 1);
+}

@@ -35,7 +35,7 @@ impl Db {
         let tx = self.conn.unchecked_transaction()?;
         let mut topics = HashMap::new();
         {
-            let mut stmt = tx.prepare("SELECT id, parent_id, name FROM topics")?;
+            let mut stmt = tx.prepare("SELECT id, parent_id, name FROM live_topics")?;
             let rows = stmt.query_map([], |r| {
                 Ok((
                     r.get::<_, i64>(0)?,
