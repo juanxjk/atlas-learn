@@ -56,14 +56,26 @@ fn missing(conn: &Connection) -> Result<Vec<&'static str>> {
             "CREATE UNIQUE INDEX items_key ON items (topic_id, key) WHERE key IS NOT NULL AND trash_id IS NULL",
         ),
         (
+            "items_topic",
+            "(topic_id)",
+            "DROP INDEX IF EXISTS items_topic",
+            "CREATE INDEX items_topic ON items (topic_id)",
+        ),
+        (
+            "topics_parent",
+            "(parent_id)",
+            "DROP INDEX IF EXISTS topics_parent",
+            "CREATE INDEX topics_parent ON topics (parent_id)",
+        ),
+        (
             "review_log_item",
-            "review_log",
+            "(item_id)",
             "DROP INDEX IF EXISTS review_log_item",
             "CREATE INDEX review_log_item ON review_log (item_id)",
         ),
         (
             "exam_questions_item",
-            "exam_questions",
+            "(item_id)",
             "DROP INDEX IF EXISTS exam_questions_item",
             "CREATE INDEX exam_questions_item ON exam_questions (item_id)",
         ),
@@ -248,6 +260,20 @@ fn with_suffix(text: &str, suffix: &str) -> String {
     out
 }
 
+/// An entry for one item holds exactly one. A damaged file could hold more, and the list would
+/// show only one of them, so such an entry is neither restored nor purged.
+fn refuse_crowded(conn: &Connection, entry: i64) -> Result<()> {
+    let held: i64 = conn.query_row(
+        "SELECT count(*) FROM items WHERE trash_id = ?1",
+        [entry],
+        |r| r.get(0),
+    )?;
+    if held > 1 {
+        return Err(Error::Rejected("this entry of the Trash is damaged".into()));
+    }
+    Ok(())
+}
+
 fn restore_item(
     tx: &Transaction,
     entry: i64,
@@ -294,9 +320,11 @@ fn restore_item(
             tx.query_row("SELECT content FROM items WHERE id = ?1", [id], |r| {
                 r.get(0)
             })?;
-        let item: Item = serde_json::from_str(&content)?;
-        let item = crate::notes::validate(&item, Some(new.clone()))?;
-        let content = crate::db::stored_content(&item)?;
+        // Only the key changes, as for a merge: content an earlier build stored is not judged
+        // again, which would leave no way to bring it back.
+        let mut value: serde_json::Value = serde_json::from_str(&content)?;
+        value["key"] = new.clone().into();
+        let content = serde_json::to_string(&serde_json::from_value::<Item>(value)?)?;
         let batch = crate::notes::edit_batch(tx, now)?;
         tx.execute(
             "UPDATE items SET key = ?1, content = ?2, revision = ?3 WHERE id = ?4",
@@ -455,7 +483,10 @@ impl Db {
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let done = match listed_entry(&tx, entry)? {
-            None => restore_item(&tx, entry, destination, now)?,
+            None => {
+                refuse_crowded(&tx, entry)?;
+                restore_item(&tx, entry, destination, now)?
+            }
             Some(topic) => restore_topic(&tx, entry, topic, destination)?,
         };
         if done != Restored::NeedsDestination {
@@ -514,10 +545,13 @@ impl Db {
         // SQLite takes the title out, so no body or scene is brought into Rust.
         let mut titles: HashMap<i64, (String, i64, String)> = HashMap::new();
         let mut stmt = tx.prepare(
-            "SELECT i.trash_id, i.kind, i.topic_id,
-                    CASE WHEN json_valid(i.content) THEN substr(coalesce(
+            "SELECT i.trash_id,
+                    CASE WHEN i.kind IN ('note', 'card', 'multiple_choice', 'challenge', 'code', 'drawing')
+                         THEN i.kind ELSE 'note' END,
+                    i.topic_id,
+                    CASE WHEN json_valid(i.content) THEN CAST(substr(coalesce(
                         json_extract(i.content, '$.title'), json_extract(i.content, '$.front'),
-                        json_extract(i.content, '$.prompt'), ''), 1, 300) ELSE '' END
+                        json_extract(i.content, '$.prompt'), ''), 1, 300) AS TEXT) ELSE '' END
              FROM items i JOIN trash t ON t.id = i.trash_id
              WHERE t.topic_id IS NULL AND t.purged = 0",
         )?;
@@ -581,7 +615,9 @@ impl Db {
 fn purge(conn: &mut Connection, entries: &BTreeSet<i64>) -> Result<Vec<i64>> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     for entry in entries {
-        listed_entry(&tx, *entry)?;
+        if listed_entry(&tx, *entry)?.is_none() {
+            refuse_crowded(&tx, *entry)?;
+        }
     }
     let list = serde_json::to_string(entries)?;
     let ids: Vec<i64> = tx
@@ -929,7 +965,7 @@ mod source_tests {
         // An item the user trashed counts as kept.
         ("undo.rs", 5),
         // The Trash itself.
-        ("trash.rs", 11),
+        ("trash.rs", 12),
         // Counts what is in the Trash under each topic.
         ("study.rs", 1),
     ];

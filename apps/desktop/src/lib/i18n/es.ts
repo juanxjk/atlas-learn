@@ -978,4 +978,5 @@ export const es: Record<Entry, string> = {
   "trash.list": "En la Papelera",
   "trash.challenge": "Desafío",
   "trash.confirmItems": "Se eliminará para siempre {items}, con el historial de repasos y exámenes. No se puede deshacer.",
+  "rejected.trashDamaged": "Esta entrada de la Papelera está dañada, así que se dejó como está.",
 };

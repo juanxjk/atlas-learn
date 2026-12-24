@@ -100,12 +100,7 @@ impl Db {
 
     /// The scene of a drawing, which the item lists leave out.
     pub fn drawing(&self, id: i64) -> Result<StoredDrawing> {
-        let (item, revision) = self.item(id).map_err(|e| match e {
-            Error::Sql(rusqlite::Error::QueryReturnedNoRows) => {
-                Error::Rejected("this drawing no longer exists".into())
-            }
-            other => other,
-        })?;
+        let (item, revision) = self.item(id)?;
         match item {
             Item::Drawing { title, scene, .. } => Ok(StoredDrawing {
                 id,

@@ -135,23 +135,38 @@
 
   /** The Trash entry of the topic just deleted, offered back while its notice is on screen. */
   let undoable = $state<{ entry: number; notice: string } | null>(null);
-  /** Counts the changes that make the screen of the open topic read its content again. */
+  /** Counts the changes that make the list of the open topic read its content again. */
   let reloads = $state(0);
+  /** Counts deletions and their undoing, for the screens that list items of every topic. */
+  let removals = $state(0);
+
+  /** Whether `id` is the open topic or one inside it, so its content shows there. */
+  const within = (id: number) =>
+    selected !== null && (selected === id || ancestors(topics, id).includes(selected));
 
   async function changed(id: number | null, message: string, trashed?: number) {
     const gone = dialog?.topic.id;
     const deleting = dialog?.mode === "delete";
     dialog = null;
     notice = message;
-    undoable = trashed === undefined ? null : { entry: trashed, notice: message };
+    // The Trash screen has its own way back, and lists what was just deleted.
+    undoable = trashed === undefined || view === "trash" ? null : { entry: trashed, notice: message };
+    // Whatever was deleted from under the open topic must leave its list too. A topic deleted
+    // elsewhere leaves the screen alone, so a drill or an exam in progress goes on.
+    const touched = gone !== undefined && (trashed === undefined || within(gone));
     if (trashed === undefined || gone === undefined) selected = id;
     else if (selected === gone || ancestors(topics, selected ?? 0).includes(gone)) selected = id;
-    // Whatever was deleted from under the open topic must leave its list too.
-    if (deleting) reloads += 1;
+    if (deleting) {
+      removals += 1;
+      if (touched) reloads += 1;
+    }
     await refresh();
   }
 
-  async function undoDelete() {
+  // Reading the list again closes an editor, so ask first.
+  const undoDelete = () => leave(() => void restoreDeleted(), true);
+
+  async function restoreDeleted() {
     const offered = undoable;
     if (!offered) return;
     undoable = null;
@@ -162,8 +177,11 @@
         error = t("trash.needsPlace");
       } else if (restored.outcome === "topic") {
         notice = restored.renamed === null ? "" : t("trash.renamedTopic", { name: shownText(restored.renamed) });
-        reloads += 1;
+        removals += 1;
         await refresh();
+        // A drill or an exam in progress is not left for the topic that came back.
+        if ((view === "drill" || view === "exam") && find(topics, selected)) return;
+        if (within(restored.id)) reloads += 1;
         selected = restored.id;
       }
     } catch (e) {
@@ -364,16 +382,16 @@
       <Scratchpad saved={refresh} incoming={scratchCode} taken={() => (scratchCode = null)} />
     {:else if view === "challenges"}
       {#if challenge === null}
-        <Challenges open={challenges} added={refresh} />
+        {#key removals}<Challenges open={challenges} added={refresh} />{/key}
       {:else}
         {#key challenge}
           <ChallengeRunner {profile} id={challenge} back={() => challenges(null)} />
         {/key}
       {/if}
     {:else if view === "words"}
-      <Words topicPath={(id) => topicPaths.get(id) ?? ""} openTopic={select} {openNote} />
+      {#key removals}<Words topicPath={(id) => topicPaths.get(id) ?? ""} openTopic={select} {openNote} />{/key}
     {:else if view === "trash"}
-      <Trash {profile} {topics} changed={refresh} />
+      {#key removals}<Trash {profile} {topics} changed={refresh} />{/key}
     {:else if view === "help"}
       <Help />
     {:else if view === "profiles"}
@@ -395,7 +413,7 @@
           <button class="btn" onclick={() => importInto(current.id)}><Upload size={16} /> {t("workspace.import")}</button>
         </nav>
       </header>
-      {#key `${view}:${current.id}:${reloads}`}
+      {#key `${view}:${current.id}:${view === "browse" ? reloads : 0}`}
         {#if view === "browse"}
           <Browse topic={current.id} done={refresh} openChallenge={challenges} focus={focusItem} focusDone={() => (focusItem = null)} {openScratchpad} />
         {:else if view === "drill"}

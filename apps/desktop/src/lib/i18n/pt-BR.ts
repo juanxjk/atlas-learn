@@ -978,4 +978,5 @@ export const ptBR: Record<Entry, string> = {
   "trash.list": "Na Lixeira",
   "trash.challenge": "Desafio",
   "trash.confirmItems": "Exclusão definitiva de {items}, com o histórico de revisões e provas. Não é possível desfazer.",
+  "rejected.trashDamaged": "Este registro da Lixeira está danificado, por isso ficou como está.",
 };

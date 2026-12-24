@@ -158,6 +158,11 @@
   let restoredNotice = $state("");
   let busy = false;
 
+  // The focus moves between Delete and Undo, so a held Enter must not go back and forth.
+  const heldEnter = (event: KeyboardEvent) => {
+    if (event.key === "Enter" && event.repeat) event.preventDefault();
+  };
+
   async function trash(item: Item, event: MouseEvent) {
     // The second click of a double click must not do anything more.
     if (busy || event.detail > 1) return;
@@ -365,7 +370,7 @@
   <div class="my-4 flex justify-end">{@render learnedToggle()}</div>
 {/if}
 {#snippet deleteButton(item: Item)}
-  <button class="btn" data-delete={item.id} aria-label={t("trash.deleteNamed", { name: itemName(item.content) })} title={t("common.delete")} onclick={(event) => trash(item, event)}>
+  <button class="btn" data-delete={item.id} aria-label={t("trash.deleteNamed", { name: itemName(item.content) })} title={t("common.delete")} onclick={(event) => trash(item, event)} onkeydown={heldEnter}>
     <Trash2 size={15} aria-hidden="true" />
   </button>
 {/snippet}
@@ -374,7 +379,7 @@
   {#if deleted}
     <div class="panel flex items-center gap-3 text-muted" style:min-height="{deleted.height}px">
       <span>{t("trash.deleted")}</span>
-      <button class="btn" data-undo onclick={undo}><Undo2 size={15} aria-hidden="true" /> {t("trash.undo")}</button>
+      <button class="btn" data-undo onclick={undo} onkeydown={heldEnter}><Undo2 size={15} aria-hidden="true" /> {t("trash.undo")}</button>
     </div>
   {/if}
 {/snippet}

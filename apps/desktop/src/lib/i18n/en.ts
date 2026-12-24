@@ -978,6 +978,7 @@ export const en = {
   "trash.list": "In the Trash",
   "trash.challenge": "Challenge",
   "trash.confirmItems": "{items} will be deleted with review and exam history. This cannot be undone.",
+  "rejected.trashDamaged": "This entry of the Trash is damaged, so it was left as it is.",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

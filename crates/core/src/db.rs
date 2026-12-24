@@ -161,6 +161,8 @@ CREATE TABLE review_log (
   source TEXT NOT NULL
 );
 CREATE INDEX review_log_item ON review_log (item_id);
+CREATE INDEX items_topic ON items (topic_id);
+CREATE INDEX topics_parent ON topics (parent_id);
 CREATE TABLE exams (
   id INTEGER PRIMARY KEY,
   started_at INTEGER NOT NULL,
