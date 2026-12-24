@@ -5,7 +5,7 @@
   import { onDestroy, onMount } from "svelte";
   import { failure, type Challenge, type ChallengeRun, type Language } from "./api";
   import { useApi } from "./context";
-  import { draftKey, drafts, dropOldDrafts } from "./drafts.svelte";
+  import { draftKey, drafts, dropDraft, earlierDraft, markEdited, useEarlier } from "./drafts.svelte";
   import { codeSpans, t } from "./i18n.svelte";
   import { difficultyText, formatTime, statusText, summary } from "./judging";
   import CallText from "./CallText.svelte";
@@ -40,14 +40,17 @@
   let key = $derived(challenge ? draftKey(profile, challenge.id, challenge.revision, language, starter) : "");
   let source = $derived(drafts.source[key] ?? starter);
   /** Code from outside the app runs only after the user says they read it. */
-  let allowed = $derived(challenge !== null && (challenge.shipped || drafts.accepted[key] === true));
-  let hiddenCharacters = $derived(hasHiddenCharacters(starter));
+  let foreign = $derived(challenge !== null && (!challenge.shipped || drafts.foreign[key] === true));
+  let allowed = $derived(challenge !== null && (!foreign || drafts.accepted[key] === true));
+  let hiddenCharacters = $derived(hasHiddenCharacters(starter) || (foreign && hasHiddenCharacters(source)));
+  /** Code typed before the challenge was replaced, kept for the user to take back. */
+  let earlier = $derived(challenge ? earlierDraft(profile, challenge.id, key, language, offered) : null);
+  let discarding = $state(false);
   let headline = $derived(result ? summary(result.run, result.submitted) : null);
 
   onMount(() => {
     api.challenge(id).then(
       (v) => {
-        dropOldDrafts(profile, v.id, v.revision, v.starter);
         challenge = v;
       },
       (e) => (error = failure(e).message),
@@ -77,15 +80,32 @@
     drafts.language = next;
     result = null;
     resetting = false;
+    discarding = false;
   }
 
   function reset() {
     if (!resetting) return void (resetting = true);
-    delete drafts.source[key];
+    dropDraft(key);
     resetting = false;
     version += 1;
     // The Reset button is rebuilt (and off now), so the code gets the focus.
     setTimeout(() => document.querySelector<HTMLElement>(".solution .cm-content")?.focus(), 0);
+  }
+
+  function takeEarlier() {
+    if (!earlier) return;
+    useEarlier(earlier.key, key, starter);
+    result = null;
+    discarding = false;
+    resetting = false;
+    version += 1;
+    setTimeout(() => document.querySelector<HTMLElement>(".solution .cm-content")?.focus(), 0);
+  }
+
+  function discardEarlier() {
+    if (!discarding) return void (discarding = true);
+    if (earlier) dropDraft(earlier.key);
+    discarding = false;
   }
 
   const LEVEL: Record<string, string> = { easy: "text-good", medium: "text-accent", hard: "text-bad" };
@@ -107,7 +127,16 @@
       {#if challenge.solved}<span class="inline-flex flex-none items-center gap-1.5 text-good"><Check size={16} /> {t("challenges.solved")}</span>{/if}
     {/if}
   </header>
-  {#if challenge && !challenge.shipped}
+  {#if earlier}
+    <div class="panel m-0 mb-3 flex flex-wrap items-center gap-3" role="status">
+      <p class="m-0 flex-1">{t("runner.earlier", { language: names[earlier.language] })}</p>
+      <button class="btn-sm" onclick={takeEarlier} disabled={running !== null}>{t("runner.earlierUse")}</button>
+      <button class="btn-sm" onclick={discardEarlier} onblur={() => (discarding = false)} disabled={running !== null}>
+        {discarding ? t("runner.discard") : t("runner.earlierDiscard")}
+      </button>
+    </div>
+  {/if}
+  {#if challenge && foreign}
     <ConsentGate
       heading={t("runner.foreign")}
       body={t("runner.foreignBody")}
@@ -146,6 +175,8 @@
             change={(text) => {
               drafts.source[key] = text;
               drafts.starter[key] = starter;
+              markEdited(key);
+              if (!challenge!.shipped) drafts.foreign[key] = true;
             }}
             {session}
             run={() => run(false)}

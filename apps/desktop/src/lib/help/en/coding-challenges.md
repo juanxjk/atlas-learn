@@ -23,6 +23,6 @@ In a challenge you write one function, in Lua or JavaScript, and the app checks 
 
 ## Good to know
 
-- Your code is kept until you close the app. It is not saved to disk. If you changed it and close the app, it asks first.
+- Your code is kept until you close the app. It is not saved to disk. If you changed it and close the app, it asks first. If the challenge is changed (for example by your AI agent), the new starter code shows and you can press **Use my earlier code** to get yours back.
 - **Reset** brings back the starter code. Press it a second time to confirm.
 - A challenge that did not come with Atlas Learn shows a warning. Read its code and tick the box before you can run it. This is not a full sandbox: only run code you understand.
