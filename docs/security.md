@@ -95,6 +95,12 @@ A drawing scene is untrusted data for a canvas. The core refuses images, embedde
 - The server shares the profile's database with the app and does not take `profile.lock`: see [MCP server](mcp.md#sharing-the-database-with-the-app). It opens a profile from a path it re-validates, read-write only after the checks of a foreign profile, and never migrates it.
 - It prints nothing but protocol on stdout, and nothing from study content on stderr. It has no network code.
 
+## Trash
+
+- Titles and topic names in the Trash are shown as plain text with control characters written out; the list carries no bodies, tests or drawings.
+- Only the app deletes. Deleting permanently names the listed entries, so something deleted meanwhile is never taken along.
+- Permanent deletion is not secure erasure. `secure_delete` overwrites the freed pages of the database, but copies in `backups/`, exports, the file system's own copies and a disk's spare blocks can still hold the text.
+
 ## Opening links
 
 The app opens in the system browser only the repository page and the author's profile (`open_link`, which takes a fixed name) and the page of a Dailymotion video (`open_video`, which takes a site and a checked id and builds the address in Rust). Neither takes a URL. Links in study content stay plain text.

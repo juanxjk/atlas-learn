@@ -47,7 +47,7 @@ Existing cards and multiple-choice questions can be edited from the topic view, 
 - Tags left untouched are saved as stored, so a tag containing a comma is not split.
 - The command is `update_item`. It takes a card, question or [code item](code-files.md); notes use `update_note`.
 
-Not included: creating cards or questions in the app, deleting, images, autosave.
+Every item's card has a Delete button, which moves it to the [Trash](data-model.md#trash) and offers Undo in its place. Not included: creating cards or questions in the app, images, autosave.
 
 ## Video notes
 
