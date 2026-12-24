@@ -434,7 +434,11 @@ fn a_backup_over_a_limit_is_refused() {
         },
         Limits { files: 0, ..exact },
     ] {
-        assert!(f.store.stage_backup_within(&backup, over).is_err());
+        let error = f.store.stage_backup_within(&backup, over).unwrap_err();
+        assert!(
+            error.to_string().contains("too large to restore"),
+            "{error}"
+        );
     }
     assert!(f.leftovers().is_empty());
 }
@@ -533,4 +537,17 @@ fn a_backup_with_no_ids_left_restores_and_refuses_new_items() {
         .unwrap_err();
     assert!(error.to_string().contains("any more items"), "{error}");
     assert_eq!(dump(&path), before);
+}
+
+/// A mark that could not be removed after a restore must not let a later sweep delete a profile
+/// the user only took off the list.
+#[test]
+fn a_forgotten_profile_is_never_swept() {
+    let f = fixture();
+    let restored = f.restore(&f.backup()).unwrap();
+    let folder = PathBuf::from(&restored.location);
+    fs::write(folder.join(MARKER), "").unwrap();
+    f.store.forget(&restored.id).unwrap();
+    f.store.sweep_restores();
+    assert!(folder.join(DB_FILE).exists());
 }

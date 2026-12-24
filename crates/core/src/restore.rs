@@ -14,7 +14,7 @@ use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 
-use crate::backup::{BACKUP_FILE, KIND, Limits, VERSION, list_files, too_big};
+use crate::backup::{BACKUP_FILE, KIND, Limits, VERSION, list_files};
 use crate::db::{OLDEST_SCHEMA_VERSION, SCHEMA_VERSION};
 use crate::profile_folder::{self, DB_FILE, FILES_DIR, LOCK_FILE, MANIFEST_FILE, Manifest};
 use crate::profiles::{self, Agents, Figures, Profile, Profiles};
@@ -80,6 +80,10 @@ fn newer() -> Error {
     rejected("this backup was made by a newer version of the app; update the app")
 }
 
+fn too_large() -> Error {
+    rejected("this backup is too large to restore")
+}
+
 fn not_a_backup() -> Error {
     rejected("that folder is not a backup")
 }
@@ -94,7 +98,7 @@ fn copy_capped(from: &Path, to: &Path, left: &mut u64) -> Result<()> {
         .ok_or_else(|| rejected("a file of this backup is not a plain file"))?;
     let mut target = OpenOptions::new().write(true).create_new(true).open(to)?;
     let copied = std::io::copy(&mut source.take(left.saturating_add(1)), &mut target)?;
-    *left = left.checked_sub(copied).ok_or_else(too_big)?;
+    *left = left.checked_sub(copied).ok_or_else(too_large)?;
     Ok(())
 }
 
@@ -235,7 +239,10 @@ impl Profiles {
             // Read before the copy, so a refusal is quick.
             says(&source)?;
             let before = state(&source);
-            let files = list_files(&source.join(FILES_DIR), limits)?;
+            let files = list_files(&source.join(FILES_DIR), limits).map_err(|e| match e {
+                Error::Rejected(m) if m.contains("too large") => too_large(),
+                other => other,
+            })?;
             let mut left = limits.bytes;
             for name in [BACKUP_FILE, MANIFEST_FILE] {
                 if exists(&source.join(name)) {
@@ -387,6 +394,17 @@ impl Profiles {
             name,
             folder: None,
         })
+    }
+
+    /// Removes the mark of a restore from a profile's folder, if it is still there.
+    pub(crate) fn unmark_restored(&self, id: &str) -> Result<()> {
+        match fs::remove_file(self.root.join(id).join(MARKER)) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+            // No folder of its own in the app's place: nothing a sweep would look at.
+            Err(_) if !self.root.join(id).is_dir() => Ok(()),
+            Err(e) => Err(e.into()),
+        }
     }
 
     /// Removes what a restore that never finished left behind. Only folders nobody holds, and

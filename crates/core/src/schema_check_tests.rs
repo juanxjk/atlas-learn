@@ -32,6 +32,10 @@ fn every_schema_this_app_wrote_is_accepted() {
            PRIMARY KEY (item_id, hid));
          CREATE TABLE note_videos (
            item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+           video_id TEXT NOT NULL CHECK (length(video_id) = 11),
+           title TEXT NOT NULL DEFAULT '',
+           lang TEXT NOT NULL DEFAULT '',
+           source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
            transcript TEXT NOT NULL DEFAULT '[]');"
     );
     check(&database(&dev), SCHEMA_VERSION).unwrap();
@@ -128,8 +132,43 @@ fn anything_the_app_did_not_write_is_refused() {
             ),
         ),
         ("missing table", with("DROP TABLE exam_questions;")),
+        (
+            "unique",
+            changed("  kind TEXT NOT NULL,\n", "  kind TEXT NOT NULL UNIQUE,\n"),
+        ),
+        (
+            "collation",
+            changed(
+                "  kind TEXT NOT NULL,\n",
+                "  kind TEXT NOT NULL COLLATE NOCASE,\n",
+            ),
+        ),
     ] {
         let conn = database(&sql);
         assert!(check(&conn, SCHEMA_VERSION).is_err(), "{what}");
     }
+}
+
+/// A virtual table whose row claims a page of its own is refused from its text, before anything
+/// asks about its columns.
+#[test]
+fn a_virtual_table_that_claims_a_page_is_refused() {
+    for module in ["fts4(a)", "fts5(a)", "rtree(a, b, c)"] {
+        let conn = database(&SCHEMA.replace("CREATE TABLE trash (", "CREATE TABLE spare ("));
+        conn.execute_batch(&format!(
+            "PRAGMA writable_schema = ON;
+             INSERT INTO sqlite_schema (type, name, tbl_name, rootpage, sql)
+               SELECT 'table', 'trash', 'trash', rootpage, 'CREATE VIRTUAL TABLE trash USING {module}'
+               FROM sqlite_schema WHERE name = 'spare';
+             DELETE FROM sqlite_schema WHERE name = 'spare';
+             PRAGMA writable_schema = RESET;"
+        ))
+        .unwrap();
+        assert!(check(&conn, SCHEMA_VERSION).is_err(), "{module}");
+    }
+    assert!(!plain_table(
+        "CREATE VIRTUAL TABLE trash USING fts5(a)",
+        "trash"
+    ));
+    assert!(plain_table("CREATE TABLE \"items\" (a)", "items"));
 }

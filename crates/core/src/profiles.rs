@@ -1236,6 +1236,9 @@ impl Profiles {
                     "the last profile cannot be removed from the list".into(),
                 ));
             }
+            // A restore that could not remove its mark: unlisted and marked, a sweep would
+            // delete the folder.
+            self.unmark_restored(id)?;
             app_db::delete(tx, id)?;
             if app_db::meta(tx, "default")?.as_deref() == Some(id) {
                 let next = rows

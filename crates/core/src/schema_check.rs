@@ -18,6 +18,10 @@ const MAX_SQL: i64 = 8 * 1024;
 /// The table of one video per note that an earlier development build made; opening drops it.
 const NOTE_VIDEOS: &str = "CREATE TABLE note_videos (
   item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  video_id TEXT NOT NULL CHECK (length(video_id) = 11),
+  title TEXT NOT NULL DEFAULT '',
+  lang TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
   transcript TEXT NOT NULL DEFAULT '[]'
 );";
 
@@ -115,6 +119,25 @@ fn tokens(sql: &str) -> Vec<Token> {
         }
     }
     out
+}
+
+/// Whether `sql` creates an ordinary table of that name. A virtual table can claim a page of its
+/// own in a crafted file, and asking about its columns would run its module.
+fn plain_table(sql: &str, name: &str) -> bool {
+    let words = tokens(sql);
+    let name = name.to_ascii_lowercase();
+    matches!(
+        words.as_slice(),
+        [Token::Word(create), Token::Word(table), Token::Word(n) | Token::Name(n), Token::Sign('('), ..]
+            if create == "create" && table == "table" && *n == name
+    )
+}
+
+/// Whether a table says something that changes it and that no table of the app says.
+fn foreign_words(sql: &str) -> bool {
+    tokens(sql).iter().any(|t| {
+        matches!(t, Token::Word(w) if matches!(w.as_str(), "collate" | "strict" | "without" | "unique"))
+    })
 }
 
 /// The text of each `CHECK (...)`, and whether there is a conflict clause.
@@ -243,11 +266,19 @@ pub(crate) fn check(conn: &Connection, version: i64) -> Result<()> {
     for object in &found {
         let fine = match object.kind.as_str() {
             // A virtual table has no page of its own.
-            "table" => object.root > 0 && tables.contains_key(object.name.as_str()),
+            "table" => {
+                object.root > 0
+                    && tables.contains_key(object.name.as_str())
+                    && object
+                        .sql
+                        .as_deref()
+                        .is_some_and(|sql| plain_table(sql, &object.name) && !foreign_words(sql))
+            }
             "index" => {
                 tables.contains_key(object.table.as_str())
                     && match &object.sql {
-                        None => true,
+                        // Made by SQLite for a key: only the ones the app's own keys make.
+                        None => known.iter().any(|k| k.name == object.name),
                         Some(sql) => {
                             let words = tokens(sql);
                             indexes
