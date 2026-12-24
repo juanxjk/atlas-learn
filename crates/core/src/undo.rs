@@ -117,6 +117,7 @@ impl Db {
             } else if revision == 1 {
                 tx.execute("DELETE FROM schedule WHERE item_id = ?1", [item])?;
                 tx.execute("DELETE FROM item_revisions WHERE item_id = ?1", [item])?;
+                crate::trash::mark_removed(&tx, item)?;
                 tx.execute("DELETE FROM items WHERE id = ?1", [item])?;
                 report.removed += 1;
             } else {

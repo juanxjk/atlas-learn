@@ -194,6 +194,10 @@ CREATE TABLE video_transcripts (
   transcript TEXT NOT NULL DEFAULT '[]',
   PRIMARY KEY (item_id, video_id)
 );
+CREATE TABLE item_ids (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  last INTEGER NOT NULL
+);
 ";
 
 /// What schema 1 lacked. Run in one transaction with the version bump. Safe to run twice, for
@@ -226,6 +230,13 @@ CREATE TABLE IF NOT EXISTS video_transcripts (
   PRIMARY KEY (item_id, video_id)
 );
 ";
+
+/// Seconds since 1970, for the name of a snapshot.
+pub(crate) fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
+}
 
 /// Snapshots kept per database, the new one included; older ones are removed after it is made.
 const KEEP_SNAPSHOTS: usize = 3;
@@ -371,6 +382,12 @@ impl Db {
                 "this profile was written by a newer Atlas Learn (schema version {version}); update this program to match the app"
             )));
         }
+        if crate::trash::needs_repair(&conn)? {
+            return Err(Error::Rejected(
+                "this profile was made by an earlier build; open it once in Atlas Learn so it can be updated"
+                    .into(),
+            ));
+        }
         Ok(Self { conn, shared: true })
     }
 
@@ -417,6 +434,8 @@ impl Db {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        // Whether this open has already copied the database to `backups/`.
+        let mut copied = false;
         match version {
             0 => conn.execute_batch(&format!(
                 "BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
@@ -425,11 +444,9 @@ impl Db {
             1 | 2 => {
                 // Copy first, outside the transaction (a copy cannot run inside one). If the
                 // copy fails nothing is changed. A database in memory has nothing to copy.
+                let mut migrated_elsewhere = false;
                 if let Some(path) = path {
-                    let now = std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map_or(0, |d| d.as_secs() as i64);
-                    if let Err(e) = snapshot(&conn, path, version, now) {
+                    if let Err(e) = snapshot(&conn, path, version, unix_now()) {
                         // Another connection may have migrated in the meantime: then there is
                         // nothing left to copy or change.
                         let now_at: i64 =
@@ -437,22 +454,23 @@ impl Db {
                         if now_at == version {
                             return Err(e);
                         }
-                        return Ok(Self {
-                            conn,
-                            shared: false,
-                        });
+                        migrated_elsewhere = true;
+                    } else {
+                        copied = true;
                     }
                 }
-                // One transaction from the version found to the current one. Each step is safe
-                // to run twice, for a connection that lost the race for the lock.
-                let steps = if version == 1 {
-                    format!("{MIGRATE_1_TO_2} {MIGRATE_2_TO_3}")
-                } else {
-                    MIGRATE_2_TO_3.to_string()
-                };
-                conn.execute_batch(&format!(
-                    "BEGIN IMMEDIATE; {steps} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
-                ))?;
+                if !migrated_elsewhere {
+                    // One transaction from the version found to the current one. Each step is safe
+                    // to run twice, for a connection that lost the race for the lock.
+                    let steps = if version == 1 {
+                        format!("{MIGRATE_1_TO_2} {MIGRATE_2_TO_3}")
+                    } else {
+                        MIGRATE_2_TO_3.to_string()
+                    };
+                    conn.execute_batch(&format!(
+                        "BEGIN IMMEDIATE; {steps} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
+                    ))?;
+                }
             }
             other => {
                 return Err(Error::Rejected(format!(
@@ -465,6 +483,7 @@ impl Db {
         // The one-video-per-note table of an earlier development build; nothing shipped kept data in it.
         conn.execute_batch("DROP TABLE IF EXISTS note_videos")?;
         conn.execute_batch(MIGRATE_2_TO_3)?;
+        crate::trash::repair(&conn, path.filter(|_| !copied))?;
         Ok(Self {
             conn,
             shared: false,
@@ -687,11 +706,13 @@ pub(crate) fn apply(
                 if repeated {
                     report.duplicates += 1;
                 }
+                let id = crate::trash::next_item_id(tx)?;
                 tx.execute(
-                    "INSERT INTO items (topic_id, kind, key, content, revision) VALUES (?1, ?2, ?3, ?4, 1)",
-                    params![topic_id, item.kind(), item.key(), content],
+                    "INSERT INTO items (id, topic_id, kind, key, content, revision)
+                     VALUES (?1, ?2, ?3, ?4, ?5, 1)",
+                    params![id, topic_id, item.kind(), item.key(), content],
                 )?;
-                add_revision(tx, tx.last_insert_rowid(), 1, &content, batch)?;
+                add_revision(tx, id, 1, &content, batch)?;
                 report.added += 1;
                 if let Some(trace) = trace.as_deref_mut() {
                     trace.actions.push(Action::Add);
@@ -1323,9 +1344,13 @@ mod snapshot_tests {
 mod migrate_tests {
     use super::*;
 
+    /// The schema as development builds wrote version 3 before the trash. Frozen: never cut the
+    /// fixtures from the live text, or they would gain the new shape and test nothing.
+    const BEFORE_TRASH: &str = include_str!("../tests/fixtures/before_trash.sql");
+
     /// Writes a database as schema 1 built it, with one topic and one item.
     fn version_one(path: &Path) {
-        let v1 = SCHEMA.split("CREATE TABLE learned").next().unwrap();
+        let v1 = BEFORE_TRASH.split("CREATE TABLE learned").next().unwrap();
         let conn = Connection::open(path).unwrap();
         conn.execute_batch(&format!(
             "BEGIN; {v1} PRAGMA user_version = 1;
@@ -1339,7 +1364,10 @@ mod migrate_tests {
 
     /// Writes a database as schema 2 built it, with one topic, one item and one learned mark.
     fn version_two(path: &Path) {
-        let v2 = SCHEMA.split("CREATE TABLE highlight_notes").next().unwrap();
+        let v2 = BEFORE_TRASH
+            .split("CREATE TABLE highlight_notes")
+            .next()
+            .unwrap();
         let conn = Connection::open(path).unwrap();
         conn.execute_batch(&format!(
             "BEGIN; {v2} PRAGMA user_version = 2;
@@ -2039,6 +2067,7 @@ mod topic_position_tests {
                hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
                note TEXT NOT NULL,
                PRIMARY KEY (item_id, hid));
+             CREATE TABLE item_ids (id INTEGER PRIMARY KEY CHECK (id = 1), last INTEGER NOT NULL);
              PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
         ))
         .unwrap();

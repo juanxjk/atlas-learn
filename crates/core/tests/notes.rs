@@ -312,7 +312,7 @@ fn note_own_is_false_without_revision_one_or_with_a_dangling_batch() {
 }
 
 #[test]
-fn note_own_answers_for_a_new_note_that_reuses_an_undone_id() {
+fn note_own_answers_for_a_new_note_made_after_an_undone_one() {
     let mut db = Db::in_memory().unwrap();
     db.import(
         &note_payload("T", "agent", "```lua\nx\n```"),
@@ -329,6 +329,6 @@ fn note_own_answers_for_a_new_note_that_reuses_an_undone_id() {
     let mine = db
         .create_note(topic, "Mine", "```lua\nx\n```", vec![], NOW)
         .unwrap();
-    assert_eq!(mine, agent, "the number is used again");
+    assert!(mine > agent, "the number is not used again");
     assert!(own(&db, mine));
 }

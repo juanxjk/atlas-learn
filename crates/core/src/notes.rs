@@ -208,11 +208,11 @@ impl Db {
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let batch = edit_batch(&tx, now)?;
+        let id = crate::trash::next_item_id(&tx)?;
         tx.execute(
-            "INSERT INTO items (topic_id, kind, content, revision) VALUES (?1, ?2, ?3, 1)",
-            params![topic, item.kind(), content],
+            "INSERT INTO items (id, topic_id, kind, content, revision) VALUES (?1, ?2, ?3, ?4, 1)",
+            params![id, topic, item.kind(), content],
         )?;
-        let id = tx.last_insert_rowid();
         tx.execute(
             "INSERT INTO item_revisions (item_id, revision, content, batch_id) VALUES (?1, 1, ?2, ?3)",
             params![id, content, batch],

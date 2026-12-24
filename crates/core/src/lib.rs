@@ -21,6 +21,7 @@ pub mod prompt;
 pub mod seed;
 pub mod study;
 pub mod topics;
+pub mod trash;
 pub mod undo;
 pub mod video_notes;
 

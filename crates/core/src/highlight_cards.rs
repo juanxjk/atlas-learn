@@ -363,11 +363,13 @@ impl Db {
                 Some(b) => b,
                 None => *batch.insert(edit_batch(&tx, now)?),
             };
+            let id = crate::trash::next_item_id(&tx)?;
             tx.execute(
-                "INSERT INTO items (topic_id, kind, key, content, revision) VALUES (?1, 'card', ?2, ?3, 1)",
-                params![topic, key, content],
+                "INSERT INTO items (id, topic_id, kind, key, content, revision)
+                 VALUES (?1, ?2, 'card', ?3, ?4, 1)",
+                params![id, topic, key, content],
             )?;
-            add_revision(&tx, tx.last_insert_rowid(), 1, &content, batch)?;
+            add_revision(&tx, id, 1, &content, batch)?;
             report.added += 1;
         }
         let count: i64 = tx.query_row(
