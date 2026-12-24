@@ -67,7 +67,7 @@ See [Video notes](video-notes.md). Three things reach a video site. The preview 
 
 ## Challenges
 
-Challenge tests are data. Solutions run only on Run or Submit, and expected values are never given to the process that runs them. Starter code of an imported challenge is imported code: with no operating-system sandbox, the app only warns and asks for a tick before running it. See [coding challenges](challenges.md#imported-code).
+Challenge tests are data. Solutions run only on Run or Submit, and expected values are never given to the process that runs them. Starter code of an imported challenge is imported code: with no operating-system sandbox, the app only warns and asks for a tick before running it. The tick belongs to the starter code it was given for, so other code under the same revision number asks again. This holds for challenges added by an agent. See [coding challenges](challenges.md#imported-code).
 
 ## Code items
 
@@ -90,7 +90,7 @@ A drawing scene is untrusted data for a canvas. The core refuses images, embedde
 
 - MCP tools return stored content as data in structured fields, and search returns only short snippets. This reduces, but does not remove, the risk of instructions hidden in study material.
 - MCP imports are recorded as batches (`source` `mcp:<client>`). The user can undo an agent batch and switch agent reading and writing off per profile (no access key: the server is stdio only, so a key on the same disk protects nothing). There is no approval inbox yet.
-- The server has exactly five tools and no way to delete, move, reset or run anything. `import_content` takes an allowlist of kinds (notes, cards, questions); challenges, code and drawings from an agent are refused.
+- The server has exactly five tools and no way to delete, move, reset or run anything. `import_content` takes an allowlist of kinds (notes, cards, questions, challenges); code and drawings from an agent are refused. A challenge from an agent counts as not shipped whatever the client is called, so its code asks for the tick; search returns its title and prompt, never its starter code or tests.
 - Everything returned is cut and cleaned: snippets of 200 characters, names and keys of 200, at most 500 topics and 20 results, control, line-ordering and zero-width characters removed.
 - The server shares the profile's database with the app and does not take `profile.lock`: see [MCP server](mcp.md#sharing-the-database-with-the-app). It opens a profile from a path it re-validates, read-write only after the checks of a foreign profile, and never migrates it.
 - It prints nothing but protocol on stdout, and nothing from study content on stderr. It has no network code.
