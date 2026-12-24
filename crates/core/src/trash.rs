@@ -1,6 +1,6 @@
 //! The trash, and the ids of items that are gone.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
@@ -459,9 +459,36 @@ impl Db {
             Some(topic) => restore_topic(&tx, entry, topic, destination)?,
         };
         if done != Restored::NeedsDestination {
+            // What was restored may have been all that held a hidden topic.
+            sweep(&tx)?;
             tx.commit()?;
         }
         Ok(done)
+    }
+
+    /// Deletes entries of the Trash for good, with the history of their items, and returns the
+    /// ids of the items. All or nothing: an id that is not listed any more (restored, purged or
+    /// never there) refuses the whole call, so nothing unseen is removed. An id given twice counts
+    /// once. Past exams lose the rows of those questions; their scores stay.
+    pub fn purge_entries(&mut self, entries: &[i64]) -> Result<Vec<i64>> {
+        let entries: BTreeSet<i64> = entries.iter().copied().collect();
+        if entries.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Overwrite what is freed, so it does not stay readable in the file.
+        let before: i64 = self
+            .conn
+            .pragma_query_value(None, "secure_delete", |r| r.get(0))?;
+        self.conn.pragma_update(None, "secure_delete", 1)?;
+        let done = purge(&mut self.conn, &entries);
+        self.conn.pragma_update(None, "secure_delete", before)?;
+        let ids = done?;
+        // Best effort: the pages are still in the log until it is cut. Another program reading
+        // makes it wait and give up, and the deletion has happened either way.
+        let _ = self
+            .conn
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        Ok(ids)
     }
 
     /// What is in the Trash, newest first.
@@ -549,6 +576,63 @@ impl Db {
             })
             .collect())
     }
+}
+
+fn purge(conn: &mut Connection, entries: &BTreeSet<i64>) -> Result<Vec<i64>> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    for entry in entries {
+        listed_entry(&tx, *entry)?;
+    }
+    let list = serde_json::to_string(entries)?;
+    let ids: Vec<i64> = tx
+        .prepare(
+            "SELECT id FROM items WHERE trash_id IN (SELECT value FROM json_each(?1)) ORDER BY id",
+        )?
+        .query_map([&list], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    if let Some(highest) = ids.last() {
+        mark_removed(&tx, *highest)?;
+    }
+    // `learned`, `highlight_notes` and `video_transcripts` go with their item.
+    for table in ["item_revisions", "schedule", "review_log", "exam_questions"] {
+        tx.execute(
+            &format!(
+                "DELETE FROM {table} WHERE item_id IN (SELECT id FROM items
+                 WHERE trash_id IN (SELECT value FROM json_each(?1)))"
+            ),
+            [&list],
+        )?;
+    }
+    tx.execute(
+        "DELETE FROM items WHERE trash_id IN (SELECT value FROM json_each(?1))",
+        [&list],
+    )?;
+    tx.execute(
+        "UPDATE trash SET purged = 1 WHERE id IN (SELECT value FROM json_each(?1))",
+        [&list],
+    )?;
+    sweep(&tx)?;
+    tx.commit()?;
+    Ok(ids)
+}
+
+/// Removes, from the bottom up, the topics of purged entries that nothing refers to any more, and
+/// then those entries. One that still holds something trashed earlier stays, hidden.
+fn sweep(conn: &Connection) -> Result<()> {
+    while conn.execute(
+        "DELETE FROM topics WHERE trash_id IN (SELECT id FROM trash WHERE purged = 1)
+         AND id NOT IN (SELECT topic_id FROM items)
+         AND id NOT IN (SELECT parent_id FROM topics WHERE parent_id IS NOT NULL)",
+        [],
+    )? > 0
+    {}
+    conn.execute(
+        "DELETE FROM trash WHERE purged = 1
+         AND id NOT IN (SELECT trash_id FROM topics WHERE trash_id IS NOT NULL)
+         AND id NOT IN (SELECT trash_id FROM items WHERE trash_id IS NOT NULL)",
+        [],
+    )?;
+    Ok(())
 }
 
 fn new_entry(conn: &Connection, topic: Option<i64>, now: i64) -> Result<i64> {
@@ -845,7 +929,7 @@ mod source_tests {
         // An item the user trashed counts as kept.
         ("undo.rs", 5),
         // The Trash itself.
-        ("trash.rs", 6),
+        ("trash.rs", 11),
         // Counts what is in the Trash under each topic.
         ("study.rs", 1),
     ];
@@ -890,7 +974,7 @@ mod topic_source_tests {
         // Moving content and checking a topic is empty see what is trashed.
         ("topics.rs", 6),
         // The Trash itself.
-        ("trash.rs", 7),
+        ("trash.rs", 10),
     ];
 
     #[test]
@@ -916,6 +1000,187 @@ mod topic_source_tests {
                 .find(|(file, _)| *file == name)
                 .map_or(0, |(_, n)| *n);
             assert_eq!(raw, allowed, "{name}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod purge_tests {
+    use super::*;
+    use crate::ImportOptions;
+
+    fn library() -> Db {
+        let mut db = Db::in_memory().unwrap();
+        db.import(
+            r#"{"version":1,"topic":["T","U"],"items":[
+              {"type":"card","front":"a","back":"b"},{"type":"card","front":"c","back":"d"}]}"#,
+            "t",
+            ImportOptions {
+                create_topics: true,
+                update_existing: false,
+            },
+            0,
+        )
+        .unwrap();
+        db
+    }
+
+    fn count(db: &Db, table: &str) -> i64 {
+        db.conn
+            .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+            .unwrap()
+    }
+
+    const ROWS: [&str; 9] = [
+        "items",
+        "item_revisions",
+        "schedule",
+        "review_log",
+        "exam_questions",
+        "learned",
+        "highlight_notes",
+        "video_transcripts",
+        "topics",
+    ];
+
+    fn everything(db: &Db) -> Vec<i64> {
+        ROWS.iter().map(|table| count(db, table)).collect()
+    }
+
+    #[test]
+    fn a_purge_leaves_no_row_behind() {
+        let mut db = library();
+        db.answer_card(1, true, 1, 10).unwrap();
+        db.set_learned(&[1], true, 10).unwrap();
+        db.conn
+            .execute_batch(
+                "INSERT INTO exams (id, started_at) VALUES (1, 0);
+                 INSERT INTO exam_questions VALUES (1, 0, 1, 1, '[0]', NULL);
+                 INSERT INTO highlight_notes (item_id, hid, note) VALUES (1, 'abcd', 'n');
+                 INSERT INTO video_transcripts VALUES (1, 'abcdefghijk', '', '', 'pasted', '[]');",
+            )
+            .unwrap();
+        let topic = db.topics(0).unwrap()[0].id;
+        let entry = db.trash_topic(topic, 1).unwrap();
+        assert_eq!(db.purge_entries(&[entry, entry]).unwrap(), [1, 2]);
+        assert_eq!(everything(&db), [0; 9]);
+        assert_eq!(count(&db, "trash"), 0);
+        assert_eq!(count(&db, "exams"), 1);
+        assert!(!db.is_empty().unwrap(), "emptied, not new");
+        assert!(matches!(
+            db.submit_exam(1, &[Some(0)], 2),
+            Err(Error::Rejected(why)) if why.contains("deleted permanently")
+        ));
+    }
+
+    #[test]
+    fn one_bad_id_refuses_the_whole_list() {
+        let mut db = library();
+        let restored = db.trash_item(1, 1).unwrap();
+        let listed = db.trash_item(2, 1).unwrap();
+        db.restore_entry(restored, Destination::Original, 2)
+            .unwrap();
+        let purged = db.trash_item(1, 3).unwrap();
+        db.purge_entries(&[purged]).unwrap();
+        let before = everything(&db);
+        for bad in [restored, purged, 0, -1, 999] {
+            assert!(
+                matches!(db.purge_entries(&[listed, bad]), Err(Error::Rejected(_))),
+                "{bad}"
+            );
+            assert_eq!(everything(&db), before);
+        }
+        assert!(db.purge_entries(&[]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_failure_half_way_removes_nothing() {
+        let mut db = library();
+        db.answer_card(1, true, 1, 10).unwrap();
+        let topic = db.topics(0).unwrap()[0].id;
+        let entry = db.trash_topic(topic, 1).unwrap();
+        db.conn
+            .execute_batch(
+                "CREATE TRIGGER stop BEFORE DELETE ON items BEGIN SELECT RAISE(ABORT, 'no'); END",
+            )
+            .unwrap();
+        let before = everything(&db);
+        assert!(db.purge_entries(&[entry]).is_err());
+        assert_eq!(everything(&db), before);
+    }
+
+    #[test]
+    fn a_hidden_topic_stays_while_something_trashed_earlier_is_in_it() {
+        let mut db = library();
+        let early = db.trash_item(1, 1).unwrap();
+        let topic = db.topics(0).unwrap()[0].id;
+        let entry = db.trash_topic(topic, 2).unwrap();
+        db.purge_entries(&[entry]).unwrap();
+        assert_eq!(count(&db, "topics"), 2, "both hold or lead to the item");
+        let list = db.list_trash().unwrap();
+        assert_eq!((list.len(), list[0].id), (1, early));
+        assert_eq!(list[0].path, ["T", "U"]);
+        assert_eq!(
+            db.restore_entry(early, Destination::Original, 3).unwrap(),
+            Restored::NeedsDestination
+        );
+        let other = db.create_topic(None, "T").unwrap();
+        db.restore_entry(early, Destination::Topic(other), 3)
+            .unwrap();
+        assert_eq!(count(&db, "topics"), 1, "the hidden ones are swept");
+        assert_eq!(count(&db, "trash"), 0);
+    }
+
+    /// A new table that refers to items or topics must be handled by `purge` and `sweep`, or by a
+    /// cascade, before it is added here.
+    #[test]
+    fn every_reference_to_an_item_or_topic_is_known() {
+        let db = Db::in_memory().unwrap();
+        let mut stmt = db
+            .conn
+            .prepare(
+                "SELECT m.name, f.\"table\" FROM main.sqlite_schema m,
+                   pragma_foreign_key_list(m.name) f
+                 WHERE m.type = 'table' AND f.\"table\" IN ('items', 'topics')
+                 ORDER BY 1, 2",
+            )
+            .unwrap();
+        let found: Vec<(String, String)> = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        let known = [
+            ("exam_questions", "items"),
+            ("highlight_notes", "items"),
+            ("item_revisions", "items"),
+            ("items", "topics"),
+            ("learned", "items"),
+            ("review_log", "items"),
+            ("schedule", "items"),
+            ("topics", "topics"),
+            ("video_transcripts", "items"),
+        ];
+        let found: Vec<(&str, &str)> = found
+            .iter()
+            .map(|(a, b)| (a.as_str(), b.as_str()))
+            .collect();
+        assert_eq!(found, known);
+    }
+
+    #[test]
+    fn the_history_of_a_purged_item_is_found_by_index() {
+        let db = Db::in_memory().unwrap();
+        for table in ["review_log", "exam_questions"] {
+            let plan: String = db
+                .conn
+                .query_row(
+                    &format!("EXPLAIN QUERY PLAN DELETE FROM {table} WHERE item_id = 1"),
+                    [],
+                    |r| r.get(3),
+                )
+                .unwrap();
+            assert!(plan.contains(&format!("{table}_item")), "{plan}");
         }
     }
 }

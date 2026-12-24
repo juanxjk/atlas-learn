@@ -185,6 +185,11 @@ impl Db {
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?
         };
+        if answers.len() > rows.len() {
+            return Err(Error::Rejected(
+                "a question of this exam was deleted permanently; start a new exam".into(),
+            ));
+        }
         if answers.len() != rows.len() {
             return Err(Error::Rejected(
                 "one answer slot is needed per question".into(),
