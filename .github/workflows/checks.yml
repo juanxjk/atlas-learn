@@ -15,6 +15,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    # Bash on Windows too: PowerShell goes on after a failed command in a step.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Linux libraries for Tauri
@@ -29,7 +33,6 @@ jobs:
         with:
           node-version-file: .tool-versions
       - name: Install the pinned Rust
-        shell: bash
         run: |
           version=$(awk '/^rust /{print $2}' .tool-versions)
           rustup toolchain install "$version" --profile minimal --component clippy,rustfmt
@@ -43,4 +46,4 @@ jobs:
           pnpm build
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --locked
+      - run: cargo test --locked --no-fail-fast

@@ -47,7 +47,9 @@ fn kills_what_never_ends() {
         (Language::Javascript, "/(a+)+$/.test('a'.repeat(40) + 'b')"),
         (
             Language::Javascript,
-            "const f = () => Promise.resolve().then(f); f()",
+            // The callback returns nothing, so no promise holds the one before it: a chain
+            // that did would hit the memory limit, sooner or later by the machine's speed.
+            "const f = () => { Promise.resolve().then(() => { f(); }); }; f()",
         ),
     ] {
         let started = Instant::now();
