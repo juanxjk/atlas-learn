@@ -1,5 +1,6 @@
 // The user's solutions and choices, kept while the app is open. None of it is saved to disk.
 import type { Language } from "./api";
+import { sourceHash } from "./codeConsent";
 import type { Filter } from "./judging";
 
 export const drafts = $state({
@@ -13,15 +14,22 @@ export const drafts = $state({
   filter: { difficulty: "all", unsolved: false } as Filter,
 });
 
-/** One per profile, challenge revision and language: a changed challenge starts over. */
-export const draftKey = (profile: string, id: number, revision: number, language: Language) =>
-  `${profile}:${id}:${revision}:${language}`;
+const hashOf = (language: string, starter: string) => sourceHash([{ name: language, content: starter }]);
 
-/** Drops the drafts of a challenge's earlier revisions: no screen can show them again. */
-export function dropOldDrafts(profile: string, id: number, revision: number) {
+/**
+ * One per profile, challenge revision, language and starter code. The code is part of it because a revision number can
+ * come back with other code (undoing an agent's import frees it): a tick or a solution kept for one code never applies to another.
+ */
+export const draftKey = (profile: string, id: number, revision: number, language: Language, starter: string) =>
+  `${profile}:${id}:${revision}:${language}:${hashOf(language, starter)}`;
+
+/** Drops the drafts of a challenge's earlier revisions and other starter code: no screen can show them again. */
+export function dropOldDrafts(profile: string, id: number, revision: number, starter: Partial<Record<Language, string>>) {
   for (const key of Object.keys(drafts.source)) {
-    const [of, challenge, at] = key.split(":");
-    if (of === profile && challenge === String(id) && at !== String(revision)) delete drafts.source[key];
+    const [of, challenge, at, language, hash] = key.split(":");
+    if (of !== profile || challenge !== String(id)) continue;
+    const code = starter[language as Language];
+    if (at !== String(revision) || code === undefined || hash !== hashOf(language, code)) delete drafts.source[key];
   }
 }
 

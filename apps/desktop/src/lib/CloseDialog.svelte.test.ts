@@ -170,7 +170,7 @@ describe("closing with text held only in memory", () => {
     expect(close()).toHaveBeenCalled();
     expect(dialog()!.textContent).toContain("challenge");
     press("[data-keep]");
-    dropOldDrafts("p", 1, 2);
+    dropOldDrafts("p", 1, 2, {});
     expect(close()).not.toHaveBeenCalled();
   });
 });

@@ -518,6 +518,7 @@ export const en = {
   "runner.foreign": "This challenge did not come with Atlas Learn.",
   "runner.foreignBody": "Its starter code was written by someone else. Scripts get no file or network functions, but there is no operating-system sandbox yet. Read the code before you run it.",
   "runner.accept": "I have read the {language} code and want to run it",
+  "runner.hiddenCharacters": "It holds invisible or text-direction characters. Look for the marks the editor shows before you run it.",
   "runner.mustTick": "Tick the box above to run this code.",
   "runner.description": "Description",
   "runner.anyOrder": "The order of the returned list does not matter.",
