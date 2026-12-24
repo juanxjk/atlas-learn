@@ -48,6 +48,8 @@ The server does not take the profile's owner lock, which only means "one copy of
 - No access key or token: the server is stdio only, so any process that can start it runs as the same user and could open the database file itself.
 - The app lists the newest 50 `mcp:` batches and undoes one on request (`agent_batches`, `undo_batch`; rules in `data-model.md`). The client name shown is cleaned and cut like every other agent-written text.
 
+Agents have no backup or restore tool: it would need file paths, and restoring could be used to roll data back.
+
 ## Planned
 
 Planned: HTTP transport; trash for single items; approval inbox; MCP resources and prompts; challenges, code and drawings through MCP; refusing to write while a different profile is open.

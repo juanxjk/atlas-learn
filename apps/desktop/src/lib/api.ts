@@ -262,7 +262,23 @@ export type Figures = {
   notes: number;
   cards: number;
   questions: number;
+  challenges: number;
+  code: number;
+  drawings: number;
   last_studied: number | null;
+};
+export type BackupForm = "folder" | "zip";
+/** What a backup holds, shown before it is restored. `token` names the checked copy. */
+export type BackupPreview = {
+  token: string;
+  name: string;
+  /** In seconds; `null` when unknown. */
+  made_at: number | null;
+  app: string | null;
+  /** `null` when they could not be counted. */
+  figures: Figures | null;
+  files_missing: boolean;
+  broken_references: boolean;
 };
 export type ProfileStats = { id: string; figures: Figures | null; available: boolean };
 /** What a video shows before it plays; the picture is a `data:` URL. */
@@ -394,6 +410,16 @@ export const foldersApi = {
   pick: (title: string) => invoke<string | null>("pick_folder", { title }),
   /** The folder an earlier build was set to use, shown once. */
   oldDataFolder: () => invoke<string | null>("old_data_folder"),
+};
+
+/** The folder and file dialogs are the app's: no path ever goes from the window. */
+export const backupsApi = {
+  /** `null` when the dialog is cancelled. */
+  backUp: (id: string, form: BackupForm, title: string) =>
+    invoke<{ path: string; figures: Figures | null } | null>("backup_profile", { id, form, title }),
+  restorePreview: (form: BackupForm, title: string) => invoke<BackupPreview | null>("restore_preview", { form, title }),
+  restore: (token: string) => invoke<{ id: string; name: string }>("restore_profile", { token }),
+  cancel: () => invoke<void>("restore_cancel"),
 };
 
 export const appApi = {

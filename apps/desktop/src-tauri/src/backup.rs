@@ -1,0 +1,279 @@
+//! Backing up a profile and restoring one.
+//!
+//! The file and folder dialogs open here: the window never sends a path, so it cannot make the app
+//! read or write anywhere it chooses. A restore takes two steps, as the GitHub import does:
+//! `restore_preview` copies and checks the backup and keeps the copy, and `restore_profile` takes
+//! only the token of that preview.
+
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
+
+use atlas_core::backup::Limits;
+use atlas_core::profiles::{Figures, Profiles};
+use atlas_core::restore::{Preview, Staged};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+
+use crate::{App, Failure, Reply, fail, now};
+
+/// A folder of files, or the same as one zip file.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Form {
+    Folder,
+    Zip,
+}
+
+/// The one backup that was previewed and not yet restored.
+#[derive(Default)]
+pub struct Restoring(Mutex<Held>);
+
+#[derive(Default)]
+struct Held {
+    /// Changes on every new preview and cancel, so a slow preview that is no longer wanted is
+    /// dropped when it ends instead of being kept.
+    wanted: u64,
+    staged: Option<(String, Staged)>,
+}
+
+impl Restoring {
+    fn held(&self) -> MutexGuard<'_, Held> {
+        // Only a number and a staged copy live here, so a poisoned lock leaves nothing
+        // inconsistent.
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Drops what is held, which removes its copy, and returns the number of the next preview.
+    fn drop_held(&self) -> u64 {
+        let mut held = self.held();
+        held.wanted += 1;
+        held.staged = None;
+        held.wanted
+    }
+
+    /// Keeps `staged` under a new token, unless it stopped being wanted.
+    fn put(&self, wanted: u64, staged: Staged) -> Option<String> {
+        let mut held = self.held();
+        if held.wanted != wanted {
+            return None;
+        }
+        let token = atlas_github::new_token();
+        held.staged = Some((token.clone(), staged));
+        Some(token)
+    }
+
+    fn take(&self, token: &str) -> Reply<Staged> {
+        let mut held = self.held();
+        match held.staged.take() {
+            Some((kept, staged)) if kept == token => Ok(staged),
+            other => {
+                held.staged = other;
+                Err(fail("rejected", "choose the backup again"))
+            }
+        }
+    }
+
+    /// At exit: the copy of a preview goes with the app.
+    pub fn clear(&self) {
+        self.drop_held();
+    }
+}
+
+fn clean(title: &str) -> String {
+    title
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(100)
+        .collect()
+}
+
+/// The path as a person reads it: Windows adds the `\\?\` form to a canonical one.
+fn shown(path: PathBuf) -> String {
+    let path = path.to_string_lossy().into_owned();
+    path.strip_prefix(r"\\?\")
+        .map(str::to_owned)
+        .unwrap_or(path)
+}
+
+fn unfinished() -> Failure {
+    fail("rejected", "the work did not finish")
+}
+
+/// The store of profiles, without holding the session's lock while the copying runs. It works with
+/// no profile open, which is when a restore is needed most.
+fn store(app: &App) -> Reply<Profiles> {
+    Ok(app.session()?.store())
+}
+
+#[derive(Serialize)]
+pub struct BackedUp {
+    path: String,
+    figures: Option<Figures>,
+}
+
+fn back_up(store: &Profiles, id: &str, form: Form, parent: PathBuf) -> Reply<BackedUp> {
+    let version = env!("ATLAS_BUILD_VERSION");
+    let (path, figures) = match form {
+        Form::Folder => {
+            let made = store.back_up(id, &parent, version, now())?;
+            (made.path, made.figures)
+        }
+        Form::Zip => {
+            let (made, parent) = store.back_up_for_zip(id, &parent, version, now())?;
+            let path = atlas_archive::pack(&made.folder, &made.name, &parent)?;
+            (path, made.figures)
+        }
+    };
+    Ok(BackedUp {
+        path: shown(path),
+        figures,
+    })
+}
+
+/// Saves a checked copy of a profile in a folder the user picks. `None` if the dialog was
+/// cancelled.
+#[tauri::command]
+pub async fn backup_profile(
+    app: AppHandle,
+    id: String,
+    form: Form,
+    title: String,
+) -> Reply<Option<BackedUp>> {
+    let store = store(&app.state::<App>())?;
+    let Some(parent) = app
+        .dialog()
+        .file()
+        .set_title(clean(&title))
+        .blocking_pick_folder()
+        .and_then(|p| p.into_path().ok())
+    else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || back_up(&store, &id, form, parent).map(Some))
+        .await
+        .unwrap_or_else(|_| Err(unfinished()))
+}
+
+#[derive(Serialize)]
+pub struct Previewed {
+    token: String,
+    #[serde(flatten)]
+    preview: Preview,
+}
+
+fn stage(store: &Profiles, form: Form, source: PathBuf) -> atlas_core::Result<Staged> {
+    match form {
+        Form::Folder => store.stage_backup(&source),
+        Form::Zip => store.stage_with(Limits::default(), |into| {
+            atlas_archive::unpack(&source, into, Limits::default())
+        }),
+    }
+}
+
+/// Copies the backup the user picks and checks the copy. Nothing is listed yet. `None` if the
+/// dialog was cancelled, or the preview was no longer wanted when it was ready.
+#[tauri::command]
+pub async fn restore_preview(
+    app: AppHandle,
+    form: Form,
+    title: String,
+) -> Reply<Option<Previewed>> {
+    let store = store(&app.state::<App>())?;
+    let wanted = app.state::<Restoring>().drop_held();
+    let dialog = app.dialog().file().set_title(clean(&title));
+    let source = match form {
+        Form::Folder => dialog.blocking_pick_folder(),
+        Form::Zip => dialog.add_filter("zip", &["zip"]).blocking_pick_file(),
+    };
+    let Some(source) = source.and_then(|p| p.into_path().ok()) else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let staged = stage(&store, form, source)?;
+        let preview = staged.preview.clone();
+        Ok(app
+            .state::<Restoring>()
+            .put(wanted, staged)
+            .map(|token| Previewed { token, preview }))
+    })
+    .await
+    .unwrap_or_else(|_| Err(unfinished()))
+}
+
+#[derive(Serialize)]
+pub struct Restored {
+    id: String,
+    name: String,
+}
+
+/// Makes the previewed copy a new profile. It is not opened.
+#[tauri::command(async)]
+pub fn restore_profile(app: State<App>, held: State<Restoring>, token: String) -> Reply<Restored> {
+    let store = store(&app)?;
+    let profile = store.restore(held.take(&token)?, now())?;
+    Ok(Restored {
+        id: profile.id,
+        name: profile.name,
+    })
+}
+
+/// Forgets the previewed backup, or the one now being copied, and removes the copy.
+#[tauri::command(async)]
+pub fn restore_cancel(held: State<Restoring>) {
+    held.drop_held();
+}
+
+/// Removes what a restore or a zip backup that never finished left behind.
+pub fn sweep(app: &App) {
+    if let Ok(store) = app.session().map(|s| s.store()) {
+        store.sweep_restores();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use atlas_core::profiles::Profiles;
+
+    use super::*;
+
+    #[test]
+    fn a_token_is_used_once_and_an_unwanted_preview_is_dropped() {
+        let base = std::env::temp_dir().join(format!("atlas-hold-{}", atlas_github::new_token()));
+        fs::create_dir_all(base.join("out")).unwrap();
+        let base = fs::canonicalize(base).unwrap();
+        let store = Profiles::new(base.join("data/atlas-learn.db")).unwrap();
+        let id = store.create("Work").unwrap().id;
+        let made = store
+            .back_up(&id, &base.join("out"), "0.1.0", now())
+            .unwrap();
+        let held = Restoring::default();
+
+        let wanted = held.drop_held();
+        held.drop_held();
+        let staged = stage(&store, Form::Folder, made.path.clone()).unwrap();
+        assert!(held.put(wanted, staged).is_none());
+
+        let wanted = held.drop_held();
+        let staged = stage(&store, Form::Folder, made.path).unwrap();
+        let token = held.put(wanted, staged).unwrap();
+        assert!(held.take("other").is_err());
+        let staged = held.take(&token).unwrap();
+        assert!(held.take(&token).is_err());
+        drop(staged);
+        let left = fs::read_dir(base.join("data/atlas-learn.profiles"))
+            .unwrap()
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".restoring")
+            })
+            .count();
+        assert_eq!(left, 0);
+        fs::remove_dir_all(base).unwrap();
+    }
+}

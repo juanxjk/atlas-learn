@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Back up a profile to a zip file or folder, and restore it as a new profile. The backup format can still change before the first release.
 - A security policy, install steps for the unsigned installers and checksum files for each installer build.
 - Settings, About can show the license texts of the app and of the packages and fonts it is built from.
 - Delete notes, cards, questions, challenges, drawings, code items and whole topics. They go to a Trash, where you can restore them or delete them permanently.
@@ -139,6 +140,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Security
 
+- Opening a profile folder now refuses a database the app did not write, and copying a profile follows no links.
 - Content is shown without raw HTML, remote images or clickable links.
 - Crafted formulas and extreme nesting are shown as text instead of freezing the window.
 - Scripts get no file or network functions. This is not a full sandbox.

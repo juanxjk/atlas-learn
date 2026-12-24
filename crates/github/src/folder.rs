@@ -7,14 +7,12 @@ use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-use atlas_core::folders::validate_folder;
+use atlas_core::folders::{slug, validate_folder};
 use atlas_core::format::Payload;
 use serde::Serialize;
 
 use crate::archive::{MAX_FILE_BYTES, MAX_STUDY_FILES, MAX_TOTAL_BYTES};
 
-/// Characters of a slug in a file name.
-const MAX_SLUG: usize = 40;
 /// Characters of the profile name in the manifest, as for any profile name.
 const MAX_NAME: usize = atlas_core::profiles::MAX_NAME;
 const MANIFEST: &str = "atlas-learn.json";
@@ -142,27 +140,6 @@ pub fn write_study(
 fn create(path: &Path, text: &str) -> std::io::Result<()> {
     let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
     file.write_all(text.as_bytes())
-}
-
-/// `a-z`, `0-9` and single `-` only, at most `MAX_SLUG` characters; `fallback` when nothing is left.
-fn slug(text: &str, fallback: &str) -> String {
-    let mut out = String::new();
-    for c in text.chars() {
-        if c.is_ascii_alphanumeric() {
-            out.push(c.to_ascii_lowercase());
-        } else if !out.is_empty() && !out.ends_with('-') {
-            out.push('-');
-        }
-        if out.len() >= MAX_SLUG {
-            break;
-        }
-    }
-    let out = out.trim_end_matches('-').to_string();
-    if out.is_empty() {
-        fallback.to_string()
-    } else {
-        out
-    }
 }
 
 /// The profile name as a study name: one line, no hidden characters, within the length of a name.

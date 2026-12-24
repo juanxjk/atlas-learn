@@ -2,6 +2,7 @@
 
 pub mod agent;
 pub mod app_db;
+pub mod backup;
 pub mod challenges;
 pub mod db;
 pub mod drawing;
@@ -18,6 +19,8 @@ pub mod notes;
 pub mod profile_folder;
 pub mod profiles;
 pub mod prompt;
+pub mod restore;
+mod schema_check;
 pub mod seed;
 pub mod study;
 pub mod topics;

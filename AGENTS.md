@@ -7,7 +7,8 @@ Atlas Learn is an open-source, local-first desktop app for studying with notes, 
 Stack: Rust, Tauri 2, SQLite, Svelte and, later, an MCP server for AI agents.
 
 - `crates/core`: import format, storage, scheduling, exams and seeds
-- `crates/github`: sharing a study through a public GitHub repository: the link, the download and the zip; it holds all the network and zip code, so `core` and the MCP server have none
+- `crates/github`: sharing a study through a public GitHub repository: the link, the download and the zip; it holds all the network code, so `core` and the MCP server have none
+- `crates/archive`: zip files (the checks every zip passes, and the zip form of a profile backup); no network code, and not used by `core` or the MCP server
 - `crates/runner`: restricted Lua and JavaScript, run in a child process; it also judges coding challenges
 - `apps/desktop`: Svelte interface and the Tauri app in `src-tauri`
 - `prompts/agent/*.txt` and `prompts/challenge.txt`: the instructions for AI agents, put together by `crates/core/src/prompt.rs`; they must stay in step with the import format
@@ -36,7 +37,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 ## Released versions
 
 - Changes not yet published on `main` need no backfills, no migrations for earlier unpublished shapes and no internal API or format version bumps: change the schema, formats and APIs in place. What has shipped on `main` must never break between releases.
-  - "API" means everything another version or program depends on: database schema and stored JSON shape (the app database too), import format, profile folder and manifest, GitHub repository layout, MCP tools and the `--mcp` command saved in agents' settings, settings stored on the device, app identifier.
+  - "API" means everything another version or program depends on: database schema and stored JSON shape (the app database too), import format, profile folder and manifest, backup folder and zip with `backup.json`, GitHub repository layout, MCP tools and the `--mcp` command saved in agents' settings, settings stored on the device, app identifier.
   - After release, a change to any of it needs: its own versioned migration (script or step) from every released version, tested with data made by that version; a backup before migrating; a changelog entry; and a plan if it is not purely additive or could lose data. Schema and data changes also get the independent review (`model-levels`: a fresh high-level agent, never yourself). Where no script can run (import files, MCP calls, settings, identifier), old input keeps working or is converted.
   - An older app must refuse newer data with a clear message, never damage it. If an older app cannot read an addition (stored JSON and the import format are strict), it is a version bump.
 
@@ -53,7 +54,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - Each changelog entry is 1 to 2 lines at most, written for users, not a copy of commit messages.
 - `ROADMAP.md` is the public checklist of tasks. In the same piece of work, tick a box when a feature reaches `dev` and add new public tasks when they are agreed. Keep it non-technical, with no private plans or local branch names.
 - Scripts run only when the user asks, through `crates/runner`: never on import, preview, drill or exam load, and never with the system's own interpreters. Do not give scripts file, network, process or database functions.
-- Challenge tests are data, never code. Expected values are never sent to the process that runs the solution: results are compared in the app. Code from a challenge that did not ship with the app runs only after the user says they read it.
+- Challenge tests are data, never code. Expected values are never sent to the process that runs the solution: results are compared in the app. Code from a challenge that did not ship with the app runs only after the user says they read it. The one exception, decided by the user: a restored backup or added profile folder is trusted like the user's own, with a warning.
 - Be careful with licenses. Anything that enters the repository or ships in the app (a crate, a package, a font, an icon, an image, copied code, seed or challenge content, a doc excerpt) needs a license read from its own source, never from memory or a registry summary. Permissive licenses (MIT, Apache-2.0, BSD, ISC, Zlib, Unlicense, CC0, CDLA-Permissive, and OFL for fonts) are fine. Stop and ask the user before adding anything copyleft or restricted (GPL, AGPL, LGPL, MPL, EUPL, CC-BY-SA, SSPL, BUSL, non-commercial or no-derivatives terms), with no license, or whose license you could not verify. Do not copy code or text from a project whose license you have not checked. Keep attribution and license files, and after changing dependencies or assets run `pnpm licenses:gen` and update `licenses.extra.json` for bundled assets. The project's own license is `AGPL-3.0-or-later` (`LICENSE`, with the copyright notice in `NOTICE`): do not change it, add a CLA or add license exceptions without the user.
 - Critical work always gets a security and performance review by a fresh high-level agent that did not do the work, never by yourself (`model-levels`), before it is merged: anything that runs code, handles secrets or network traffic, can lose or mix user data, or changes the database schema. Fix serious findings first.
 - The interface is available in English, Brazilian Portuguese (`pt-BR`) and Spanish (`es`). Study content stays in the language the user wrote.
