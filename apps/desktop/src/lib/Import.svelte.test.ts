@@ -429,7 +429,7 @@ describe("opened for one category", () => {
   it("chooses it without changing the remembered category, until the user picks one", () => {
     localStorage.setItem(KEY, JSON.stringify({ scope: "cards" }));
     const { target, button } = show({ scope: "challenges" });
-    expect([...target.querySelectorAll('button[aria-pressed="true"]')].map((b) => b.textContent!.trim())).toContain("Challenges");
+    expect([...target.querySelectorAll('button[aria-pressed="true"]')].map((b) => b.textContent!.trim())).toContain("Coding challenges");
     expect(JSON.parse(localStorage.getItem(KEY)!).scope).toBe("cards");
     button("Notes").click();
     flushSync();

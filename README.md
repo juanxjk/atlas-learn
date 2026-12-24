@@ -17,7 +17,7 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 - **Videos** in your notes: put a YouTube, Vimeo, Dailymotion or Rumble link on its own line and watch it there (Dailymotion videos open in your browser). Get a YouTube transcript only if you want it.
 - **Highlights** in your notes, with comments. Track the words you are learning and turn them into cards.
 - **Drawings** with the built-in Excalidraw editor, offline. Paste Mermaid text to get an editable diagram.
-- **Coding practice** in Lua and JavaScript: a scratchpad, runnable code files saved in your topics, and 31 challenges checked against hidden tests.
+- **Coding practice** in Lua and JavaScript: a scratchpad, runnable code files saved in your topics, and 31 coding challenges checked against hidden tests.
 - **Sharing** through public GitHub repositories: import someone else's study, or save yours to publish.
 - **Profiles**, each a folder you can keep anywhere, such as another disk. They keep things tidy but are not private: there are no passwords. You can back one up to a zip file or folder and restore it.
 - **Example studies** to start with: math, programming, and reading in English and Spanish.
