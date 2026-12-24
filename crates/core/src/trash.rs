@@ -1269,6 +1269,7 @@ mod purge_tests {
             .unwrap();
         let known = [
             ("exam_questions", "items"),
+            ("exam_topics", "topics"),
             ("highlight_notes", "items"),
             ("item_revisions", "items"),
             ("items", "topics"),

@@ -108,6 +108,74 @@ fn ensure_highlight_columns(conn: &Connection) -> Result<()> {
     }
 }
 
+/// What the settings of an exam added after development builds had made `exams` without them (not
+/// released, so no version bump), each with the statement that adds it. The rows made before keep
+/// NULL: what was chosen then is not known.
+const EXAM_SETTINGS: [(&str, &str); 5] = [
+    (
+        "requested",
+        "ALTER TABLE exams ADD COLUMN requested INTEGER",
+    ),
+    (
+        "include_learned",
+        "ALTER TABLE exams ADD COLUMN include_learned INTEGER",
+    ),
+    ("total", "ALTER TABLE exams ADD COLUMN total INTEGER"),
+    (
+        "exam_topics",
+        "CREATE TABLE exam_topics (
+  exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+  topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+  PRIMARY KEY (exam_id, topic_id)
+)",
+    ),
+    (
+        "exam_topics_topic",
+        "CREATE INDEX exam_topics_topic ON exam_topics (topic_id)",
+    ),
+];
+
+/// Adds what is missing of [`EXAM_SETTINGS`], each piece on its own, since a file from elsewhere
+/// may hold only some. Like [`ensure_topic_position`], checked again inside the write.
+/// [`Db::open_shared`] never adds them: the MCP server does not touch exams.
+fn ensure_exam_settings(conn: &Connection) -> Result<()> {
+    let missing = |conn: &Connection| -> Result<Vec<&'static str>> {
+        let mut statement = conn.prepare(
+            "SELECT name FROM pragma_table_info('exams') UNION ALL
+             SELECT name FROM main.sqlite_schema WHERE name IN ('exam_topics', 'exam_topics_topic')",
+        )?;
+        let names: Vec<String> = statement
+            .query_map([], |r| r.get(0))?
+            .collect::<std::result::Result<_, _>>()?;
+        // No `exams` table at all is not this repair's business.
+        // SQLite reads names whatever their case, so a file from elsewhere may write them otherwise.
+        let has = |name: &str| names.iter().any(|n| n.eq_ignore_ascii_case(name));
+        if !has("started_at") {
+            return Ok(Vec::new());
+        }
+        Ok(EXAM_SETTINGS
+            .iter()
+            .filter(|(name, _)| !has(name))
+            .map(|(_, add)| *add)
+            .collect())
+    };
+    if missing(conn)?.is_empty() {
+        return Ok(());
+    }
+    conn.execute_batch("BEGIN IMMEDIATE")?;
+    let done = missing(conn).and_then(|adds| {
+        adds.into_iter()
+            .try_for_each(|add| conn.execute_batch(add).map_err(Into::into))
+    });
+    match done {
+        Ok(()) => Ok(conn.execute_batch("COMMIT")?),
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            Err(e)
+        }
+    }
+}
+
 pub(crate) const SCHEMA: &str = "
 CREATE TABLE topics (
   id INTEGER PRIMARY KEY,
@@ -168,7 +236,10 @@ CREATE TABLE exams (
   id INTEGER PRIMARY KEY,
   started_at INTEGER NOT NULL,
   finished_at INTEGER,
-  correct INTEGER
+  correct INTEGER,
+  requested INTEGER,
+  include_learned INTEGER,
+  total INTEGER
 );
 CREATE TABLE exam_questions (
   exam_id INTEGER NOT NULL REFERENCES exams(id),
@@ -180,6 +251,12 @@ CREATE TABLE exam_questions (
   PRIMARY KEY (exam_id, position)
 );
 CREATE INDEX exam_questions_item ON exam_questions (item_id);
+CREATE TABLE exam_topics (
+  exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+  topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+  PRIMARY KEY (exam_id, topic_id)
+);
+CREATE INDEX exam_topics_topic ON exam_topics (topic_id);
 CREATE TABLE learned (
   item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
   at INTEGER NOT NULL
@@ -496,6 +573,7 @@ impl Db {
         ensure_highlight_columns(&conn)?;
         conn.execute_batch(MIGRATE_2_TO_3)?;
         crate::trash::repair(&conn, path.filter(|_| !copied))?;
+        ensure_exam_settings(&conn)?;
         crate::trash::create_views(&conn)?;
         Ok(Self {
             conn,

@@ -130,8 +130,26 @@ impl Db {
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        tx.execute("INSERT INTO exams (started_at) VALUES (?1)", params![now])?;
+        tx.execute(
+            "INSERT INTO exams (started_at, requested, include_learned, total)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![
+                now,
+                i64::try_from(count).unwrap_or(i64::MAX),
+                include_learned,
+                stored.len() as i64
+            ],
+        )?;
         let exam = tx.last_insert_rowid();
+        // The topics as chosen. One given twice counts once; one that is gone or in the Trash
+        // offered no question and is left out.
+        for topic in topics {
+            tx.execute(
+                "INSERT OR IGNORE INTO exam_topics (exam_id, topic_id)
+                 SELECT ?1, id FROM live_topics WHERE id = ?2",
+                params![exam, topic],
+            )?;
+        }
         for (position, (id, revision, order)) in stored.iter().enumerate() {
             tx.execute(
                 "INSERT INTO exam_questions (exam_id, position, item_id, revision, option_order)
@@ -251,5 +269,185 @@ impl Db {
             percent,
             review: result,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::Connection;
+
+    use super::*;
+    use crate::db::ImportOptions;
+    use crate::trash::Destination;
+
+    const NOW: i64 = 1_000;
+    const BEFORE: &str = include_str!("../tests/fixtures/before_exam_settings.sql");
+
+    /// Adds one question to a new topic at the top level and returns the topic.
+    fn topic(db: &mut Db, name: &str) -> i64 {
+        let payload = format!(
+            r#"{{"version":1,"topic":["{name}"],"items":[{{"type":"multiple_choice","prompt":"{name}?","options":[{{"text":"a","correct":true}},{{"text":"b","correct":false,"explanation":"no"}}]}}]}}"#
+        );
+        let options = ImportOptions {
+            create_topics: true,
+            ..Default::default()
+        };
+        db.import(&payload, "app", options, NOW).unwrap().topic_id
+    }
+
+    /// `requested`, `include_learned`, `total`.
+    fn settings(db: &Db, exam: i64) -> (Option<i64>, Option<bool>, Option<i64>) {
+        db.conn
+            .query_row(
+                "SELECT requested, include_learned, total FROM exams WHERE id = ?1",
+                [exam],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap()
+    }
+
+    fn chosen(db: &Db, exam: i64) -> Vec<i64> {
+        db.conn
+            .prepare("SELECT topic_id FROM exam_topics WHERE exam_id = ?1 ORDER BY topic_id")
+            .unwrap()
+            .query_map([exam], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn an_exam_keeps_what_was_chosen() {
+        let mut db = Db::in_memory().unwrap();
+        let (a, b) = (topic(&mut db, "A"), topic(&mut db, "B"));
+        let first = db.start_exam(&[b, a, b, 999], 10, NOW).unwrap().id;
+        assert_eq!(settings(&db, first), (Some(10), Some(false), Some(2)));
+        assert_eq!(chosen(&db, first), [a, b]);
+        let second = db.start_exam_with(&[a], 1, true, NOW).unwrap().id;
+        assert_eq!(settings(&db, second), (Some(1), Some(true), Some(1)));
+        assert_eq!(chosen(&db, second), [a]);
+        let huge = db.start_exam(&[a], usize::MAX, NOW).unwrap().id;
+        assert_eq!(settings(&db, huge).0, Some(i64::MAX));
+    }
+
+    #[test]
+    fn a_parent_and_its_subtopic_are_both_kept() {
+        let mut db = Db::in_memory().unwrap();
+        let a = topic(&mut db, "A");
+        let child = db.create_topic(Some(a), "Child").unwrap();
+        let exam = db.start_exam(&[a, child], 5, NOW).unwrap().id;
+        assert_eq!(chosen(&db, exam), [a, child]);
+    }
+
+    #[test]
+    fn a_merged_topic_is_followed_to_where_it_went() {
+        let mut db = Db::in_memory().unwrap();
+        let (a, b) = (topic(&mut db, "A"), topic(&mut db, "B"));
+        let under_a = db.create_topic(Some(a), "Same").unwrap();
+        let under_b = db.create_topic(Some(b), "Same").unwrap();
+        let one = db.start_exam(&[a, under_a], 5, NOW).unwrap().id;
+        let both = db.start_exam(&[a, b], 5, NOW).unwrap().id;
+        db.merge_topic(a, b, NOW).unwrap();
+        assert_eq!(chosen(&db, one), [b, under_b]);
+        assert_eq!(chosen(&db, both), [b]);
+    }
+
+    #[test]
+    fn the_trash_keeps_a_topic_and_purging_it_keeps_the_exam() {
+        let mut db = Db::in_memory().unwrap();
+        let (a, b) = (topic(&mut db, "A"), topic(&mut db, "B"));
+        let exam = db.start_exam(&[a, b], 5, NOW).unwrap().id;
+        let entry = db.trash_topic(a, NOW).unwrap();
+        assert_eq!(chosen(&db, exam), [a, b]);
+        db.restore_entry(entry, Destination::Original, NOW).unwrap();
+        assert_eq!(chosen(&db, exam), [a, b]);
+        let entry = db.trash_topic(a, NOW).unwrap();
+        db.purge_entries(&[entry]).unwrap();
+        assert_eq!(chosen(&db, exam), [b]);
+        assert_eq!(settings(&db, exam), (Some(5), Some(false), Some(2)));
+    }
+
+    fn shape(db: &Db) -> Vec<String> {
+        db.conn
+            .prepare(
+                "SELECT name FROM pragma_table_info('exams') UNION ALL
+                 SELECT name FROM main.sqlite_schema WHERE name LIKE 'exam_topics%'
+                 ORDER BY 1",
+            )
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn a_database_without_the_settings_gets_them_and_keeps_its_exams() {
+        let whole = shape(&Db::in_memory().unwrap());
+        let table = "CREATE TABLE exam_topics (
+          exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+          topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+          PRIMARY KEY (exam_id, topic_id));";
+        let all_columns = "ALTER TABLE exams ADD COLUMN requested INTEGER;
+          ALTER TABLE exams ADD COLUMN include_learned INTEGER;
+          ALTER TABLE exams ADD COLUMN total INTEGER;";
+        // Every released-looking version, then shapes that hold only some of the pieces.
+        let cases = [
+            (1, String::new()),
+            (2, String::new()),
+            (3, String::new()),
+            (3, all_columns.to_string()),
+            (3, "ALTER TABLE exams ADD COLUMN total INTEGER;".to_string()),
+            (
+                3,
+                "ALTER TABLE exams ADD COLUMN requested INTEGER;".to_string(),
+            ),
+            (3, table.to_string()),
+            (
+                3,
+                "ALTER TABLE exams ADD COLUMN Requested INTEGER;".to_string(),
+            ),
+        ];
+        for (case, (version, extra)) in cases.iter().enumerate() {
+            let dir = std::env::temp_dir().join(format!(
+                "atlas-exam-{}-{}-{case}",
+                std::process::id(),
+                crate::db::unix_now()
+            ));
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("atlas.db");
+            let old = Connection::open(&path).unwrap();
+            old.execute_batch(&format!(
+                "{BEFORE} {extra} PRAGMA user_version = {version};
+                 INSERT INTO exams (id, started_at, finished_at, correct) VALUES (7, 1, 2, 3);"
+            ))
+            .unwrap();
+            drop(old);
+            // The MCP program leaves the shape as it is.
+            if *version == 3 && extra.is_empty() {
+                let shared = Db::open_shared(&path).unwrap();
+                assert!(!shape(&shared).contains(&"total".to_string()));
+            }
+            drop(Db::open(&path).unwrap());
+            let mut db = Db::open(&path).unwrap();
+            let lower = |names: Vec<String>| {
+                let mut names: Vec<_> = names.iter().map(|n| n.to_ascii_lowercase()).collect();
+                names.sort();
+                names
+            };
+            assert_eq!(lower(shape(&db)), lower(whole.clone()), "case {case}");
+            assert_eq!(settings(&db, 7), (None, None, None));
+            let correct: i64 = db
+                .conn
+                .query_row("SELECT correct FROM exams WHERE id = 7", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(correct, 3);
+            let (a, b) = (topic(&mut db, "A"), topic(&mut db, "B"));
+            let exam = db.start_exam(&[a], 1, NOW).unwrap().id;
+            db.merge_topic(a, b, NOW).unwrap();
+            assert_eq!(chosen(&db, exam), [b]);
+            drop(db);
+            std::fs::remove_dir_all(dir).unwrap();
+        }
     }
 }
