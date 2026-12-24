@@ -12,12 +12,12 @@
 2. Em um cartão, escreva a **Frente** e o **Verso**. Em uma questão, escreva a **Questão** e cada **Texto da resposta**, marque a **Resposta correta** e diga por que cada uma das outras está errada.
 3. Escolha **Salvar**.
 
-## Desafios de exemplo
+## Desafios de programação de exemplo
 
-O app vem com desafios de código de exemplo. Eles não ficam nos seus tópicos até você escolher.
+O app vem com desafios de programação de exemplo. Eles não ficam nos seus tópicos até você escolher.
 
-1. Abra **Ferramentas de estudo** e depois **Desafios**.
-2. Escolha **Adicionar desafios de exemplo**.
+1. Abra **Ferramentas de estudo** e depois **Desafios de programação**.
+2. Escolha **Adicionar desafios de programação de exemplo**.
 3. Marque os que você quer. Há também uma caixa que seleciona todos e uma para cada tópico.
 4. Confirme no botão que mostra quantos você escolheu.
 

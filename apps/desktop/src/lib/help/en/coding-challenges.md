@@ -4,7 +4,7 @@ In a challenge you write one function, in Lua or JavaScript, and the app checks 
 
 ## Find a challenge
 
-1. Open **Study tools**, then **Challenges**. To get some, choose **Add example challenges**. For new ones written by an AI agent, choose **New challenges from AI** (see the guide on importing from an AI agent).
+1. Open **Study tools**, then **Coding challenges**. To get some, choose **Add example coding challenges**. For new ones written by an AI agent, choose **New coding challenges from AI** (see the guide on importing from an AI agent).
 2. Narrow the list with **Difficulty** or **Unsolved only**.
 3. Choose a challenge to open it. You can also open one from its topic.
 

@@ -27,5 +27,5 @@ Só o seu próprio conteúdo é salvo. O conteúdo que veio com o app ou de um e
 - O link deve ser de um repositório público no github.com. Repositórios privados não são aceitos.
 - Só o GitHub é contatado, e apenas para baixar esse repositório. Ele vê seu endereço de rede e qual repositório você pediu. Suas notas nunca são enviadas.
 - Nada é salvo até você escolher **Importar como novo perfil**.
-- Um estudo pode incluir desafios de código e arquivos de código. Nada é executado ao importar, e antes de rodar um desafio você precisa confirmar que leu o código.
+- Um estudo pode incluir desafios de programação e arquivos de código. Nada é executado ao importar, e antes de rodar um desafio você precisa confirmar que leu o código.
 - Se algo estiver errado, a mensagem diz o que é: um link que não é válido, um repositório que não é um estudo, ou um arquivo que não segue o formato de importação.

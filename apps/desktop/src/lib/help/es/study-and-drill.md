@@ -12,12 +12,12 @@
 2. En una tarjeta, escribe el **Frente** y el **Reverso**. En una pregunta, escribe la **Pregunta** y cada **Texto de la respuesta**, marca la **Respuesta correcta** y di por qué cada una de las otras está mal.
 3. Elige **Guardar**.
 
-## Desafíos de ejemplo
+## Desafíos de programación de ejemplo
 
-La app trae desafíos de código de ejemplo. No están en tus temas hasta que los eliges.
+La app trae desafíos de programación de ejemplo. No están en tus temas hasta que los eliges.
 
-1. Abre **Herramientas de estudio** y después **Desafíos**.
-2. Elige **Añadir desafíos de ejemplo**.
+1. Abre **Herramientas de estudio** y después **Desafíos de programación**.
+2. Elige **Añadir desafíos de programación de ejemplo**.
 3. Marca los que quieras. También hay una casilla que los selecciona todos y otra para cada tema.
 4. Confirma con el botón que muestra cuántos elegiste.
 

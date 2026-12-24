@@ -11,7 +11,7 @@ Puedes pedir a un agente de IA, como un chatbot, que prepare material de estudio
 
 Para poner el material en un tema nuevo, elígelo en la lista de temas y escribe su nombre.
 
-Para desafíos de código nuevos, elige **Desafíos nuevos con IA** en la página Desafíos (en Herramientas de estudio): se abre la misma pantalla con la categoría Desafíos elegida. Antes de ejecutar un desafío hecho así, lee el código y marca que lo has leído.
+Para desafíos de programación nuevos, elige **Desafíos de programación nuevos con IA** en la página Desafíos de programación (en Herramientas de estudio): se abre la misma pantalla con la categoría Desafíos de programación elegida. Antes de ejecutar un desafío hecho así, lee el código y marca que lo has leído.
 
 ## Trae la respuesta
 

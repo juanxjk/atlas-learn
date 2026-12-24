@@ -93,6 +93,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- Challenges are now called Coding challenges, so the name is clear.
 - The Liberation Sans font in drawings is now version 2.1.5, under the SIL Open Font License, instead of the GPL 1.05 one.
 - Leaving the Import screen or closing the window now asks first while pasted text has not been imported.
 - Importing now starts with Check: you see where the items go and what would be added or replaced, and what replacing deletes, before anything is saved.
