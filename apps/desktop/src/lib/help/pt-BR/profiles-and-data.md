@@ -5,14 +5,16 @@ Um perfil é um lugar separado para o seu material de estudo. Use um para cada p
 ## Trabalhe com perfis
 
 - Abra **Gerenciar perfis** no seletor de perfil para ver todos eles.
-- Escolha **Novo perfil**, digite um nome e escolha **Criar**. Um perfil novo começa vazio e abre na hora.
+- Escolha **Novo perfil**, digite um nome e escolha **Criar**. Um perfil novo começa vazio e abre na hora. Para guardar os arquivos em outro lugar, use antes **Escolher onde guardar…**.
+- Escolha **Abrir uma pasta de perfil…** para adicionar um perfil que você já tem em uma pasta.
+- Use o lápis de um perfil para **Renomear**. **Remover da lista** tira o perfil da lista, e a pasta e os arquivos ficam onde estão. O perfil aberto não pode ser removido.
 - Escolha **Trocar** para abrir outro perfil.
-- Escolha **Definir como padrão** para abrir um perfil toda vez que o app iniciar.
+- Aperte a estrela de um perfil (**Definir como padrão**) para abri-lo toda vez que o app iniciar.
 
 ## Seus dados
 
 - Tudo é salvo no seu computador, em uma pasta para cada perfil. O app não precisa de conta. Se você guardar um perfil em uma pasta que outro programa sincroniza pela internet, esse programa vai copiá-lo.
-- Para fazer uma cópia de segurança, copie a pasta de um perfil para um lugar seguro.
+- Para fazer uma cópia de segurança, feche o app e qualquer agente de IA conectado a ele e então copie a pasta inteira do perfil, com todos os arquivos, para um lugar seguro. Uma cópia feita com eles abertos pode perder as mudanças recentes.
 
 ## Quando o app usa a internet
 
