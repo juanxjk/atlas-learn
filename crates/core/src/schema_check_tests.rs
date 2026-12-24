@@ -39,6 +39,11 @@ fn every_schema_this_app_wrote_is_accepted() {
            transcript TEXT NOT NULL DEFAULT '[]');"
     );
     check(&database(&dev), SCHEMA_VERSION).unwrap();
+    check(
+        &database(&format!("{BEFORE_TRASH} {OLD_HIGHLIGHTS}")),
+        SCHEMA_VERSION,
+    )
+    .unwrap();
 }
 
 /// A database of an earlier build, opened by this one, still passes: the repairs write their
@@ -132,6 +137,15 @@ fn anything_the_app_did_not_write_is_refused() {
             ),
         ),
         ("missing table", with("DROP TABLE exam_questions;")),
+        (
+            "rule on the sequence",
+            with(
+                "PRAGMA writable_schema = ON;
+                 UPDATE sqlite_schema SET sql = 'CREATE TABLE sqlite_sequence(name,seq CHECK (seq > 0))'
+                   WHERE name = 'sqlite_sequence';
+                 PRAGMA writable_schema = RESET;",
+            ),
+        ),
         (
             "unique",
             changed("  kind TEXT NOT NULL,\n", "  kind TEXT NOT NULL UNIQUE,\n"),

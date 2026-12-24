@@ -84,6 +84,14 @@ fn too_large() -> Error {
     rejected("this backup is too large to restore")
 }
 
+/// The limits are shared with backing up, whose message would be wrong here.
+fn restoring(error: Error) -> Error {
+    match error {
+        Error::Rejected(m) if m.contains("too large to back up") => too_large(),
+        other => other,
+    }
+}
+
 fn not_a_backup() -> Error {
     rejected("that folder is not a backup")
 }
@@ -239,10 +247,7 @@ impl Profiles {
             // Read before the copy, so a refusal is quick.
             says(&source)?;
             let before = state(&source);
-            let files = list_files(&source.join(FILES_DIR), limits).map_err(|e| match e {
-                Error::Rejected(m) if m.contains("too large") => too_large(),
-                other => other,
-            })?;
+            let files = list_files(&source.join(FILES_DIR), limits).map_err(restoring)?;
             let mut left = limits.bytes;
             for name in [BACKUP_FILE, MANIFEST_FILE] {
                 if exists(&source.join(name)) {
@@ -300,7 +305,8 @@ impl Profiles {
             return Err(rejected("this backup has no database"));
         }
         let (count, bytes) =
-            crate::backup::measure_files(&staged.staging.folder.join(FILES_DIR), limits)?;
+            crate::backup::measure_files(&staged.staging.folder.join(FILES_DIR), limits)
+                .map_err(restoring)?;
         let (figures, broken_references) = inspect(&db)?;
         staged.preview = Preview {
             name: says

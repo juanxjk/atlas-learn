@@ -399,11 +399,12 @@ fn write_backup(
         let mut copy = Connection::open_with_flags(&db, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         copy.execute_batch("PRAGMA trusted_schema = OFF;")?;
         // What restore would refuse is refused now, while there is still a profile to fix.
-        crate::schema_check::check(&copy, source.schema).map_err(|_| {
-            Error::Rejected(
+        crate::schema_check::check(&copy, source.schema).map_err(|e| match e {
+            Error::Rejected(_) => Error::Rejected(
                 "the database of this profile holds something Atlas Learn did not write, so no backup was made"
                     .into(),
-            )
+            ),
+            other => other,
         })?;
         let answer: String = copy
             .query_row("PRAGMA integrity_check", [], |r| r.get(0))

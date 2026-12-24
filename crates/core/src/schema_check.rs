@@ -25,6 +25,30 @@ const NOTE_VIDEOS: &str = "CREATE TABLE note_videos (
   transcript TEXT NOT NULL DEFAULT '[]'
 );";
 
+/// The tables of highlights that two earlier development builds made. Opening leaves them.
+const OLD_HIGHLIGHTS: &str = "CREATE TABLE note_phrases (
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  norm TEXT NOT NULL,
+  shown TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  meaning TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT '' CHECK (color IN ('', 'yellow', 'green', 'blue', 'pink', 'orange', 'purple')),
+  PRIMARY KEY (item_id, norm)
+);
+CREATE TABLE note_phrase_places (
+  item_id INTEGER NOT NULL,
+  norm TEXT NOT NULL,
+  nth INTEGER NOT NULL CHECK (nth >= 0),
+  before TEXT NOT NULL,
+  after TEXT NOT NULL,
+  PRIMARY KEY (item_id, norm, nth, before, after),
+  FOREIGN KEY (item_id, norm) REFERENCES note_phrases(item_id, norm) ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE TABLE note_highlights (
+  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  lang TEXT NOT NULL
+);";
+
 /// Indexes as builds before the trash wrote them, which opening replaces.
 const OLD_INDEXES: [&str; 2] = [
     "CREATE UNIQUE INDEX topics_sibling ON topics (ifnull(parent_id, 0), name_fold)",
@@ -46,6 +70,7 @@ fn may_lack(table: &str, version: i64) -> bool {
         "learned" => version < 2,
         "highlight_notes" | "video_transcripts" | "item_ids" | "trash" => true,
         "note_videos" | "sqlite_sequence" => true,
+        "note_phrases" | "note_phrase_places" | "note_highlights" => true,
         _ => false,
     }
 }
@@ -240,7 +265,7 @@ pub(crate) fn check(conn: &Connection, version: i64) -> Result<()> {
         return Err(unexpected());
     }
     let reference = Connection::open_in_memory()?;
-    reference.execute_batch(&format!("{SCHEMA} {NOTE_VIDEOS}"))?;
+    reference.execute_batch(&format!("{SCHEMA} {NOTE_VIDEOS} {OLD_HIGHLIGHTS}"))?;
     let known = objects(&reference)?;
     let tables: HashMap<&str, &Object> = known
         .iter()
@@ -295,8 +320,12 @@ pub(crate) fn check(conn: &Connection, version: i64) -> Result<()> {
     }
     for object in found.iter().filter(|o| o.kind == "table") {
         let name = object.name.as_str();
-        // SQLite's own, made for `AUTOINCREMENT`.
+        // SQLite's own, made for `AUTOINCREMENT`: a crafted one could still carry a rule.
         if name == "sqlite_sequence" {
+            let words = |o: &Object| o.sql.as_deref().map(tokens);
+            if words(object) != words(tables[name]) {
+                return Err(unexpected());
+            }
             continue;
         }
         let known_sql = tables[name].sql.as_deref().unwrap_or_default();
