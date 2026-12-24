@@ -24,3 +24,14 @@ export function dropOldDrafts(profile: string, id: number, revision: number) {
     if (of === profile && challenge === String(id) && at !== String(revision)) delete drafts.source[key];
   }
 }
+
+/** Drops what is kept for items that were deleted for good: nothing can show it again. */
+export function dropItemDrafts(profile: string, ids: number[]) {
+  const gone = new Set(ids.map(String));
+  for (const record of [drafts.source, drafts.starter, drafts.accepted]) {
+    for (const key of Object.keys(record)) {
+      const [of, item] = key.split(":");
+      if (of === profile && gone.has(item)) delete record[key];
+    }
+  }
+}

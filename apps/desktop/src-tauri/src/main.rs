@@ -30,7 +30,7 @@ use atlas_core::seed::ExampleChallenge;
 use atlas_core::study::Pool;
 use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::{Direction, MergeReport};
-use atlas_core::trash::{Destination, Restored};
+use atlas_core::trash::{Destination, Restored, TrashEntry};
 use atlas_core::video_notes::VideoNote;
 use atlas_core::{Db, ImportOptions, ImportReport};
 use atlas_runner::judge::{self, Case, Limits, Report, Task};
@@ -277,6 +277,16 @@ fn restore_entry(
     destination: Destination,
 ) -> Reply<Restored> {
     app.with(&profile, |db| db.restore_entry(entry, destination, now()))
+}
+
+#[tauri::command(async)]
+fn list_trash(app: State<App>, profile: String) -> Reply<Vec<TrashEntry>> {
+    app.with(&profile, |db| db.list_trash())
+}
+
+#[tauri::command(async)]
+fn purge_entries(app: State<App>, profile: String, entries: Vec<i64>) -> Reply<Vec<i64>> {
+    app.with(&profile, |db| db.purge_entries(&entries))
 }
 
 #[tauri::command(async)]
@@ -971,6 +981,8 @@ fn main() {
             trash_item,
             trash_topic,
             restore_entry,
+            list_trash,
+            purge_entries,
             set_learned,
             answer_card,
             answer_choice,

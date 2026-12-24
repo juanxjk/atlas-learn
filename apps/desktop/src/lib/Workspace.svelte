@@ -7,6 +7,7 @@
   import Search from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import Upload from "@lucide/svelte/icons/upload";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import Wrench from "@lucide/svelte/icons/wrench";
   import { onMount, untrack } from "svelte";
   import Help from "./Help.svelte";
@@ -37,6 +38,7 @@
   import Words from "./Words.svelte";
   import TopicDialog from "./TopicDialog.svelte";
   import TopicTree from "./TopicTree.svelte";
+  import Trash from "./Trash.svelte";
   import { discard, leave, unsaved } from "./unsaved.svelte";
 
   let version = $state("");
@@ -60,9 +62,9 @@
     setTimeout(() => document.getElementById(field)?.focus(), 50);
   }
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "tools" | "words";
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "tools" | "words" | "trash";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings" || v === "tools" || v === "words";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings" || v === "tools" || v === "words" || v === "trash";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -246,6 +248,7 @@
     add("run", t("workspace.scratchpad"), () => open("run"));
     add("import", t("workspace.import"), openImport);
     add("agents", t("workspace.agents"), () => openSettings("agents"));
+    add("trash", t("workspace.trash"), () => open("trash"));
     add("help", t("workspace.help"), () => open("help"));
     add("about", t("workspace.about"), () => openSettings("about"));
     add("settings", t("workspace.settings"), () => open("settings"));
@@ -322,6 +325,7 @@
         <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "help"} onclick={() => open("help")}><LifeBuoy size={14} /> {t("workspace.help")}</button>
         {#if version}<span class="text-xs text-muted" title={t("workspace.version", { version })}>v{version}</span>{/if}
       </div>
+      <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "trash"} onclick={() => open("trash")}><Trash2 size={14} /> {t("workspace.trash")}</button>
       <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "settings"} onclick={() => openSettings("general")}><SettingsIcon size={14} /> {t("workspace.settings")}</button>
     </div>
   </aside>
@@ -363,6 +367,8 @@
       {/if}
     {:else if view === "words"}
       <Words topicPath={(id) => topicPaths.get(id) ?? ""} openTopic={select} {openNote} />
+    {:else if view === "trash"}
+      <Trash {profile} {topics} changed={refresh} />
     {:else if view === "help"}
       <Help />
     {:else if view === "profiles"}

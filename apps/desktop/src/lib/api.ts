@@ -27,6 +27,18 @@ export type Restored =
   | { outcome: "item"; id: number; topic_id: number; renamed_key: string | null; challenge_reset: boolean }
   | { outcome: "topic"; id: number; renamed: string | null };
 
+/** One thing in the Trash. `title` is the item's title, front or prompt, or the topic's name. */
+export type TrashEntry = {
+  id: number;
+  at: number;
+  kind: "topic" | Content["type"];
+  title: string;
+  path: string[];
+  /** Items and subtopics inside a topic. */
+  items: number;
+  subtopics: number;
+};
+
 export type Choice = { text: string; correct: boolean; explanation?: string };
 
 export type Difficulty = "easy" | "medium" | "hard";
@@ -279,6 +291,9 @@ export const apiFor = (profile: string) => ({
   trashTopic: (id: number) => invoke<number>("trash_topic", { profile, id }),
   restoreEntry: (entry: number, destination: Destination) =>
     invoke<Restored>("restore_entry", { profile, entry, destination }),
+  listTrash: () => invoke<TrashEntry[]>("list_trash", { profile }),
+  /** Deletes these entries for good and returns the ids of their items. */
+  purgeEntries: (entries: number[]) => invoke<number[]>("purge_entries", { profile, entries }),
   setLearned: (ids: number[], learned: boolean) => invoke<void>("set_learned", { profile, ids, learned }),
   /** The transcript of a video in a note: the one kept, or else the one YouTube has (asked for only now), which is kept. */
   videoTranscript: (itemId: number, videoId: string, lang: string | null) =>
