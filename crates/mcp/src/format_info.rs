@@ -1,7 +1,11 @@
 //! What `get_format` returns: the import format as an agent needs it, from the same sources the
 //! app's own import prompt uses, so there is one place to change.
 
-use atlas_core::format::{MAX_DEPTH, MAX_ERRORS, MAX_ITEMS, MAX_PAYLOAD_BYTES, MAX_TEXT};
+use atlas_core::db::AGENT_KINDS;
+use atlas_core::format::{
+    MAX_ARGS, MAX_DEPTH, MAX_ERRORS, MAX_FUNCTION, MAX_ITEMS, MAX_PAYLOAD_BYTES, MAX_STARTER,
+    MAX_TESTS, MAX_TEXT, MAX_TITLE,
+};
 use atlas_core::prompt::{self, Scope};
 use serde_json::{Value, json};
 
@@ -20,6 +24,36 @@ pub fn schema() -> Value {
     let text = json!({ "type": "string", "minLength": 1, "maxLength": MAX_TEXT });
     let key = json!({ "type": "string", "minLength": 1, "description": "Stable name, unique within the topic. Importing it again with update_existing replaces the item." });
     let tags = json!({ "type": "array", "items": { "type": "string", "minLength": 1 } });
+    let starter = json!({ "type": "string", "minLength": 1, "maxLength": MAX_STARTER });
+    let challenge = json!({
+        "type": "object", "additionalProperties": false,
+        "required": ["type", "title", "prompt", "difficulty", "function", "starter", "tests"],
+        "properties": {
+            "type": { "const": "challenge" }, "key": key, "tags": tags,
+            "title": { "type": "string", "minLength": 1, "maxLength": MAX_TITLE },
+            "prompt": text,
+            "difficulty": { "enum": ["easy", "medium", "hard"] },
+            "function": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$", "maxLength": MAX_FUNCTION },
+            "starter": {
+                "type": "object", "additionalProperties": false, "minProperties": 1,
+                "description": "A skeleton only, never a solution. The user reads it before it can run.",
+                "properties": { "lua": starter, "javascript": starter }
+            },
+            "compare": { "enum": ["exact", "any_order"] },
+            "tests": {
+                "type": "array", "minItems": 1, "maxItems": MAX_TESTS,
+                "description": "JSON values, never code. At least one test is not hidden.",
+                "items": {
+                    "type": "object", "additionalProperties": false, "required": ["args", "expected"],
+                    "properties": {
+                        "args": { "type": "array", "minItems": 1, "maxItems": MAX_ARGS },
+                        "expected": {},
+                        "hidden": { "type": "boolean" }
+                    }
+                }
+            }
+        }
+    });
     json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -60,7 +94,8 @@ pub fn schema() -> Value {
                                 }
                             }
                         }
-                    }
+                    },
+                    challenge
                 ] }
             }
         }
@@ -86,6 +121,31 @@ pub fn example() -> Value {
     })
 }
 
+/// A challenge payload that passes validation. Challenges have their own rules and example, so
+/// the ones for notes, cards and questions stay as short as the app's prompt for them.
+pub fn challenge_example() -> Value {
+    json!({
+        "version": 1,
+        "topic": ["Programming", "Challenges", "Arrays"],
+        "items": [{
+            "type": "challenge",
+            "key": "sum-of-list",
+            "title": "Sum of a list",
+            "difficulty": "easy",
+            "prompt": "Return the sum of all numbers in `numbers`. An empty list sums to 0.",
+            "function": "sum_list",
+            "starter": {
+                "lua": "function sum_list(numbers)\n    -- write your solution here\nend\n",
+                "javascript": "function sum_list(numbers) {\n    // write your solution here\n}\n"
+            },
+            "tests": [
+                { "args": [[1, 2, 3]], "expected": 6 },
+                { "args": [[]], "expected": 0, "hidden": true }
+            ]
+        }]
+    })
+}
+
 pub fn get_format() -> Value {
     json!({
         "version": 1,
@@ -96,9 +156,11 @@ pub fn get_format() -> Value {
             "max_payload_bytes": MAX_PAYLOAD_BYTES,
             "max_problems_listed": MAX_ERRORS,
         },
-        "item_types": ["note", "card", "multiple_choice"],
+        "item_types": AGENT_KINDS,
         "instructions": for_tools(&prompt::text(Scope::All)),
         "schema": schema(),
         "example": example(),
+        "challenge_instructions": for_tools(&prompt::text(Scope::Challenges)),
+        "challenge_example": challenge_example(),
     })
 }

@@ -74,7 +74,7 @@ fn get_format_matches_the_core_and_needs_no_profile() {
     assert_eq!(found["limits"]["max_characters_per_text"], format::MAX_TEXT);
     assert_eq!(
         found["item_types"],
-        json!(["note", "card", "multiple_choice"])
+        json!(["note", "card", "multiple_choice", "challenge"])
     );
     assert!(
         found["instructions"]
@@ -82,6 +82,21 @@ fn get_format_matches_the_core_and_needs_no_profile() {
             .unwrap()
             .contains("multiple_choice")
     );
+    let rules = found["challenge_instructions"].as_str().unwrap();
+    assert!(
+        !rules.contains("Reply with a single JSON object"),
+        "{rules}"
+    );
+    assert!(rules.contains("pass it as `content`") && rules.contains("coding challenges"));
+    format::parse(&found["challenge_example"].to_string()).unwrap();
+    let challenge = &found["schema"]["properties"]["items"]["items"]["oneOf"][3];
+    for name in found["challenge_example"]["items"][0]
+        .as_object()
+        .unwrap()
+        .keys()
+    {
+        assert!(challenge["properties"][name].is_object(), "{name}");
+    }
     // The example is a payload the real validation accepts, and the schema names its fields.
     format::parse(&found["example"].to_string()).unwrap();
     let schema = &found["schema"];
