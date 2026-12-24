@@ -31,6 +31,8 @@ pub struct UndoReport {
     pub removed: i64,
     pub restored: i64,
     pub kept: i64,
+    /// The ids of the removed items, so the app can drop what it keeps in memory for them.
+    pub removed_items: Vec<i64>,
 }
 
 impl Db {
@@ -127,6 +129,7 @@ impl Db {
                 crate::trash::mark_removed(&tx, item)?;
                 tx.execute("DELETE FROM items WHERE id = ?1", [item])?;
                 report.removed += 1;
+                report.removed_items.push(item);
             } else {
                 let before: String = tx.query_row(
                     "SELECT content FROM item_revisions WHERE item_id = ?1 AND revision = ?2",
@@ -195,7 +198,8 @@ mod tests {
             UndoReport {
                 removed: 1,
                 restored: 0,
-                kept: 0
+                kept: 0,
+                removed_items: report.removed_items.clone(),
             }
         );
         assert_eq!(count(&db, "items"), before);
@@ -253,7 +257,8 @@ mod tests {
             UndoReport {
                 removed: 1,
                 restored: 0,
-                kept: 2
+                kept: 2,
+                removed_items: report.removed_items.clone(),
             }
         );
         assert_eq!(

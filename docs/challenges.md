@@ -51,7 +51,7 @@ Challenges are never drilled or examined and never get a schedule.
 
 ## Imported code
 
-The challenge page uses the same workbench, run session and consent gate (`ConsentGate.svelte`) as the scratchpad and code items; a challenge's tick and the unsaved solution are kept per profile, revision, language and a hash of the starter code. The hash matters because a revision number can come back with other code (undoing an [agent import](mcp.md#access-and-undo) frees it). A starter with invisible or text-direction characters gets one more warning.
+The challenge page uses the same workbench, run session and consent gate (`ConsentGate.svelte`) as the scratchpad and code items; a challenge's tick and the unsaved solution are kept per profile, revision, language and the starter code (the whole text, not a hash an agent could collide). The code matters because a revision number can come back with other code (undoing an [agent import](mcp.md#access-and-undo) frees it). A starter with invisible or text-direction characters gets one more warning.
 
 Nothing runs on import, preview or opening a challenge. **There is no operating-system sandbox**: code runs with the limits above and nothing stronger. For that reason a challenge that did not ship with the app shows a warning, and Run and Submit stay disabled until the user ticks that they read the code. The warning is part of the interface, not a boundary.
 

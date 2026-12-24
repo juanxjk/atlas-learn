@@ -129,6 +129,8 @@ export interface AgentBatch {
 }
 /** What an undo did: items removed, items put back, and items left because you used or changed them. */
 export interface UndoReport {
+  /** The ids of the removed items. */
+  removed_items: number[];
   removed: number;
   restored: number;
   kept: number;

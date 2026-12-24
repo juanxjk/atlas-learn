@@ -1,6 +1,5 @@
 // The user's solutions and choices, kept while the app is open. None of it is saved to disk.
 import type { Language } from "./api";
-import { sourceHash } from "./codeConsent";
 import type { Filter } from "./judging";
 
 export const drafts = $state({
@@ -14,32 +13,37 @@ export const drafts = $state({
   filter: { difficulty: "all", unsolved: false } as Filter,
 });
 
-const hashOf = (language: string, starter: string) => sourceHash([{ name: language, content: starter }]);
-
 /**
  * One per profile, challenge revision, language and starter code. The code is part of it because a revision number can
- * come back with other code (undoing an agent's import frees it): a tick or a solution kept for one code never applies to another.
+ * come back with other code (undoing an agent's import frees it): a tick or a solution kept for one code never applies to
+ * another. The whole text rather than a hash of it, which an agent could make two starters share.
  */
 export const draftKey = (profile: string, id: number, revision: number, language: Language, starter: string) =>
-  `${profile}:${id}:${revision}:${language}:${hashOf(language, starter)}`;
+  JSON.stringify(["challenge", profile, id, revision, language, starter]);
+
+/** The parts of a challenge's key. Ticks for notes and code items are kept beside them, under other keys. */
+function partsOf(key: string) {
+  if (!key.startsWith('["challenge",')) return null;
+  const [, profile, id, revision, language, starter] = JSON.parse(key) as [string, string, number, number, Language, string];
+  return { profile, id, revision, language, starter };
+}
 
 /** Drops the drafts of a challenge's earlier revisions and other starter code: no screen can show them again. */
 export function dropOldDrafts(profile: string, id: number, revision: number, starter: Partial<Record<Language, string>>) {
   for (const key of Object.keys(drafts.source)) {
-    const [of, challenge, at, language, hash] = key.split(":");
-    if (of !== profile || challenge !== String(id)) continue;
-    const code = starter[language as Language];
-    if (at !== String(revision) || code === undefined || hash !== hashOf(language, code)) delete drafts.source[key];
+    const of = partsOf(key);
+    if (of?.profile !== profile || of.id !== id) continue;
+    if (of.revision !== revision || starter[of.language] !== of.starter) delete drafts.source[key];
   }
 }
 
 /** Drops what is kept for items that were deleted for good: nothing can show it again. */
 export function dropItemDrafts(profile: string, ids: number[]) {
-  const gone = new Set(ids.map(String));
+  const gone = new Set(ids);
   for (const record of [drafts.source, drafts.starter, drafts.accepted]) {
     for (const key of Object.keys(record)) {
-      const [of, item] = key.split(":");
-      if (of === profile && gone.has(item)) delete record[key];
+      const of = partsOf(key);
+      if (of?.profile === profile && gone.has(of.id)) delete record[key];
     }
   }
 }

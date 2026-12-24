@@ -253,7 +253,7 @@ fn check_revision(current: i64, seen: i64) -> Result<()> {
         Ok(())
     } else {
         Err(Error::Rejected(
-            "this challenge changed since you opened it; open it again".into(),
+            "this challenge changed since you opened it; copy your code and open it again".into(),
         ))
     }
 }
@@ -306,6 +306,15 @@ mod tests {
     }
 
     #[test]
+    fn undo_names_the_items_it_removed() {
+        let mut db = Db::in_memory().unwrap();
+        db.import(&payload(FIRST), "mcp:test", options(), 1).unwrap();
+        let id = db.challenges().unwrap()[0].id;
+        let batch = db.agent_batches().unwrap()[0].id;
+        assert_eq!(db.undo_batch(batch).unwrap().removed_items, [id]);
+    }
+
+    #[test]
     fn undo_keeps_an_agent_challenge_the_user_submitted() {
         let mut db = Db::in_memory().unwrap();
         db.import(&payload(FIRST), "mcp:test", options(), 1)
@@ -315,6 +324,7 @@ mod tests {
         let batch = db.agent_batches().unwrap()[0].id;
         let report = db.undo_batch(batch).unwrap();
         assert_eq!((report.removed, report.kept), (0, 1));
+        assert!(report.removed_items.is_empty());
         assert_eq!(db.challenges().unwrap().len(), 1);
     }
 }

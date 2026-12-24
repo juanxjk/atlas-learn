@@ -19,6 +19,8 @@
 
   let list = $state<ChallengeSummary[] | null>(null);
   let error = $state("");
+  /** A failed read of the list, apart from `error` so a later read that works clears only this. */
+  let loadError = $state("");
   let notice = $state("");
   let picking = $state(false);
 
@@ -26,7 +28,13 @@
   let solved = $derived((list ?? []).filter((c) => c.solved).length);
 
   const load = () =>
-    api.challenges().then((v) => (list = v), (e) => (error = failure(e).message));
+    api.challenges().then(
+      (v) => {
+        list = v;
+        loadError = "";
+      },
+      (e) => (loadError = failure(e).message),
+    );
   // Read on arrival, and again each time an AI agent writes while the list is on screen.
   $effect(() => {
     void outside.count;
@@ -60,7 +68,7 @@
   </header>
   <p class="text-muted">{t("challenges.intro")}</p>
   <p class="text-muted">{t("challenges.fromAgents")}</p>
-  {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
+  {#if error || loadError}<p class="text-bad" role="alert">{error || loadError}</p>{/if}
   {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
   {#if list?.length}
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
