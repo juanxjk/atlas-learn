@@ -978,7 +978,7 @@ impl Profiles {
             if name != base {
                 profile_folder::write_manifest(folder, &manifest(&name))?;
             }
-            app_db::insert(
+            app_db::insert_new(
                 tx,
                 &Row {
                     id: id.to_string(),
