@@ -167,6 +167,9 @@ struct Entry {
 pub fn read_study(zip: &[u8]) -> Result<Study, ArchiveError> {
     refuse_too_many_entries(&mut Cursor::new(zip), MAX_ENTRIES).map_err(|why| refused(why, ""))?;
     let mut archive = ZipArchive::new(Cursor::new(zip)).map_err(|_| ArchiveError::NotZip)?;
+    if archive.len() > MAX_ENTRIES {
+        return Err(refused(atlas_archive::Refused::TooManyEntries, ""));
+    }
     let entries = list(&mut archive)?;
 
     let manifest_entry = entries

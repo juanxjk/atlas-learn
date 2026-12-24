@@ -70,6 +70,7 @@ pub fn refuse_too_many_entries(zip: &mut (impl Read + Seek), max: usize) -> Resu
     let classic = u16::from_le_bytes([tail[end + 10], tail[end + 11]]);
     let classic_size = half(&tail[end + 12..]);
     let classic_start = half(&tail[end + 16..]);
+    let record = &tail[end..];
     let end = length - size + end as u64;
     let mut locator = [0; LOCATOR_SIZE as usize];
     if end >= LOCATOR_SIZE {
@@ -86,6 +87,10 @@ pub fn refuse_too_many_entries(zip: &mut (impl Read + Seek), max: usize) -> Resu
         if record[..4] != END64
             || word(&record[4..]) != END64_SIZE - 12
             || word(&locator[8..]) != at
+            || locator[4..8] != [0; 4]
+            || half(&locator[16..]) > 1
+            || record[16..24] != [0; 8]
+            || record[24..32] != record[32..40]
         {
             return Err(Refused::NotZip);
         }
@@ -95,7 +100,16 @@ pub fn refuse_too_many_entries(zip: &mut (impl Read + Seek), max: usize) -> Resu
         {
             return Err(Refused::TooManyEntries);
         }
-        (total, word(&record[40..]), word(&record[48..]), at)
+        // The library reads the classic fields instead when none says to look further.
+        let (size, start) = (word(&record[40..]), word(&record[48..]));
+        let agrees = |value: u64, full: u64, real: u64| value == full || value == real;
+        if !agrees(classic.into(), u16::MAX.into(), total)
+            || !agrees(classic_size.into(), u32::MAX.into(), size)
+            || !agrees(classic_start.into(), u32::MAX.into(), start)
+        {
+            return Err(Refused::NotZip);
+        }
+        (total, size, start, at)
     } else {
         if classic == u16::MAX || usize::from(classic) > max {
             return Err(Refused::TooManyEntries);
@@ -107,6 +121,15 @@ pub fn refuse_too_many_entries(zip: &mut (impl Read + Seek), max: usize) -> Resu
             end,
         )
     };
+    // After the counts, so that too many is said first. The library takes the last signature whose
+    // comment fits, so none may follow this record. It also passes over a record that speaks of
+    // several disks, for an earlier one.
+    if record[END.len()..].windows(END.len()).any(|w| w == END)
+        || record[4..8] != [0; 4]
+        || record[8..10] != record[10..12]
+    {
+        return Err(Refused::NotZip);
+    }
     if list_start.checked_add(list_size) != Some(list_end) {
         return Err(Refused::NotZip);
     }
@@ -291,5 +314,24 @@ mod tests {
             decoy.extend(record);
             assert_eq!(count(&decoy, 3), Err(Refused::NotZip), "{size}");
         }
+        // A second record in the comment of the first, and records the library passes over.
+        let mut hidden = zip_of(1);
+        let end = hidden.len() - END_SIZE;
+        let inner = hidden[end..].to_vec();
+        hidden[end + 20] = END_SIZE as u8 + 1;
+        hidden.extend(inner);
+        hidden.push(0);
+        assert_eq!(count(&hidden, 3), Err(Refused::NotZip));
+        for field in [4, 6, 8] {
+            let mut skipped = zip_of(1);
+            let at = skipped.len() - END_SIZE + field;
+            skipped[at] += 1;
+            assert_eq!(count(&skipped, 3), Err(Refused::NotZip), "{field}");
+        }
+        // A zip64 record the library would not read, beside classic fields that differ.
+        let mut apart = with_zip64(&zip_of(1), 1);
+        let at = apart.len() - END_SIZE + 16;
+        apart[at] ^= 1;
+        assert_eq!(count(&apart, 3), Err(Refused::NotZip));
     }
 }
