@@ -33,4 +33,18 @@ describe("challenges page", () => {
     expect(target.textContent).toContain("From the agent");
     expect(target.textContent).toContain("imported");
   });
+
+  it("clears the error of a failed read once a later read works", async () => {
+    api.challenges.mockRejectedValueOnce({ message: "the database is busy" });
+    const target = document.body.appendChild(document.createElement("div"));
+    mounted.push(mount(Challenges, { target, props: { open: () => {}, added: () => {}, importNew: () => {} } }));
+    await settle();
+    flushSync();
+    expect(target.querySelector("[role=alert]")?.textContent).toContain("busy");
+    outside.count += 1;
+    flushSync();
+    await settle();
+    flushSync();
+    expect(target.querySelector("[role=alert]")).toBeNull();
+  });
 });

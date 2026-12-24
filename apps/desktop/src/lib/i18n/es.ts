@@ -758,7 +758,7 @@ export const es: Record<Entry, string> = {
   "agents.noBatches": "Ningún agente ha importado nada en este perfil.",
   "agents.batch": "{client}, {when}. Añadidos: {added}. Reemplazados: {updated}.",
   "agents.undo": "Deshacer",
-  "agents.undoAsk": "¿Deshacer esta importación? Lo que añadió se elimina (añadidos: {added}) y lo que reemplazó vuelve a como estaba (reemplazados: {updated}). Lo que repasaste, usaste en un examen, marcaste como aprendido, moviste, enviaste a la Papelera o cambiaste después se queda. También se queda un desafío al que enviaste una solución. Una solución escrita y no enviada se pierde con un desafío que se elimina.",
+  "agents.undoAsk": "¿Deshacer esta importación? Lo que añadió se elimina (añadidos: {added}) y lo que reemplazó vuelve a como estaba (reemplazados: {updated}). Lo que repasaste, usaste en un examen, marcaste como aprendido, moviste, enviaste a la Papelera o cambiaste después se queda. También se queda un desafío al que enviaste una solución. Una solución escrita y no enviada se pierde con un desafío que se elimina o se reemplaza.",
   "agents.undoConfirm": "Deshacer importación",
   "agents.undone": "Deshecho. Eliminados: {removed}. Restaurados: {restored}. Conservados porque los usaste o cambiaste: {kept}.",
   "agents.undoFailed": "No se pudo deshacer la importación.",

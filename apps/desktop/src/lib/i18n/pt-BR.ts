@@ -758,7 +758,7 @@ export const ptBR: Record<Entry, string> = {
   "agents.noBatches": "Nenhum agente importou algo para este perfil.",
   "agents.batch": "{client}, {when}. Adicionados: {added}. Substituídos: {updated}.",
   "agents.undo": "Desfazer",
-  "agents.undoAsk": "Desfazer esta importação? O que ela adicionou é removido (adicionados: {added}) e o que ela substituiu volta ao que era (substituídos: {updated}). O que você revisou, usou em uma prova, marcou como aprendido, moveu, colocou na Lixeira ou mudou depois permanece. Um desafio para o qual você enviou uma solução também permanece. Uma solução digitada e não enviada se perde com um desafio removido.",
+  "agents.undoAsk": "Desfazer esta importação? O que ela adicionou é removido (adicionados: {added}) e o que ela substituiu volta ao que era (substituídos: {updated}). O que você revisou, usou em uma prova, marcou como aprendido, moveu, colocou na Lixeira ou mudou depois permanece. Um desafio para o qual você enviou uma solução também permanece. Uma solução digitada e não enviada se perde com um desafio removido ou substituído.",
   "agents.undoConfirm": "Desfazer importação",
   "agents.undone": "Desfeito. Removidos: {removed}. Restaurados: {restored}. Mantidos porque você os usou ou mudou: {kept}.",
   "agents.undoFailed": "Não foi possível desfazer a importação.",
