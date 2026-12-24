@@ -981,6 +981,7 @@ export const en = {
   "rejected.filesNotFolder": "The files folder of this profile is a link or a file, so it was not copied.",
   "rejected.fileChanged": "A file of this profile changed while it was being copied.",
   "rejected.unexpectedSchema": "The database of that profile is not laid out as Atlas Learn writes it, so it was not opened.",
+  "rejected.trashDamaged": "This entry of the Trash is damaged, so it was left as it is.",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

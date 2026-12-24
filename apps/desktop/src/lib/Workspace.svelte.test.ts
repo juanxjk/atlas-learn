@@ -53,3 +53,29 @@ describe("pasted import text", () => {
     expect(box.isConnected).toBe(true);
   });
 });
+
+describe("undoing the deletion of a topic", () => {
+  it("asks before closing an editor with unsaved text", async () => {
+    answers.topics = [{ ...art, notes: 1, trashed: 0 }];
+    answers.trashTopic = 3;
+    const target = document.body.appendChild(document.createElement("div"));
+    app = mount(Workspace, { target, props: { profile: "p" } });
+    await settle();
+    const press = async (name: string) => {
+      const found = [...target.querySelectorAll("button, [role=menuitem]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name));
+      (found as HTMLElement).click();
+      await settle();
+      flushSync();
+    };
+    await press("More actions for Art");
+    await press("Delete");
+    target.querySelector("dialog form")!.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    await settle();
+    flushSync();
+    unsaved.dirty = true;
+    await press("Undo");
+    expect(target.querySelector("[role=alertdialog]")).not.toBeNull();
+    expect(calls.restoreEntry?.mock.calls ?? []).toEqual([]);
+    answers.topics = [art];
+  });
+});

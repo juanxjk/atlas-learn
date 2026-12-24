@@ -143,6 +143,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^a file of this profile changed while it was being copied$/, "rejected.fileChanged"],
   [/^this item no longer exists$/, "rejected.itemGone"],
   [/^this is no longer in the Trash$/, "rejected.trashGone"],
+  [/^this entry of the Trash is damaged$/, "rejected.trashDamaged"],
   [/^this profile cannot take any more items$/, "rejected.noMoreItems"],
   [/^a question of this exam was deleted permanently; start a new exam$/, "rejected.examPurged"],
   [/^the database has schema version (?<version>\S+), which this app cannot open$/, "rejected.schemaVersion"],

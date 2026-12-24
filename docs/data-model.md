@@ -70,6 +70,8 @@ Deleting an item or a topic moves it to the Trash (`trash.rs`). Nothing is copie
 | `item_ids` (`id` = 1, `last`) | The highest item id ever removed |
 
 - Every read of items and topics goes through the temporary views `live_items` and `live_topics`, made on each connection, so a file cannot define them. A test (`source_tests` in `trash.rs`) fails when a query names `items` or `topics` directly and is not on its list. A write to a trashed item (review, edit, mark, highlight) is refused with the code `in_trash`.
+- Indexes on `items(topic_id)`, `topics(parent_id)`, `review_log(item_id)` and `exam_questions(item_id)` keep a large permanent delete short, so it does not hold the write lock for seconds.
+- An entry for a single item that holds more than one (a damaged file) is neither restored nor purged.
 - The unique indexes `items_key` and `topics_sibling` cover live rows only, so a new item or topic can take the key or name of a trashed one, including by import: the import adds, it never touches what is in the Trash.
 - Deleting a topic puts it, its subtopics and their items under one entry. What was trashed earlier keeps its own entry. Merging a topic carries its trashed content along without renaming or counting it.
 - `restore_entry(entry, destination)` brings an entry back where it was, at the top level (topics) or into a chosen topic. When the original place is gone or too deep it changes nothing and answers `needs_destination`. A key or name taken meanwhile gets a suffix (`key-2`, `Name (2)`); a renamed challenge key is a new revision, so it loses its solved mark.

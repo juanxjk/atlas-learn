@@ -981,4 +981,5 @@ export const es: Record<Entry, string> = {
   "rejected.filesNotFolder": "La carpeta de archivos de este perfil es un enlace o un archivo, así que no se copió.",
   "rejected.fileChanged": "Un archivo de este perfil cambió mientras se copiaba.",
   "rejected.unexpectedSchema": "La base de datos de ese perfil no tiene la estructura que escribe Atlas Learn, así que no se abrió.",
+  "rejected.trashDamaged": "Esta entrada de la Papelera está dañada, así que se dejó como está.",
 };

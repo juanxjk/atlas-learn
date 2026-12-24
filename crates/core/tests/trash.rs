@@ -689,3 +689,44 @@ fn sixteen_levels_are_restored_and_seventeen_ask() {
         Restored::Topic { .. }
     ));
 }
+
+/// A damaged file with two items under one item entry: the list shows one, so neither call may
+/// touch the entry.
+#[test]
+fn an_item_entry_that_holds_two_items_is_neither_restored_nor_purged() {
+    let path = std::env::temp_dir().join(format!(
+        "atlas-crowded-{}-{:?}.db",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::remove_file(&path);
+    let mut db = Db::open(&path).unwrap();
+    db.import(
+        &payload(
+            &["T"],
+            &[
+                json!({"type": "card", "front": "a", "back": "b"}),
+                json!({"type": "card", "front": "c", "back": "d"}),
+            ],
+        ),
+        "app",
+        ImportOptions {
+            create_topics: true,
+            update_existing: false,
+        },
+        0,
+    )
+    .unwrap();
+    let topic = db.topics(0).unwrap()[0].id;
+    let held = ids(&db, topic);
+    let entry = db.trash_item(held[0], 1).unwrap();
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute("UPDATE items SET trash_id = ?1", [entry])
+        .unwrap();
+    assert!(db.purge_entries(&[entry]).is_err());
+    assert!(db.restore_entry(entry, Destination::Original, 2).is_err());
+    assert_eq!(db.list_trash().unwrap().len(), 1);
+    drop(db);
+    let _ = std::fs::remove_file(&path);
+}
