@@ -30,6 +30,7 @@ use atlas_core::seed::ExampleChallenge;
 use atlas_core::study::Pool;
 use atlas_core::study::{Feedback, ListedItem, Prompt, Topic};
 use atlas_core::topics::{Direction, MergeReport};
+use atlas_core::trash::{Destination, Restored};
 use atlas_core::video_notes::VideoNote;
 use atlas_core::{Db, ImportOptions, ImportReport};
 use atlas_runner::judge::{self, Case, Limits, Report, Task};
@@ -256,6 +257,21 @@ fn drill(
 #[tauri::command(async)]
 fn drill_pool(app: State<App>, profile: String, topic: i64) -> Reply<Pool> {
     app.with(&profile, |db| db.drill_pool(topic, now()))
+}
+
+#[tauri::command(async)]
+fn trash_item(app: State<App>, profile: String, id: i64) -> Reply<i64> {
+    app.with(&profile, |db| db.trash_item(id, now()))
+}
+
+#[tauri::command(async)]
+fn restore_entry(
+    app: State<App>,
+    profile: String,
+    entry: i64,
+    destination: Destination,
+) -> Reply<Restored> {
+    app.with(&profile, |db| db.restore_entry(entry, destination, now()))
 }
 
 #[tauri::command(async)]
@@ -947,6 +963,8 @@ fn main() {
             items,
             drill,
             drill_pool,
+            trash_item,
+            restore_entry,
             set_learned,
             answer_card,
             answer_choice,

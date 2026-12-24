@@ -938,6 +938,16 @@ export const en = {
   "error.video_offline": "Couldn't reach the video site. Check your internet connection and try again.",
   "error.video_busy": "Another video is getting its captions. Try again in a moment.",
   "rejected.videoNone": "This note has no video.",
+  "error.in_trash": "This item is in the Trash.",
+  "rejected.trashGone": "This is no longer in the Trash.",
+  "rejected.noMoreItems": "This profile cannot take any more items.",
+  "rejected.examPurged": "A question of this exam was deleted permanently. Start a new exam.",
+  "trash.deleteNamed": "Delete {name}",
+  "trash.deleted": "Deleted.",
+  "trash.undo": "Undo",
+  "trash.renamedKey": "Restored with a new key, “{key}”, because another item had the old one.",
+  "trash.challengeReset": "Its solved mark and unsaved solution are gone.",
+  "trash.needsPlace": "Its topic is gone. Restore it from the Trash.",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

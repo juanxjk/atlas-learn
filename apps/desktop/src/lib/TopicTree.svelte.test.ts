@@ -10,7 +10,7 @@ import TopicTree from "./TopicTree.svelte";
 import { closeTreeUi, setCollapsed, treeUi, useCollapsed } from "./tree-ui.svelte";
 
 const topic = (id: number, name: string, children: Topic[] = []): Topic => ({
-  id, name, notes: 0, cards: 0, questions: 0, challenges: 0, code: 0, due: 0, learned: 0, children,
+  id, name, notes: 0, cards: 0, questions: 0, challenges: 0, code: 0, drawings: 0, trashed: 0, due: 0, learned: 0, children,
 });
 const tree = [topic(1, "Math", [topic(2, "Algebra"), topic(3, "Calculus")]), topic(4, "Art")];
 const mounted: ReturnType<typeof mount>[] = [];

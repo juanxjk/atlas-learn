@@ -10,11 +10,22 @@ export type Topic = {
   questions: number;
   challenges: number;
   code: number;
+  drawings: number;
+  /** Items and subtopics in the Trash that were under it: a topic with any is not empty. */
+  trashed: number;
   due: number;
   /** Notes, cards and questions marked as learned, subtopics included. */
   learned: number;
   children: Topic[];
 };
+
+/** Where a restored entry should go. */
+export type Destination = "original" | "top" | { topic: number };
+export type Restored =
+  /** Nothing changed: the place it was in cannot take it. */
+  | { outcome: "needs_destination" }
+  | { outcome: "item"; id: number; topic_id: number; renamed_key: string | null; challenge_reset: boolean }
+  | { outcome: "topic"; id: number; renamed: string | null };
 
 export type Choice = { text: string; correct: boolean; explanation?: string };
 
@@ -262,6 +273,10 @@ export const apiFor = (profile: string) => ({
   drill: (topic: number, includeLearned = false) =>
     invoke<Prompt[]>("drill", { profile, topic, includeLearned }),
   drillPool: (topic: number) => invoke<Pool>("drill_pool", { profile, topic }),
+  /** Moves an item to the Trash and returns the entry that holds it. */
+  trashItem: (id: number) => invoke<number>("trash_item", { profile, id }),
+  restoreEntry: (entry: number, destination: Destination) =>
+    invoke<Restored>("restore_entry", { profile, entry, destination }),
   setLearned: (ids: number[], learned: boolean) => invoke<void>("set_learned", { profile, ids, learned }),
   /** The transcript of a video in a note: the one kept, or else the one YouTube has (asked for only now), which is kept. */
   videoTranscript: (itemId: number, videoId: string, lang: string | null) =>
