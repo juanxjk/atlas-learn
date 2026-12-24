@@ -165,12 +165,20 @@ impl Trace {
         // `own`: all of it came from the user or the app (what `note_own` asks).
         let (edited, own): (bool, bool) = conn.query_row(
             "SELECT ifnull(max(CASE
-                        WHEN b.source = 'edit'
-                          AND NOT (json_extract(r.content, '$.key') IS NOT
-                                       json_extract(p.content, '$.key')
-                                   AND json_remove(r.content, '$.key') IS
-                                       json_remove(p.content, '$.key'))
-                        THEN r.revision END), 0)
+                        WHEN b.source = 'edit' AND r.revision > (
+                            SELECT ifnull(max(n.revision), 0)
+                            FROM item_revisions n LEFT JOIN import_batches nb ON nb.id = n.batch_id
+                            WHERE n.item_id = ?1 AND nb.source IS NOT 'edit')
+                        THEN CASE
+                            -- Damaged or missing content counts as a change.
+                            WHEN NOT (json_valid(r.content) AND ifnull(json_valid(p.content), 0))
+                                THEN r.revision
+                            WHEN NOT (json_extract(r.content, '$.key') IS NOT
+                                          json_extract(p.content, '$.key')
+                                      AND json_remove(r.content, '$.key') IS
+                                          json_remove(p.content, '$.key'))
+                                THEN r.revision
+                        END END), 0)
                       > ifnull(max(CASE WHEN b.source IS NOT 'edit' THEN r.revision END), 0),
                     ifnull(min(b.source IN ('edit', 'seed')), 0)
              FROM item_revisions r LEFT JOIN import_batches b ON b.id = r.batch_id

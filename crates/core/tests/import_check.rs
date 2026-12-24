@@ -768,3 +768,21 @@ fn import_check_warns_about_code_fenced_inside_quotes_and_lists() {
         assert_eq!(check.own_code_notes, code, "{body}");
     }
 }
+
+#[test]
+fn import_check_counts_a_damaged_old_revision_as_an_edit() {
+    let mut file = File::new();
+    store(&mut file.db, &["T"], &[card("a", "1")]);
+    let id = file.id("a");
+    file.raw()
+        .execute_batch(&format!(
+            "INSERT INTO import_batches (source, format_version, created_at) VALUES ('edit', 1, 1);
+             INSERT INTO item_revisions (item_id, revision, content, batch_id)
+               SELECT id, 2, content, last_insert_rowid() FROM items WHERE id = {id};
+             UPDATE items SET revision = 2 WHERE id = {id};
+             UPDATE item_revisions SET content = 'broken' WHERE item_id = {id} AND revision = 1;"
+        ))
+        .unwrap();
+    let next = payload(&["T"], &[card("a", "2")]);
+    assert_eq!(file.db.check_import(&next).unwrap().edited, 1);
+}

@@ -705,8 +705,8 @@ fn pending(conn: &Connection) -> Result<Vec<&'static str>> {
     Ok(steps)
 }
 
-/// Adds what is missing and drops what is obsolete, in one transaction, after copying the database to `backups/` beside
-/// `copy_from`. `None` when there is nothing to copy (memory) or this open already made a copy.
+/// Adds what is missing and drops what is obsolete, in one transaction, after copying the database
+/// to `backups/` beside `copy_from`. `None` when there is nothing to copy (memory) or this open already made a copy.
 /// A copy that fails, or a step that fails, leaves the database as it was.
 pub(crate) fn repair(conn: &Connection, copy_from: Option<&Path>) -> Result<()> {
     if pending(conn)?.is_empty() {

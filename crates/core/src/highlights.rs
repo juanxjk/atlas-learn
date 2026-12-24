@@ -408,8 +408,7 @@ fn address(code: &mut [bool], formula: &mut [usize], from: usize, to: usize) {
 
 /// The characters that are code, formulas or addresses, those escaped by a backslash, and those of
 /// inline formulas (`$...$`), which a highlight may hold whole: for each, where the formula starts
-/// plus one, and 0 for every other character.
-/// The masks of code, escaped characters and formulas, and whether a fenced block was opened.
+/// plus one, and 0 for every other character. Last, whether a fenced block was opened.
 fn masks(t: &Text) -> (Vec<bool>, Vec<bool>, Vec<usize>, bool) {
     let s = &t.chars;
     let n = s.len();
