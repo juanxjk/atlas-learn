@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Help guides on organizing topics, drawings and coding challenges, and the other guides are brought up to date.
 - A security policy, install steps for the unsigned installers and checksum files for each installer build.
 - Settings, About can show the license texts of the app and of the packages and fonts it is built from.
 - Delete notes, cards, questions, challenges, drawings, code items and whole topics. They go to a Trash, where you can restore them or delete them permanently.
