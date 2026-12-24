@@ -156,7 +156,7 @@ fn the_child_leaves_when_the_app_does() {
 }
 
 #[test]
-fn a_promise_that_fails_is_never_a_success() {
+fn a_failed_promise_is_reported() {
     for source in [
         "Promise.resolve().then(() => { throw new Error('x') })",
         "async function main() { throw new Error('x') } main()",
@@ -164,6 +164,9 @@ fn a_promise_that_fails_is_never_a_success() {
         "const a = []; Promise.resolve().then(() => { for (;;) a.push({}) })",
         "const a = []; async function main() { for (;;) { await 0; a.push({ x: a.length }) } } main()",
         "const f = (n) => Promise.resolve().then(() => f(n + 1)); f(0).then(() => console.log('done'))",
+        // A second task that catches errors must not hide the one that ran out of memory.
+        "async function main() { const a = []; for (;;) { await 0; a.push({}) } } main();
+         (async () => { for (let i = 0; i < 600000; i++) { await 0; try { throw 1 } catch {} } })()",
     ] {
         let out = run(Language::Javascript, source, 10_000);
         assert!(out.error.is_some(), "{source}: {out:?}");
@@ -179,4 +182,13 @@ fn a_promise_failure_something_handles_is_not_an_error() {
     let out = run(Language::Javascript, source, 5_000);
     assert_eq!(out.error, None);
     assert_eq!(out.output, "a\nb\n");
+}
+
+#[test]
+fn many_rejections_that_are_all_handled_are_not_an_error() {
+    let source = "const all = Array.from({ length: 30000 }, (_, i) => Promise.reject(i));
+        Promise.allSettled(all).then((r) => console.log(r.length))";
+    let out = run(Language::Javascript, source, 10_000);
+    assert_eq!(out.error, None);
+    assert_eq!(out.output, "30000\n");
 }

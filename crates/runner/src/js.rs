@@ -4,7 +4,7 @@ use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::rc::Rc;
 
 use rquickjs::{
-    CatchResultExt, CaughtError, Context, Ctx, Exception, Function, Persistent, Runtime, Value,
+    CatchResultExt, CaughtError, Context, Ctx, Exception, Function, Persistent, Runtime, Value, qjs,
 };
 
 use crate::{MAX_MEMORY, MAX_OUTPUT, Shared};
@@ -65,7 +65,8 @@ struct Rejected {
         ),
     >,
     seen: usize,
-    too_many: bool,
+    /// Rejections past the limit that nothing has handled yet.
+    over: usize,
 }
 
 pub(crate) fn run(source: &str, sink: &Shared) -> Result<(), String> {
@@ -77,7 +78,9 @@ pub(crate) fn run(source: &str, sink: &Shared) -> Result<(), String> {
             let key = BuildHasherDefault::<DefaultHasher>::default().hash_one(&promise);
             let mut list = list.borrow_mut();
             if handled {
-                list.open.remove(&key);
+                if list.open.remove(&key).is_none() {
+                    list.over = list.over.saturating_sub(1);
+                }
             } else if list.open.len() < MAX_REJECTIONS {
                 list.seen += 1;
                 let entry = (
@@ -87,7 +90,7 @@ pub(crate) fn run(source: &str, sink: &Shared) -> Result<(), String> {
                 );
                 list.open.insert(key, entry);
             } else {
-                list.too_many = true;
+                list.over += 1;
             }
         },
     )));
@@ -100,20 +103,11 @@ pub(crate) fn run(source: &str, sink: &Shared) -> Result<(), String> {
             .map(drop)
             .map_err(|e| describe(e, &show))
             // Settle promises. The process time limit bounds a chain that never ends.
-            .and_then(|()| {
-                ctx.drain_jobs()
-                    .map_err(|_| "an error was thrown inside a promise".to_string())
-            });
-        // Taken out on every path: a held value must be gone before the engine is.
-        let Rejected { open, too_many, .. } = std::mem::take(&mut *rejected.borrow_mut());
+            .and_then(|()| settle(&ctx));
+        // Taken out before the reason is shown, which runs script code that may reject again.
+        let Rejected { open, over, .. } = std::mem::take(&mut *rejected.borrow_mut());
         let first = open.into_values().min_by_key(|(at, ..)| *at);
         ran?;
-        // Memory that runs out between two steps of an async function rejects nothing:
-        // the engine only leaves its error behind.
-        if ctx.has_exception() {
-            drop(ctx.catch());
-            return Err("an error was thrown inside a promise".to_string());
-        }
         match first {
             Some((_, _, reason)) => {
                 let why = reason.restore(&ctx).map_err(|e| e.to_string())?;
@@ -123,10 +117,35 @@ pub(crate) fn run(source: &str, sink: &Shared) -> Result<(), String> {
                     .unwrap_or_else(|_| "unknown reason".into());
                 Err(format!("a promise failed and nothing caught it: {why}"))
             }
-            None if too_many => Err("too many promises failed".into()),
+            None if over > 0 => Err("too many promises failed".into()),
             None => Ok(()),
         }
     })
+}
+
+/// Runs the pending jobs one at a time. Memory that runs out between two steps of an async
+/// function rejects nothing: the engine reports the job as done and only leaves its error
+/// pending, where the next job that catches anything would clear it.
+fn settle(ctx: &Ctx<'_>) -> Result<(), String> {
+    // SAFETY: the context is alive and its runtime is locked while `ctx` exists.
+    let runtime = unsafe { qjs::JS_GetRuntime(ctx.as_raw().as_ptr()) };
+    loop {
+        if ctx.has_exception() {
+            drop(ctx.catch());
+            return Err("the script ran out of memory inside a promise".into());
+        }
+        let mut job = std::ptr::null_mut();
+        // SAFETY: as above; `job` only receives a borrowed pointer, which is not used.
+        match unsafe { qjs::JS_ExecutePendingJob(runtime, &raw mut job) } {
+            0 if ctx.has_exception() => continue,
+            0 => return Ok(()),
+            1 => {}
+            _ => {
+                drop(ctx.catch());
+                return Err("an error was thrown inside a promise".into());
+            }
+        }
+    }
 }
 
 pub(crate) fn describe<'js>(error: CaughtError<'js>, show: &Function<'js>) -> String {
