@@ -108,28 +108,62 @@ fn ensure_highlight_columns(conn: &Connection) -> Result<()> {
     }
 }
 
-/// The settings of an exam, added to `exams` after development builds had made the table without
-/// them (not released, so no version bump). The rows made before keep NULL: what was chosen then
-/// is not known. Like [`ensure_topic_position`], checked again inside the write.
+/// What the settings of an exam added after development builds had made `exams` without them (not
+/// released, so no version bump), each with the statement that adds it. The rows made before keep
+/// NULL: what was chosen then is not known.
+const EXAM_SETTINGS: [(&str, &str); 5] = [
+    (
+        "requested",
+        "ALTER TABLE exams ADD COLUMN requested INTEGER",
+    ),
+    (
+        "include_learned",
+        "ALTER TABLE exams ADD COLUMN include_learned INTEGER",
+    ),
+    ("total", "ALTER TABLE exams ADD COLUMN total INTEGER"),
+    (
+        "exam_topics",
+        "CREATE TABLE exam_topics (
+  exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+  topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+  PRIMARY KEY (exam_id, topic_id)
+)",
+    ),
+    (
+        "exam_topics_topic",
+        "CREATE INDEX exam_topics_topic ON exam_topics (topic_id)",
+    ),
+];
+
+/// Adds what is missing of [`EXAM_SETTINGS`], each piece on its own, since a file from elsewhere
+/// may hold only some. Like [`ensure_topic_position`], checked again inside the write.
 /// [`Db::open_shared`] never adds them: the MCP server does not touch exams.
 fn ensure_exam_settings(conn: &Connection) -> Result<()> {
-    let missing = |conn: &Connection| -> Result<bool> {
-        Ok(conn.query_row(
-            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('exams'))
-                AND NOT EXISTS (SELECT 1 FROM pragma_table_info('exams') WHERE name = 'total')",
-            [],
-            |r| r.get(0),
-        )?)
+    let missing = |conn: &Connection| -> Result<Vec<&'static str>> {
+        let mut statement = conn.prepare(
+            "SELECT name FROM pragma_table_info('exams') UNION ALL
+             SELECT name FROM main.sqlite_schema WHERE name IN ('exam_topics', 'exam_topics_topic')",
+        )?;
+        let names: Vec<String> = statement
+            .query_map([], |r| r.get(0))?
+            .collect::<std::result::Result<_, _>>()?;
+        // No `exams` table at all is not this repair's business.
+        if !names.iter().any(|n| n == "started_at") {
+            return Ok(Vec::new());
+        }
+        Ok(EXAM_SETTINGS
+            .iter()
+            .filter(|(name, _)| !names.iter().any(|n| n == name))
+            .map(|(_, add)| *add)
+            .collect())
     };
-    if !missing(conn)? {
+    if missing(conn)?.is_empty() {
         return Ok(());
     }
     conn.execute_batch("BEGIN IMMEDIATE")?;
-    let done = missing(conn).and_then(|missing| {
-        if missing {
-            conn.execute_batch(ADD_EXAM_SETTINGS)?;
-        }
-        Ok(())
+    let done = missing(conn).and_then(|adds| {
+        adds.into_iter()
+            .try_for_each(|add| conn.execute_batch(add).map_err(Into::into))
     });
     match done {
         Ok(()) => Ok(conn.execute_batch("COMMIT")?),
@@ -139,18 +173,6 @@ fn ensure_exam_settings(conn: &Connection) -> Result<()> {
         }
     }
 }
-
-const ADD_EXAM_SETTINGS: &str = "
-ALTER TABLE exams ADD COLUMN requested INTEGER;
-ALTER TABLE exams ADD COLUMN include_learned INTEGER;
-ALTER TABLE exams ADD COLUMN total INTEGER;
-CREATE TABLE exam_topics (
-  exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-  topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
-  PRIMARY KEY (exam_id, topic_id)
-);
-CREATE INDEX exam_topics_topic ON exam_topics (topic_id);
-";
 
 const SCHEMA: &str = "
 CREATE TABLE topics (
@@ -547,11 +569,11 @@ impl Db {
         }
         ensure_topic_position(&conn)?;
         ensure_highlight_columns(&conn)?;
-        ensure_exam_settings(&conn)?;
         // The one-video-per-note table of an earlier development build; nothing shipped kept data in it.
         conn.execute_batch("DROP TABLE IF EXISTS note_videos")?;
         conn.execute_batch(MIGRATE_2_TO_3)?;
         crate::trash::repair(&conn, path.filter(|_| !copied))?;
+        ensure_exam_settings(&conn)?;
         crate::trash::create_views(&conn)?;
         Ok(Self {
             conn,
