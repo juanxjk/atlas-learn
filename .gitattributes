@@ -1,4 +1,7 @@
+# LF in every checkout: tests and builds compare and embed file text byte for byte.
+* text=auto eol=lf
 prompts/** text eol=lf
 crates/core/tests/golden/** text eol=lf
 apps/desktop/src/lib/licenses.texts.generated.txt text eol=lf
 apps/desktop/licenses/** text eol=lf
+*.woff2 binary

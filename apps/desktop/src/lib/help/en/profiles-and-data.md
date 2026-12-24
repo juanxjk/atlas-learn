@@ -5,14 +5,23 @@ A profile is a separate place for your study material. Use one for each person o
 ## Work with profiles
 
 - Open **Manage profiles** from the profile switcher to see all of them.
-- Choose **New profile**, type a name and choose **Create**. A new profile starts empty and opens right away.
+- Choose **New profile**, type a name and choose **Create**. A new profile starts empty and opens right away. To keep its files somewhere else, first use **Choose where to keep it…**.
+- Choose **Open a profile folder…** to add a profile you already have in a folder.
+- Use the pencil on a profile to **Rename** it. **Remove from list** takes it off the list, and its folder and files stay where they are. The open profile cannot be removed.
 - Choose **Switch** to open another profile.
-- Choose **Set as default** to open a profile every time the app starts.
+- Press the star on a profile (**Set as default**) to open it every time the app starts.
 
 ## Your data
 
 - Everything is saved on your computer, in a folder for each profile. The app needs no account. If you keep a profile in a folder that another program syncs online, that program copies it.
-- To keep a backup, copy a profile's folder somewhere safe.
+
+## Back up and restore
+
+- In **Manage profiles**, choose **Back up…** on a profile, pick **One zip file** or **A folder**, then choose where to save it. Copying a profile's folder by hand while the app is open can miss recent changes, so use **Back up…**.
+- A backup is not encrypted: anyone who can open it can read it. A folder that syncs online uploads it.
+- Choose **Restore a backup…**, then the zip file or folder. Look at what it holds and choose **Restore**. It becomes a new profile, and your other profiles are not changed.
+- Restore only backups you made or trust: code in them can run without asking.
+- AI agents cannot use a restored profile until you allow them. An agent set up for the original still uses the original.
 
 ## When the app goes online
 
@@ -29,4 +38,4 @@ The app calls no AI. An AI agent that you connect, or a chat that you paste into
 ## Where deleted things are
 
 - What you delete stays in the profile's **Trash** until you choose **Delete permanently** or **Empty Trash**. Nothing is emptied on its own.
-- Permanent deletion does not reach copies made before it: backup copies in the profile's folder, folders you copied, exports, or copies another program made. They can still hold the text.
+- Permanent deletion does not reach copies made before it: backups you made, copies in the profile's folder, folders you copied, exports, or copies another program made. They can still hold the text.

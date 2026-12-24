@@ -1,0 +1,19 @@
+[package]
+name = "atlas-archive"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+atlas-core = { path = "../core" }
+unicode-normalization = "0.1"
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
+# `zip` has no compression backend of its own with these features: this picks the pure Rust one
+# (`miniz_oxide`) and keeps `zopfli` out. Not used directly.
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+
+[dev-dependencies]
+rand = "0.9"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde_json = "1"

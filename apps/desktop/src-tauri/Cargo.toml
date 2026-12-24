@@ -9,6 +9,7 @@ license.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+atlas-archive = { path = "../../../crates/archive" }
 atlas-core = { path = "../../../crates/core" }
 atlas-github = { path = "../../../crates/github" }
 atlas-mcp = { path = "../../../crates/mcp" }

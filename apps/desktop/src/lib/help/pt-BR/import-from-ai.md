@@ -11,6 +11,8 @@ Você pode pedir a um agente de IA, como um chatbot, que prepare material de est
 
 Para colocar o material em um tópico novo, escolha essa opção na lista de tópicos e digite o nome.
 
+Para novos desafios de código, escolha **Novos desafios com IA** na página Desafios (em Ferramentas de estudo): a mesma tela abre com a categoria Desafios escolhida. Antes de executar um desafio feito assim, leia o código e marque que leu.
+
 ## Traga a resposta
 
 1. Copie a resposta do agente, usando o botão de copiar do bloco de código, para não vir nenhum caractere a mais.

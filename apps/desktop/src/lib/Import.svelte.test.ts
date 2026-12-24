@@ -423,6 +423,21 @@ describe("asking your AI", () => {
   });
 });
 
+describe("opened for one category", () => {
+  const KEY = "atlas-learn.import-prompt";
+
+  it("chooses it without changing the remembered category, until the user picks one", () => {
+    localStorage.setItem(KEY, JSON.stringify({ scope: "cards" }));
+    const { target, button } = show({ scope: "challenges" });
+    expect([...target.querySelectorAll('button[aria-pressed="true"]')].map((b) => b.textContent!.trim())).toContain("Challenges");
+    expect(JSON.parse(localStorage.getItem(KEY)!).scope).toBe("cards");
+    button("Notes").click();
+    flushSync();
+    expect(JSON.parse(localStorage.getItem(KEY)!).scope).toBe("notes");
+    localStorage.removeItem(KEY);
+  });
+});
+
 describe("while an import runs", () => {
   const running = async () => {
     let answer = (_: unknown) => {};

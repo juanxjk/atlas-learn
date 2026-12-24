@@ -3,6 +3,7 @@
   import Copy from "@lucide/svelte/icons/copy";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import { appApi, failure, type AgentAccess, type AgentBatch, type AgentSetup } from "./api";
+  import { dropItemDrafts } from "./drafts.svelte";
   import { codeSpans, formatDate, t } from "./i18n.svelte";
   import { outside } from "./outside.svelte";
   import { profiles } from "./profiles.svelte";
@@ -77,8 +78,10 @@
     agentError = "";
     try {
       const done = await appApi.undoBatch(active, batch.id);
+      // A removed item's id is never used again, so no screen could show or drop a solution typed for it.
+      dropItemDrafts(active, done.removed_items);
       if (profiles.list?.active !== active) return;
-      agentNote = t("agents.undone", { ...done });
+      agentNote = t("agents.undone", { removed: done.removed, restored: done.restored, kept: done.kept });
       batches = await appApi.agentBatches(active);
     } catch {
       agentError = t("agents.undoFailed");

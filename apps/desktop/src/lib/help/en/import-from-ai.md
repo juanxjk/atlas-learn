@@ -11,6 +11,8 @@ You can ask an AI agent, such as a chatbot, to prepare study material for you, t
 
 To put the material in a new topic, choose it in the topic list and type its name.
 
+For new coding challenges, choose **New challenges from AI** on the Challenges page (under Study tools): the same screen opens with the Challenges category chosen. Before you run a challenge made this way, read its code and tick that you did.
+
 ## Bring back the reply
 
 1. Copy the agent's reply, using the copy button of its code block so no stray characters come along.

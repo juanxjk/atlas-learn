@@ -19,7 +19,8 @@
     openTopic,
     topic = null,
     topics = [],
-  }: { done: () => void; openTopic: (id: number) => void; topic?: number | null; topics?: Topic[] } = $props();
+    scope = null,
+  }: { done: () => void; openTopic: (id: number) => void; topic?: number | null; topics?: Topic[]; scope?: "challenges" | null } = $props();
 
   let json = $state("");
   /** The check on show, and the exact text it is of. */
@@ -154,7 +155,7 @@
 
 <header class="flex flex-wrap items-center justify-between gap-4"><h2>{t("workspace.import")}</h2></header>
 
-<ImportPrompt {topic} {topics} bind:chosen />
+<ImportPrompt {topic} {topics} {scope} bind:chosen />
 
 <article class="panel flex flex-col gap-3">
   <h3 class="m-0">{t("import.step2")}</h3>

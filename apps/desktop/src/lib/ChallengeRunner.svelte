@@ -14,6 +14,7 @@
   import { createRunSession, runnerError } from "./runSession.svelte";
   import CodeWorkbench from "./CodeWorkbench.svelte";
   import ConsentGate from "./ConsentGate.svelte";
+  import { hasHiddenCharacters } from "./noteConsent.svelte";
 
   const api = useApi();
 
@@ -35,17 +36,18 @@
     (Object.keys(names) as Language[]).filter((l) => challenge?.starter[l] !== undefined),
   );
   let language = $derived(offered.includes(drafts.language) ? drafts.language : (offered[0] ?? "lua"));
-  let key = $derived(challenge ? draftKey(profile, challenge.id, challenge.revision, language) : "");
   let starter = $derived(challenge?.starter[language] ?? "");
+  let key = $derived(challenge ? draftKey(profile, challenge.id, challenge.revision, language, starter) : "");
   let source = $derived(drafts.source[key] ?? starter);
   /** Code from outside the app runs only after the user says they read it. */
   let allowed = $derived(challenge !== null && (challenge.shipped || drafts.accepted[key] === true));
+  let hiddenCharacters = $derived(hasHiddenCharacters(starter));
   let headline = $derived(result ? summary(result.run, result.submitted) : null);
 
   onMount(() => {
     api.challenge(id).then(
       (v) => {
-        dropOldDrafts(profile, v.id, v.revision);
+        dropOldDrafts(profile, v.id, v.revision, v.starter);
         challenge = v;
       },
       (e) => (error = failure(e).message),
@@ -112,6 +114,7 @@
       label={t("runner.accept", { language: names[language] })}
       accepted={drafts.accepted[key] === true}
       accept={(v) => (drafts.accepted[key] = v)}
+      warning={hiddenCharacters ? t("runner.hiddenCharacters") : ""}
     />
   {/if}
   {#if !challenge && error}<p class="text-bad">{error}</p>{/if}

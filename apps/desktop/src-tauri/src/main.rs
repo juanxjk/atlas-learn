@@ -1,6 +1,7 @@
 // Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod backup;
 #[cfg(debug_assertions)]
 mod dev_title;
 mod github;
@@ -932,10 +933,14 @@ fn main() {
         .manage(App(session))
         .manage(Runner::default())
         .manage(github::Preview::default())
+        .manage(backup::Restoring::default())
         .manage(video::Fetching::default())
         .setup(|app| {
             let handle = app.handle().clone();
             std::thread::spawn(move || watch_for_outside_writes(handle));
+            // What a restore or a zip backup cut short by a crash left behind.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || backup::sweep(&handle.state::<App>()));
             if let Some(window) = app.get_webview_window("main") {
                 window_state::restore(&window.as_ref().window());
             }
@@ -963,6 +968,10 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             pick_folder,
+            backup::backup_profile,
+            backup::restore_preview,
+            backup::restore_profile,
+            backup::restore_cancel,
             old_data_folder,
             app_version,
             add_profile_folder,
@@ -1039,6 +1048,8 @@ fn main() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 window_state::save(app);
+                app.state::<backup::Restoring>().clear();
+                backup::sweep(&app.state::<App>());
             }
         });
 }

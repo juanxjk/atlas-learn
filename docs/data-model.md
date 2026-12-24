@@ -83,7 +83,7 @@ Deleting an item or a topic moves it to the Trash (`trash.rs`). Nothing is copie
 - `restore_entry(entry, destination)` brings an entry back where it was, at the top level (topics) or into a chosen topic. When the original place is gone or too deep it changes nothing and answers `needs_destination`. A key or name taken meanwhile gets a suffix (`key-2`, `Name (2)`); a renamed challenge key is a new revision, so it loses its solved mark.
 - `purge_entries(entries)` deletes for good, all or nothing: items with their revisions, schedule, review log, exam question rows, highlight notes, learned mark and transcripts. Exam scores and settings stay (a purged topic leaves the list of an exam's topics), and an unfinished exam that held a purged question has to be started again. A purged topic that still holds something trashed earlier stays, hidden, until that entry is restored or purged. Freed pages are overwritten (`secure_delete`) and the write-ahead log is truncated if no other program is reading.
 - Nothing is emptied automatically.
-- A version 3 database of an earlier development build gets these columns, tables and indexes when the app opens it, after a copy to `backups/`; no version bump. `Db::open_shared` never changes it and refuses it until the app has opened it.
+- A version 3 database of an earlier development build gets these columns, tables and indexes, and loses the unused `note_videos` table, when the app opens it, after a copy to `backups/`; no version bump. `Db::open_shared` never changes it and refuses it until the app has opened it (a leftover `note_videos` alone is ignored).
 
 ## Sharing the database
 
@@ -97,6 +97,7 @@ Each [profile](profiles.md) is a folder whose `profile.db` is a separate SQLite 
 
 ## Backup and export
 
+- The user can save a profile as a folder or zip and restore it as a new profile: see [Backup and restore](profiles.md#backup-and-restore).
 - The database is copied before every migration (see Sharing the database), keeping the newest three. Planned: copies on a schedule. Moving a profile does not move its `backups/` folder yet.
 - Planned: export a topic or the whole library in the [import format](import-format.md), including keys; a full export may also include the review log.
 - An import with a `version` other than 1 is refused. The file is read strictly before the version is checked, so a newer file with an unknown field or item type gets that parse error, not a message to update the app.

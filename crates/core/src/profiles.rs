@@ -66,7 +66,7 @@ pub struct Profiles {
     main: PathBuf,
     name: String,
     app_path: PathBuf,
-    root: PathBuf,
+    pub(crate) root: PathBuf,
 }
 
 /// What the interface needs to show the profiles.
@@ -85,12 +85,15 @@ pub struct ProfileList {
 }
 
 /// What a profile holds, to tell profiles apart.
-#[derive(Debug, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Figures {
     pub topics: i64,
     pub notes: i64,
     pub cards: i64,
     pub questions: i64,
+    pub challenges: i64,
+    pub code: i64,
+    pub drawings: i64,
     /// When something was last answered or an exam finished.
     pub last_studied: Option<i64>,
 }
@@ -105,6 +108,15 @@ pub struct ProfileStats {
 }
 
 /// The first start's notice and what could not be opened, as one text, or nothing.
+/// The agents' switches a profile gets when it is listed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Agents {
+    /// Reading on and writing off, as for any profile made now.
+    ReadOnly,
+    /// Neither, until the user allows it. Used by restoring a backup.
+    Neither,
+}
+
 fn join(notice: Option<String>, problems: Vec<String>) -> Option<String> {
     let all: Vec<String> = notice.into_iter().chain(problems).collect();
     (!all.is_empty()).then(|| all.join("\n"))
@@ -594,7 +606,7 @@ impl Profiles {
         })
     }
 
-    fn app(&self) -> Result<AppDb> {
+    pub(crate) fn app(&self) -> Result<AppDb> {
         let mut db = AppDb::open(&self.app_path)?;
         self.migrate(&mut db)?;
         Ok(db)
@@ -631,6 +643,7 @@ impl Profiles {
                 return Ok(false);
             }
             let legacy = self.legacy_load()?;
+            let new_install = self.is_new_install(&legacy);
             let mut skipped: Vec<String> = Vec::new();
             for profile in &legacy.profiles {
                 let source = self.legacy_path(&profile.id);
@@ -644,16 +657,19 @@ impl Profiles {
                     skipped.push(format!("\"{}\" ({error})", profile.name));
                     continue;
                 }
-                app_db::insert(
-                    tx,
-                    &Row {
-                        id: profile.id.clone(),
-                        name: profile.name.clone(),
-                        folder: None,
-                        created_at: unix_now(),
-                        last_opened_at: None,
-                    },
-                )?;
+                let row = Row {
+                    id: profile.id.clone(),
+                    name: profile.name.clone(),
+                    folder: None,
+                    created_at: unix_now(),
+                    last_opened_at: None,
+                };
+                // On a new install the default profile is as new as any the user makes.
+                if new_install {
+                    app_db::insert_new(tx, &row)?;
+                } else {
+                    app_db::insert(tx, &row)?;
+                }
             }
             self.recover_listed_folders(tx)?;
             app_db::set_meta(tx, "default", &legacy.default)?;
@@ -680,6 +696,16 @@ impl Profiles {
         Ok(())
     }
 
+    /// Nothing was here before: no old database or registry, not even a damaged one, and nothing
+    /// where the default profile will be. `legacy` then lists only the default profile.
+    fn is_new_install(&self, legacy: &Registry) -> bool {
+        let absent = |path: PathBuf| matches!(fs::symlink_metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound);
+        legacy.profiles.len() == 1
+            && absent(self.legacy_path(DEFAULT_ID))
+            && absent(self.legacy_registry_path())
+            && absent(self.root.join(DEFAULT_ID))
+    }
+
     /// One old database into its folder in the data root.
     fn copy_legacy(&self, source: &Path, profile: &Profile) -> Result<()> {
         let folder = self.root.join(&profile.id);
@@ -701,7 +727,7 @@ impl Profiles {
     /// The folder holds this very profile, whole enough to open.
     fn adoptable(&self, folder: &Path, id: &str) -> bool {
         matches!(profile_folder::read_manifest(folder), Ok(Some(m)) if m.id == id)
-            && profile_folder::check_foreign(folder).is_ok()
+            && profile_folder::check_recovered(folder).is_ok()
     }
 
     /// Profile folders in the data root that the list does not know, for example profiles made after
@@ -748,7 +774,7 @@ impl Profiles {
     }
 
     /// Where the database is and whether this profile may be created there.
-    fn locate(&self, id: &str) -> Result<(Profile, PathBuf)> {
+    pub(crate) fn locate(&self, id: &str) -> Result<(Profile, PathBuf)> {
         let registry = self.load()?;
         let profile = find(&registry, id)?.clone();
         let folder = self.folder_of(&profile);
@@ -781,7 +807,7 @@ impl Profiles {
     }
 
     /// Each row's id and folder, the data root's place for the ones with no folder of their own.
-    fn folders_of(&self, rows: &[Row]) -> Vec<(String, PathBuf)> {
+    pub(crate) fn folders_of(&self, rows: &[Row]) -> Vec<(String, PathBuf)> {
         rows.iter()
             .map(|r| {
                 let folder = r
@@ -962,25 +988,51 @@ impl Profiles {
         folder: &Path,
         fill: impl FnOnce(&mut Db) -> Result<()>,
     ) -> Result<String> {
-        let manifest = |name: &str| Manifest {
-            version: profile_folder::VERSION,
-            id: id.to_string(),
-            name: name.to_string(),
-        };
-        profile_folder::create_layout(staging, &manifest(base))?;
+        profile_folder::create_layout(
+            staging,
+            &Manifest {
+                version: profile_folder::VERSION,
+                id: id.to_string(),
+                name: base.to_string(),
+            },
+        )?;
         {
             // Closed before the profile is listed, so nothing holds its files open.
             let mut db = Db::open(&profile_folder::db_path(staging))?;
             fill(&mut db)?;
         }
+        self.list_staged(base, id, staging, folder, Agents::ReadOnly, || Ok(()))
+    }
+
+    /// Lists a folder that is ready: inside one transaction on the app database it takes a free
+    /// name, runs `ready` (which lets go of anything held in the folder and checks it), renames
+    /// `staging` to `folder` and adds the row with the agents' switches asked for. Nothing may
+    /// hold a file of `staging` open after `ready`.
+    pub(crate) fn list_staged(
+        &self,
+        base: &str,
+        id: &str,
+        staging: &Path,
+        folder: &Path,
+        agents: Agents,
+        ready: impl FnOnce() -> Result<()>,
+    ) -> Result<String> {
         let mut app = self.app()?;
         app.immediate(|tx| {
+            ready()?;
             let rows = app_db::list(tx)?;
             let name = free_name(&rows, base)?;
-            fs::rename(staging, folder)?;
             if name != base {
-                profile_folder::write_manifest(folder, &manifest(&name))?;
+                profile_folder::write_manifest(
+                    staging,
+                    &Manifest {
+                        version: profile_folder::VERSION,
+                        id: id.to_string(),
+                        name: name.clone(),
+                    },
+                )?;
             }
+            fs::rename(staging, folder)?;
             app_db::insert_new(
                 tx,
                 &Row {
@@ -991,6 +1043,9 @@ impl Profiles {
                     last_opened_at: None,
                 },
             )?;
+            if agents == Agents::Neither {
+                app_db::set_agents_access(tx, id, Some(false), Some(false))?;
+            }
             Ok(name)
         })
     }
@@ -1198,6 +1253,9 @@ impl Profiles {
                     "the last profile cannot be removed from the list".into(),
                 ));
             }
+            // A restore that could not remove its mark: unlisted and marked, a sweep would
+            // delete the folder.
+            self.unmark_restored(id)?;
             app_db::delete(tx, id)?;
             if app_db::meta(tx, "default")?.as_deref() == Some(id) {
                 let next = rows
@@ -1361,6 +1419,11 @@ fn figures(path: &Path) -> Result<Option<Figures>> {
     let mut conn = Connection::open_with_flags(path, flags)?;
     // The window is waiting, so give up soon rather than late.
     conn.busy_timeout(Duration::from_millis(500))?;
+    count(&mut conn)
+}
+
+/// The figures of an open database, which is only read.
+pub(crate) fn count(conn: &mut Connection) -> Result<Option<Figures>> {
     // One transaction, so the figures agree with each other.
     let tx = conn.transaction()?;
     let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
@@ -1393,6 +1456,9 @@ fn figures(path: &Path) -> Result<Option<Figures>> {
             "note" => figures.notes = count,
             "card" => figures.cards = count,
             "multiple_choice" => figures.questions = count,
+            "challenge" => figures.challenges = count,
+            "code" => figures.code = count,
+            "drawing" => figures.drawings = count,
             _ => {}
         }
     }
@@ -1406,8 +1472,14 @@ fn figures(path: &Path) -> Result<Option<Figures>> {
         .optional()?;
     let examined: Option<i64> =
         tx.query_row("SELECT max(finished_at) FROM exams", [], |r| r.get(0))?;
-    figures.last_studied = answered.max(examined);
+    // A damaged or made-up time would break the screen that shows it.
+    figures.last_studied = answered.max(examined).and_then(shown_time);
     Ok(Some(figures))
+}
+
+/// A Unix time the interface can show, or `None`.
+pub(crate) fn shown_time(at: i64) -> Option<i64> {
+    (0..=8_000_000_000).contains(&at).then_some(at)
 }
 
 fn is_generated(id: &str) -> bool {
@@ -1513,6 +1585,8 @@ mod older_schema {
             .unwrap();
         assert_eq!(v, 1);
         assert!(!dir.join("backups").exists());
+        // Windows cannot remove an open file.
+        drop(conn);
         fs::remove_dir_all(&dir).unwrap();
     }
 }

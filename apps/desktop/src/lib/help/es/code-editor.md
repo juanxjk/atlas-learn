@@ -2,7 +2,7 @@
 
 ## Dónde escribir código
 
-- El **Borrador** de la barra lateral es una página libre para probar un script. Lo que escribes ahí se conserva hasta que cierras la app, y solo se guarda cuando pulsas **Guardar en un tema**. Si lo cambiaste y cierras la app, antes te pregunta.
+- El **Borrador**, en **Herramientas de estudio** en la barra lateral, es una página libre para probar un script. Lo que escribes ahí se conserva hasta que cierras la app. Para conservarlo, pulsa **Guardar en un tema** y elige el **Tema**, el **Título** y el **Nombre del archivo**. Si lo cambiaste y cierras la app, antes te pregunta.
 - **Nuevo código** en un tema guarda código junto a tus notas. Un elemento de código puede tener hasta 20 archivos.
 
 ## Ejecútalo
@@ -38,3 +38,4 @@
 - Pulsa **Añadir archivo** para otro archivo. Haz doble clic en una pestaña, o pulsa `F2`, para renombrarla. Usa la cruz junto a una pestaña, o pulsa `Delete` en ella, para cerrarla. Primero se te pregunta, y nada es definitivo hasta que guardes.
 - **Ocultar detalles** pliega el título, la descripción y las etiquetas para dejar más espacio al código, y **Mostrar detalles** los devuelve.
 - Bajo el editor ves el lenguaje, la línea y la columna, el tamaño y un interruptor **Ajustar líneas**. Pulsa Cmd o Ctrl con + o - dentro del editor para cambiar el tamaño del texto.
+- Pulsa Cmd o Ctrl + F dentro del editor para buscar, y Tab para sangrar. Para salir del editor con el teclado, pulsa Esc y después Tab.

@@ -54,8 +54,8 @@ describe("the Trash screen", () => {
   });
 
   it("counts what emptying removes, starts on Cancel, and deletes only what was listed", async () => {
-    drafts.source[draftKey("p", 5, 1, "lua")] = "x";
-    drafts.source[draftKey("p", 50, 1, "lua")] = "kept";
+    drafts.source[draftKey("p", 5, 1, "lua", "")] = "x";
+    drafts.source[draftKey("p", 50, 1, "lua", "")] = "kept";
     const target = await open([entry({ id: 1 }), entry({ id: 2, kind: "topic", items: 3, subtopics: 1 })]);
     button(target, "Empty Trash").click();
     flushSync();

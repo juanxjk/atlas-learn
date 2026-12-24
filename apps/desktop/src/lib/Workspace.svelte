@@ -82,6 +82,8 @@
   let challenge = $state<number | null>(null);
   /** The topic the Import screen opens with, when it was opened from a topic. */
   let importTopic = $state<number | null>(null);
+  /** The category the Import screen opens with, when it was opened for one. */
+  let importScope = $state<"challenges" | null>(null);
   let error = $state("");
   let notice = $state("");
 
@@ -223,9 +225,10 @@
 
   /** Opens the Import screen from the sidebar, for no topic in particular. */
   function openImport() {
-    if (view === "import" && importTopic === null) return void refresh();
+    if (view === "import" && importTopic === null && importScope === null) return void refresh();
     leave(() => {
       importTopic = null;
+      importScope = null;
       view = "import";
       refresh();
     });
@@ -233,10 +236,22 @@
 
   /** Opens the Import screen for the topic that is open. */
   function importInto(id: number) {
-    if (view === "import" && importTopic === id) return void refresh();
+    if (view === "import" && importTopic === id && importScope === null) return void refresh();
     leave(() => {
       notice = "";
       importTopic = id;
+      importScope = null;
+      view = "import";
+      refresh();
+    });
+  }
+
+  /** Opens the Import screen ready to ask an AI agent for new challenges. */
+  function importChallenges() {
+    leave(() => {
+      notice = "";
+      importTopic = null;
+      importScope = "challenges";
       view = "import";
       refresh();
     });
@@ -392,8 +407,8 @@
       </div>
     {/if}
     {#if view === "import"}
-      {#key importTopic}
-        <Import done={refresh} openTopic={openImported} topic={importTopic} {topics} />
+      {#key `${importTopic}:${importScope}`}
+        <Import done={refresh} openTopic={openImported} topic={importTopic} scope={importScope} {topics} />
       {/key}
     {:else if view === "tools"}
       <StudyTools challenges={() => challenges(null)} scratchpad={() => open("run")} words={() => open("words")} />
@@ -401,7 +416,7 @@
       <Scratchpad saved={refresh} incoming={scratchCode} taken={() => (scratchCode = null)} />
     {:else if view === "challenges"}
       {#if challenge === null}
-        {#key removals}<Challenges open={challenges} added={refresh} />{/key}
+        {#key removals}<Challenges open={challenges} added={refresh} importNew={importChallenges} />{/key}
       {:else}
         {#key challenge}
           <ChallengeRunner {profile} id={challenge} back={() => challenges(null)} />

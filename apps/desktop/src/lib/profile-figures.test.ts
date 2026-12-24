@@ -3,7 +3,7 @@ import { counts, lastStudied } from "./profile-figures";
 
 describe("profile figures", () => {
   it("lists each count under its own label", () => {
-    const shown = counts({ topics: 1, notes: 2, cards: 3, questions: 4, last_studied: null });
+    const shown = counts({ topics: 1, notes: 2, cards: 3, questions: 4, challenges: 0, code: 0, drawings: 0, last_studied: null });
     expect(shown.map((c) => `${c.label} ${c.value}`)).toEqual(["Topics 1", "Notes 2", "Cards 3", "Questions 4"]);
   });
 

@@ -41,7 +41,7 @@ beforeEach(() => {
 async function open() {
   const added = vi.fn();
   const target = document.body.appendChild(document.createElement("div"));
-  mounted.push(mount(Challenges, { target, props: { open: () => {}, added } }));
+  mounted.push(mount(Challenges, { target, props: { open: () => {}, added, importNew: () => {} } }));
   await settle();
   button(target, t("challenges.addExamples")).click();
   await settle();

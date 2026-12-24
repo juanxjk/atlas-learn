@@ -27,18 +27,24 @@ Cada desafío se añade al tema que aparece encima de él. El que dice **En tu b
 
 Practicar te muestra los elementos que toca repasar.
 
-1. Empieza una sesión con **Iniciar**.
-2. Lee la tarjeta y elige **Mostrar respuesta**.
-3. Dile a la app cómo te fue: **Repetir** si fallaste, **Bien** si lo sabías.
+1. Abre un tema y elige Practicar. La sesión empieza enseguida e incluye los subtemas. Si hay elementos aprendidos, elige antes **Iniciar**.
+2. En una tarjeta, elige **Mostrar respuesta**. En una pregunta, marca una opción y elige **Respuesta**, o **Lo adiviné** si no estabas seguro.
+3. Después de una tarjeta, dile a la app cómo te fue: **Repetir** si fallaste, **Bien** si lo sabías. Después de una pregunta, lee el porqué y elige **Siguiente**.
 
 También puedes elegir **Omitir** para dejar un elemento para después. Vuelve al final de la sesión y no se registra nada para él.
 
 La app usa tus respuestas para decidir cuándo mostrar cada elemento otra vez.
 
+## Marca elementos como aprendidos
+
+- En una nota, tarjeta o pregunta, pulsa el botón redondo **Marcar como aprendido**. El elemento queda atenuado y va al final de la lista, y puedes ocultar los aprendidos con la casilla sobre la lista.
+- Los repasos y exámenes dejan fuera los elementos aprendidos, salvo que marques **Incluir elementos aprendidos**.
+- Pulsa **Volver a estudiar** en el elemento para recuperarlo. Si editas un elemento aprendido, la app pregunta si quieres estudiarlo de nuevo.
+
 ## Consejos
 
 - Las sesiones cortas y regulares funcionan mejor que una sola larga.
-- Las teclas se muestran junto a los botones, para que practiques sin el ratón.
+- Con el teclado: `Space` o `Enter` muestra la respuesta, `1` es Repetir y `2` es Bien, `1` a `6` marcan una opción, `G` indica que lo adivinaste y `S` omite.
 
 ## Elementos eliminados
 

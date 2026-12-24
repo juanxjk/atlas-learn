@@ -4,7 +4,9 @@
 
 1. Open a topic and choose **New note**.
 2. Write a title and the text. Notes use Markdown, and formulas go between `$` signs.
-3. Choose **Save**.
+3. Choose **Save**, or press `Cmd+S` (Mac) or `Ctrl+S` (Windows and Linux). `Esc` cancels when you are not typing in a field.
+
+The buttons above the text add **Bold**, **Italic**, **Heading**, **List**, **Code** and **Formula**, and **Code block…** adds a block in the language you pick.
 
 ## Leave the title empty
 
@@ -17,7 +19,7 @@ You can skip the title. The note is then named after the first line of its text,
 
 ## Tags
 
-- Add tags separated by commas. They show as small labels on the note when you read a topic.
+- Type a tag and press `Enter` or a comma to add it. Press the cross on a tag, or `Backspace` in the empty field, to remove it. Tags show as small labels on the note when you read a topic.
 
 ## Code in a note
 

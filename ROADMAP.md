@@ -14,15 +14,16 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Delete notes, cards, questions, challenges, drawings and code, with a trash
 - [x] Highlighting a selection that includes a math formula works without breaking the formula or the note
 - [x] Pick which example challenges to add to your list, instead of adding them all. Each challenge stays an item of its topic, and the page under Study tools only gathers them all
-- [ ] Import new challenges made by an AI agent from the challenges page, including agents connected directly (MCP)
+- [x] Import new challenges made by an AI agent from the challenges page, including agents connected directly (MCP)
 - [x] A redesigned Import screen that is easier to follow
 - [x] Keep the settings of each exam, so a later score history can include it
-- [ ] Back up a profile and restore it
+- [x] Back up a profile and restore it
 - [ ] License texts shipped with the app, with every bundled font checked
 - [ ] Settle what cannot easily change later: import format versions, the data format and the app's identifier
 - [ ] A security policy, install steps for unsigned builds, checksums and a link to releases
 - [x] Create cards and questions by hand
 - [x] A warning before leaving an exam in progress
+- [x] Highlighting a whole paragraph selected with a double or triple click works, also next to code or formulas
 
 ## Version 0.2
 
@@ -47,7 +48,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Seeking on Dailymotion and Rumble videos, writing the current video time into a note, highlights on transcript lines, and searching all notes by transcript
 - [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
 - [ ] Export a topic or the whole library to a file
-- [ ] Export and import a whole profile as a single zip file
+- [x] Export and import a whole profile as a single zip file
 - [ ] Delete a profile, with a safeguard against doing it by mistake
 - [ ] A progress bar and a cancel button when a large profile is copied to another folder
 - [ ] Remember which version of the app last saved each profile, and warn before opening data from a newer or older one

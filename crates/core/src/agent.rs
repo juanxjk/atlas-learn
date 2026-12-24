@@ -158,7 +158,7 @@ impl Db {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hit {
     pub topic: Vec<String>,
-    /// `note`, `card` or `multiple_choice`.
+    /// `note`, `card`, `multiple_choice` or `challenge`.
     pub kind: &'static str,
     pub key: Option<String>,
     pub snippet: String,
@@ -205,6 +205,14 @@ fn fields(item: &Item) -> Option<Fields<'_>> {
             all.extend(options.iter().map(|o| o.text.as_str().into()));
             Some(("multiple_choice", key.as_deref(), all))
         }
+        // Title and prompt only: starter code and tests (hidden ones included) are never read.
+        Item::Challenge {
+            key, title, prompt, ..
+        } => Some((
+            "challenge",
+            key.as_deref(),
+            vec![title.into(), prompt.into()],
+        )),
         _ => None,
     }
 }
@@ -226,9 +234,9 @@ fn snippet(field: &str, term: &str) -> String {
 }
 
 impl Db {
-    /// Finds notes, cards and questions whose text holds every word of `query` (ignoring case),
-    /// optionally only under the topic `within`. Drawings, challenges and learned state play no
-    /// part: only the text a person wrote is read, never the names of stored fields.
+    /// Finds notes, cards, questions and challenges whose text holds every word of `query`
+    /// (ignoring case), optionally only under the topic `within`. Drawings, code and learned state
+    /// play no part: only the text a person wrote is read, never the names of stored fields.
     pub fn search_items(
         &self,
         query: &str,
@@ -291,7 +299,7 @@ impl Db {
 
         let mut stmt = self.conn.prepare(
             "SELECT topic_id, key, content FROM live_items
-             WHERE kind IN ('note', 'card', 'multiple_choice') ORDER BY id",
+             WHERE kind IN ('note', 'card', 'multiple_choice', 'challenge') ORDER BY id",
         )?;
         let rows = stmt.query_map([], |r| {
             Ok((
@@ -553,6 +561,37 @@ mod tests {
         assert!(hit.snippet.chars().count() <= MAX_SNIPPET + 2);
         assert!(!hit.snippet.contains('\u{202E}'));
         assert!(hit.snippet.starts_with('…'));
+    }
+
+    #[test]
+    fn search_reads_a_challenge_by_title_and_prompt_and_never_its_code_or_tests() {
+        let mut db = Db::in_memory().unwrap();
+        db.import(
+            r#"{"version":1,"topic":["T"],"items":[{"type":"challenge","key":"k","title":"Zebra","difficulty":"easy",
+              "prompt":"Count stripes.","function":"startername","starter":{"lua":"function startername(n)\n-- startercomment\nend\n"},
+              "tests":[{"args":["visiblearg"],"expected":"visibleexpected"},{"args":["hiddenarg"],"expected":"hiddenexpected","hidden":true}]}]}"#,
+            "t",
+            create(),
+            1,
+        )
+        .unwrap();
+        for query in ["zebra", "stripes"] {
+            let hit = &db.search_items(query, None, 5).unwrap().hits[0];
+            assert_eq!((hit.kind, hit.key.as_deref()), ("challenge", Some("k")));
+        }
+        for unread in [
+            "startername",
+            "startercomment",
+            "visiblearg",
+            "visibleexpected",
+            "hiddenarg",
+            "hiddenexpected",
+        ] {
+            assert!(
+                db.search_items(unread, None, 5).unwrap().hits.is_empty(),
+                "{unread}"
+            );
+        }
     }
 
     #[test]

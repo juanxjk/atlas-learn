@@ -11,6 +11,9 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Back up a profile to a zip file or folder, and restore it as a new profile. The backup format can still change before the first release.
+- Help guides on organizing topics, drawings and coding challenges, and the other guides are brought up to date.
+- New challenges from AI on the Challenges page, and AI agents connected directly (MCP) can add coding challenges. Their code runs only after you say you read it.
 - Each exam now keeps its settings (topics, number of questions, learned ones included), ready for a later score history.
 - A security policy, install steps for the unsigned installers and checksum files for each installer build.
 - Settings, About can show the license texts of the app and of the packages and fonts it is built from.
@@ -56,7 +59,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Development builds show their commit next to the version (for example `v0.1.0+7e5c93f`), and the version now lives in a single `VERSION` file.
 - Import instructions for your AI agent for one category only (notes, cards, questions or coding challenges), in the language, topic, amount and difficulty you pick, with the material you want imported written into the instructions and a live preview. Your choices are remembered, and every topic has an Import button.
 - AI agents that support MCP can read, search and add notes, cards and questions to a profile. The AI agents tab of Settings shows the settings entry to connect one, for any agent. The app updates when an agent adds content.
-- Undo an AI agent's import from the AI agents screen, which keeps anything you reviewed or changed since, and switch agent reading and writing off for each profile. A new profile starts with writing off.
+- Undo an AI agent's import from the AI agents screen, which keeps anything you reviewed or changed since, and switch agent reading and writing off for each profile. A new profile, the first one of a new install included, starts with writing off.
 - A "Welcome" topic on first start: a short tour of topics, notes, drilling, exams, drawings, challenges, import and settings, with cards and questions to try.
 - Mark notes, cards and questions as learned. They are dimmed and listed last, can be hidden, and drills and exams leave them out unless you include them.
 - A profile from an earlier build is upgraded when opened, after a copy is saved in a `backups` folder beside it.
@@ -90,6 +93,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- The Liberation Sans font in drawings is now version 2.1.5, under the SIL Open Font License, instead of the GPL 1.05 one.
 - Leaving the Import screen or closing the window now asks first while pasted text has not been imported.
 - Importing now starts with Check: you see where the items go and what would be added or replaced, and what replacing deletes, before anything is saved.
 - The Import screen asks your AI first: category, language and difficulty are buttons, and the less used options stay closed until you need them.
@@ -121,6 +125,11 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- Checking an import now warns about code inside quotes and lists, and no longer says you edited an item whose key was only renamed.
+- Merging topics that hold a damaged item now shows an error instead of failing without one.
+- For users of earlier development builds: the database is copied to `backups/` before the old video table is removed.
+- A paragraph selected with a double or triple click can be highlighted, noted and marked again, also next to code, formulas or videos, or at the end of a note.
+- For contributors: the automatic checks no longer fail on Windows line endings or open test databases, or pass over a failed interface test.
 - Leaving the Import screen or closing the window while an import is running now says so, instead of saying the pasted text is simply lost.
 - A study imported from GitHub now starts with agent writing off, like every other new profile.
 - A new item no longer takes the number of one that was removed, so it cannot inherit that item's card links or unsaved work.
@@ -140,6 +149,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Security
 
+- Opening a profile folder now refuses a database the app did not write, and copying a profile follows no links.
 - Content is shown without raw HTML, remote images or clickable links.
 - Crafted formulas and extreme nesting are shown as text instead of freezing the window.
 - Scripts get no file or network functions. This is not a full sandbox.

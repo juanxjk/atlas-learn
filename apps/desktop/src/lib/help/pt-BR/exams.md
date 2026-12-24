@@ -5,7 +5,7 @@ Uma prova é um conjunto de questões de múltipla escolha de um tópico, para t
 ## Faça uma prova
 
 1. Abra um tópico e escolha **Prova**.
-2. Escolha o **Número de questões** e depois **Iniciar**.
+2. O tópico aberto já vem marcado. Marque outros se quiser, escolha o **Número de questões** e depois **Iniciar**.
 3. Responda a cada questão. Você pode deixar algumas para depois.
 4. Quando terminar, escolha **Enviar prova**.
 

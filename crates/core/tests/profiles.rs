@@ -800,6 +800,7 @@ fn the_session_notices_a_write_by_another_program_and_not_its_own() {
 #[test]
 fn agent_switches_default_on_for_old_profiles_and_write_off_for_new_ones() {
     let dir = Folder::new();
+    add(&mut Db::open(&dir.0.join("atlas.db")).unwrap());
     let session = Session::start(dir.store(), NOW).unwrap();
     // The profile that was there before the switches keeps working as it did.
     let old = session.agents_access(DEFAULT_ID).unwrap();
@@ -829,4 +830,85 @@ fn agent_switches_default_on_for_old_profiles_and_write_off_for_new_ones() {
     // A profile taken off the list and added back starts over as a new one.
     session.forget(&made).unwrap();
     assert!(session.agents_access(&made).unwrap().write);
+}
+
+fn default_access(store: Profiles) -> (bool, bool) {
+    let session = Session::start(store, NOW).unwrap();
+    let access = session.agents_access(DEFAULT_ID).unwrap();
+    (access.read, access.write)
+}
+
+#[test]
+fn a_new_install_starts_with_agent_writing_off_until_the_user_turns_it_on() {
+    let folder = Folder::new();
+    assert_eq!(default_access(folder.store()), (true, false));
+    // Seen the same way by a program beside the app, and kept at the next start.
+    let shared = folder.store().resolve_shared(None).unwrap();
+    assert!(shared.id == DEFAULT_ID && !shared.access.write);
+    assert_eq!(default_access(folder.store()), (true, false));
+
+    let session = Session::start(folder.store(), NOW).unwrap();
+    session
+        .set_agents_access(DEFAULT_ID, None, Some(true))
+        .unwrap();
+    drop(session);
+    assert_eq!(default_access(folder.store()), (true, true));
+}
+
+#[test]
+fn a_new_install_stays_off_when_copies_start_together_or_the_first_start_is_cut_short() {
+    let folder = Folder::new();
+    let opens: Vec<_> = (0..4)
+        .map(|_| {
+            let main = folder.0.join("atlas.db");
+            std::thread::spawn(move || Profiles::new(main).unwrap().load().unwrap())
+        })
+        .collect();
+    for open in opens {
+        open.join().unwrap();
+    }
+    assert_eq!(default_access(folder.store()), (true, false));
+
+    // The app database exists, but the first start never committed anything into it.
+    let folder = Folder::new();
+    folder.store().load().unwrap();
+    rusqlite::Connection::open(folder.0.join("atlas.app.db"))
+        .unwrap()
+        .execute_batch("DELETE FROM profile; DELETE FROM meta")
+        .unwrap();
+    assert_eq!(default_access(folder.store()), (true, false));
+}
+
+#[test]
+fn a_default_profile_from_before_keeps_agent_writing_on() {
+    // An old database.
+    let folder = Folder::new();
+    add(&mut Db::open(&folder.0.join("atlas.db")).unwrap());
+    assert_eq!(default_access(folder.store()), (true, true));
+
+    // An old registry, even a damaged one.
+    let folder = Folder::new();
+    fs::write(folder.registry(), "not json").unwrap();
+    assert_eq!(default_access(folder.store()), (true, true));
+
+    // An old database of another profile.
+    let folder = Folder::new();
+    add(&mut Db::open(&folder.0.join("atlas.db.profile-0123456789abcdef.db")).unwrap());
+    assert_eq!(default_access(folder.store()), (true, true));
+
+    // An app database with nothing stored for it, as earlier builds left it.
+    let folder = Folder::new();
+    default_access(folder.store());
+    rusqlite::Connection::open(folder.0.join("atlas.app.db"))
+        .unwrap()
+        .execute("DELETE FROM meta WHERE key LIKE 'agents_%'", [])
+        .unwrap();
+    assert_eq!(default_access(folder.store()), (true, true));
+
+    // A lost app database: the default profile's folder is adopted.
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = fs::remove_file(folder.0.join(format!("atlas.app.db{suffix}")));
+    }
+    assert!(folder.profile_db(DEFAULT_ID).is_file());
+    assert_eq!(default_access(folder.store()), (true, true));
 }

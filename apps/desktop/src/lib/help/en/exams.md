@@ -5,7 +5,7 @@ An exam is a set of multiple-choice questions from a topic, to test what you kno
 ## Take an exam
 
 1. Open a topic and choose **Exam**.
-2. Pick the **Number of questions**, then choose **Start**.
+2. The open topic is ticked. Tick other topics if you want, pick the **Number of questions**, then choose **Start**.
 3. Answer each question. You can leave some for later.
 4. When you are done, choose **Submit exam**.
 

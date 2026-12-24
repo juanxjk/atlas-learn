@@ -173,7 +173,8 @@ fn duplicate(error: rusqlite::Error, name: &str) -> Error {
 }
 
 /// What AI agents may do in one profile. A profile with nothing stored allows both, so a profile
-/// that existed before the switches keeps working as it did.
+/// that existed before the switches keeps working as it did. A new one starts with writing stored
+/// as off (`insert_new`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct Access {
     pub read: bool,
@@ -212,8 +213,9 @@ pub fn set_agents_access(
     agents_access(conn, id)
 }
 
-/// A profile the user makes or adds now: agents may read it, and may not write until the user says
-/// so. A profile recovered or migrated from an earlier layout is not new and keeps both on.
+/// A new profile, made or added by the user or the default one of a new install: agents may read it,
+/// and may not write until the user says so. A profile recovered or migrated from an earlier layout
+/// is not new and keeps both on.
 pub fn insert_new(conn: &Connection, row: &Row) -> Result<()> {
     insert(conn, row)?;
     set_meta(conn, &access_key("write", &row.id), "0")

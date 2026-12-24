@@ -24,6 +24,10 @@ Content may come from an agent that read untrusted pages or files. Treat all of 
 
 A profile can live in a folder the user chose ([Adding, choosing and removing profiles](profiles.md#adding-choosing-and-removing-profiles)). The path is validated (absolute, no `..`, writable directory, canonical, not a Windows network (UNC) path; other network mounts are not detected) and re-checked whenever it is used; a folder belongs to one profile; moving (in the core, not yet offered in the interface) copies with `VACUUM INTO` through a temporary name and never overwrites or deletes a file (the old database and manifest are renamed); only regular files under `files/` are copied, with limits, and symbolic links are never followed. A profile folder from elsewhere is opened read-only with `trusted_schema=OFF` and `quick_check` before it is used, because it never went through import validation. The folder dialog is opened from Rust: no dialog or filesystem permission is granted to the webview. An open profile is owned by one running copy of the app through a lock file.
 
+A database from elsewhere (an added folder, a restored backup) must be laid out as the app writes it (`schema_check.rs`): only known tables and indexes, no trigger, view, virtual table, generated column, or constraint or conflict clause the app does not have. This is checked before any integrity check, because those would run during it. It is not applied when the app recovers its own profiles. A schema change must be accepted there.
+
+**Restored backups.** The backup folder or zip is untrusted: it is copied into the app's own place with limits and links never followed before anything reads it, a journal is never copied, and the zip is unpacked entry by entry (no `extract`; unsafe, duplicate, overlapping and encrypted entries refused; entry counts read from both end records, which must end the file and match the list they point to; real bytes counted). Dialogs are opened from Rust and the window holds only a token. A restored profile starts with agents off. **Accepted exception (2026-12-24):** code in a restored backup runs as in your own profile, without the "I read this code" tick, because a backup of your own cannot be told apart from another person's; the dialog warns about it. The same holds for "Open a profile folder…". A backup is not encrypted.
+
 ## Network
 
 The app calls no AI provider: agents connect to it, through [MCP](mcp.md) or by the user pasting their reply (what an agent reads may then reach its own provider). Apart from the player frames, the interface can reach no remote address (content security policy); the MCP server has no network code. Everything that goes out:
@@ -67,7 +71,7 @@ See [Video notes](video-notes.md). Three things reach a video site. The preview 
 
 ## Challenges
 
-Challenge tests are data. Solutions run only on Run or Submit, and expected values are never given to the process that runs them. Starter code of an imported challenge is imported code: with no operating-system sandbox, the app only warns and asks for a tick before running it. See [coding challenges](challenges.md#imported-code).
+Challenge tests are data. Solutions run only on Run or Submit, and expected values are never given to the process that runs them. Starter code of an imported challenge is imported code: with no operating-system sandbox, the app only warns and asks for a tick before running it. The tick belongs to the starter code it was given for, so other code under the same revision number asks again. This holds for challenges added by an agent. See [coding challenges](challenges.md#imported-code).
 
 ## Code items
 
@@ -89,8 +93,8 @@ A drawing scene is untrusted data for a canvas. The core refuses images, embedde
 ## Agents
 
 - MCP tools return stored content as data in structured fields, and search returns only short snippets. This reduces, but does not remove, the risk of instructions hidden in study material.
-- MCP imports are recorded as batches (`source` `mcp:<client>`). The user can undo an agent batch and switch agent reading and writing off per profile (no access key: the server is stdio only, so a key on the same disk protects nothing). There is no approval inbox yet.
-- The server has exactly five tools and no way to delete, move, reset or run anything. `import_content` takes an allowlist of kinds (notes, cards, questions); challenges, code and drawings from an agent are refused.
+- MCP imports are recorded as batches (`source` `mcp:<client>`). The user can undo an agent batch and switch agent reading and writing off per profile; a new profile, the first one included, starts with writing off (no access key: the server is stdio only, so a key on the same disk protects nothing). There is no approval inbox yet.
+- The server has exactly five tools and no way to delete, move, reset or run anything. `import_content` takes an allowlist of kinds (notes, cards, questions, challenges); code and drawings from an agent are refused. A challenge from an agent counts as not shipped whatever the client is called, so its code asks for the tick; search returns its title and prompt, never its starter code or tests.
 - Everything returned is cut and cleaned: snippets of 200 characters, names and keys of 200, at most 500 topics and 20 results, control, line-ordering and zero-width characters removed.
 - The server shares the profile's database with the app and does not take `profile.lock`: see [MCP server](mcp.md#sharing-the-database-with-the-app). It opens a profile from a path it re-validates, read-write only after the checks of a foreign profile, and never migrates it.
 - It prints nothing but protocol on stdout, and nothing from study content on stderr. It has no network code.

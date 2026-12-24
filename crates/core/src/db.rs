@@ -174,7 +174,7 @@ fn ensure_exam_settings(conn: &Connection) -> Result<()> {
     }
 }
 
-const SCHEMA: &str = "
+pub(crate) const SCHEMA: &str = "
 CREATE TABLE topics (
   id INTEGER PRIMARY KEY,
   parent_id INTEGER REFERENCES topics(id),
@@ -569,8 +569,6 @@ impl Db {
         }
         ensure_topic_position(&conn)?;
         ensure_highlight_columns(&conn)?;
-        // The one-video-per-note table of an earlier development build; nothing shipped kept data in it.
-        conn.execute_batch("DROP TABLE IF EXISTS note_videos")?;
         conn.execute_batch(MIGRATE_2_TO_3)?;
         crate::trash::repair(&conn, path.filter(|_| !copied))?;
         ensure_exam_settings(&conn)?;
@@ -819,9 +817,10 @@ pub(crate) fn apply(
     Ok(Applied { report, blocked })
 }
 
-/// The item kinds an AI agent may import. Anything else, including kinds added later, is refused:
-/// code from an agent has no step where the user reads it before it can run.
-pub const AGENT_KINDS: [&str; 3] = ["note", "card", "multiple_choice"];
+/// The item kinds an AI agent may import. Anything else, including kinds added later, is refused.
+/// A challenge is allowed because its starter code is code from someone else to the interface (its
+/// batch is not `seed`), which asks the user to read it before it runs. Its tests are data.
+pub const AGENT_KINDS: [&str; 4] = ["note", "card", "multiple_choice", "challenge"];
 
 /// Refuses a payload with an item an agent may not import.
 pub fn check_agent_kinds(payload: &format::Payload) -> Result<()> {
@@ -1527,6 +1526,9 @@ mod migrate_tests {
             )
             .unwrap();
         assert_eq!((old, has_table), (1, 0));
+        // Windows cannot remove an open file.
+        drop(db);
+        drop(copy);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1541,6 +1543,8 @@ mod migrate_tests {
             .unwrap()
             .count();
         assert_eq!(count, 1);
+        // Windows cannot remove an open file.
+        drop(db);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1609,6 +1613,9 @@ mod migrate_tests {
             )
             .unwrap();
         assert_eq!((old, tables), (2, 0));
+        // Windows cannot remove an open file.
+        drop(db);
+        drop(copy);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1628,6 +1635,8 @@ mod migrate_tests {
             .unwrap()
             .count();
         assert_eq!(backups, 1);
+        // Windows cannot remove an open file.
+        drop(db);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1648,6 +1657,8 @@ mod migrate_tests {
             .unwrap()
             .count();
         assert_eq!(count, 1);
+        // Windows cannot remove an open file.
+        drop(db);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1663,6 +1674,8 @@ mod migrate_tests {
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
         assert_eq!(v, 1);
+        // Windows cannot remove an open file.
+        drop(conn);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1678,6 +1691,8 @@ mod migrate_tests {
             ))
             .unwrap();
         assert_eq!(version(&db), 3);
+        // Windows cannot remove an open file.
+        drop(db);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1704,6 +1719,8 @@ mod migrate_tests {
                 .is_ok()
         );
         assert!(!path.parent().unwrap().join("backups").exists());
+        // Windows cannot remove an open file.
+        drop(db);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1796,23 +1813,26 @@ mod migrate_tests {
     }
 
     #[test]
-    fn an_agent_may_import_only_notes_cards_and_questions() {
+    fn an_agent_may_not_import_code_or_drawings() {
         let note = format::parse(
             r#"{"version":1,"topic":["T"],"items":[{"type":"note","title":"t","body":"b"}]}"#,
         )
         .unwrap();
         assert!(check_agent_kinds(&note).is_ok());
-        let challenge = format::parse(
+        let mixed = format::parse(
             r#"{"version":1,"topic":["T"],"items":[
-              {"type":"note","title":"t","body":"b"},
               {"type":"challenge","key":"sum","title":"Sum","difficulty":"easy","prompt":"Add.",
-               "function":"sum_list","starter":{"lua":"function sum_list(n)\nend\n","javascript":"function sum_list(n) {}\n"},
-               "tests":[{"args":[[1,2]],"expected":3}]}]}"#,
+               "function":"sum_list","starter":{"lua":"function sum_list(n)\nend\n"},
+               "tests":[{"args":[[1,2]],"expected":3}]},
+              {"type":"code","title":"c","files":[{"name":"a.lua","content":"print(1)"}]},
+              {"type":"drawing","title":"d","scene":"{\"elements\":[]}"}]}"#,
         )
         .unwrap();
-        let error = check_agent_kinds(&challenge).unwrap_err();
+        let error = check_agent_kinds(&mixed).unwrap_err();
         assert!(
-            matches!(&error, Error::Invalid(l) if l.len() == 1 && l[0].starts_with("items[1]"))
+            matches!(&error, Error::Invalid(l) if l.len() == 2
+                && l[0].starts_with("items[1]") && l[1].starts_with("items[2]")),
+            "{error:?}"
         );
     }
 

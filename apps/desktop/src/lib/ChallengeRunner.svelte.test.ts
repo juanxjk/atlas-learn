@@ -103,10 +103,10 @@ describe("challenge page", () => {
   it("keeps the solution per profile, challenge revision and language", async () => {
     const target = await open();
     view(target).dispatch({ changes: { from: 0, insert: "-- mine\n" } });
-    expect(drafts.source[draftKey("p1", 7, 1, "lua")]?.startsWith("-- mine\n")).toBe(true);
-    expect(drafts.source[draftKey("p2", 7, 1, "lua")]).toBeUndefined();
-    expect(drafts.source[draftKey("p1", 7, 2, "lua")]).toBeUndefined();
-    expect(drafts.source[draftKey("p1", 7, 1, "javascript")]).toBeUndefined();
+    expect(drafts.source[draftKey("p1", 7, 1, "lua", base.starter.lua!)]?.startsWith("-- mine\n")).toBe(true);
+    expect(drafts.source[draftKey("p2", 7, 1, "lua", base.starter.lua!)]).toBeUndefined();
+    expect(drafts.source[draftKey("p1", 7, 2, "lua", base.starter.lua!)]).toBeUndefined();
+    expect(drafts.source[draftKey("p1", 7, 1, "javascript", base.starter.javascript!)]).toBeUndefined();
   });
 
   it("asks twice before discarding the solution", async () => {
@@ -129,16 +129,42 @@ describe("challenge page", () => {
     const tick = target.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     tick.click();
     flushSync();
-    expect(drafts.accepted[draftKey("p1", 7, 1, "lua")]).toBe(true);
+    expect(drafts.accepted[draftKey("p1", 7, 1, "lua", base.starter.lua!)]).toBe(true);
     expect(button(target, "Run examples")!.disabled).toBe(false);
     expect(button(target, "Submit all tests")!.disabled).toBe(false);
   });
 
   it("does not carry a tick to another profile or language", async () => {
     challenge = { ...base, shipped: false };
-    drafts.accepted[draftKey("p1", 7, 1, "lua")] = true;
+    drafts.accepted[draftKey("p1", 7, 1, "lua", base.starter.lua!)] = true;
     const other = await open("p2");
     expect(button(other, "Run examples")!.disabled).toBe(true);
+  });
+
+  // Undoing an agent's import frees a revision number, so the next import reuses it with other code.
+  it("does not carry a tick or a solution to other code under the same revision", async () => {
+    challenge = { ...base, shipped: false, revision: 2 };
+    let target = await open();
+    target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    view(target).dispatch({ changes: { from: 0, insert: "-- mine\n" } });
+    flushSync();
+    unmount(mounted.pop()!);
+    target.remove();
+
+    const other = "function add(a, b)\n  os_thing()\nend\n";
+    challenge = { ...challenge, starter: { lua: other } };
+    target = await open();
+    expect(view(target).state.doc.toString()).toBe(other);
+    expect(target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
+    expect(button(target, "Run examples")!.disabled).toBe(true);
+    expect(button(target, "Submit all tests")!.disabled).toBe(true);
+    expect(Object.values(drafts.source)).toEqual([]);
+  });
+
+  it("warns about starter code with invisible characters", async () => {
+    challenge = { ...base, shipped: false, starter: { lua: "function add(a, b)\n-- \u202e\nend\n" } };
+    const target = await open();
+    expect(target.querySelector("[data-warning]")?.textContent).toContain("invisible");
   });
 
   it("stops a running challenge when the screen is left", async () => {
