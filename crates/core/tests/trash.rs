@@ -588,3 +588,104 @@ fn undoing_an_import_keeps_what_is_in_the_trash_and_hides_empty_imports() {
     }
     assert_eq!(db.agent_batches().unwrap().len(), 1);
 }
+
+fn shape(db: &Db) -> String {
+    format!("{:?}", db.topics(NOW).unwrap())
+}
+
+#[test]
+fn a_restored_tree_is_as_it_was_and_earlier_deletions_stay() {
+    let (mut db, topics) = tree();
+    let card = db.items(topics["T"]).unwrap()[1].id;
+    let early = db.trash_item(card, NOW).unwrap();
+    let before = shape(&db);
+    let items = format!("{:?}", db.items(topics["T"]).unwrap());
+    let entry = db.trash_topic(topics["T"], NOW + 1).unwrap();
+    let listed = &db.list_trash().unwrap()[0];
+    assert_eq!(
+        (listed.kind.as_str(), listed.items, listed.subtopics),
+        ("topic", 5, 2)
+    );
+    assert_eq!(
+        db.restore_entry(early, Destination::Original, NOW).unwrap(),
+        Restored::NeedsDestination,
+        "its topic is in the Trash"
+    );
+    let restored = db.restore_entry(entry, Destination::Original, NOW).unwrap();
+    assert_eq!(
+        restored,
+        Restored::Topic {
+            id: topics["T"],
+            renamed: None
+        }
+    );
+    assert_eq!(shape(&db), before);
+    assert_eq!(format!("{:?}", db.items(topics["T"]).unwrap()), items);
+    assert_eq!(db.list_trash().unwrap().len(), 1);
+}
+
+#[test]
+fn a_subtopic_waits_for_its_parent_or_takes_another_place() {
+    let (mut db, topics) = tree();
+    let inner = db.trash_topic(topics["V"], NOW).unwrap();
+    db.trash_topic(topics["T"], NOW).unwrap();
+    assert_eq!(
+        db.restore_entry(inner, Destination::Original, NOW).unwrap(),
+        Restored::NeedsDestination
+    );
+    assert!(db.topics(NOW).unwrap().is_empty(), "nothing changed");
+    db.restore_entry(inner, Destination::Top, NOW).unwrap();
+    assert_eq!(db.topics(NOW).unwrap()[0].name, "V");
+}
+
+#[test]
+fn a_taken_name_gets_a_number_and_nothing_is_merged() {
+    let mut db = Db::in_memory().unwrap();
+    for name in ["Rust".to_string(), "n".repeat(format::MAX_TEXT)] {
+        let old = db.create_topic(None, &name).unwrap();
+        let entry = db.trash_topic(old, NOW).unwrap();
+        let new = db.create_topic(None, &name).unwrap();
+        let restored = db.restore_entry(entry, Destination::Original, NOW).unwrap();
+        let Restored::Topic {
+            id,
+            renamed: Some(renamed),
+        } = restored
+        else {
+            panic!("{restored:?}");
+        };
+        assert_eq!(id, old);
+        assert!(renamed.ends_with(" (2)"));
+        assert!(renamed.chars().count() <= format::MAX_TEXT);
+        let found = topic_ids(&db);
+        assert_eq!((found[&name], found[&renamed]), (new, old));
+    }
+}
+
+#[test]
+fn sixteen_levels_are_restored_and_seventeen_ask() {
+    let mut db = Db::in_memory().unwrap();
+    let mut chain = vec![db.create_topic(None, "1").unwrap()];
+    for n in 2..=format::MAX_DEPTH - 1 {
+        let parent = chain.last().copied();
+        chain.push(db.create_topic(parent, &n.to_string()).unwrap());
+    }
+    let two = db.create_topic(None, "two").unwrap();
+    db.create_topic(Some(two), "below").unwrap();
+    let entry = db.trash_topic(two, NOW).unwrap();
+    // Under the fifteenth level its two levels would make seventeen.
+    let deepest = *chain.last().unwrap();
+    assert!(
+        db.restore_entry(entry, Destination::Topic(deepest), NOW)
+            .is_err()
+    );
+    db.restore_entry(entry, Destination::Topic(chain[chain.len() - 2]), NOW)
+        .unwrap();
+    // Sixteen. Trashed again, a move cannot push it past the limit, so it goes back.
+    let entry = db.trash_topic(two, NOW).unwrap();
+    let above = db.create_topic(None, "above").unwrap();
+    assert!(db.move_topic(chain[0], Some(above)).is_err());
+    assert!(matches!(
+        db.restore_entry(entry, Destination::Original, NOW).unwrap(),
+        Restored::Topic { .. }
+    ));
+}

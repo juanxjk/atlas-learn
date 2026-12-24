@@ -193,6 +193,11 @@ pub enum Restored {
         /// A renamed challenge: its solved mark and unsaved solution are gone.
         challenge_reset: bool,
     },
+    Topic {
+        id: i64,
+        /// The new name, when a topic beside it had taken the old one meanwhile.
+        renamed: Option<String>,
+    },
 }
 
 /// One thing in the Trash, as its list shows it. Never a body, test or scene.
@@ -313,6 +318,114 @@ fn restore_item(
     })
 }
 
+/// Levels from the top down to a live topic, counting it. A loop in a damaged file ends the walk.
+fn depth_of(conn: &Connection, id: Option<i64>) -> Result<usize> {
+    let mut levels = 0;
+    let mut at = id;
+    while let Some(id) = at {
+        levels += 1;
+        if levels > MAX_DEPTH {
+            break;
+        }
+        at = conn.query_row("SELECT parent_id FROM topics WHERE id = ?1", [id], |r| {
+            r.get(0)
+        })?;
+    }
+    Ok(levels)
+}
+
+/// Levels in the tree under `id`, counting it, whatever is trashed included.
+fn height_of(conn: &Connection, id: i64) -> Result<usize> {
+    let levels: i64 = conn.query_row(
+        "WITH RECURSIVE sub(id, level) AS (
+           SELECT ?1, 1 UNION ALL
+           SELECT t.id, sub.level + 1 FROM topics t JOIN sub ON t.parent_id = sub.id
+           WHERE sub.level <= ?2)
+         SELECT max(level) FROM sub",
+        params![id, MAX_DEPTH as i64],
+        |r| r.get(0),
+    )?;
+    Ok(levels as usize)
+}
+
+fn restore_topic(
+    tx: &Transaction,
+    entry: i64,
+    id: i64,
+    destination: Destination,
+) -> Result<Restored> {
+    let (home, name): (Option<i64>, String) = tx
+        .query_row(
+            "SELECT parent_id, name FROM topics WHERE id = ?1 AND trash_id = ?2",
+            [id, entry],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?
+        .ok_or_else(gone)?;
+    let parent = match destination {
+        Destination::Original => match home {
+            Some(home) if !is_live_topic(tx, home)? => return Ok(Restored::NeedsDestination),
+            home => home,
+        },
+        Destination::Top => None,
+        Destination::Topic(topic) if is_live_topic(tx, topic)? => Some(topic),
+        Destination::Topic(_) => {
+            return Err(Error::Rejected("this topic no longer exists".into()));
+        }
+    };
+    if depth_of(tx, parent)? + height_of(tx, id)? > MAX_DEPTH {
+        if destination == Destination::Original {
+            return Ok(Restored::NeedsDestination);
+        }
+        return Err(Error::Rejected(format!(
+            "topics can be {MAX_DEPTH} levels deep at most"
+        )));
+    }
+    let taken = |name: &str| -> Result<bool> {
+        Ok(tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM live_topics
+             WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2)",
+            params![parent, name.to_lowercase()],
+            |r| r.get(0),
+        )?)
+    };
+    let mut renamed = None;
+    if taken(&name)? {
+        let mut n = 2;
+        let new = loop {
+            let candidate = with_suffix(&name, &format!(" ({n})"));
+            if !taken(&candidate)? {
+                break candidate;
+            }
+            n += 1;
+        };
+        renamed = Some(crate::format::topic_name(&new)?);
+    }
+    // The place among its siblings is kept when it goes back where it was.
+    let position = if parent == home {
+        None
+    } else {
+        Some(crate::topics::next_position(tx, parent)?)
+    };
+    // Still in the Trash here, so the name and place it has now cannot clash.
+    let name = renamed.as_deref().unwrap_or(&name);
+    tx.execute(
+        "UPDATE topics SET parent_id = ?1, name = ?2, name_fold = ?3,
+         position = ifnull(?4, position) WHERE id = ?5",
+        params![parent, name, name.to_lowercase(), position, id],
+    )?;
+    tx.execute(
+        "UPDATE items SET trash_id = NULL WHERE trash_id = ?1",
+        [entry],
+    )?;
+    tx.execute(
+        "UPDATE topics SET trash_id = NULL WHERE trash_id = ?1",
+        [entry],
+    )?;
+    tx.execute("DELETE FROM trash WHERE id = ?1", [entry])?;
+    Ok(Restored::Topic { id, renamed })
+}
+
 /// The names from the top down to `id`, hidden and trashed topics included. A file from elsewhere
 /// could hold a loop, so the walk is bounded.
 fn path_of(topics: &HashMap<i64, (Option<i64>, String)>, id: Option<i64>) -> Vec<String> {
@@ -343,7 +456,7 @@ impl Db {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let done = match listed_entry(&tx, entry)? {
             None => restore_item(&tx, entry, destination, now)?,
-            Some(_) => return Err(gone()),
+            Some(topic) => restore_topic(&tx, entry, topic, destination)?,
         };
         if done != Restored::NeedsDestination {
             tx.commit()?;
@@ -777,7 +890,7 @@ mod topic_source_tests {
         // Moving content and checking a topic is empty see what is trashed.
         ("topics.rs", 6),
         // The Trash itself.
-        ("trash.rs", 4),
+        ("trash.rs", 7),
     ];
 
     #[test]
