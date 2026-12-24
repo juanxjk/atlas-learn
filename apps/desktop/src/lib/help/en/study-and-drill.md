@@ -6,6 +6,12 @@
 - A challenge there shows its example calls and results, and how many tests are hidden. Choose **Open challenge** to solve it.
 - Choose **Edit** on an item to change it, then **Save**.
 
+## Create a card or a question
+
+1. Open a topic and choose **New card** or **New question**.
+2. For a card, write the **Front** and the **Back**. For a question, write the **Question** and each **Answer text**, mark the **Correct answer**, and say why each of the others is wrong.
+3. Choose **Save**.
+
 ## Example challenges
 
 The app comes with example coding challenges. They are not in your topics until you choose them.
