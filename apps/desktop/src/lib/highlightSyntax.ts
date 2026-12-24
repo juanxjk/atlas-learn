@@ -144,11 +144,63 @@ export function splitFormulas(text: string): { tex: boolean; text: string }[] {
 }
 
 /**
+ * Where link addresses end. The function given back takes the position after a `](` and returns the one after the `)`
+ * that closes the link, or 0 when there is none. It reads as Marked does: an address without spaces, its brackets in
+ * pairs to any depth, or `<...>`, then an optional title. An address with a bracket left open ends at its first `)`.
+ * Every answer comes from tables filled once, so a long run of `](` is read once.
+ */
+function linkEnds(s: string): (from: number) => number {
+  const n = s.length;
+  const table = () => new Int32Array(n + 3).fill(n);
+  // From each position: the next one that is no space, the next space, the next `)` of any kind, where the address
+  // that starts there stops, and the next `>` or `<`.
+  const [solid, space, paren, stop, angle] = [table(), table(), table(), table(), table()];
+  // The next unescaped `"`, `'` and `)` on the line, which close a title.
+  const closers: Record<string, Int32Array> = { '"': table(), "'": table(), "(": table() };
+  const escaped = new Uint8Array(n + 1);
+  for (let i = 1; i <= n; i++) escaped[i] = s[i - 1] === "\\" && !escaped[i - 1] ? 1 : 0;
+  for (let i = n - 1; i >= 0; i--) {
+    const c = s[i];
+    const line = c === "\n" || c === "\r";
+    const blank = SPACE.test(c);
+    solid[i] = blank && !line ? solid[i + 1] : i;
+    space[i] = blank ? i : space[i + 1];
+    paren[i] = c === ")" ? i : paren[i + 1];
+    angle[i] = line ? n : c === ">" || c === "<" ? i : angle[i + 1];
+    for (const open in closers) closers[open][i] = line ? n : c === (open === "(" ? ")" : open) && !escaped[i] ? i : closers[open][i + 1];
+    if (blank || c === ")") stop[i] = i;
+    else if (c === "\\" && i + 1 < n && !SPACE.test(s[i + 1])) stop[i] = stop[i + 2];
+    else if (c === "(") stop[i] = s[stop[i + 1]] === ")" ? stop[stop[i + 1] + 1] : stop[i + 1];
+    else stop[i] = stop[i + 1];
+  }
+  /** After the address: spaces, maybe a title, spaces and the `)`. */
+  const close = (after: number) => {
+    let i = solid[after];
+    if (s[i] === ")") return i + 1;
+    if (i === after || !(s[i] in closers)) return 0;
+    const end = closers[s[i]][i + 1];
+    if (end >= n) return 0;
+    i = solid[end + 1];
+    return s[i] === ")" ? i + 1 : 0;
+  };
+  return (from) => {
+    const start = solid[from];
+    if (s[start] === "<" && s[angle[start + 1]] === ">") {
+      const end = close(angle[start + 1] + 1);
+      if (end) return end;
+    }
+    const end = close(stop[start]);
+    if (end) return end;
+    return paren[start] < space[start] ? paren[start] + 1 : 0;
+  };
+}
+
+/**
  * The characters of the source that are code, formulas or escaped, where `==` means nothing. `formula` tells the
  * inline formulas (`$...$`) apart, which a highlight may hold whole: for each of their characters, where the formula
  * starts plus one, and 0 for every other character.
  */
-export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; formula: Int32Array } {
+export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; formula: Int32Array; bare: [number, number][] } {
   const n = body.length;
   const code = new Uint8Array(n);
   const escaped = new Uint8Array(n);
@@ -344,7 +396,26 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; fo
     }
   }
   // Link addresses, `<autolinks>` and bare addresses: `==` in them is part of the address.
-  for (const re of [/\]\((?:(?:[^()\n]|\([^()\n]*\))*\)|[^)\n]*\))/g, /<[a-z][a-z0-9+.-]*:[^>\s]*>/gi, /\bhttps?:\/\/[^\s<>)]*/gi]) {
+  /** Marks an address. One that runs into a formula is an address: none of that formula can be held by a highlight. */
+  const address = (from: number, to: number) => {
+    code.fill(1, from, to);
+    let end = to;
+    for (let i = from; i < end && i < to; i++) {
+      const own = formula[i];
+      while (own && formula[end] === own) end++;
+    }
+    formula.fill(0, from, end);
+  };
+  if (body.includes("](")) {
+    const linkEnd = linkEnds(body);
+    for (let k = body.indexOf("]("); k >= 0; k = body.indexOf("](", k)) {
+      const end = formula[k] ? 0 : linkEnd(k + 2);
+      if (end) address(k, end);
+      k = end || k + 1;
+    }
+  }
+  const bare: [number, number][] = [];
+  for (const re of [/<[a-z][a-z0-9+.-]*:[^>\s]*>/gi, /\bhttps?:\/\/[^\s<>)]*/gi]) {
     re.lastIndex = 0;
     for (let m = re.exec(body); m; m = re.exec(body)) {
       const inside = formula[m.index];
@@ -355,14 +426,10 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; fo
         re.lastIndex = end;
         continue;
       }
-      code.fill(1, m.index, m.index + m[0].length);
-      // An address that runs into a formula is an address: none of that formula can be held by a highlight.
-      let end = m.index + m[0].length;
-      for (let at = m.index; at < end; at++) {
-        const own = formula[at];
-        while (own && formula[end] === own) end++;
-      }
-      formula.fill(0, m.index, end);
+      const to = m.index + m[0].length;
+      // Bare: it does not start in code, a link's address or an autolink.
+      if (m[0][0] !== "<" && !code[m.index]) bare.push([m.index, to]);
+      address(m.index, to);
     }
   }
   // A backslash escapes the next character: `\==` is not a marker.
@@ -374,7 +441,7 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; fo
       i++;
     }
   }
-  return { code, escaped, formula };
+  return { code, escaped, formula, bare };
 }
 
 /** An id is a short opaque key for the note of a highlight, which is kept apart from the text. */

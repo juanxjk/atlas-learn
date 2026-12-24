@@ -63,17 +63,64 @@ function formulaEnd(formula: Int32Array, i: number): number {
   return end;
 }
 
+const TAG = /<\/?[a-z][^<>\n]{0,500}>/iy;
+/** From a tag's `<` to an address that is the value of one of its attributes. */
+const ATTRIBUTE = /^<[a-z][a-z0-9-]*\s[^<>\n]*=[ \t]*["']?$/i;
+const PUNCTUATION = /^[\p{P}\p{S}]$/u;
+
 /**
- * The pieces of [from, to) of the plain text that a highlight can cover: one per line and per table cell, without
- * the spaces around it, the marks that start a list item, quote or heading, and code. An inline formula is held
- * whole, or left out when the range or a table cell cuts it.
+ * Where no marker can go or be: code and addresses, and after a bare address all up to the next space, as Marked reads
+ * that as part of the link (less some punctuation at its end) and a marker there would end up in it. A tag ends the
+ * address too, and is left out with it. A tag with an address in an attribute is left out whole.
  */
+function blocked(plain: string) {
+  const { code, formula, bare } = masks(plain);
+  let done = 0;
+  for (const [from, to] of bare) {
+    if (to < done) continue;
+    let start = to;
+    let end = to;
+    const lt = plain.lastIndexOf("<", from);
+    const bracket = plain.lastIndexOf("[", from);
+    // In a link's label: nothing after the link is part of the address.
+    if (bracket >= 0 && from - bracket < 500 && /^\[[^\]\n]*$/.test(plain.slice(bracket, from)) && plain.slice(from, to).includes("](")) continue;
+    if (lt >= 0 && from - lt < 500 && ATTRIBUTE.test(plain.slice(lt, from))) {
+      // In a tag's attribute: the whole tag is left out, as a marker in it would make a link of the address.
+      const shut = /[^<>\n]{0,500}>/y;
+      shut.lastIndex = to;
+      if (shut.test(plain)) {
+        start = lt;
+        end = shut.lastIndex;
+      }
+    }
+    if (end === to) {
+      const table = /^\s*\|/.test(plain.slice(plain.lastIndexOf("\n", from) + 1, from));
+      for (; end < plain.length && !/\s/.test(plain[end]) && !(table && plain[end] === "|" && plain[end - 1] !== "\\"); end++) {
+        TAG.lastIndex = end;
+        if (plain[end] === "<" && TAG.test(plain)) {
+          end = TAG.lastIndex;
+          break;
+        }
+      }
+    }
+    code.fill(1, start, end);
+    formula.fill(0, start, end);
+    done = end;
+  }
+  return { code, formula };
+}
+
 /** What {@link pieces} reads of a plain text: computed once for all the ranges of it. */
 function reading(plain: string) {
   // `shown`: to the helpers below a formula is one word, its marks and punctuation being TeX.
-  return { ...masks(plain), shown: withoutFormulas(plain, "x") };
+  return { ...blocked(plain), shown: withoutFormulas(plain, "x") };
 }
 
+/**
+ * The pieces of [from, to) of the plain text that a highlight can cover: one per line and per table cell, without
+ * the spaces around it, the marks that start a list item, quote or heading, code and addresses. An inline formula is
+ * held whole, or left out when the range or a table cell cuts it.
+ */
 function pieces(plain: string, from: number, to: number, read = reading(plain)): [number, number][] {
   const { code, formula, shown } = read;
   const out: [number, number][] = [];
@@ -119,6 +166,12 @@ function pieces(plain: string, from: number, to: number, read = reading(plain)):
   for (const [a0, b0] of out) {
     let a = a0;
     let b = b0;
+    // A closing marker cannot be followed by a letter: before an address the `(` or quote against it is left out.
+    // Nor by a `=`, as in `href="https://…`: the whole word before it is left out then.
+    if (code[b0] && isWord(plain[b0]) && b === b0) {
+      while (b > a && !formula[b - 1] && PUNCTUATION.test(plain[b - 1])) b--;
+      if (plain[b] === "=") while (b > a && !/\s/.test(plain[b - 1])) b--;
+    }
     // Marks right against code with a space on their other side only close or open the formatting around it
     // (**`x`** y): taken in, they would cross the highlight and leave it empty. Others are left, as moving the end past
     // them can break the formatting.
@@ -352,7 +405,7 @@ export function colorMarkers(body: string, indexes: number[], color: HighlightCo
 function matchesIn(plain: string, text: string): [number, number][] {
   const needle = text.trim();
   if (!needle || needle.includes("\n")) return [];
-  const { code, formula } = masks(plain);
+  const { code, formula } = blocked(plain);
   const shown = withoutFormulas(plain, "x");
   const found: [number, number][] = [];
   // Case-insensitive without changing lengths (lowercasing "İ" would).
