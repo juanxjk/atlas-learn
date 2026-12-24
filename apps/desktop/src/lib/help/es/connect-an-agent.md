@@ -1,6 +1,6 @@
 # Conectar un agente de IA (MCP)
 
-Los agentes que admiten MCP pueden trabajar directamente con Atlas Learn. Leen y buscan en tus temas y añaden notas, tarjetas y preguntas de opción múltiple, sin copiar y pegar. El propio Atlas Learn nunca llama a una IA.
+Los agentes que admiten MCP pueden trabajar directamente con Atlas Learn. Leen y buscan en tus temas y añaden notas, tarjetas, preguntas de opción múltiple y desafíos de código, sin copiar y pegar. El propio Atlas Learn nunca llama a una IA.
 
 ## Conecta uno
 
@@ -13,5 +13,6 @@ Los agentes que admiten MCP pueden trabajar directamente con Atlas Learn. Leen y
 - En **Qué pueden hacer los agentes en este perfil**, desactiva la lectura, la escritura o ambas. El cambio vale desde la siguiente petición del agente.
 - Un perfil que creas empieza con la escritura desactivada. Actívala cuando estés listo.
 - La app no llama a ninguna IA, pero un agente puede enviar lo que lee en tus temas a su propio servicio de IA.
+- Un desafío que añade un agente contiene código. No se ejecuta nada al añadirlo: antes de ejecutarlo, lee el código y marca que lo has leído.
 - Los agentes no pueden borrar nada. Un agente que importa de nuevo un elemento con la misma clave puede reemplazarlo, incluso uno que añadiste tú.
 - En **Importaciones recientes de agentes**, elige **Deshacer** para retirar una importación. Los elementos añadidos se eliminan y los reemplazados vuelven a como estaban. Lo que repasaste, usaste en un examen o cambiaste después se queda, y se te dice cuántos son.
