@@ -45,7 +45,7 @@ pub struct Replacement {
     /// The stored title, front or prompt, and the new one.
     pub old: String,
     pub new: String,
-    /// The user changed it in the app at some point.
+    /// The user saved it in the app since it was last imported (a renamed key alone is not that).
     pub edited: bool,
 }
 
@@ -121,7 +121,7 @@ pub(crate) struct Trace {
     pub clash_count: usize,
     /// The content and highlight rows of everything replaced, for the seal.
     stored: DefaultHasher,
-    /// The solved challenge revisions, read once: the log has no index and only grows.
+    /// The solved challenge revisions, read once rather than for each challenge replaced.
     solved: Option<HashSet<(i64, i64)>>,
 }
 
@@ -160,13 +160,21 @@ impl Trace {
                 row.get::<_, String>(column)?.hash(&mut self.stored);
             }
         }
-        // `edited`: the app wrote a revision since the last import, so that work is what is lost.
+        // `edited`: the app saved a change since the last import, so that work is what is lost.
+        // A revision that only renames the key (a topic merge, a restore) is not such a change.
         // `own`: all of it came from the user or the app (what `note_own` asks).
         let (edited, own): (bool, bool) = conn.query_row(
-            "SELECT ifnull(max(CASE WHEN b.source = 'edit' THEN r.revision END), 0)
+            "SELECT ifnull(max(CASE
+                        WHEN b.source = 'edit'
+                          AND NOT (json_extract(r.content, '$.key') IS NOT
+                                       json_extract(p.content, '$.key')
+                                   AND json_remove(r.content, '$.key') IS
+                                       json_remove(p.content, '$.key'))
+                        THEN r.revision END), 0)
                       > ifnull(max(CASE WHEN b.source IS NOT 'edit' THEN r.revision END), 0),
                     ifnull(min(b.source IN ('edit', 'seed')), 0)
              FROM item_revisions r LEFT JOIN import_batches b ON b.id = r.batch_id
+             LEFT JOIN item_revisions p ON p.item_id = r.item_id AND p.revision = r.revision - 1
              WHERE r.item_id = ?1",
             params![id],
             |r| Ok((r.get(0)?, r.get(1)?)),

@@ -6,6 +6,7 @@ use atlas_core::format::{self, MAX_DEPTH, MAX_ITEMS, Payload};
 use atlas_core::highlight_notes::HighlightChange;
 use atlas_core::import_check::{ImportCheck, Lost};
 use atlas_core::prompt::{fix_for, fix_request};
+use atlas_core::trash::Destination;
 use atlas_core::{Db, Error, ImportOptions};
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -691,4 +692,79 @@ fn fix_request_comes_with_keys_of_another_type() {
             .fix,
         None
     );
+}
+
+#[test]
+fn import_check_does_not_call_a_key_renamed_by_a_merge_an_edit() {
+    for (edit_first, edit_after, edited) in [(false, false, 0), (true, false, 1), (false, true, 1)]
+    {
+        let mut file = File::new();
+        store(&mut file.db, &["A"], &[note("k", "other")]);
+        store(&mut file.db, &["B"], &[note("k", "text")]);
+        let id: i64 = file
+            .raw()
+            .query_row("SELECT max(id) FROM items", [], |r| r.get(0))
+            .unwrap();
+        if edit_first {
+            file.db
+                .update_note(id, 1, "k", "mine", Vec::new(), NOW)
+                .unwrap();
+        }
+        let topic = |name: &str| -> i64 {
+            file.raw()
+                .query_row("SELECT id FROM topics WHERE name = ?1", [name], |r| {
+                    r.get(0)
+                })
+                .unwrap()
+        };
+        let (a, b) = (topic("A"), topic("B"));
+        let report = file.db.merge_topic(b, a, NOW).unwrap();
+        assert_eq!(report.renamed_keys, ["k -> k-2"]);
+        if edit_after {
+            // Over revision 2, which the rename made.
+            file.db
+                .update_note(id, 2, "k-2", "mine", Vec::new(), NOW)
+                .unwrap();
+        }
+        let next = payload(&["A"], &[note("k-2", "newer")]);
+        let check = file.db.check_import(&next).unwrap();
+        assert_eq!(check.edited, edited, "{edit_first} {edit_after}");
+        assert_eq!(check.replacements[0].edited, edited == 1);
+    }
+}
+
+#[test]
+fn import_check_does_not_call_a_key_renamed_by_a_restore_an_edit() {
+    let mut file = File::new();
+    store(&mut file.db, &["T"], &[card("k", "1")]);
+    let entry = file.db.trash_item(file.id("k"), NOW).unwrap();
+    store(&mut file.db, &["T"], &[card("k", "2")]);
+    file.db
+        .restore_entry(entry, Destination::Original, NOW)
+        .unwrap();
+    let next = payload(&["T"], &[card("k-2", "3")]);
+    let check = file.db.check_import(&next).unwrap();
+    assert_eq!((check.replaced, check.edited), (1, 0));
+}
+
+#[test]
+fn import_check_warns_about_code_fenced_inside_quotes_and_lists() {
+    for (body, code) in [
+        ("> ```lua\n> x = 1\n> ```", 1),
+        ("- item\n\n    ```js\n    x()\n    ```", 1),
+        ("1. one\n   - two\n\n     ~~~lua\n     x = 1\n     ~~~", 1),
+        ("- > ```lua\n  > x = 1\n  > ```", 1),
+        ("inline ``` is no block", 0),
+        ("> quoted\n\ntext\n\n    indented = 1", 0),
+    ] {
+        let mut file = File::new();
+        store(&mut file.db, &["T"], &[note("n", "old")]);
+        let next = payload(&["T"], &[note("n", body)]);
+        // Only a note that is the user's own asks, so make it one that came with the app.
+        file.raw()
+            .execute("UPDATE import_batches SET source = 'seed'", [])
+            .unwrap();
+        let check = file.db.check_import(&next).unwrap();
+        assert_eq!(check.own_code_notes, code, "{body}");
+    }
 }

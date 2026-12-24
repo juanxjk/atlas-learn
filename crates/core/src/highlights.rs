@@ -409,7 +409,8 @@ fn address(code: &mut [bool], formula: &mut [usize], from: usize, to: usize) {
 /// The characters that are code, formulas or addresses, those escaped by a backslash, and those of
 /// inline formulas (`$...$`), which a highlight may hold whole: for each, where the formula starts
 /// plus one, and 0 for every other character.
-fn masks(t: &Text) -> (Vec<bool>, Vec<bool>, Vec<usize>) {
+/// The masks of code, escaped characters and formulas, and whether a fenced block was opened.
+fn masks(t: &Text) -> (Vec<bool>, Vec<bool>, Vec<usize>, bool) {
     let s = &t.chars;
     let n = s.len();
     let mut code = vec![false; n];
@@ -432,6 +433,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>, Vec<usize>) {
     let mut at = 0;
     let mut stack: Vec<Container> = Vec::new();
     let mut fence: Option<(char, usize)> = None;
+    let mut fenced = false;
     let mut html: Option<Html> = None;
     // The line before was text that goes on (a paragraph); and how it looked inside each
     // container, as Marked reads one level at a time.
@@ -635,6 +637,7 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>, Vec<usize>) {
             };
             if run.is_some() {
                 fence = run;
+                fenced = true;
                 fill(&mut code, at, next);
                 text = false;
             } else if let Some((html_end, over_blank)) = block {
@@ -844,7 +847,12 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>, Vec<usize>) {
             i += 1;
         }
     }
-    (code, escaped, formula)
+    (code, escaped, formula, fenced)
+}
+
+/// Whether a fenced block opens anywhere in a note's text, in quotes and list items too.
+pub(crate) fn has_fence(body: &str) -> bool {
+    masks(&Text::new(body)).3
 }
 
 /// Whether `id` is a valid highlight id: `[a-z0-9]{4,16}`, the key of the highlight's note.
@@ -940,7 +948,7 @@ pub fn parse_markers(body: &str) -> Vec<Marker> {
     let t = Text::new(body);
     let s = &t.chars;
     let n = s.len();
-    let (code, escaped, formula) = masks(&t);
+    let (code, escaped, formula, _) = masks(&t);
 
     // For each position, the first one at or after it where a search for a closer stops: a line
     // break, code, or a valid closer. Which it is depends only on the position, so this holds for

@@ -120,6 +120,9 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- Checking an import now warns about code inside quotes and lists, and no longer says you edited an item whose key was only renamed.
+- Merging topics that hold a damaged item now shows an error instead of failing without one.
+- For users of earlier development builds: the database is copied to `backups/` before the old video table is removed.
 - Leaving the Import screen or closing the window while an import is running now says so, instead of saying the pasted text is simply lost.
 - A study imported from GitHub now starts with agent writing off, like every other new profile.
 - A new item no longer takes the number of one that was removed, so it cannot inherit that item's card links or unsaved work.

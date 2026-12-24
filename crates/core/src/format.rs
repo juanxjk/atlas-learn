@@ -283,7 +283,8 @@ struct Fence<'a> {
 
 /// Whether a note's text holds a fenced block, which may be code that can be run.
 pub(crate) fn has_code(text: &str) -> bool {
-    !fenced_blocks(text).is_empty()
+    // The first reads fences as `extract` does; the second also finds them in quotes and lists.
+    !fenced_blocks(text).is_empty() || crate::highlights::has_fence(text)
 }
 
 /// Fenced code blocks: a line of three or more backticks (or tildes) opens one and a line
