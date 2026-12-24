@@ -13,7 +13,7 @@ In `crates/core/src/db.rs`:
 
 - `SCHEMA` creates every table; `SCHEMA_VERSION` (now `3`) is stored in `PRAGMA user_version`.
 - `Db::init` runs `SCHEMA` on a new file, migrates versions 1 and 2 after a snapshot (`snapshot`, in `backups/` beside the file), and refuses any other version. `Db::open_shared` (the MCP server) never migrates and accepts only the current version.
-- Some shapes of development builds are still repaired on every open, with no version bump (`ensure_topic_position`, `ensure_highlight_columns`).
+- Some shapes of development builds are still repaired on every open, with no version bump (`ensure_topic_position`, `ensure_highlight_columns`, `ensure_exam_settings`).
 - The app database (`app_db.rs`, its own `VERSION`) has no migration or backup yet: its first change must build both.
 
 ## Steps

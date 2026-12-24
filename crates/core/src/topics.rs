@@ -298,6 +298,12 @@ fn merge(
             }
         }
     }
+    // Past exams follow the content. One that had chosen both keeps the target once: its other
+    // row goes with the source.
+    conn.execute(
+        "UPDATE OR IGNORE exam_topics SET topic_id = ?1 WHERE topic_id = ?2",
+        params![target, source],
+    )?;
     conn.execute("DELETE FROM topics WHERE id = ?1", params![source])?;
     Ok(())
 }

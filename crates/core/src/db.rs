@@ -108,6 +108,50 @@ fn ensure_highlight_columns(conn: &Connection) -> Result<()> {
     }
 }
 
+/// The settings of an exam, added to `exams` after development builds had made the table without
+/// them (not released, so no version bump). The rows made before keep NULL: what was chosen then
+/// is not known. Like [`ensure_topic_position`], checked again inside the write.
+/// [`Db::open_shared`] never adds them: the MCP server does not touch exams.
+fn ensure_exam_settings(conn: &Connection) -> Result<()> {
+    let missing = |conn: &Connection| -> Result<bool> {
+        Ok(conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('exams'))
+                AND NOT EXISTS (SELECT 1 FROM pragma_table_info('exams') WHERE name = 'total')",
+            [],
+            |r| r.get(0),
+        )?)
+    };
+    if !missing(conn)? {
+        return Ok(());
+    }
+    conn.execute_batch("BEGIN IMMEDIATE")?;
+    let done = missing(conn).and_then(|missing| {
+        if missing {
+            conn.execute_batch(ADD_EXAM_SETTINGS)?;
+        }
+        Ok(())
+    });
+    match done {
+        Ok(()) => Ok(conn.execute_batch("COMMIT")?),
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            Err(e)
+        }
+    }
+}
+
+const ADD_EXAM_SETTINGS: &str = "
+ALTER TABLE exams ADD COLUMN requested INTEGER;
+ALTER TABLE exams ADD COLUMN include_learned INTEGER;
+ALTER TABLE exams ADD COLUMN total INTEGER;
+CREATE TABLE exam_topics (
+  exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+  topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+  PRIMARY KEY (exam_id, topic_id)
+);
+CREATE INDEX exam_topics_topic ON exam_topics (topic_id);
+";
+
 const SCHEMA: &str = "
 CREATE TABLE topics (
   id INTEGER PRIMARY KEY,
@@ -168,7 +212,10 @@ CREATE TABLE exams (
   id INTEGER PRIMARY KEY,
   started_at INTEGER NOT NULL,
   finished_at INTEGER,
-  correct INTEGER
+  correct INTEGER,
+  requested INTEGER,
+  include_learned INTEGER,
+  total INTEGER
 );
 CREATE TABLE exam_questions (
   exam_id INTEGER NOT NULL REFERENCES exams(id),
@@ -180,6 +227,12 @@ CREATE TABLE exam_questions (
   PRIMARY KEY (exam_id, position)
 );
 CREATE INDEX exam_questions_item ON exam_questions (item_id);
+CREATE TABLE exam_topics (
+  exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+  topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+  PRIMARY KEY (exam_id, topic_id)
+);
+CREATE INDEX exam_topics_topic ON exam_topics (topic_id);
 CREATE TABLE learned (
   item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
   at INTEGER NOT NULL
@@ -494,6 +547,7 @@ impl Db {
         }
         ensure_topic_position(&conn)?;
         ensure_highlight_columns(&conn)?;
+        ensure_exam_settings(&conn)?;
         // The one-video-per-note table of an earlier development build; nothing shipped kept data in it.
         conn.execute_batch("DROP TABLE IF EXISTS note_videos")?;
         conn.execute_batch(MIGRATE_2_TO_3)?;
