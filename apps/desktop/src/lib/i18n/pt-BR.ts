@@ -38,6 +38,7 @@ export const ptBR: Record<Entry, string> = {
   "unsaved.pasted": "Sair e perder o texto colado?",
   "unsaved.keep": "Continuar editando",
   "unsaved.discard": "Descartar",
+  "unsaved.examLabel": "Prova em andamento",
   "unsaved.exam": "Sair da prova? Suas respostas serão perdidas.",
   "unsaved.stay": "Continuar na prova",
   "unsaved.leaveExam": "Sair da prova",

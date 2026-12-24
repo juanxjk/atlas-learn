@@ -38,6 +38,7 @@ export const es: Record<Entry, string> = {
   "unsaved.pasted": "¿Salir y perder el texto pegado?",
   "unsaved.keep": "Seguir editando",
   "unsaved.discard": "Descartar",
+  "unsaved.examLabel": "Examen en curso",
   "unsaved.exam": "¿Salir del examen? Perderás tus respuestas.",
   "unsaved.stay": "Seguir en el examen",
   "unsaved.leaveExam": "Salir del examen",
