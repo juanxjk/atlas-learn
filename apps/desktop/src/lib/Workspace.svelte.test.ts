@@ -22,7 +22,7 @@ let app: ReturnType<typeof mount> | undefined;
 afterEach(() => {
   if (app) unmount(app);
   document.body.innerHTML = "";
-  Object.assign(unsaved, { dirty: false, pasted: false, importing: false, pending: null });
+  Object.assign(unsaved, { dirty: false, pasted: false, importing: false, exam: false, pending: null });
 });
 
 describe("pasted import text", () => {

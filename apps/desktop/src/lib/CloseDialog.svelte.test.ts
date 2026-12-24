@@ -25,7 +25,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   destroy.mockReset();
-  Object.assign(unsaved, { dirty: false, pasted: false, importing: false, pending: null });
+  Object.assign(unsaved, { dirty: false, pasted: false, importing: false, exam: false, pending: null });
   Object.assign(closing, { asked: false, error: "" });
   Object.assign(scratch, { language: "lua", source: { ...STARTER }, clean: { ...STARTER } });
   Object.assign(drafts, { source: {}, starter: {} });

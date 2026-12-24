@@ -3,6 +3,7 @@
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
+  import { unsaved } from "./unsaved.svelte";
 
   const api = useApi();
 
@@ -24,6 +25,16 @@
   let pool = $state<Pool | null>(null);
   let includeLearned = $state(false);
   let drawable = $derived(pool ? pool.available + (includeLearned ? pool.learned_excluded : 0) : 0);
+
+  // Started and not submitted: leaving asks first.
+  $effect(() => {
+    void unsaved.discards;
+    unsaved.exam = exam !== null && result === null;
+  });
+  $effect(() => () => {
+    unsaved.exam = false;
+    unsaved.pending = null;
+  });
 
   /** Counts requests, so an older answer never replaces a newer one. */
   let asked = 0;
@@ -62,6 +73,8 @@
     try {
       result = await api.submitExam(exam!.id, $state.snapshot(answers));
       error = "";
+      // Nothing is left to lose, so a question about leaving has no point.
+      unsaved.pending = null;
       done();
     } catch (e) {
       error = failure(e).message;
