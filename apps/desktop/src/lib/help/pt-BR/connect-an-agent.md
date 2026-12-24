@@ -1,6 +1,6 @@
 # Conectar um agente de IA (MCP)
 
-Agentes que aceitam MCP podem trabalhar direto com o Atlas Learn. Eles leem e buscam nos seus tópicos e adicionam anotações, cartões, questões de múltipla escolha e desafios de código, sem copiar e colar. O próprio Atlas Learn nunca chama uma IA.
+Agentes que aceitam MCP podem trabalhar direto com o Atlas Learn. Eles leem e buscam nos seus tópicos e adicionam anotações, cartões, questões de múltipla escolha e desafios de programação, sem copiar e colar. O próprio Atlas Learn nunca chama uma IA.
 
 ## Conecte um
 

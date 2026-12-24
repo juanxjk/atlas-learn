@@ -48,7 +48,7 @@ In `apps/desktop`, with the app closed and agents that use the [MCP server](mcp.
 ATLAS_LEARN_DB=/tmp/atlas-dev.db pnpm seed:refresh
 ```
 
-It gives the default profile a new database loaded from `crates/core/seeds/`, so edited seeds can be seen without deleting files by hand. Challenges are not seeded: add them from the Challenges page (see [coding challenges](challenges.md#adding-examples)). **Without `ATLAS_LEARN_DB` it acts on your real default profile.** The old database is not deleted: it stays beside the new one as `profile.before-refresh-<time>-<n>.db`. Other profiles and the profile list are not touched. The new database is built first, so a seed that does not load changes nothing. It refuses while the app has the default profile open or another program holds its database, and when that profile is in a folder of your own (`crates/core/examples/refresh_seed.rs`).
+It gives the default profile a new database loaded from `crates/core/seeds/`, so edited seeds can be seen without deleting files by hand. Challenges are not seeded: add them from the Coding challenges page (see [coding challenges](challenges.md#adding-examples)). **Without `ATLAS_LEARN_DB` it acts on your real default profile.** The old database is not deleted: it stays beside the new one as `profile.before-refresh-<time>-<n>.db`. Other profiles and the profile list are not touched. The new database is built first, so a seed that does not load changes nothing. It refuses while the app has the default profile open or another program holds its database, and when that profile is in a folder of your own (`crates/core/examples/refresh_seed.rs`).
 
 ## Test coverage
 

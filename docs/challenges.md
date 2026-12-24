@@ -4,7 +4,7 @@ The user writes one function in Lua or JavaScript; the app calls it with each te
 
 ## Content
 
-A `challenge` item in [import format](import-format.md) version 1: title, Markdown prompt, difficulty, function name, starter code per language and tests. Tests are JSON values, never code. Agents are given `prompts/challenge.txt`, built by the Challenges category of the Import screen (with language, topic and difficulty options) and copied from there. The app calls no AI service.
+A `challenge` item in [import format](import-format.md) version 1: title, Markdown prompt, difficulty, function name, starter code per language and tests. Tests are JSON values, never code. Agents are given `prompts/challenge.txt`, built by the Coding challenges category of the Import screen (with language, topic and difficulty options) and copied from there. The app calls no AI service.
 
 31 original challenges ship with the app. No database gets them by itself: seeding (`seed_if_empty`, which fills only the default profile) skips challenge items, and a seed file that holds nothing else, so there is no `Programming > Challenges` topic until one is added. Databases made before this keep the ones they were seeded with. Reference solutions exist only in `crates/runner/tests/seed_challenges.rs`.
 
@@ -12,7 +12,7 @@ Challenges are never drilled or examined and never get a schedule.
 
 ## Adding examples
 
-**Add example challenges** on the Challenges page opens a dialog (`ChallengePicker.svelte`) that lists the shipped challenges by the topic they go to, with difficulty and tags. Nothing is ticked at the start; there is a box for all and one for each topic. A challenge whose `key` any item already has, in any topic and of any kind, is shown as **In your library** and cannot be chosen.
+**Add example coding challenges** on the Coding challenges page opens a dialog (`ChallengePicker.svelte`) that lists the shipped challenges by the topic they go to, with difficulty and tags. Nothing is ticked at the start; there is a box for all and one for each topic. A challenge whose `key` any item already has, in any topic and of any kind, is shown as **In your library** and cannot be chosen.
 
 - `Db::example_challenges` sends key, title, difficulty, tags, topic and whether the key is taken. No prompt, starter code or test leaves the core here.
 - `Db::add_example_challenges` takes keys only. The content always comes from the app's own seed files, because the source `seed` marks it as shipped (below). More keys than there are shipped challenges, or one that is not exactly a shipped challenge's key, rejects the whole request before anything is written. Repeats count once and a taken key is skipped, so nothing is overwritten.
@@ -21,7 +21,7 @@ Challenges are never drilled or examined and never get a schedule.
 
 ## New challenges from an AI agent
 
-**New challenges from AI** on the Challenges page opens the Import screen with the Challenges category chosen (that choice is not remembered unless the user picks a category). The reply is pasted and checked like any import. An agent connected through [MCP](mcp.md) can also add them; the list reads again when it does.
+**New coding challenges from AI** on the Coding challenges page opens the Import screen with the Coding challenges category chosen (that choice is not remembered unless the user picks a category). The reply is pasted and checked like any import. An agent connected through [MCP](mcp.md) can also add them; the list reads again when it does.
 
 ## Values
 

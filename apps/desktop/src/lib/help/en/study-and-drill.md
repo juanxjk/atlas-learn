@@ -12,12 +12,12 @@
 2. For a card, write the **Front** and the **Back**. For a question, write the **Question** and each **Answer text**, mark the **Correct answer**, and say why each of the others is wrong.
 3. Choose **Save**.
 
-## Example challenges
+## Example coding challenges
 
 The app comes with example coding challenges. They are not in your topics until you choose them.
 
-1. Open **Study tools**, then **Challenges**.
-2. Choose **Add example challenges**.
+1. Open **Study tools**, then **Coding challenges**.
+2. Choose **Add example coding challenges**.
 3. Tick the ones you want. There is also a box that selects them all, and one for each topic.
 4. Confirm with the button that shows how many you picked.
 
