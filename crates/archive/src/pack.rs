@@ -9,6 +9,8 @@ use atlas_core::{Error, Result};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
+use crate::refuse_too_many_entries;
+
 fn failed(_: zip::result::ZipError) -> Error {
     Error::Rejected("the zip file could not be written".into())
 }
@@ -70,7 +72,10 @@ pub fn pack(folder: &Path, name: &str, parent: &Path) -> Result<PathBuf> {
 /// Reads every entry to its end, which checks its checksum, and compares its size.
 fn verify(zip: &Path, sizes: &[u64]) -> Result<()> {
     let bad = || Error::Rejected("the zip file did not pass its check".into());
-    let mut archive = ZipArchive::new(File::open(zip)?).map_err(|_| bad())?;
+    // The check unpacking runs first, so that nothing is written that it would refuse.
+    let mut file = File::open(zip)?;
+    refuse_too_many_entries(&mut file, sizes.len()).map_err(|_| bad())?;
+    let mut archive = ZipArchive::new(file).map_err(|_| bad())?;
     if archive.len() != sizes.len() {
         return Err(bad());
     }
