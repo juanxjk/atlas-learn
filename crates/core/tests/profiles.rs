@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use atlas_core::profiles::{DEFAULT_ID, Figures, MAX_NAME, Profiles, Session, stats};
+use atlas_core::profiles::{DEFAULT_ID, Figures, FolderMode, MAX_NAME, Profiles, Session, stats};
 use atlas_core::study::Prompt;
 use atlas_core::{Db, Error, ImportOptions};
 
@@ -591,6 +591,30 @@ fn a_profile_copied_again_after_losing_the_app_database_gets_no_agent_access() {
     fs::write(folder.profile_db(&old_id), b"not a database").unwrap();
     let access = folder.store().agents_access(&old_id).unwrap();
     assert_eq!((access.read, access.write), (false, false));
+}
+
+/// The default profile moved out of the data root leaves a folder there with no profile in it.
+#[test]
+fn a_moved_default_profile_and_a_lost_app_database_give_no_agent_access() {
+    for old in [false, true] {
+        let folder = Folder::new();
+        if old {
+            add(&mut Db::open(&folder.0.join("atlas.db")).unwrap());
+        }
+        let there = folder.0.join("elsewhere");
+        fs::create_dir_all(&there).unwrap();
+        let mut session = Session::start(folder.store(), NOW).unwrap();
+        session
+            .set_folder(DEFAULT_ID, Some(&there), FolderMode::Move, NOW)
+            .unwrap();
+        drop(session);
+        assert!(!folder.profile_db(DEFAULT_ID).exists());
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = fs::remove_file(folder.0.join(format!("atlas.app.db{suffix}")));
+        }
+        let access = folder.store().agents_access(DEFAULT_ID).unwrap();
+        assert_eq!((access.read, access.write), (false, false), "old: {old}");
+    }
 }
 
 #[test]

@@ -89,7 +89,7 @@ fn missing(conn: &Connection) -> Result<Vec<&'static str>> {
     ] {
         let found: bool = conn.query_row(
             "SELECT EXISTS (SELECT 1 FROM main.sqlite_schema
-             WHERE type = 'index' AND name = ?1 COLLATE NOCASE AND instr(sql, ?2) > 0)",
+             WHERE type = 'index' AND name = ?1 COLLATE NOCASE AND instr(lower(sql), lower(?2)) > 0)",
             [name, part],
             |r| r.get(0),
         )?;

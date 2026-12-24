@@ -53,10 +53,11 @@ export function earlierDraft(profile: string, id: number, current: string, langu
   for (const [key, text] of Object.entries(drafts.source)) {
     const of = partsOf(key);
     if (key === current || of?.profile !== profile || of.id !== id) continue;
-    if (of.language !== language && offered.includes(of.language)) continue;
+    const written = drafts.origin[key] ?? of.language;
+    if (written !== language && offered.includes(written)) continue;
     if (text === of.starter) continue;
     const at = drafts.edited[key] ?? 0;
-    if (at >= newest) [found, newest] = [{ key, language: drafts.origin[key] ?? of.language }, at];
+    if (at >= newest) [found, newest] = [{ key, language: written }, at];
   }
   return found;
 }

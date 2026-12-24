@@ -710,17 +710,20 @@ impl Profiles {
             && absent(self.root.join(DEFAULT_ID))
     }
 
-    /// The app database is new, yet an earlier one was here: a profile's folder is in the data
-    /// root, or the old registry was marked as imported. The agent switches were lost with it.
-    /// An interrupted first migration looks the same, and errs to the safe side.
+    /// The app database is new, yet an earlier one was here: the data root has something under a
+    /// profile's id, or the old registry was marked as imported. The agent switches were lost with
+    /// it. Whatever is under the id counts, also a folder the profile was moved out of. An
+    /// interrupted first migration looks the same, and, like a data root that cannot be read, errs
+    /// to the safe side.
     fn was_migrated_before(&self) -> bool {
-        self.beside(".profiles.json.migrated").exists()
-            || fs::read_dir(&self.root).is_ok_and(|entries| {
-                entries.filter_map(|e| e.ok()).any(|e| {
-                    e.file_name().to_str().is_some_and(is_id)
-                        && profile_folder::holds_profile(&e.path())
-                })
-            })
+        if self.beside(".profiles.json.migrated").exists() {
+            return true;
+        }
+        match fs::read_dir(&self.root) {
+            Ok(mut entries) => entries
+                .any(|entry| entry.map_or(true, |e| e.file_name().to_str().is_some_and(is_id))),
+            Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+        }
     }
 
     /// One old database into its folder in the data root.

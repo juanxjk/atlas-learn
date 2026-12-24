@@ -74,4 +74,14 @@ describe("challenge drafts", () => {
     useEarlier(lua, js, "new");
     expect(Object.values(drafts.source).sort()).toEqual(["js code", "lua code", "old js"]);
   });
+
+  it("offers code carried into another language where its own language is", () => {
+    const lua = draftKey("p", 5, 1, "lua", "old");
+    const js = draftKey("p", 5, 2, "javascript", "new");
+    type(lua, "lua code", "old");
+    useEarlier(lua, js, "new");
+    const both = draftKey("p", 5, 3, "lua", "third");
+    expect(earlierDraft("p", 5, both, "lua", ["lua", "javascript"])).toEqual({ key: js, language: "lua" });
+    expect(earlierDraft("p", 5, draftKey("p", 5, 3, "javascript", "third"), "javascript", ["lua", "javascript"])).toBeNull();
+  });
 });

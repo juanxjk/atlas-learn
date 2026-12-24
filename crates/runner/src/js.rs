@@ -43,7 +43,7 @@ const CONSOLE: &str = r#"(emit, limit) => {
 }"#;
 
 /// The interpreter's memory limit, kept here and not by the engine so that running out can be
-/// seen afterwards. The engine's error cannot be caught by `try`, yet it can turn into a
+/// seen afterwards. The engine's error usually cannot be caught by `try`, and it can turn into a
 /// rejection that the script handles, or be lost when a promise reaction fails to queue, and the
 /// engine does not tell that it ever refused.
 struct Capped {
