@@ -135,6 +135,16 @@ impl Db {
         self.create(topic, &item, now)
     }
 
+    /// Stores a new card or question written in the app. Any key it carries is dropped.
+    pub fn create_item(&mut self, topic: i64, item: Item, now: i64) -> Result<i64> {
+        if !matches!(item, Item::Card { .. } | Item::MultipleChoice { .. }) {
+            return Err(Error::Rejected(
+                "only cards and questions can be created here".into(),
+            ));
+        }
+        self.create(topic, &item, now)
+    }
+
     /// A code item with its files, which listings leave out, and whether it started in the app.
     pub fn code_item(&self, id: i64) -> Result<CodeItem> {
         let found = self

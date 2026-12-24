@@ -30,6 +30,12 @@ export function emptyOption(options: DraftOption[]): DraftOption {
   return { id: Math.max(-1, ...options.map((o) => o.id)) + 1, text: "", correct: false, explanation: "" };
 }
 
+/** What a new card or question opens with. A question starts with the fewest options it may have. */
+export function blankItem(type: Editable["type"]): Editable {
+  if (type === "card") return { type, tags: [], front: "", back: "" };
+  return { type, tags: [], prompt: "", options: Array.from({ length: MIN_OPTIONS }, () => ({ text: "", correct: false })) };
+}
+
 /** `original` is what the editor opened. Validation is left to the backend. */
 export function fromDraft(draft: Draft, original: Editable): Editable {
   // A stored tag may hold a comma, so untouched tags are not split again.

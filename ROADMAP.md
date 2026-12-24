@@ -21,7 +21,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] License texts shipped with the app, with every bundled font checked
 - [ ] Settle what cannot easily change later: import format versions, the data format and the app's identifier
 - [ ] A security policy, install steps for unsigned builds, checksums and a link to releases
-- [ ] Create cards and questions by hand
+- [x] Create cards and questions by hand
 - [x] A warning before leaving an exam in progress
 
 ## Version 0.2

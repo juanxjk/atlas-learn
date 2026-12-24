@@ -6,6 +6,12 @@
 - Um desafio ali mostra as chamadas e os resultados de exemplo, e quantos testes são ocultos. Escolha **Abrir desafio** para resolvê-lo.
 - Escolha **Editar** em um item para alterá-lo e depois **Salvar**.
 
+## Criar um cartão ou uma questão
+
+1. Abra um tópico e escolha **Novo cartão** ou **Nova questão**.
+2. Em um cartão, escreva a **Frente** e o **Verso**. Em uma questão, escreva a **Questão** e cada **Texto da resposta**, marque a **Resposta correta** e diga por que cada uma das outras está errada.
+3. Escolha **Salvar**.
+
 ## Desafios de exemplo
 
 O app vem com desafios de código de exemplo. Eles não ficam nos seus tópicos até você escolher.

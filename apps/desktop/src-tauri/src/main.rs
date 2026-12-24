@@ -535,6 +535,11 @@ fn update_item(app: State<App>, profile: String, id: i64, revision: i64, item: I
 }
 
 #[tauri::command(async)]
+fn create_item(app: State<App>, profile: String, topic: i64, item: Item) -> Reply<i64> {
+    app.with(&profile, |db| db.create_item(topic, item, now()))
+}
+
+#[tauri::command(async)]
 fn code_item(app: State<App>, profile: String, id: i64) -> Reply<CodeItem> {
     app.with(&profile, |db| db.code_item(id))
 }
@@ -1017,6 +1022,7 @@ fn main() {
             code_item,
             note_own,
             create_code,
+            create_item,
             run_script,
             stop_script,
             challenges,
