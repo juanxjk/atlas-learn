@@ -27,7 +27,7 @@ pub(crate) const OLDEST_SCHEMA_VERSION: i64 = 1;
 fn ensure_topic_position(conn: &Connection) -> Result<()> {
     let has = |conn: &Connection| -> Result<bool> {
         Ok(conn.query_row(
-            "SELECT count(*) FROM pragma_table_info('topics') WHERE name = 'position'",
+            "SELECT count(*) FROM pragma_table_info('topics') WHERE name = 'position' COLLATE NOCASE",
             [],
             |r| r.get::<_, i64>(0),
         )? > 0)
@@ -87,7 +87,7 @@ fn ensure_highlight_columns(conn: &Connection) -> Result<()> {
         }
         Ok(HIGHLIGHT_COLUMNS
             .iter()
-            .filter(|(name, _)| !names.iter().any(|n| n == name))
+            .filter(|(name, _)| !names.iter().any(|n| n.eq_ignore_ascii_case(name)))
             .map(|(_, add)| *add)
             .collect())
     };
@@ -142,7 +142,7 @@ fn ensure_exam_settings(conn: &Connection) -> Result<()> {
     let missing = |conn: &Connection| -> Result<Vec<&'static str>> {
         let mut statement = conn.prepare(
             "SELECT name FROM pragma_table_info('exams') UNION ALL
-             SELECT name FROM main.sqlite_schema WHERE name IN ('exam_topics', 'exam_topics_topic')",
+             SELECT name FROM main.sqlite_schema WHERE name COLLATE NOCASE IN ('exam_topics', 'exam_topics_topic')",
         )?;
         let names: Vec<String> = statement
             .query_map([], |r| r.get(0))?
@@ -2255,6 +2255,32 @@ mod topic_position_tests {
         let db = Db::open(&path).unwrap();
         assert_eq!(columns(&db.conn).len(), 5);
         assert_eq!(db.highlight_notes(note).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn names_written_in_another_case_are_not_added_again() {
+        let (head, highlights) = SCHEMA.split_once("CREATE TABLE highlight_notes").unwrap();
+        let schema = format!(
+            "{head}CREATE TABLE highlight_notes{}",
+            highlights
+                .replacen(" status TEXT", " Status TEXT", 1)
+                .replacen(" card_key TEXT", " Card_Key TEXT", 1)
+        )
+        .replace("position INTEGER", "Position INTEGER")
+        .replace("trash_id INTEGER", "Trash_Id INTEGER")
+        .replace("CREATE TABLE trash (", "CREATE TABLE Trash (")
+        .replace("CREATE TABLE item_ids (", "CREATE TABLE Item_Ids (")
+        .replace("CREATE TABLE exam_topics (", "CREATE TABLE Exam_Topics (")
+        .replace("INDEX exam_topics_topic", "INDEX Exam_Topics_Topic");
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(&schema).unwrap();
+        conn.pragma_update(None, "user_version", SCHEMA_VERSION)
+            .unwrap();
+        for name in ["Status", "Card_Key"] {
+            assert!(columns(&conn).iter().any(|n| n == name), "{name}");
+        }
+        let db = Db::init(conn, None).unwrap();
+        assert_eq!(columns(&db.conn).len(), 5);
     }
 
     #[test]

@@ -128,6 +128,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 ### Fixed
 
 - "Use my earlier code" no longer files the code it replaces under the wrong language.
+- A profile whose database writes a column or table name in another letter case now opens instead of failing.
 
 - A JavaScript run whose promise fails, for one by running out of memory, is reported as an error, not a success.
 - A challenge solution you typed is kept when the challenge is replaced, and you can take it back.

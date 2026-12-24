@@ -1434,7 +1434,7 @@ pub(crate) fn count(conn: &mut Connection) -> Result<Option<Figures>> {
     // A file that was not opened since the trash existed has no such column, and no trash.
     let live = |table: &str| -> Result<&'static str> {
         let has: bool = tx.query_row(
-            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'trash_id')",
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'trash_id' COLLATE NOCASE)",
             [table],
             |r| r.get(0),
         )?;
