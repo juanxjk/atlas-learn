@@ -18,7 +18,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] A redesigned Import screen that is easier to follow
 - [x] Keep the settings of each exam, so a later score history can include it
 - [x] Back up a profile and restore it
-- [ ] License texts shipped with the app, with every bundled font checked
+- [x] License texts shipped with the app, with every bundled font checked
 - [ ] Settle what cannot easily change later: import format versions, the data format and the app's identifier
 - [ ] A security policy, install steps for unsigned builds, checksums and a link to releases
 - [x] Create cards and questions by hand

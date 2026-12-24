@@ -4,7 +4,7 @@ En un desafío escribes una función, en Lua o JavaScript, y la app comprueba co
 
 ## Encuentra un desafío
 
-1. Abre **Herramientas de estudio** y después **Desafíos**. Para tener algunos, elige **Añadir desafíos de ejemplo**.
+1. Abre **Herramientas de estudio** y después **Desafíos**. Para tener algunos, elige **Añadir desafíos de ejemplo**. Para desafíos nuevos hechos por un agente de IA, elige **Desafíos nuevos con IA** (mira la guía sobre importar desde un agente de IA).
 2. Filtra la lista con **Dificultad** o **Solo los no resueltos**.
 3. Elige un desafío para abrirlo. También puedes abrirlo desde su tema.
 
