@@ -30,3 +30,8 @@ Você pode pular o título. A nota passa a ter o nome da primeira linha do texto
 
 - Se você fechar o app com algo não salvo, ele pergunta antes. Escolha **Continuar editando** para voltar ou **Fechar sem salvar**.
 - No Mac, encerrar pelo menu do app também pergunta, mas encerrar pelo Dock, sair da sessão ou desligar não pergunta.
+
+## Excluir e restaurar
+
+- Para excluir uma nota, escolha o botão da lixeira nela. Ela vai para a **Lixeira**, e **Desfazer** aparece onde ela estava. Cartões, perguntas, desafios, desenhos e itens de código são excluídos do mesmo jeito.
+- Excluir mantém o texto, o histórico de revisões e os destaques do item. Abra a **Lixeira** na barra lateral e escolha **Restaurar** para trazê-lo de volta.

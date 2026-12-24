@@ -30,3 +30,8 @@ You can skip the title. The note is then named after the first line of its text,
 
 - If you close the app while something is not saved, it asks first. Choose **Keep editing** to go back, or **Close without saving**.
 - On a Mac, Quit in the app's menu asks too, but quitting from the Dock, logging out or shutting down does not.
+
+## Delete and restore
+
+- To delete a note, choose the trash can button on it. It moves to the **Trash**, and **Undo** appears where it was. Cards, questions, challenges, drawings and code items are deleted the same way.
+- Deleting keeps the item's text, review history and highlights. Open **Trash** in the sidebar and choose **Restore** to bring it back.

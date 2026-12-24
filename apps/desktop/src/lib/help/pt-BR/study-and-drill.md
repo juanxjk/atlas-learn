@@ -33,3 +33,7 @@ O app usa suas respostas para decidir quando mostrar cada item de novo.
 
 - Sessões curtas e regulares funcionam melhor do que uma só longa.
 - As teclas aparecem ao lado dos botões, para você praticar sem o mouse.
+
+## Itens excluídos
+
+Os itens na **Lixeira** não aparecem nos tópicos, na busca, nos treinos nem em provas novas, e os agentes não os veem. Ao restaurar um deles, o agendamento está como você deixou.

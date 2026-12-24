@@ -30,3 +30,8 @@ Puedes omitir el título. La nota se llamará como la primera línea de su texto
 
 - Si cierras la app con algo sin guardar, antes te pregunta. Elige **Seguir editando** para volver o **Cerrar sin guardar**.
 - En un Mac, salir desde el menú de la app también pregunta, pero salir desde el Dock, cerrar la sesión o apagar no pregunta.
+
+## Eliminar y restaurar
+
+- Para eliminar una nota, elige el botón de la papelera en ella. Pasa a la **Papelera**, y **Deshacer** aparece donde estaba. Las tarjetas, preguntas, desafíos, dibujos y elementos de código se eliminan igual.
+- Eliminar conserva el texto, el historial de repasos y los resaltados del elemento. Abre la **Papelera** en la barra lateral y elige **Restaurar** para recuperarlo.

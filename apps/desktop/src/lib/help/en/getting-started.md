@@ -20,3 +20,8 @@ Atlas Learn is an app for studying with notes, quick cards and multiple-choice q
 - **Settings** holds your preferences, such as the language.
 - **Help** is this section, and it works without an internet connection.
 - Press `Cmd+K` (Mac) or `Ctrl+K` (Windows and Linux) to open the command picker. Type to find a screen, a topic or an action, then press Enter.
+
+## Delete a topic
+
+- Open the “…” menu of a topic and choose **Delete…**. Choose **Move everything to the Trash** to take the topic, its subtopics and their items there, or **Move the content to another topic** to remove only the topic. The second choice cannot be undone.
+- In the **Trash**, **Restore** brings something back. **Delete permanently** and **Empty Trash** remove it for good, with its review and exam history.

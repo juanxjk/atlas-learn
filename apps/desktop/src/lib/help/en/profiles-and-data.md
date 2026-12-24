@@ -25,3 +25,8 @@ The app goes online only in the cases below. The site it contacts sees your netw
 - Opening your browser: a Dailymotion video, and the pages of the project and its author on GitHub.
 
 The app calls no AI. An AI agent that you connect, or a chat that you paste into, can send what it reads or what you paste to its own service.
+
+## Where deleted things are
+
+- What you delete stays in the profile's **Trash** until you choose **Delete permanently** or **Empty Trash**. Nothing is emptied on its own.
+- Permanent deletion does not reach copies made before it: backup copies in the profile's folder, folders you copied, exports, or copies another program made. They can still hold the text.

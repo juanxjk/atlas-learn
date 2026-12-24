@@ -33,3 +33,7 @@ La app usa tus respuestas para decidir cuándo mostrar cada elemento otra vez.
 
 - Las sesiones cortas y regulares funcionan mejor que una sola larga.
 - Las teclas se muestran junto a los botones, para que practiques sin el ratón.
+
+## Elementos eliminados
+
+Los elementos en la **Papelera** no aparecen en los temas, la búsqueda, los repasos ni los exámenes nuevos, y los agentes no los ven. Al restaurar uno, su programación está como la dejaste.
