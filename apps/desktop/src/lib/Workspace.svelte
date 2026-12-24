@@ -129,9 +129,10 @@
     select(id);
   }
 
-  // Moving or removing the shown topic would close the editor, so ask first.
+  // Moving or removing the shown topic would close the editor, so ask first. An exam is lost only when
+  // the open topic is merged or deleted, alone or with a parent.
   const act = (mode: "move" | "merge" | "delete", topic: Topic) =>
-    leave(() => (dialog = { mode, topic }), true);
+    leave(() => (dialog = { mode, topic }), !(unsaved.exam && mode !== "move" && within(topic.id)));
 
   /** The Trash entry of the topic just deleted, offered back while its notice is on screen. */
   let undoable = $state<{ entry: number; notice: string } | null>(null);
@@ -146,7 +147,8 @@
 
   async function changed(id: number | null, message: string, trashed?: number) {
     const gone = dialog?.topic.id;
-    const deleting = dialog?.mode === "delete";
+    const mode = dialog?.mode;
+    const deleting = mode === "delete";
     dialog = null;
     notice = message;
     // The Trash screen has its own way back, and lists what was just deleted.
@@ -154,8 +156,10 @@
     // Whatever was deleted from under the open topic must leave its list too. A topic deleted
     // elsewhere leaves the screen alone, so a drill or an exam in progress goes on.
     const touched = gone !== undefined && (trashed === undefined || within(gone));
-    // A deletion that does not take the open topic away leaves it open.
-    if (!deleting || gone === undefined || selected === null || selected === gone || ancestors(topics, selected).includes(gone)) selected = id;
+    // A deletion that does not take the open topic away leaves it open. So does any change under a running
+    // exam that keeps its topic, since opening another one would end the exam.
+    const stays = unsaved.exam ? mode === "move" || !(gone !== undefined && within(gone)) : deleting && gone !== undefined && selected !== null && !within(gone);
+    if (!stays) selected = id;
     if (deleting) {
       removals += 1;
       if (touched) reloads += 1;
@@ -364,10 +368,10 @@
   <main class="min-w-0 overflow-auto px-4 pb-8 pt-3 min-[820px]:px-8 min-[820px]:pb-12 min-[820px]:pt-4">
     {#if unsaved.pending}
       <div class="panel confirm sticky top-0 z-10 flex items-center justify-between border-bad" role="alertdialog" aria-label={t("unsaved.label")}>
-        <span>{t(unsaved.pasted && !unsaved.dirty ? "unsaved.pasted" : "unsaved.question")}</span>
+        <span>{t(unsaved.exam ? "unsaved.exam" : unsaved.pasted && !unsaved.dirty ? "unsaved.pasted" : "unsaved.question")}</span>
         <div class="flex items-center gap-2">
-          <button class="btn" onclick={() => (unsaved.pending = null)}>{t("unsaved.keep")}</button>
-          <button class="btn-primary" onclick={discard}>{t("unsaved.discard")}</button>
+          <button class="btn" onclick={() => (unsaved.pending = null)}>{t(unsaved.exam ? "unsaved.stay" : "unsaved.keep")}</button>
+          <button class="btn-primary" onclick={discard}>{t(unsaved.exam ? "unsaved.leaveExam" : "unsaved.discard")}</button>
         </div>
       </div>
     {/if}
