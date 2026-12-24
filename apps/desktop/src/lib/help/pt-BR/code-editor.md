@@ -37,5 +37,6 @@
 
 - Aperte **Adicionar arquivo** para outro arquivo. Dê um duplo clique em uma aba, ou aperte `F2`, para renomeá-la. Use a cruz ao lado de uma aba, ou aperte `Delete` nela, para fechá-la. O app pergunta antes, e nada é definitivo até você salvar.
 - **Ocultar detalhes** recolhe o título, a descrição e as tags para dar mais espaço ao código, e **Mostrar detalhes** os traz de volta.
+- Um arquivo que mistura tipos de quebra de linha abre somente para leitura e é salvo sem mudanças.
 - Embaixo do editor você vê a linguagem, a linha e a coluna, o tamanho e um interruptor **Quebrar linhas**. Aperte Cmd ou Ctrl com + ou - dentro do editor para mudar o tamanho do texto.
 - Aperte Cmd ou Ctrl + F dentro do editor para buscar, e Tab para indentar. Para sair do editor pelo teclado, aperte Esc e depois Tab.
