@@ -37,6 +37,8 @@ pub const MAX_NESTING: usize = 6;
 /// Bytes of the arguments and expected value of one test, as JSON.
 pub const MAX_TEST_BYTES: usize = 4_000;
 /// The largest whole number both Lua and JavaScript hold exactly.
+/// The import format version this build reads and writes.
+const VERSION: u32 = 1;
 const MAX_NUMBER: u64 = (1 << 53) - 1;
 /// Words that cannot name a function in Lua or in JavaScript.
 const RESERVED: &str = "and arguments async await break case catch class const continue \
@@ -431,6 +433,26 @@ fn not_json(text: &str, candidate: &str) -> crate::Error {
     }
 }
 
+/// Read before the strict types: a newer version may have fields and item types this one does not
+/// know, and it has to be told apart from a mistake in this version's format.
+fn refuse_newer(json: &str) -> crate::Result<()> {
+    #[derive(Deserialize)]
+    struct Probe {
+        version: Option<serde_json::Value>,
+    }
+    // Anything that cannot be probed is left to the strict reading, which says what is wrong.
+    let found = serde_json::from_str::<Probe>(json)
+        .ok()
+        .and_then(|p| p.version)
+        .and_then(|v| v.as_u64());
+    match found {
+        Some(n) if n > u64::from(VERSION) => Err(crate::Error::Rejected(format!(
+            "this content uses format version {n}, which needs a newer version of the app; update the app, or ask your AI for version {VERSION}"
+        ))),
+        _ => Ok(()),
+    }
+}
+
 /// Parses and validates a payload, reporting every problem found.
 pub fn parse(json: &str) -> crate::Result<Payload> {
     if json.len() > MAX_PAYLOAD_BYTES {
@@ -438,11 +460,12 @@ pub fn parse(json: &str) -> crate::Result<Payload> {
             "the content is larger than {MAX_PAYLOAD_BYTES} bytes; split it into several imports"
         )]));
     }
+    refuse_newer(json)?;
     let mut payload: Payload =
         serde_json::from_str(json).map_err(|e| crate::Error::Invalid(vec![e.to_string()]))?;
     let mut check = Check::default();
 
-    if payload.version != 1 {
+    if payload.version != VERSION {
         check.fail("version", "only version 1 is supported");
     }
     if payload.topic.is_empty() || payload.topic.len() > MAX_DEPTH {

@@ -332,6 +332,16 @@ pub(crate) fn unix_now() -> i64 {
 const KEEP_SNAPSHOTS: usize = 3;
 
 /// The time in the name of a snapshot of the database called `stem`, or `None` for any other file.
+/// For a database of a newer version, about to be refused: closing the connection then leaves its
+/// log beside it instead of moving it into the file.
+pub(crate) fn leave_untouched(conn: &Connection) -> Result<()> {
+    conn.set_db_config(
+        rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
+        true,
+    )?;
+    Ok(())
+}
+
 /// Names are `<stem>-v<schema version>-<time, 20 digits>.db`.
 fn snapshot_time(name: &str, stem: &str) -> Option<u128> {
     let rest = name
@@ -468,8 +478,9 @@ impl Db {
             )));
         }
         if version > SCHEMA_VERSION {
+            leave_untouched(&conn)?;
             return Err(Error::Rejected(format!(
-                "this profile was written by a newer Atlas Learn (schema version {version}); update this program to match the app"
+                "this profile was written by a newer version of the app (schema version {version}); update this program to match the app"
             )));
         }
         if crate::trash::needs_repair(&conn)? {
@@ -522,6 +533,14 @@ impl Db {
         // defensive mode blocks the ways a crafted file could damage itself or the process.
         conn.pragma_update(None, "trusted_schema", false)?;
         conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
+        // Before anything that writes, the change of journal mode included.
+        let found: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if found > SCHEMA_VERSION {
+            leave_untouched(&conn)?;
+            return Err(Error::Rejected(
+                "this profile was written by a newer version of the app".into(),
+            ));
+        }
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;

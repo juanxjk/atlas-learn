@@ -343,7 +343,7 @@ fn invalid_payloads_give_the_same_problems_as_the_app() {
     let s = scratch();
     let corpus = [
         json!({ "version": 1, "topic": ["T"], "items": [] }),
-        json!({ "version": 2, "topic": ["T"], "items": [card("a", "x")] }),
+        json!({ "version": 0, "topic": ["T"], "items": [card("a", "x")] }),
         json!({ "version": 1, "topic": [], "items": [card("a", "x")] }),
         json!({ "version": 1, "topic": ["T"], "items": [{ "type": "card", "front": "", "back": "b" }] }),
         json!({ "version": 1, "topic": ["T"], "items": [card("a", "x"), card("a", "y")] }),

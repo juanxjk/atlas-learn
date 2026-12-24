@@ -310,6 +310,7 @@ impl Session {
         let registry = self.store.load()?;
         let profile = find(&registry, id)?.clone();
         let current = self.store.folder_of(&profile);
+        profile_folder::refuse_newer(&current)?;
         let target = self.store.target_folder(&registry, &profile, folder)?;
         // Compared in canonical form: a data root may sit behind a symbolic link.
         if fs::canonicalize(&current).is_ok_and(|c| c == target) {
@@ -497,6 +498,11 @@ impl Profiles {
         // and no stored switch reads as on.
         conn.execute_batch("BEGIN")?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if version > app_db::VERSION {
+            return Err(Error::Rejected(
+                "the list of profiles was written by a newer version of the app".into(),
+            ));
+        }
         if version != app_db::VERSION {
             return Err(Error::Rejected(
                 "the list of profiles was written by a different version of Atlas Learn".into(),
@@ -651,7 +657,10 @@ impl Profiles {
                 let source = self.legacy_path(&profile.id);
                 // A folder of ours that already holds this profile means the list was lost, not the
                 // data: it is adopted as it is, never overwritten with the older copy.
-                let adopt = self.adoptable(&self.root.join(&profile.id), &profile.id);
+                // One that a newer version wrote is left as it is too, and refused when opened.
+                let own = self.root.join(&profile.id);
+                let adopt =
+                    self.adoptable(&own, &profile.id) || profile_folder::holds_newer(&own);
                 if !adopt
                     && source.is_file()
                     && let Err(error) = self.copy_legacy(&source, profile)
@@ -798,6 +807,7 @@ impl Profiles {
         let registry = self.load()?;
         let profile = find(&registry, id)?.clone();
         let folder = self.folder_of(&profile);
+        profile_folder::refuse_newer(&folder)?;
         Ok((profile, folder))
     }
 

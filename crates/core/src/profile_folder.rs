@@ -83,6 +83,44 @@ pub(crate) fn read_small(path: &Path, limit: u64) -> std::io::Result<Option<Vec<
     Ok((bytes.len() as u64 <= limit).then_some(bytes))
 }
 
+fn newer() -> Error {
+    Error::Rejected("this profile was written by a newer version of the app".into())
+}
+
+fn is_newer(manifest: &serde_json::Value) -> bool {
+    let version = manifest.get("version").or_else(|| manifest.get("format"));
+    version
+        .and_then(|v| v.as_u64())
+        .is_some_and(|v| v > VERSION)
+}
+
+/// The manifest as JSON, whatever it holds. `None` when it cannot be read as JSON.
+fn manifest_value(folder: &Path) -> Option<serde_json::Value> {
+    let bytes = read_small(&folder.join(MANIFEST_FILE), MAX_MANIFEST).ok()??;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// Refuses a folder whose manifest is of a newer version. One that is missing or cannot be read
+/// passes: a listed profile opens without it.
+pub(crate) fn refuse_newer(folder: &Path) -> Result<()> {
+    match manifest_value(folder) {
+        Some(value) if is_newer(&value) => Err(newer()),
+        _ => Ok(()),
+    }
+}
+
+/// The manifest or the database says a newer version wrote this folder.
+pub(crate) fn holds_newer(folder: &Path) -> bool {
+    let database = db_path(folder);
+    refuse_newer(folder).is_err()
+        || (is_plain_file(&database)
+            && Connection::open_with_flags(&database, OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .and_then(|conn| {
+                    conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
+                })
+                .is_ok_and(|version| version > SCHEMA_VERSION))
+}
+
 /// `None` when there is no manifest. A newer `format` is refused.
 pub fn read_manifest(folder: &Path) -> Result<Option<Manifest>> {
     let not_a_profile = || Error::Rejected("that folder does not hold a profile".into());
@@ -93,23 +131,46 @@ pub fn read_manifest(folder: &Path) -> Result<Option<Manifest>> {
         Err(e) => return Err(e.into()),
     };
     let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| not_a_profile())?;
-    let version = value.get("version").or_else(|| value.get("format"));
-    if version
-        .and_then(|v| v.as_u64())
-        .is_some_and(|v| v > VERSION)
-    {
-        return Err(Error::Rejected(
-            "this profile was written by a newer version of the app".into(),
-        ));
+    if is_newer(&value) {
+        return Err(newer());
     }
     let manifest: Manifest = serde_json::from_value(value).map_err(|_| not_a_profile())?;
     Ok(Some(manifest))
 }
 
+/// The bytes to write in `folder`. Fields of the manifest already there that this version does not
+/// know are kept, and a newer manifest is never written over.
+fn manifest_bytes(folder: &Path, manifest: &Manifest) -> Result<Vec<u8>> {
+    let kept = match manifest_value(folder) {
+        Some(value) if is_newer(&value) => return Err(newer()),
+        Some(serde_json::Value::Object(mut fields)) => {
+            for known in ["version", "format", "id", "name"] {
+                fields.remove(known);
+            }
+            fields
+        }
+        _ => serde_json::Map::new(),
+    };
+    if kept.is_empty() {
+        return Ok(serde_json::to_vec_pretty(manifest)?);
+    }
+    let mut value = serde_json::to_value(manifest)?;
+    if let Some(fields) = value.as_object_mut() {
+        fields.extend(kept);
+    }
+    let pretty = serde_json::to_vec_pretty(&value)?;
+    // Indented, a manifest near the limit would no longer be read.
+    if pretty.len() as u64 <= MAX_MANIFEST {
+        Ok(pretty)
+    } else {
+        Ok(serde_json::to_vec(&value)?)
+    }
+}
+
 pub fn write_manifest(folder: &Path, manifest: &Manifest) -> Result<()> {
     replace_file(
         &folder.join(MANIFEST_FILE),
-        &serde_json::to_vec_pretty(manifest)?,
+        &manifest_bytes(folder, manifest)?,
     )
 }
 
@@ -142,9 +203,10 @@ pub fn copy_into(
         })?;
         made.push(db);
         let manifest_path = to.join(MANIFEST_FILE);
+        let bytes = manifest_bytes(from.unwrap_or(to), manifest)?;
         write_then_place(&manifest_path, |_, file| {
             use std::io::Write;
-            Ok(file.write_all(&serde_json::to_vec_pretty(manifest)?)?)
+            Ok(file.write_all(&bytes)?)
         })?;
         made.push(manifest_path);
         match from {
