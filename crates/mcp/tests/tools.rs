@@ -680,6 +680,36 @@ fn nothing_in_the_trash_reaches_an_agent() {
 }
 
 #[test]
+fn a_challenge_follows_the_write_default_and_the_trash() {
+    let s = scratch();
+    let challenge = json!({
+        "type": "challenge", "key": "zzsum", "title": "zzsum", "difficulty": "easy", "prompt": "Add.",
+        "function": "sum_list",
+        "starter": { "lua": "function sum_list(n)\nend\n" },
+        "tests": [{ "args": [[1, 2]], "expected": 3 }]
+    });
+    let content = payload(&["T"], json!([challenge]));
+    let write = |on| set_access(&s, None, Some(on));
+    write(false);
+    let error = import(&s, content.clone(), json!({ "create_topics": true })).unwrap_err();
+    assert_eq!(error.code, "agents_disabled");
+    write(true);
+    import(&s, content, json!({ "create_topics": true })).unwrap();
+
+    let profile = Profiles::new(s.config.main_db.clone())
+        .unwrap()
+        .resolve_shared(s.config.profile_id.as_deref())
+        .unwrap();
+    let mut db = atlas_core::Db::open(&profile.db).unwrap();
+    let topic = db.topics(0).unwrap()[0].id;
+    let id = db.items(topic).unwrap()[0].id;
+    db.trash_item(id, 1).unwrap();
+    drop(db);
+    let found = run(&s, "search_items", json!({ "query": "zzsum" })).unwrap();
+    assert_eq!(found["results"], json!([]));
+}
+
+#[test]
 fn the_default_profile_of_a_new_install_refuses_an_import() {
     let s = scratch();
     let main = s.dir.join("new.db");
