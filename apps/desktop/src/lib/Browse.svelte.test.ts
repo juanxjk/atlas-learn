@@ -24,6 +24,7 @@ const api = {
   highlightNotes: vi.fn(async () => []),
   drawing: vi.fn(async () => ({ scene: "{}" })),
   importExcalidraw: vi.fn(async () => 4),
+  createItem: vi.fn(async () => 9),
   setLearned: vi.fn(async (ids: number[], learned: boolean) => {
     stored = stored.map((item) => (ids.includes(item.id) ? { ...item, learned_at: learned ? 1 : null } : item));
   }),
@@ -338,5 +339,32 @@ describe("the filter of the topic", () => {
     expect(target.querySelector('input[type="search"]')).toBeNull();
     // A single learned item can still be hidden and brought back.
     expect(target.querySelector('input[type="checkbox"]')).not.toBeNull();
+  });
+});
+
+describe("new card and new question", () => {
+  it("open their editor, and Cancel returns to the list", async () => {
+    const target = await open();
+    for (const name of [/^New card$/, /^New question$/]) {
+      press(target, new RegExp(name.source.slice(1, -1)));
+      expect(target.querySelector("h3")!.textContent).toMatch(name);
+      press(target, /Cancel/);
+      expect(article(target, 1)).not.toBeNull();
+    }
+  });
+
+  it("clears the filter after a save, so the new item is in sight", async () => {
+    const target = await open();
+    const filter = () => target.querySelector<HTMLInputElement>("input[type=search], input[type=text]")!;
+    filter().value = "Note 1";
+    filter().dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(article(target, 2)).toBeNull();
+    press(target, /New card/);
+    press(target, /Save/);
+    await settle();
+    expect(api.createItem).toHaveBeenCalledWith(1, { type: "card", tags: [], front: "", back: "" });
+    expect(filter().value).toBe("");
+    expect(article(target, 2)).not.toBeNull();
   });
 });

@@ -6,6 +6,12 @@
 - Un desafío muestra ahí las llamadas y los resultados de ejemplo, y cuántas pruebas están ocultas. Elige **Abrir desafío** para resolverlo.
 - Elige **Editar** en un elemento para cambiarlo y luego **Guardar**.
 
+## Crear una tarjeta o una pregunta
+
+1. Abre un tema y elige **Nueva tarjeta** o **Nueva pregunta**.
+2. En una tarjeta, escribe el **Frente** y el **Reverso**. En una pregunta, escribe la **Pregunta** y cada **Texto de la respuesta**, marca la **Respuesta correcta** y di por qué cada una de las otras está mal.
+3. Elige **Guardar**.
+
 ## Desafíos de ejemplo
 
 La app trae desafíos de código de ejemplo. No están en tus temas hasta que los eliges.
