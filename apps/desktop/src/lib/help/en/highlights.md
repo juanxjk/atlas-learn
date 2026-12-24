@@ -37,7 +37,7 @@ Every note can be highlighted: open a note, select some text and use the buttons
 
 ## Track what you know
 
-- To keep track of a word, select it and choose **To learn** for something you still want to learn, or **Known** for something you already know (or press `L` or `K`). Text that is not highlighted yet is highlighted with that status. Choosing the status a highlight already has takes it off, and the highlight stays.
+- To keep track of a word, select it and choose **To learn** for something you still want to learn, or **Known** for something you already know (or press `L` or `K`). Text that is not highlighted yet is highlighted with that status. Choosing the status a highlight already has takes it off, and the highlight stays. A selection over several lines, or around inline code or a link, becomes several highlights, and each gets the status.
 - To mark several words at once, select them and choose **Each word** (or press `W`): each word gets a highlight of its own, marked to learn. It is offered when the selection has two or more words and no highlight yet.
 - In a highlight's panel, choose its **Learning status**: **None**, **To learn** or **Known**. A dashed line under the words means you are still learning them, and a double line means you know them.
 - Above the text, the note counts your words: how many are known and how many are still to learn. A word highlighted more than once counts once.

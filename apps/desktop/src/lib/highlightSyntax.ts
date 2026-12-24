@@ -344,7 +344,7 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; fo
     }
   }
   // Link addresses, `<autolinks>` and bare addresses: `==` in them is part of the address.
-  for (const re of [/\]\([^)\n]*\)/g, /<[a-z][a-z0-9+.-]*:[^>\s]*>/gi, /\bhttps?:\/\/[^\s<>)]*/gi]) {
+  for (const re of [/\]\((?:(?:[^()\n]|\([^()\n]*\))*\)|[^)\n]*\))/g, /<[a-z][a-z0-9+.-]*:[^>\s]*>/gi, /\bhttps?:\/\/[^\s<>)]*/gi]) {
     re.lastIndex = 0;
     for (let m = re.exec(body); m; m = re.exec(body)) {
       const inside = formula[m.index];

@@ -5,8 +5,8 @@ import { type HighlightColor, MAX_MARKERS, formatAttributes, masks, newHighlight
 
 /** A highlight cut in two keeps its id on the first piece; the second gets a new one, and its note is a copy of the first one's. */
 export type Copy = { from: string; to: string };
-/** `at`: for a paint, where the first of what was painted starts in the text without marker syntax. */
-export type Edit = { ok: true; body: string; count: number; copies: Copy[]; at?: number } | { ok: false; reason: "none" | "limit" | "touching" | "invalid" };
+/** `starts`: for a paint, where each painted piece starts in the text without marker syntax. */
+export type Edit = { ok: true; body: string; count: number; copies: Copy[]; starts?: number[] } | { ok: false; reason: "none" | "limit" | "touching" | "invalid" };
 
 /** A highlight in the "plain" text: the source with every marker's `==` and attribute block taken out. */
 interface Span {
@@ -128,6 +128,8 @@ function pieces(plain: string, from: number, to: number, read = reading(plain)):
     while (b > a && /\s/.test(plain[b - 1])) b--;
     // A hard break written as a backslash at the end of a line is not text.
     if (b > a && plain[b - 1] === "\\" && (b === plain.length || plain[b] === "\n" || plain[b] === "\r")) b--;
+    // A link's opening bracket left at the end of a piece would be a highlight of nothing, and takes its note.
+    if (/^[^[\]\n]*\][([]/.test(plain.slice(b, b + 2000))) b -= /(?:\s*!?\[)+$/.exec(plain.slice(a, b))?.[0].length ?? 0;
     if (b > a) {
       // A marker cannot sit between a formula and a letter or digit (`$n$th`, `2$x$`): the piece takes them in.
       if (formula[a]) while (!code[a - 1] && isWord(plain[a - 1])) a--;
@@ -287,7 +289,7 @@ function paintPlain(plain: string, spans: Span[], ranges: [number, number][], co
     next.push(span);
   }
   const edit = build(plain, tidy(plain, next));
-  return edit.ok ? { ...edit, at: fresh[0].a } : edit;
+  return edit.ok ? { ...edit, starts: fresh.map((span) => span.a) } : edit;
 }
 
 /**

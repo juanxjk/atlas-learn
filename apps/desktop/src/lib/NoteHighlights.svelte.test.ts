@@ -1021,7 +1021,7 @@ describe("painting over highlights that keep something", () => {
   });
 
   it.each([
-    ["==a b c==\nnext line", "c", "next", /^==a b== ==c=={id=(\w+)}\n==next== line$/],
+    ["==a b c==\nnext line", "c", "next", /^==a b== ==c=={id=(\w+)}\n==next=={id=(\w+)} line$/],
     ["==1. tea pot=={id=bbbb} and more", "tea", "more", /^==1\.=={id=bbbb} ==tea pot and more=={id=(\w+)}$/],
   ])("Known gives the status to the newly painted highlight: %j", async (text, from, to, expected) => {
     api.highlightNotes.mockResolvedValueOnce([{ id: "bbbb", note: "mine" }]);
@@ -1032,9 +1032,9 @@ describe("painting over highlights that keep something", () => {
     await settle();
     const written = api.setHighlightNotes.mock.calls.flatMap((c) => c[1]);
     const body = lastBody()!;
-    const id = expected.exec(body)?.[1];
-    expect(id, body).toBeTruthy();
-    expect(written).toEqual([{ id, status: "known" }]);
+    const ids = expected.exec(body)?.slice(1);
+    expect(ids, body).toBeTruthy();
+    expect(written).toEqual(ids!.map((id) => ({ id, status: "known" })));
   });
 
   it("does nothing when the text changed while the question waited", async () => {
@@ -1135,5 +1135,101 @@ describe("a paragraph selected by a multi-click, as WebKit ends it", () => {
     await press(target, "Note");
     expect(lastBody()).toBe(`\`go\` ==calls it now.==\n\n${block}`);
     expect(toolbar(target)!.querySelector("input")).not.toBeNull();
+  });
+});
+
+describe("a selection that code or a link cuts into several highlights", () => {
+  const press = async (target: HTMLElement, label: string) => {
+    finish();
+    named(target, label).click();
+    await settle();
+    flushSync();
+  };
+  const statuses = () => api.setHighlightNotes.mock.calls.flatMap((c) => c[1] as unknown as { id: string; status: string }[]);
+
+  it("gives To learn to every piece, and takes it off all of them when pressed again", async () => {
+    const target = await open("use `x` here.");
+    selectText(target, "use", "here.");
+    await press(target, "To learn");
+    const ids = [...host.source.matchAll(/id=([a-z0-9]+)/g)].map((m) => m[1]);
+    expect(host.source).toBe(`==use=={id=${ids[0]}} \`x\` ==here.=={id=${ids[1]}}`);
+    expect(statuses()).toEqual(ids.map((id) => expect.objectContaining({ id, status: "study" })));
+    expect(change).toHaveBeenCalledTimes(1);
+
+    api.setHighlightNotes.mockClear();
+    selectText(target, "use", "here.");
+    await press(target, "To learn");
+    expect(host.source).toBe("==use== `x` ==here.==");
+    expect(statuses()).toEqual(ids.map((id) => expect.objectContaining({ id, status: "" })));
+  });
+
+  it("highlights a paragraph that ends in a link, and keeps punctuation alone out of the words", async () => {
+    const target = await open("See [docs](http://x.com).\n\nnext");
+    selectText(target, "See", ").");
+    await press(target, "Known");
+    expect(host.source).toMatch(/^==See \[docs==\{id=[a-z0-9]+\}\]\(http:\/\/x\.com\)==\.==\n\nnext$/);
+    expect(statuses()).toEqual([expect.objectContaining({ status: "known" })]);
+  });
+
+  it.each([
+    ["See [docs](http://x.com)", "==See [docs==](http://x.com)"],
+    ["- See [docs](http://x.com)", "- ==See [docs==](http://x.com)"],
+    ["## See [docs](http://x.com)", "## ==See [docs==](http://x.com)"],
+    ["[docs](http://x.com)", "[==docs==](http://x.com)"],
+    ["See http://x.com", "==See== http://x.com"],
+  ])("highlights %s", async (body, written) => {
+    const target = await open(body);
+    const block = target.querySelector<HTMLElement>(".md > *")!;
+    const range = document.createRange();
+    range.selectNodeContents(block);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    await press(target, "Highlight");
+    expect(host.source).toBe(written);
+  });
+});
+
+describe("edges of a status on several pieces", () => {
+  const press = async (target: HTMLElement, label: string) => {
+    finish();
+    named(target, label).click();
+    await settle();
+    flushSync();
+  };
+
+  it("sets the status of a piece whose id is repeated", async () => {
+    api.highlightNotes.mockResolvedValueOnce([{ id: "aaaa", note: "n", status: "study" } as { id: string; note: string }]);
+    const target = await open("==use=={id=aaaa} `x` ==tea=={id=aaaa}");
+    selectText(target, "use", "tea");
+    await press(target, "Known");
+    const rows = new Map<string, string>();
+    for (const c of api.setHighlightNotes.mock.calls.flatMap((c) => c[1] as unknown as { id: string; status: string }[])) rows.set(c.id, c.status);
+    expect([...rows.values()]).toEqual(["known", "known"]);
+  });
+
+  it("takes the status off highlights of another color instead of recoloring them", async () => {
+    api.highlightNotes.mockResolvedValueOnce([
+      { id: "aaaa", note: "", status: "study" },
+      { id: "bbbb", note: "", status: "study" },
+    ] as unknown as { id: string; note: string }[]);
+    const target = await open("==one=={green id=aaaa} `x` ==two=={green id=bbbb}");
+    setDefaultColor("yellow");
+    selectText(target, "one", "two");
+    await press(target, "To learn");
+    expect(host.source).toBe("==one=={green} `x` ==two=={green}");
+  });
+
+  it("never leaves a link's bracket highlighted when the selection ends at the link", async () => {
+    const target = await open("red more [a b](http://y.co) pot");
+    selectText(target, "red", "more ");
+    await press(target, "Highlight");
+    expect(host.source).toBe("==red more== [a b](http://y.co) pot");
+  });
+
+  it("keeps a link address with brackets whole", async () => {
+    const target = await open("See [docs](http://w.org/Foo_(bar)) now");
+    selectText(target, "See", "now");
+    await press(target, "Highlight");
+    expect(host.source).toContain("](http://w.org/Foo_(bar))");
   });
 });
