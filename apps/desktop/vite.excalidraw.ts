@@ -2,10 +2,11 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } fr
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
+import { checkFonts } from "./vite.fonts";
 
 // Excalidraw loads its fonts from EXCALIDRAW_ASSET_PATH. Serve them from the app itself so the
 // content security policy needs no remote font source. The 12 MB Chinese font is left out.
-const SKIP = new Set(["Xiaolai"]);
+export const SKIP = new Set(["Xiaolai"]);
 
 function fontsDir(): string {
   const require = createRequire(import.meta.url);
@@ -46,6 +47,7 @@ export function excalidrawAssets(): Plugin {
       const out = join(outDir, "excalidraw", "fonts");
       mkdirSync(out, { recursive: true });
       for (const f of folders) cpSync(join(dir, f), join(out, f), { recursive: true });
+      checkFonts(outDir);
     },
   };
 }
