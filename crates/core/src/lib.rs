@@ -2,6 +2,7 @@
 
 pub mod agent;
 pub mod app_db;
+pub mod backup;
 pub mod challenges;
 pub mod db;
 pub mod drawing;

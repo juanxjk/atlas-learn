@@ -66,7 +66,7 @@ pub struct Profiles {
     main: PathBuf,
     name: String,
     app_path: PathBuf,
-    root: PathBuf,
+    pub(crate) root: PathBuf,
 }
 
 /// What the interface needs to show the profiles.
@@ -91,6 +91,9 @@ pub struct Figures {
     pub notes: i64,
     pub cards: i64,
     pub questions: i64,
+    pub challenges: i64,
+    pub code: i64,
+    pub drawings: i64,
     /// When something was last answered or an exam finished.
     pub last_studied: Option<i64>,
 }
@@ -601,7 +604,7 @@ impl Profiles {
         })
     }
 
-    fn app(&self) -> Result<AppDb> {
+    pub(crate) fn app(&self) -> Result<AppDb> {
         let mut db = AppDb::open(&self.app_path)?;
         self.migrate(&mut db)?;
         Ok(db)
@@ -755,7 +758,7 @@ impl Profiles {
     }
 
     /// Where the database is and whether this profile may be created there.
-    fn locate(&self, id: &str) -> Result<(Profile, PathBuf)> {
+    pub(crate) fn locate(&self, id: &str) -> Result<(Profile, PathBuf)> {
         let registry = self.load()?;
         let profile = find(&registry, id)?.clone();
         let folder = self.folder_of(&profile);
@@ -788,7 +791,7 @@ impl Profiles {
     }
 
     /// Each row's id and folder, the data root's place for the ones with no folder of their own.
-    fn folders_of(&self, rows: &[Row]) -> Vec<(String, PathBuf)> {
+    pub(crate) fn folders_of(&self, rows: &[Row]) -> Vec<(String, PathBuf)> {
         rows.iter()
             .map(|r| {
                 let folder = r
@@ -1397,6 +1400,11 @@ fn figures(path: &Path) -> Result<Option<Figures>> {
     let mut conn = Connection::open_with_flags(path, flags)?;
     // The window is waiting, so give up soon rather than late.
     conn.busy_timeout(Duration::from_millis(500))?;
+    count(&mut conn)
+}
+
+/// The figures of an open database, which is only read.
+pub(crate) fn count(conn: &mut Connection) -> Result<Option<Figures>> {
     // One transaction, so the figures agree with each other.
     let tx = conn.transaction()?;
     let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
@@ -1429,6 +1437,9 @@ fn figures(path: &Path) -> Result<Option<Figures>> {
             "note" => figures.notes = count,
             "card" => figures.cards = count,
             "multiple_choice" => figures.questions = count,
+            "challenge" => figures.challenges = count,
+            "code" => figures.code = count,
+            "drawing" => figures.drawings = count,
             _ => {}
         }
     }
@@ -1442,8 +1453,14 @@ fn figures(path: &Path) -> Result<Option<Figures>> {
         .optional()?;
     let examined: Option<i64> =
         tx.query_row("SELECT max(finished_at) FROM exams", [], |r| r.get(0))?;
-    figures.last_studied = answered.max(examined);
+    // A damaged or made-up time would break the screen that shows it.
+    figures.last_studied = answered.max(examined).and_then(shown_time);
     Ok(Some(figures))
+}
+
+/// A Unix time the interface can show, or `None`.
+pub(crate) fn shown_time(at: i64) -> Option<i64> {
+    (0..=8_000_000_000).contains(&at).then_some(at)
 }
 
 fn is_generated(id: &str) -> bool {

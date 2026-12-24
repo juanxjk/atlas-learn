@@ -163,7 +163,7 @@ pub fn copy_into(
 
 /// The regular files under `from`, copied into new files. Symbolic links are skipped, never
 /// followed, and `from` itself must be a plain folder. The tree is walked and its limits checked before anything is copied, so a refusal is quick and leaves nothing.
-fn copy_files(from: &Path, to: &Path, made: &mut Vec<PathBuf>) -> Result<()> {
+pub(crate) fn copy_files(from: &Path, to: &Path, made: &mut Vec<PathBuf>) -> Result<()> {
     let mut folders = vec![to.to_path_buf()];
     let mut files: Vec<(PathBuf, PathBuf)> = Vec::new();
     let mut pending = vec![(from.to_path_buf(), to.to_path_buf(), 0_usize)];
