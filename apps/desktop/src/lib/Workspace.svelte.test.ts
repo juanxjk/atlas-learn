@@ -114,3 +114,71 @@ describe("undoing the deletion of a topic", () => {
     answers.topics = [art];
   });
 });
+
+describe("a discard made to undo the deletion of a topic", () => {
+  const music = { ...art, id: 8, name: "Music" };
+
+  /** Deletes Art, types a new note in Music, and presses Undo. */
+  async function typeAndUndo() {
+    answers.topics = [{ ...art, notes: 1, trashed: 0 }, music];
+    answers.trashTopic = 3;
+    const target = document.body.appendChild(document.createElement("div"));
+    app = mount(Workspace, { target, props: { profile: "p" } });
+    await settle();
+    const press = async (name: string) => {
+      const found = [...target.querySelectorAll("button, [role=menuitem]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name));
+      (found as HTMLElement).click();
+      await settle();
+      flushSync();
+    };
+    const title = () => [...target.querySelectorAll("input")].find((one) => one.closest("main") && one.type === "text");
+    const type = async (text: string) => {
+      await press("New note");
+      const box = title()!;
+      box.value = text;
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      await settle();
+      flushSync();
+      expect(unsaved.dirty).toBe(true);
+    };
+    await press("More actions for Art");
+    await press("Delete");
+    answers.topics = [music];
+    target.querySelector("dialog form")!.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    await settle();
+    flushSync();
+    await type("to discard");
+    answers.topics = [art, music];
+    await press("Undo");
+    expect(target.querySelector("[role=alertdialog]")).not.toBeNull();
+    return { target, press, type, title, shown: () => target.querySelector("main h2")!.textContent };
+  }
+
+  afterEach(() => {
+    answers.topics = [art];
+    delete answers.trashTopic;
+    delete calls.restoreEntry;
+  });
+
+  it("opens the restored topic", async () => {
+    calls.restoreEntry = vi.fn(async () => ({ outcome: "topic", id: art.id, renamed: null }));
+    const { press, shown, title } = await typeAndUndo();
+    await press("Discard");
+    expect(calls.restoreEntry).toHaveBeenCalledOnce();
+    expect(shown()).toBe("Art");
+    expect(title()).toBeUndefined();
+  });
+
+  it("keeps what is typed again while the restore runs", async () => {
+    let restore!: (value: unknown) => void;
+    calls.restoreEntry = vi.fn(() => new Promise((resolve) => (restore = resolve)));
+    const { press, shown, title, type } = await typeAndUndo();
+    await press("Discard");
+    await type("typed later");
+    restore({ outcome: "topic", id: art.id, renamed: null });
+    await settle();
+    flushSync();
+    expect(shown()).toBe("Music");
+    expect(title()!.value).toBe("typed later");
+  });
+});
