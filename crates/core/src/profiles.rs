@@ -110,11 +110,10 @@ pub struct ProfileStats {
 /// The first start's notice and what could not be opened, as one text, or nothing.
 /// The agents' switches a profile gets when it is listed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Agents {
+pub(crate) enum Agents {
     /// Both on, as nothing stored means.
     Both,
     /// Neither, until the user allows it. Used by restoring a backup.
-    #[allow(dead_code)]
     Neither,
 }
 
@@ -992,7 +991,7 @@ impl Profiles {
     /// name, runs `ready` (which lets go of anything held in the folder and checks it), renames
     /// `staging` to `folder` and adds the row with the agents' switches asked for. Nothing may
     /// hold a file of `staging` open after `ready`.
-    fn list_staged(
+    pub(crate) fn list_staged(
         &self,
         base: &str,
         id: &str,

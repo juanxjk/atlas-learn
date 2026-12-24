@@ -262,6 +262,11 @@ pub(crate) fn check_recovered(folder: &Path) -> Result<Manifest> {
 }
 
 fn check_folder(folder: &Path, strict: bool) -> Result<Manifest> {
+    if strict && fs::symlink_metadata(folder.join(crate::backup::BACKUP_FILE)).is_ok() {
+        return Err(Error::Rejected(
+            "that folder is a backup; use Restore a backup".into(),
+        ));
+    }
     let manifest = read_manifest(folder)?
         .ok_or_else(|| Error::Rejected("that folder does not hold a profile".into()))?;
     let db = db_path(folder);

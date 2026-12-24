@@ -84,7 +84,7 @@ pub struct Backup {
     pub figures: Option<Figures>,
 }
 
-fn too_big() -> Error {
+pub(crate) fn too_big() -> Error {
     Error::Rejected("this profile is too large to back up".into())
 }
 
@@ -105,10 +105,11 @@ pub fn portable_name(name: &str) -> bool {
         && !reserved
 }
 
-/// The count and size of the plain files under `files`, refusing what a restore would refuse.
-/// Links are left out, as the copy leaves them.
-pub(crate) fn measure_files(files: &Path, limits: Limits) -> Result<(usize, u64)> {
-    let (mut count, mut bytes, mut entries) = (0_usize, 0_u64, 0_usize);
+/// The plain files under `files`, as paths below it with their sizes, refusing what a restore
+/// would refuse. Links are left out, as the copy leaves them.
+pub(crate) fn list_files(files: &Path, limits: Limits) -> Result<Vec<(PathBuf, u64)>> {
+    let mut found_files = Vec::new();
+    let mut entries = 0_usize;
     match fs::symlink_metadata(files) {
         Ok(found) if !found.is_dir() => {
             return Err(Error::Rejected(
@@ -116,12 +117,12 @@ pub(crate) fn measure_files(files: &Path, limits: Limits) -> Result<(usize, u64)
             ));
         }
         Ok(_) => {}
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok((0, 0)),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(found_files),
         Err(e) => return Err(e.into()),
     }
-    let mut pending = vec![(files.to_path_buf(), 0_usize)];
-    while let Some((folder, depth)) = pending.pop() {
-        for entry in fs::read_dir(folder)? {
+    let mut pending = vec![(PathBuf::new(), 0_usize)];
+    while let Some((below, depth)) = pending.pop() {
+        for entry in fs::read_dir(files.join(&below))? {
             let entry = entry?;
             entries += 1;
             if entries > limits.entries {
@@ -132,7 +133,7 @@ pub(crate) fn measure_files(files: &Path, limits: Limits) -> Result<(usize, u64)
                 continue;
             }
             let name = entry.file_name();
-            // What a file manager leaves behind is copied, and ignored by a restore's name check.
+            // What a file manager leaves behind is copied along.
             if !name
                 .to_str()
                 .is_some_and(|n| portable_name(n) || n == ".DS_Store")
@@ -145,17 +146,23 @@ pub(crate) fn measure_files(files: &Path, limits: Limits) -> Result<(usize, u64)
                 if depth + 1 > MAX_DEPTH {
                     return Err(too_big());
                 }
-                pending.push((entry.path(), depth + 1));
+                pending.push((below.join(name), depth + 1));
             } else {
-                count += 1;
-                bytes = bytes.saturating_add(found.len());
-                if count > limits.files {
+                if found_files.len() >= limits.files {
                     return Err(too_big());
                 }
+                found_files.push((below.join(name), found.len()));
             }
         }
     }
-    Ok((count, bytes))
+    Ok(found_files)
+}
+
+/// The count and size of the files under `files`.
+pub(crate) fn measure_files(files: &Path, limits: Limits) -> Result<(usize, u64)> {
+    let list = list_files(files, limits)?;
+    let bytes = list.iter().fold(0_u64, |sum, f| sum.saturating_add(f.1));
+    Ok((list.len(), bytes))
 }
 
 /// The local date and time of `now`, as used in the name of a backup.
