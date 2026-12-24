@@ -1012,6 +1012,7 @@ export const ptBR: Record<Entry, string> = {
   "restore.done": "O backup foi restaurado como o perfil “{name}”. Os agentes configurados para o original continuam usando o original.",
   "rejected.backupTooLarge": "Este perfil é grande demais para um backup.",
   "rejected.backupFileName": "Um arquivo deste perfil tem um nome que outros sistemas não aceitam.",
+  "rejected.backupSchema": "O banco de dados deste perfil contém algo que o Atlas Learn não gravou, por isso nenhum backup foi feito.",
   "rejected.backupSourceDamaged": "O banco de dados deste perfil está danificado, por isso nenhum backup foi feito.",
   "rejected.backupInsideProfile": "Um backup não pode ficar dentro da pasta de um perfil.",
   "rejected.backupPathLong": "O caminho da pasta é longo demais.",

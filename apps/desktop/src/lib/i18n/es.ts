@@ -1012,6 +1012,7 @@ export const es: Record<Entry, string> = {
   "restore.done": "El respaldo se restauró como el perfil «{name}». Los agentes configurados para el original siguen usando el original.",
   "rejected.backupTooLarge": "Este perfil es demasiado grande para respaldarlo.",
   "rejected.backupFileName": "Un archivo de este perfil tiene un nombre que otros sistemas no admiten.",
+  "rejected.backupSchema": "La base de datos de este perfil contiene algo que Atlas Learn no escribió, así que no se hizo ningún respaldo.",
   "rejected.backupSourceDamaged": "La base de datos de este perfil está dañada, así que no se hizo ningún respaldo.",
   "rejected.backupInsideProfile": "Un respaldo no puede guardarse dentro de la carpeta de un perfil.",
   "rejected.backupPathLong": "La ruta de la carpeta es demasiado larga.",

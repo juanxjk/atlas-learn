@@ -302,3 +302,34 @@ fn a_held_file_is_waited_for_and_then_the_backup_stays_where_it_is() {
         None
     );
 }
+
+/// A backup that restoring would refuse is never made.
+#[test]
+fn a_layout_restore_would_refuse_is_refused_when_backing_up() {
+    for extra in [
+        "CREATE TABLE extra (a)",
+        "CREATE VIEW v AS SELECT 1",
+        "ANALYZE",
+    ] {
+        let f = fixture("Work");
+        Connection::open(f.db())
+            .unwrap()
+            .execute_batch(extra)
+            .unwrap();
+        assert!(f.refused().contains("did not write"), "{extra}");
+    }
+}
+
+/// `.DS_Store` is left out of the count, and a path too long for a zip is refused.
+#[test]
+fn what_a_zip_would_leave_out_or_refuse_is_treated_the_same_in_a_folder() {
+    let f = fixture("Work");
+    let files = f.folder().join(FILES_DIR);
+    fs::create_dir_all(&files).unwrap();
+    fs::write(files.join(".DS_Store"), "x").unwrap();
+    assert_eq!(measure_files(&files, Limits::default()).unwrap(), (0, 0));
+    let deep = files.join("a".repeat(100)).join("b".repeat(100));
+    fs::create_dir_all(deep.parent().unwrap()).unwrap();
+    fs::write(&deep, "x").unwrap();
+    assert!(f.refused().contains("other systems"));
+}

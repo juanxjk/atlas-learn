@@ -31,6 +31,8 @@ const UNFINISHED: &str = "-unfinished";
 /// SQLite's limit on a path, counting its journal's suffix.
 const MAX_PATH_BYTES: usize = 512;
 const MAX_DEPTH: usize = 8;
+/// Of a path below `files/`, so that it still fits in a zip under the folder's name.
+const MAX_BELOW_BYTES: usize = 200;
 
 /// The same limits for writing and reading: the app never writes what it would refuse to restore.
 #[derive(Debug, Clone, Copy)]
@@ -146,10 +148,12 @@ pub(crate) fn list_files(files: &Path, limits: Limits) -> Result<Vec<(PathBuf, u
                 continue;
             }
             let name = entry.file_name();
-            // What a file manager leaves behind is copied along.
-            if !name
-                .to_str()
-                .is_some_and(|n| portable_name(n) || n == ".DS_Store")
+            // What a file manager leaves behind is not part of the profile.
+            if name == ".DS_Store" && found.is_file() {
+                continue;
+            }
+            if !name.to_str().is_some_and(portable_name)
+                || below.join(&name).as_os_str().len() > MAX_BELOW_BYTES
             {
                 return Err(Error::Rejected(
                     "a file of this profile has a name that other systems cannot use".into(),
@@ -394,6 +398,13 @@ fn write_backup(
         // not test `CHECK` rules in an integrity check on a read-only connection.
         let mut copy = Connection::open_with_flags(&db, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         copy.execute_batch("PRAGMA trusted_schema = OFF;")?;
+        // What restore would refuse is refused now, while there is still a profile to fix.
+        crate::schema_check::check(&copy, source.schema).map_err(|_| {
+            Error::Rejected(
+                "the database of this profile holds something Atlas Learn did not write, so no backup was made"
+                    .into(),
+            )
+        })?;
         let answer: String = copy
             .query_row("PRAGMA integrity_check", [], |r| r.get(0))
             .map_err(|_| damaged())?;
@@ -405,7 +416,8 @@ fn write_backup(
         }
         profiles::count(&mut copy).ok().flatten()
     };
-    fs::File::open(&db).and_then(|f| f.sync_all())?;
+    // Windows flushes only a handle that may write.
+    fs::OpenOptions::new().write(true).open(&db)?.sync_all()?;
     let info = Info {
         version: VERSION,
         kind: KIND,

@@ -1012,6 +1012,7 @@ export const en = {
   "restore.done": "The backup was restored as the profile “{name}”. Agents set up for the original still use the original.",
   "rejected.backupTooLarge": "This profile is too large to back up.",
   "rejected.backupFileName": "A file of this profile has a name that other systems cannot use.",
+  "rejected.backupSchema": "The database of this profile holds something Atlas Learn did not write, so no backup was made.",
   "rejected.backupSourceDamaged": "The database of this profile is damaged, so no backup was made.",
   "rejected.backupInsideProfile": "A backup cannot be kept inside the folder of a profile.",
   "rejected.backupPathLong": "The folder path is too long.",

@@ -174,6 +174,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^that highlight is in this note more than once; edit the note and save it again$/, "rejected.highlightRepeated"],
   [/^this profile is too large to back up$/, "rejected.backupTooLarge"],
   [/^a file of this profile has a name that other systems cannot use$/, "rejected.backupFileName"],
+  [/^the database of this profile holds something Atlas Learn did not write, so no backup was made$/, "rejected.backupSchema"],
   [/^the database of this profile is damaged, so no backup was made$/, "rejected.backupSourceDamaged"],
   [/^a backup cannot be kept inside the folder of a profile$/, "rejected.backupInsideProfile"],
   [/^the folder path is too long$/, "rejected.backupPathLong"],
