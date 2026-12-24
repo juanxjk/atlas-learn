@@ -74,14 +74,25 @@ jobs:
           node ../../scripts/version.mjs check
           pnpm install --frozen-lockfile
           pnpm tauri build ${{ matrix.args }} -- --locked
+      - name: Collect the installers and their checksums
+        shell: bash
+        run: |
+          # One flat folder. GitHub turns spaces in release file names into dots, so do it here:
+          # the names in the checksum file must be the names people download.
+          mkdir installers
+          find target -path '*/release/bundle/*' -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \
+            -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.dmg' \) -print0 |
+            while IFS= read -r -d '' file; do
+              name=$(basename "$file")
+              cp "$file" "installers/${name// /.}"
+            done
+          cd installers
+          sum=sha256sum
+          command -v sha256sum > /dev/null || sum='shasum -a 256'
+          $sum -- * > ../SHA256SUMS-${{ matrix.name }}.txt
+          mv ../SHA256SUMS-${{ matrix.name }}.txt .
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: atlas-learn-${{ matrix.name }}-${{ steps.version.outputs.full }}
           if-no-files-found: error
-          path: |
-            target/**/release/bundle/**/*.AppImage
-            target/**/release/bundle/**/*.deb
-            target/**/release/bundle/**/*.rpm
-            target/**/release/bundle/**/*.msi
-            target/**/release/bundle/**/*-setup.exe
-            target/**/release/bundle/**/*.dmg
+          path: installers/*
