@@ -16,6 +16,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - After an import, Open topic takes you to the items.
 - Filter the items of a topic by text and by type.
 - A challenge in a topic shows its example inputs and expected outputs, and how many tests are hidden.
+- Leaving an exam that you have not submitted now asks first, so your answers are not lost by accident.
 - Closing the window, or Quit on macOS, now asks first when unsaved text, Scratchpad text or challenge solutions would be lost.
 - For contributors: `node scripts/coverage.mjs` reports the test coverage of the interface and the Rust code, and lists the files no test covers.
 - Up and down arrows on each topic in the sidebar reorder it without opening its menu.

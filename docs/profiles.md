@@ -77,7 +77,7 @@ The figures come from `profile_stats`, which opens every listed database **read-
 ## Switching
 
 - Every data command names the profile it was made for. `core` (`profiles::Session`) refuses it if another profile is open, so a late answer, exam or save cannot reach the wrong database.
-- The interface asks before discarding unsaved note changes, then removes the whole workspace and builds a new one. A drill or exam in progress is dropped, as when changing view.
+- The interface asks before discarding unsaved note changes, then removes the whole workspace and builds a new one. An [exam](exam-mode.md) in progress asks first too. A drill in progress is dropped, as when changing view.
 - Commands: `profiles`, `create_profile` (name and an optional folder), `rename_profile`, `switch_profile`, `profile_stats`, `add_profile_folder`, `set_default_profile`, `forget_profile`, `pick_folder`, `old_data_folder`. The data commands take a `profile` argument.
 - The start-up warning (a migration notice, or why the last profile could not be opened) is joined with newlines and written in the active language by `warningText` in `errors.ts`.
 - Messages are English sentences from `core` that the interface matches in `errors.ts` and shows in the active language.
