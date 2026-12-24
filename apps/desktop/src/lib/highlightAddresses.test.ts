@@ -25,7 +25,7 @@ describe("highlighting next to addresses", () => {
     ["https://w.org/A_(b)<br>now", "https://w.org/A_(b)<br>==now=="],
     ["https://a.com<br>now", "https://a.com<br>==now=="],
     ["x https://a.com/(tea) tea", "==x== https://a.com/(tea) ==tea=="],
-    ['<a href="https://a.com">tea</a>', '==<a== href="https://a.com">==tea</a>=='],
+    ['<a href="https://a.com">tea</a>', '<a href="https://a.com">==tea</a>=='],
     ["[https://a.com](https://b.com), tea", null],
     ["<https://a.com>, tea", null],
   ])("paints all of %j", (source, expected) => {
@@ -45,6 +45,26 @@ describe("highlighting next to addresses", () => {
   ])("leaves the address of %j alone when every word is highlighted", (source) => {
     const edit = paintEvery(source, "tea");
     expect(body(edit)).toBe(source.replace(/tea$/, "==tea=="));
+  });
+
+  it("draws the same text around a tag with an address", () => {
+    const source = '<a href="https://a.com">tea</a>';
+    const text = (s: string) => Object.assign(document.createElement("div"), { innerHTML: render(s) }).textContent;
+    expect(text(body(whole(source)))).toBe(text(source));
+  });
+
+  it("does not take a stray `<` for a tag", () => {
+    const source = "if a <b, see https://a.com, then tea and c> d";
+    expect(body(paintEvery(source, "tea"))).toBe(source.replace("tea", "==tea=="));
+    expect(body(whole(source))).toContain("then tea and c>");
+    expect(body(whole(source))).toMatch(/==[^=]*then tea and c>/);
+  });
+
+  it.each(["(https://a.com/[docs](http://u.v)), now", "see https://a.com/[docs](http://u.v), now"])("puts no marker in the address of %j", (source) => {
+    const edit = whole(source);
+    expect(edit.ok).toBe(true);
+    expect(drawn(body(edit)).links).toEqual(drawn(source).links);
+    expect(body(edit)).toContain("), ==now==");
   });
 
   it("keeps the link as it was drawn", () => {

@@ -427,8 +427,8 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; fo
         continue;
       }
       const to = m.index + m[0].length;
-      // Bare: not in code, a link's address or an autolink, and not running into one.
-      if (m[0][0] !== "<" && !code.subarray(m.index, to).includes(1)) bare.push([m.index, to]);
+      // Bare: it does not start in code, a link's address or an autolink.
+      if (m[0][0] !== "<" && !code[m.index]) bare.push([m.index, to]);
       address(m.index, to);
     }
   }

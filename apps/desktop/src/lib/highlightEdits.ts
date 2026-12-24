@@ -64,25 +64,36 @@ function formulaEnd(formula: Int32Array, i: number): number {
 }
 
 const TAG = /<\/?[a-z][^<>\n]{0,500}>/iy;
+/** From a tag's `<` to an address that is the value of one of its attributes. */
+const ATTRIBUTE = /^<[a-z][a-z0-9-]*\s[^<>\n]*=[ \t]*["']?$/i;
 const PUNCTUATION = /^[\p{P}\p{S}]$/u;
 
 /**
  * Where no marker can go or be: code and addresses, and after a bare address all up to the next space, as Marked reads
  * that as part of the link (less some punctuation at its end) and a marker there would end up in it. A tag ends the
- * address too, and is left out with it. For an address in a tag's attribute, the rest of the tag is left out.
+ * address too, and is left out with it. A tag with an address in an attribute is left out whole.
  */
 function blocked(plain: string) {
   const { code, formula, bare } = masks(plain);
   let done = 0;
   for (const [from, to] of bare) {
-    const lt = plain.lastIndexOf("<", from);
     if (to < done) continue;
+    let start = to;
     let end = to;
-    if (lt >= 0 && from - lt < 500 && /^<[a-z][^<>\n]*$/i.test(plain.slice(lt, from))) {
+    const lt = plain.lastIndexOf("<", from);
+    const bracket = plain.lastIndexOf("[", from);
+    // In a link's label: nothing after the link is part of the address.
+    if (bracket >= 0 && from - bracket < 500 && /^\[[^\]\n]*$/.test(plain.slice(bracket, from)) && plain.slice(from, to).includes("](")) continue;
+    if (lt >= 0 && from - lt < 500 && ATTRIBUTE.test(plain.slice(lt, from))) {
+      // In a tag's attribute: the whole tag is left out, as a marker in it would make a link of the address.
       const shut = /[^<>\n]{0,500}>/y;
       shut.lastIndex = to;
-      if (shut.test(plain)) end = shut.lastIndex;
-    } else {
+      if (shut.test(plain)) {
+        start = lt;
+        end = shut.lastIndex;
+      }
+    }
+    if (end === to) {
       const table = /^\s*\|/.test(plain.slice(plain.lastIndexOf("\n", from) + 1, from));
       for (; end < plain.length && !/\s/.test(plain[end]) && !(table && plain[end] === "|" && plain[end - 1] !== "\\"); end++) {
         TAG.lastIndex = end;
@@ -92,8 +103,8 @@ function blocked(plain: string) {
         }
       }
     }
-    code.fill(1, to, end);
-    formula.fill(0, to, end);
+    code.fill(1, start, end);
+    formula.fill(0, start, end);
     done = end;
   }
   return { code, formula };
