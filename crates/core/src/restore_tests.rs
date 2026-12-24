@@ -438,3 +438,99 @@ fn a_backup_over_a_limit_is_refused() {
     }
     assert!(f.leftovers().is_empty());
 }
+
+/// Case 30: what was in the Trash is still there, and can still be brought back.
+#[test]
+fn a_trashed_item_survives_backup_and_restore() {
+    let f = fixture();
+    let mut db = Db::open(&f.db()).unwrap();
+    let topic = db.topics(NOW).unwrap()[0].id;
+    let id = db.items(topic).unwrap()[0].id;
+    db.trash_item(id, NOW).unwrap();
+    drop(db);
+    let original = dump(&f.db());
+    let backup = f.backup();
+
+    let staged = f.store.stage_backup(&backup).unwrap();
+    assert_eq!(staged.preview.figures.as_ref().unwrap().cards, 1);
+    let restored = f.store.restore(staged, NOW).unwrap();
+
+    let path = Path::new(&restored.location).join(DB_FILE);
+    assert_eq!(dump(&path), original);
+    assert_eq!(dump(&f.db()), original);
+    let mut db = Db::open(&path).unwrap();
+    assert!(db.items(topic).unwrap().iter().all(|item| item.id != id));
+    let trash = db.list_trash().unwrap();
+    assert_eq!(trash.len(), 1);
+    db.restore_entry(trash[0].id, Default::default(), NOW)
+        .unwrap();
+    assert!(db.items(topic).unwrap().iter().any(|item| item.id == id));
+}
+
+/// A backup whose database is the one a build before the Trash wrote, with one card in it.
+fn backup_from_before_the_trash(f: &Fixture) -> PathBuf {
+    let backup = f.backup();
+    fs::remove_file(backup.join(DB_FILE)).unwrap();
+    let old = include_str!("../tests/fixtures/before_trash.sql");
+    let conn = Connection::open(backup.join(DB_FILE)).unwrap();
+    conn.execute_batch(&format!(
+        r#"{old} PRAGMA user_version = 3;
+        INSERT INTO topics (id, name, name_fold) VALUES (1, 'T', 't');
+        INSERT INTO items (id, topic_id, kind, key, content, revision)
+          VALUES (7, 1, 'card', 'k', '{{"type":"card","key":"k","front":"f","back":"b"}}', 1);"#
+    ))
+    .unwrap();
+    backup
+}
+
+/// Case 59: a backup made before the Trash is repaired in the copy, never where it was.
+#[test]
+fn a_backup_from_before_the_trash_is_repaired_in_the_copy_only() {
+    let f = fixture();
+    let backup = backup_from_before_the_trash(&f);
+    let before = snapshot_of(&backup);
+
+    let staged = f.store.stage_backup(&backup).unwrap();
+    assert_eq!(staged.preview.figures.as_ref().unwrap().cards, 1);
+    let restored = f.store.restore(staged, NOW).unwrap();
+
+    assert_eq!(snapshot_of(&backup), before);
+    assert!(!backup.join("backups").exists());
+    let folder = Path::new(&restored.location);
+    // The repair changes the file, so it keeps a copy of what it found, beside the new one.
+    assert_eq!(fs::read_dir(folder.join("backups")).unwrap().count(), 1);
+    let mut db = Db::open(&folder.join(DB_FILE)).unwrap();
+    db.trash_item(7, NOW).unwrap();
+    assert_eq!(db.list_trash().unwrap().len(), 1);
+}
+
+/// Case 59: ids used up make a restored profile refuse new items, and reuse none.
+#[test]
+fn a_backup_with_no_ids_left_restores_and_refuses_new_items() {
+    let f = fixture();
+    let backup = f.backup();
+    Connection::open(backup.join(DB_FILE))
+        .unwrap()
+        .execute(
+            "INSERT OR REPLACE INTO item_ids (id, last) VALUES (1, ?1)",
+            [i64::MAX],
+        )
+        .unwrap();
+    let restored = f.restore(&backup).unwrap();
+    let path = Path::new(&restored.location).join(DB_FILE);
+    let before = dump(&path);
+    let error = Db::open(&path)
+        .unwrap()
+        .import(
+            r#"{"version":1,"topic":["T"],"items":[{"type":"card","front":"new","back":"b"}]}"#,
+            "app",
+            ImportOptions {
+                create_topics: true,
+                update_existing: false,
+            },
+            NOW,
+        )
+        .unwrap_err();
+    assert!(error.to_string().contains("any more items"), "{error}");
+    assert_eq!(dump(&path), before);
+}
