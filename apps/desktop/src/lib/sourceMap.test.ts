@@ -570,8 +570,74 @@ describe("sourceRange: inline formulas are taken whole", () => {
     }
   });
 
-  it("still refuses a start inside code or a display formula", () => {
-    expect(between("`ab` $x$", (b) => [textNodes(b.querySelector("code")!)[0], 1, inside(b), 1])).toBeNull();
+  it("takes inline code whole when the selection goes on past it, and refuses a start in a display formula", () => {
+    expect(between("`ab` $x$", (b) => [textNodes(b.querySelector("code")!)[0], 1, inside(b), 1])).toBe("`ab` $x$");
     expect(between("$$y$$\n\nand $x$", (b) => [inside(b), 0, inside(b, 1), 1])).toBeNull();
   });
 });
+
+// The ends WebKit reports for a multi-click on a whole paragraph: the start of the next block, or past the note.
+describe("sourceRange: a multi-click in WebKit", () => {
+  const text = "A **bold** word ends here.";
+  const around = {
+    "a code block": "```py\nx = 1\n```",
+    "a list": "- one",
+    "a heading": "## Head",
+    "a quote": "> quoted",
+    "a table": "| a |\n| --- |\n| b |",
+    "a formula": "$$\nx^2\n$$",
+    "a video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  };
+  /** The note inside the region that holds it, as in the app, with the paragraph to select. */
+  function region(source: string, holds: string) {
+    const outer = document.createElement("div");
+    const box = outer.appendChild(dom(source));
+    document.body.appendChild(outer);
+    const p = [...box.querySelectorAll("p")].find((e) => e.textContent!.startsWith(holds))!;
+    return { outer, box, p };
+  }
+  function selected(source: string, box: HTMLElement, range: Range) {
+    const found = sourceRange(box, source, range);
+    return found && source.slice(found.from, found.to);
+  }
+  const make = (a: Node, i: number, b: Node, j: number) => {
+    const range = document.createRange();
+    range.setStart(a, i);
+    range.setEnd(b, j);
+    return range;
+  };
+
+  for (const [name, block] of Object.entries(around)) {
+    it(`maps a paragraph before ${name}, ended at its start`, () => {
+      const source = `${text}\n\n${block}`;
+      const { box, p } = region(source, "A ");
+      const next = p.nextElementSibling!;
+      const inner = next.querySelector("math mi") ?? next;
+      expect(selected(source, box, make(p.firstChild!, 0, inner, 0))).toBe(text);
+    });
+
+    it(`maps the last paragraph after ${name}, ended past the note`, () => {
+      const source = `${block}\n\n${text}`;
+      const { outer, box, p } = region(source, "A ");
+      expect(selected(source, box, make(p.firstChild!, 0, outer, outer.childNodes.length))).toBe(text);
+    });
+  }
+
+  it("maps a paragraph that starts or ends with inline code", () => {
+    for (const paragraph of ["Call it with `go`", "`go` calls it now.", "`go` calls `it`"]) {
+      const source = `${paragraph}\n\n## Head`;
+      const { box, p } = region(source, p0(paragraph));
+      expect(selected(source, box, make(textNodes(p)[0], 0, box.querySelector("h2")!, 0)), paragraph).toBe(paragraph);
+    }
+  });
+
+  it("still refuses a selection within one inline code, or into a code block", () => {
+    const source = "run `npm test` now\n\n```\nx = 1\n```";
+    const { box, p } = region(source, "run");
+    const code = p.querySelector("code")!.firstChild!;
+    expect(selected(source, box, make(code, 0, code, 3))).toBeNull();
+    expect(selected(source, box, make(code, 0, p.lastChild!, 1))).toBeNull();
+    expect(selected(source, box, make(p.firstChild!, 0, box.querySelector("pre code")!.firstChild!, 1))).toBeNull();
+  });
+});
+const p0 = (markdown: string) => markdown.replaceAll("`", "").slice(0, 4);

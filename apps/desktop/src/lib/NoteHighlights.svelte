@@ -479,9 +479,10 @@
   /** Opens the panel of the highlight that holds the source position `from` of the text `before` a change. */
   async function noteAt(before: string, from: number) {
     await tick();
-    // The highlight that now holds the position the selection started at (the markers moved the text on).
+    // The highlight that now holds the position the selection started at (the markers moved the text on), or else the
+    // first one after it: a selection that starts with inline code is highlighted from after the code.
     const start = plainPosition(before, from);
-    const index = plainSpans(source).findIndex((s) => s.a <= start && start < s.b);
+    const index = plainSpans(source).findIndex((s) => start < s.b);
     const mark = index >= 0 ? box?.querySelector<HTMLElement>(`mark[data-i="${index}"]`) : null;
     if (mark) openPanel(index, mark.getBoundingClientRect());
   }

@@ -120,6 +120,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- A paragraph selected with a double or triple click can be highlighted, noted and marked again, also next to code, formulas or videos, or at the end of a note.
 - Leaving the Import screen or closing the window while an import is running now says so, instead of saying the pasted text is simply lost.
 - A study imported from GitHub now starts with agent writing off, like every other new profile.
 - A new item no longer takes the number of one that was removed, so it cannot inherit that item's card links or unsaved work.
