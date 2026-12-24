@@ -1,6 +1,6 @@
 # Import format
 
-This format is Atlas Learn's public contract. Everything uploaded must follow it, whether an AI agent produced it or you wrote it yourself. The `version` field (only `1` exists) is there so the format can change without breaking older files. An older app may refuse a newer file with a parse error that does not mention the version.
+This format is Atlas Learn's public contract. Everything uploaded must follow it, whether an AI agent produced it or you wrote it yourself. The `version` field (only `1` exists) is there so the format can change without breaking older files. A `version` higher than the app knows is refused before anything else in the file is read, with a message to update the app (or to ask the AI for version 1).
 
 ```json
 {
@@ -182,7 +182,7 @@ GitHub's zip wraps everything in one folder (`<repo>-<ref>/`). That single first
 
 | Field | Rule |
 | --- | --- |
-| `version` | Must be 1. A higher number is refused as made by a newer version of the app |
+| `version` | Must be 1. A higher number is refused as made by a newer version of the app. A field not in this table is refused by name, saying the study may need a newer version |
 | `name` | Required. The profile name: one line, 40 characters at most, no control or format characters. A taken name (ignoring case) gets ` (2)`, ` (3)`... |
 | `description` | Optional, 500 characters at most, plain text with line breaks, shown in the summary |
 | `language` | Optional, letters, digits and `-`, 20 characters at most, shown only |
@@ -193,6 +193,6 @@ Content files are every `*.json` below the content folder, up to 4 folders deep,
 
 **Flow.** `github_preview` (link) parses the link, downloads, reads the study, validates every file and does a trial import in memory; it returns the repository (`owner/repo`, rebuilt from the checked link), the manifest fields, counts (items, notes, cards, questions, challenges, code files, drawings), up to 50 topic paths and a token. The study stays in Rust. `github_import` takes only that token, so the window can import only what it was shown; it makes the profile with `Profiles::create_filled` and does not switch to it. `github_cancel`, a new preview and a finished import drop the held study. The source stored with every item is the fixed text `github`.
 
-**Errors** are fixed codes translated in the interface: `link_*` (empty, not github, owner, repo, ref, extra), `download_*` (offline, timeout, insecure, too large, not found, rate limited, unavailable), `archive_*` (not zip, too many entries, unsafe entry, encrypted, unsupported, collision, more than one root, no manifest, manifest field, newer version, empty, too many files, file too big, too big, not text), `preview_gone`, and the usual import errors with the path of the file in each problem line.
+**Errors** are fixed codes translated in the interface: `link_*` (empty, not github, owner, repo, ref, extra), `download_*` (offline, timeout, insecure, too large, not found, rate limited, unavailable), `archive_*` (not zip, too many entries, unsafe entry, encrypted, unsupported, collision, more than one root, no manifest, manifest field, unknown manifest field, newer version, empty, too many files, file too big, too big, not text), `preview_gone`, and the usual import errors with the path of the file in each problem line.
 
 **Export.** `export_study` (profile, dialog title) opens the system folder picker itself, so the window never sends a path, and returns nothing if it is cancelled. `Db::export_payloads` reads the profile's own content as import payloads: items whose first revision came from the app's seeds or from a GitHub study are left out, as is all learning history. Items are grouped by topic path in byte order, one file per topic path, split by item count (`MAX_ITEMS`) and by size (4 MB a file, counted as written, pretty-printed, plus a fixed overhead per file); topics with no items are omitted. `atlas_github::write_study` checks the file count (200) and the total (50 MB) before it writes anything, then makes a new folder `atlas-learn-<slug>` in the chosen folder with `create_dir` (it refuses if that exists, and never overwrites), and writes `atlas-learn.json` and `content/NNN-<slug>.json` with `create_new`. Slugs use only `a-z0-9-`. If a write fails, it removes the folder it made. Error codes: `export_empty`, `export_too_many_files`, `export_too_big`, `export_exists`, `export_folder`. The result (`folder`, `files`, `items`) is shown to the user, who publishes the folder by hand: the app sends nothing.
