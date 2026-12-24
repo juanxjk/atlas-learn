@@ -287,7 +287,7 @@ fn names_and_keys_that_were_cleaned_are_marked_altered() {
 }
 
 #[test]
-fn only_notes_cards_and_questions_are_accepted() {
+fn a_challenge_is_accepted_and_code_is_not() {
     let s = scratch();
     let challenge = json!({
         "type": "challenge", "key": "sum", "title": "Sum", "difficulty": "easy", "prompt": "Add.",
@@ -295,14 +295,15 @@ fn only_notes_cards_and_questions_are_accepted() {
         "starter": { "lua": "function sum_list(n)\nend\n", "javascript": "function sum_list(n) {}\n" },
         "tests": [{ "args": [[1, 2]], "expected": 3 }]
     });
-    let content = payload(&["Code"], json!([challenge]));
-    let error = import(&s, content.clone(), json!({ "create_topics": true })).unwrap_err();
+    let code = json!({ "type": "code", "title": "c", "files": [{ "name": "a.lua", "content": "print(1)" }] });
+    let mixed = payload(&["Code"], json!([challenge.clone(), code]));
+    let error = import(&s, mixed.clone(), json!({ "create_topics": true })).unwrap_err();
     assert_eq!(error.code, "invalid_format");
     assert!(error.details[0].contains("cannot be imported by an agent"));
     let checked = run(
         &s,
         "validate_content",
-        json!({ "content": content, "create_topics": true }),
+        json!({ "content": mixed, "create_topics": true }),
     )
     .unwrap();
     assert_eq!(checked["valid"], false);
@@ -311,6 +312,15 @@ fn only_notes_cards_and_questions_are_accepted() {
         json!([]),
         "nothing was stored"
     );
+    let done = import(
+        &s,
+        payload(&["Code"], json!([challenge])),
+        json!({ "create_topics": true }),
+    )
+    .unwrap();
+    assert_eq!(done["added"], 1);
+    let found = run(&s, "search_items", json!({ "query": "sum" })).unwrap();
+    assert_eq!(found["results"][0]["type"], "challenge");
 }
 
 #[test]

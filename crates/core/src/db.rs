@@ -743,9 +743,10 @@ pub(crate) fn apply(
     Ok(Applied { report, blocked })
 }
 
-/// The item kinds an AI agent may import. Anything else, including kinds added later, is refused:
-/// code from an agent has no step where the user reads it before it can run.
-pub const AGENT_KINDS: [&str; 3] = ["note", "card", "multiple_choice"];
+/// The item kinds an AI agent may import. Anything else, including kinds added later, is refused.
+/// A challenge is allowed because its starter code is code from someone else to the interface (its
+/// batch is not `seed`), which asks the user to read it before it runs. Its tests are data.
+pub const AGENT_KINDS: [&str; 4] = ["note", "card", "multiple_choice", "challenge"];
 
 /// Refuses a payload with an item an agent may not import.
 pub fn check_agent_kinds(payload: &format::Payload) -> Result<()> {
@@ -1720,23 +1721,26 @@ mod migrate_tests {
     }
 
     #[test]
-    fn an_agent_may_import_only_notes_cards_and_questions() {
+    fn an_agent_may_not_import_code_or_drawings() {
         let note = format::parse(
             r#"{"version":1,"topic":["T"],"items":[{"type":"note","title":"t","body":"b"}]}"#,
         )
         .unwrap();
         assert!(check_agent_kinds(&note).is_ok());
-        let challenge = format::parse(
+        let mixed = format::parse(
             r#"{"version":1,"topic":["T"],"items":[
-              {"type":"note","title":"t","body":"b"},
               {"type":"challenge","key":"sum","title":"Sum","difficulty":"easy","prompt":"Add.",
-               "function":"sum_list","starter":{"lua":"function sum_list(n)\nend\n","javascript":"function sum_list(n) {}\n"},
-               "tests":[{"args":[[1,2]],"expected":3}]}]}"#,
+               "function":"sum_list","starter":{"lua":"function sum_list(n)\nend\n"},
+               "tests":[{"args":[[1,2]],"expected":3}]},
+              {"type":"code","title":"c","files":[{"name":"a.lua","content":"print(1)"}]},
+              {"type":"drawing","title":"d","scene":"{\"elements\":[]}"}]}"#,
         )
         .unwrap();
-        let error = check_agent_kinds(&challenge).unwrap_err();
+        let error = check_agent_kinds(&mixed).unwrap_err();
         assert!(
-            matches!(&error, Error::Invalid(l) if l.len() == 1 && l[0].starts_with("items[1]"))
+            matches!(&error, Error::Invalid(l) if l.len() == 2
+                && l[0].starts_with("items[1]") && l[1].starts_with("items[2]")),
+            "{error:?}"
         );
     }
 
