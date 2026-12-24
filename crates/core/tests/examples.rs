@@ -171,6 +171,8 @@ fn refuses_the_whole_request_for_a_key_that_is_not_a_shipped_challenge() {
         (count(&file, "items"), count(&file, "import_batches")),
         (0, 0)
     );
+    // Windows cannot remove an open file.
+    drop(db);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -278,6 +280,9 @@ fn a_failure_part_way_keeps_whole_topics_and_a_retry_completes_them() {
         31 - first_count
     );
     assert_eq!(count(&file, "items"), 31);
+    // Windows cannot remove an open file.
+    drop(db);
+    drop(other);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -316,5 +321,8 @@ fn a_held_write_lock_is_a_database_error_and_adds_nothing() {
     ));
     other.execute_batch("ROLLBACK").unwrap();
     assert_eq!(count(&file, "items"), 0);
+    // Windows cannot remove an open file.
+    drop(db);
+    drop(other);
     std::fs::remove_dir_all(dir).unwrap();
 }

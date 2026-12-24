@@ -1451,6 +1451,9 @@ mod migrate_tests {
             )
             .unwrap();
         assert_eq!((old, has_table), (1, 0));
+        // Windows cannot remove an open file.
+        drop(db);
+        drop(copy);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1465,6 +1468,8 @@ mod migrate_tests {
             .unwrap()
             .count();
         assert_eq!(count, 1);
+        // Windows cannot remove an open file.
+        drop(db);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1533,6 +1538,9 @@ mod migrate_tests {
             )
             .unwrap();
         assert_eq!((old, tables), (2, 0));
+        // Windows cannot remove an open file.
+        drop(db);
+        drop(copy);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1552,6 +1560,8 @@ mod migrate_tests {
             .unwrap()
             .count();
         assert_eq!(backups, 1);
+        // Windows cannot remove an open file.
+        drop(db);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1572,6 +1582,8 @@ mod migrate_tests {
             .unwrap()
             .count();
         assert_eq!(count, 1);
+        // Windows cannot remove an open file.
+        drop(db);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1587,6 +1599,8 @@ mod migrate_tests {
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
         assert_eq!(v, 1);
+        // Windows cannot remove an open file.
+        drop(conn);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1602,6 +1616,8 @@ mod migrate_tests {
             ))
             .unwrap();
         assert_eq!(version(&db), 3);
+        // Windows cannot remove an open file.
+        drop(db);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
@@ -1628,6 +1644,8 @@ mod migrate_tests {
                 .is_ok()
         );
         assert!(!path.parent().unwrap().join("backups").exists());
+        // Windows cannot remove an open file.
+        drop(db);
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 

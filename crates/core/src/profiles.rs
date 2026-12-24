@@ -1513,6 +1513,8 @@ mod older_schema {
             .unwrap();
         assert_eq!(v, 1);
         assert!(!dir.join("backups").exists());
+        // Windows cannot remove an open file.
+        drop(conn);
         fs::remove_dir_all(&dir).unwrap();
     }
 }
