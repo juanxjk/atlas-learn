@@ -53,7 +53,8 @@ fn read_at(zip: &mut (impl Read + Seek), at: u64, into: &mut [u8]) -> Result<(),
 /// the classic one can say 1 while the zip64 one, which the library follows, says millions.
 pub fn refuse_too_many_entries(zip: &mut (impl Read + Seek), max: usize) -> Result<(), Refused> {
     let length = zip.seek(SeekFrom::End(0)).map_err(|_| Refused::NotZip)?;
-    let size = length.min((END_SIZE + usize::from(u16::MAX)) as u64);
+    // A little more than the longest comment: the library looks slightly further back.
+    let size = length.min((END_SIZE + usize::from(u16::MAX) + 64) as u64);
     let mut tail = vec![0; size as usize];
     read_at(zip, length - size, &mut tail)?;
     let end = (0..tail.len().saturating_sub(END_SIZE - 1))
@@ -107,6 +108,15 @@ pub fn refuse_too_many_entries(zip: &mut (impl Read + Seek), max: usize) -> Resu
             || !agrees(classic_size.into(), u32::MAX.into(), size)
             || !agrees(classic_start.into(), u32::MAX.into(), start)
         {
+            return Err(Refused::NotZip);
+        }
+        // With no classic field saturated the library ignores the zip64 record, finds that
+        // the list does not end where this record starts, and on a header it cannot read
+        // falls back to an earlier record. So there must be none.
+        let saturated =
+            classic == u16::MAX || classic_size == u32::MAX || classic_start == u32::MAX;
+        let chosen = tail.len() - record.len();
+        if !saturated && tail[..chosen].windows(END.len()).any(|w| w == END) {
             return Err(Refused::NotZip);
         }
         (total, size, start, at)
@@ -333,5 +343,38 @@ mod tests {
         let at = apart.len() - END_SIZE + 16;
         apart[at] ^= 1;
         assert_eq!(count(&apart, 3), Err(Refused::NotZip));
+    }
+
+    /// An earlier record with a long list, then a list the library cannot read behind a zip64
+    /// record it ignores: it would fall back to the first.
+    #[test]
+    fn an_earlier_record_behind_an_ignored_zip64_record_is_refused() {
+        let mut zip = zip_of(20);
+        let at = zip.len() as u32;
+        // One header of the right shape, whose zip64 extra field says an impossible offset.
+        let mut header = vec![0; HEADER_SIZE];
+        header[..4].copy_from_slice(&HEADER);
+        header[30] = 12;
+        header[42..46].copy_from_slice(&u32::MAX.to_le_bytes());
+        header.extend([1, 0, 8, 0]);
+        header.extend(u64::MAX.to_le_bytes());
+        let size = header.len() as u32;
+        zip.extend(header);
+        let mut record = [0; END_SIZE];
+        record[..4].copy_from_slice(&END);
+        record[8] = 1;
+        record[10] = 1;
+        record[12..16].copy_from_slice(&size.to_le_bytes());
+        record[16..20].copy_from_slice(&at.to_le_bytes());
+        zip.extend(record);
+        let crafted = with_zip64(&zip, 1);
+        assert_eq!(count(&crafted, 3), Err(Refused::NotZip));
+        // What the check stands between: the library alone reads the long list.
+        assert_eq!(
+            zip::ZipArchive::new(Cursor::new(&crafted))
+                .map(|a| a.len())
+                .ok(),
+            Some(20)
+        );
     }
 }
