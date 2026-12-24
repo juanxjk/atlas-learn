@@ -1055,3 +1055,85 @@ describe("painting over highlights that keep something", () => {
     expect(change).not.toHaveBeenCalled();
   });
 });
+
+describe("a paragraph selected by a multi-click, as WebKit ends it", () => {
+  const block = "```python\nprint(1)\n```";
+  const source = `A list holds values.\n\n${block}`;
+  /** From the start of the first paragraph to the start of what follows it, or past the note with `last`. */
+  function multiClick(target: HTMLElement, last = false) {
+    const region = target.querySelector("[role=region]")!;
+    const paragraphs = region.querySelectorAll(".md p");
+    const range = document.createRange();
+    range.setStart((last ? paragraphs[paragraphs.length - 1] : paragraphs[0]).firstChild!, 0);
+    if (last) range.setEnd(region, region.childNodes.length);
+    else range.setEnd(region.querySelector(".md pre")!, 0);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    finish();
+  }
+  const press = async (target: HTMLElement, name: string) => {
+    named(target, name).click();
+    await settle();
+    flushSync();
+  };
+
+  it("highlights it and leaves the code block as it is", async () => {
+    const target = await open(source);
+    multiClick(target);
+    await press(target, "Highlight");
+    expect(lastBody()).toBe(`==A list holds values.==\n\n${block}`);
+  });
+
+  it("highlights the last paragraph of the note", async () => {
+    const target = await open(`${block}\n\nA list holds values.`);
+    multiClick(target, true);
+    await press(target, "Highlight");
+    expect(lastBody()).toBe(`${block}\n\n==A list holds values.==`);
+  });
+
+  it("adds a note", async () => {
+    const target = await open(source);
+    multiClick(target);
+    await press(target, "Note");
+    expect(lastBody()).toBe(`==A list holds values.==\n\n${block}`);
+    expect(toolbar(target)!.querySelector("input")).not.toBeNull();
+  });
+
+  for (const [button, status] of [["To learn", "study"], ["Known", "known"]]) {
+    it(`marks it: ${status}`, async () => {
+      const target = await open(source);
+      multiClick(target);
+      await press(target, button);
+      expect(lastBody()).toMatch(/^==A list holds values\.==\{id=[a-z0-9]+\}\n\n```python\nprint\(1\)\n```$/);
+      expect(api.setHighlightNotes.mock.calls.at(-1)?.[1]).toMatchObject([{ status }]);
+    });
+  }
+
+  it("works with the pen and the eraser", async () => {
+    const target = await open(source);
+    defaultColor.marker = true;
+    multiClick(target);
+    await settle();
+    expect(lastBody()).toBe(`==A list holds values.==\n\n${block}`);
+    flushSync();
+    defaultColor.marker = false;
+    defaultColor.eraser = true;
+    multiClick(target);
+    await settle();
+    expect(lastBody()).toBe(source);
+  });
+
+  it("opens the note of a paragraph that starts with inline code", async () => {
+    const target = await open(`\`go\` calls it now.\n\n${block}`);
+    const region = target.querySelector("[role=region]")!;
+    const range = document.createRange();
+    range.setStart(region.querySelector(".md p code")!.firstChild!, 0);
+    range.setEnd(region.querySelector(".md pre")!, 0);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    finish();
+    await press(target, "Note");
+    expect(lastBody()).toBe(`\`go\` ==calls it now.==\n\n${block}`);
+    expect(toolbar(target)!.querySelector("input")).not.toBeNull();
+  });
+});

@@ -119,6 +119,11 @@ function pieces(plain: string, from: number, to: number, read = reading(plain)):
   for (const [a0, b0] of out) {
     let a = a0;
     let b = b0;
+    // Marks right against code with a space on their other side only close or open the formatting around it
+    // (**`x`** y): taken in, they would cross the highlight and leave it empty. Others are left, as moving the end past
+    // them can break the formatting.
+    if (code[a0 - 1]) a += /^[*_~]+(?=\s|$)/.exec(plain.slice(a, b))?.[0].length ?? 0;
+    if (code[b0]) b -= /(?<=^|\s)[*_~]+$/.exec(plain.slice(a, b))?.[0].length ?? 0;
     while (a < b && /\s/.test(plain[a])) a++;
     while (b > a && /\s/.test(plain[b - 1])) b--;
     // A hard break written as a backslash at the end of a line is not text.

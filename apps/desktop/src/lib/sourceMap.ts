@@ -44,6 +44,8 @@ interface Span {
   to: number;
   /** An inline formula: a selection that enters it takes all of it. */
   formula?: boolean;
+  /** Inline code: a selection that goes on past it takes all of it, and a highlight leaves it out. */
+  code?: boolean;
 }
 /** A stretch of source drawn as a known text: an entity or an image's description. */
 interface Repl extends Span {
@@ -79,6 +81,8 @@ interface Mapping {
   items: Node[];
   /** Where each drawn inline formula is in `norm`. */
   formulas: Map<Node, Span>;
+  /** Where each drawn inline code is in `norm`. */
+  codes: Map<Node, Span>;
 }
 
 const OPAQUE = "pre, code, .katex, .katex-display, .katex-error, .md-href, .md-video, math, svg";
@@ -201,7 +205,8 @@ function build(box: HTMLElement, source: string): Mapping {
   const texts = new Map<Text, TextInfo>();
   const items: Node[] = [];
   const formulas = new Map<Node, Span>();
-  const mapping: Mapping = { norm, orig, texts, items, formulas };
+  const codes = new Map<Node, Span>();
+  const mapping: Mapping = { norm, orig, texts, items, formulas, codes };
 
   // The source as the renderer reads it: the `==` of each highlight and its attributes are not Markdown.
   // Same length as `norm`, so indexes carry over.
@@ -303,6 +308,7 @@ function build(box: HTMLElement, source: string): Mapping {
     }
     align(block, norm, plain, skip, token, from, to)?.forEach((span, i) => {
       if (span.formula) formulas.set(elements[i], span);
+      if (span.code) codes.set(elements[i], span);
     });
   }
   return mapping;
@@ -344,7 +350,7 @@ function spans(
       case "blockMath": {
         const at = locate(tok.raw);
         if (at >= 0) {
-          opaque.push({ from: at, to: at + tok.raw.length, formula: tok.type === "inlineMath" });
+          opaque.push({ from: at, to: at + tok.raw.length, formula: tok.type === "inlineMath", code: tok.type === "codespan" });
           return true;
         }
         const lines = tok.type === "code" ? locateLines(tok.raw) : null;
@@ -622,11 +628,11 @@ function neighbor(map: Mapping, node: Node, offset: number, forward: boolean): N
 function resolve(map: Mapping, box: HTMLElement, node: Node, offset: number, forward: boolean, edge: boolean): number {
   if (!box.contains(node)) return -1;
   const host = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
-  // An end of a selection inside a formula goes to the formula's edge; one that only touches the far side of it
+  // An end of a selection inside a formula or inline code goes to the formula's edge; one that only touches the far side of it
   // takes none of it.
   if (edge) {
     for (let el = host; el && el !== box; el = el.parentElement) {
-      const span = map.formulas.get(el);
+      const span = map.formulas.get(el) ?? map.codes.get(el);
       if (!span) continue;
       const range = el.ownerDocument.createRange();
       range.selectNodeContents(el);
@@ -661,8 +667,8 @@ function resolve(map: Mapping, box: HTMLElement, node: Node, offset: number, for
     return textPoint(map, info, offset);
   }
   const near = neighbor(map, node, offset, forward);
-  const formula = edge && near ? map.formulas.get(near) : undefined;
-  if (formula) return forward ? formula.from : formula.to;
+  const whole = edge && near ? (map.formulas.get(near) ?? map.codes.get(near)) : undefined;
+  if (whole) return forward ? whole.from : whole.to;
   const nearInfo = near && near.nodeType === Node.TEXT_NODE ? map.texts.get(near as Text) : undefined;
   if (!nearInfo) return -1;
   return textPoint(map, nearInfo, forward ? 0 : nearInfo.len);
@@ -686,11 +692,59 @@ export function sourceOffset(box: HTMLElement, source: string, node: Node, offse
   return toSource(map, resolve(map, box, node, offset, true, false));
 }
 
+/**
+ * The range with each end moved onto text it selects. A multi-click in WebKit ends a paragraph at the start of the next
+ * block (code, a formula, a video), or past the note for its last one: nothing there is selected, so it must not count.
+ * An end that already has selected text behind it (the start: ahead of it) stays where it is. `null` with no text at all.
+ */
+function onText(box: HTMLElement, range: Range): Range | null {
+  const walker = box.ownerDocument.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  let first: [Text, number] | null = null;
+  let last: [Text, number] | null = null;
+  let startHolds = false;
+  let endHolds = false;
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    if (!range.intersectsNode(node) || node.parentElement?.closest(ADDED)) continue;
+    const from = node === range.startContainer ? range.startOffset : 0;
+    const part = node.data.slice(from, node === range.endContainer ? range.endOffset : node.data.length);
+    if (BLANK.test(part)) continue;
+    first ??= [node, from + part.length - part.trimStart().length];
+    last = [node, from + part.trimEnd().length];
+    if (node === range.startContainer) startHolds = true;
+    if (node === range.endContainer) endHolds = true;
+  }
+  if (!first || !last) return null;
+  const out = range.cloneRange();
+  if (!startHolds) out.setStart(...first);
+  if (!endHolds) out.setEnd(...last);
+  return out;
+}
+
+/** The inline code that holds a node, or `null`. */
+function codeOf(map: Mapping, box: HTMLElement, node: Node): Node | null {
+  for (let at: Node | null = node; at && at !== box; at = at.parentNode) if (map.codes.has(at)) return at;
+  return null;
+}
+
 /** Both ends of a selection in the source, trimmed of surrounding whitespace, or `null`. */
 export function sourceRange(box: HTMLElement, source: string, range: Range): { from: number; to: number } | null {
   const map = build(box, source);
-  const start = toSource(map, resolve(map, box, range.startContainer, range.startOffset, true, true));
-  const end = toSource(map, resolve(map, box, range.endContainer, range.endOffset, false, true));
+  const at = (r: Range) => [resolve(map, box, r.startContainer, r.startOffset, true, true), resolve(map, box, r.endContainer, r.endOffset, false, true)];
+  let [first, last] = at(range);
+  // Only an end that cannot be placed is moved onto the selected text; one that can is left as it is. The text is also
+  // looked at when an end is in inline code. Not otherwise: it reads every text of the note.
+  if (first < 0 || last < 0 || codeOf(map, box, range.startContainer) || codeOf(map, box, range.endContainer)) {
+    const held = onText(box, range);
+    if (!held) return null;
+    // Inside one inline code there is nothing to highlight.
+    const code = codeOf(map, box, held.startContainer);
+    if (code && code === codeOf(map, box, held.endContainer)) return null;
+    const moved = at(held);
+    if (first < 0) first = moved[0];
+    if (last < 0) last = moved[1];
+  }
+  const start = toSource(map, first);
+  const end = toSource(map, last);
   if (start === null || end === null) return null;
   let from = start;
   let to = end;

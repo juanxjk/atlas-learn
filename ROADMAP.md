@@ -23,6 +23,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] A security policy, install steps for unsigned builds, checksums and a link to releases
 - [x] Create cards and questions by hand
 - [x] A warning before leaving an exam in progress
+- [x] Highlighting a whole paragraph selected with a double or triple click works, also next to code or formulas
 
 ## Version 0.2
 
