@@ -43,6 +43,7 @@ export const TRANSLATED: Record<string, Key> = {
   archive_more_than_one_root: "error.archive_more_than_one_root",
   archive_no_manifest: "error.archive_no_manifest",
   archive_manifest: "error.archive_manifest",
+  archive_unknown_field: "error.archive_unknown_field",
   archive_newer_version: "error.archive_newer_version",
   archive_empty: "error.archive_empty",
   archive_too_many_files: "error.archive_too_many_files",
@@ -146,6 +147,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^this entry of the Trash is damaged$/, "rejected.trashDamaged"],
   [/^this profile cannot take any more items$/, "rejected.noMoreItems"],
   [/^a question of this exam was deleted permanently; start a new exam$/, "rejected.examPurged"],
+  [/^this content uses format version (?<version>\d+), which needs a newer version of the app; update the app, or ask your AI for version (?<known>\d+)$/, "rejected.formatNewer"],
   [/^the database has schema version (?<version>\S+), which this app cannot open$/, "rejected.schemaVersion"],
   [/^at most (?<max>\d+) highlight notes can be changed at once$/, "rejected.highlightNotesPerCall"],
   [/^item \d+ does not exist or is not a note$/, "rejected.notANote"],
@@ -222,6 +224,8 @@ export function messageOf(raw: Raw): string {
   if (typeof raw.params === "object" && raw.params !== null) {
     for (const [name, value] of Object.entries(raw.params)) if (typeof value === "string") params[name] = value;
   }
+  // Why the data could not be opened is a refusal of the core, with a text of its own.
+  if (raw.code === "open_data" && params.reason) params.reason = messageOf({ message: params.reason, code: "rejected" });
   return t(key, params);
 }
 
