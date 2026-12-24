@@ -25,7 +25,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   destroy.mockReset();
-  Object.assign(unsaved, { dirty: false, pasted: false, pending: null });
+  Object.assign(unsaved, { dirty: false, pasted: false, importing: false, exam: false, pending: null });
   Object.assign(closing, { asked: false, error: "" });
   Object.assign(scratch, { language: "lua", source: { ...STARTER }, clean: { ...STARTER } });
   Object.assign(drafts, { source: {}, starter: {} });
@@ -54,6 +54,17 @@ describe("closing the window", () => {
   it("goes through without a question when nothing would be lost", () => {
     expect(close()).not.toHaveBeenCalled();
     expect(dialog()).toBeNull();
+  });
+
+  it("does not say the text is simply lost while an import runs, even with an empty box", () => {
+    for (const pasted of [true, false]) {
+      Object.assign(unsaved, { importing: true, pasted });
+      Object.assign(closing, { asked: false });
+      flushSync();
+      expect(close()).toHaveBeenCalled();
+      expect(dialog()!.textContent).toContain("may or may not finish");
+      expect(dialog()!.textContent).not.toContain("pasted import text will be lost");
+    }
   });
 
   it("asks when an editor holds unsaved text, with the focus on Keep editing", () => {

@@ -9,6 +9,10 @@ Uma prova é um conjunto de questões de múltipla escolha de um tópico, para t
 3. Responda a cada questão. Você pode deixar algumas para depois.
 4. Quando terminar, escolha **Enviar prova**.
 
+## Sair de uma prova
+
+Depois de começar, sair antes de enviar pede confirmação, porque suas respostas não são guardadas. Escolha **Continuar na prova** para seguir, ou **Sair da prova**. Fechar o app também pergunta.
+
 ## Depois da prova
 
 - Você vê sua nota e quais questões estavam certas, erradas ou sem resposta.

@@ -9,6 +9,10 @@ Un examen es un conjunto de preguntas de opción múltiple de un tema, para prob
 3. Responde cada pregunta. Puedes dejar algunas para después.
 4. Cuando termines, elige **Enviar examen**.
 
+## Salir de un examen
+
+Una vez que empiezas, salir antes de enviarlo pide confirmación, porque tus respuestas no se guardan. Elige **Seguir en el examen** para continuar, o **Salir del examen**. Cerrar la aplicación también pregunta.
+
 ## Después del examen
 
 - Ves tu puntuación y qué preguntas estaban bien, mal o sin responder.

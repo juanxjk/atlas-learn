@@ -14,6 +14,22 @@
   /** Groups the reader opened. Their entries are only drawn while open. */
   let open = $state<Record<string, boolean>>({});
 
+  /** The full license texts are large, so they are loaded only when asked for. */
+  let texts = $state("");
+  let textsShown = $state(false);
+  let textsFailed = $state(false);
+
+  async function toggleTexts() {
+    textsShown = !textsShown;
+    if (!textsShown || texts) return;
+    textsFailed = false;
+    try {
+      texts = (await import("./licenses.texts.generated.txt?raw")).default;
+    } catch {
+      textsFailed = true;
+    }
+  }
+
   let version = $state("");
   let unavailable = $state(false);
   let busy = $state(false);
@@ -110,6 +126,17 @@
       {:else}
         <p class="m-0 px-5 py-4 text-muted">{t("about.noMatch")}</p>
       {/each}
+      <div class="px-5 py-4">
+        <button class="btn-sm" aria-expanded={textsShown} onclick={toggleTexts}>
+          {textsShown ? t("about.textsHide") : t("about.textsShow")}
+        </button>
+        {#if textsShown && textsFailed}
+          <p class="m-0 mt-3 text-bad" role="alert">{t("about.textsFailed")}</p>
+        {:else if textsShown && texts}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex (so a keyboard can scroll it) -->
+          <pre class="m-0 mt-3 max-h-96 overflow-auto whitespace-pre-wrap text-[.8rem] [overflow-wrap:anywhere]" tabindex="0" role="region" aria-label={t("about.textsLabel")}>{texts}</pre>
+        {/if}
+      </div>
     </div>
   </div>
 </div>

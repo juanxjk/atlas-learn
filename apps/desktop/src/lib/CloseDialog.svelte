@@ -3,6 +3,8 @@
   import { t } from "./i18n.svelte";
 
   const lost = $derived(closing.asked ? losses() : []);
+  /** An exam saves nothing to keep, so it gets its own words when it is all there is to lose. */
+  const exam = $derived(lost.length === 1 && lost[0] === "exam");
 
   // A save that finishes under the question leaves nothing to ask about.
   $effect(() => {
@@ -36,14 +38,14 @@
       closing.asked = false;
     }}
   >
-    <h3 class="mt-0" id="close-title">{t("close.question")}</h3>
+    <h3 class="mt-0" id="close-title">{t(exam ? "close.examQuestion" : "close.question")}</h3>
     <ul id="close-lost">
       {#each lost as loss (loss)}<li>{t(`close.${loss}`)}</li>{/each}
     </ul>
     {#if closing.error}<p class="text-bad" role="alert">{t("close.failed", { reason: closing.error })}</p>{/if}
     <div class="actions">
-      <button class="btn" type="button" data-keep onclick={() => (closing.asked = false)}>{t("unsaved.keep")}</button>
-      <button class="btn-primary" type="button" data-close onclick={closeAnyway}>{t("close.confirm")}</button>
+      <button class="btn" type="button" data-keep onclick={() => (closing.asked = false)}>{t(exam ? "unsaved.stayExam" : "unsaved.keep")}</button>
+      <button class="btn-primary" type="button" data-close onclick={closeAnyway}>{t(exam ? "close.examConfirm" : "close.confirm")}</button>
     </div>
   </dialog>
 {/if}

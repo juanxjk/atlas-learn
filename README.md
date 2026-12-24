@@ -52,7 +52,29 @@ How the app works, for people and AI agents who want to change it, is in [docs](
 
 ## Where it will run
 
-Linux, Windows and macOS. So far it has only been tried on macOS, and there are no downloads yet.
+Linux, Windows and macOS. So far it has only been tried on macOS.
+
+## Download and install
+
+Downloads will be on the [releases page](https://github.com/juanxjk/atlas-learn/releases). **There is no release yet**, so for now you have to build the app (below).
+
+The installers are not signed with a developer certificate, so your system warns you. Only continue with a file you got from this repository, after checking it.
+
+**Check the file.** Each system has a `SHA256SUMS-<system>.txt` next to its installers. Compare it with the number your computer works out:
+
+- macOS: `shasum -a 256 <file>`
+- Linux: `sha256sum <file>`
+- Windows (PowerShell): `Get-FileHash <file>`
+
+This shows the download is complete and matches the list. It does not prove who made it.
+
+**Install.**
+
+- **macOS** (`.dmg`): drag Atlas Learn to Applications and open it once. After the warning, go to System Settings, Privacy & Security, and choose **Open Anyway**.
+- **Windows** (`-setup.exe` or `.msi`): on "Windows protected your PC", choose **More info**, then **Run anyway**. Some work computers do not allow it.
+- **Linux**: run `sudo apt install ./<file>.deb` or `sudo dnf install ./<file>.rpm`. For the AppImage, run `chmod +x <file>.AppImage`, then open it.
+
+To report a security problem, see the [security policy](SECURITY.md).
 
 ## Try it
 

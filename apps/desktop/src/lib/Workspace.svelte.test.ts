@@ -22,7 +22,7 @@ let app: ReturnType<typeof mount> | undefined;
 afterEach(() => {
   if (app) unmount(app);
   document.body.innerHTML = "";
-  Object.assign(unsaved, { dirty: false, pasted: false, pending: null });
+  Object.assign(unsaved, { dirty: false, pasted: false, importing: false, exam: false, pending: null });
 });
 
 describe("pasted import text", () => {
@@ -51,6 +51,41 @@ describe("pasted import text", () => {
     await press("Study tools");
     expect(target.querySelector("[role=alertdialog]")!.textContent).toContain("pasted text");
     expect(box.isConnected).toBe(true);
+  });
+});
+
+describe("leaving during an import", () => {
+  it("says the import goes on, and only then", async () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    app = mount(Workspace, { target, props: { profile: "p" } });
+    await settle();
+    const press = async (name: string) => {
+      const found = [...target.querySelectorAll("button")].find((one) => one.textContent!.trim().startsWith(name));
+      found!.click();
+      await settle();
+      flushSync();
+    };
+    const asked = () => target.querySelector("[role=alertdialog]")!.textContent!;
+    await press("Import");
+    const box = target.querySelectorAll<HTMLTextAreaElement>("article textarea")[1]!;
+    box.value = "{}";
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    await press("Study tools");
+    expect(asked()).toContain("pasted text");
+    expect(asked()).toContain("Discard");
+
+    unsaved.importing = true;
+    flushSync();
+    expect(asked()).toContain("does not stop it");
+    expect(asked()).not.toContain("Discard");
+    await press("Stay");
+    expect(target.querySelector("[role=alertdialog]")).toBeNull();
+    expect(box.isConnected).toBe(true);
+
+    await press("Study tools");
+    await press("Leave");
+    expect(box.isConnected).toBe(false);
   });
 });
 

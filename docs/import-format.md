@@ -149,6 +149,8 @@ The Import screen saves nothing until the person has seen what would happen. `im
 
 `import_content` takes the same text and the seal, and commits only if the outcome is still the sealed one; otherwise it fails with `changed_since_check` and the screen checks again. The seal is required: the app has no way to import a paste without a check. Replacing needs a tick in the panel (`update_existing`), and new topics are created because the panel showed them (`create_topics`). The panel belongs to the exact text checked: any edit discards it.
 
+Leaving the screen with text in the box asks first. While the import itself is running it asks even with an empty box, and says so instead: leaving does not stop it, the result is not shown and the box is not kept (`unsaved.importing`). Closing the window then says the import may or may not finish.
+
 ### Fix request
 
 A refusal that another reply could fix (broken JSON, validation problems, keys of another type) comes with a message to copy back to the AI, built by `prompt::fix_request` from `prompts/agent/fix.txt`: at most 20 problems, each one line of at most 200 characters with invisible and direction characters removed, inside a fence longer than any run of backticks in them. There is none for a chat copy, two imports in one paste, a wrong number of items or a paste over the size limit.

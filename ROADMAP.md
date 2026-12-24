@@ -22,7 +22,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Settle what cannot easily change later: import format versions, the data format and the app's identifier
 - [ ] A security policy, install steps for unsigned builds, checksums and a link to releases
 - [ ] Create cards and questions by hand
-- [ ] A warning before leaving an exam in progress
+- [x] A warning before leaving an exam in progress
 
 ## Version 0.2
 

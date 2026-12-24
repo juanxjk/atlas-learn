@@ -12,11 +12,14 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 ### Added
 
 - Back up a profile to a zip file or folder, and restore it as a new profile. The backup format can still change before the first release.
+- A security policy, install steps for the unsigned installers and checksum files for each installer build.
+- Settings, About can show the license texts of the app and of the packages and fonts it is built from.
 - Delete notes, cards, questions, challenges, drawings, code items and whole topics. They go to a Trash, where you can restore them or delete them permanently.
 - When a reply is refused, Copy a fix request for your AI gives you a message that asks for a corrected one.
 - After an import, Open topic takes you to the items.
 - Filter the items of a topic by text and by type.
 - A challenge in a topic shows its example inputs and expected outputs, and how many tests are hidden.
+- Leaving an exam that you have not submitted now asks first, so your answers are not lost by accident.
 - Closing the window, or Quit on macOS, now asks first when unsaved text, Scratchpad text or challenge solutions would be lost.
 - For contributors: `node scripts/coverage.mjs` reports the test coverage of the interface and the Rust code, and lists the files no test covers.
 - Up and down arrows on each topic in the sidebar reorder it without opening its menu.
@@ -117,6 +120,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- Leaving the Import screen or closing the window while an import is running now says so, instead of saying the pasted text is simply lost.
 - A study imported from GitHub now starts with agent writing off, like every other new profile.
 - A new item no longer takes the number of one that was removed, so it cannot inherit that item's card links or unsaved work.
 - Pressing Import twice no longer imports twice, and a file that is too big or is not plain UTF-8 text is refused with a message.
