@@ -149,7 +149,7 @@ The Import screen saves nothing until the person has seen what would happen. `im
 
 `import_content` takes the same text and the seal, and commits only if the outcome is still the sealed one; otherwise it fails with `changed_since_check` and the screen checks again. The seal is required: the app has no way to import a paste without a check. Replacing needs a tick in the panel (`update_existing`), and new topics are created because the panel showed them (`create_topics`). The panel belongs to the exact text checked: any edit discards it.
 
-Leaving the screen with text in the box asks first. While the import itself is running, the question says so instead: leaving does not stop it, the result is not shown and the box is not kept (`unsaved.importing`).
+Leaving the screen with text in the box asks first. While the import itself is running it asks even with an empty box, and says so instead: leaving does not stop it, the result is not shown and the box is not kept (`unsaved.importing`). Closing the window then says the import may or may not finish.
 
 ### Fix request
 

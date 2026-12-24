@@ -9,7 +9,7 @@ export const unsaved = $state({ dirty: false, pasted: false, importing: false, p
  * says `stays`, so pasted text, which it does not lose, asks nothing.
  */
 export function leave(action: () => void, stays = false) {
-  if (unsaved.dirty || (unsaved.pasted && !stays)) unsaved.pending = action;
+  if (unsaved.dirty || ((unsaved.pasted || unsaved.importing) && !stays)) unsaved.pending = action;
   else action();
 }
 

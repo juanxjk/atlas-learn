@@ -44,6 +44,7 @@ export const ptBR: Record<Entry, string> = {
   "close.question": "Fechar sem salvar?",
   "close.editor": "As alterações no editor aberto serão perdidas.",
   "close.import": "O texto que você colou para importar será perdido.",
+  "close.importing": "Uma importação ainda está em andamento. Ela pode terminar ou não, e o texto da caixa não é mantido.",
   "close.scratchpad": "O texto do seu Rascunho será perdido.",
   "close.challenges": "Suas soluções de desafios alteradas serão perdidas.",
   "close.confirm": "Fechar sem salvar",

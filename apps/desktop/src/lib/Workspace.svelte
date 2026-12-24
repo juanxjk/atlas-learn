@@ -364,9 +364,9 @@
   <main class="min-w-0 overflow-auto px-4 pb-8 pt-3 min-[820px]:px-8 min-[820px]:pb-12 min-[820px]:pt-4">
     {#if unsaved.pending}
       {@const importing = unsaved.importing && !unsaved.dirty}
-      <div class="panel confirm sticky top-0 z-10 flex items-center justify-between border-bad" role="alertdialog" aria-label={t("unsaved.label")}>
+      <div class="panel confirm sticky top-0 z-10 flex items-center justify-between gap-3 border-bad" role="alertdialog" aria-label={t("unsaved.label")}>
         <span>{t(importing ? "unsaved.importing" : unsaved.pasted && !unsaved.dirty ? "unsaved.pasted" : "unsaved.question")}</span>
-        <div class="flex items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2">
           <button class="btn" onclick={() => (unsaved.pending = null)}>{t(importing ? "unsaved.stay" : "unsaved.keep")}</button>
           <button class="btn-primary" onclick={discard}>{t(importing ? "unsaved.leave" : "unsaved.discard")}</button>
         </div>

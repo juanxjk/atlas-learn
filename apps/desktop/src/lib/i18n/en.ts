@@ -44,6 +44,7 @@ export const en = {
   "close.question": "Close without saving?",
   "close.editor": "Changes in the open editor will be lost.",
   "close.import": "Your pasted import text will be lost.",
+  "close.importing": "An import is still running. It may or may not finish, and the text in the box is not kept.",
   "close.scratchpad": "Your Scratchpad text will be lost.",
   "close.challenges": "Your changed challenge solutions will be lost.",
   "close.confirm": "Close without saving",

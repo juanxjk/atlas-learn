@@ -114,12 +114,14 @@
       checked = null;
       report = result;
       // A question about losing the paste, left open, has nothing left to ask.
-      if (!json) unsaved.pending = null;
+      if (!json.trim()) unsaved.pending = null;
       done();
     } catch (e) {
       busy = false;
       if (gone) return;
       unsaved.importing = false;
+      // An emptied box leaves a question about leaving with nothing to ask.
+      if (!json.trim()) unsaved.pending = null;
       const refusal = failure(e);
       const stale = (e as { code?: unknown }).code === "changed_since_check";
       // The text was edited meanwhile: nothing about the old one is shown, only that it was not imported.

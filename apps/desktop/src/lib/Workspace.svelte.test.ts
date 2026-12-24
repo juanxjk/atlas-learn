@@ -55,7 +55,7 @@ describe("pasted import text", () => {
 });
 
 describe("leaving during an import", () => {
-  it("says the import goes on, and a check does not", async () => {
+  it("says the import goes on, and only then", async () => {
     const target = document.body.appendChild(document.createElement("div"));
     app = mount(Workspace, { target, props: { profile: "p" } });
     await settle();

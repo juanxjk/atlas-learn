@@ -473,6 +473,28 @@ describe("while an import runs", () => {
     unsaved.importing = false;
   });
 
+  it("leaves the next screen's flag alone when a late refusal arrives", async () => {
+    const screen = await running();
+    unmount(mounted.pop()!);
+    unsaved.importing = true;
+    await screen.fail();
+    expect(unsaved.importing).toBe(true);
+    unsaved.importing = false;
+  });
+
+  it("asks about leaving with an emptied box, until the import ends", async () => {
+    for (const end of ["succeed", "fail"] as const) {
+      const screen = await running();
+      screen.type("");
+      const away = vi.fn();
+      leave(away);
+      expect(away).not.toHaveBeenCalled();
+      expect(unsaved.pending).not.toBeNull();
+      await screen[end]();
+      expect(unsaved.pending).toBeNull();
+    }
+  });
+
   it("keeps text typed meanwhile when it succeeds", async () => {
     const screen = await running();
     screen.type("newer");
