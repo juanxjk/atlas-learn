@@ -3,7 +3,7 @@
   import Save from "@lucide/svelte/icons/save";
   import Trash from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { failure, type Editable, type Failure } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
@@ -48,6 +48,10 @@
     for (const option of draft.options) option.correct = option.id === id;
   }
 
+  // A save can finish after the editor was left: it then has nothing to close or to mark saved.
+  let left = false;
+  onDestroy(() => (left = true));
+
   async function save() {
     // A second press while the first is saving must not make a second item.
     if (busy) return;
@@ -57,6 +61,7 @@
       const content = fromDraft(draft, start.content);
       if ("topic" in start) await api.createItem(start.topic, content);
       else await api.updateItem(start.id, start.revision, content);
+      if (left) return;
       unsaved.dirty = false;
       close(true);
     } catch (e) {
@@ -126,7 +131,7 @@
     </div>
   {/if}
   <div class="actions">
-    <button class="btn" onclick={() => leave(() => close(false))}><X size={16} /> {t("common.cancel")}</button>
+    <button class="btn" onclick={() => leave(() => close(false))} disabled={busy}><X size={16} /> {t("common.cancel")}</button>
     <button class="btn-primary" onclick={save} disabled={busy}><Save size={16} /> {t("common.save")}</button>
   </div>
 </article>

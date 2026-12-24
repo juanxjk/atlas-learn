@@ -70,6 +70,23 @@ describe("a new card or question", () => {
     expect(unsaved.dirty).toBe(true);
   });
 
+  it("closes nothing when the save finishes after the editor was left", async () => {
+    let finish!: (id: number) => void;
+    api.createItem.mockImplementationOnce(() => new Promise<number>((resolve) => (finish = resolve)));
+    open("card");
+    type(0, "front");
+    button("Save").click();
+    flushSync();
+    expect(button("Cancel").disabled).toBe(true);
+    unmount(app!);
+    app = undefined;
+    unsaved.dirty = true;
+    finish(1);
+    await settle();
+    expect(close).not.toHaveBeenCalled();
+    expect(unsaved.dirty).toBe(true);
+  });
+
   it("closes at once when untouched and asks when typed in", () => {
     open("card");
     button("Cancel").click();
