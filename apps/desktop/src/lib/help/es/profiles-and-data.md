@@ -12,7 +12,14 @@ Un perfil es un lugar separado para tu material de estudio. Usa uno para cada pe
 ## Tus datos
 
 - Todo se guarda en tu computadora, en una carpeta para cada perfil. La app no necesita cuenta. Si guardas un perfil en una carpeta que otro programa sincroniza por internet, ese programa lo copiará.
-- Para hacer una copia de seguridad, copia la carpeta de un perfil a un lugar seguro.
+
+## Respalda y restaura
+
+- En **Gestionar perfiles**, elige **Respaldar…** en un perfil, marca **Un archivo zip** o **Una carpeta** y elige dónde guardarlo. Copiar a mano la carpeta de un perfil con la app abierta puede dejar fuera cambios recientes, así que usa **Respaldar…**.
+- El respaldo no está cifrado: quien pueda abrirlo podrá leerlo. Una carpeta que se sincroniza por internet lo sube.
+- Elige **Restaurar un respaldo…** y luego el archivo zip o la carpeta. Mira lo que contiene y elige **Restaurar**. Se convierte en un perfil nuevo, y tus otros perfiles no cambian.
+- Restaura solo respaldos hechos por ti o de confianza: el código que contienen puede ejecutarse sin preguntar.
+- Los agentes de IA no pueden usar un perfil restaurado hasta que lo permitas. Un agente configurado para el original sigue usando el original.
 
 ## Cuándo se conecta la app a internet
 
@@ -29,4 +36,4 @@ La app no llama a ninguna IA. Un agente de IA que conectes, o un chat en el que 
 ## Dónde está lo que eliminas
 
 - Lo que eliminas se queda en la **Papelera** del perfil hasta que elijas **Eliminar definitivamente** o **Vaciar la Papelera**. Nada se vacía solo.
-- La eliminación definitiva no alcanza las copias hechas antes: las copias de seguridad en la carpeta del perfil, carpetas que copiaste, exportaciones o copias de otro programa. Pueden seguir teniendo el texto.
+- La eliminación definitiva no alcanza las copias hechas antes: los respaldos que hiciste, las copias en la carpeta del perfil, carpetas que copiaste, exportaciones o copias de otro programa. Pueden seguir teniendo el texto.

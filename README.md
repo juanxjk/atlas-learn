@@ -19,7 +19,7 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 - **Drawings** with the built-in Excalidraw editor, offline. Paste Mermaid text to get an editable diagram.
 - **Coding practice** in Lua and JavaScript: a scratchpad, runnable code files saved in your topics, and 31 challenges checked against hidden tests.
 - **Sharing** through public GitHub repositories: import someone else's study, or save yours to publish.
-- **Profiles**, each a folder you can keep anywhere, such as another disk. They keep things tidy but are not private: there are no passwords.
+- **Profiles**, each a folder you can keep anywhere, such as another disk. They keep things tidy but are not private: there are no passwords. You can back one up to a zip file or folder and restore it.
 - **Example studies** to start with: math, programming, and reading in English and Spanish.
 
 Scripts run on your computer, only when you ask. They get no file or network functions, but this is not a full sandbox. Code from someone else, such as a shared study or an AI agent, never runs on import, and the app asks you to read it before you run it. Only run code you understand.

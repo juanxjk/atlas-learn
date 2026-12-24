@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Back up a profile to a zip file or folder, and restore it as a new profile. The backup format can still change before the first release.
 - Delete notes, cards, questions, challenges, drawings, code items and whole topics. They go to a Trash, where you can restore them or delete them permanently.
 - When a reply is refused, Copy a fix request for your AI gives you a message that asks for a corrected one.
 - After an import, Open topic takes you to the items.
@@ -133,6 +134,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Security
 
+- Opening a profile folder now refuses a database the app did not write, and copying a profile follows no links.
 - Content is shown without raw HTML, remote images or clickable links.
 - Crafted formulas and extreme nesting are shown as text instead of freezing the window.
 - Scripts get no file or network functions. This is not a full sandbox.
