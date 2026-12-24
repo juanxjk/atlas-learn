@@ -6,6 +6,7 @@ O Atlas Learn é um app para estudar com notas, cartões rápidos e questões de
 
 - Escolha **Novo tópico** na barra lateral para começar com um tópico vazio.
 - Ou escolha **Importar** para trazer material que um agente de IA preparou para você.
+- Na primeira vez que você abre o app, há um tópico de boas-vindas com um passeio curto e alguns cartões e questões para experimentar.
 - **Ferramentas de estudo** reúne os desafios de programação, o rascunho e suas palavras das notas destacadas, por área.
 
 ## Estude
