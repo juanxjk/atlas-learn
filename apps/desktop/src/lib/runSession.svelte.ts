@@ -8,6 +8,12 @@ export function runnerError(error: string): string {
   if (error === "stopped") return t("run.stopped");
   if (error === "took too long and was stopped") return t("run.timedOut");
   if (error === "the script is too long") return t("run.tooLong");
+  if (error === "the script ran out of memory inside a promise") return t("run.promiseMemory");
+  if (error === "an error was thrown inside a promise") return t("run.promiseThrew");
+  if (error === "too many promises failed") return t("run.promiseMany");
+  const unhandled = "a promise failed and nothing caught it: ";
+  // The reason is the user's code speaking, and stays as it is.
+  if (error.startsWith(unhandled)) return `${t("run.promiseUnhandled")} ${error.slice(unhandled.length)}`;
   return error;
 }
 
