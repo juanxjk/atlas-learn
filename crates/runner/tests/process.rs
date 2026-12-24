@@ -154,3 +154,29 @@ fn the_child_leaves_when_the_app_does() {
     child.wait().unwrap();
     assert!(closed.elapsed() < Duration::from_secs(1));
 }
+
+#[test]
+fn a_promise_that_fails_is_never_a_success() {
+    for source in [
+        "Promise.resolve().then(() => { throw new Error('x') })",
+        "async function main() { throw new Error('x') } main()",
+        // Out of memory: in a callback, and between the steps of an async function.
+        "const a = []; Promise.resolve().then(() => { for (;;) a.push({}) })",
+        "const a = []; async function main() { for (;;) { await 0; a.push({ x: a.length }) } } main()",
+        "const f = (n) => Promise.resolve().then(() => f(n + 1)); f(0).then(() => console.log('done'))",
+    ] {
+        let out = run(Language::Javascript, source, 10_000);
+        assert!(out.error.is_some(), "{source}: {out:?}");
+        assert!(!out.output.contains("done"), "{source}");
+    }
+}
+
+#[test]
+fn a_promise_failure_something_handles_is_not_an_error() {
+    let source = "const p = Promise.reject(new Error('a')); p.catch((e) => console.log(e.message));
+        async function main() { try { await Promise.reject(new Error('b')) } catch (e) { console.log(e.message) } }
+        main()";
+    let out = run(Language::Javascript, source, 5_000);
+    assert_eq!(out.error, None);
+    assert_eq!(out.output, "a\nb\n");
+}
