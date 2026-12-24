@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import { flushSync, mount, unmount } from "svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { unsaved } from "./unsaved.svelte";
+import Workspace from "./Workspace.svelte";
+
+const art = { id: 7, name: "Art", notes: 0, cards: 0, questions: 0, challenges: 0, drawings: 0, code: 0, due: 0, children: [] };
+const calls: Record<string, ReturnType<typeof vi.fn>> = {};
+const answers: Record<string, unknown> = { topics: [art], items: [], importPrompt: "" };
+// Every command answers; only the ones the screen reads need a real value.
+const api = new Proxy({}, { get: (_, name: string) => (calls[name] ??= vi.fn(async () => answers[name] ?? [])) });
+vi.mock("./context", () => ({ useApi: () => api, provideApi: () => api }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ setTitle: vi.fn(async () => {}), onFocusChanged: vi.fn(async () => () => {}) }) }));
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+// jsdom has no dialog methods.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+let app: ReturnType<typeof mount> | undefined;
+afterEach(() => {
+  if (app) unmount(app);
+  document.body.innerHTML = "";
+  Object.assign(unsaved, { dirty: false, pasted: false, pending: null });
+});
+
+describe("pasted import text", () => {
+  it("survives a topic action and is asked about on the way out", async () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    app = mount(Workspace, { target, props: { profile: "p" } });
+    await settle();
+    const press = async (name: string) => {
+      const found = [...target.querySelectorAll("button, [role=menuitem]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name));
+      (found as HTMLElement).click();
+      await settle();
+      flushSync();
+    };
+    await press("Import");
+    const box = target.querySelectorAll<HTMLTextAreaElement>("article textarea")[1]!;
+    box.value = "{}";
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+
+    await press("More actions for Art");
+    await press("Delete");
+    expect(target.querySelector("[role=alertdialog]")).toBeNull();
+    expect(target.querySelector("dialog")).not.toBeNull();
+    expect(box.isConnected).toBe(true);
+
+    await press("Study tools");
+    expect(target.querySelector("[role=alertdialog]")!.textContent).toContain("pasted text");
+    expect(box.isConnected).toBe(true);
+  });
+});

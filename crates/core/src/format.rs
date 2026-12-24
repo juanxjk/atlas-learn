@@ -14,6 +14,9 @@ pub const MAX_ITEMS: usize = 500;
 pub const MAX_DEPTH: usize = 16;
 /// Problems listed for one payload; the rest are only counted.
 pub const MAX_ERRORS: usize = 100;
+/// The refusals that another reply cannot fix on its own, recognized by [`crate::prompt::fix_request`].
+pub(crate) const TWO_IMPORTS: &str = "the text holds more than one import; paste only one";
+pub(crate) const ITEM_COUNT: &str = "needs 1 to";
 /// Bytes of a whole payload, refused before it is parsed.
 pub const MAX_PAYLOAD_BYTES: usize = 5_000_000;
 
@@ -269,15 +272,18 @@ pub fn extract(text: &str) -> crate::Result<&str> {
                 .unwrap_or(whole);
             Err(not_json(text, at))
         }
-        _ => Err(crate::Error::Invalid(vec![
-            "the text holds more than one import; paste only one".to_string(),
-        ])),
+        _ => Err(crate::Error::Invalid(vec![TWO_IMPORTS.to_string()])),
     }
 }
 
 struct Fence<'a> {
     json: bool,
     body: &'a str,
+}
+
+/// Whether a note's text holds a fenced block, which may be code that can be run.
+pub(crate) fn has_code(text: &str) -> bool {
+    !fenced_blocks(text).is_empty()
 }
 
 /// Fenced code blocks: a line of three or more backticks (or tildes) opens one and a line
@@ -446,7 +452,7 @@ pub fn parse(json: &str) -> crate::Result<Payload> {
         *name = name.trim().to_string();
     }
     if payload.items.is_empty() || payload.items.len() > MAX_ITEMS {
-        check.fail("items", &format!("needs 1 to {MAX_ITEMS} items"));
+        check.fail("items", &format!("{ITEM_COUNT} {MAX_ITEMS} items"));
     }
 
     let mut keys = HashSet::new();

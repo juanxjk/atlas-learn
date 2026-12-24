@@ -11,6 +11,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- When a reply is refused, Copy a fix request for your AI gives you a message that asks for a corrected one.
+- After an import, Open topic takes you to the items.
 - Filter the items of a topic by text and by type.
 - A challenge in a topic shows its example inputs and expected outputs, and how many tests are hidden.
 - Closing the window, or Quit on macOS, now asks first when unsaved text, Scratchpad text or challenge solutions would be lost.
@@ -82,6 +84,9 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- Leaving the Import screen or closing the window now asks first while pasted text has not been imported.
+- Importing now starts with Check: you see where the items go and what would be added or replaced, and what replacing deletes, before anything is saved.
+- The Import screen asks your AI first: category, language and difficulty are buttons, and the less used options stay closed until you need them.
 - Add example challenges now lets you choose which ones to add. A new database starts without them.
 - For contributors: skills moved to `.agents/skills`, which any coding agent can use; `node scripts/link-skills.mjs` links them into a folder of its own.
 - For contributors: detailed agent instructions now live in their skills, and AGENTS.md links to them.
@@ -110,6 +115,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- Pressing Import twice no longer imports twice, and a file that is too big or is not plain UTF-8 text is refused with a message.
 - The window no longer jumps to the bottom-right corner when the app opens on a monitor with another resolution.
 - A selection that includes a math formula now becomes one highlight that paints the formula too; painting over highlights keeps their note, or asks before notes would be lost.
 - A highlight with no color now looks the same in every theme, with dark text, as colored highlights do.

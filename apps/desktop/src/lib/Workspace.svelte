@@ -128,7 +128,7 @@
 
   // Moving or removing the shown topic would close the editor, so ask first.
   const act = (mode: "move" | "merge" | "delete", topic: Topic) =>
-    leave(() => (dialog = { mode, topic }));
+    leave(() => (dialog = { mode, topic }), true);
 
   async function changed(id: number | null, message: string) {
     dialog = null;
@@ -157,12 +157,20 @@
 
   /** Opens the Import screen for the topic that is open. */
   function importInto(id: number) {
+    if (view === "import" && importTopic === id) return void refresh();
     leave(() => {
       notice = "";
       importTopic = id;
       view = "import";
       refresh();
     });
+  }
+
+  /** Opens the topic that was just imported into, once the tree holds it. */
+  async function openImported(id: number) {
+    await refresh();
+    if (find(topics, id)) select(id);
+    else error ||= t("import.topicGone");
   }
 
   function challenges(id: number | null) {
@@ -288,7 +296,7 @@
   <main class="min-w-0 overflow-auto px-4 pb-8 pt-3 min-[820px]:px-8 min-[820px]:pb-12 min-[820px]:pt-4">
     {#if unsaved.pending}
       <div class="panel confirm sticky top-0 z-10 flex items-center justify-between border-bad" role="alertdialog" aria-label={t("unsaved.label")}>
-        <span>{t("unsaved.question")}</span>
+        <span>{t(unsaved.pasted && !unsaved.dirty ? "unsaved.pasted" : "unsaved.question")}</span>
         <div class="flex items-center gap-2">
           <button class="btn" onclick={() => (unsaved.pending = null)}>{t("unsaved.keep")}</button>
           <button class="btn-primary" onclick={discard}>{t("unsaved.discard")}</button>
@@ -301,7 +309,7 @@
     {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
     {#if view === "import"}
       {#key importTopic}
-        <Import done={refresh} topic={importTopic} />
+        <Import done={refresh} openTopic={openImported} topic={importTopic} {topics} />
       {/key}
     {:else if view === "tools"}
       <StudyTools challenges={() => challenges(null)} scratchpad={() => open("run")} words={() => open("words")} />

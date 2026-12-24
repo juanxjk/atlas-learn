@@ -132,7 +132,31 @@ export type PromptOptions = {
   /** Challenges only: null means both languages. */
   starters?: "lua" | "javascript" | null;
 };
-export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number };
+export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number; topic_id: number };
+export type ItemKind = "note" | "card" | "multiple_choice" | "challenge" | "drawing" | "code";
+/** What an import would do, as `ImportCheck` in `crates/core/src/import_check.rs`. */
+export type ImportCheck = {
+  levels: { name: string; new: boolean }[];
+  topic_id: number | null;
+  similar: string[][];
+  kinds: { kind: ItemKind; count: number }[];
+  added: number;
+  replaced: number;
+  unchanged: number;
+  duplicates: number;
+  replacements: { kind: ItemKind; old: string; new: string; edited: boolean }[];
+  edited: number;
+  lost: { notes: number; statuses: number; cards: number };
+  solved_lost: number;
+  own_code_notes: number;
+  clashes: { key: string; from: ItemKind; to: ItemKind }[];
+  /** Every key of another type, listed or not. */
+  clash_count: number;
+  code_items: number;
+  /** For keys of another type: what to tell the AI. */
+  fix: string | null;
+  seal: string;
+};
 /** What a public GitHub repository holds, shown before anything is saved. */
 export type StudyPreview = {
   /** Names this preview; `githubImport` takes only this. */
@@ -269,11 +293,15 @@ export const apiFor = (profile: string) => ({
     invoke<ExamResult>("submit_exam", { profile, exam, answers }),
   /** Writes this profile's own content as a repository folder, in a folder the user picks. Null if cancelled. */
   exportStudy: (title: string) => invoke<ExportedStudy | null>("export_study", { profile, title }),
-  importContent: (json: string, createTopics: boolean, updateExisting: boolean) =>
+  /** What importing the pasted text would do. Nothing is saved. */
+  importCheck: (json: string) => invoke<ImportCheck>("import_check", { profile, json }),
+  /** Refused unless it still does what the check with this `seal` said. */
+  importContent: (json: string, createTopics: boolean, updateExisting: boolean, seal: string) =>
     invoke<ImportReport>("import_content", {
       profile,
       json,
       options: { create_topics: createTopics, update_existing: updateExisting },
+      seal,
     }),
   createNote: (topic: number, title: string, body: string, tags: string[]) =>
     invoke<number>("create_note", { profile, topic, title, body, tags }),

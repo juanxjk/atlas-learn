@@ -15,7 +15,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Highlighting a selection that includes a math formula works without breaking the formula or the note
 - [x] Pick which example challenges to add to your list, instead of adding them all. Each challenge stays an item of its topic, and the page under Study tools only gathers them all
 - [ ] Import new challenges made by an AI agent from the challenges page, including agents connected directly (MCP)
-- [ ] A redesigned Import screen that is easier to follow
+- [x] A redesigned Import screen that is easier to follow
 - [ ] Keep the settings of each exam, so a later score history can include it
 - [ ] Back up a profile and restore it
 - [ ] License texts shipped with the app, with every bundled font checked

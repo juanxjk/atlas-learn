@@ -25,7 +25,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   destroy.mockReset();
-  Object.assign(unsaved, { dirty: false, pending: null });
+  Object.assign(unsaved, { dirty: false, pasted: false, pending: null });
   Object.assign(closing, { asked: false, error: "" });
   Object.assign(scratch, { language: "lua", source: { ...STARTER }, clean: { ...STARTER } });
   Object.assign(drafts, { source: {}, starter: {} });
@@ -61,6 +61,13 @@ describe("closing the window", () => {
     expect(close()).toHaveBeenCalled();
     expect(document.activeElement).toBe(target.querySelector("[data-keep]"));
     expect(destroy).not.toHaveBeenCalled();
+  });
+
+  it("names pasted import text as its own loss", () => {
+    unsaved.pasted = true;
+    expect(close()).toHaveBeenCalled();
+    expect(dialog()!.textContent).toContain("pasted import text");
+    expect(dialog()!.textContent).not.toContain("open editor");
   });
 
   it("keeps the text on Keep editing and on Escape, and asks again", () => {

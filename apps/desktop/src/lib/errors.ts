@@ -9,6 +9,7 @@ export const TRANSLATED: Record<string, Key> = {
   missing_topic: "error.missing_topic",
   existing_keys: "error.existing_keys",
   prompt_option: "error.prompt_option",
+  changed_since_check: "error.changed_since_check",
   not_json: "error.not_json",
   not_json_chat: "error.not_json_chat",
   file: "error.file",

@@ -2,16 +2,27 @@
 
 You can ask an AI agent, such as a chatbot, to prepare study material for you, then bring it into Atlas Learn. Atlas Learn does not talk to any AI itself: you copy and paste between the two.
 
-## Steps
+## Ask your AI
 
 1. Choose **Import** in the sidebar.
-2. Under **Instructions for your AI agent**, describe the material you want, then choose **Copy**.
-3. Paste the instructions into your AI agent and send them.
-4. Copy the agent's reply, using the copy button of its code block so no stray characters come along, and paste it into the box on the Import screen, or pick a **File** that holds it.
-5. Check the **Preview**, then choose **Import**.
+2. Under **1. Ask your AI**, describe the material you want and pick a category.
+3. Open **More options** if you want to set the language, the difficulty or how many items you get.
+4. Choose **Copy instructions**, paste them into your AI agent and send them.
+
+To put the material in a new topic, choose it in the topic list and type its name.
+
+## Bring back the reply
+
+1. Copy the agent's reply, using the copy button of its code block so no stray characters come along.
+2. Paste it into the box under **2. Bring back the reply**, or use **Choose file**.
+3. Choose **Check**. Nothing is saved yet.
+4. Read where the items go and what would change, then choose the **Import** button that shows how many items it imports.
 
 ## Good to know
 
 - Everything is checked before it is saved. If something is wrong, you see what to fix and nothing is imported.
-- Turn on **Create missing topics** if the material mentions topics you do not have yet.
+- A topic marked as new is created when you import. Similar topics you already have are listed, so you can spot a typo.
+- If items would be replaced, you have to tick a box first. Replacing overwrites your changes and can delete the notes, learning status and card links of highlights, and the solved mark of challenges. It cannot be undone.
+- If your data changes while you are looking, nothing is imported and you see a new check.
+- If a reply is refused, **Copy a fix request for your AI** gives you a message that asks for a corrected one.
 - Study material is saved in the language it was written in.

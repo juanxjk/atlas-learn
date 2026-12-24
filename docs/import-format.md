@@ -137,6 +137,22 @@ Free text goes into a prompt the user copies into their own AI, so it must stay 
 
 `format::extract` finds the import object in a pasted reply, so code fences and words around it are fine. Candidates are tried in this order: the whole text when it starts with `{`; fenced code blocks (backticks or tildes, `json`-tagged first, an unclosed fence runs to the end); then up to 16 top-level `{"…}` spans, found by a scan that knows strings and escapes. Only a candidate that has a `"version"` key counts, and two of them are refused as more than one import. A paste with no object gives `not_json` with the line and column (in characters); `not_json_chat` is the same error when the text shows signs of a chat copy (`&#x20;`, a backslash before a line break, or `\*`, `\_`, `\[`, `\]`, `\#`), and the interface then points to the code block's Copy button. Nothing is repaired automatically.
 
+## Checking before importing
+
+The Import screen saves nothing until the person has seen what would happen. `import_check` (`Db::check_text`) extracts and parses the paste, runs the real import inside a transaction that is rolled back, and returns:
+
+- the destination path with its stored spelling, which levels are new, and up to 5 similar existing topics when one is;
+- counts by type, how many items are added, replaced or unchanged, and how many added ones repeat content (items without a `key` are added again every time);
+- the first 20 items that would be replaced (stored and new title, and whether it was edited in the app), and [what replacing deletes](data-model.md#identity-and-re-import);
+- keys that belong to an item of another type, which block the import, and how many items hold code;
+- a **seal**, a fingerprint of the content, of what each item would do, of the replaced items' stored content and highlight rows, and of the counts of what is lost.
+
+`import_content` takes the same text and the seal, and commits only if the outcome is still the sealed one; otherwise it fails with `changed_since_check` and the screen checks again. The seal is required: the app has no way to import a paste without a check. Replacing needs a tick in the panel (`update_existing`), and new topics are created because the panel showed them (`create_topics`). The panel belongs to the exact text checked: any edit discards it.
+
+### Fix request
+
+A refusal that another reply could fix (broken JSON, validation problems, keys of another type) comes with a message to copy back to the AI, built by `prompt::fix_request` from `prompts/agent/fix.txt`: at most 20 problems, each one line of at most 200 characters with invisible and direction characters removed, inside a fence longer than any run of backticks in them. There is none for a chat copy, two imports in one paste, a wrong number of items or a paste over the size limit.
+
 ## Studies shared in a GitHub repository
 
 A public GitHub repository can hold a **study**: content files in the import format plus a manifest. The Profiles screen's **Import from GitHub** downloads it and makes a new profile (see [Security](security.md#importing-a-study-from-github) for what protects the user). The repository layout is not a new import format: every content file is an ordinary payload, checked by the rules above.

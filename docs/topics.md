@@ -8,7 +8,7 @@ Topics group study content, for example Engineering > Calculus > Differentials.
 - A topic has one parent at most. Tags connect content across branches.
 - Notes, cards and questions can be attached at any level.
 - Drilling a topic includes everything under it, with questions and cards from all subtopics mixed together.
-- An import that names a missing topic is rejected, listing similar existing paths, unless it explicitly allows creating topics.
+- An import that names a missing topic is rejected, listing similar existing paths, unless it explicitly allows creating topics. In the app, the Import screen's check marks a new topic and pressing Import creates it.
 - Siblings have a manual order: `topics.position`, ordered `position, name_fold` so topics that share a position fall back to alphabetical. A new, moved, merged-in or imported-and-created topic goes last among its siblings. A database made before the column existed gets it when opened. `Db::reorder_topic(id, Direction)` renumbers the siblings 0..n in the order shown and swaps the topic with its neighbour in one write transaction (the Tauri command `reorder_topic`). In the sidebar a topic has up and down arrows, shown on hover or keyboard focus, and the menu items Move up and Move down. An arrow at the end of its list is `aria-disabled`, and after a move the focus stays on it. The MCP topic listing follows the same order. Agents cannot reorder.
 - Folding a topic in the sidebar is interface state, not study data: the folded topic ids are kept per profile in the webview's `localStorage` (`atlas-learn.collapsed.<profile>`). Choosing a topic opens the ones above it.
 
@@ -43,4 +43,4 @@ Names are unique among siblings, ignoring surrounding spaces and case (Unicode c
 
 ## Allowing new topics
 
-Permission to create topics is an option of the import, not part of the content: a `create_topics` argument (default `false`) on the MCP `import_content` tool, and a confirmation in the app.
+Permission to create topics is an option of the import, not part of the content: a `create_topics` argument (default `false`) on the MCP `import_content` tool. In the app the [check before an import](import-format.md#checking-before-importing) marks the levels that would be created, and pressing Import creates them; there is no separate switch.

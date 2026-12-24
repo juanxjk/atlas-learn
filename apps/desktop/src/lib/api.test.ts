@@ -40,6 +40,11 @@ describe("api", () => {
     expect(sent).toEqual(commands);
   });
 
+  it("never imports a paste without the seal of a check", () => {
+    expect(main).toMatch(/fn import_content\([^)]*\bseal: String,/);
+    expect(main).not.toMatch(/fn import_content\([^)]*seal: Option/);
+  });
+
   it("registers every command", () => {
     const handler = main.match(/generate_handler!\[([^\]]*)\]/)![1];
     const registered = handler.split(",").map((name) => name.trim()).filter(Boolean);

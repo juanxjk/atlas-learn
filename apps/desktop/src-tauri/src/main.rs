@@ -22,6 +22,7 @@ use atlas_core::folders;
 use atlas_core::format::{self, Item};
 use atlas_core::highlight_cards::{HighlightCard, HighlightCards, WordsCursor, WordsPage};
 use atlas_core::highlight_notes::{HighlightChange, HighlightNote};
+use atlas_core::import_check::ImportCheck;
 use atlas_core::notes::CodeItem;
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::prompt;
@@ -122,6 +123,20 @@ impl From<atlas_core::Error> for Failure {
             code: e.code(),
             params: e.params().into_iter().collect(),
         }
+    }
+}
+
+/// A refused check: the failure, and what to tell the AI when another reply can fix it.
+#[derive(Debug, Serialize)]
+struct Refusal {
+    #[serde(flatten)]
+    failure: Failure,
+    fix: Option<String>,
+}
+
+impl From<Failure> for Refusal {
+    fn from(failure: Failure) -> Self {
+        Refusal { failure, fix: None }
     }
 }
 
@@ -301,10 +316,25 @@ fn import_content(
     profile: String,
     json: String,
     options: ImportOptions,
+    seal: String,
 ) -> Reply<ImportReport> {
-    // A pasted reply may come with a code fence or words around it; `import` still checks the JSON.
+    // A pasted reply may come with a code fence or words around it; `parse` still checks the JSON.
+    // `seal` is of the check the user saw: an import that would now do something else is refused.
     app.with(&profile, |db| {
-        db.import(format::extract(&json)?, "app", options, now())
+        let payload = format::parse(format::extract(&json)?)?;
+        db.import_checked(&payload, "app", options, &seal, now())
+    })
+}
+
+/// What importing the pasted text would do. It saves nothing.
+#[tauri::command(async)]
+fn import_check(app: State<App>, profile: String, json: String) -> Result<ImportCheck, Refusal> {
+    let mut session = app.session()?;
+    let db = session.db(&profile).map_err(Failure::from)?;
+    db.check_text(&json).map_err(|error| Refusal {
+        // Built now, so the copy has nothing left to wait for.
+        fix: prompt::fix_for(&error, json.len()),
+        failure: error.into(),
     })
 }
 
@@ -923,6 +953,7 @@ fn main() {
             start_exam,
             exam_pool,
             submit_exam,
+            import_check,
             import_content,
             create_note,
             update_note,
@@ -972,6 +1003,18 @@ fn main() {
 
 #[cfg(test)]
 mod agent_setup_tests {
+    #[test]
+    fn a_refused_check_is_one_flat_object() {
+        let refusal = super::Refusal {
+            fix: Some("please fix".into()),
+            failure: atlas_core::Error::Changed.into(),
+        };
+        let sent = serde_json::to_value(refusal).unwrap();
+        assert_eq!(sent["code"], "changed_since_check");
+        assert_eq!(sent["fix"], "please fix");
+        assert!(sent["message"].is_string() && sent["details"].is_array());
+    }
+
     use super::*;
 
     #[test]
