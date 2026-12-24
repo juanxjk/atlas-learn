@@ -143,7 +143,7 @@ The Import screen saves nothing until the person has seen what would happen. `im
 
 - the destination path with its stored spelling, which levels are new, and up to 5 similar existing topics when one is;
 - counts by type, how many items are added, replaced or unchanged, and how many added ones repeat content (items without a `key` are added again every time);
-- the first 20 items that would be replaced (stored and new title, and whether it was edited in the app), and [what replacing deletes](data-model.md#identity-and-re-import);
+- the first 20 items that would be replaced (stored and new title, and whether it was edited in the app since it was last imported; a key renamed by a topic merge or a restore from the Trash is not an edit), and [what replacing deletes](data-model.md#identity-and-re-import);
 - keys that belong to an item of another type, which block the import, and how many items hold code;
 - a **seal**, a fingerprint of the content, of what each item would do, of the replaced items' stored content and highlight rows, and of the counts of what is lost.
 

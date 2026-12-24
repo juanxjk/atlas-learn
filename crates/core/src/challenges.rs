@@ -21,7 +21,7 @@ const SELECT: &str = "WITH RECURSIVE tree(id, path) AS (
   SELECT t.id, tree.path || ' > ' || t.name FROM live_topics t JOIN tree ON t.parent_id = tree.id
 )
 SELECT i.id, i.revision, i.content, tree.path, b.source,
-  -- Read once for the whole list: the log has no index and only grows.
+  -- Read once for the whole list rather than once per challenge.
   (i.id, i.revision) IN (SELECT item_id, revision FROM review_log
                          WHERE source = 'challenge' AND rating >= 3)
 FROM live_items i

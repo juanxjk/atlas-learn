@@ -694,15 +694,26 @@ pub(crate) fn needs_repair(conn: &Connection) -> Result<bool> {
     Ok(!missing(conn)?.is_empty())
 }
 
-/// Adds what is missing, in one transaction, after copying the database to `backups/` beside
-/// `copy_from`. `None` when there is nothing to copy (memory) or this open already made a copy.
+/// The steps of [`repair`]: what is [`missing`], and the one-video-per-note table of an earlier
+/// development build to drop. That table alone does not make a program that cannot repair refuse
+/// the file, so it is not part of [`needs_repair`].
+fn pending(conn: &Connection) -> Result<Vec<&'static str>> {
+    let mut steps = missing(conn)?;
+    if has_table(conn, "note_videos")? {
+        steps.push("DROP TABLE note_videos");
+    }
+    Ok(steps)
+}
+
+/// Adds what is missing and drops what is obsolete, in one transaction, after copying the database
+/// to `backups/` beside `copy_from`. `None` when there is nothing to copy (memory) or this open already made a copy.
 /// A copy that fails, or a step that fails, leaves the database as it was.
 pub(crate) fn repair(conn: &Connection, copy_from: Option<&Path>) -> Result<()> {
-    if !needs_repair(conn)? {
+    if pending(conn)?.is_empty() {
         return Ok(());
     }
     let _one = REPAIR.lock().unwrap_or_else(PoisonError::into_inner);
-    if !needs_repair(conn)? {
+    if pending(conn)?.is_empty() {
         return Ok(());
     }
     if let Some(path) = copy_from {
@@ -711,7 +722,7 @@ pub(crate) fn repair(conn: &Connection, copy_from: Option<&Path>) -> Result<()> 
     }
     conn.execute_batch("BEGIN IMMEDIATE")?;
     // Read again under the lock: another connection may have repaired it first.
-    let done = missing(conn).and_then(|steps| {
+    let done = pending(conn).and_then(|steps| {
         steps
             .into_iter()
             .try_for_each(|step| conn.execute_batch(step).map_err(Error::from))
@@ -840,6 +851,66 @@ mod repair_tests {
         assert!(Db::open(&path).is_err());
         let conn = Connection::open(&path).unwrap();
         assert!(needs_repair(&conn).unwrap());
+    }
+
+    /// A database of this shape that still has the video table of an earlier build, with a row.
+    fn with_note_videos(path: &std::path::Path) {
+        let conn = Connection::open(path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE note_videos (item_id INTEGER PRIMARY KEY, video_id TEXT NOT NULL);
+             INSERT INTO note_videos VALUES (1, 'abcdefghijk');",
+        )
+        .unwrap();
+    }
+
+    fn videos(path: &std::path::Path) -> Option<i64> {
+        Connection::open(path)
+            .unwrap()
+            .query_row("SELECT count(*) FROM note_videos", [], |r| r.get(0))
+            .ok()
+    }
+
+    fn only_backup(scratch: &Scratch) -> std::path::PathBuf {
+        assert_eq!(scratch.backups(), 1);
+        let mut entries = std::fs::read_dir(scratch.0.join("backups")).unwrap();
+        entries.next().unwrap().unwrap().path()
+    }
+
+    #[test]
+    fn the_old_video_table_is_copied_before_it_is_dropped() {
+        for old_trash_shape in [false, true] {
+            let scratch = Scratch::new(if old_trash_shape {
+                "videos-old"
+            } else {
+                "videos"
+            });
+            let path = if old_trash_shape {
+                scratch.old()
+            } else {
+                let path = scratch.0.join("profile.db");
+                drop(Db::open(&path).unwrap());
+                path
+            };
+            with_note_videos(&path);
+
+            drop(Db::open(&path).unwrap());
+            assert_eq!(videos(&path), None);
+            assert_eq!(videos(&only_backup(&scratch)), Some(1));
+
+            drop(Db::open(&path).unwrap());
+            assert_eq!(scratch.backups(), 1);
+        }
+    }
+
+    #[test]
+    fn the_old_video_table_stays_when_it_cannot_be_copied() {
+        let scratch = Scratch::new("videos-nocopy");
+        let path = scratch.0.join("profile.db");
+        drop(Db::open(&path).unwrap());
+        with_note_videos(&path);
+        std::fs::write(scratch.0.join("backups"), "x").unwrap();
+        assert!(Db::open(&path).is_err());
+        assert_eq!(videos(&path), Some(1));
     }
 
     #[test]
