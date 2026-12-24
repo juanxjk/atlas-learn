@@ -4,7 +4,9 @@
 
 1. Abra um tópico e escolha **Nova nota**.
 2. Escreva um título e o texto. As notas usam Markdown, e as fórmulas ficam entre sinais de `$`.
-3. Escolha **Salvar**.
+3. Escolha **Salvar**, ou pressione `Cmd+S` (Mac) ou `Ctrl+S` (Windows e Linux). `Esc` cancela quando você não está digitando em um campo.
+
+Os botões acima do texto adicionam **Negrito**, **Itálico**, **Cabeçalho**, **Lista**, **Código** e **Fórmula**, e **Bloco de código…** adiciona um bloco na linguagem que você escolher.
 
 ## Deixar o título vazio
 
@@ -17,7 +19,7 @@ Você pode pular o título. A nota passa a ter o nome da primeira linha do texto
 
 ## Tags
 
-- Adicione tags separadas por vírgulas. Elas aparecem como pequenas etiquetas na nota quando você lê um tópico.
+- Digite uma tag e pressione `Enter` ou vírgula para adicioná-la. Aperte a cruz de uma tag, ou `Backspace` no campo vazio, para removê-la. As tags aparecem como pequenas etiquetas na nota quando você lê um tópico.
 
 ## Código em uma nota
 
