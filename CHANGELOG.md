@@ -133,6 +133,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - A paragraph selected with a double or triple click can be highlighted, noted and marked again, also next to code, formulas or videos, or at the end of a note.
 - A paragraph that ends in a link can be highlighted, and To learn or Known marks every part of a selection that inline code or a link splits.
 - Highlighting near a link whose address has brackets no longer writes into the address.
+- A paragraph with a bare web address that has parentheses, such as a Wikipedia link, can be highlighted.
 - For contributors: the automatic checks no longer fail on Windows line endings or open test databases, or pass over a failed interface test.
 - Leaving the Import screen or closing the window while an import is running now says so, instead of saying the pasted text is simply lost.
 - A study imported from GitHub now starts with agent writing off, like every other new profile.

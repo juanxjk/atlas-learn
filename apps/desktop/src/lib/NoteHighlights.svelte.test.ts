@@ -1177,6 +1177,10 @@ describe("a selection that code or a link cuts into several highlights", () => {
     ["## See [docs](http://x.com)", "## ==See [docs==](http://x.com)"],
     ["[docs](http://x.com)", "[==docs==](http://x.com)"],
     ["See http://x.com", "==See== http://x.com"],
+    ["Read https://x.com/A_(b)", "==Read== https://x.com/A_(b)"],
+    ["See http://x.com/(a) now", "==See== http://x.com/(a) ==now=="],
+    ["go http://x.com/a_(b)_c now", "==go== http://x.com/a_(b)_c ==now=="],
+    ["(see http://x.com)", "==(see== http://x.com==)=="],
   ])("highlights %s", async (body, written) => {
     const target = await open(body);
     const block = target.querySelector<HTMLElement>(".md > *")!;
@@ -1186,6 +1190,18 @@ describe("a selection that code or a link cuts into several highlights", () => {
     window.getSelection()!.addRange(range);
     await press(target, "Highlight");
     expect(host.source).toBe(written);
+  });
+});
+
+describe("a paragraph that ends in an address with parentheses", () => {
+  it("gets To learn on its words", async () => {
+    const target = await open("Read https://x.com/A_(b)");
+    selectText(target, "Read", "b))");
+    named(target, "To learn").click();
+    await settle();
+    const id = /id=([a-z0-9]+)/.exec(host.source)![1];
+    expect(host.source).toBe(`==Read=={id=${id}} https://x.com/A_(b)`);
+    expect(api.setHighlightNotes.mock.calls.flatMap((c) => c[1])).toEqual([expect.objectContaining({ id, status: "study" })]);
   });
 });
 

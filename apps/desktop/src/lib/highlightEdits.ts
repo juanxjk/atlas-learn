@@ -119,6 +119,13 @@ function pieces(plain: string, from: number, to: number, read = reading(plain)):
   for (const [a0, b0] of out) {
     let a = a0;
     let b = b0;
+    // A bare address is code only up to its first `)`. When the address has a `(` of its own, what follows is still
+    // the address: a marker there would be read as part of it, and the whole edit refused.
+    if (plain[a0] === ")" && code[a0 - 1]) {
+      let s = a0;
+      while (s > 0 && !/[\s<>)]/.test(plain[s - 1])) s--;
+      if (/\bhttps?:\/\/[^(]*\(/i.test(plain.slice(s, a0))) while (a < b && !/\s/.test(plain[a])) a++;
+    }
     // Marks right against code with a space on their other side only close or open the formatting around it
     // (**`x`** y): taken in, they would cross the highlight and leave it empty. Others are left, as moving the end past
     // them can break the formatting.
