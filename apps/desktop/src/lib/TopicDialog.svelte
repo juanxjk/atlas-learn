@@ -19,7 +19,8 @@
     topic: Topic;
     topics: Topic[];
     close: () => void;
-    done: (select: number | null, notice: string) => void;
+    /** `trashed` is the Trash entry of the topic, when that is how it was deleted. */
+    done: (select: number | null, notice: string, trashed?: number) => void;
   } = $props();
 
   // The dialog is created for one topic and action, so these are read once.
@@ -28,9 +29,12 @@
   // svelte-ignore state_referenced_locally
   const targets = destinations(topics, topic).filter((e) => mode !== "move" || e.id !== parent);
   // svelte-ignore state_referenced_locally
-  const items = topic.notes + topic.cards + topic.questions + topic.challenges + topic.code;
+  const items = topic.notes + topic.cards + topic.questions + topic.challenges + topic.code + topic.drawings;
+  // A topic whose content is all in the Trash is not empty: it goes there with it.
   // svelte-ignore state_referenced_locally
-  const empty = items === 0 && topic.children.length === 0;
+  const empty = items === 0 && topic.children.length === 0 && topic.trashed === 0;
+  /** What deleting does with the content. */
+  let how = $state<"trash" | "move">("trash");
   // svelte-ignore state_referenced_locally
   const canGoTop = mode === "move" && parent !== null;
   // Deleting defaults to the parent. 0 stands for the top level.
@@ -45,7 +49,8 @@
   const heading = () => t(`dialog.${mode}.heading` as Key, { name: topic.name });
   const verb = () => t(`dialog.${mode}` as Key);
   let targetPath = $derived(targets.find((e) => e.id === target)?.path ?? "");
-  let ready = $derived((mode === "delete" && empty) || target !== "");
+  let toTrash = $derived(mode === "delete" && !empty && how === "trash");
+  let ready = $derived((mode === "delete" && (empty || how === "trash")) || target !== "");
 
   const summary = (report: MergeReport) =>
     t("dialog.movedItems", { count: report.items_moved }) +
@@ -62,6 +67,9 @@
       } else if (mode === "merge") {
         const report = await api.mergeTopic(topic.id, Number(target));
         done(Number(target), summary(report));
+      } else if (toTrash) {
+        const entry = await api.trashTopic(topic.id);
+        done(parent, t("dialog.trashed", { name: topic.name }), entry);
       } else {
         const destination = empty ? null : Number(target);
         const report = await api.deleteTopic(topic.id, destination);
@@ -83,10 +91,16 @@
       <p>{t("dialog.empty")}</p>
     {:else}
       {#if mode === "delete"}
-        <p class="text-muted">{t("dialog.deleteNote", { items: t("count.items", { count: items }), subtopics: t("count.subtopics", { count: topic.children.length }) })}</p>
+        <fieldset class="m-0 border-0 p-0">
+          <legend class="sr-only">{t("dialog.delete.how")}</legend>
+          <label class="!my-1 flex items-center gap-2"><input class="m-0" type="radio" name="how" value="trash" bind:group={how} /> {t("dialog.delete.toTrash")}</label>
+          <label class="!my-1 flex items-center gap-2"><input class="m-0" type="radio" name="how" value="move" bind:group={how} /> {t("dialog.delete.move")}</label>
+        </fieldset>
+        <p class="text-muted">{t(toTrash ? "dialog.trashNote" : "dialog.deleteNote", { items: t("count.items", { count: items }), subtopics: t("count.subtopics", { count: topic.children.length }) })}</p>
       {:else if mode === "merge"}
         <p class="text-muted">{t("dialog.mergeNote", { items: t("count.items", { count: items }) })}</p>
       {/if}
+      {#if !toTrash}
       <label>
         {t(`dialog.${mode}.target` as Key)}
         <select class="select-field mt-1 block w-full" bind:value={target}>
@@ -98,8 +112,9 @@
         </select>
       </label>
       {#if !targets.length && !canGoTop}<p class="text-muted">{t("dialog.noOther")}</p>{/if}
+      {/if}
     {/if}
-    {#if mode !== "move" && ready}
+    {#if mode !== "move" && ready && !toTrash}
       <p class="text-bad">
         {targetPath && !(mode === "delete" && empty) ? `${t("dialog.goesTo", { path: targetPath })} ` : ""}{t("dialog.irreversible")}
       </p>

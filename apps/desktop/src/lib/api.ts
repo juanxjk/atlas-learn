@@ -275,6 +275,8 @@ export const apiFor = (profile: string) => ({
   drillPool: (topic: number) => invoke<Pool>("drill_pool", { profile, topic }),
   /** Moves an item to the Trash and returns the entry that holds it. */
   trashItem: (id: number) => invoke<number>("trash_item", { profile, id }),
+  /** Moves a topic with its subtopics and items to the Trash, and returns the entry. */
+  trashTopic: (id: number) => invoke<number>("trash_topic", { profile, id }),
   restoreEntry: (entry: number, destination: Destination) =>
     invoke<Restored>("restore_entry", { profile, entry, destination }),
   setLearned: (ids: number[], learned: boolean) => invoke<void>("set_learned", { profile, ids, learned }),

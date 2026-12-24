@@ -26,6 +26,7 @@
   import CommandPicker from "./CommandPicker.svelte";
   import { isPickerChord, type Command } from "./commandPicker";
   import { surroundings } from "./shortcuts";
+  import { shownText } from "./shownText";
   import { ancestors, flatten } from "./tree";
   import { pruneCollapsed, reveal, useCollapsed } from "./tree-ui.svelte";
   import ChallengeRunner from "./ChallengeRunner.svelte";
@@ -130,11 +131,43 @@
   const act = (mode: "move" | "merge" | "delete", topic: Topic) =>
     leave(() => (dialog = { mode, topic }), true);
 
-  async function changed(id: number | null, message: string) {
+  /** The Trash entry of the topic just deleted, offered back while its notice is on screen. */
+  let undoable = $state<{ entry: number; notice: string } | null>(null);
+  /** Counts the changes that make the screen of the open topic read its content again. */
+  let reloads = $state(0);
+
+  async function changed(id: number | null, message: string, trashed?: number) {
+    const gone = dialog?.topic.id;
+    const deleting = dialog?.mode === "delete";
     dialog = null;
     notice = message;
-    selected = id;
+    undoable = trashed === undefined ? null : { entry: trashed, notice: message };
+    if (trashed === undefined || gone === undefined) selected = id;
+    else if (selected === gone || ancestors(topics, selected ?? 0).includes(gone)) selected = id;
+    // Whatever was deleted from under the open topic must leave its list too.
+    if (deleting) reloads += 1;
     await refresh();
+  }
+
+  async function undoDelete() {
+    const offered = undoable;
+    if (!offered) return;
+    undoable = null;
+    try {
+      const restored = await api.restoreEntry(offered.entry, "original");
+      if (restored.outcome === "needs_destination") {
+        notice = "";
+        error = t("trash.needsPlace");
+      } else if (restored.outcome === "topic") {
+        notice = restored.renamed === null ? "" : t("trash.renamedTopic", { name: shownText(restored.renamed) });
+        reloads += 1;
+        await refresh();
+        selected = restored.id;
+      }
+    } catch (e) {
+      notice = "";
+      error = failure(e).message;
+    }
   }
 
   function open(next: View) {
@@ -306,7 +339,12 @@
     {#if profiles.list?.warning}<p class="text-bad" role="alert">{warningText(profiles.list.warning)}</p>{/if}
     {#if profiles.error}<p class="text-bad" role="alert">{profiles.error}</p>{/if}
     {#if error}<p class="text-bad">{error}</p>{/if}
-    {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
+    {#if notice}
+      <div class="flex flex-wrap items-center gap-3">
+        <p class="text-good" role="status">{notice}</p>
+        {#if undoable?.notice === notice}<button class="btn" onclick={undoDelete}>{t("trash.undo")}</button>{/if}
+      </div>
+    {/if}
     {#if view === "import"}
       {#key importTopic}
         <Import done={refresh} openTopic={openImported} topic={importTopic} {topics} />
@@ -346,7 +384,7 @@
           <button class="btn" onclick={() => importInto(current.id)}><Upload size={16} /> {t("workspace.import")}</button>
         </nav>
       </header>
-      {#key `${view}:${current.id}`}
+      {#key `${view}:${current.id}:${reloads}`}
         {#if view === "browse"}
           <Browse topic={current.id} done={refresh} openChallenge={challenges} focus={focusItem} focusDone={() => (focusItem = null)} {openScratchpad} />
         {:else if view === "drill"}

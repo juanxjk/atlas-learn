@@ -265,6 +265,11 @@ fn trash_item(app: State<App>, profile: String, id: i64) -> Reply<i64> {
 }
 
 #[tauri::command(async)]
+fn trash_topic(app: State<App>, profile: String, id: i64) -> Reply<i64> {
+    app.with(&profile, |db| db.trash_topic(id, now()))
+}
+
+#[tauri::command(async)]
 fn restore_entry(
     app: State<App>,
     profile: String,
@@ -964,6 +969,7 @@ fn main() {
             drill,
             drill_pool,
             trash_item,
+            trash_topic,
             restore_entry,
             set_learned,
             answer_card,

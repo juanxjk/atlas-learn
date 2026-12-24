@@ -737,7 +737,7 @@ export const en = {
   "agents.noBatches": "No agent has imported anything into this profile.",
   "agents.batch": "{client}, {when}. Added: {added}. Replaced: {updated}.",
   "agents.undo": "Undo",
-  "agents.undoAsk": "Undo this import? What it added is removed (added: {added}) and what it replaced goes back to how it was (replaced: {updated}). Anything you reviewed, used in an exam, marked as learned, moved or changed since stays.",
+  "agents.undoAsk": "Undo this import? What it added is removed (added: {added}) and what it replaced goes back to how it was (replaced: {updated}). Anything you reviewed, used in an exam, marked as learned, moved, put in the Trash or changed since stays.",
   "agents.undoConfirm": "Undo import",
   "agents.undone": "Undone. Removed: {removed}. Put back: {restored}. Left because you used or changed them: {kept}.",
   "agents.undoFailed": "Could not undo the import.",
@@ -948,6 +948,12 @@ export const en = {
   "trash.renamedKey": "Restored with a new key, “{key}”, because another item had the old one.",
   "trash.challengeReset": "Its solved mark and unsaved solution are gone.",
   "trash.needsPlace": "Its topic is gone. Restore it from the Trash.",
+  "dialog.delete.how": "What happens to the content",
+  "dialog.delete.toTrash": "Move everything to the Trash",
+  "dialog.delete.move": "Move the content to another topic",
+  "dialog.trashNote": "{items} and {subtopics} go to the Trash with the topic. You can restore them from there.",
+  "dialog.trashed": "Moved “{name}” to the Trash.",
+  "trash.renamedTopic": "Restored as “{name}”, because another topic had the old name.",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */
