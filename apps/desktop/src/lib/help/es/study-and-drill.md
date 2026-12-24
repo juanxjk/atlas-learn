@@ -35,6 +35,8 @@ También puedes elegir **Omitir** para dejar un elemento para después. Vuelve a
 
 La app usa tus respuestas para decidir cuándo mostrar cada elemento otra vez.
 
+Un día trae como máximo 20 elementos que nunca has estudiado, así que una importación grande no llega de golpe. Las notas son para leer y no entran en el repaso.
+
 ## Marca elementos como aprendidos
 
 - En una nota, tarjeta o pregunta, pulsa el botón redondo **Marcar como aprendido**. El elemento queda atenuado y va al final de la lista, y puedes ocultar los aprendidos con la casilla sobre la lista.
