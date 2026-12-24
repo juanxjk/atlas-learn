@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::Path;
 
 use atlas_core::backup::{BACKUP_FILE, Limits, portable_name};
@@ -56,6 +56,23 @@ struct Entry {
     size: u64,
 }
 
+/// Copies an entry, telling a zip that cannot be read from a file that cannot be written.
+fn stream(entry: &mut impl Read, file: &mut File) -> Result<u64> {
+    let mut buffer = vec![0; 64 * 1024];
+    let mut copied = 0;
+    loop {
+        match entry.read(&mut buffer) {
+            Ok(0) => return Ok(copied),
+            Ok(n) => {
+                file.write_all(&buffer[..n])?;
+                copied += n as u64;
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(_) => return Err(unreadable()),
+        }
+    }
+}
+
 /// Puts the backup in `zip` into `into`, an empty folder: `backup.json`, `profile.json`, the
 /// database, its log and `files/`. Everything else in the zip is left alone.
 pub fn unpack(zip: &Path, into: &Path, limits: Limits) -> Result<()> {
@@ -67,6 +84,9 @@ pub fn unpack(zip: &Path, into: &Path, limits: Limits) -> Result<()> {
     let most = limits.entries.saturating_mul(2).saturating_add(100);
     refuse_too_many_entries(&mut file, most).map_err(|why| refused(why, ""))?;
     let mut archive = ZipArchive::new(file).map_err(|_| unreadable())?;
+    if archive.len() > most {
+        return Err(too_big());
+    }
     // Duplicate names, headers that disagree and entries that overlap.
     archive
         .validate_header_consistency()
@@ -176,12 +196,7 @@ pub fn unpack(zip: &Path, into: &Path, limits: Limits) -> Result<()> {
             .write(true)
             .create_new(true)
             .open(&target)?;
-        let copied = io::copy(&mut entry.take(size.saturating_add(1)), &mut file).map_err(|e| {
-            match e.kind() {
-                io::ErrorKind::StorageFull => Error::Io(e),
-                _ => unreadable(),
-            }
-        })?;
+        let copied = stream(&mut entry.take(size.saturating_add(1)), &mut file)?;
         if copied != size {
             return Err(unreadable());
         }

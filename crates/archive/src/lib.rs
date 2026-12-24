@@ -31,9 +31,15 @@ const LOCATOR_SIZE: u64 = 20;
 const END64: [u8; 4] = [0x50, 0x4b, 0x06, 0x06];
 /// A zip64 end record with no extra data, which is what writers make.
 const END64_SIZE: u64 = 56;
+const HEADER: [u8; 4] = [0x50, 0x4b, 0x01, 0x02];
+const HEADER_SIZE: usize = 46;
 
 fn word(bytes: &[u8]) -> u64 {
     u64::from_le_bytes(bytes[..8].try_into().expect("eight bytes"))
+}
+
+fn half(bytes: &[u8]) -> u32 {
+    u32::from_le_bytes(bytes[..4].try_into().expect("four bytes"))
 }
 
 fn read_at(zip: &mut (impl Read + Seek), at: u64, into: &mut [u8]) -> Result<(), Refused> {
@@ -58,17 +64,18 @@ pub fn refuse_too_many_entries(zip: &mut (impl Read + Seek), max: usize) -> Resu
                 && END_SIZE + usize::from(u16::from_le_bytes([record[20], record[21]]))
                     == record.len()
         });
-    let Some(end) = end else {
-        zip.seek(SeekFrom::Start(0)).map_err(|_| Refused::NotZip)?;
-        return Ok(());
-    };
+    // The library also takes a zip with bytes after its end record, or falls back to an earlier
+    // one, and would then read a list nobody counted here.
+    let end = end.ok_or(Refused::NotZip)?;
     let classic = u16::from_le_bytes([tail[end + 10], tail[end + 11]]);
+    let classic_size = half(&tail[end + 12..]);
+    let classic_start = half(&tail[end + 16..]);
     let end = length - size + end as u64;
     let mut locator = [0; LOCATOR_SIZE as usize];
     if end >= LOCATOR_SIZE {
         read_at(zip, end - LOCATOR_SIZE, &mut locator)?;
     }
-    if locator[..4] == LOCATOR {
+    let (total, list_size, list_start, list_end) = if locator[..4] == LOCATOR {
         // The record must be where the locator says and right before it: anywhere else, the
         // library could find another one than the one counted here.
         let at = end
@@ -82,16 +89,55 @@ pub fn refuse_too_many_entries(zip: &mut (impl Read + Seek), max: usize) -> Resu
         {
             return Err(Refused::NotZip);
         }
-        if word(&record[24..]).max(word(&record[32..])) > max as u64 {
+        let total = word(&record[32..]);
+        if word(&record[24..]).max(total) > max as u64
+            || (classic != u16::MAX && usize::from(classic) > max)
+        {
             return Err(Refused::TooManyEntries);
         }
-        if classic != u16::MAX && usize::from(classic) > max {
+        (total, word(&record[40..]), word(&record[48..]), at)
+    } else {
+        if classic == u16::MAX || usize::from(classic) > max {
             return Err(Refused::TooManyEntries);
         }
-    } else if classic == u16::MAX || usize::from(classic) > max {
-        return Err(Refused::TooManyEntries);
+        (
+            u64::from(classic),
+            u64::from(classic_size),
+            u64::from(classic_start),
+            end,
+        )
+    };
+    if list_start.checked_add(list_size) != Some(list_end) {
+        return Err(Refused::NotZip);
     }
+    walk_list(zip, list_start, list_end, total)?;
     zip.seek(SeekFrom::Start(0)).map_err(|_| Refused::NotZip)?;
+    Ok(())
+}
+
+/// Checks that the central directory holds exactly `total` headers. A record whose list cannot be
+/// read makes the library look for an earlier one.
+fn walk_list(
+    zip: &mut (impl Read + Seek),
+    mut at: u64,
+    end: u64,
+    total: u64,
+) -> Result<(), Refused> {
+    for _ in 0..total {
+        let mut header = [0; HEADER_SIZE];
+        read_at(zip, at, &mut header)?;
+        if header[..4] != HEADER {
+            return Err(Refused::NotZip);
+        }
+        let extra: u64 = [28, 30, 32]
+            .iter()
+            .map(|&field| u64::from(u16::from_le_bytes([header[field], header[field + 1]])))
+            .sum();
+        at += HEADER_SIZE as u64 + extra;
+    }
+    if at != end {
+        return Err(Refused::NotZip);
+    }
     Ok(())
 }
 
@@ -192,6 +238,8 @@ mod tests {
         record[4..12].copy_from_slice(&(END64_SIZE - 12).to_le_bytes());
         record[24..32].copy_from_slice(&total.to_le_bytes());
         record[32..40].copy_from_slice(&total.to_le_bytes());
+        record[40..48].copy_from_slice(&u64::from(half(&zip[end + 12..])).to_le_bytes());
+        record[48..56].copy_from_slice(&u64::from(half(&zip[end + 16..])).to_le_bytes());
         out.extend(record);
         let mut locator = [0; LOCATOR_SIZE as usize];
         locator[..4].copy_from_slice(&LOCATOR);
@@ -221,5 +269,27 @@ mod tests {
         let at = moved.len() - END_SIZE - LOCATOR_SIZE as usize + 8;
         moved[at] ^= 1;
         assert_eq!(count(&moved, 10), Err(Refused::NotZip));
+    }
+
+    /// Nothing after the end record, and no second record that hides the list the library reads.
+    #[test]
+    fn a_zip_whose_count_could_be_bypassed_is_refused() {
+        let mut trailing = zip_of(5);
+        trailing.push(0);
+        assert_eq!(count(&trailing, 10), Err(Refused::NotZip));
+        // A later record that says one entry, with an empty or a made-up list.
+        for (size, offset_back) in [(0_u32, 0_u32), (46, 46)] {
+            let mut decoy = zip_of(5);
+            decoy.extend(vec![0; offset_back as usize]);
+            let at = decoy.len() as u32 - offset_back;
+            let mut record = [0; END_SIZE];
+            record[..4].copy_from_slice(&END);
+            record[8] = 1;
+            record[10] = 1;
+            record[12..16].copy_from_slice(&size.to_le_bytes());
+            record[16..20].copy_from_slice(&at.to_le_bytes());
+            decoy.extend(record);
+            assert_eq!(count(&decoy, 3), Err(Refused::NotZip), "{size}");
+        }
     }
 }
