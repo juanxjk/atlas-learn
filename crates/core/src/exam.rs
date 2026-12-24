@@ -45,7 +45,7 @@ impl Db {
         let mut found = Vec::new();
         for topic in topics {
             let mut stmt = self.conn.prepare(&format!(
-                "{SUBTREE} SELECT i.id, l.item_id IS NOT NULL FROM items i
+                "{SUBTREE} SELECT i.id, l.item_id IS NOT NULL FROM live_items i
                  LEFT JOIN learned l ON l.item_id = i.id
                  WHERE i.kind = 'multiple_choice' AND i.topic_id IN sub"
             ))?;
@@ -185,6 +185,11 @@ impl Db {
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?
         };
+        if answers.len() > rows.len() {
+            return Err(Error::Rejected(
+                "a question of this exam was deleted permanently; start a new exam".into(),
+            ));
+        }
         if answers.len() != rows.len() {
             return Err(Error::Rejected(
                 "one answer slot is needed per question".into(),

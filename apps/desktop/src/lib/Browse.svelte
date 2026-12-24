@@ -6,6 +6,8 @@
   import PenLine from "@lucide/svelte/icons/pen-line";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { failure, type CodeFile, type CodeItem, type Drawing, type Item, type Language } from "./api";
   import ChallengeExamples from "./ChallengeExamples.svelte";
@@ -18,11 +20,13 @@
   import LearnedButton from "./LearnedButton.svelte";
   import { ITEM_ICONS } from "./itemIcons";
   import { stripIds } from "./highlightSyntax";
+  import { deletedAt, itemName } from "./trashedItem";
   import { difficultyText } from "./judging";
   import Markdown from "./Markdown.svelte";
   import NoteHighlights from "./NoteHighlights.svelte";
   import NoteEditor from "./NoteEditor.svelte";
   import { createNoteCode, fileNameFor } from "./noteCode.svelte";
+  import { shownText } from "./shownText";
   import TagList from "./TagList.svelte";
   import TopicFilter from "./TopicFilter.svelte";
   import { ITEM_TYPES, topicFilter, type ItemType } from "./topicFilter";
@@ -149,6 +153,62 @@
     }
   }
 
+  /** The item just moved to the Trash: where its card was, how tall, and the entry that brings it back. */
+  let deleted = $state<{ entry: number; id: number; at: number; height: number } | null>(null);
+  let restoredNotice = $state("");
+  let busy = false;
+
+  // The focus moves between Delete and Undo, so a held Enter must not go back and forth.
+  const heldEnter = (event: KeyboardEvent) => {
+    if (event.key === "Enter" && event.repeat) event.preventDefault();
+  };
+
+  async function trash(item: Item, event: MouseEvent) {
+    // The second click of a double click must not do anything more.
+    if (busy || event.detail > 1) return;
+    busy = true;
+    error = "";
+    restoredNotice = "";
+    const card = document.querySelector<HTMLElement>(`[data-item="${item.id}"]`);
+    const height = card?.offsetHeight ?? 0;
+    const at = shown.findIndex((i) => i.id === item.id);
+    try {
+      const entry = await api.trashItem(item.id);
+      if (askReset?.id === item.id) askReset = null;
+      await load();
+      deleted = { entry, id: item.id, at, height };
+      done();
+      await tick();
+      document.querySelector<HTMLElement>("[data-undo]")?.focus();
+    } catch (e) {
+      error = failure(e).message;
+    }
+    busy = false;
+  }
+
+  async function undo(event: MouseEvent) {
+    if (busy || event.detail > 1 || !deleted) return;
+    busy = true;
+    error = "";
+    const { entry, id } = deleted;
+    try {
+      const restored = await api.restoreEntry(entry, "original");
+      if (restored.outcome === "needs_destination") error = t("trash.needsPlace");
+      else if (restored.outcome === "item" && restored.renamed_key !== null) {
+        const renamed = t("trash.renamedKey", { key: shownText(restored.renamed_key) });
+        restoredNotice = restored.challenge_reset ? `${renamed} ${t("trash.challengeReset")}` : renamed;
+      }
+      deleted = null;
+      await load();
+      done();
+      await tick();
+      document.querySelector<HTMLElement>(`[data-delete="${id}"]`)?.focus();
+    } catch (e) {
+      error = failure(e).message;
+    }
+    busy = false;
+  }
+
   /** The code item being edited, with its files, or a new one. */
   let code = $state<CodeItem | "new" | null>(null);
   /** The files a new code item starts with, when it was opened from a block of a note. */
@@ -266,7 +326,10 @@
   </div>
 {/snippet}
 
-{#if error}<p class="text-bad">{error}</p>{/if}
+{#if error}<p class="text-bad" role="alert">{error}</p>{/if}
+<!-- Always in the page, so that screen readers hear the text when it appears. -->
+<p class="sr-only" role="status">{deleted ? t("trash.deleted") : ""}</p>
+<p class="text-good" role="status">{restoredNotice}</p>
 {#if askReset && !editing && !drawing && !code}
   <div class="panel" role="alert">
     <p>{t("browse.resetAsk")}</p>
@@ -306,8 +369,23 @@
 {:else if learnedCount}
   <div class="my-4 flex justify-end">{@render learnedToggle()}</div>
 {/if}
-{#each shown as item (item.id)}
+{#snippet deleteButton(item: Item)}
+  <button class="btn" data-delete={item.id} aria-label={t("trash.deleteNamed", { name: itemName(item.content) })} title={t("common.delete")} onclick={(event) => trash(item, event)} onkeydown={heldEnter}>
+    <Trash2 size={15} aria-hidden="true" />
+  </button>
+{/snippet}
+<!-- Where the deleted card was, as tall as it was, so that nothing else moves under the pointer. -->
+{#snippet placeholder()}
+  {#if deleted}
+    <div class="panel flex items-center gap-3 text-muted" style:min-height="{deleted.height}px">
+      <span>{t("trash.deleted")}</span>
+      <button class="btn" data-undo onclick={undo} onkeydown={heldEnter}><Undo2 size={15} aria-hidden="true" /> {t("trash.undo")}</button>
+    </div>
+  {/if}
+{/snippet}
+{#each shown as item, position (item.id)}
   {@const content = item.content}
+  {#if deleted && position === deletedAt(deleted.at, shown.length)}{@render placeholder()}{/if}
   <article class="panel relative transition-shadow hover:shadow-md" class:ring-2={flashed === item.id} class:ring-accent={flashed === item.id} data-item={item.id}>
     {#if content.type === "note" || content.type === "card" || content.type === "multiple_choice"}
       <LearnedButton learned={isLearned(item)} toggle={() => toggleLearned(item)} />
@@ -330,18 +408,19 @@
           </span>
         </span>
         {#if copy?.id === item.id && !copy.ok}<span class="text-bad" role="alert">{t("browse.copyFailed")}</span>{/if}
+        {@render deleteButton(item)}
       </div>
     {:else if content.type === "card"}
       {@render type("card", t("browse.card"), isLearned(item))}
       <TagList tags={content.tags ?? []} />
       <Markdown source={content.front} />
       <details><summary>{t("browse.answer")}</summary><Markdown source={content.back} /></details>
-      <div class="card-actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
+      <div class="card-actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button>{@render deleteButton(item)}</div>
     {:else if content.type === "drawing"}
       {@render type("drawing", t("browse.drawing"), false)}
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
       <DrawingPreview id={item.id} title={content.title} />
-      <div class="card-actions"><button class="btn" onclick={() => openDrawing(item.id)}><Pencil size={15} /> {t("common.edit")}</button></div>
+      <div class="card-actions"><button class="btn" onclick={() => openDrawing(item.id)}><Pencil size={15} /> {t("common.edit")}</button>{@render deleteButton(item)}</div>
     {:else if content.type === "code"}
       {@render type("code", t("browse.code"), false)}
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
@@ -349,7 +428,7 @@
       <ul class="file-names" aria-label={t("code.files")}>
         {#each content.files as name}<li><bdi>{name}</bdi></li>{/each}
       </ul>
-      <div class="card-actions"><button class="btn" onclick={() => openCode(item.id)}><Pencil size={15} /> {t("browse.openCode")}</button></div>
+      <div class="card-actions"><button class="btn" onclick={() => openCode(item.id)}><Pencil size={15} /> {t("browse.openCode")}</button>{@render deleteButton(item)}</div>
     {:else if content.type === "challenge"}
       {@render type("challenge", t("browse.challenge", { difficulty: difficultyText(content.difficulty) }), false)}
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
@@ -361,7 +440,7 @@
         hiddenNote={content.hidden ? t("browse.hiddenTests", { count: content.hidden }) : t("runner.noHidden")}
         level={4}
       />
-      <div class="card-actions"><button class="btn" onclick={() => openChallenge(item.id)}>{t("browse.openChallenge")}</button></div>
+      <div class="card-actions"><button class="btn" onclick={() => openChallenge(item.id)}>{t("browse.openChallenge")}</button>{@render deleteButton(item)}</div>
     {:else}
       {@render type("multiple_choice", t("browse.question"), isLearned(item))}
       <TagList tags={content.tags ?? []} />
@@ -375,11 +454,12 @@
           </div>
         {/each}
       </details>
-      <div class="card-actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button></div>
+      <div class="card-actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button>{@render deleteButton(item)}</div>
     {/if}
     </div>
   </article>
 {/each}
+{#if deleted && deleted.at >= shown.length}{@render placeholder()}{/if}
 {#if items && !items.length}
   <p>{t("browse.empty")}</p>
 {:else if items && !shown.length}

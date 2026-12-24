@@ -174,9 +174,10 @@ pub fn card_key(item_id: i64, folded: &str) -> String {
 
 /// The topic and body of a note, refused for anything else.
 fn note_body(conn: &rusqlite::Connection, item_id: i64) -> Result<(i64, String)> {
+    crate::trash::refuse_trashed(conn, item_id)?;
     let found: Option<(i64, String)> = conn
         .query_row(
-            "SELECT topic_id, content FROM items WHERE id = ?1 AND kind = 'note'",
+            "SELECT topic_id, content FROM live_items WHERE id = ?1 AND kind = 'note'",
             params![item_id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
@@ -233,7 +234,7 @@ fn keep_card_key(
 fn card_exists(conn: &rusqlite::Connection, topic: i64, key: &str) -> Result<bool> {
     Ok(conn
         .query_row(
-            "SELECT 1 FROM items WHERE topic_id = ?1 AND kind = 'card' AND key = ?2",
+            "SELECT 1 FROM live_items WHERE topic_id = ?1 AND kind = 'card' AND key = ?2",
             params![topic, key],
             |_| Ok(()),
         )
@@ -341,7 +342,7 @@ impl Db {
             let content = serde_json::to_string(&validate(&item, Some(key.clone()))?)?;
             let exists: Option<String> = tx
                 .query_row(
-                    "SELECT kind FROM items WHERE topic_id = ?1 AND key = ?2",
+                    "SELECT kind FROM live_items WHERE topic_id = ?1 AND key = ?2",
                     params![topic, key],
                     |r| r.get(0),
                 )
@@ -363,11 +364,13 @@ impl Db {
                 Some(b) => b,
                 None => *batch.insert(edit_batch(&tx, now)?),
             };
+            let id = crate::trash::next_item_id(&tx)?;
             tx.execute(
-                "INSERT INTO items (topic_id, kind, key, content, revision) VALUES (?1, 'card', ?2, ?3, 1)",
-                params![topic, key, content],
+                "INSERT INTO items (id, topic_id, kind, key, content, revision)
+                 VALUES (?1, ?2, 'card', ?3, ?4, 1)",
+                params![id, topic, key, content],
             )?;
-            add_revision(&tx, tx.last_insert_rowid(), 1, &content, batch)?;
+            add_revision(&tx, id, 1, &content, batch)?;
             report.added += 1;
         }
         let count: i64 = tx.query_row(
@@ -413,7 +416,7 @@ impl Db {
             })
             .collect();
         let mut found = self.conn.prepare(
-            "SELECT key FROM items
+            "SELECT key FROM live_items
              WHERE topic_id = ?1 AND kind = 'card' AND key IN (SELECT value FROM json_each(?2))",
         )?;
         let have: std::collections::HashSet<String> = found
@@ -446,7 +449,7 @@ impl Db {
         let limit = limit.clamp(1, MAX_WORDS_PER_PAGE);
         let (start, mut skip) = after.map_or((0, 0), |c| (c.item_id, c.skip));
         let mut notes = self.conn.prepare(
-            "SELECT id FROM items
+            "SELECT id FROM live_items
              WHERE id >= ?1 AND kind = 'note' AND (?2 IS NULL OR topic_id = ?2)
                AND content LIKE '%==%'
              ORDER BY id",
@@ -463,7 +466,7 @@ impl Db {
                 skip = 0;
             }
             let (topic_id, content): (i64, String) = self.conn.query_row(
-                "SELECT topic_id, content FROM items WHERE id = ?1",
+                "SELECT topic_id, content FROM live_items WHERE id = ?1",
                 params![id],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )?;

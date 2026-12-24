@@ -83,8 +83,9 @@ fn clean_note(note: &str) -> Result<String> {
 }
 
 pub(crate) fn require_note(tx: &rusqlite::Connection, id: i64) -> Result<()> {
+    crate::trash::refuse_trashed(tx, id)?;
     let found: i64 = tx.query_row(
-        "SELECT count(*) FROM items WHERE id = ?1 AND kind = 'note'",
+        "SELECT count(*) FROM live_items WHERE id = ?1 AND kind = 'note'",
         params![id],
         |r| r.get(0),
     )?;
@@ -117,6 +118,7 @@ pub(crate) fn prune(tx: &Transaction, item_id: i64, content: &str) -> Result<()>
 impl Db {
     /// What is kept for the highlights of a note, ordered by id. Empty for an item that is not a note.
     pub fn highlight_notes(&self, item_id: i64) -> Result<Vec<HighlightNote>> {
+        crate::trash::refuse_trashed(&self.conn, item_id)?;
         let mut statement = self.conn.prepare(
             "SELECT hid, note, status, card_key <> '' FROM highlight_notes WHERE item_id = ?1 ORDER BY hid",
         )?;

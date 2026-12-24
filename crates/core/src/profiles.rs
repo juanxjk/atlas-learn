@@ -1365,11 +1365,25 @@ fn figures(path: &Path) -> Result<Option<Figures>> {
     if !(OLDEST_SCHEMA_VERSION..=SCHEMA_VERSION).contains(&version) {
         return Ok(None);
     }
+    // A file that was not opened since the trash existed has no such column, and no trash.
+    let live = |table: &str| -> Result<&'static str> {
+        let has: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'trash_id')",
+            [table],
+            |r| r.get(0),
+        )?;
+        Ok(if has { " WHERE trash_id IS NULL" } else { "" })
+    };
+    let topics = format!("SELECT count(*) FROM topics{}", live("topics")?);
+    let items = format!(
+        "SELECT kind, count(*) FROM items{} GROUP BY kind",
+        live("items")?
+    );
     let mut figures = Figures {
-        topics: tx.query_row("SELECT count(*) FROM topics", [], |r| r.get(0))?,
+        topics: tx.query_row(&topics, [], |r| r.get(0))?,
         ..Figures::default()
     };
-    let mut kinds = tx.prepare("SELECT kind, count(*) FROM items GROUP BY kind")?;
+    let mut kinds = tx.prepare(&items)?;
     for row in kinds.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get(1)?)))? {
         let (kind, count) = row?;
         match kind.as_str() {

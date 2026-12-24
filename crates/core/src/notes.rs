@@ -100,12 +100,7 @@ impl Db {
 
     /// The scene of a drawing, which the item lists leave out.
     pub fn drawing(&self, id: i64) -> Result<StoredDrawing> {
-        let (item, revision) = self.item(id).map_err(|e| match e {
-            Error::Sql(rusqlite::Error::QueryReturnedNoRows) => {
-                Error::Rejected("this drawing no longer exists".into())
-            }
-            other => other,
-        })?;
+        let (item, revision) = self.item(id)?;
         match item {
             Item::Drawing { title, scene, .. } => Ok(StoredDrawing {
                 id,
@@ -145,11 +140,12 @@ impl Db {
         let found = self
             .conn
             .query_row(
-                "SELECT content, revision FROM items WHERE id = ?1 AND kind = 'code'",
+                "SELECT content, revision FROM live_items WHERE id = ?1 AND kind = 'code'",
                 params![id],
                 |r| Ok((r.get::<_, String>(0)?, r.get(1)?)),
             )
             .optional()?;
+        crate::trash::refuse_trashed(&self.conn, id)?;
         let (content, revision) =
             found.ok_or_else(|| Error::Rejected("this code item no longer exists".into()))?;
         // Only the batch of revision 1, the one the item was first saved with, counts, so editing imported code never makes
@@ -179,10 +175,11 @@ impl Db {
     /// when the note was saved since, the answer is false, since it would be for another text.
     /// Refused for an id that is not a note.
     pub fn note_own(&self, id: i64, shown: i64) -> Result<bool> {
+        crate::trash::refuse_trashed(&self.conn, id)?;
         let revision: i64 = self
             .conn
             .query_row(
-                "SELECT revision FROM items WHERE id = ?1 AND kind = 'note'",
+                "SELECT revision FROM live_items WHERE id = ?1 AND kind = 'note'",
                 params![id],
                 |r| r.get(0),
             )
@@ -207,12 +204,20 @@ impl Db {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let batch = edit_batch(&tx, now)?;
-        tx.execute(
-            "INSERT INTO items (topic_id, kind, content, revision) VALUES (?1, ?2, ?3, 1)",
-            params![topic, item.kind(), content],
+        let live: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM live_topics WHERE id = ?1)",
+            params![topic],
+            |r| r.get(0),
         )?;
-        let id = tx.last_insert_rowid();
+        if !live {
+            return Err(Error::Rejected("this topic no longer exists".into()));
+        }
+        let batch = edit_batch(&tx, now)?;
+        let id = crate::trash::next_item_id(&tx)?;
+        tx.execute(
+            "INSERT INTO items (id, topic_id, kind, content, revision) VALUES (?1, ?2, ?3, ?4, 1)",
+            params![id, topic, item.kind(), content],
+        )?;
         tx.execute(
             "INSERT INTO item_revisions (item_id, revision, content, batch_id) VALUES (?1, 1, ?2, ?3)",
             params![id, content, batch],
@@ -265,10 +270,11 @@ impl Db {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        crate::trash::refuse_trashed(&tx, id)?;
         let (kind, key, old, current, tags): (String, Option<String>, String, i64, Option<String>) =
             tx.query_row(
                 "SELECT kind, key, content, revision, json_extract(content, '$.tags')
-                 FROM items WHERE id = ?1",
+                 FROM live_items WHERE id = ?1",
                 params![id],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )

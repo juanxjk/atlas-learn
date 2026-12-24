@@ -35,7 +35,7 @@ impl Db {
         let tx = self.conn.unchecked_transaction()?;
         let mut topics = HashMap::new();
         {
-            let mut stmt = tx.prepare("SELECT id, parent_id, name FROM topics")?;
+            let mut stmt = tx.prepare("SELECT id, parent_id, name FROM live_topics")?;
             let rows = stmt.query_map([], |r| {
                 Ok((
                     r.get::<_, i64>(0)?,
@@ -66,7 +66,7 @@ impl Db {
         {
             let mut stmt = tx.prepare(
                 "SELECT i.topic_id, i.content
-                 FROM items i
+                 FROM live_items i
                  JOIN item_revisions r ON r.item_id = i.id
                    AND r.revision = (SELECT MIN(revision) FROM item_revisions WHERE item_id = i.id)
                  JOIN import_batches b ON b.id = r.batch_id

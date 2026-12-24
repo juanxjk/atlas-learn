@@ -159,7 +159,7 @@ impl Db {
 
     fn has_key(&self, key: Option<&str>) -> Result<bool> {
         Ok(self.conn.query_row(
-            "SELECT EXISTS (SELECT 1 FROM items WHERE key = ?1)",
+            "SELECT EXISTS (SELECT 1 FROM live_items WHERE key = ?1)",
             params![key],
             |r| r.get(0),
         )?)

@@ -18,16 +18,16 @@ Topics group study content, for example Engineering > Calculus > Differentials.
 | --- | --- |
 | Rename or move a topic | Content and review history go with it |
 | Merge two topics | Items and subtopics combine into one, keeping history |
-| Delete a topic | An empty topic is removed. Otherwise you choose a topic that receives its content, which is merged into it |
+| Delete a topic | An empty topic is removed. Otherwise the topic goes to the [Trash](data-model.md#trash) with its subtopics and items, or you choose a topic that receives its content, which is merged into it |
 
 These actions are available only in the app, not to agents.
 
 As built:
 
-- Deleting content with a topic waits for a trash. Until then a delete never destroys content; only empty topics are simply removed.
+- A topic is empty when it has no items and no subtopics, in the Trash or out of it. Delete never destroys content.
 - Merging joins subtopics that share a name. If both topics use a `key`, the moved item gets a numbered suffix and the app lists the change.
 - A rename or move that would duplicate a sibling name is refused, suggesting a merge.
-- Merge and delete ask for confirmation and cannot be undone.
+- Merge and delete ask for confirmation. Moving to the Trash can be undone at once or from the Trash; a merge, including "move the content to another topic", cannot be undone.
 
 ## Paths
 

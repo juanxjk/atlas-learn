@@ -25,3 +25,8 @@ La app solo se conecta a internet en los casos siguientes. El sitio contactado v
 - Abrir el navegador: un video de Dailymotion y las páginas del proyecto y de su autor en GitHub.
 
 La app no llama a ninguna IA. Un agente de IA que conectes, o un chat en el que pegues algo, puede enviar lo que lee o lo que pegas a su propio servicio.
+
+## Dónde está lo que eliminas
+
+- Lo que eliminas se queda en la **Papelera** del perfil hasta que elijas **Eliminar definitivamente** o **Vaciar la Papelera**. Nada se vacía solo.
+- La eliminación definitiva no alcanza las copias hechas antes: las copias de seguridad en la carpeta del perfil, carpetas que copiaste, exportaciones o copias de otro programa. Pueden seguir teniendo el texto.

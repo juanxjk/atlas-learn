@@ -251,7 +251,7 @@ impl Db {
         let mut names: HashMap<i64, (Option<i64>, String)> = HashMap::new();
         let mut stmt = self
             .conn
-            .prepare("SELECT id, parent_id, name FROM topics")?;
+            .prepare("SELECT id, parent_id, name FROM live_topics")?;
         for row in stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))? {
             let (id, parent, name): (i64, Option<i64>, String) = row?;
             names.insert(id, (parent, name));
@@ -290,7 +290,7 @@ impl Db {
         }
 
         let mut stmt = self.conn.prepare(
-            "SELECT topic_id, key, content FROM items
+            "SELECT topic_id, key, content FROM live_items
              WHERE kind IN ('note', 'card', 'multiple_choice') ORDER BY id",
         )?;
         let rows = stmt.query_map([], |r| {

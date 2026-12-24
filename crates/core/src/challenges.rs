@@ -16,15 +16,15 @@ const SHIPPED: &str = "seed";
 /// A challenge with its topic path, whether its current revision is solved and
 /// whether that revision came with the app.
 const SELECT: &str = "WITH RECURSIVE tree(id, path) AS (
-  SELECT id, name FROM topics WHERE parent_id IS NULL
+  SELECT id, name FROM live_topics WHERE parent_id IS NULL
   UNION ALL
-  SELECT t.id, tree.path || ' > ' || t.name FROM topics t JOIN tree ON t.parent_id = tree.id
+  SELECT t.id, tree.path || ' > ' || t.name FROM live_topics t JOIN tree ON t.parent_id = tree.id
 )
 SELECT i.id, i.revision, i.content, tree.path, b.source,
   -- Read once for the whole list: the log has no index and only grows.
   (i.id, i.revision) IN (SELECT item_id, revision FROM review_log
                          WHERE source = 'challenge' AND rating >= 3)
-FROM items i
+FROM live_items i
 JOIN tree ON tree.id = i.topic_id
 JOIN item_revisions r ON r.item_id = i.id AND r.revision = i.revision
 JOIN import_batches b ON b.id = r.batch_id
@@ -139,6 +139,7 @@ impl Db {
     }
 
     fn challenge_row(&self, id: i64) -> Result<Row> {
+        crate::trash::refuse_trashed(&self.conn, id)?;
         self.challenge_rows(Some(id))?
             .pop()
             .ok_or_else(|| Error::Rejected("this challenge no longer exists".into()))
@@ -221,9 +222,10 @@ impl Db {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        crate::trash::refuse_trashed(&tx, id)?;
         let current: Option<i64> = tx
             .query_row(
-                "SELECT revision FROM items WHERE id = ?1 AND kind = 'challenge'",
+                "SELECT revision FROM live_items WHERE id = ?1 AND kind = 'challenge'",
                 params![id],
                 |r| r.get(0),
             )

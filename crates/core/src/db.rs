@@ -114,9 +114,10 @@ CREATE TABLE topics (
   parent_id INTEGER REFERENCES topics(id),
   name TEXT NOT NULL,
   name_fold TEXT NOT NULL,
-  position INTEGER NOT NULL DEFAULT 0
+  position INTEGER NOT NULL DEFAULT 0,
+  trash_id INTEGER
 );
-CREATE UNIQUE INDEX topics_sibling ON topics (ifnull(parent_id, 0), name_fold);
+CREATE UNIQUE INDEX topics_sibling ON topics (ifnull(parent_id, 0), name_fold) WHERE trash_id IS NULL;
 CREATE TABLE import_batches (
   id INTEGER PRIMARY KEY,
   source TEXT NOT NULL,
@@ -129,9 +130,10 @@ CREATE TABLE items (
   kind TEXT NOT NULL,
   key TEXT,
   content TEXT NOT NULL,
-  revision INTEGER NOT NULL
+  revision INTEGER NOT NULL,
+  trash_id INTEGER
 );
-CREATE UNIQUE INDEX items_key ON items (topic_id, key) WHERE key IS NOT NULL;
+CREATE UNIQUE INDEX items_key ON items (topic_id, key) WHERE key IS NOT NULL AND trash_id IS NULL;
 CREATE TABLE item_revisions (
   item_id INTEGER NOT NULL REFERENCES items(id),
   revision INTEGER NOT NULL,
@@ -158,6 +160,10 @@ CREATE TABLE review_log (
   chosen_option INTEGER,
   source TEXT NOT NULL
 );
+CREATE INDEX review_log_item ON review_log (item_id);
+CREATE INDEX items_topic ON items (topic_id);
+CREATE INDEX items_trash ON items (trash_id) WHERE trash_id IS NOT NULL;
+CREATE INDEX topics_parent ON topics (parent_id);
 CREATE TABLE exams (
   id INTEGER PRIMARY KEY,
   started_at INTEGER NOT NULL,
@@ -173,6 +179,7 @@ CREATE TABLE exam_questions (
   chosen INTEGER,
   PRIMARY KEY (exam_id, position)
 );
+CREATE INDEX exam_questions_item ON exam_questions (item_id);
 CREATE TABLE learned (
   item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
   at INTEGER NOT NULL
@@ -193,6 +200,16 @@ CREATE TABLE video_transcripts (
   source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
   transcript TEXT NOT NULL DEFAULT '[]',
   PRIMARY KEY (item_id, video_id)
+);
+CREATE TABLE item_ids (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  last INTEGER NOT NULL
+);
+CREATE TABLE trash (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  topic_id INTEGER,
+  purged INTEGER NOT NULL DEFAULT 0
 );
 ";
 
@@ -226,6 +243,13 @@ CREATE TABLE IF NOT EXISTS video_transcripts (
   PRIMARY KEY (item_id, video_id)
 );
 ";
+
+/// Seconds since 1970, for the name of a snapshot.
+pub(crate) fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
+}
 
 /// Snapshots kept per database, the new one included; older ones are removed after it is made.
 const KEEP_SNAPSHOTS: usize = 3;
@@ -371,6 +395,13 @@ impl Db {
                 "this profile was written by a newer Atlas Learn (schema version {version}); update this program to match the app"
             )));
         }
+        if crate::trash::needs_repair(&conn)? {
+            return Err(Error::Rejected(
+                "this profile was made by an earlier build; open it once in Atlas Learn so it can be updated"
+                    .into(),
+            ));
+        }
+        crate::trash::create_views(&conn)?;
         Ok(Self { conn, shared: true })
     }
 
@@ -417,6 +448,8 @@ impl Db {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        // Whether this open has already copied the database to `backups/`.
+        let mut copied = false;
         match version {
             0 => conn.execute_batch(&format!(
                 "BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
@@ -425,11 +458,9 @@ impl Db {
             1 | 2 => {
                 // Copy first, outside the transaction (a copy cannot run inside one). If the
                 // copy fails nothing is changed. A database in memory has nothing to copy.
+                let mut migrated_elsewhere = false;
                 if let Some(path) = path {
-                    let now = std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map_or(0, |d| d.as_secs() as i64);
-                    if let Err(e) = snapshot(&conn, path, version, now) {
+                    if let Err(e) = snapshot(&conn, path, version, unix_now()) {
                         // Another connection may have migrated in the meantime: then there is
                         // nothing left to copy or change.
                         let now_at: i64 =
@@ -437,22 +468,23 @@ impl Db {
                         if now_at == version {
                             return Err(e);
                         }
-                        return Ok(Self {
-                            conn,
-                            shared: false,
-                        });
+                        migrated_elsewhere = true;
+                    } else {
+                        copied = true;
                     }
                 }
-                // One transaction from the version found to the current one. Each step is safe
-                // to run twice, for a connection that lost the race for the lock.
-                let steps = if version == 1 {
-                    format!("{MIGRATE_1_TO_2} {MIGRATE_2_TO_3}")
-                } else {
-                    MIGRATE_2_TO_3.to_string()
-                };
-                conn.execute_batch(&format!(
-                    "BEGIN IMMEDIATE; {steps} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
-                ))?;
+                if !migrated_elsewhere {
+                    // One transaction from the version found to the current one. Each step is safe
+                    // to run twice, for a connection that lost the race for the lock.
+                    let steps = if version == 1 {
+                        format!("{MIGRATE_1_TO_2} {MIGRATE_2_TO_3}")
+                    } else {
+                        MIGRATE_2_TO_3.to_string()
+                    };
+                    conn.execute_batch(&format!(
+                        "BEGIN IMMEDIATE; {steps} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
+                    ))?;
+                }
             }
             other => {
                 return Err(Error::Rejected(format!(
@@ -465,17 +497,24 @@ impl Db {
         // The one-video-per-note table of an earlier development build; nothing shipped kept data in it.
         conn.execute_batch("DROP TABLE IF EXISTS note_videos")?;
         conn.execute_batch(MIGRATE_2_TO_3)?;
+        crate::trash::repair(&conn, path.filter(|_| !copied))?;
+        crate::trash::create_views(&conn)?;
         Ok(Self {
             conn,
             shared: false,
         })
     }
 
+    /// Whether nothing was ever put in this database, so the examples may be. A library the user
+    /// emptied is not: it has trashed topics, a removed id or an import behind it.
     pub fn is_empty(&self) -> Result<bool> {
-        let n: i64 = self
-            .conn
-            .query_row("SELECT count(*) FROM topics", [], |r| r.get(0))?;
-        Ok(n == 0)
+        Ok(self.conn.query_row(
+            "SELECT NOT EXISTS (SELECT 1 FROM topics)
+                AND NOT EXISTS (SELECT 1 FROM import_batches)
+                AND ifnull((SELECT last FROM item_ids WHERE id = 1), 0) <= 0",
+            [],
+            |r| r.get(0),
+        )?)
     }
 
     /// Validates and stores one payload. Nothing is stored if any part fails.
@@ -553,7 +592,7 @@ pub(crate) fn apply(
         let fold = name.to_lowercase();
         let found: Option<(i64, String)> = tx
             .query_row(
-                "SELECT id, name FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2",
+                "SELECT id, name FROM live_topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2",
                 params![parent, fold],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
@@ -616,7 +655,7 @@ pub(crate) fn apply(
         let existing: Option<(i64, String, i64, String)> = match item.key() {
             Some(key) => tx
                 .query_row(
-                    "SELECT id, content, revision, kind FROM items WHERE topic_id = ?1 AND key = ?2",
+                    "SELECT id, content, revision, kind FROM live_items WHERE topic_id = ?1 AND key = ?2",
                     params![topic_id, key],
                     |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
                 )
@@ -687,11 +726,13 @@ pub(crate) fn apply(
                 if repeated {
                     report.duplicates += 1;
                 }
+                let id = crate::trash::next_item_id(tx)?;
                 tx.execute(
-                    "INSERT INTO items (topic_id, kind, key, content, revision) VALUES (?1, ?2, ?3, ?4, 1)",
-                    params![topic_id, item.kind(), item.key(), content],
+                    "INSERT INTO items (id, topic_id, kind, key, content, revision)
+                     VALUES (?1, ?2, ?3, ?4, ?5, 1)",
+                    params![id, topic_id, item.kind(), item.key(), content],
                 )?;
-                add_revision(tx, tx.last_insert_rowid(), 1, &content, batch)?;
+                add_revision(tx, id, 1, &content, batch)?;
                 report.added += 1;
                 if let Some(trace) = trace.as_deref_mut() {
                     trace.actions.push(Action::Add);
@@ -753,7 +794,7 @@ impl Db {
         for name in &payload.topic {
             let found: Option<i64> = tx
                 .query_row(
-                    "SELECT id FROM topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2",
+                    "SELECT id FROM live_topics WHERE ifnull(parent_id, 0) = ifnull(?1, 0) AND name_fold = ?2",
                     params![parent, name.to_lowercase()],
                     |r| r.get(0),
                 )
@@ -778,7 +819,7 @@ impl Db {
             let existing: Option<(String, String)> = match (item.key(), parent, found_all) {
                 (Some(key), Some(topic_id), true) => tx
                     .query_row(
-                        "SELECT content, kind FROM items WHERE topic_id = ?1 AND key = ?2",
+                        "SELECT content, kind FROM live_items WHERE topic_id = ?1 AND key = ?2",
                         params![topic_id, key],
                         |r| Ok((r.get(0)?, r.get(1)?)),
                     )
@@ -904,7 +945,7 @@ fn is_duplicate_drawing(
     let bare = content.len() as i64 - item.key().map(key_bytes).transpose()?.unwrap_or(0);
     let found = conn
         .query_row(
-            "SELECT 1 FROM items WHERE topic_id = ?1 AND kind = 'drawing'
+            "SELECT 1 FROM live_items WHERE topic_id = ?1 AND kind = 'drawing'
                AND octet_length(content)
                    - CASE WHEN key IS NULL THEN 0
                           ELSE octet_length(json_quote(key)) + 7 END = ?2
@@ -953,8 +994,8 @@ impl Contents {
             Entry::Occupied(found) => found.into_mut(),
             Entry::Vacant(empty) => {
                 let mut counts = HashMap::new();
-                let mut stmt =
-                    conn.prepare("SELECT content FROM items WHERE topic_id = ?1 AND kind = ?2")?;
+                let mut stmt = conn
+                    .prepare("SELECT content FROM live_items WHERE topic_id = ?1 AND kind = ?2")?;
                 for row in stmt.query_map(params![topic_id, kind], |r| r.get::<_, String>(0))? {
                     *counts
                         .entry(Self::fingerprint(&self.hasher, &row?)?)
@@ -1023,9 +1064,9 @@ fn similar_paths(conn: &Connection, wanted: &[String]) -> Result<Vec<String>> {
     let last = wanted.last().map(|s| s.to_lowercase()).unwrap_or_default();
     let mut stmt = conn.prepare(
         "WITH RECURSIVE tree(id, path, fold) AS (
-           SELECT id, name, name_fold FROM topics WHERE parent_id IS NULL
+           SELECT id, name, name_fold FROM live_topics WHERE parent_id IS NULL
            UNION ALL
-           SELECT t.id, tree.path || ' > ' || t.name, t.name_fold FROM topics t JOIN tree ON t.parent_id = tree.id
+           SELECT t.id, tree.path || ' > ' || t.name, t.name_fold FROM live_topics t JOIN tree ON t.parent_id = tree.id
          )
          SELECT path, fold FROM tree ORDER BY path",
     )?;
@@ -1323,9 +1364,13 @@ mod snapshot_tests {
 mod migrate_tests {
     use super::*;
 
+    /// The schema as development builds wrote version 3 before the trash. Frozen: never cut the
+    /// fixtures from the live text, or they would gain the new shape and test nothing.
+    const BEFORE_TRASH: &str = include_str!("../tests/fixtures/before_trash.sql");
+
     /// Writes a database as schema 1 built it, with one topic and one item.
     fn version_one(path: &Path) {
-        let v1 = SCHEMA.split("CREATE TABLE learned").next().unwrap();
+        let v1 = BEFORE_TRASH.split("CREATE TABLE learned").next().unwrap();
         let conn = Connection::open(path).unwrap();
         conn.execute_batch(&format!(
             "BEGIN; {v1} PRAGMA user_version = 1;
@@ -1339,7 +1384,10 @@ mod migrate_tests {
 
     /// Writes a database as schema 2 built it, with one topic, one item and one learned mark.
     fn version_two(path: &Path) {
-        let v2 = SCHEMA.split("CREATE TABLE highlight_notes").next().unwrap();
+        let v2 = BEFORE_TRASH
+            .split("CREATE TABLE highlight_notes")
+            .next()
+            .unwrap();
         let conn = Connection::open(path).unwrap();
         conn.execute_batch(&format!(
             "BEGIN; {v2} PRAGMA user_version = 2;
@@ -2039,6 +2087,9 @@ mod topic_position_tests {
                hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
                note TEXT NOT NULL,
                PRIMARY KEY (item_id, hid));
+             CREATE TABLE item_ids (id INTEGER PRIMARY KEY CHECK (id = 1), last INTEGER NOT NULL);
+             CREATE TABLE trash (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL,
+               topic_id INTEGER, purged INTEGER NOT NULL DEFAULT 0);
              PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
         ))
         .unwrap();

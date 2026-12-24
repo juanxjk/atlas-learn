@@ -33,3 +33,7 @@ The app uses your answers to decide when to show each item again.
 
 - Short, regular sessions work better than one long one.
 - Keys are shown next to the buttons, so you can drill without the mouse.
+
+## Deleted items
+
+Items in the **Trash** do not show up in topics, search, drills or new exams, and agents cannot see them. When you restore one, its schedule is as you left it.

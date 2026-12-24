@@ -23,7 +23,7 @@ pub const GOOD: u32 = 3;
 
 /// Ids of a topic and everything under it. Takes the topic id as `?1`.
 pub(crate) const SUBTREE: &str = "WITH RECURSIVE sub(id) AS (
-  SELECT ?1 UNION ALL SELECT t.id FROM topics t JOIN sub ON t.parent_id = sub.id) ";
+  SELECT ?1 UNION ALL SELECT t.id FROM live_topics t JOIN sub ON t.parent_id = sub.id) ";
 
 #[derive(Debug, Serialize)]
 pub struct Topic {
@@ -35,6 +35,10 @@ pub struct Topic {
     pub questions: i64,
     pub challenges: i64,
     pub code: i64,
+    pub drawings: i64,
+    /// Items and subtopics in the Trash that were under this topic or its subtopics: a topic with
+    /// any is not empty.
+    pub trashed: i64,
     /// Items a drill session would serve now, learned ones left out.
     pub due: usize,
     /// Notes, cards and questions marked as learned, subtopics included.
@@ -66,6 +70,8 @@ struct Counts {
     questions: i64,
     challenges: i64,
     code: i64,
+    drawings: i64,
+    trashed: i64,
     due: i64,
     new: i64,
     learned: i64,
@@ -88,6 +94,8 @@ fn build(
         counts.questions += mine.questions;
         counts.challenges += mine.challenges;
         counts.code += mine.code;
+        counts.drawings += mine.drawings;
+        counts.trashed += mine.trashed;
         counts.due += mine.due;
         counts.new += mine.new;
         counts.learned += mine.learned;
@@ -96,6 +104,8 @@ fn build(
         total.questions += counts.questions;
         total.challenges += counts.challenges;
         total.code += counts.code;
+        total.drawings += counts.drawings;
+        total.trashed += counts.trashed;
         total.due += counts.due;
         total.new += counts.new;
         total.learned += counts.learned;
@@ -107,6 +117,8 @@ fn build(
             questions: counts.questions,
             challenges: counts.challenges,
             code: counts.code,
+            drawings: counts.drawings,
+            trashed: counts.trashed,
             due: (counts.due + counts.new.min(allowance)) as usize,
             learned: counts.learned,
             children: below,
@@ -169,8 +181,9 @@ impl Db {
                     sum(i.kind IN ('card', 'multiple_choice') AND s.item_id IS NULL AND l.item_id IS NULL),
                     sum(i.kind = 'challenge'),
                     sum(l.item_id IS NOT NULL),
-                    sum(i.kind = 'code')
-             FROM items i LEFT JOIN schedule s ON s.item_id = i.id
+                    sum(i.kind = 'code'),
+                    sum(i.kind = 'drawing')
+             FROM live_items i LEFT JOIN schedule s ON s.item_id = i.id
                           LEFT JOIN learned l ON l.item_id = i.id
              GROUP BY i.topic_id",
         )?;
@@ -185,6 +198,8 @@ impl Db {
                 challenges: count(6)?,
                 learned: count(7)?,
                 code: count(8)?,
+                drawings: count(9)?,
+                trashed: 0,
             };
             Ok((r.get::<_, i64>(0)?, counts))
         })?;
@@ -193,10 +208,23 @@ impl Db {
             own.insert(topic, counts);
         }
 
+        let mut stmt = self.conn.prepare(
+            "SELECT topic, count(*) FROM (
+               SELECT topic_id AS topic FROM items WHERE trash_id IS NOT NULL
+               UNION ALL
+               SELECT parent_id FROM topics WHERE trash_id IS NOT NULL AND parent_id IS NOT NULL
+             ) GROUP BY topic",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
+        for row in rows {
+            let (topic, trashed) = row?;
+            own.entry(topic).or_default().trashed = trashed;
+        }
+
         let mut children: HashMap<Option<i64>, Vec<(i64, String)>> = HashMap::new();
         let mut stmt = self
             .conn
-            .prepare("SELECT id, parent_id, name FROM topics ORDER BY position, name_fold")?;
+            .prepare("SELECT id, parent_id, name FROM live_topics ORDER BY position, name_fold")?;
         let rows = stmt.query_map([], |r| {
             Ok((
                 r.get::<_, i64>(0)?,
@@ -224,7 +252,7 @@ impl Db {
 
     pub fn items(&self, topic: i64) -> Result<Vec<StoredItem>> {
         let mut stmt = self.conn.prepare(&format!(
-            "{SUBTREE} SELECT id, content, revision FROM items WHERE topic_id IN sub ORDER BY topic_id, id"
+            "{SUBTREE} SELECT id, content, revision FROM live_items WHERE topic_id IN sub ORDER BY topic_id, id"
         ))?;
         let rows = stmt
             .query_map(params![topic], |r| {
@@ -269,7 +297,7 @@ impl Db {
                    FROM json_each(i.content, '$.files'))))
                  ELSE i.content END,
                revision, l.at
-             FROM items i LEFT JOIN learned l ON l.item_id = i.id
+             FROM live_items i LEFT JOIN learned l ON l.item_id = i.id
              WHERE i.topic_id IN sub ORDER BY i.topic_id, i.id"
         ))?;
         let rows = stmt
@@ -355,7 +383,7 @@ impl Db {
             Ok(rows.collect::<rusqlite::Result<Vec<i64>>>()?)
         };
         let mut queue = ids(
-            "SELECT i.id FROM items i JOIN schedule s ON s.item_id = i.id
+            "SELECT i.id FROM live_items i JOIN schedule s ON s.item_id = i.id
              LEFT JOIN learned l ON l.item_id = i.id
              WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice') AND s.due <= ?2
                AND (?3 OR l.item_id IS NULL)",
@@ -363,7 +391,7 @@ impl Db {
         )?;
         let introduced = self.introduced_today(now)?;
         queue.extend(ids(
-            "SELECT i.id FROM items i LEFT JOIN schedule s ON s.item_id = i.id
+            "SELECT i.id FROM live_items i LEFT JOIN schedule s ON s.item_id = i.id
              LEFT JOIN learned l ON l.item_id = i.id
              WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice')
                AND s.item_id IS NULL AND (?3 OR l.item_id IS NULL)
@@ -385,7 +413,7 @@ impl Db {
                    coalesce(sum(s.item_id IS NOT NULL AND s.due <= ?2 AND l.item_id IS NOT NULL), 0),
                    coalesce(sum(s.item_id IS NULL AND l.item_id IS NULL), 0),
                    coalesce(sum(s.item_id IS NULL AND l.item_id IS NOT NULL), 0)
-                 FROM items i
+                 FROM live_items i
                  LEFT JOIN schedule s ON s.item_id = i.id
                  LEFT JOIN learned l ON l.item_id = i.id
                  WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice')"
@@ -450,11 +478,16 @@ impl Db {
 
     /// The current content and revision of an item.
     pub(crate) fn item(&self, id: i64) -> Result<(Item, i64)> {
-        let (content, revision): (String, i64) = self.conn.query_row(
-            "SELECT content, revision FROM items WHERE id = ?1",
-            params![id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )?;
+        crate::trash::refuse_trashed(&self.conn, id)?;
+        let (content, revision): (String, i64) = self
+            .conn
+            .query_row(
+                "SELECT content, revision FROM live_items WHERE id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?
+            .ok_or_else(|| Error::Rejected("this item no longer exists".into()))?;
         Ok((serde_json::from_str(&content)?, revision))
     }
 
@@ -467,6 +500,7 @@ impl Db {
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        crate::trash::refuse_trashed(&tx, id)?;
         review(
             &tx,
             Review {
@@ -506,6 +540,7 @@ impl Db {
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        crate::trash::refuse_trashed(&tx, id)?;
         review(
             &tx,
             Review {

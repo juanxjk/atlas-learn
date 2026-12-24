@@ -2,7 +2,7 @@
 
 ## Identity and re-import
 
-- The app gives every stored item its own ID.
+- The app gives every stored item its own ID, and never gives it again: a new item takes one more than the highest there is or ever was (`item_ids.last` records the highest removed one, `trash::next_item_id`). Things kept by id outside the database, such as the "I have read this code" tick, can therefore not pass to another item.
 - An item may carry an optional `key`, chosen by its author and unique within its topic.
 - Importing a key that already exists in the topic updates that item and keeps its schedule. A new key adds an item.
 - Replacing an item overwrites edits made in the app. In a note it also deletes the highlight notes, learning statuses and card links of highlights the new text no longer names; a replaced challenge loses its solved mark, and a replaced note of the person's own asks for consent again before its code runs. An app import cannot be undone, so the [check](import-format.md#checking-before-importing) lists all of this first.
@@ -18,7 +18,7 @@
 | Exam attempt | Settings, item revisions shown, answers, result ([exam mode](exam-mode.md)) |
 
 - An import batch whose source starts with `mcp:` can be undone (`Db::undo_batch`, `undo.rs`): items it added are removed, items it replaced go back to the previous revision, in one `BEGIN IMMEDIATE` transaction. An item with a review, an exam answer, a learned mark, a highlight note, a later revision, or that the user moved to another topic is kept (highlights count as a change, like any edit, and a highlight note counts like a learned mark: the person's work is never undone with the import), and the batch stays listed while anything is kept. Topics it created stay. App imports and edits are not undone this way.
-- Planned: deleting moves items to a trash, including deleting through a topic.
+- Deleting moves to the [Trash](#trash) and keeps all of this; only deleting permanently removes it. An undone import is not a delete: what it removes does not go to the Trash.
 
 ## Editing
 
@@ -38,7 +38,7 @@ Cards from highlights (`highlight_cards.rs`):
 
 - `create_highlight_cards(item_id, [{id, front, back}])` (at most 500 per call, one `BEGIN IMMEDIATE` transaction, all or none) finds each highlight by its id in the note's stored body (an id the text does not name is refused), folds its text (`fold_text`: without `*`, `~` and escapes, NFKC, lowercase, one kind of apostrophe and hyphen, no invisible characters, one space; inline formulas are kept as written, so `$X$` and `$x$` are two words) and makes an ordinary card in the note's topic, tagged `phrase`, keyed `ph-<note id>-<16 hex digits of the FNV-1a 64 hash of the folded text>`, through the same validation as any card. The folded text is kept in the row's `card_key`, so the highlight keeps its card after its text is edited. A kept key is replaced only when its card is no longer in the topic and the highlight now holds another word: the new word then gets its own card. A key that is already a card in the topic is skipped, never changed (asking twice is harmless and a card edited in the app is kept); one held by an item of another kind is refused. Two highlights of the same word in one note share one card; cards are per note, so the same word highlighted in two notes makes two cards (the key holds the note's id), as intended. An id that a stored body still names on more than one marker (a body stored before the dedupe) is refused with "that highlight is in this note more than once; edit the note and save it again", so a card is never keyed by the wrong word.
 - `highlight_cards_made(item_id)` gives the numbers (in reading order of the stored body) of the highlights whose card exists, by the kept `card_key` or else by the text now, in one query. A highlight is made when the card of its kept key exists, or else the card of its text now. A highlight whose row was pruned (its id left the text) and was brought back by Undo finds its card by its text, and so does every marker of an id that the body repeats: Undo writes back the note and status only, never `card_key`, which only core writes.
-- Known edges, accepted: item ids can be reused after the newest note is deleted, so a new note may find the old note's cards made; moving a note to another topic makes its cards again there.
+- Known edge, accepted: moving a note to another topic makes its cards again there. A card in the Trash does not count as made.
 
 Highlighted words (`highlight_words(topic?, after?, limit)`): every highlight of the notes, with its number in the note (`index`), id (empty while it carries nothing), text (without formatting marks, formulas as written; at most 200 characters without splitting a formula, except a first formula longer than that), `cut` (whether that left something out), `source` (the same stretch as written, for a list and a card front that draw formulas), note, status, whether its card exists (`card`: by the key kept for it or by its text now, as `highlight_cards_made` does), note title and topic, in note order and reading order. Plain highlights are listed too, with an empty note and status. Only the notes whose text holds `==` are read (the rows of each are found by the primary key), a page holds at most 500 highlights, and `next` is a cursor (note id and how many of its highlights were given). A highlight whose id the text repeats is listed with no id, note or status; a row whose id is no longer in the text is not listed. It is a command of the app only; the MCP server has no such tool.
 
@@ -59,13 +59,33 @@ A note, a quick card or a multiple-choice question can be marked as **learned**.
 
 A [challenge](challenges.md) is an item (`kind = 'challenge'`), keyed and revised like the others. A submitted attempt is a review log row with `source = 'challenge'`, a rating of 3 (all tests passed) or 1, and the solution's total milliseconds as the response time. No schedule row is made. A challenge is solved when its current revision has a passing row. Solutions are not stored.
 
+## Trash
+
+Deleting an item or a topic moves it to the Trash (`trash.rs`). Nothing is copied or rewritten: the row gets the `trash_id` of an entry, and keeps its id, schedule, review and exam history, highlight notes, learned mark and transcripts.
+
+| Table or column | Holds |
+| --- | --- |
+| `trash` (`id` AUTOINCREMENT, `at`, `topic_id`, `purged`) | One entry per delete. `topic_id` is set for a topic, empty for a single item |
+| `items.trash_id`, `topics.trash_id` | The entry that holds the row; empty when live |
+| `item_ids` (`id` = 1, `last`) | The highest item id ever removed |
+
+- Every read of items and topics goes through the temporary views `live_items` and `live_topics`, made on each connection, so a file cannot define them. A test (`source_tests` in `trash.rs`) fails when a query names `items` or `topics` directly and is not on its list. A write to a trashed item (review, edit, mark, highlight) is refused with the code `in_trash`.
+- Indexes on `items(topic_id)`, `items(trash_id)`, `topics(parent_id)`, `review_log(item_id)` and `exam_questions(item_id)` keep a large permanent delete short, so it does not hold the write lock for seconds.
+- An entry for a single item that holds more than one (a damaged file) is neither restored nor purged.
+- The unique indexes `items_key` and `topics_sibling` cover live rows only, so a new item or topic can take the key or name of a trashed one, including by import: the import adds, it never touches what is in the Trash.
+- Deleting a topic puts it, its subtopics and their items under one entry. What was trashed earlier keeps its own entry. Merging a topic carries its trashed content along without renaming or counting it.
+- `restore_entry(entry, destination)` brings an entry back where it was, at the top level (topics) or into a chosen topic. When the original place is gone or too deep it changes nothing and answers `needs_destination`. A key or name taken meanwhile gets a suffix (`key-2`, `Name (2)`); a renamed challenge key is a new revision, so it loses its solved mark.
+- `purge_entries(entries)` deletes for good, all or nothing: items with their revisions, schedule, review log, exam question rows, highlight notes, learned mark and transcripts. Exam scores stay, and an unfinished exam that held a purged question has to be started again. A purged topic that still holds something trashed earlier stays, hidden, until that entry is restored or purged. Freed pages are overwritten (`secure_delete`) and the write-ahead log is truncated if no other program is reading.
+- Nothing is emptied automatically.
+- A version 3 database of an earlier development build gets these columns, tables and indexes when the app opens it, after a copy to `backups/`; no version bump. `Db::open_shared` never changes it and refuses it until the app has opened it.
+
 ## Sharing the database
 
 Each [profile](profiles.md) is a folder whose `profile.db` is a separate SQLite file; what follows applies to each. The app and `atlas-learn-mcp` use the same files.
 
 - `core` decides its location, so both programs agree without depending on Tauri.
 - WAL mode with a busy timeout (about 5 s), short write transactions and `BEGIN IMMEDIATE` for imports.
-- The schema version is kept in `PRAGMA user_version` (now 3). Only the app migrates, from version 1 or 2: it first copies the database to a `backups/` folder beside it (`VACUUM INTO`, newest three kept per database), then adds what the older schema lacked (version 2: `learned`; version 3: `highlight_notes`, with its `status` and `card_key` columns) and bumps the version to 3 in one `BEGIN IMMEDIATE` transaction, so a version 1 database goes straight to 3. On every open the app also repairs, with no version bump, shapes that earlier development builds left at version 3: `topics.position` and the `status` and `card_key` columns of `highlight_notes`. The migration can safely run twice. If the copy fails, nothing is changed. Listing or adding a profile still at version 1 or 2 reads it as it is and never migrates it. The MCP program opens a profile with `Db::open_shared` (existing file only, never creates, migrates or seeds) and refuses any schema other than 3, saying what to do. A profile moved to another folder leaves its old database with `PRAGMA application_id` 0x4d4f5645 (`user_version` unchanged, so the kept copy still opens in the app), and a program still connected to it stops. `Db::data_version()` (`PRAGMA data_version`) tells a connection that another one has committed. Every write transaction starts `IMMEDIATE`, because a deferred read-then-write fails with a snapshot error beside a second writer.
+- The schema version is kept in `PRAGMA user_version` (now 3). Only the app migrates, from version 1 or 2: it first copies the database to a `backups/` folder beside it (`VACUUM INTO`, newest three kept per database), then adds what the older schema lacked (version 2: `learned`; version 3: `highlight_notes`, with its `status` and `card_key` columns) and bumps the version to 3 in one `BEGIN IMMEDIATE` transaction, so a version 1 database goes straight to 3. On every open the app also repairs, with no version bump, shapes that earlier development builds left at version 3: `topics.position` and the `status` and `card_key` columns of `highlight_notes`. The migration can safely run twice. If the copy fails, nothing is changed. Listing or adding a profile still at version 1 or 2 reads it as it is and never migrates it. The MCP program opens a profile with `Db::open_shared` (existing file only, never creates, migrates or seeds) and refuses any schema other than 3, or one without the [Trash](#trash) shape, saying what to do. A profile moved to another folder leaves its old database with `PRAGMA application_id` 0x4d4f5645 (`user_version` unchanged, so the kept copy still opens in the app), and a program still connected to it stops. `Db::data_version()` (`PRAGMA data_version`) tells a connection that another one has committed. Every write transaction starts `IMMEDIATE`, because a deferred read-then-write fails with a snapshot error beside a second writer.
 - The app detects outside writes (for example with `PRAGMA data_version`) and refreshes.
 - The file must not live in a network or cloud-synced folder.
 

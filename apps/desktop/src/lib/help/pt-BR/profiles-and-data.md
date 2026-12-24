@@ -25,3 +25,8 @@ O app só usa a internet nos casos abaixo. O site contatado vê seu endereço de
 - Abrir o navegador: um vídeo do Dailymotion e as páginas do projeto e do autor no GitHub.
 
 O app não chama nenhuma IA. Um agente de IA que você conectar, ou um chat em que você colar algo, pode enviar o que lê ou o que você cola ao serviço dele.
+
+## Onde ficam os itens excluídos
+
+- O que você exclui fica na **Lixeira** do perfil até escolher **Excluir definitivamente** ou **Esvaziar a Lixeira**. Nada é esvaziado sozinho.
+- A exclusão definitiva não alcança cópias feitas antes: as cópias de segurança na pasta do perfil, pastas que você copiou, exportações ou cópias de outro programa. Elas ainda podem conter o texto.

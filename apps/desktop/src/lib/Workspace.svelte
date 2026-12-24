@@ -7,6 +7,7 @@
   import Search from "@lucide/svelte/icons/search";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import Upload from "@lucide/svelte/icons/upload";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import Wrench from "@lucide/svelte/icons/wrench";
   import { onMount, untrack } from "svelte";
   import Help from "./Help.svelte";
@@ -26,6 +27,7 @@
   import CommandPicker from "./CommandPicker.svelte";
   import { isPickerChord, type Command } from "./commandPicker";
   import { surroundings } from "./shortcuts";
+  import { shownText } from "./shownText";
   import { ancestors, flatten } from "./tree";
   import { pruneCollapsed, reveal, useCollapsed } from "./tree-ui.svelte";
   import ChallengeRunner from "./ChallengeRunner.svelte";
@@ -36,6 +38,7 @@
   import Words from "./Words.svelte";
   import TopicDialog from "./TopicDialog.svelte";
   import TopicTree from "./TopicTree.svelte";
+  import Trash from "./Trash.svelte";
   import { discard, leave, unsaved } from "./unsaved.svelte";
 
   let version = $state("");
@@ -59,9 +62,9 @@
     setTimeout(() => document.getElementById(field)?.focus(), 50);
   }
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "tools" | "words";
+  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "tools" | "words" | "trash";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings" || v === "tools" || v === "words";
+  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings" || v === "tools" || v === "words" || v === "trash";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -130,17 +133,80 @@
   const act = (mode: "move" | "merge" | "delete", topic: Topic) =>
     leave(() => (dialog = { mode, topic }), true);
 
-  async function changed(id: number | null, message: string) {
+  /** The Trash entry of the topic just deleted, offered back while its notice is on screen. */
+  let undoable = $state<{ entry: number; notice: string } | null>(null);
+  /** Counts the changes that make the list of the open topic read its content again. */
+  let reloads = $state(0);
+  /** Counts deletions and their undoing, for the screens that list items of every topic. */
+  let removals = $state(0);
+
+  /** Whether `id` is the open topic or one inside it, so its content shows there. */
+  const within = (id: number) =>
+    selected !== null && (selected === id || ancestors(topics, id).includes(selected));
+
+  async function changed(id: number | null, message: string, trashed?: number) {
+    const gone = dialog?.topic.id;
+    const deleting = dialog?.mode === "delete";
     dialog = null;
     notice = message;
-    selected = id;
+    // The Trash screen has its own way back, and lists what was just deleted.
+    undoable = trashed === undefined || view === "trash" ? null : { entry: trashed, notice: message };
+    // Whatever was deleted from under the open topic must leave its list too. A topic deleted
+    // elsewhere leaves the screen alone, so a drill or an exam in progress goes on.
+    const touched = gone !== undefined && (trashed === undefined || within(gone));
+    // A deletion that does not take the open topic away leaves it open.
+    if (!deleting || gone === undefined || selected === null || selected === gone || ancestors(topics, selected).includes(gone)) selected = id;
+    if (deleting) {
+      removals += 1;
+      if (touched) reloads += 1;
+    }
     await refresh();
+  }
+
+  // Reading the list again closes an editor, so ask first.
+  function undoDelete() {
+    const editing = unsaved.dirty;
+    leave(() => {
+      // Text the user just agreed to discard goes now, so only what is typed afterwards counts.
+      if (editing) reloads += 1;
+      void restoreDeleted();
+    }, true);
+  }
+
+  async function restoreDeleted() {
+    const offered = undoable;
+    if (!offered) return;
+    undoable = null;
+    try {
+      const restored = await api.restoreEntry(offered.entry, "original");
+      if (restored.outcome === "needs_destination") {
+        notice = "";
+        error = t("trash.needsPlace");
+      } else if (restored.outcome === "topic") {
+        notice = restored.renamed === null ? "" : t("trash.renamedTopic", { name: shownText(restored.renamed) });
+        removals += 1;
+        await refresh();
+        // A drill or an exam in progress is not left for the topic that came back.
+        // Nor is text that was typed while the restore was running.
+        if ((view === "drill" || view === "exam" || unsaved.dirty) && find(topics, selected)) return;
+        if (within(restored.id)) reloads += 1;
+        selected = restored.id;
+      }
+    } catch (e) {
+      notice = "";
+      error = failure(e).message;
+    }
   }
 
   function open(next: View) {
     if (next === view) return void refresh();
     leave(() => {
       view = next;
+      // The Trash screen restores and purges by itself: an older offer to undo would be stale there.
+      if (next === "trash") {
+        notice = "";
+        undoable = null;
+      }
       refresh();
     });
   }
@@ -213,6 +279,7 @@
     add("run", t("workspace.scratchpad"), () => open("run"));
     add("import", t("workspace.import"), openImport);
     add("agents", t("workspace.agents"), () => openSettings("agents"));
+    add("trash", t("workspace.trash"), () => open("trash"));
     add("help", t("workspace.help"), () => open("help"));
     add("about", t("workspace.about"), () => openSettings("about"));
     add("settings", t("workspace.settings"), () => open("settings"));
@@ -289,6 +356,7 @@
         <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "help"} onclick={() => open("help")}><LifeBuoy size={14} /> {t("workspace.help")}</button>
         {#if version}<span class="text-xs text-muted" title={t("workspace.version", { version })}>v{version}</span>{/if}
       </div>
+      <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "trash"} onclick={() => open("trash")}><Trash2 size={14} /> {t("workspace.trash")}</button>
       <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "settings"} onclick={() => openSettings("general")}><SettingsIcon size={14} /> {t("workspace.settings")}</button>
     </div>
   </aside>
@@ -306,7 +374,12 @@
     {#if profiles.list?.warning}<p class="text-bad" role="alert">{warningText(profiles.list.warning)}</p>{/if}
     {#if profiles.error}<p class="text-bad" role="alert">{profiles.error}</p>{/if}
     {#if error}<p class="text-bad">{error}</p>{/if}
-    {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
+    {#if notice}
+      <div class="flex flex-wrap items-center gap-3">
+        <p class="text-good" role="status">{notice}</p>
+        {#if undoable?.notice === notice}<button class="btn" onclick={undoDelete}>{t("trash.undo")}</button>{/if}
+      </div>
+    {/if}
     {#if view === "import"}
       {#key importTopic}
         <Import done={refresh} openTopic={openImported} topic={importTopic} {topics} />
@@ -317,14 +390,16 @@
       <Scratchpad saved={refresh} incoming={scratchCode} taken={() => (scratchCode = null)} />
     {:else if view === "challenges"}
       {#if challenge === null}
-        <Challenges open={challenges} added={refresh} />
+        {#key removals}<Challenges open={challenges} added={refresh} />{/key}
       {:else}
         {#key challenge}
           <ChallengeRunner {profile} id={challenge} back={() => challenges(null)} />
         {/key}
       {/if}
     {:else if view === "words"}
-      <Words topicPath={(id) => topicPaths.get(id) ?? ""} openTopic={select} {openNote} />
+      {#key removals}<Words topicPath={(id) => topicPaths.get(id) ?? ""} openTopic={select} {openNote} />{/key}
+    {:else if view === "trash"}
+      {#key removals}<Trash {profile} {topics} changed={refresh} />{/key}
     {:else if view === "help"}
       <Help />
     {:else if view === "profiles"}
@@ -346,7 +421,7 @@
           <button class="btn" onclick={() => importInto(current.id)}><Upload size={16} /> {t("workspace.import")}</button>
         </nav>
       </header>
-      {#key `${view}:${current.id}`}
+      {#key `${view}:${current.id}:${view === "browse" ? reloads : 0}`}
         {#if view === "browse"}
           <Browse topic={current.id} done={refresh} openChallenge={challenges} focus={focusItem} focusDone={() => (focusItem = null)} {openScratchpad} />
         {:else if view === "drill"}

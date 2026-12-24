@@ -42,6 +42,7 @@ impl Db {
                     (SELECT COUNT(*) FROM item_revisions r WHERE r.batch_id = b.id AND r.revision > 1)
              FROM import_batches b
              WHERE b.source LIKE 'mcp:%'
+               AND b.id IN (SELECT batch_id FROM item_revisions)
              ORDER BY b.id DESC LIMIT ?1",
         )?;
         let rows = stmt.query_map([MAX_BATCHES as i64], |r| {
@@ -112,11 +113,18 @@ impl Db {
                 params![item, revision],
                 |r| r.get(0),
             )?;
-            if current != revision || used || Some(topic) != home {
+            // What the user put in the Trash is theirs to decide: it stays there.
+            let trashed: bool = tx.query_row(
+                "SELECT trash_id IS NOT NULL FROM items WHERE id = ?1",
+                [item],
+                |r| r.get(0),
+            )?;
+            if trashed || current != revision || used || Some(topic) != home {
                 report.kept += 1;
             } else if revision == 1 {
                 tx.execute("DELETE FROM schedule WHERE item_id = ?1", [item])?;
                 tx.execute("DELETE FROM item_revisions WHERE item_id = ?1", [item])?;
+                crate::trash::mark_removed(&tx, item)?;
                 tx.execute("DELETE FROM items WHERE id = ?1", [item])?;
                 report.removed += 1;
             } else {
