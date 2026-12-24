@@ -11,7 +11,7 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 
 - Una selección que empieza o termina en medio de una palabra toma la palabra entera, y una coma, un punto, una interrogación, un paréntesis o unas comillas que la tocan también se incluyen, y una que cruza párrafos, elementos de lista o celdas de tabla resalta cada línea por separado. Una línea con un nombre en negrita es un solo resaltado.
 - Un resaltado con nota muestra una pequeña insignia redonda con tres puntos en la esquina y está subrayado; la nota aparece al pasar el ratón por encima.
-- Resaltar cambia el texto de la nota, así que se guarda con la nota, y cada cambio es una versión en su historial. Si la nota cambió en otro sitio mientras tanto, el resaltado se rechaza en vez de sobrescribirla.
+- Resaltar cambia el texto de la nota, así que se guarda con la nota. Si la nota cambió en otro sitio mientras tanto, el resaltado se rechaza en vez de sobrescribirla.
 - También puedes resaltar en la pestaña **Vista previa** mientras editas, incluso antes de guardar.
 - Al pintar encima de un resaltado, su nota, estado y tarjeta pasan al nuevo. Si pintas encima de varios que los tienen, la app pregunta antes.
 - Un resaltado puede incluir fórmulas de una línea de texto: selecciona a través de ellas, o selecciona una sola. Una selección que empieza o termina dentro de una fórmula toma la fórmula entera.
@@ -56,6 +56,7 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 ## Ve todas tus palabras
 
 - Elige **Herramientas de estudio** en la barra lateral y luego **Resaltados** para ver todos los resaltados de todas tus notas, con su nota y su estado de aprendizaje. Cada resaltado es una fila, así que una palabra resaltada en varios lugares aparece una vez por cada uno. Elige una pestaña para ver **Todos**, **Por aprender**, **Ya sé** o **Sin estado**, filtra por palabra o nota, y elige el título de una nota para abrirla o su tema para abrir el tema.
+- En la pestaña **Por aprender**, el botón Crear tarjetas hace una tarjeta por cada palabra mostrada que tiene nota y todavía no tiene tarjeta, con la palabra en el anverso y la nota en el reverso. Para que el anverso lleve también la oración, crea las tarjetas desde la nota.
 
 ## Cuando editas el texto
 
@@ -64,7 +65,7 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 
 ## Copia tu nota
 
-- Las notas que escribes en los resaltados se guardan aparte del texto, así que nunca salen con una copia, una exportación o una búsqueda. Elige **Copiar como Markdown**, el botón junto a **Editar** debajo de la nota, para copiar el Markdown de la nota con los resaltados y los colores.
+- Las notas que escribes en los resaltados se guardan aparte del texto, así que nunca salen con una copia, un estudio compartido ni una búsqueda. Un respaldo del perfil sí las conserva. Elige **Copiar como Markdown**, el botón junto a **Editar** debajo de la nota, para copiar el Markdown de la nota con los resaltados y los colores.
 
 ## Bueno saber
 
