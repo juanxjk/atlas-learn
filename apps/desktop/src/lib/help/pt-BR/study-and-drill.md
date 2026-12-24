@@ -27,18 +27,24 @@ Cada desafio é adicionado ao tópico mostrado acima dele. O que está marcado c
 
 O Praticar mostra os itens que estão na hora de revisar.
 
-1. Comece uma sessão com **Iniciar**.
-2. Leia o cartão e escolha **Mostrar resposta**.
-3. Diga ao app como foi: **De novo** se você errou, **Bom** se você sabia.
+1. Abra um tópico e escolha Praticar. A sessão começa na hora e inclui os subtópicos. Se houver itens aprendidos, escolha antes **Iniciar**.
+2. Em um cartão, escolha **Mostrar resposta**. Em uma questão, marque uma opção e escolha **Resposta**, ou **Chutei** se não tinha certeza.
+3. Depois de um cartão, diga ao app como foi: **De novo** se você errou, **Bom** se você sabia. Depois de uma questão, leia o porquê e escolha **Próximo**.
 
 Você também pode escolher **Pular** para deixar um item para depois. Ele volta no fim da sessão e nada é registrado para ele.
 
 O app usa suas respostas para decidir quando mostrar cada item de novo.
 
+## Marque itens como aprendidos
+
+- Em uma nota, cartão ou questão, aperte o botão redondo **Marcar como aprendido**. O item fica esmaecido e vai para o fim da lista, e você pode esconder os aprendidos pela caixa acima da lista.
+- Treinos e provas deixam os itens aprendidos de fora, a menos que você marque **Incluir itens aprendidos**.
+- Aperte **Voltar a estudar** no item para trazê-lo de volta. Se você editar um item aprendido, o app pergunta se quer estudá-lo de novo.
+
 ## Dicas
 
 - Sessões curtas e regulares funcionam melhor do que uma só longa.
-- As teclas aparecem ao lado dos botões, para você praticar sem o mouse.
+- Pelo teclado: `Space` ou `Enter` mostra a resposta, `1` é De novo e `2` é Bom, `1` a `6` marcam uma opção, `G` indica que você chutou e `S` pula.
 
 ## Itens excluídos
 
