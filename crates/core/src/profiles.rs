@@ -643,6 +643,7 @@ impl Profiles {
                 return Ok(false);
             }
             let legacy = self.legacy_load()?;
+            let new_install = self.is_new_install(&legacy);
             let mut skipped: Vec<String> = Vec::new();
             for profile in &legacy.profiles {
                 let source = self.legacy_path(&profile.id);
@@ -656,16 +657,19 @@ impl Profiles {
                     skipped.push(format!("\"{}\" ({error})", profile.name));
                     continue;
                 }
-                app_db::insert(
-                    tx,
-                    &Row {
-                        id: profile.id.clone(),
-                        name: profile.name.clone(),
-                        folder: None,
-                        created_at: unix_now(),
-                        last_opened_at: None,
-                    },
-                )?;
+                let row = Row {
+                    id: profile.id.clone(),
+                    name: profile.name.clone(),
+                    folder: None,
+                    created_at: unix_now(),
+                    last_opened_at: None,
+                };
+                // On a new install the default profile is as new as any the user makes.
+                if new_install {
+                    app_db::insert_new(tx, &row)?;
+                } else {
+                    app_db::insert(tx, &row)?;
+                }
             }
             self.recover_listed_folders(tx)?;
             app_db::set_meta(tx, "default", &legacy.default)?;
@@ -690,6 +694,16 @@ impl Profiles {
             }
         }
         Ok(())
+    }
+
+    /// Nothing was here before: no old database or registry, not even a damaged one, and nothing
+    /// where the default profile will be. `legacy` then lists only the default profile.
+    fn is_new_install(&self, legacy: &Registry) -> bool {
+        let absent = |path: PathBuf| matches!(fs::symlink_metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound);
+        legacy.profiles.len() == 1
+            && absent(self.legacy_path(DEFAULT_ID))
+            && absent(self.legacy_registry_path())
+            && absent(self.root.join(DEFAULT_ID))
     }
 
     /// One old database into its folder in the data root.

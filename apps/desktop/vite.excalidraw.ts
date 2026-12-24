@@ -1,12 +1,19 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import { checkFonts } from "./vite.fonts";
 
 // Excalidraw loads its fonts from EXCALIDRAW_ASSET_PATH. Serve them from the app itself so the
 // content security policy needs no remote font source. The 12 MB Chinese font is left out.
 export const SKIP = new Set(["Xiaolai"]);
+
+// Excalidraw ships Liberation Sans 1.05, which is GPL. These files, under fonts/ here, are served and
+// built in place of the ones with the same path (docs/licenses.md).
+export const OWN = ["Liberation/LiberationSans-Regular.woff2"];
+
+const ownFont = (rel: string) => fileURLToPath(new URL(`./fonts/${rel}`, import.meta.url));
 
 function fontsDir(): string {
   const require = createRequire(import.meta.url);
@@ -37,7 +44,7 @@ export function excalidrawAssets(): Plugin {
         const rel = fontPath(req.url);
         if (rel === null) return next();
         const folder = rel.split("/")[0];
-        const file = join(dir, rel);
+        const file = OWN.includes(rel) ? ownFont(rel) : join(dir, rel);
         if (rel.includes("..") || !folders.includes(folder) || !existsSync(file) || !statSync(file).isFile()) return next();
         res.setHeader("Content-Type", "font/woff2");
         res.end(readFileSync(file));
@@ -47,6 +54,7 @@ export function excalidrawAssets(): Plugin {
       const out = join(outDir, "excalidraw", "fonts");
       mkdirSync(out, { recursive: true });
       for (const f of folders) cpSync(join(dir, f), join(out, f), { recursive: true });
+      for (const rel of OWN) cpSync(ownFont(rel), join(out, rel));
       checkFonts(outDir);
     },
   };

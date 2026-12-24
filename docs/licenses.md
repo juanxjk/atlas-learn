@@ -20,13 +20,17 @@ The About tab of Settings lists what the app is built from, grouped by license, 
 
 Every entry of a font in `licenses.extra.json` has `fonts`, the start of its file names. The build fails when its output holds a font that no entry covers (`vite.fonts.ts`), and a test checks the Excalidraw and KaTeX font folders. Licenses were read from each font file and its own project. The Excalidraw fonts not copied into the app (Xiaolai) are not listed.
 
+**Liberation Sans** is not Excalidraw's file, which is version 1.05 under GPL-2.0 with a font exception. `apps/desktop/fonts/Liberation/LiberationSans-Regular.woff2` is served and built in its place (`OWN` in `vite.excalidraw.ts`). It is `LiberationSans-Regular.ttf` of the [2.1.5 release](https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5) (OFL-1.1), compressed to WOFF2 with no table transforms, so only `head` differs (checksum and the lossless flag). "Liberation" is a Reserved Font Name: do not subset or edit the file, or it must be renamed. To replace it, use fontTools: `TTFont(ttf, recalcBBoxes=False, recalcTimestamp=False)`, `flavor = "woff2"`, `flavorData = WOFF2FlavorData(transformedTables=[])`, `save(out, reorderTables=False)`.
+
 ## Keeping it current
 
 Tests fail when a runtime dependency is missing from the list, when an entry has no license or no text, or when a font is not listed. After changing dependencies, run `pnpm licenses:gen` and commit the result. Adding a bundled asset means adding it to `licenses.extra.json` with its text.
 
+## Accepted copyleft
+
+Accepted by the project owner on 2026-12-24: the five MPL-2.0 crates that come with Tauri, `cssparser`, `cssparser-macros`, `dtoa-short`, `selectors` (through `tauri-utils`) and `option-ext` (through `dirs`, which `atlas-core` uses too). MPL-2.0 is file-level copyleft: nothing in the app changes these crates, and a change to one of their files would stay under MPL-2.0. None of their source files is marked "Incompatible With Secondary Licenses", so they can be combined with AGPL code. This covers these five only: any other copyleft dependency still needs asking.
+
 ## Open points
 
-- **Liberation Sans** (`LiberationSans-Regular.woff2`, copied from Excalidraw) is version 1.05, under **GPL-2.0 with a font embedding exception**, which is copyleft. Not yet decided: leave it out, replace it with Liberation 2 (OFL-1.1), or keep it.
-- Five crates are MPL-2.0, which is a file-level copyleft license. Nothing in the app changes them; a change to one of their files would stay under MPL-2.0. None of their source files is marked "Incompatible With Secondary Licenses", so they can be combined with AGPL code.
 - Not checked: what the installers themselves add. In particular an AppImage is expected to carry system libraries such as WebKitGTK and GTK (LGPL), whose texts are not collected. No installer has been built.
 - The `objc2` project notes that the terms of Apple's SDKs, from which its crates are generated, may matter for them; its crates themselves are MIT, Zlib or Apache-2.0.

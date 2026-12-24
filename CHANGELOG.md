@@ -56,7 +56,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Development builds show their commit next to the version (for example `v0.1.0+7e5c93f`), and the version now lives in a single `VERSION` file.
 - Import instructions for your AI agent for one category only (notes, cards, questions or coding challenges), in the language, topic, amount and difficulty you pick, with the material you want imported written into the instructions and a live preview. Your choices are remembered, and every topic has an Import button.
 - AI agents that support MCP can read, search and add notes, cards and questions to a profile. The AI agents tab of Settings shows the settings entry to connect one, for any agent. The app updates when an agent adds content.
-- Undo an AI agent's import from the AI agents screen, which keeps anything you reviewed or changed since, and switch agent reading and writing off for each profile. A new profile starts with writing off.
+- Undo an AI agent's import from the AI agents screen, which keeps anything you reviewed or changed since, and switch agent reading and writing off for each profile. A new profile, the first one of a new install included, starts with writing off.
 - A "Welcome" topic on first start: a short tour of topics, notes, drilling, exams, drawings, challenges, import and settings, with cards and questions to try.
 - Mark notes, cards and questions as learned. They are dimmed and listed last, can be hidden, and drills and exams leave them out unless you include them.
 - A profile from an earlier build is upgraded when opened, after a copy is saved in a `backups` folder beside it.
@@ -90,6 +90,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- The Liberation Sans font in drawings is now version 2.1.5, under the SIL Open Font License, instead of the GPL 1.05 one.
 - Leaving the Import screen or closing the window now asks first while pasted text has not been imported.
 - Importing now starts with Check: you see where the items go and what would be added or replaced, and what replacing deletes, before anything is saved.
 - The Import screen asks your AI first: category, language and difficulty are buttons, and the less used options stay closed until you need them.

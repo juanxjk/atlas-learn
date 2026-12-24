@@ -653,3 +653,25 @@ fn nothing_in_the_trash_reaches_an_agent() {
     let again = import(&s, content, json!({})).unwrap();
     assert_eq!(again["added"], 1);
 }
+
+#[test]
+fn the_default_profile_of_a_new_install_refuses_an_import() {
+    let s = scratch();
+    let main = s.dir.join("new.db");
+    drop(Session::start(Profiles::new(main.clone()).unwrap(), 100).unwrap());
+    let config = Config {
+        main_db: main,
+        profile_id: None,
+    };
+    let error = call(
+        &config,
+        "t",
+        "import_content",
+        json!({ "content": payload(&["X"], json!([card("a", "x")])), "create_topics": true })
+            .as_object()
+            .cloned(),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, "agents_disabled");
+    assert!(call(&config, "t", "list_topics", None).is_ok());
+}
