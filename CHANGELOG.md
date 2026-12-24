@@ -116,6 +116,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- Leaving the Import screen while an import is running now says that the import goes on, instead of offering to discard the text.
 - A study imported from GitHub now starts with agent writing off, like every other new profile.
 - A new item no longer takes the number of one that was removed, so it cannot inherit that item's card links or unsaved work.
 - Pressing Import twice no longer imports twice, and a file that is too big or is not plain UTF-8 text is refused with a message.

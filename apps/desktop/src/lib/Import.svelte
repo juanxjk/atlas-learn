@@ -48,6 +48,7 @@
   });
   onDestroy(() => {
     gone = true;
+    unsaved.importing = false;
     unsaved.pasted = false;
     unsaved.pending = null;
   });
@@ -102,10 +103,12 @@
     busy = true;
     problem = null;
     changed = "";
+    unsaved.importing = true;
     try {
       const result = await api.importContent(text, found.levels.some((level) => level.new), replace, found.seal);
       // The topics still changed, so the workspace is told.
       if (gone) return done();
+      unsaved.importing = false;
       // Text put in the box meanwhile is not what was imported, so it stays.
       if (json === text) json = "";
       checked = null;
@@ -116,6 +119,7 @@
     } catch (e) {
       busy = false;
       if (gone) return;
+      unsaved.importing = false;
       const refusal = failure(e);
       const stale = (e as { code?: unknown }).code === "changed_since_check";
       // The text was edited meanwhile: nothing about the old one is shown, only that it was not imported.
