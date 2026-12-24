@@ -164,7 +164,14 @@
   }
 
   // Reading the list again closes an editor, so ask first.
-  const undoDelete = () => leave(() => void restoreDeleted(), true);
+  function undoDelete() {
+    const editing = unsaved.dirty;
+    leave(() => {
+      // Text the user just agreed to discard goes now, so only what is typed afterwards counts.
+      if (editing) reloads += 1;
+      void restoreDeleted();
+    }, true);
+  }
 
   async function restoreDeleted() {
     const offered = undoable;

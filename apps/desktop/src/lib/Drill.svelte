@@ -60,12 +60,13 @@
   async function once(action: () => Promise<void>) {
     if (busy) return;
     busy = true;
+    const acted = current?.id;
     try {
       await action();
       error = "";
     } catch (e) {
       // Deleted while the session was open: it leaves the session, which could not end otherwise.
-      if ((e as { code?: unknown }).code === "in_trash") drop();
+      if ((e as { code?: unknown }).code === "in_trash" && current?.id === acted) drop();
       error = failure(e).message;
     }
     busy = false;
