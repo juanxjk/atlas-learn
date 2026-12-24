@@ -16,7 +16,7 @@ Um desenho é um diagrama ou rascunho visual guardado em um tópico, feito com o
 
 ## Importe um arquivo
 
-- Escolha **Importar .excalidraw** em um tópico e selecione um arquivo de até 2 MB. O nome do arquivo vira o título.
+- Escolha **Importar .excalidraw** em um tópico e selecione um arquivo. O nome do arquivo vira o título. Desenhos muito grandes são recusados.
 
 ## Transforme texto Mermaid em formas
 

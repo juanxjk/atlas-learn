@@ -16,7 +16,7 @@ A drawing is a diagram or sketch kept in a topic, made with the Excalidraw edito
 
 ## Import a file
 
-- Choose **Import .excalidraw** in a topic and pick a file of up to 2 MB. The file name becomes the title.
+- Choose **Import .excalidraw** in a topic and pick a file. The file name becomes the title. Very large drawings are refused.
 
 ## Turn Mermaid text into shapes
 

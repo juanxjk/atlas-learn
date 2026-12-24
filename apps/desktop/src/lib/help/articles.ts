@@ -16,7 +16,7 @@ export const HELP: HelpEntry[] = [
   { slug: "coding-challenges", seeAlso: ["code-editor", "study-and-drill"] },
   { slug: "import-from-ai", seeAlso: ["profiles-and-data", "import-from-github"] },
   { slug: "import-from-github", seeAlso: ["profiles-and-data", "import-from-ai"] },
-  { slug: "study-and-drill", seeAlso: ["exams"] },
+  { slug: "study-and-drill", seeAlso: ["exams", "coding-challenges"] },
   { slug: "exams", seeAlso: ["study-and-drill"] },
   { slug: "connect-an-agent", seeAlso: ["import-from-ai", "profiles-and-data"] },
   { slug: "profiles-and-data", seeAlso: ["video-notes", "import-from-github"] },

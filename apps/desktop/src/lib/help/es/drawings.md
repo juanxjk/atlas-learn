@@ -16,7 +16,7 @@ Un dibujo es un diagrama o boceto guardado en un tema, hecho con el editor Excal
 
 ## Importa un archivo
 
-- Elige **Importar .excalidraw** en un tema y selecciona un archivo de hasta 2 MB. El nombre del archivo pasa a ser el título.
+- Elige **Importar .excalidraw** en un tema y selecciona un archivo. El nombre del archivo pasa a ser el título. Los dibujos muy grandes se rechazan.
 
 ## Convierte texto Mermaid en formas
 

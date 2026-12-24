@@ -1,6 +1,6 @@
 # Organize your topics
 
-Topics hold your study material. A topic can have subtopics, as deep as you need.
+Topics hold your study material. A topic can have subtopics, up to 16 levels deep.
 
 ## Create topics
 

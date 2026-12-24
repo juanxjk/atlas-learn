@@ -1,6 +1,6 @@
 # Organiza tus temas
 
-Los temas guardan tu material de estudio. Un tema puede tener subtemas, con los niveles que necesites.
+Los temas guardan tu material de estudio. Un tema puede tener subtemas, con hasta 16 niveles.
 
 ## Crea temas
 

@@ -1,6 +1,6 @@
 # Organize seus tópicos
 
-Os tópicos guardam seu material de estudo. Um tópico pode ter subtópicos, em quantos níveis você precisar.
+Os tópicos guardam seu material de estudo. Um tópico pode ter subtópicos, em até 16 níveis.
 
 ## Crie tópicos
 
