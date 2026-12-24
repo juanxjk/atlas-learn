@@ -11,6 +11,8 @@ use rusqlite::{Connection, OpenFlags};
 use crate::{Error, Result};
 
 const MAX_PATH: usize = 1024;
+/// Characters of a slug in a file name.
+const MAX_SLUG: usize = 40;
 
 /// Checks a folder and returns it in its canonical form.
 pub fn validate_folder(path: &Path) -> Result<PathBuf> {
@@ -62,6 +64,28 @@ pub fn validate_folder(path: &Path) -> Result<PathBuf> {
         .map_err(|_| Error::Rejected("the folder is not writable".into()))?;
     let _ = fs::remove_file(&probe);
     Ok(folder)
+}
+
+/// `a-z`, `0-9` and single `-` only, at most `MAX_SLUG` characters; `fallback` when nothing is left,
+/// which may be empty.
+pub fn slug(text: &str, fallback: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+        if out.len() >= MAX_SLUG {
+            break;
+        }
+    }
+    let out = out.trim_end_matches('-').to_string();
+    if out.is_empty() {
+        fallback.to_string()
+    } else {
+        out
+    }
 }
 
 /// SQLite's write-ahead log is not safe on network shares.
