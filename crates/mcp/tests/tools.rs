@@ -624,3 +624,32 @@ fn an_import_with_reading_off_does_not_reveal_what_exists() {
     .unwrap_err();
     assert_eq!(clash.code, "existing_keys");
 }
+
+#[test]
+fn nothing_in_the_trash_reaches_an_agent() {
+    let s = scratch();
+    let secret =
+        json!({ "type": "card", "key": "zzsecret", "front": "zzsecret", "back": "zzsecret" });
+    let content = payload(&["T"], json!([secret]));
+    import(&s, content.clone(), json!({ "create_topics": true })).unwrap();
+    let profile = Profiles::new(s.config.main_db.clone())
+        .unwrap()
+        .resolve_shared(s.config.profile_id.as_deref())
+        .unwrap();
+    let mut db = atlas_core::Db::open(&profile.db).unwrap();
+    let topic = db.topics(0).unwrap()[0].id;
+    let id = db.items(topic).unwrap()[0].id;
+    db.trash_item(id, 1).unwrap();
+    drop(db);
+
+    let topics = run(&s, "list_topics", json!({})).unwrap();
+    assert_eq!(topics["topics"][0]["cards"], 0);
+    let found = run(&s, "search_items", json!({ "query": "zzsecret" })).unwrap();
+    assert!(!found.to_string().contains("\"key\":\"zzsecret\""));
+    assert_eq!(found["results"], json!([]));
+    let checked = run(&s, "validate_content", json!({ "content": content })).unwrap();
+    assert!(!checked.to_string().contains("already"), "{checked}");
+    // The same key adds a new item and leaves the trashed one alone.
+    let again = import(&s, content, json!({})).unwrap();
+    assert_eq!(again["added"], 1);
+}

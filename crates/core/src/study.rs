@@ -170,7 +170,7 @@ impl Db {
                     sum(i.kind = 'challenge'),
                     sum(l.item_id IS NOT NULL),
                     sum(i.kind = 'code')
-             FROM items i LEFT JOIN schedule s ON s.item_id = i.id
+             FROM live_items i LEFT JOIN schedule s ON s.item_id = i.id
                           LEFT JOIN learned l ON l.item_id = i.id
              GROUP BY i.topic_id",
         )?;
@@ -224,7 +224,7 @@ impl Db {
 
     pub fn items(&self, topic: i64) -> Result<Vec<StoredItem>> {
         let mut stmt = self.conn.prepare(&format!(
-            "{SUBTREE} SELECT id, content, revision FROM items WHERE topic_id IN sub ORDER BY topic_id, id"
+            "{SUBTREE} SELECT id, content, revision FROM live_items WHERE topic_id IN sub ORDER BY topic_id, id"
         ))?;
         let rows = stmt
             .query_map(params![topic], |r| {
@@ -269,7 +269,7 @@ impl Db {
                    FROM json_each(i.content, '$.files'))))
                  ELSE i.content END,
                revision, l.at
-             FROM items i LEFT JOIN learned l ON l.item_id = i.id
+             FROM live_items i LEFT JOIN learned l ON l.item_id = i.id
              WHERE i.topic_id IN sub ORDER BY i.topic_id, i.id"
         ))?;
         let rows = stmt
@@ -355,7 +355,7 @@ impl Db {
             Ok(rows.collect::<rusqlite::Result<Vec<i64>>>()?)
         };
         let mut queue = ids(
-            "SELECT i.id FROM items i JOIN schedule s ON s.item_id = i.id
+            "SELECT i.id FROM live_items i JOIN schedule s ON s.item_id = i.id
              LEFT JOIN learned l ON l.item_id = i.id
              WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice') AND s.due <= ?2
                AND (?3 OR l.item_id IS NULL)",
@@ -363,7 +363,7 @@ impl Db {
         )?;
         let introduced = self.introduced_today(now)?;
         queue.extend(ids(
-            "SELECT i.id FROM items i LEFT JOIN schedule s ON s.item_id = i.id
+            "SELECT i.id FROM live_items i LEFT JOIN schedule s ON s.item_id = i.id
              LEFT JOIN learned l ON l.item_id = i.id
              WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice')
                AND s.item_id IS NULL AND (?3 OR l.item_id IS NULL)
@@ -385,7 +385,7 @@ impl Db {
                    coalesce(sum(s.item_id IS NOT NULL AND s.due <= ?2 AND l.item_id IS NOT NULL), 0),
                    coalesce(sum(s.item_id IS NULL AND l.item_id IS NULL), 0),
                    coalesce(sum(s.item_id IS NULL AND l.item_id IS NOT NULL), 0)
-                 FROM items i
+                 FROM live_items i
                  LEFT JOIN schedule s ON s.item_id = i.id
                  LEFT JOIN learned l ON l.item_id = i.id
                  WHERE i.topic_id IN sub AND i.kind IN ('card', 'multiple_choice')"
@@ -450,11 +450,16 @@ impl Db {
 
     /// The current content and revision of an item.
     pub(crate) fn item(&self, id: i64) -> Result<(Item, i64)> {
-        let (content, revision): (String, i64) = self.conn.query_row(
-            "SELECT content, revision FROM items WHERE id = ?1",
-            params![id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )?;
+        crate::trash::refuse_trashed(&self.conn, id)?;
+        let (content, revision): (String, i64) = self
+            .conn
+            .query_row(
+                "SELECT content, revision FROM live_items WHERE id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?
+            .ok_or_else(|| Error::Rejected("this item no longer exists".into()))?;
         Ok((serde_json::from_str(&content)?, revision))
     }
 
@@ -467,6 +472,7 @@ impl Db {
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        crate::trash::refuse_trashed(&tx, id)?;
         review(
             &tx,
             Review {
@@ -506,6 +512,7 @@ impl Db {
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        crate::trash::refuse_trashed(&tx, id)?;
         review(
             &tx,
             Review {

@@ -290,7 +290,7 @@ impl Db {
         }
 
         let mut stmt = self.conn.prepare(
-            "SELECT topic_id, key, content FROM items
+            "SELECT topic_id, key, content FROM live_items
              WHERE kind IN ('note', 'card', 'multiple_choice') ORDER BY id",
         )?;
         let rows = stmt.query_map([], |r| {

@@ -66,7 +66,7 @@ impl Db {
         {
             let mut stmt = tx.prepare(
                 "SELECT i.topic_id, i.content
-                 FROM items i
+                 FROM live_items i
                  JOIN item_revisions r ON r.item_id = i.id
                    AND r.revision = (SELECT MIN(revision) FROM item_revisions WHERE item_id = i.id)
                  JOIN import_batches b ON b.id = r.batch_id

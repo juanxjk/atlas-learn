@@ -145,11 +145,12 @@ impl Db {
         let found = self
             .conn
             .query_row(
-                "SELECT content, revision FROM items WHERE id = ?1 AND kind = 'code'",
+                "SELECT content, revision FROM live_items WHERE id = ?1 AND kind = 'code'",
                 params![id],
                 |r| Ok((r.get::<_, String>(0)?, r.get(1)?)),
             )
             .optional()?;
+        crate::trash::refuse_trashed(&self.conn, id)?;
         let (content, revision) =
             found.ok_or_else(|| Error::Rejected("this code item no longer exists".into()))?;
         // Only the batch of revision 1, the one the item was first saved with, counts, so editing imported code never makes
@@ -179,10 +180,11 @@ impl Db {
     /// when the note was saved since, the answer is false, since it would be for another text.
     /// Refused for an id that is not a note.
     pub fn note_own(&self, id: i64, shown: i64) -> Result<bool> {
+        crate::trash::refuse_trashed(&self.conn, id)?;
         let revision: i64 = self
             .conn
             .query_row(
-                "SELECT revision FROM items WHERE id = ?1 AND kind = 'note'",
+                "SELECT revision FROM live_items WHERE id = ?1 AND kind = 'note'",
                 params![id],
                 |r| r.get(0),
             )
@@ -265,10 +267,11 @@ impl Db {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        crate::trash::refuse_trashed(&tx, id)?;
         let (kind, key, old, current, tags): (String, Option<String>, String, i64, Option<String>) =
             tx.query_row(
                 "SELECT kind, key, content, revision, json_extract(content, '$.tags')
-                 FROM items WHERE id = ?1",
+                 FROM live_items WHERE id = ?1",
                 params![id],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )

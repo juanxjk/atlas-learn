@@ -34,8 +34,9 @@ impl Db {
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         for id in ids {
+            crate::trash::refuse_trashed(&tx, *id)?;
             let found: i64 = tx.query_row(
-                &format!("SELECT count(*) FROM items WHERE id = ?1 AND kind IN {LEARNABLE}"),
+                &format!("SELECT count(*) FROM live_items WHERE id = ?1 AND kind IN {LEARNABLE}"),
                 params![id],
                 |r| r.get(0),
             )?;

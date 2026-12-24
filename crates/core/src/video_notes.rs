@@ -378,6 +378,7 @@ impl Db {
     /// database that was not made by this program (a bad id, source or language, or a transcript
     /// that is too heavy) is refused, so it never reaches the interface.
     pub fn video_of(&self, item_id: i64, video_id: &str) -> Result<Option<VideoNote>> {
+        crate::trash::refuse_trashed(&self.conn, item_id)?;
         // Sizes first, in bytes, before any value is read: a profile file made elsewhere may hold a huge title,
         // language or transcript, and none of them is loaded until its size is known.
         let row = self

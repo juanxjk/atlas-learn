@@ -55,6 +55,8 @@ pub enum Error {
     PromptOption(&'static str),
     #[error("the data changed since it was checked, so nothing was imported")]
     Changed,
+    #[error("this item is in the Trash")]
+    Trashed,
 }
 
 impl Error {
@@ -72,6 +74,7 @@ impl Error {
             Error::Scheduling(_) => "scheduling",
             Error::PromptOption(_) => "prompt_option",
             Error::Changed => "changed_since_check",
+            Error::Trashed => "in_trash",
             Error::NotJson {
                 copied_from_chat: true,
                 ..
@@ -92,9 +95,11 @@ impl Error {
             Error::NotJson { line, column, .. } => {
                 vec![("line", line.to_string()), ("column", column.to_string())]
             }
-            Error::Invalid(_) | Error::ExistingKeys(_) | Error::Rejected(_) | Error::Changed => {
-                Vec::new()
-            }
+            Error::Invalid(_)
+            | Error::ExistingKeys(_)
+            | Error::Rejected(_)
+            | Error::Changed
+            | Error::Trashed => Vec::new(),
         }
     }
 
@@ -130,6 +135,7 @@ mod tests {
             Error::Scheduling("x".into()),
             Error::PromptOption("language"),
             Error::Changed,
+            Error::Trashed,
             Error::NotJson {
                 line: 1,
                 column: 1,

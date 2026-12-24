@@ -45,7 +45,7 @@ impl Db {
         let mut found = Vec::new();
         for topic in topics {
             let mut stmt = self.conn.prepare(&format!(
-                "{SUBTREE} SELECT i.id, l.item_id IS NOT NULL FROM items i
+                "{SUBTREE} SELECT i.id, l.item_id IS NOT NULL FROM live_items i
                  LEFT JOIN learned l ON l.item_id = i.id
                  WHERE i.kind = 'multiple_choice' AND i.topic_id IN sub"
             ))?;

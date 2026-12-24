@@ -114,9 +114,10 @@ CREATE TABLE topics (
   parent_id INTEGER REFERENCES topics(id),
   name TEXT NOT NULL,
   name_fold TEXT NOT NULL,
-  position INTEGER NOT NULL DEFAULT 0
+  position INTEGER NOT NULL DEFAULT 0,
+  trash_id INTEGER
 );
-CREATE UNIQUE INDEX topics_sibling ON topics (ifnull(parent_id, 0), name_fold);
+CREATE UNIQUE INDEX topics_sibling ON topics (ifnull(parent_id, 0), name_fold) WHERE trash_id IS NULL;
 CREATE TABLE import_batches (
   id INTEGER PRIMARY KEY,
   source TEXT NOT NULL,
@@ -129,9 +130,10 @@ CREATE TABLE items (
   kind TEXT NOT NULL,
   key TEXT,
   content TEXT NOT NULL,
-  revision INTEGER NOT NULL
+  revision INTEGER NOT NULL,
+  trash_id INTEGER
 );
-CREATE UNIQUE INDEX items_key ON items (topic_id, key) WHERE key IS NOT NULL;
+CREATE UNIQUE INDEX items_key ON items (topic_id, key) WHERE key IS NOT NULL AND trash_id IS NULL;
 CREATE TABLE item_revisions (
   item_id INTEGER NOT NULL REFERENCES items(id),
   revision INTEGER NOT NULL,
@@ -158,6 +160,7 @@ CREATE TABLE review_log (
   chosen_option INTEGER,
   source TEXT NOT NULL
 );
+CREATE INDEX review_log_item ON review_log (item_id);
 CREATE TABLE exams (
   id INTEGER PRIMARY KEY,
   started_at INTEGER NOT NULL,
@@ -173,6 +176,7 @@ CREATE TABLE exam_questions (
   chosen INTEGER,
   PRIMARY KEY (exam_id, position)
 );
+CREATE INDEX exam_questions_item ON exam_questions (item_id);
 CREATE TABLE learned (
   item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
   at INTEGER NOT NULL
@@ -197,6 +201,12 @@ CREATE TABLE video_transcripts (
 CREATE TABLE item_ids (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   last INTEGER NOT NULL
+);
+CREATE TABLE trash (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  topic_id INTEGER,
+  purged INTEGER NOT NULL DEFAULT 0
 );
 ";
 
@@ -388,6 +398,7 @@ impl Db {
                     .into(),
             ));
         }
+        crate::trash::create_views(&conn)?;
         Ok(Self { conn, shared: true })
     }
 
@@ -484,6 +495,7 @@ impl Db {
         conn.execute_batch("DROP TABLE IF EXISTS note_videos")?;
         conn.execute_batch(MIGRATE_2_TO_3)?;
         crate::trash::repair(&conn, path.filter(|_| !copied))?;
+        crate::trash::create_views(&conn)?;
         Ok(Self {
             conn,
             shared: false,
@@ -635,7 +647,7 @@ pub(crate) fn apply(
         let existing: Option<(i64, String, i64, String)> = match item.key() {
             Some(key) => tx
                 .query_row(
-                    "SELECT id, content, revision, kind FROM items WHERE topic_id = ?1 AND key = ?2",
+                    "SELECT id, content, revision, kind FROM live_items WHERE topic_id = ?1 AND key = ?2",
                     params![topic_id, key],
                     |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
                 )
@@ -799,7 +811,7 @@ impl Db {
             let existing: Option<(String, String)> = match (item.key(), parent, found_all) {
                 (Some(key), Some(topic_id), true) => tx
                     .query_row(
-                        "SELECT content, kind FROM items WHERE topic_id = ?1 AND key = ?2",
+                        "SELECT content, kind FROM live_items WHERE topic_id = ?1 AND key = ?2",
                         params![topic_id, key],
                         |r| Ok((r.get(0)?, r.get(1)?)),
                     )
@@ -925,7 +937,7 @@ fn is_duplicate_drawing(
     let bare = content.len() as i64 - item.key().map(key_bytes).transpose()?.unwrap_or(0);
     let found = conn
         .query_row(
-            "SELECT 1 FROM items WHERE topic_id = ?1 AND kind = 'drawing'
+            "SELECT 1 FROM live_items WHERE topic_id = ?1 AND kind = 'drawing'
                AND octet_length(content)
                    - CASE WHEN key IS NULL THEN 0
                           ELSE octet_length(json_quote(key)) + 7 END = ?2
@@ -974,8 +986,8 @@ impl Contents {
             Entry::Occupied(found) => found.into_mut(),
             Entry::Vacant(empty) => {
                 let mut counts = HashMap::new();
-                let mut stmt =
-                    conn.prepare("SELECT content FROM items WHERE topic_id = ?1 AND kind = ?2")?;
+                let mut stmt = conn
+                    .prepare("SELECT content FROM live_items WHERE topic_id = ?1 AND kind = ?2")?;
                 for row in stmt.query_map(params![topic_id, kind], |r| r.get::<_, String>(0))? {
                     *counts
                         .entry(Self::fingerprint(&self.hasher, &row?)?)
@@ -2068,6 +2080,8 @@ mod topic_position_tests {
                note TEXT NOT NULL,
                PRIMARY KEY (item_id, hid));
              CREATE TABLE item_ids (id INTEGER PRIMARY KEY CHECK (id = 1), last INTEGER NOT NULL);
+             CREATE TABLE trash (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL,
+               topic_id INTEGER, purged INTEGER NOT NULL DEFAULT 0);
              PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
         ))
         .unwrap();
