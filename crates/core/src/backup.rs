@@ -76,6 +76,19 @@ struct InfoFiles {
     bytes: u64,
 }
 
+/// A backup folder made in the app's own place, to be packed into a zip in the chosen one.
+/// Dropping it removes it.
+#[derive(Debug)]
+pub struct Unpacked {
+    /// The finished backup folder.
+    pub folder: PathBuf,
+    /// `atlas-learn-backup-...`, the name of the folder and, with `.zip`, of the zip.
+    pub name: String,
+    pub figures: Option<Figures>,
+    /// Holds the lock that keeps a sweep away, and removes everything when dropped.
+    _staging: crate::restore::Staging,
+}
+
 /// A finished backup.
 #[derive(Debug, Serialize)]
 pub struct Backup {
@@ -262,6 +275,35 @@ impl Profiles {
                 Err(error)
             }
         }
+    }
+
+    /// The first half of a zip backup: the backup folder, made in the app's own place and not in
+    /// the chosen folder, which may be synced. `parent` is checked before anything is written.
+    pub fn back_up_for_zip(
+        &self,
+        id: &str,
+        parent: &Path,
+        app: &str,
+        now: i64,
+    ) -> Result<(Unpacked, PathBuf)> {
+        let limits = Limits::default();
+        let parent = folders::validate_folder(parent)?;
+        self.outside_profiles(&parent)?;
+        let source = self.source(id, limits)?;
+        let name = backup_name(&source.name, now)?;
+        let staging = self.new_staging()?;
+        let folder = staging.folder.join(&name);
+        fs::create_dir(&folder)?;
+        let figures = write_backup(&source, &folder, app, now, limits)?;
+        Ok((
+            Unpacked {
+                folder,
+                name,
+                figures,
+                _staging: staging,
+            },
+            parent,
+        ))
     }
 
     /// Refuses a destination inside the app's own place for profiles or inside a listed one.

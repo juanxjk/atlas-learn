@@ -94,6 +94,10 @@ version = "0.1.0"
 dependencies = [
  "atlas-core",
  "flate2",
+ "rand 0.9.5",
+ "rusqlite",
+ "serde_json",
+ "unicode-normalization",
  "zip",
 ]
 

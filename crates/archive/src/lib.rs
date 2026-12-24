@@ -2,6 +2,12 @@
 //!
 //! No network code. `atlas-core` and the MCP server do not depend on this crate.
 
+mod pack;
+mod unpack;
+
+pub use pack::pack;
+pub use unpack::unpack;
+
 use std::io::{Read, Seek, SeekFrom};
 
 use zip::CompressionMethod;

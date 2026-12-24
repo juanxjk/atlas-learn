@@ -47,13 +47,19 @@ pub struct Preview {
 /// A checked copy of a backup, waiting to be restored. Dropping it removes the copy.
 #[derive(Debug)]
 pub struct Staged {
-    folder: PathBuf,
-    id: String,
-    lock: Option<File>,
+    staging: Staging,
     pub preview: Preview,
 }
 
-impl Drop for Staged {
+/// A locked folder of the app's own, under a name a sweep knows. Dropping it removes it.
+#[derive(Debug)]
+pub(crate) struct Staging {
+    pub(crate) folder: PathBuf,
+    id: String,
+    lock: Option<File>,
+}
+
+impl Drop for Staging {
     fn drop(&mut self) {
         // The folder is under a name only this value uses, and holds only what it copied.
         if self.lock.take().is_some() {
@@ -267,27 +273,9 @@ impl Profiles {
         limits: Limits,
         fill: impl FnOnce(&Path) -> Result<()>,
     ) -> Result<Staged> {
-        self.sweep_restores();
-        let mut app = self.app()?;
-        fs::create_dir_all(&self.root)?;
-        // Made and locked under the app database's write lock, so no sweep sees it in between.
-        let (folder, id, lock) = app.immediate(|_| {
-            let id = loop {
-                let id = format!("{:016x}", rand::random::<u64>());
-                if !self.root.join(&id).exists() {
-                    break id;
-                }
-            };
-            let folder = self.root.join(format!("{STAGING}{id}"));
-            fs::create_dir(&folder)?;
-            let lock = profile_folder::lock(&folder)?.ok_or_else(damaged)?;
-            fs::write(folder.join(MARKER), b"")?;
-            Ok((folder, id, lock))
-        })?;
+        let staging = self.new_staging()?;
         let mut staged = Staged {
-            folder,
-            id,
-            lock: Some(lock),
+            staging,
             preview: Preview {
                 name: String::new(),
                 made_at: None,
@@ -297,14 +285,15 @@ impl Profiles {
                 broken_references: false,
             },
         };
-        fs::create_dir(staged.folder.join(FILES_DIR))?;
-        fill(&staged.folder)?;
-        let says = says(&staged.folder)?;
-        let db = staged.folder.join(DB_FILE);
+        fs::create_dir(staged.staging.folder.join(FILES_DIR))?;
+        fill(&staged.staging.folder)?;
+        let says = says(&staged.staging.folder)?;
+        let db = staged.staging.folder.join(DB_FILE);
         if !profile_folder::is_plain_file(&db) {
             return Err(rejected("this backup has no database"));
         }
-        let (count, bytes) = crate::backup::measure_files(&staged.folder.join(FILES_DIR), limits)?;
+        let (count, bytes) =
+            crate::backup::measure_files(&staged.staging.folder.join(FILES_DIR), limits)?;
         let (figures, broken_references) = inspect(&db)?;
         staged.preview = Preview {
             name: says
@@ -323,32 +312,57 @@ impl Profiles {
         Ok(staged)
     }
 
+    /// Makes and locks a folder of its own in the app's place for profiles.
+    pub(crate) fn new_staging(&self) -> Result<Staging> {
+        self.sweep_restores();
+        let mut app = self.app()?;
+        fs::create_dir_all(&self.root)?;
+        // Under the app database's write lock, so no sweep sees it before it is held.
+        app.immediate(|_| {
+            let id = loop {
+                let id = format!("{:016x}", rand::random::<u64>());
+                if !self.root.join(&id).exists() {
+                    break id;
+                }
+            };
+            let folder = self.root.join(format!("{STAGING}{id}"));
+            fs::create_dir(&folder)?;
+            let lock = profile_folder::lock(&folder)?.ok_or_else(damaged)?;
+            fs::write(folder.join(MARKER), b"")?;
+            Ok(Staging {
+                folder,
+                id,
+                lock: Some(lock),
+            })
+        })
+    }
+
     /// Makes the staged copy a new profile and returns it. It is not opened, and AI agents can
     /// neither read nor write it until the user allows it.
     pub fn restore(&self, mut staged: Staged, _now: i64) -> Result<Profile> {
-        let db = staged.folder.join(DB_FILE);
+        let db = staged.staging.folder.join(DB_FILE);
         // A backup of a moved profile carries the mark that stops other programs.
         hardened(&db)?.pragma_update(None, "application_id", 0)?;
         // Brought to this build's schema, on the copy only.
         drop(Db::open(&db)?);
-        match fs::remove_file(staged.folder.join(BACKUP_FILE)) {
+        match fs::remove_file(staged.staging.folder.join(BACKUP_FILE)) {
             Ok(()) => {}
             Err(e) if e.kind() == ErrorKind::NotFound => {}
             Err(e) => return Err(e.into()),
         }
         let base = staged.preview.name.clone();
-        let id = staged.id.clone();
+        let id = staged.staging.id.clone();
         profile_folder::write_manifest(
-            &staged.folder,
+            &staged.staging.folder,
             &Manifest {
                 version: profile_folder::VERSION,
                 id: id.clone(),
                 name: base.clone(),
             },
         )?;
-        let staging = staged.folder.clone();
+        let staging = staged.staging.folder.clone();
         let folder = self.root.join(&id);
-        let lock = &mut staged.lock;
+        let lock = &mut staged.staging.lock;
         let listed = self.list_staged(&base, &id, &staging, &folder, Agents::Neither, || {
             // Windows does not rename a folder with an open file in it.
             lock.take();

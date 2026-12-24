@@ -188,7 +188,7 @@ fn a_copy_made_by_hand_keeps_what_is_only_in_the_log() {
     let f = fixture();
     let writer = Connection::open(f.db()).unwrap();
     writer
-        .execute_batch("PRAGMA wal_autocheckpoint = 0; UPDATE topics SET name = 'Latest'")
+        .execute_batch("PRAGMA wal_autocheckpoint = 0; UPDATE \"topics\" SET name = 'Latest'")
         .unwrap();
     let copy = f.base.join("copy");
     fs::create_dir(&copy).unwrap();
@@ -204,7 +204,7 @@ fn a_copy_made_by_hand_keeps_what_is_only_in_the_log() {
     let restored = f.store.restore(staged, NOW).unwrap();
     let conn = Connection::open(Path::new(&restored.location).join(DB_FILE)).unwrap();
     let name: String = conn
-        .query_row("SELECT name FROM topics", [], |r| r.get(0))
+        .query_row("SELECT name FROM \"topics\"", [], |r| r.get(0))
         .unwrap();
     assert_eq!(name, "Latest");
     assert_eq!(snapshot_of(&copy), before);
@@ -408,7 +408,7 @@ fn what_was_previewed_is_restored_and_leftovers_are_swept() {
 
     // A staged copy emptied under our feet is not listed.
     let staged = f.store.stage_backup(&f.backup()).unwrap();
-    fs::remove_file(staged.folder.join(DB_FILE)).unwrap();
+    fs::remove_file(staged.staging.folder.join(DB_FILE)).unwrap();
     let listed_now = f.store.load().unwrap().profiles.len();
     assert!(f.store.restore(staged, NOW).is_err());
     assert_eq!(f.store.load().unwrap().profiles.len(), listed_now);
