@@ -200,7 +200,7 @@ function linkEnds(s: string): (from: number) => number {
  * inline formulas (`$...$`) apart, which a highlight may hold whole: for each of their characters, where the formula
  * starts plus one, and 0 for every other character.
  */
-export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; formula: Int32Array } {
+export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; formula: Int32Array; bare: [number, number][] } {
   const n = body.length;
   const code = new Uint8Array(n);
   const escaped = new Uint8Array(n);
