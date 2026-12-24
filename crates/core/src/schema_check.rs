@@ -56,12 +56,15 @@ const OLD_INDEXES: [&str; 2] = [
 ];
 
 /// Columns an older shape lacks, which opening adds.
-const ADDED_LATER: [(&str, &str); 5] = [
+const ADDED_LATER: [(&str, &str); 8] = [
     ("topics", "position"),
     ("topics", "trash_id"),
     ("items", "trash_id"),
     ("highlight_notes", "status"),
     ("highlight_notes", "card_key"),
+    ("exams", "requested"),
+    ("exams", "include_learned"),
+    ("exams", "total"),
 ];
 
 /// Tables a database of the given version may lack, because opening it makes them.
@@ -70,6 +73,7 @@ fn may_lack(table: &str, version: i64) -> bool {
         "learned" => version < 2,
         "highlight_notes" | "video_transcripts" | "item_ids" | "trash" => true,
         "note_videos" | "sqlite_sequence" => true,
+        "exam_topics" => true,
         "note_phrases" | "note_phrase_places" | "note_highlights" => true,
         _ => false,
     }

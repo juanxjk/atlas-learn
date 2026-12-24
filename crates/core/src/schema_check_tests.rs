@@ -196,3 +196,75 @@ fn a_virtual_table_that_claims_a_page_is_refused() {
     ));
     assert!(plain_table("CREATE TABLE \"items\" (a)", "items"));
 }
+
+const BEFORE_EXAM_SETTINGS: &str = include_str!("../tests/fixtures/before_exam_settings.sql");
+
+/// An exam's settings were added after development builds had made `exams` without them: a database
+/// with all, none or only some of the pieces is one this app wrote.
+#[test]
+fn exam_settings_may_be_missing_in_whole_or_in_part() {
+    check(&database(BEFORE_EXAM_SETTINGS), SCHEMA_VERSION).unwrap();
+    for columns in [
+        &["requested", "include_learned", "total"][..],
+        &["requested"],
+        &["include_learned"],
+        &["total"],
+    ] {
+        let added: String = columns
+            .iter()
+            .map(|c| format!("ALTER TABLE exams ADD COLUMN {c} INTEGER;"))
+            .collect();
+        check(
+            &database(&format!("{BEFORE_EXAM_SETTINGS} {added}")),
+            SCHEMA_VERSION,
+        )
+        .unwrap();
+    }
+    check(
+        &database(&format!("{SCHEMA} DROP TABLE exam_topics;")),
+        SCHEMA_VERSION,
+    )
+    .unwrap();
+    // The most objects a real file can hold stays under the limit.
+    check(
+        &database(&format!("{SCHEMA} {NOTE_VIDEOS} {OLD_HIGHLIGHTS}")),
+        SCHEMA_VERSION,
+    )
+    .unwrap();
+}
+
+#[test]
+fn malformed_exam_settings_are_refused() {
+    for (from, to) in [
+        ("  requested INTEGER,\n", "  requested TEXT,\n"),
+        (
+            "  requested INTEGER,\n",
+            "  requested INTEGER NOT NULL DEFAULT 0,\n",
+        ),
+        (
+            "  total INTEGER\n",
+            "  total INTEGER CHECK (length(zeroblob(9)) > 0)\n",
+        ),
+        ("  correct INTEGER,\n", ""),
+        (
+            "REFERENCES topics(id) ON DELETE CASCADE,\n  PRIMARY KEY (exam_id, topic_id)",
+            "REFERENCES topics(id) ON DELETE SET NULL,\n  PRIMARY KEY (exam_id, topic_id)",
+        ),
+        (
+            "  PRIMARY KEY (exam_id, topic_id)",
+            "  extra TEXT,\n  PRIMARY KEY (exam_id, topic_id)",
+        ),
+        (
+            "  PRIMARY KEY (exam_id, topic_id)",
+            "  PRIMARY KEY (exam_id)",
+        ),
+        (
+            "CREATE INDEX exam_topics_topic ON exam_topics (topic_id)",
+            "CREATE INDEX exam_topics_topic ON exam_topics (length(topic_id))",
+        ),
+    ] {
+        assert!(SCHEMA.contains(from), "{from}");
+        let conn = database(&SCHEMA.replacen(from, to, 1));
+        assert!(check(&conn, SCHEMA_VERSION).is_err(), "{to}");
+    }
+}

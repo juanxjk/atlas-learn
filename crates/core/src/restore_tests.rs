@@ -51,8 +51,11 @@ impl Fixture {
         self.folder().join(DB_FILE)
     }
     fn backup(&self) -> PathBuf {
+        self.backup_at(NOW)
+    }
+    fn backup_at(&self, now: i64) -> PathBuf {
         self.store
-            .back_up(&self.id, &self.base.join("out"), "0.1.0", NOW)
+            .back_up(&self.id, &self.base.join("out"), "0.1.0", now)
             .unwrap()
             .path
     }
@@ -542,6 +545,61 @@ fn a_backup_with_the_old_video_table_drops_it_in_the_copy_only() {
     let kept: Vec<_> = fs::read_dir(folder.join("backups")).unwrap().collect();
     assert_eq!(kept.len(), 1);
     assert!(has_table(&kept[0].as_ref().unwrap().path()));
+}
+
+/// The settings of each exam come back as they were, and a backup made before they were kept gets
+/// the places for them in the copy only, with its exams unchanged.
+#[test]
+fn exam_settings_survive_backup_and_restore() {
+    let f = fixture();
+    let mut db = Db::open(&f.db()).unwrap();
+    db.import(
+        r#"{"version":1,"topic":["E"],"items":[{"type":"multiple_choice","prompt":"q?",
+            "options":[{"text":"a","correct":true},{"text":"b","correct":false,"explanation":"no"}]}]}"#,
+        "app",
+        ImportOptions {
+            create_topics: true,
+            update_existing: false,
+        },
+        NOW,
+    )
+    .unwrap();
+    let topic = db
+        .topics(NOW)
+        .unwrap()
+        .iter()
+        .find(|t| t.name == "E")
+        .unwrap()
+        .id;
+    db.start_exam_with(&[topic], 5, true, NOW).unwrap();
+    drop(db);
+    let original = dump(&f.db());
+    assert!(original.iter().any(|row| row.starts_with("exam_topics ")));
+    let restored = f.restore(&f.backup()).unwrap();
+    assert_eq!(dump(&Path::new(&restored.location).join(DB_FILE)), original);
+
+    let old = f.backup_at(NOW + 1);
+    fs::remove_file(old.join(DB_FILE)).unwrap();
+    let before_settings = include_str!("../tests/fixtures/before_exam_settings.sql");
+    Connection::open(old.join(DB_FILE))
+        .unwrap()
+        .execute_batch(&format!(
+            "{before_settings} PRAGMA user_version = 3;
+             INSERT INTO exams (id, started_at, finished_at, correct) VALUES (7, 1, 2, 3);"
+        ))
+        .unwrap();
+    let before = snapshot_of(&old);
+    let restored = f.restore(&old).unwrap();
+    assert_eq!(snapshot_of(&old), before);
+    let conn = Connection::open(Path::new(&restored.location).join(DB_FILE)).unwrap();
+    let row: (i64, Option<i64>, Option<i64>, i64) = conn
+        .query_row(
+            "SELECT correct, requested, total, (SELECT count(*) FROM exam_topics) FROM exams",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(row, (3, None, None, 0));
 }
 
 /// Case 59: ids used up make a restored profile refuse new items, and reuse none.
