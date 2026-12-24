@@ -1,4 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import { render } from "./markdown";
 import { changeMarker, colorMarkers, countOccurrences, erase, paint, paintAll, paintEvery, removeMarker, removeMarkers, splitMarker } from "./highlightEdits";
 import { MAX_MARKERS, parseMarkers } from "./highlightSyntax";
 
@@ -201,11 +203,22 @@ describe("paint: formatting around code", () => {
     const edit = paint(body, from, body.length);
     return edit.ok ? edit.body : edit.reason;
   };
-  it("never leaves a highlight empty or across the marks around code", () => {
+  it("leaves out a mark that only closes or opens the formatting around code", () => {
     expect(painted("- **`npm`** runs it", 4)).toBe("- **`npm`** ==runs it==");
     expect(painted("**`npm`** runs it", 2)).toBe("**`npm`** ==runs it==");
     expect(painted("Use **`npm`**")).toBe("==Use== **`npm`**");
     expect(painted("`x`**bold**")).toBe("`x`==**bold**==");
     expect(painted("*a*`x`")).toBe("==*a*==`x`");
+  });
+
+  it("never changes the rendered text where punctuation touches formatted code", () => {
+    const text = (body: string) => {
+      const box = document.createElement("div");
+      box.innerHTML = render(body);
+      return box.textContent;
+    };
+    for (const body of ["Use **`npm`**, then go on", "Read (**`npm`** docs) first", "The *`x`*-axis is here", "Use **`npm`**, then go\n\nthree four"]) {
+      expect(text(painted(body)), body).toBe(text(body));
+    }
   });
 });
