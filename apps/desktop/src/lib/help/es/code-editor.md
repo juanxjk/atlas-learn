@@ -38,5 +38,5 @@
 - Pulsa **Añadir archivo** para otro archivo. Haz doble clic en una pestaña, o pulsa `F2`, para renombrarla. Usa la cruz junto a una pestaña, o pulsa `Delete` en ella, para cerrarla. Primero se te pregunta, y nada es definitivo hasta que guardes.
 - **Ocultar detalles** pliega el título, la descripción y las etiquetas para dejar más espacio al código, y **Mostrar detalles** los devuelve.
 - Un archivo que mezcla tipos de salto de línea se abre en solo lectura y se guarda sin cambios.
-- Bajo el editor ves el lenguaje, la línea y la columna, el tamaño y un interruptor **Ajustar líneas**. Pulsa Cmd o Ctrl con + o - dentro del editor para cambiar el tamaño del texto.
+- Bajo el editor ves el lenguaje, la línea y la columna, el tamaño y un interruptor **Ajustar líneas**. Pulsa Cmd o Ctrl con + o - dentro del editor para cambiar el tamaño del texto, o con 0 para restablecerlo. Con varios archivos, `Ctrl+PageUp` y `Ctrl+PageDown` pasan de uno a otro.
 - Pulsa Cmd o Ctrl + F dentro del editor para buscar, y Tab para sangrar. Para salir del editor con el teclado, pulsa Esc y después Tab.

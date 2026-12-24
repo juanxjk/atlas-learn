@@ -38,5 +38,5 @@
 - Press **Add file** for another file. Double-click a tab, or press `F2`, to rename it. Use the cross next to a tab, or press `Delete` on it, to close it. You are asked first, and nothing is final until you save.
 - **Hide details** folds the title, description and tags to leave more room for the code, and **Show details** brings them back.
 - A file that mixes kinds of line breaks opens read-only and is saved unchanged.
-- Under the editor you see the language, the line and column, the size and a **Wrap lines** switch. Press Cmd or Ctrl with + or - inside the editor to change the size of the text.
+- Under the editor you see the language, the line and column, the size and a **Wrap lines** switch. Press Cmd or Ctrl with + or - inside the editor to change the size of the text, or with 0 to reset it. With several files, `Ctrl+PageUp` and `Ctrl+PageDown` switch between them.
 - Press Cmd or Ctrl + F inside the editor to search, and Tab to indent. To leave the editor with the keyboard, press Esc then Tab.
