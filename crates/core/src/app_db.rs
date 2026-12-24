@@ -214,8 +214,8 @@ pub fn set_agents_access(
 }
 
 /// A new profile, made or added by the user or the default one of a new install: agents may read it,
-/// and may not write until the user says so. A profile recovered or migrated from an earlier layout
-/// is not new and keeps both on.
+/// and may not write until the user says so. A profile migrated from an earlier layout is not new and
+/// keeps both on; one found again after this database was lost gets neither.
 pub fn insert_new(conn: &Connection, row: &Row) -> Result<()> {
     insert(conn, row)?;
     set_meta(conn, &access_key("write", &row.id), "0")

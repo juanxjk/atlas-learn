@@ -564,6 +564,10 @@ fn losing_the_app_database_keeps_what_was_done_since_the_migration() {
     assert!(default.contains(&"Newer".to_string()), "{default:?}");
     assert_eq!(topic_names(&store.open(&bia, NOW).unwrap()), ["Mine"]);
     assert_eq!(topic_names(&store.open(&old_id, NOW).unwrap()), ["Mine"]);
+    for id in [DEFAULT_ID, bia.as_str(), old_id.as_str()] {
+        let access = store.agents_access(id).unwrap();
+        assert_eq!((access.read, access.write), (false, false), "{id}");
+    }
     // Nothing was deleted or set aside.
     let strays: Vec<_> = fs::read_dir(folder.0.join("atlas.profiles").join("default"))
         .unwrap()
@@ -571,6 +575,22 @@ fn losing_the_app_database_keeps_what_was_done_since_the_migration() {
         .filter(|n| n.contains(".moved-"))
         .collect();
     assert!(strays.is_empty(), "{strays:?}");
+}
+
+/// A folder that can no longer be adopted is copied again from the old file: agents stay shut out.
+#[test]
+fn a_profile_copied_again_after_losing_the_app_database_gets_no_agent_access() {
+    let (folder, old_id) = old_layout(None);
+    let store = folder.store();
+    names(&store);
+    let first = store.agents_access(&old_id).unwrap();
+    assert_eq!((first.read, first.write), (true, true));
+    for name in ["atlas.app.db", "atlas.app.db-wal", "atlas.app.db-shm"] {
+        let _ = fs::remove_file(folder.0.join(name));
+    }
+    fs::write(folder.profile_db(&old_id), b"not a database").unwrap();
+    let access = folder.store().agents_access(&old_id).unwrap();
+    assert_eq!((access.read, access.write), (false, false));
 }
 
 #[test]
@@ -905,10 +925,10 @@ fn a_default_profile_from_before_keeps_agent_writing_on() {
         .unwrap();
     assert_eq!(default_access(folder.store()), (true, true));
 
-    // A lost app database: the default profile's folder is adopted.
+    // A lost app database: the default profile's folder is adopted, with agents shut out.
     for suffix in ["", "-wal", "-shm"] {
         let _ = fs::remove_file(folder.0.join(format!("atlas.app.db{suffix}")));
     }
     assert!(folder.profile_db(DEFAULT_ID).is_file());
-    assert_eq!(default_access(folder.store()), (true, true));
+    assert_eq!(default_access(folder.store()), (false, false));
 }

@@ -644,6 +644,8 @@ impl Profiles {
             }
             let legacy = self.legacy_load()?;
             let new_install = self.is_new_install(&legacy);
+            // Looked for before anything is copied, which makes such folders.
+            let found_again = self.was_migrated_before();
             let mut skipped: Vec<String> = Vec::new();
             for profile in &legacy.profiles {
                 let source = self.legacy_path(&profile.id);
@@ -665,7 +667,9 @@ impl Profiles {
                     last_opened_at: None,
                 };
                 // On a new install the default profile is as new as any the user makes.
-                if new_install {
+                if found_again {
+                    insert_found(tx, &row)?;
+                } else if new_install {
                     app_db::insert_new(tx, &row)?;
                 } else {
                     app_db::insert(tx, &row)?;
@@ -704,6 +708,19 @@ impl Profiles {
             && absent(self.legacy_path(DEFAULT_ID))
             && absent(self.legacy_registry_path())
             && absent(self.root.join(DEFAULT_ID))
+    }
+
+    /// The app database is new, yet an earlier one was here: a profile's folder is in the data
+    /// root, or the old registry was marked as imported. The agent switches were lost with it.
+    /// An interrupted first migration looks the same, and errs to the safe side.
+    fn was_migrated_before(&self) -> bool {
+        self.beside(".profiles.json.migrated").exists()
+            || fs::read_dir(&self.root).is_ok_and(|entries| {
+                entries.filter_map(|e| e.ok()).any(|e| {
+                    e.file_name().to_str().is_some_and(is_id)
+                        && profile_folder::holds_profile(&e.path())
+                })
+            })
     }
 
     /// One old database into its folder in the data root.
@@ -759,7 +776,7 @@ impl Profiles {
                     .find(|n| check_free(&rows, n, None).is_ok())
                     .expect("the range does not end")
             });
-            app_db::insert(
+            insert_found(
                 tx,
                 &Row {
                     id,
@@ -1489,6 +1506,14 @@ fn is_generated(id: &str) -> bool {
 /// Ids become file names, so even those from the registry are checked.
 fn is_id(id: &str) -> bool {
     id == DEFAULT_ID || is_generated(id)
+}
+
+/// Lists a profile found again after the list of profiles was lost. What the user had switched off
+/// went with it, so AI agents can neither read nor write until allowed again.
+fn insert_found(conn: &Connection, row: &Row) -> Result<()> {
+    app_db::insert(conn, row)?;
+    app_db::set_agents_access(conn, &row.id, Some(false), Some(false))?;
+    Ok(())
 }
 
 /// The rules for topic names, on one line and shorter.
