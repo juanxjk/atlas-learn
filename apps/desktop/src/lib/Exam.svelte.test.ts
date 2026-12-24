@@ -147,6 +147,60 @@ describe("leaving an exam", () => {
     expect(target.querySelector("button.option.picked")).not.toBeNull();
   });
 
+  describe("with topics inside topics", () => {
+    const family = () => [{ ...topic(1, "Parent"), children: [{ ...topic(2, "Child"), children: [topic(3, "Grandchild")] }] }, topic(8, "Biology")];
+    const open = () => target.querySelector("main header h2")?.textContent;
+    const confirm = async () => {
+      target.querySelector("dialog form")!.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      await settle();
+      flushSync();
+    };
+    async function openTopic(name: string) {
+      answers.topics = family();
+      // The tree was read with the earlier list: a return to the same screen reads it again.
+      unmount(mounted.pop()!);
+      target.innerHTML = "";
+      mounted.push(mount(Workspace, { target, props: { profile: "p" } }));
+      await settle();
+      await press(name);
+      expect(open()).toBe(name);
+    }
+
+    it("asks before deleting a parent of the open topic", async () => {
+      await openTopic("Child");
+      await press("Exam");
+      await press("Start");
+      await remove("Parent");
+      expect(asked()).toContain("Leave the exam?");
+    });
+
+    it("goes on through deleting a topic inside the open one", async () => {
+      await openTopic("Parent");
+      await press("Exam");
+      await press("Start");
+      await remove("Child");
+      expect(asked()).toBe("");
+      await confirm();
+      expect(open()).toBe("Parent");
+      expect(inExam()).toBe(true);
+    });
+
+    it("leaves a deleted parent for the topic the dialog names, with no exam", async () => {
+      await openTopic("Child");
+      await remove("Parent");
+      answers.topics = [topic(8, "Biology")];
+      await confirm();
+      expect(target.textContent).not.toContain("No topics yet");
+    });
+
+    it("stays on the open topic when one inside it is deleted, with no exam", async () => {
+      await openTopic("Parent");
+      await remove("Child");
+      await confirm();
+      expect(open()).toBe("Parent");
+    });
+  });
+
   it("is named when the window closes", async () => {
     mounted.push(mount(CloseDialog, { target }));
     await start();

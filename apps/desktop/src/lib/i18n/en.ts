@@ -38,6 +38,7 @@ export const en = {
   "unsaved.pasted": "Leave and lose the pasted text?",
   "unsaved.keep": "Keep editing",
   "unsaved.discard": "Discard",
+  "unsaved.examLabel": "Exam in progress",
   "unsaved.exam": "Leave the exam? Your answers will be lost.",
   "unsaved.stay": "Stay in the exam",
   "unsaved.leaveExam": "Leave exam",
