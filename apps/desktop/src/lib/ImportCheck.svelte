@@ -26,7 +26,8 @@
   const fold = (name: string) => [...name.normalize("NFC").toLowerCase()].slice(0, 200).join("");
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((name, i) => fold(name) === fold(b[i]));
   /** Untrusted text inside a sentence keeps its own direction, as `<bdi>` would. */
-  const isolated = (text: string) => `\u2068${text}\u2069`;
+  // By number: the compiler warns of these characters when they are written, even escaped.
+  const isolated = (text: string) => String.fromCharCode(0x2068) + text + String.fromCharCode(0x2069);
   let elsewhere = $derived(chosen !== null && !same(chosen, check.levels.map((level) => level.name)));
   let changes = $derived(check.added + check.replaced);
   /** Why Import cannot be pressed, if it cannot. */
