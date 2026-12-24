@@ -362,7 +362,10 @@ fn move_items(
                 |r| r.get(0),
             )?;
             let mut value: serde_json::Value = serde_json::from_str(&content)?;
-            value["key"] = new.clone().into();
+            value
+                .as_object_mut()
+                .ok_or_else(|| Error::Rejected("an item to be merged is damaged".into()))?
+                .insert("key".into(), new.clone().into());
             let content = serde_json::to_string(&serde_json::from_value::<Item>(value)?)?;
             let batch = match batch {
                 Some(id) => id,

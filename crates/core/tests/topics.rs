@@ -207,3 +207,46 @@ fn merged_subtopics_go_after_the_targets_own() {
         .collect();
     assert_eq!(kids, ["C", "B", "A", "Y", "X"]);
 }
+
+#[test]
+fn a_merge_refuses_a_damaged_item_and_changes_nothing() {
+    let dir = std::env::temp_dir().join(format!("atlas-merge-{:x}", rand::random::<u64>()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("atlas.db");
+    let mut db = Db::open(&path).unwrap();
+    let options = ImportOptions {
+        create_topics: true,
+        update_existing: false,
+    };
+    for topic in ["A", "B"] {
+        let json = format!(
+            r#"{{"version":1,"topic":["{topic}"],"items":[{{"type":"card","key":"k","front":"{topic}","back":"b"}}]}}"#
+        );
+        db.import(&json, "t", options, NOW).unwrap();
+    }
+    let tree = db.topics(NOW).unwrap();
+    let (a, b) = (find(&tree, "A").unwrap().id, find(&tree, "B").unwrap().id);
+    let raw = rusqlite::Connection::open(&path).unwrap();
+    let state = || -> (i64, i64) {
+        raw.query_row(
+            "SELECT (SELECT count(*) FROM topics), (SELECT count(*) FROM item_revisions)",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap()
+    };
+    for damaged in ["[]", "\"text\"", "3"] {
+        raw.execute(
+            "UPDATE items SET content = ?1 WHERE topic_id = ?2",
+            rusqlite::params![damaged, b],
+        )
+        .unwrap();
+        assert!(matches!(
+            db.merge_topic(b, a, NOW),
+            Err(Error::Rejected(m)) if m.contains("damaged")
+        ));
+        assert_eq!(state(), (2, 2), "{damaged}");
+    }
+    drop((raw, db));
+    std::fs::remove_dir_all(dir).unwrap();
+}
