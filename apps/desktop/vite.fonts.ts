@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { basename } from "node:path";
-import extra from "./src/lib/licenses.extra.json";
+import extra from "./src/lib/licenses.extra.json" with { type: "json" };
 
 const FONT = /\.(woff2?|ttf|otf|eot)$/i;
 const prefixes = extra.flatMap((e) => e.fonts ?? []);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import pkg from "../../package.json";
+import extra from "./licenses.extra.json";
 import generated from "./licenses.generated.json";
+import texts from "./licenses.texts.generated.txt?raw";
 import { filter, groups, normalize } from "./licenses";
 
 describe("the generated list", () => {
@@ -22,6 +24,27 @@ describe("the generated list", () => {
         expect(text).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
       }
     }
+  });
+});
+
+describe("the license texts", () => {
+  const heads = new Set([...texts.matchAll(/^={72}\n([\s\S]*?)\n={72}$/gm)].flatMap((m) => m[1].split("\n")));
+
+  it("has the app's own license first", () => {
+    expect(texts.split("\n")[1]).toBe("Atlas Learn (AGPL-3.0-or-later)");
+    expect(texts).toContain("GNU AFFERO GENERAL PUBLIC LICENSE");
+  });
+
+  it("has a text for every package, crate, font and vendored part (run `pnpm licenses:gen`)", () => {
+    const ids = [
+      ...[...generated.npm, ...generated.crates].map((p) => `${p.name} ${p.version}`),
+      ...extra.map((a) => `${a.name} (${a.version})`),
+    ];
+    expect(ids.filter((id) => !heads.has(id))).toEqual([]);
+  });
+
+  it("has no control or direction characters", () => {
+    expect(texts).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/);
   });
 });
 

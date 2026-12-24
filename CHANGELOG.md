@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Settings, About can show the license texts of the app and of the packages and fonts it is built from.
 - Delete notes, cards, questions, challenges, drawings, code items and whole topics. They go to a Trash, where you can restore them or delete them permanently.
 - When a reply is refused, Copy a fix request for your AI gives you a message that asks for a corrected one.
 - After an import, Open topic takes you to the items.
