@@ -856,6 +856,30 @@ fn a_new_install_starts_with_agent_writing_off_until_the_user_turns_it_on() {
 }
 
 #[test]
+fn a_new_install_stays_off_when_copies_start_together_or_the_first_start_is_cut_short() {
+    let folder = Folder::new();
+    let opens: Vec<_> = (0..4)
+        .map(|_| {
+            let main = folder.0.join("atlas.db");
+            std::thread::spawn(move || Profiles::new(main).unwrap().load().unwrap())
+        })
+        .collect();
+    for open in opens {
+        open.join().unwrap();
+    }
+    assert_eq!(default_access(folder.store()), (true, false));
+
+    // The app database exists, but the first start never committed anything into it.
+    let folder = Folder::new();
+    folder.store().load().unwrap();
+    rusqlite::Connection::open(folder.0.join("atlas.app.db"))
+        .unwrap()
+        .execute_batch("DELETE FROM profile; DELETE FROM meta")
+        .unwrap();
+    assert_eq!(default_access(folder.store()), (true, false));
+}
+
+#[test]
 fn a_default_profile_from_before_keeps_agent_writing_on() {
     // An old database.
     let folder = Folder::new();
