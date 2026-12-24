@@ -125,6 +125,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- A challenge solution you typed is kept when the challenge is replaced, and you can take it back.
 - Checking an import now warns about code inside quotes and lists, and no longer says you edited an item whose key was only renamed.
 - Merging topics that hold a damaged item now shows an error instead of failing without one.
 - For users of earlier development builds: the database is copied to `backups/` before the old video table is removed.

@@ -10,6 +10,8 @@ export const drafts = $state({
   starter: {} as Record<string, string>,
   /** Code from outside the app that the user said they read, by `draftKey`. */
   accepted: {} as Record<string, boolean>,
+  /** Solutions begun from code that did not ship with the app: they need a tick wherever they are used. */
+  foreign: {} as Record<string, boolean>,
   filter: { difficulty: "all", unsolved: false } as Filter,
 });
 
@@ -28,19 +30,49 @@ function partsOf(key: string) {
   return { profile, id, revision, language, starter };
 }
 
-/** Drops the drafts of a challenge's earlier revisions and other starter code: no screen can show them again. */
-export function dropOldDrafts(profile: string, id: number, revision: number, starter: Partial<Record<Language, string>>) {
-  for (const key of Object.keys(drafts.source)) {
+/** An edited solution typed before the challenge was replaced. */
+export type Earlier = { key: string; language: Language };
+
+/**
+ * The latest solution of this challenge kept for another revision or other starter code, in this language or in one the
+ * challenge no longer has. It is never shown as this code's solution unless the user asks for it.
+ */
+export function earlierDraft(profile: string, id: number, current: string, language: Language, offered: Language[]): Earlier | null {
+  let found: Earlier | null = null;
+  for (const [key, text] of Object.entries(drafts.source)) {
     const of = partsOf(key);
-    if (of?.profile !== profile || of.id !== id) continue;
-    if (of.revision !== revision || starter[of.language] !== of.starter) delete drafts.source[key];
+    if (key === current || of?.profile !== profile || of.id !== id) continue;
+    if (of.language !== language && offered.includes(of.language)) continue;
+    if (text !== of.starter) found = { key, language: of.language };
   }
+  return found;
+}
+
+/** Makes an earlier solution the one of this code. An edited one already there takes its place, so neither is lost. */
+export function useEarlier(from: string, key: string, starter: string) {
+  const earlier = drafts.source[from];
+  const now = drafts.source[key];
+  const foreign = drafts.foreign[from] === true;
+  if (now !== undefined && now !== starter) {
+    drafts.source[from] = now;
+    drafts.foreign[from] = drafts.foreign[key] === true;
+  } else dropDraft(from);
+  drafts.source[key] = earlier;
+  drafts.starter[key] = starter;
+  drafts.foreign[key] = foreign || drafts.foreign[key] === true;
+  // The tick was for what was there before.
+  delete drafts.accepted[key];
+}
+
+export function dropDraft(key: string) {
+  delete drafts.source[key];
+  delete drafts.foreign[key];
 }
 
 /** Drops what is kept for items that were deleted for good: nothing can show it again. */
 export function dropItemDrafts(profile: string, ids: number[]) {
   const gone = new Set(ids);
-  for (const record of [drafts.source, drafts.starter, drafts.accepted]) {
+  for (const record of [drafts.source, drafts.starter, drafts.accepted, drafts.foreign]) {
     for (const key of Object.keys(record)) {
       const of = partsOf(key);
       if (of?.profile === profile && gone.has(of.id)) delete record[key];

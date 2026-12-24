@@ -56,6 +56,8 @@ beforeEach(() => {
   drafts.language = "lua";
   drafts.source = {};
   drafts.accepted = {};
+  drafts.starter = {};
+  drafts.foreign = {};
 });
 afterEach(() => {
   for (const m of mounted.splice(0)) unmount(m);
@@ -158,7 +160,57 @@ describe("challenge page", () => {
     expect(target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
     expect(button(target, "Run examples")!.disabled).toBe(true);
     expect(button(target, "Submit all tests")!.disabled).toBe(true);
-    expect(Object.values(drafts.source)).toEqual([]);
+    expect(button(target, "Use my earlier code")).toBeDefined();
+  });
+
+  it("keeps a typed solution when the challenge is replaced, and gives it back on request with a new tick", async () => {
+    let target = await open();
+    view(target).dispatch({ changes: { from: 0, insert: "-- mine\n" } });
+    flushSync();
+    unmount(mounted.pop()!);
+    target.remove();
+
+    const other = "function add(x, y)\nend\n";
+    challenge = { ...base, shipped: false, revision: 2, starter: { lua: other } };
+    target = await open();
+    expect(view(target).state.doc.toString()).toBe(other);
+    target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    flushSync();
+    view(target).dispatch({ changes: { from: 0, insert: "-- newer\n" } });
+    flushSync();
+    button(target, "Use my earlier code")!.click();
+    await settle();
+    expect(view(target).state.doc.toString()).toBe(`-- mine\n${base.starter.lua}`);
+    expect(button(target, "Run examples")!.disabled).toBe(true);
+    // Neither is lost: the newer one can be taken back the same way.
+    button(target, "Use my earlier code")!.click();
+    await settle();
+    expect(view(target).state.doc.toString()).toBe(`-- newer\n${other}`);
+  });
+
+  it("asks before it discards the earlier code, and offers nothing for an untouched starter", async () => {
+    drafts.source[draftKey("p1", 7, 1, "lua", "old")] = "mine";
+    drafts.source[draftKey("p1", 7, 1, "javascript", "gone")] = "gone";
+    drafts.starter[draftKey("p1", 7, 1, "javascript", "gone")] = "gone";
+    challenge = { ...base, revision: 2 };
+    const target = await open();
+    button(target, "Discard it")!.click();
+    flushSync();
+    expect(Object.values(drafts.source)).toContain("mine");
+    button(target, "Discard my code?")!.click();
+    flushSync();
+    expect(Object.values(drafts.source)).not.toContain("mine");
+    expect(button(target, "Use my earlier code")).toBeUndefined();
+  });
+
+  it("asks for a tick before code begun from someone else's runs in a challenge that shipped", async () => {
+    drafts.source[draftKey("p1", 7, 2, "lua", "theirs")] = "theirs()";
+    drafts.starter[draftKey("p1", 7, 2, "lua", "theirs")] = "theirs";
+    drafts.foreign[draftKey("p1", 7, 2, "lua", "theirs")] = true;
+    const target = await open();
+    button(target, "Use my earlier code")!.click();
+    await settle();
+    expect(button(target, "Run examples")!.disabled).toBe(true);
   });
 
   it("warns about starter code with invisible characters", async () => {
