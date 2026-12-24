@@ -2,7 +2,7 @@
 
 ## Where to write code
 
-- The **Scratchpad** in the sidebar is a free page to try a script. What you write there is kept until you close the app, and saved only when you press **Save to topic**. If you changed it and close the app, it asks first.
+- The **Scratchpad**, under **Study tools** in the sidebar, is a free page to try a script. What you write there is kept until you close the app. To keep it, press **Save to topic** and choose the **Topic**, the **Title** and the **File name**. If you changed it and close the app, it asks first.
 - **New code** in a topic keeps code with your notes. One code item can hold up to 20 files.
 
 ## Run it
@@ -38,3 +38,4 @@
 - Press **Add file** for another file. Double-click a tab, or press `F2`, to rename it. Use the cross next to a tab, or press `Delete` on it, to close it. You are asked first, and nothing is final until you save.
 - **Hide details** folds the title, description and tags to leave more room for the code, and **Show details** brings them back.
 - Under the editor you see the language, the line and column, the size and a **Wrap lines** switch. Press Cmd or Ctrl with + or - inside the editor to change the size of the text.
+- Press Cmd or Ctrl + F inside the editor to search, and Tab to indent. To leave the editor with the keyboard, press Esc then Tab.
