@@ -216,7 +216,7 @@ fn columns(conn: &Connection, table: &str) -> Result<HashMap<String, Column>> {
 }
 
 /// The foreign keys of a table, each whole: a key over two columns is not two keys over one.
-fn foreign_keys(conn: &Connection, table: &str) -> Result<HashSet<String>> {
+fn foreign_keys(conn: &Connection, table: &str) -> Result<HashSet<Vec<String>>> {
     let mut statement = conn.prepare(&format!("PRAGMA main.foreign_key_list(\"{table}\")"))?;
     let rows = statement.query_map([], |r| {
         Ok((
@@ -238,9 +238,10 @@ fn foreign_keys(conn: &Connection, table: &str) -> Result<HashSet<String>> {
         let (id, seq, part) = row?;
         keys.entry(id).or_default().insert(seq, part);
     }
+    // Kept as a list: joined text could be imitated by a table's name.
     Ok(keys
         .into_values()
-        .map(|parts| parts.into_values().collect::<Vec<_>>().join(", "))
+        .map(|parts| parts.into_values().collect())
         .collect())
 }
 

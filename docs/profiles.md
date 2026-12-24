@@ -92,7 +92,7 @@ Limits, the same when writing and reading: 10 GiB uncompressed, 10,000 files, `b
 
 **Restoring** (`restore.rs`) always makes a new profile and never writes to the backup or to another profile. It takes a backup folder, a zip, or a profile folder copied by hand (never one with a non-empty `profile.db-journal`, a listed profile's folder, or a folder another copy of the app holds).
 
-1. The preview copies it into a locked `.restoring-<id>` folder in the data root: plain files only, links never followed, bytes counted. A zip is unpacked by `crates/archive`, which takes only the backup's own names (at the top or under one root folder) and refuses unsafe, duplicate, overlapping or encrypted entries.
+1. The preview copies it into a locked `.restoring-<id>` folder in the data root: plain files only, links never followed, bytes counted. A zip is unpacked by `crates/archive`, which takes only the backup's own names (at the top or under one root folder) and refuses unsafe, duplicate, overlapping or encrypted entries. A few unusual zips that other programs can read are refused too, such as one with bytes after its end, or some zip64 ones holding another zip uncompressed near their end.
 2. The copy is checked: schema version, the [schema allow-list](security.md#profiles), `integrity_check`, then the counts shown.
 3. On confirmation it is opened (which migrates it), gets a `profile.json`, a free name (`Work (2)`) and a fresh id, and is listed with agent reading and writing **off**. It is not opened or made the default.
 
