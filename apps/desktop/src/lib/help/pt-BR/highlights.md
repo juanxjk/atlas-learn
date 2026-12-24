@@ -37,7 +37,7 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 
 ## Acompanhe o que você sabe
 
-- Para acompanhar uma palavra, selecione-a e escolha **A aprender** para algo que você ainda quer aprender, ou **Já sei** para algo que você já sabe (ou aperte `L` ou `K`). Um texto que ainda não está destacado é destacado com esse status. Escolher o status que o destaque já tem tira o status, e o destaque fica.
+- Para acompanhar uma palavra, selecione-a e escolha **A aprender** para algo que você ainda quer aprender, ou **Já sei** para algo que você já sabe (ou aperte `L` ou `K`). Um texto que ainda não está destacado é destacado com esse status. Escolher o status que o destaque já tem tira o status, e o destaque fica. Uma seleção com várias linhas, ou em volta de código ou de um link, vira vários destaques, e cada um recebe o status.
 - Para marcar várias palavras de uma vez, selecione-as e escolha **Palavra a palavra** (ou aperte `W`): cada palavra ganha um destaque próprio, marcado para aprender. O botão aparece quando a seleção tem duas ou mais palavras e nenhum destaque ainda.
 - No painel de um destaque, escolha o **Status de aprendizado**: **Nenhum**, **A aprender** ou **Já sei**. Uma linha tracejada sob as palavras quer dizer que você ainda está aprendendo, e uma linha dupla quer dizer que você já sabe.
 - Acima do texto, a nota conta as suas palavras: quantas você já sabe e quantas ainda estão para aprender. Uma palavra destacada mais de uma vez conta uma vez só.

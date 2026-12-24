@@ -128,6 +128,8 @@ function pieces(plain: string, from: number, to: number, read = reading(plain)):
     while (b > a && /\s/.test(plain[b - 1])) b--;
     // A hard break written as a backslash at the end of a line is not text.
     if (b > a && plain[b - 1] === "\\" && (b === plain.length || plain[b] === "\n" || plain[b] === "\r")) b--;
+    // A link's opening bracket left at the end of a piece would be a highlight of nothing, and takes its note.
+    if (/^[^[\]\n]*\][([]/.test(plain.slice(b, b + 2000))) b -= /(?:\s*!?\[)+$/.exec(plain.slice(a, b))?.[0].length ?? 0;
     if (b > a) {
       // A marker cannot sit between a formula and a letter or digit (`$n$th`, `2$x$`): the piece takes them in.
       if (formula[a]) while (!code[a - 1] && isWord(plain[a - 1])) a--;

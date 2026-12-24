@@ -2269,5 +2269,23 @@
     ],
     "plain": "$😀==$ ok and b",
     "stripped": "==$😀==$ ok== and ==b=="
+  },
+  {
+    "name": "brackets inside a link address",
+    "body": "see ](http://w.org/a_(b)==) not== then ==c== and ](a(b) ==d==",
+    "markers": [
+      {
+        "text": "c",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "d",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "see ](http://w.org/a_(b)==) not== then c and ](a(b) d",
+    "stripped": "see ](http://w.org/a_(b)==) not== then ==c== and ](a(b) ==d=="
   }
 ]

@@ -1188,3 +1188,48 @@ describe("a selection that code or a link cuts into several highlights", () => {
     expect(host.source).toBe(written);
   });
 });
+
+describe("edges of a status on several pieces", () => {
+  const press = async (target: HTMLElement, label: string) => {
+    finish();
+    named(target, label).click();
+    await settle();
+    flushSync();
+  };
+
+  it("sets the status of a piece whose id is repeated", async () => {
+    api.highlightNotes.mockResolvedValueOnce([{ id: "aaaa", note: "n", status: "study" } as { id: string; note: string }]);
+    const target = await open("==use=={id=aaaa} `x` ==tea=={id=aaaa}");
+    selectText(target, "use", "tea");
+    await press(target, "Known");
+    const rows = new Map<string, string>();
+    for (const c of api.setHighlightNotes.mock.calls.flatMap((c) => c[1] as unknown as { id: string; status: string }[])) rows.set(c.id, c.status);
+    expect([...rows.values()]).toEqual(["known", "known"]);
+  });
+
+  it("takes the status off highlights of another color instead of recoloring them", async () => {
+    api.highlightNotes.mockResolvedValueOnce([
+      { id: "aaaa", note: "", status: "study" },
+      { id: "bbbb", note: "", status: "study" },
+    ] as unknown as { id: string; note: string }[]);
+    const target = await open("==one=={green id=aaaa} `x` ==two=={green id=bbbb}");
+    setDefaultColor("yellow");
+    selectText(target, "one", "two");
+    await press(target, "To learn");
+    expect(host.source).toBe("==one=={green} `x` ==two=={green}");
+  });
+
+  it("never leaves a link's bracket highlighted when the selection ends at the link", async () => {
+    const target = await open("red more [a b](http://y.co) pot");
+    selectText(target, "red", "more ");
+    await press(target, "Highlight");
+    expect(host.source).toBe("==red more== [a b](http://y.co) pot");
+  });
+
+  it("keeps a link address with brackets whole", async () => {
+    const target = await open("See [docs](http://w.org/Foo_(bar)) now");
+    selectText(target, "See", "now");
+    await press(target, "Highlight");
+    expect(host.source).toContain("](http://w.org/Foo_(bar))");
+  });
+});
