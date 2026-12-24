@@ -481,6 +481,9 @@ impl Profiles {
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
         conn.busy_timeout(Duration::from_secs(5))?;
+        // One snapshot for every read: a profile removed meanwhile drops its switches with its row,
+        // and no stored switch reads as on.
+        conn.execute_batch("BEGIN")?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
         if version != app_db::VERSION {
             return Err(Error::Rejected(
