@@ -508,6 +508,42 @@ fn a_backup_from_before_the_trash_is_repaired_in_the_copy_only() {
     assert_eq!(db.list_trash().unwrap().len(), 1);
 }
 
+/// A backup that still has the video table of an earlier build passes the schema check, and only
+/// the restored copy drops it, after keeping it in its own `backups/`.
+#[test]
+fn a_backup_with_the_old_video_table_drops_it_in_the_copy_only() {
+    let f = fixture();
+    let backup = f.backup();
+    Connection::open(backup.join(DB_FILE))
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE note_videos (
+                 item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+                 video_id TEXT NOT NULL CHECK (length(video_id) = 11),
+                 title TEXT NOT NULL DEFAULT '',
+                 lang TEXT NOT NULL DEFAULT '',
+                 source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
+                 transcript TEXT NOT NULL DEFAULT '[]');",
+        )
+        .unwrap();
+    let before = snapshot_of(&backup);
+    let has_table = |path: &Path| {
+        Connection::open(path)
+            .unwrap()
+            .table_exists(None, "note_videos")
+            .unwrap()
+    };
+
+    let restored = f.restore(&backup).unwrap();
+
+    assert_eq!(snapshot_of(&backup), before);
+    let folder = Path::new(&restored.location);
+    assert!(!has_table(&folder.join(DB_FILE)));
+    let kept: Vec<_> = fs::read_dir(folder.join("backups")).unwrap().collect();
+    assert_eq!(kept.len(), 1);
+    assert!(has_table(&kept[0].as_ref().unwrap().path()));
+}
+
 /// Case 59: ids used up make a restored profile refuse new items, and reuse none.
 #[test]
 fn a_backup_with_no_ids_left_restores_and_refuses_new_items() {
