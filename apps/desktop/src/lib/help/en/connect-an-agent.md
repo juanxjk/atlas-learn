@@ -1,6 +1,6 @@
 # Connect an AI agent (MCP)
 
-Agents that support MCP can work with Atlas Learn directly. They read and search your topics and add notes, cards and multiple-choice questions, without any copying and pasting. Atlas Learn itself never calls an AI.
+Agents that support MCP can work with Atlas Learn directly. They read and search your topics and add notes, cards, multiple-choice questions and coding challenges, without any copying and pasting. Atlas Learn itself never calls an AI.
 
 ## Connect one
 
@@ -14,5 +14,6 @@ Agents that support MCP can work with Atlas Learn directly. They read and search
 - Under **What agents may do in this profile**, turn off reading, writing or both. The change applies from the agent's next request.
 - Every new profile starts with writing off, the first one too. Profiles you already had keep their setting.
 - The app calls no AI, but an agent may send what it reads from your topics to its own AI service.
+- A challenge an agent adds contains code. Nothing runs when it is added: before you run it, read the code and tick that you did.
 - Agents cannot delete anything. An agent that imports an item again with the same key can replace it, even one you added yourself.
 - Under **Recent agent imports**, choose **Undo** to take an import back. Items it added are removed and items it replaced go back to how they were. Anything you reviewed, used in an exam or changed since stays, and you are told how many.

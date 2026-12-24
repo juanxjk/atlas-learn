@@ -2,21 +2,25 @@
   import Check from "@lucide/svelte/icons/check";
   import Circle from "@lucide/svelte/icons/circle";
   import Plus from "@lucide/svelte/icons/plus";
-  import { onMount } from "svelte";
+  import Upload from "@lucide/svelte/icons/upload";
+  import { untrack } from "svelte";
   import { failure, type ChallengeSummary } from "./api";
   import ChallengePicker, { type Attempt } from "./ChallengePicker.svelte";
   import { useApi } from "./context";
   import { drafts } from "./drafts.svelte";
   import { t } from "./i18n.svelte";
   import { difficultyText, grouped } from "./judging";
+  import { outside } from "./outside.svelte";
   import TagList from "./TagList.svelte";
 
   const api = useApi();
 
-  let { open, added }: { open: (id: number) => void; added: () => void } = $props();
+  let { open, added, importNew }: { open: (id: number) => void; added: () => void; importNew: () => void } = $props();
 
   let list = $state<ChallengeSummary[] | null>(null);
   let error = $state("");
+  /** A failed read of the list, apart from `error` so a later read that works clears only this. */
+  let loadError = $state("");
   let notice = $state("");
   let picking = $state(false);
 
@@ -24,9 +28,17 @@
   let solved = $derived((list ?? []).filter((c) => c.solved).length);
 
   const load = () =>
-    api.challenges().then((v) => (list = v), (e) => (error = failure(e).message));
-  onMount(() => {
-    load();
+    api.challenges().then(
+      (v) => {
+        list = v;
+        loadError = "";
+      },
+      (e) => (loadError = failure(e).message),
+    );
+  // Read on arrival, and again each time an AI agent writes while the list is on screen.
+  $effect(() => {
+    void outside.count;
+    untrack(load);
   });
 
   function pick() {
@@ -49,10 +61,14 @@
 <div class="challenge-list">
   <header class="flex flex-wrap items-center justify-between gap-4">
     <h2>{t("workspace.challenges")}</h2>
-    <button class="btn" onclick={pick}><Plus size={16} /> {t("challenges.addExamples")}</button>
+    <div class="flex flex-wrap gap-2">
+      <button class="btn" onclick={importNew}><Upload size={16} aria-hidden="true" /> {t("challenges.importNew")}</button>
+      <button class="btn" onclick={pick}><Plus size={16} /> {t("challenges.addExamples")}</button>
+    </div>
   </header>
   <p class="text-muted">{t("challenges.intro")}</p>
-  {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
+  <p class="text-muted">{t("challenges.fromAgents")}</p>
+  {#if error || loadError}<p class="text-bad" role="alert">{error || loadError}</p>{/if}
   {#if notice}<p class="text-good" role="status">{notice}</p>{/if}
   {#if list?.length}
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2">

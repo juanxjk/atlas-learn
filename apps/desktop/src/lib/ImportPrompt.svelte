@@ -11,9 +11,18 @@
   import TopicPicker from "./TopicPicker.svelte";
 
   /** The topic the screen was opened from, if any, and the topic tree as it is now. */
-  let { topic = null, topics: tree = [], chosen = $bindable(null) }: { topic?: number | null; topics?: Topic[]; chosen?: string[] | null } = $props();
+  let {
+    topic = null,
+    topics: tree = [],
+    chosen = $bindable(null),
+    scope = null,
+  }: { topic?: number | null; topics?: Topic[]; chosen?: string[] | null; scope?: PromptForm["scope"] | null } = $props();
 
-  let form = $state<PromptForm>(storedChoices());
+  const remembered = storedChoices();
+  // svelte-ignore state_referenced_locally
+  let form = $state<PromptForm>({ ...remembered, scope: scope ?? remembered.scope });
+  /** A category the screen was opened with is not the user's choice, so it is not remembered. */
+  let scopeChosen = false;
   /** The id of the chosen topic, or "" for none. */
   // svelte-ignore state_referenced_locally
   let topicId = $state(topic === null ? "" : String(topic));
@@ -45,7 +54,10 @@
     if (!kindChosen) form.kind = guessKind(form.material);
   });
 
-  $effect(() => rememberChoices($state.snapshot(form)));
+  $effect(() => {
+    const now = $state.snapshot(form);
+    rememberChoices(scope === null || scopeChosen ? now : { ...now, scope: remembered.scope });
+  });
 
   /** Waits for a pause in typing, and keeps only the answer to the newest question. */
   let latest = 0;
@@ -157,7 +169,10 @@
     <textarea class="field" bind:value={form.material} rows="6" spellcheck="false" placeholder={t("import.materialHint")} aria-required="true"></textarea>
   </label>
 
-  {@render chips(t("import.scope"), SCOPES.map((scope) => ({ value: scope, label: t(`import.scope.${scope}`) })), form.scope, (value) => (form.scope = value as PromptForm["scope"]))}
+  {@render chips(t("import.scope"), SCOPES.map((scope) => ({ value: scope, label: t(`import.scope.${scope}`) })), form.scope, (value) => {
+    scopeChosen = true;
+    form.scope = value as PromptForm["scope"];
+  })}
 
   <TopicPicker {topics} bind:value={topicId} label={t("import.topic")} none={t("import.topic.none")} allowNew />
   {#if topicId === "new"}

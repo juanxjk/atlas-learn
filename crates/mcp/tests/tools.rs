@@ -74,7 +74,7 @@ fn get_format_matches_the_core_and_needs_no_profile() {
     assert_eq!(found["limits"]["max_characters_per_text"], format::MAX_TEXT);
     assert_eq!(
         found["item_types"],
-        json!(["note", "card", "multiple_choice"])
+        json!(["note", "card", "multiple_choice", "challenge"])
     );
     assert!(
         found["instructions"]
@@ -82,6 +82,21 @@ fn get_format_matches_the_core_and_needs_no_profile() {
             .unwrap()
             .contains("multiple_choice")
     );
+    let rules = found["challenge_instructions"].as_str().unwrap();
+    assert!(
+        !rules.contains("Reply with a single JSON object"),
+        "{rules}"
+    );
+    assert!(rules.contains("pass it as `content`") && rules.contains("coding challenges"));
+    format::parse(&found["challenge_example"].to_string()).unwrap();
+    let challenge = &found["schema"]["properties"]["items"]["items"]["oneOf"][3];
+    for name in found["challenge_example"]["items"][0]
+        .as_object()
+        .unwrap()
+        .keys()
+    {
+        assert!(challenge["properties"][name].is_object(), "{name}");
+    }
     // The example is a payload the real validation accepts, and the schema names its fields.
     format::parse(&found["example"].to_string()).unwrap();
     let schema = &found["schema"];
@@ -287,7 +302,7 @@ fn names_and_keys_that_were_cleaned_are_marked_altered() {
 }
 
 #[test]
-fn only_notes_cards_and_questions_are_accepted() {
+fn a_challenge_is_accepted_and_code_is_not() {
     let s = scratch();
     let challenge = json!({
         "type": "challenge", "key": "sum", "title": "Sum", "difficulty": "easy", "prompt": "Add.",
@@ -295,14 +310,15 @@ fn only_notes_cards_and_questions_are_accepted() {
         "starter": { "lua": "function sum_list(n)\nend\n", "javascript": "function sum_list(n) {}\n" },
         "tests": [{ "args": [[1, 2]], "expected": 3 }]
     });
-    let content = payload(&["Code"], json!([challenge]));
-    let error = import(&s, content.clone(), json!({ "create_topics": true })).unwrap_err();
+    let code = json!({ "type": "code", "title": "c", "files": [{ "name": "a.lua", "content": "print(1)" }] });
+    let mixed = payload(&["Code"], json!([challenge.clone(), code]));
+    let error = import(&s, mixed.clone(), json!({ "create_topics": true })).unwrap_err();
     assert_eq!(error.code, "invalid_format");
     assert!(error.details[0].contains("cannot be imported by an agent"));
     let checked = run(
         &s,
         "validate_content",
-        json!({ "content": content, "create_topics": true }),
+        json!({ "content": mixed, "create_topics": true }),
     )
     .unwrap();
     assert_eq!(checked["valid"], false);
@@ -311,6 +327,15 @@ fn only_notes_cards_and_questions_are_accepted() {
         json!([]),
         "nothing was stored"
     );
+    let done = import(
+        &s,
+        payload(&["Code"], json!([challenge])),
+        json!({ "create_topics": true }),
+    )
+    .unwrap();
+    assert_eq!(done["added"], 1);
+    let found = run(&s, "search_items", json!({ "query": "sum" })).unwrap();
+    assert_eq!(found["results"][0]["type"], "challenge");
 }
 
 #[test]
