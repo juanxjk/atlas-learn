@@ -4,7 +4,7 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use atlas_core::folders::write_then_place;
+use atlas_core::folders::write_then_place_as;
 use atlas_core::{Error, Result};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -40,18 +40,28 @@ fn files_below(folder: &Path, below: &str, out: &mut Vec<String>) -> Result<()> 
 
 /// Writes `folder`, a finished backup, as `<name>.zip` in `parent` (`-2`, `-3`... when taken),
 /// reads it all back, and only then gives it that name. Nothing is ever replaced.
+///
+/// Until then it is `<name>.zip-unfinished`: a crash leaves a file the user can see, which like an
+/// unfinished backup folder is never removed by the app, as it can hold a full copy of the data.
 pub fn pack(folder: &Path, name: &str, parent: &Path) -> Result<PathBuf> {
-    let target = (1..100)
-        .map(|n| match n {
-            1 => parent.join(format!("{name}.zip")),
-            n => parent.join(format!("{name}-{n}.zip")),
+    let free = |path: &Path| path.symlink_metadata().is_err();
+    let (target, temporary) = (1..100)
+        .map(|n| {
+            let stem = match n {
+                1 => name.to_string(),
+                n => format!("{name}-{n}"),
+            };
+            (
+                parent.join(format!("{stem}.zip")),
+                parent.join(format!("{stem}.zip-unfinished")),
+            )
         })
-        .find(|path| path.symlink_metadata().is_err())
+        .find(|(target, temporary)| free(target) && free(temporary))
         .ok_or_else(|| Error::Rejected("there are too many backups with this name there".into()))?;
     let mut files = Vec::new();
     files_below(folder, "", &mut files)?;
     files.sort();
-    write_then_place(&target, |temporary, file| {
+    write_then_place_as(&temporary, &target, |temporary, file| {
         let mut zip = ZipWriter::new(file);
         // Zip64 for every entry, or one over 4 GiB fails half way.
         let options = SimpleFileOptions::default()

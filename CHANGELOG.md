@@ -130,6 +130,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - "Use my earlier code" no longer files the code it replaces under the wrong language.
 - A profile whose database writes a column or table name in another letter case now opens instead of failing.
 - If the app's list of profiles is lost, the profiles found again no longer let AI agents read or write them until you allow it.
+- Cancelling a restore now stops the copying at once, and quitting no longer waits to clean up old copies.
+- A zip backup cut short leaves a visible "zip-unfinished" file, not a hidden one.
 
 - A JavaScript run whose promise fails, for one by running out of memory, is reported as an error, not a success.
 - A challenge solution you typed is kept when the challenge is replaced, and you can take it back.

@@ -1048,8 +1048,9 @@ fn main() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 window_state::save(app);
+                // No sweep here: it can wait on a busy database and delay quitting. The next
+                // start does it.
                 app.state::<backup::Restoring>().clear();
-                backup::sweep(&app.state::<App>());
             }
         });
 }

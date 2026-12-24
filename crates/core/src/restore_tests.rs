@@ -645,3 +645,38 @@ fn a_forgotten_profile_is_never_swept() {
     f.store.sweep_restores();
     assert!(folder.join(DB_FILE).exists());
 }
+
+#[test]
+fn a_stopped_preview_leaves_nothing_behind() {
+    let fx = fixture();
+    let backup = fx.backup();
+    let stop = AtomicBool::new(true);
+    let limits = Limits::default();
+    assert!(fx.store.stage_backup_until(&backup, limits, &stop).is_err());
+    // Stopped once the copy is there: it is removed, not checked and kept.
+    let stop = AtomicBool::new(false);
+    let stopped = fx.store.stage_with_until(limits, &stop, |into| {
+        for name in [DB_FILE, BACKUP_FILE] {
+            fs::copy(backup.join(name), into.join(name))?;
+        }
+        stop.store(true, Ordering::Relaxed);
+        Ok(())
+    });
+    assert!(stopped.unwrap_err().to_string().contains("cancelled"));
+    assert_eq!(fx.leftovers(), Vec::<String>::new());
+    assert!(backup.join(DB_FILE).is_file());
+}
+
+#[test]
+fn a_large_file_is_copied_whole_and_within_the_limit() {
+    let fx = fixture();
+    let from = fx.base.join("large");
+    let bytes = vec![7_u8; (PIECE * 2 + 3) as usize];
+    fs::write(&from, &bytes).unwrap();
+    let stop = AtomicBool::new(false);
+    let mut left = PIECE * 3;
+    copy_capped(&from, &fx.base.join("copy"), &mut left, &stop).unwrap();
+    assert_eq!(left, PIECE - 3);
+    assert!(fs::read(fx.base.join("copy")).unwrap() == bytes);
+    assert!(copy_capped(&from, &fx.base.join("over"), &mut left, &stop).is_err());
+}

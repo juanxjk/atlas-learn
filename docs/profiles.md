@@ -88,7 +88,7 @@ A `version` or schema newer than the build knows is refused. `made_at`, `app` an
 
 Limits, the same when writing and reading: 10 GiB uncompressed, 10,000 files, `backup.json` and `profile.json` 64 KB.
 
-**Backing up** (`backup.rs`): the destination may not be inside the data root or a listed profile's folder. The work happens in `<name>-unfinished`, renamed when done: `VACUUM INTO` from a read-only connection (the source is never migrated or changed, and the app and the MCP server stay usable), then `files/`, then the copy is checked (the [schema allow-list](security.md#profiles), so nothing is made that restoring would refuse, and `integrity_check`), then `backup.json`. For a zip the working folder is in the data root instead, and `crates/archive` packs it under a temporary name, reads every entry back and only then names it. Nothing existing is replaced. An `-unfinished` folder left by a crash is never removed by the app, because it can hold a full copy of the data. A crash while a zip is being written can likewise leave a hidden `.atlas-copy-*.tmp` in the chosen folder.
+**Backing up** (`backup.rs`): the destination may not be inside the data root or a listed profile's folder. The work happens in `<name>-unfinished`, renamed when done: `VACUUM INTO` from a read-only connection (the source is never migrated or changed, and the app and the MCP server stay usable), then `files/`, then the copy is checked (the [schema allow-list](security.md#profiles), so nothing is made that restoring would refuse, and `integrity_check`), then `backup.json`. For a zip the working folder is in the data root instead, and `crates/archive` packs it as `<name>.zip-unfinished`, reads every entry back and only then names it. Nothing existing is replaced. An `-unfinished` folder left by a crash is never removed by the app, because it can hold a full copy of the data. A crash while a zip is being written can likewise leave `<name>.zip-unfinished` in the chosen folder, which is kept for the same reason; the next backup picks another name. A backup that is running cannot be cancelled.
 
 **Restoring** (`restore.rs`) always makes a new profile and never writes to the backup or to another profile. It takes a backup folder, a zip, or a profile folder copied by hand (never one with a non-empty `profile.db-journal`, a listed profile's folder, or a folder another copy of the app holds).
 
@@ -96,7 +96,7 @@ Limits, the same when writing and reading: 10 GiB uncompressed, 10,000 files, `b
 2. The copy is checked: schema version, the [schema allow-list](security.md#profiles), `integrity_check`, then the counts shown.
 3. On confirmation it is opened (which migrates it), gets a `profile.json`, a free name (`Work (2)`) and a fresh id, and is listed with agent reading and writing **off**. It is not opened or made the default.
 
-The window holds only a token for the checked copy. Cancel, a failure, a new preview and exit remove the copy; a sweep at start, at exit and before a preview removes what a crash left.
+The window holds only a token for the checked copy. Cancel, a failure, a new preview and exit remove the copy, and stop one still being made: the copy and the unzipping look at a flag between pieces (a database check already running finishes first). A sweep at start and before a preview removes what a crash or a quit left; there is none at exit, so quitting never waits for it.
 
 ## Profiles screen
 

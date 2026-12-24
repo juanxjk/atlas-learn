@@ -6,8 +6,10 @@ use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::Path;
+use std::sync::atomic::AtomicBool;
 
 use atlas_core::backup::{BACKUP_FILE, Limits, portable_name};
+use atlas_core::restore::check_stop;
 use atlas_core::{Error, Result};
 use unicode_normalization::UnicodeNormalization;
 use zip::ZipArchive;
@@ -57,10 +59,11 @@ struct Entry {
 }
 
 /// Copies an entry, telling a zip that cannot be read from a file that cannot be written.
-fn stream(entry: &mut impl Read, file: &mut File) -> Result<u64> {
+fn stream(entry: &mut impl Read, file: &mut File, stop: &AtomicBool) -> Result<u64> {
     let mut buffer = vec![0; 64 * 1024];
     let mut copied = 0;
     loop {
+        check_stop(stop)?;
         match entry.read(&mut buffer) {
             Ok(0) => return Ok(copied),
             Ok(n) => {
@@ -76,6 +79,11 @@ fn stream(entry: &mut impl Read, file: &mut File) -> Result<u64> {
 /// Puts the backup in `zip` into `into`, an empty folder: `backup.json`, `profile.json`, the
 /// database, its log and `files/`. Everything else in the zip is left alone.
 pub fn unpack(zip: &Path, into: &Path, limits: Limits) -> Result<()> {
+    unpack_until(zip, into, limits, &AtomicBool::new(false))
+}
+
+/// [`unpack`], giving up once `stop` is set.
+pub fn unpack_until(zip: &Path, into: &Path, limits: Limits, stop: &AtomicBool) -> Result<()> {
     if !fs::metadata(zip)?.is_file() {
         return Err(unreadable());
     }
@@ -196,7 +204,7 @@ pub fn unpack(zip: &Path, into: &Path, limits: Limits) -> Result<()> {
             .write(true)
             .create_new(true)
             .open(&target)?;
-        let copied = stream(&mut entry.take(size.saturating_add(1)), &mut file)?;
+        let copied = stream(&mut entry.take(size.saturating_add(1)), &mut file, stop)?;
         if copied != size {
             return Err(unreadable());
         }

@@ -6,7 +6,8 @@
 //! only the token of that preview.
 
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use atlas_core::backup::Limits;
 use atlas_core::profiles::{Figures, Profiles};
@@ -34,6 +35,8 @@ struct Held {
     /// Changes on every new preview and cancel, so a slow preview that is no longer wanted is
     /// dropped when it ends instead of being kept.
     wanted: u64,
+    /// Set to stop the copying of the preview that is being made.
+    stop: Arc<AtomicBool>,
     staged: Option<(String, Staged)>,
 }
 
@@ -44,12 +47,15 @@ impl Restoring {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Drops what is held, which removes its copy, and returns the number of the next preview.
-    fn drop_held(&self) -> u64 {
+    /// Drops what is held, which removes its copy, stops one still being made, and returns the
+    /// number of the next preview with the flag that stops it.
+    fn drop_held(&self) -> (u64, Arc<AtomicBool>) {
         let mut held = self.held();
         held.wanted += 1;
         held.staged = None;
-        held.wanted
+        held.stop.store(true, Ordering::Relaxed);
+        held.stop = Arc::default();
+        (held.wanted, held.stop.clone())
     }
 
     /// Keeps `staged` under a new token, unless it stopped being wanted.
@@ -162,11 +168,16 @@ pub struct Previewed {
     preview: Preview,
 }
 
-fn stage(store: &Profiles, form: Form, source: PathBuf) -> atlas_core::Result<Staged> {
+fn stage(
+    store: &Profiles,
+    form: Form,
+    source: PathBuf,
+    stop: &AtomicBool,
+) -> atlas_core::Result<Staged> {
     match form {
-        Form::Folder => store.stage_backup(&source),
-        Form::Zip => store.stage_with(Limits::default(), |into| {
-            atlas_archive::unpack(&source, into, Limits::default())
+        Form::Folder => store.stage_backup_until(&source, Limits::default(), stop),
+        Form::Zip => store.stage_with_until(Limits::default(), stop, |into| {
+            atlas_archive::unpack_until(&source, into, Limits::default(), stop)
         }),
     }
 }
@@ -180,7 +191,7 @@ pub async fn restore_preview(
     title: String,
 ) -> Reply<Option<Previewed>> {
     let store = store(&app.state::<App>())?;
-    let wanted = app.state::<Restoring>().drop_held();
+    let (wanted, stop) = app.state::<Restoring>().drop_held();
     let dialog = app.dialog().file().set_title(clean(&title));
     let source = match form {
         Form::Folder => dialog.blocking_pick_folder(),
@@ -190,7 +201,12 @@ pub async fn restore_preview(
         return Ok(None);
     };
     tauri::async_runtime::spawn_blocking(move || {
-        let staged = stage(&store, form, source)?;
+        let staged = match stage(&store, form, source, &stop) {
+            Ok(staged) => staged,
+            // Cancelled: nothing to tell.
+            Err(_) if stop.load(Ordering::Relaxed) => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
         let preview = staged.preview.clone();
         Ok(app
             .state::<Restoring>()
@@ -251,13 +267,16 @@ mod tests {
             .unwrap();
         let held = Restoring::default();
 
-        let wanted = held.drop_held();
+        let (wanted, stop) = held.drop_held();
+        let staged = stage(&store, Form::Folder, made.path.clone(), &stop).unwrap();
         held.drop_held();
-        let staged = stage(&store, Form::Folder, made.path.clone()).unwrap();
+        assert!(stop.load(Ordering::Relaxed));
         assert!(held.put(wanted, staged).is_none());
+        // A preview cancelled before it copied anything leaves nothing.
+        assert!(stage(&store, Form::Folder, made.path.clone(), &stop).is_err());
 
-        let wanted = held.drop_held();
-        let staged = stage(&store, Form::Folder, made.path).unwrap();
+        let (wanted, stop) = held.drop_held();
+        let staged = stage(&store, Form::Folder, made.path, &stop).unwrap();
         let token = held.put(wanted, staged).unwrap();
         assert!(held.take("other").is_err());
         let staged = held.take(&token).unwrap();
