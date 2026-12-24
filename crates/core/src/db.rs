@@ -634,6 +634,7 @@ pub(crate) fn apply(
             Some((id, _, _, kind)) if kind != item.kind() => match trace.as_deref_mut() {
                 Some(trace) => {
                     trace.actions.push(Action::Clash { id });
+                    trace.clash_count += 1;
                     if trace.clashes.len() < import_check::MAX_LISTED {
                         trace.clashes.push(Clash {
                             key: import_check::cut(item.key().unwrap_or_default()),

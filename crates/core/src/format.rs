@@ -281,6 +281,11 @@ struct Fence<'a> {
     body: &'a str,
 }
 
+/// Whether a note's text holds a fenced block, which may be code that can be run.
+pub(crate) fn has_code(text: &str) -> bool {
+    !fenced_blocks(text).is_empty()
+}
+
 /// Fenced code blocks: a line of three or more backticks (or tildes) opens one and a line
 /// of at least as many of the same mark closes it. A mark in the middle of a line is not a
 /// fence, so backticks inside a JSON string never count. An unclosed block runs to the end.

@@ -1,10 +1,10 @@
 //! What an import would do, found by running it and rolling it back, so the check and the import are
 //! the same code. The result carries a seal of the outcome, which the import can be held to.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{Connection, TransactionBehavior, params};
 use serde::Serialize;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -84,9 +84,11 @@ pub struct ImportCheck {
     pub lost: Lost,
     /// Replaced challenges that lose their solved mark.
     pub solved_lost: usize,
-    /// Replaced notes of the user's own whose code will ask for consent from now on.
+    /// Replaced notes, until now the user's or the app's, whose new code will ask for consent.
     pub own_code_notes: usize,
     pub clashes: Vec<Clash>,
+    /// Every key of another type, listed or not.
+    pub clash_count: usize,
     /// Challenges and code items.
     pub code_items: usize,
     /// For keys of another type: what to tell the AI.
@@ -116,6 +118,11 @@ pub(crate) struct Trace {
     pub solved_lost: usize,
     pub own_code_notes: usize,
     pub clashes: Vec<Clash>,
+    pub clash_count: usize,
+    /// The content and highlight rows of everything replaced, for the seal.
+    stored: DefaultHasher,
+    /// The solved challenge revisions, read once: the log has no index and only grows.
+    solved: Option<HashSet<(i64, i64)>>,
 }
 
 impl Trace {
@@ -127,6 +134,8 @@ impl Trace {
         self.ids.hash(&mut hasher);
         self.actions.hash(&mut hasher);
         self.lost.hash(&mut hasher);
+        (self.edited, self.solved_lost, self.own_code_notes).hash(&mut hasher);
+        self.stored.finish().hash(&mut hasher);
         duplicates.hash(&mut hasher);
         Ok(format!("{:016x}", hasher.finish()))
     }
@@ -141,29 +150,47 @@ impl Trace {
         old: &str,
     ) -> Result<()> {
         self.actions.push(Action::Replace { id, revision });
-        // Every revision of the item: was any written in the app, and did all of it come from the
-        // user or the app (what `note_own` asks).
+        old.hash(&mut self.stored);
+        let mut rows = conn.prepare_cached(
+            "SELECT hid, note, status, card_key FROM highlight_notes WHERE item_id = ?1 ORDER BY hid",
+        )?;
+        let mut rows = rows.query(params![id])?;
+        while let Some(row) = rows.next()? {
+            for column in 0..4 {
+                row.get::<_, String>(column)?.hash(&mut self.stored);
+            }
+        }
+        // `edited`: the app wrote a revision since the last import, so that work is what is lost.
+        // `own`: all of it came from the user or the app (what `note_own` asks).
         let (edited, own): (bool, bool) = conn.query_row(
-            "SELECT ifnull(max(b.source = 'edit'), 0), ifnull(min(b.source IN ('edit', 'seed')), 0)
+            "SELECT ifnull(max(CASE WHEN b.source = 'edit' THEN r.revision END), 0)
+                      > ifnull(max(CASE WHEN b.source IS NOT 'edit' THEN r.revision END), 0),
+                    ifnull(min(b.source IN ('edit', 'seed')), 0)
              FROM item_revisions r LEFT JOIN import_batches b ON b.id = r.batch_id
              WHERE r.item_id = ?1",
             params![id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         self.edited += usize::from(edited);
-        if matches!(item, Item::Note { .. }) && own && old.contains("```") {
+        if let Item::Note { body, .. } = item
+            && own
+            && format::has_code(body)
+        {
             self.own_code_notes += 1;
         }
         if matches!(item, Item::Challenge { .. }) {
-            let solved: Option<i64> = conn
-                .query_row(
-                    "SELECT 1 FROM review_log WHERE item_id = ?1 AND revision = ?2
-                       AND source = 'challenge' AND rating >= 3 LIMIT 1",
-                    params![id, revision],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            self.solved_lost += usize::from(solved.is_some());
+            if self.solved.is_none() {
+                let solved = conn
+                    .prepare(
+                        "SELECT item_id, revision FROM review_log
+                         WHERE source = 'challenge' AND rating >= 3",
+                    )?
+                    .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                    .collect::<rusqlite::Result<_>>()?;
+                self.solved = Some(solved);
+            }
+            let solved = self.solved.as_ref();
+            self.solved_lost += usize::from(solved.is_some_and(|s| s.contains(&(id, revision))));
         }
         if self.replacements.len() < MAX_LISTED {
             self.replacements.push(Replacement {
@@ -390,7 +417,7 @@ impl Db {
             .filter(|i| matches!(i, Item::Challenge { .. } | Item::Code { .. }))
             .count();
         let fix = (!trace.clashes.is_empty()).then(|| {
-            let lines: Vec<String> = trace
+            let mut lines: Vec<String> = trace
                 .clashes
                 .iter()
                 .map(|c| {
@@ -400,6 +427,10 @@ impl Db {
                     )
                 })
                 .collect();
+            let hidden = trace.clash_count - trace.clashes.len();
+            if hidden > 0 {
+                lines.push(format!("and {hidden} more"));
+            }
             crate::prompt::fix_request(&lines)
         });
         Ok(ImportCheck {
@@ -419,6 +450,7 @@ impl Db {
             solved_lost: trace.solved_lost,
             own_code_notes: trace.own_code_notes,
             clashes: trace.clashes,
+            clash_count: trace.clash_count,
             code_items,
         })
     }

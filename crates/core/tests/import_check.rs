@@ -248,7 +248,11 @@ fn import_check_lists_what_is_replaced_and_what_the_user_loses() {
         .db
         .check_import(&payload(
             &["T"],
-            &[note("own", "new"), challenge("c", "q"), card("plain", "2")],
+            &[
+                note("own", "~~~lua\nx = 2\n~~~"),
+                challenge("c", "q"),
+                card("plain", "2"),
+            ],
         ))
         .unwrap();
     assert_eq!(check.replaced, 3);
@@ -269,6 +273,37 @@ fn import_check_lists_what_is_replaced_and_what_the_user_loses() {
             ("front plain", "front plain", false)
         ]
     );
+}
+
+#[test]
+fn import_check_counts_an_edit_only_until_it_is_replaced() {
+    let mut file = File::new();
+    store(&mut file.db, &["T"], &[card("a", "1")]);
+    let id = file.id("a");
+    file.raw()
+        .execute_batch(&format!(
+            "INSERT INTO import_batches (source, format_version, created_at) VALUES ('edit', 1, 1);
+             INSERT INTO item_revisions (item_id, revision, content, batch_id)
+               SELECT id, 2, content, last_insert_rowid() FROM items WHERE id = {id};
+             UPDATE items SET revision = 2 WHERE id = {id};"
+        ))
+        .unwrap();
+    let next = payload(&["T"], &[card("a", "2")]);
+    assert_eq!(file.db.check_import(&next).unwrap().edited, 1);
+    store(&mut file.db, &["T"], &[card("a", "2")]);
+    let after = payload(&["T"], &[card("a", "3")]);
+    assert_eq!(file.db.check_import(&after).unwrap().edited, 0);
+}
+
+#[test]
+fn import_check_counts_every_clash_past_the_listed_ones() {
+    let mut db = Db::in_memory().unwrap();
+    let cards: Vec<Value> = (0..30).map(|i| card(&format!("k{i}"), "1")).collect();
+    store(&mut db, &["T"], &cards);
+    let notes: Vec<Value> = (0..30).map(|i| note(&format!("k{i}"), "x")).collect();
+    let check = db.check_import(&payload(&["T"], &notes)).unwrap();
+    assert_eq!((check.clashes.len(), check.clash_count), (20, 30));
+    assert!(check.fix.unwrap().contains("and 10 more"));
 }
 
 #[test]
@@ -347,6 +382,25 @@ fn after(file: &mut File, incoming: &Payload, meanwhile: impl FnOnce(&mut Db)) -
         .unwrap_err();
     assert_eq!(file.rows(), before);
     error
+}
+
+#[test]
+fn import_seal_refuses_a_rewritten_highlight_note_with_the_same_totals() {
+    let mut file = File::new();
+    store(&mut file.db, &["T"], &[note("n", "==one=={id=aaaa1111}")]);
+    let id = file.id("n");
+    let keep = |db: &mut Db, text: &str| {
+        let change = HighlightChange {
+            id: "aaaa1111".into(),
+            note: Some(text.into()),
+            status: None,
+        };
+        db.set_highlight_notes(id, &[change]).unwrap();
+    };
+    keep(&mut file.db, "first");
+    let incoming = payload(&["T"], &[note("n", "other")]);
+    let error = after(&mut file, &incoming, |db| keep(db, "second"));
+    assert!(matches!(error, Error::Changed));
 }
 
 #[test]
