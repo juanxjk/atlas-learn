@@ -6,6 +6,7 @@ Atlas Learn is an app for studying with notes, quick cards and multiple-choice q
 
 - Choose **New topic** in the sidebar to start with an empty topic.
 - Or choose **Import** to bring in material that an AI agent prepared for you.
+- The first time you open the app, a topic named Welcome is there with a short tour and a few cards and questions to try.
 - **Study tools** gathers the coding challenges, the scratchpad and your words from highlighted notes, by subject area.
 
 ## Study it

@@ -846,6 +846,8 @@ export const ptBR: Record<Entry, string> = {
   "help.code-editor.title": "Escreva e execute código",
   "help.organize-topics.title": "Organize seus tópicos",
   "help.drawings.title": "Desenhos",
+  "help.trash.title": "Excluir e restaurar",
+  "help.settings.title": "Configurações e Sobre",
   "help.coding-challenges.title": "Resolva desafios de programação",
   "drill.skip": "Pular",
   "drill.keys.skip": "S pula este por enquanto.",

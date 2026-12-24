@@ -11,7 +11,7 @@ Every note can be highlighted: open a note, select some text and use the buttons
 
 - A selection that starts or ends inside a word takes the whole word in, and a comma, full stop, question mark, bracket or quote that touches it is drawn in too, and one that crosses paragraphs, list items or table cells highlights each line on its own. A line with a bold name is one highlight.
 - A highlight that has a note shows a small round badge with three dots floating at its corner and is underlined; its note appears when you hold the mouse over it.
-- Highlighting changes the text of the note, so it is saved with the note, and each change is a version in the note's history. If the note changed somewhere else meanwhile, the highlight is refused instead of overwriting it.
+- Highlighting changes the text of the note, so it is saved with the note. If the note changed somewhere else meanwhile, the highlight is refused instead of overwriting it.
 - You can also highlight in the **Preview** tab while editing, even before saving.
 - Painting over a highlight keeps its note, status and card in the new one. If you paint over several that have them, you are asked first.
 - A highlight can include formulas in a line of text: select across them, or select one on its own. A selection that starts or ends inside a formula takes all of it.
@@ -56,6 +56,7 @@ Every note can be highlighted: open a note, select some text and use the buttons
 ## See all your words
 
 - Choose **Study tools** in the sidebar, then **Highlights**, to see every highlight in all your notes, with its note and learning status. Each highlight is one row, so a word highlighted in several places shows once for each. Choose a tab to see **All**, **To learn**, **Known** or **No status**, filter by word or note, and choose a note's title to open the note or its topic to open the topic.
+- On the **To learn** tab, the Create cards button makes a card for each word shown that has a note and no card yet, with the word on the front and the note on the back. To put the sentence on the front too, make the cards from the note.
 
 ## When you edit the text
 
@@ -64,7 +65,7 @@ Every note can be highlighted: open a note, select some text and use the buttons
 
 ## Copy your note
 
-- The notes you write on highlights are kept apart from the text, so they never leave with a copy, an export or a search. Choose **Copy as Markdown**, the button next to **Edit** under a note, to copy the note's Markdown with its highlights and colors.
+- The notes you write on highlights are kept apart from the text, so they never leave with a copy, a shared study or a search. A backup of the profile does keep them. Choose **Copy as Markdown**, the button next to **Edit** under a note, to copy the note's Markdown with its highlights and colors.
 
 ## Good to know
 

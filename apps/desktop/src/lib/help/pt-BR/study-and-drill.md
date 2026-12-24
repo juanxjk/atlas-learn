@@ -35,6 +35,8 @@ Você também pode escolher **Pular** para deixar um item para depois. Ele volta
 
 O app usa suas respostas para decidir quando mostrar cada item de novo.
 
+Um dia traz no máximo 20 itens que você nunca estudou, então uma importação grande não chega de uma vez. Notas são para leitura e não entram no treino.
+
 ## Marque itens como aprendidos
 
 - Em uma nota, cartão ou questão, aperte o botão redondo **Marcar como aprendido**. O item fica esmaecido e vai para o fim da lista, e você pode esconder os aprendidos pela caixa acima da lista.

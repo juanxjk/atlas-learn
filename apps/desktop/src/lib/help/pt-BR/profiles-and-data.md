@@ -2,9 +2,13 @@
 
 Um perfil é um lugar separado para o seu material de estudo. Use um para cada pessoa ou finalidade, como trabalho e escola.
 
+Perfis não têm senha: qualquer pessoa que use a sua conta do computador pode abri-los.
+
 ## Trabalhe com perfis
 
 - Abra **Gerenciar perfis** no seletor de perfil para ver todos eles.
+- Cada cartão mostra quanto o perfil guarda, quando você o estudou pela última vez e a pasta dele. Um perfil marcado como indisponível perdeu a pasta ou o arquivo: conecte a unidade de novo ou remova-o da lista.
+- Uma pasta sincronizada pelo Dropbox, iCloud ou similar pode danificar um perfil enquanto ele está aberto. Troque para outro perfil antes de sincronizar.
 - Escolha **Novo perfil**, digite um nome e escolha **Criar**. Um perfil novo começa vazio e abre na hora. Para guardar os arquivos em outro lugar, use antes **Escolher onde guardar…**.
 - Escolha **Abrir uma pasta de perfil…** para adicionar um perfil que você já tem em uma pasta.
 - Use o lápis de um perfil para **Renomear**. **Remover da lista** tira o perfil da lista, e a pasta e os arquivos ficam onde estão. O perfil aberto não pode ser removido.

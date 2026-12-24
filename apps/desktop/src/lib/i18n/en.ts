@@ -846,6 +846,8 @@ export const en = {
   "help.code-editor.title": "Write and run code",
   "help.organize-topics.title": "Organize your topics",
   "help.drawings.title": "Drawings",
+  "help.trash.title": "Delete and restore",
+  "help.settings.title": "Settings and About",
   "help.coding-challenges.title": "Solve coding challenges",
   "drill.skip": "Skip",
   "drill.keys.skip": "S skips this one for now.",
