@@ -28,7 +28,7 @@ const STAGING: &str = ".restoring-";
 const DELETING: &str = ".deleting-";
 
 /// What a backup holds, for the user to look at before restoring it.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Preview {
     /// The name proposed for the new profile.
     pub name: String,

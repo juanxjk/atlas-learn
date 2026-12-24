@@ -189,6 +189,31 @@ describe("translated errors", () => {
   });
 });
 
+describe("backup errors", () => {
+  it("writes every refusal of backing up and restoring in the three languages", async () => {
+    const sources = await Promise.all([
+      import("../../../../crates/core/src/backup.rs?raw"),
+      import("../../../../crates/core/src/restore.rs?raw"),
+      import("../../../../crates/core/src/schema_check.rs?raw"),
+      import("../../../../crates/archive/src/pack.rs?raw"),
+      import("../../../../crates/archive/src/unpack.rs?raw"),
+    ]);
+    const written = sources.flatMap((source) =>
+      [...source.default.split("#[cfg(test)]\nmod")[0].matchAll(/(?:rejected|Rejected)\(\s*(?:format!\(\s*)?"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]),
+    );
+    expect(written.length).toBeGreaterThanOrEqual(30);
+    for (const text of written) {
+      const filled = text.replace(/\\"/g, '"').replace(/\{[A-Za-z_]*\}/g, "5");
+      for (const locale of ["en", "pt-BR", "es"] as const) {
+        setLocale(locale);
+        const shown = failure({ message: filled, code: "rejected" }).message;
+        expect(shown, `${locale}: ${text}`).not.toBe(filled);
+        expect(shown).not.toMatch(/\{\w+\}/);
+      }
+    }
+  });
+});
+
 describe("the few things a person is told about a video", () => {
   it("merges the backend's codes into messages that say what to do", () => {
     setLocale("en");

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import backup from "../../src-tauri/src/backup.rs?raw";
 import main from "../../src-tauri/src/main.rs?raw";
-import { apiFor, appApi, foldersApi, profilesApi, runnerApi } from "./api";
+import { apiFor, appApi, backupsApi, foldersApi, profilesApi, runnerApi } from "./api";
 
 const calls = vi.hoisted(() => [] as [string, Record<string, unknown>][]);
 vi.mock("@tauri-apps/api/core", () => ({
@@ -12,9 +13,9 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 const camel = (name: string) => name.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase());
 
-/** Commands in `main.rs` with the argument names the webview must send. */
+/** Commands of the app with the argument names the webview must send. */
 const commands = new Map(
-  [...main.matchAll(/#\[tauri::command(?:\(async\))?\]\s*(?:async )?fn (\w+)\(([^)]*)\)/g)].map(([, name, list]) => [
+  [...(main + backup).matchAll(/#\[tauri::command(?:\(async\))?\]\s*(?:pub )?(?:async )?fn (\w+)\(([^)]*)\)/g)].map(([, name, list]) => [
     name,
     [...list.matchAll(/(\w+):(?!:)\s*([\w:<>]+)/g)]
       .filter(([, , type]) => !type.startsWith("State<") && type !== "AppHandle")
@@ -24,7 +25,7 @@ const commands = new Map(
 );
 
 function callEverything(profile: string) {
-  for (const group of [apiFor(profile), appApi, foldersApi, profilesApi, runnerApi]) {
+  for (const group of [apiFor(profile), appApi, foldersApi, profilesApi, runnerApi, backupsApi]) {
     for (const call of Object.values(group)) (call as (...args: string[]) => unknown)("a", "b", "c", "d", "e");
   }
 }
@@ -47,13 +48,13 @@ describe("api", () => {
 
   it("registers every command", () => {
     const handler = main.match(/generate_handler!\[([^\]]*)\]/)![1];
-    const registered = handler.split(",").map((name) => name.trim()).filter(Boolean);
+    const registered = handler.split(",").map((name) => name.trim().replace(/^\w+::/, "")).filter(Boolean);
     expect(registered.sort()).toEqual([...commands.keys()].sort());
   });
 
   it("names its profile in every data call", () => {
     callEverything("ana");
-    const unbound = ["import_prompt", "agent_setup", "agent_access", "set_agent_access", "agent_batches", "undo_batch", "github_preview", "github_import", "github_cancel", "video_preview", "open_video", "profiles", "profile_stats", "create_profile", "rename_profile", "switch_profile", "run_script", "stop_script", "open_link", "pick_folder", "old_data_folder", "app_version", "add_profile_folder", "set_default_profile", "forget_profile"];
+    const unbound = ["import_prompt", "agent_setup", "agent_access", "set_agent_access", "agent_batches", "undo_batch", "github_preview", "github_import", "github_cancel", "video_preview", "open_video", "profiles", "profile_stats", "create_profile", "rename_profile", "switch_profile", "run_script", "stop_script", "open_link", "pick_folder", "old_data_folder", "app_version", "add_profile_folder", "set_default_profile", "forget_profile", "backup_profile", "restore_preview", "restore_profile", "restore_cancel"];
     for (const [command, args] of calls.filter(([command]) => !unbound.includes(command))) {
       expect(args.profile, command).toBe("ana");
     }

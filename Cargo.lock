@@ -135,6 +135,7 @@ dependencies = [
 name = "atlas-learn"
 version = "0.1.0"
 dependencies = [
+ "atlas-archive",
  "atlas-core",
  "atlas-github",
  "atlas-mcp",

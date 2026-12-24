@@ -85,7 +85,7 @@ pub struct ProfileList {
 }
 
 /// What a profile holds, to tell profiles apart.
-#[derive(Debug, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Figures {
     pub topics: i64,
     pub notes: i64,

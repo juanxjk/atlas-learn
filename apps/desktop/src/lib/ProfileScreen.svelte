@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Archive from "@lucide/svelte/icons/archive";
+  import ArchiveRestore from "@lucide/svelte/icons/archive-restore";
   import ArrowRightLeft from "@lucide/svelte/icons/arrow-right-left";
   import Check from "@lucide/svelte/icons/check";
   import CloudDownload from "@lucide/svelte/icons/cloud-download";
@@ -10,6 +12,9 @@
   import UserRound from "@lucide/svelte/icons/user-round";
   import { onMount } from "svelte";
   import { apiFor, failure, foldersApi, profilesApi, type ProfileStats } from "./api";
+  import BackupDialog from "./BackupDialog.svelte";
+  import { backups } from "./backups.svelte";
+  import RestoreDialog from "./RestoreDialog.svelte";
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
   import GithubImportDialog from "./GithubImportDialog.svelte";
@@ -29,6 +34,10 @@
   let creating = $state(false);
   /** The dialog that imports a study from GitHub is open. */
   let fromGithub = $state(false);
+  /** The profile whose backup is being asked about. */
+  let backingUp = $state<{ id: string; name: string } | null>(null);
+  /** The dialog that restores a backup is open. */
+  let restoring = $state(false);
   /** The button to focus again when its name input closes. */
   let refocus = "";
   let busy = $state(false);
@@ -190,6 +199,17 @@
             </button>
           {/if}
         </div>
+        {#if available}
+          {@const backup = backups.of[profile.id]}
+          <button
+            class="btn self-start text-[.8rem]" disabled={backup?.busy} aria-label={t("backup.title", { name: profile.name })}
+            onclick={() => (backingUp = { id: profile.id, name: profile.name })}>
+            <Archive size={15} /> {backup?.busy ? t("backup.working") : t("backup.button")}
+          </button>
+          <!-- There before its text, so a screen reader announces it. -->
+          <p class="m-0 text-[.8rem] [overflow-wrap:anywhere]" role="status">{backup?.path ? t("backup.done", { path: backup.path }) : ""}</p>
+          {#if backup?.error}<p class="m-0 text-bad text-[.8rem] [overflow-wrap:anywhere]" role="alert">{backup.error}</p>{/if}
+        {/if}
         {#if open}
           <button class="btn self-start text-[.8rem]" disabled={busy || !available} title={t("export.hint")} onclick={share}>
             <Share2 size={15} /> {sharing ? t("export.working") : t("profile.exportStudy")}
@@ -230,11 +250,25 @@
         class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
         disabled={busy} onclick={() => (fromGithub = true)}><CloudDownload size={22} /> {t("profile.importGithub")}</button>
     </li>
+
+    <li class="flex flex-col *:flex-1">
+      <button
+        class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
+        disabled={busy} onclick={() => (restoring = true)}><ArchiveRestore size={22} /> {t("restore.open")}</button>
+    </li>
   </ul>
 </div>
 
 {#if creating}
   <NewProfileDialog close={() => (creating = false)} created={reload} />
+{/if}
+
+{#if backingUp}
+  <BackupDialog {...backingUp} close={() => (backingUp = null)} />
+{/if}
+
+{#if restoring}
+  <RestoreDialog close={() => (restoring = false)} restored={reload} />
 {/if}
 
 {#if fromGithub}
