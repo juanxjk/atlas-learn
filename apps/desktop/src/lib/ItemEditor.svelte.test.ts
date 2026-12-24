@@ -78,6 +78,7 @@ describe("a new card or question", () => {
     button("Save").click();
     flushSync();
     expect(button("Cancel").disabled).toBe(true);
+    expect([...target.querySelectorAll<HTMLTextAreaElement>("textarea, input[type=text]")].every((f) => f.readOnly)).toBe(true);
     unmount(app!);
     app = undefined;
     unsaved.dirty = true;

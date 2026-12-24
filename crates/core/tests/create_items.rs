@@ -82,6 +82,7 @@ fn create_item_refuses_what_it_cannot_store_and_writes_nothing() {
     };
     assert!(db.create_item(topic, note, NOW).is_err());
     assert!(db.create_item(9_999, card("f"), NOW).is_err());
+    assert!(db.items(topic).unwrap().is_empty());
     db.trash_topic(topic, NOW).unwrap();
     assert!(db.create_item(topic, card("f"), NOW).is_err());
     assert_eq!(db.topics(NOW).unwrap().len(), 0);
