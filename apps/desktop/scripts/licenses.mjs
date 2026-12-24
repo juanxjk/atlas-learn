@@ -69,10 +69,10 @@ for (const id of seen) {
 const order = (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version);
 const out = { npm: [...npm.values()].sort(order), crates: crates.sort(order) };
 
-// Full texts. A package's own license and notice files; for one that ships none, the text kept in
-// licenses/ (sources.json says which and where it came from). Fonts and vendored code name theirs.
+// Full texts. A package's own license and notice files, plus the text kept in licenses/ for one that ships none
+// (or only a pointer to it) (sources.json says which and where it came from). Fonts and vendored code name theirs.
 const LICENSE_FILE = /^(licen[cs]e|copying|copyright|notice|unlicense)([-_.].*)?$/i;
-const CODE = /\.(c|h|js|ts|rs|json|sh|py)$/i;
+const CODE = /\.(c|h|js|ts|rs|json|sh|py|spdx)$/i;
 const kept = join(desktop, "licenses");
 const sources = JSON.parse(readFileSync(join(kept, "sources.json"), "utf8"));
 const covers = (pattern, name) => (pattern.endsWith("*") ? name.startsWith(pattern.slice(0, -1)) : name === pattern);
@@ -95,7 +95,7 @@ const add = (id, file) => {
 const missing = [];
 for (const { name, version } of [...out.npm, ...out.crates]) {
   const id = `${name} ${version}`;
-  let files = (dirs.get(id) ?? []).flatMap((dir) =>
+  const own = (dirs.get(id) ?? []).flatMap((dir) =>
     existsSync(dir)
       ? readdirSync(dir, { withFileTypes: true })
           .filter((f) => f.isFile() && LICENSE_FILE.test(f.name) && !CODE.test(f.name))
@@ -103,9 +103,8 @@ for (const { name, version } of [...out.npm, ...out.crates]) {
           .sort()
       : [],
   );
-  if (!files.length) {
-    files = sources.filter((s) => s.covers?.some((c) => covers(c, name))).map((s) => join(kept, s.file));
-  }
+  const added = sources.filter((s) => s.covers?.some((c) => covers(c, name))).map((s) => join(kept, s.file));
+  const files = [...own, ...added];
   if (!files.length) missing.push(id);
   for (const file of files) add(id, file);
 }

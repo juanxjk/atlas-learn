@@ -35,5 +35,6 @@
   {"file": "harfbuzz.txt", "source": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/main/COPYING"},
   {"file": "harfbuzzjs.txt", "source": "https://raw.githubusercontent.com/harfbuzz/harfbuzzjs/main/LICENSE"},
   {"file": "woff2.txt", "source": "https://raw.githubusercontent.com/google/woff2/master/LICENSE"},
-  {"file": "fonteditor-core.txt", "source": "https://raw.githubusercontent.com/kekee000/fonteditor-core/master/LICENSE"}
+  {"file": "fonteditor-core.txt", "source": "https://raw.githubusercontent.com/kekee000/fonteditor-core/master/LICENSE"},
+  {"file": "apache-2.0.txt", "source": "LICENSE-APACHE of the muda crate (the standard text)", "covers": ["crc-32"]}
 ]

@@ -10,7 +10,7 @@ The About tab of Settings lists what the app is built from, grouped by license, 
 
 - npm: production dependencies only. Dev tools are not shipped.
 - Rust: normal and build dependencies of the app crate. This includes crates used only on other operating systems, and not the project's own crates.
-- A package's own license and notice files are used. For one that ships none, the text is kept in `apps/desktop/licenses/`; `sources.json` there says which packages each file covers and where it was read. The generator fails when a text is missing.
+- A package's own license and notice files are used. For one that ships none, or only a pointer to its license (`crc-32`), the text is kept in `apps/desktop/licenses/`; `sources.json` there says which packages each file covers and where it was read. The generator fails when a text is missing.
 - `is-reference` and `locate-character` publish no license text anywhere, only the word "MIT"; the standard MIT text is used and says so.
 - `src/lib/licenses.overrides.json` fixes a package whose metadata has no license, naming where the real one was read. Today: `khroma`.
 - `src/lib/licenses.extra.json` is kept by hand for what is not a package: the bundled fonts, C code compiled into the app (Lua, QuickJS, SQLite) and code built into Excalidraw (HarfBuzz, WOFF2 and its wrappers). Each entry names its text files and has a `verified` flag.

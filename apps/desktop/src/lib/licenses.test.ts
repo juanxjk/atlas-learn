@@ -43,6 +43,17 @@ describe("the license texts", () => {
     expect(ids.filter((id) => !heads.has(id))).toEqual([]);
   });
 
+  it("gives each of them a full text, not only a pointer to one", () => {
+    const full =
+      /Permission is (hereby )?granted|Permission to use, copy|Redistribution and use|TERMS AND CONDITIONS|Mozilla Public License Version|free and unencumbered|disclaims copyright|CC0 1\.0|Creative Commons|COPYRIGHT AND PERMISSION|Community Data License|GNU (GENERAL|AFFERO)/i;
+    const covered = new Set(
+      [...texts.matchAll(/^={72}\n([\s\S]*?)\n={72}\n\n([\s\S]*?)(?=\n={72}$|(?![\s\S]))/gm)]
+        .filter((m) => full.test(m[2]))
+        .flatMap((m) => m[1].split("\n")),
+    );
+    expect([...heads].filter((id) => !covered.has(id))).toEqual([]);
+  });
+
   it("has no control or direction characters", () => {
     expect(texts).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/);
   });
