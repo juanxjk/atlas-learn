@@ -94,10 +94,7 @@ fn bad_manifests_are_refused_with_the_field() {
     let long = "n".repeat(41);
     let cases = [
         (r#"{ "version": 1 }"#.to_string(), "fields"),
-        (
-            r#"{ "version": 1, "name": "a", "extra": 1 }"#.to_string(),
-            "fields",
-        ),
+        (r#"{ "version": 1, "name": 5 }"#.to_string(), "fields"),
         (r#"{ "version": 1, "name": "" }"#.to_string(), "name"),
         (format!(r#"{{ "version": 1, "name": "{long}" }}"#), "name"),
         (r#"{ "version": 1, "name": "a\nb" }"#.to_string(), "name"),
@@ -174,6 +171,25 @@ fn a_newer_manifest_version_says_so() {
     assert_eq!(
         manifest_refused(r#"{ "version": 2, "name": "a" }"#),
         ArchiveError::NewerVersion
+    );
+}
+
+#[test]
+fn an_added_manifest_field_is_named_and_may_be_from_a_newer_version() {
+    let error = manifest_refused(r#"{ "version": 1, "name": "a", "license": "CC0" }"#);
+    assert_eq!(error, ArchiveError::UnknownField("license".into()));
+    assert!(error.to_string().contains("newer version"));
+}
+
+#[test]
+fn every_known_manifest_field_is_read() {
+    let manifest = r#"{ "version": 1, "name": "a", "description": "d", "language": "en", "content": "content" }"#;
+    assert!(
+        study(&[
+            ("r/atlas-learn.json", manifest.as_bytes()),
+            ("r/content/a.json", PAYLOAD.as_bytes())
+        ])
+        .is_ok()
     );
 }
 
