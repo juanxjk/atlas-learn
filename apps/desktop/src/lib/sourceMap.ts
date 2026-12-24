@@ -704,7 +704,7 @@ function onText(box: HTMLElement, range: Range): Range | null {
   let startHolds = false;
   let endHolds = false;
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
-    if (!range.intersectsNode(node)) continue;
+    if (!range.intersectsNode(node) || node.parentElement?.closest(ADDED)) continue;
     const from = node === range.startContainer ? range.startOffset : 0;
     const part = node.data.slice(from, node === range.endContainer ? range.endOffset : node.data.length);
     if (BLANK.test(part)) continue;
@@ -729,13 +729,22 @@ function codeOf(map: Mapping, box: HTMLElement, node: Node): Node | null {
 /** Both ends of a selection in the source, trimmed of surrounding whitespace, or `null`. */
 export function sourceRange(box: HTMLElement, source: string, range: Range): { from: number; to: number } | null {
   const map = build(box, source);
-  const held = onText(box, range);
-  if (!held) return null;
-  // Inside one inline code there is nothing to highlight.
-  const code = codeOf(map, box, held.startContainer);
-  if (code && code === codeOf(map, box, held.endContainer)) return null;
-  const start = toSource(map, resolve(map, box, held.startContainer, held.startOffset, true, true));
-  const end = toSource(map, resolve(map, box, held.endContainer, held.endOffset, false, true));
+  const at = (r: Range) => [resolve(map, box, r.startContainer, r.startOffset, true, true), resolve(map, box, r.endContainer, r.endOffset, false, true)];
+  let [first, last] = at(range);
+  // Only an end that cannot be placed is moved onto the selected text; one that can is left as it is. The text is also
+  // looked at when an end is in inline code. Not otherwise: it reads every text of the note.
+  if (first < 0 || last < 0 || codeOf(map, box, range.startContainer) || codeOf(map, box, range.endContainer)) {
+    const held = onText(box, range);
+    if (!held) return null;
+    // Inside one inline code there is nothing to highlight.
+    const code = codeOf(map, box, held.startContainer);
+    if (code && code === codeOf(map, box, held.endContainer)) return null;
+    const moved = at(held);
+    if (first < 0) first = moved[0];
+    if (last < 0) last = moved[1];
+  }
+  const start = toSource(map, first);
+  const end = toSource(map, last);
   if (start === null || end === null) return null;
   let from = start;
   let to = end;

@@ -195,3 +195,17 @@ describe("setIds and paintWords", () => {
     expect(paintWords("one two", 0, 7, "green", next)).toMatchObject({ ok: true, body: "==one=={green id=id0004} ==two=={green id=id0005}" });
   });
 });
+
+describe("paint: formatting around code", () => {
+  const painted = (body: string, from = 0) => {
+    const edit = paint(body, from, body.length);
+    return edit.ok ? edit.body : edit.reason;
+  };
+  it("never leaves a highlight empty or across the marks around code", () => {
+    expect(painted("- **`npm`** runs it", 4)).toBe("- **`npm`** ==runs it==");
+    expect(painted("**`npm`** runs it", 2)).toBe("**`npm`** ==runs it==");
+    expect(painted("Use **`npm`**")).toBe("==Use== **`npm`**");
+    expect(painted("`x`**bold**")).toBe("`x`==**bold**==");
+    expect(painted("*a*`x`")).toBe("==*a*==`x`");
+  });
+});

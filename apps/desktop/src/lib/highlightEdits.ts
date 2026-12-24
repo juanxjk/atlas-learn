@@ -119,6 +119,10 @@ function pieces(plain: string, from: number, to: number, read = reading(plain)):
   for (const [a0, b0] of out) {
     let a = a0;
     let b = b0;
+    // Marks right against code belong to the formatting around it (**`x`**): alone on this side they would cross the
+    // highlight and leave it empty. Those that pair with a mark inside the piece are taken back by `hoist`.
+    if (code[a0 - 1]) while (a < b && MARKS.includes(plain[a]) && plain[a - 1] !== "\\") a++;
+    if (code[b0]) while (b > a && MARKS.includes(plain[b - 1]) && plain[b - 2] !== "\\") b--;
     while (a < b && /\s/.test(plain[a])) a++;
     while (b > a && /\s/.test(plain[b - 1])) b--;
     // A hard break written as a backslash at the end of a line is not text.

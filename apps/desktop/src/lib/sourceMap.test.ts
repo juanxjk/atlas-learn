@@ -641,3 +641,28 @@ describe("sourceRange: a multi-click in WebKit", () => {
   });
 });
 const p0 = (markdown: string) => markdown.replaceAll("`", "").slice(0, 4);
+
+describe("sourceRange: ends that can be placed stay", () => {
+  it("keeps a drag that ends just past a link or a code block", () => {
+    const link = "See [docs](https://x.com) for more";
+    let box = dom(link);
+    const texts = textNodes(box.querySelector("p")!);
+    const range = document.createRange();
+    range.setStart(texts[0], 0);
+    range.setEnd(texts.at(-1)!, 1);
+    expect(sourceRange(box, link, range)).toEqual({ from: 0, to: link.indexOf(")") + 1 });
+    range.setStart(texts.at(-2)!, texts.at(-2)!.data.length);
+    range.setEnd(texts.at(-1)!, 9);
+    expect(sourceRange(box, link, range)).toEqual({ from: link.indexOf("for"), to: link.length });
+
+    const fenced = "a b\n\n```\nx\n```\n\nc d";
+    box = dom(fenced);
+    const [a, c] = [...box.querySelectorAll("p")].map((p) => p.firstChild!);
+    range.setStart(a, 0);
+    range.setEnd(c, 0);
+    expect(sourceRange(box, fenced, range)).toEqual({ from: 0, to: fenced.lastIndexOf("```") + 3 });
+    range.setStart(a, 3);
+    range.setEnd(c, 3);
+    expect(sourceRange(box, fenced, range)).toEqual({ from: fenced.indexOf("```"), to: fenced.length });
+  });
+});
