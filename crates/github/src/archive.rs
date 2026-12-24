@@ -5,11 +5,12 @@
 //! never taken from the sizes the zip declares.
 
 use std::collections::HashSet;
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 
+use atlas_archive::{Refused, check_entry, read_capped, refuse_too_many_entries, shown};
 use serde::Deserialize;
 use unicode_normalization::UnicodeNormalization;
-use zip::{CompressionMethod, ZipArchive};
+use zip::ZipArchive;
 
 /// Entries in the zip; more refuses the repository.
 pub const MAX_ENTRIES: usize = 2_000;
@@ -164,7 +165,7 @@ struct Entry {
 /// `*.json` files); anything else in the repository is never opened, so a stray file there does not
 /// refuse the study.
 pub fn read_study(zip: &[u8]) -> Result<Study, ArchiveError> {
-    refuse_too_many_entries(zip)?;
+    refuse_too_many_entries(&mut Cursor::new(zip), MAX_ENTRIES).map_err(|why| refused(why, ""))?;
     let mut archive = ZipArchive::new(Cursor::new(zip)).map_err(|_| ArchiveError::NotZip)?;
     let entries = list(&mut archive)?;
 
@@ -221,31 +222,6 @@ pub fn read_study(zip: &[u8]) -> Result<Study, ArchiveError> {
     Ok(Study { manifest, files })
 }
 
-/// Refuses a zip that says it has more than `MAX_ENTRIES` entries, from the end-of-central-directory
-/// record alone, before the zip library builds its table of all of them.
-fn refuse_too_many_entries(zip: &[u8]) -> Result<(), ArchiveError> {
-    const SIGNATURE: [u8; 4] = [0x50, 0x4b, 0x05, 0x06];
-    const RECORD: usize = 22;
-    let tail = &zip[zip.len().saturating_sub(RECORD + usize::from(u16::MAX))..];
-    for at in (0..tail.len().saturating_sub(RECORD - 1)).rev() {
-        let record = &tail[at..];
-        if record[..4] != SIGNATURE {
-            continue;
-        }
-        let comment = usize::from(u16::from_le_bytes([record[20], record[21]]));
-        if RECORD + comment != record.len() {
-            continue;
-        }
-        let total = u16::from_le_bytes([record[10], record[11]]);
-        // 0xFFFF may mean the real count is in a ZIP64 record; either way it is far over the limit.
-        if total == u16::MAX || usize::from(total) > MAX_ENTRIES {
-            return Err(ArchiveError::TooManyEntries);
-        }
-        return Ok(());
-    }
-    Ok(())
-}
-
 /// The files of the zip below its single root folder, by name only: nothing is decompressed and
 /// nothing is judged yet beyond the root. Entries whose name is not text are left out, since they
 /// can never be the manifest or a content file.
@@ -277,8 +253,8 @@ fn list(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Vec<Entry>, ArchiveEr
     Ok(out)
 }
 
-/// The strict checks, for an entry that will be read: a safe name, not a link, not encrypted, a
-/// compression that is supported, and a name nobody else has once case and normalization are ignored.
+/// The strict checks, for an entry that will be read: those of every zip, and a name nobody else
+/// has once case and normalization are ignored.
 fn check(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     entry: &Entry,
@@ -287,54 +263,23 @@ fn check(
     let file = archive
         .by_index_raw(entry.index)
         .map_err(|_| ArchiveError::NotZip)?;
-    let raw = file
-        .name()
-        .map(|name| name.into_owned())
-        .map_err(|_| ArchiveError::UnsafeEntry("(unreadable name)".into()))?;
-    let unsafe_name = entry.path.len() > MAX_NAME_BYTES
-        || raw.contains('\\')
-        || raw.starts_with('/')
-        || raw
-            .trim_end_matches('/')
-            .split('/')
-            .any(|part| matches!(part, "" | "." | ".."))
-        || raw
-            .chars()
-            .any(|c| c.is_control() || atlas_core::format::invisible(c))
-        || file.enclosed_name().is_none()
-        || file
-            .unix_mode()
-            .is_some_and(|mode| mode & 0o170_000 == 0o120_000);
-    if unsafe_name {
-        return Err(ArchiveError::UnsafeEntry(shown(&raw)));
-    }
-    if file.encrypted() {
-        return Err(ArchiveError::Encrypted);
-    }
-    if !matches!(
-        file.compression(),
-        CompressionMethod::Stored | CompressionMethod::Deflated
-    ) {
-        return Err(ArchiveError::Unsupported);
-    }
+    check_entry(&file, &entry.path, MAX_NAME_BYTES)
+        .map_err(|(why, name)| refused(why, &shown(&name)))?;
     if !seen.insert(entry.path.to_lowercase()) {
         return Err(ArchiveError::Collision(shown(&entry.path)));
     }
     Ok(())
 }
 
-/// A name for a message: cut short, with controls and invisible characters made visible.
-fn shown(name: &str) -> String {
-    name.chars()
-        .take(80)
-        .map(|c| {
-            if c.is_control() || atlas_core::format::invisible(c) {
-                '\u{fffd}'
-            } else {
-                c
-            }
-        })
-        .collect()
+fn refused(why: Refused, name: &str) -> ArchiveError {
+    match why {
+        Refused::NotZip => ArchiveError::NotZip,
+        Refused::TooManyEntries => ArchiveError::TooManyEntries,
+        Refused::Unsafe => ArchiveError::UnsafeEntry(name.to_string()),
+        Refused::Encrypted => ArchiveError::Encrypted,
+        Refused::Unsupported => ArchiveError::Unsupported,
+        Refused::TooBig => ArchiveError::TooBig,
+    }
 }
 
 /// Decompresses one entry, counting the bytes that come out. More than `limit` is `TooBig`.
@@ -344,14 +289,7 @@ fn read(
     limit: usize,
 ) -> Result<Vec<u8>, ArchiveError> {
     let file = archive.by_index(index).map_err(|_| ArchiveError::NotZip)?;
-    let mut bytes = Vec::new();
-    file.take(limit as u64 + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| ArchiveError::NotZip)?;
-    if bytes.len() > limit {
-        return Err(ArchiveError::TooBig);
-    }
-    Ok(bytes)
+    read_capped(file, limit).map_err(|why| refused(why, ""))
 }
 
 fn manifest(bytes: &[u8]) -> Result<Manifest, ArchiveError> {

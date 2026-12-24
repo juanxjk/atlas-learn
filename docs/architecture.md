@@ -13,6 +13,7 @@ The code is a Cargo workspace:
 | `runner` | Restricted Lua and JavaScript, run in a child process; also judges coding challenges |
 | `mcp` | `atlas-mcp`: the MCP server for AI agents, built on `core`. The app runs it with `--mcp`; `atlas-learn-mcp` is the same code as its own program |
 | `video` | `atlas-video`: videos in notes: the YouTube link, the title and picture of a video (YouTube, Vimeo, Dailymotion, Rumble), a YouTube video's captions when asked for (HTTPS to a fixed list of addresses) and a transport that follows no redirect. It is built on `core`; `core` and `mcp` do not depend on it |
+| `archive` | `atlas-archive`: zip files. The checks every zip passes before it is read, and the zip form of a profile backup. No network code; `core` and `mcp` do not depend on it |
 | `github` | `atlas-github`: studies shared as public GitHub repositories: the link, the download (HTTPS to one fixed address), the zip reader and the check that turns a study into a new profile. It is built on `core`; `core` and `mcp` do not depend on it |
 
 The frontend is [Svelte](https://svelte.dev) with TypeScript.

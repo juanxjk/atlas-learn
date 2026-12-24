@@ -89,6 +89,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "atlas-archive"
+version = "0.1.0"
+dependencies = [
+ "atlas-core",
+ "flate2",
+ "zip",
+]
+
+[[package]]
 name = "atlas-core"
 version = "0.1.0"
 dependencies = [
@@ -107,6 +116,7 @@ dependencies = [
 name = "atlas-github"
 version = "0.1.0"
 dependencies = [
+ "atlas-archive",
  "atlas-core",
  "flate2",
  "rand 0.9.5",
