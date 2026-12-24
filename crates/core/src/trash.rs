@@ -1,10 +1,13 @@
 //! The trash, and the ids of items that are gone.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use serde::{Deserialize, Serialize};
 
+use crate::format::{Item, MAX_DEPTH, MAX_TEXT};
 use crate::{Db, Error, Result};
 
 /// One repair at a time in this process. Another process cannot hold the same profile.
@@ -133,6 +136,278 @@ impl Db {
         }
         tx.commit()?;
         Ok(entry)
+    }
+}
+
+/// Where a restored entry should go.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Destination {
+    /// Where it was.
+    #[default]
+    Original,
+    /// The top level, for a topic only.
+    Top,
+    /// Into this topic.
+    Topic(i64),
+}
+
+/// What [`Db::restore_entry`] did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum Restored {
+    /// Nothing changed: the place it was in is gone, or cannot take it. Ask where to put it.
+    NeedsDestination,
+    Item {
+        id: i64,
+        topic_id: i64,
+        /// The new key, when the old one had been taken meanwhile.
+        renamed_key: Option<String>,
+        /// A renamed challenge: its solved mark and unsaved solution are gone.
+        challenge_reset: bool,
+    },
+}
+
+/// One thing in the Trash, as its list shows it. Never a body, test or scene.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TrashEntry {
+    pub id: i64,
+    pub at: i64,
+    /// The kind of the item, or `topic`.
+    pub kind: String,
+    /// The title, front or prompt of the item, or the name of the topic, cut.
+    pub title: String,
+    /// Names of the topics above it, from the top.
+    pub path: Vec<String>,
+    /// Items inside a topic entry.
+    pub items: i64,
+    /// Subtopics inside a topic entry.
+    pub subtopics: i64,
+}
+
+fn gone() -> Error {
+    Error::Rejected("this is no longer in the Trash".into())
+}
+
+/// The topic of an entry still listed: `Some` for a topic entry, `None` for an item entry.
+fn listed_entry(conn: &Connection, entry: i64) -> Result<Option<i64>> {
+    conn.query_row(
+        "SELECT topic_id FROM trash WHERE id = ?1 AND purged = 0",
+        [entry],
+        |r| r.get(0),
+    )
+    .optional()?
+    .ok_or_else(gone)
+}
+
+fn is_live_topic(conn: &Connection, id: i64) -> Result<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM live_topics WHERE id = ?1)",
+        [id],
+        |r| r.get(0),
+    )?)
+}
+
+/// `text` followed by `suffix`, cut by whole characters so it stays within the limit of a text.
+fn with_suffix(text: &str, suffix: &str) -> String {
+    let room = MAX_TEXT - suffix.chars().count();
+    let mut out: String = text.chars().take(room).collect();
+    out.push_str(suffix);
+    out
+}
+
+fn restore_item(
+    tx: &Transaction,
+    entry: i64,
+    destination: Destination,
+    now: i64,
+) -> Result<Restored> {
+    let (id, home, kind, key, revision): (i64, i64, String, Option<String>, i64) = tx
+        .query_row(
+            "SELECT id, topic_id, kind, key, revision FROM items WHERE trash_id = ?1",
+            [entry],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )
+        .optional()?
+        .ok_or_else(gone)?;
+    let topic = match destination {
+        Destination::Original if is_live_topic(tx, home)? => home,
+        Destination::Original | Destination::Top => return Ok(Restored::NeedsDestination),
+        Destination::Topic(topic) if is_live_topic(tx, topic)? => topic,
+        Destination::Topic(_) => {
+            return Err(Error::Rejected("this topic no longer exists".into()));
+        }
+    };
+    let taken = |key: &str| -> Result<bool> {
+        Ok(tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM live_items WHERE topic_id = ?1 AND key = ?2)",
+            params![topic, key],
+            |r| r.get(0),
+        )?)
+    };
+    let mut renamed_key = None;
+    if let Some(old) = key
+        && taken(&old)?
+    {
+        let mut n = 2;
+        let new = loop {
+            let candidate = with_suffix(&old, &format!("-{n}"));
+            if !taken(&candidate)? {
+                break candidate;
+            }
+            n += 1;
+        };
+        // The key is part of the content, so changing it is a new revision, checked again.
+        let content: String =
+            tx.query_row("SELECT content FROM items WHERE id = ?1", [id], |r| {
+                r.get(0)
+            })?;
+        let item: Item = serde_json::from_str(&content)?;
+        let item = crate::notes::validate(&item, Some(new.clone()))?;
+        let content = crate::db::stored_content(&item)?;
+        let batch = crate::notes::edit_batch(tx, now)?;
+        tx.execute(
+            "UPDATE items SET key = ?1, content = ?2, revision = ?3 WHERE id = ?4",
+            params![new, content, revision + 1, id],
+        )?;
+        crate::db::add_revision(tx, id, revision + 1, &content, batch)?;
+        renamed_key = Some(new);
+    }
+    tx.execute(
+        "UPDATE items SET topic_id = ?1, trash_id = NULL WHERE id = ?2",
+        params![topic, id],
+    )?;
+    tx.execute("DELETE FROM trash WHERE id = ?1", [entry])?;
+    Ok(Restored::Item {
+        id,
+        topic_id: topic,
+        challenge_reset: renamed_key.is_some() && kind == "challenge",
+        renamed_key,
+    })
+}
+
+/// The names from the top down to `id`, hidden and trashed topics included. A file from elsewhere
+/// could hold a loop, so the walk is bounded.
+fn path_of(topics: &HashMap<i64, (Option<i64>, String)>, id: Option<i64>) -> Vec<String> {
+    let mut path = Vec::new();
+    let mut at = id;
+    while let Some((parent, name)) = at.and_then(|id| topics.get(&id)) {
+        path.push(crate::import_check::cut(name));
+        if path.len() > MAX_DEPTH {
+            break;
+        }
+        at = *parent;
+    }
+    path.reverse();
+    path
+}
+
+impl Db {
+    /// Brings an entry back with the same ids, history and order. `Restored::NeedsDestination`
+    /// changes nothing.
+    pub fn restore_entry(
+        &mut self,
+        entry: i64,
+        destination: Destination,
+        now: i64,
+    ) -> Result<Restored> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let done = match listed_entry(&tx, entry)? {
+            None => restore_item(&tx, entry, destination, now)?,
+            Some(_) => return Err(gone()),
+        };
+        if done != Restored::NeedsDestination {
+            tx.commit()?;
+        }
+        Ok(done)
+    }
+
+    /// What is in the Trash, newest first.
+    pub fn list_trash(&self) -> Result<Vec<TrashEntry>> {
+        // One snapshot, so the entries and what they hold agree.
+        let tx = self.conn.unchecked_transaction()?;
+        let topics: HashMap<i64, (Option<i64>, String)> = tx
+            .prepare("SELECT id, parent_id, name FROM topics")?
+            .query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
+            .collect::<rusqlite::Result<_>>()?;
+        let count = |sql: &str| -> Result<HashMap<i64, i64>> {
+            Ok(tx
+                .prepare(sql)?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<_>>()?)
+        };
+        let items = count(
+            "SELECT trash_id, count(*) FROM items WHERE trash_id IS NOT NULL GROUP BY trash_id",
+        )?;
+        let inside = count(
+            "SELECT trash_id, count(*) FROM topics WHERE trash_id IS NOT NULL GROUP BY trash_id",
+        )?;
+        // SQLite takes the title out, so no body or scene is brought into Rust.
+        let mut titles: HashMap<i64, (String, i64, String)> = HashMap::new();
+        let mut stmt = tx.prepare(
+            "SELECT i.trash_id, i.kind, i.topic_id,
+                    CASE WHEN json_valid(i.content) THEN substr(coalesce(
+                        json_extract(i.content, '$.title'), json_extract(i.content, '$.front'),
+                        json_extract(i.content, '$.prompt'), ''), 1, 300) ELSE '' END
+             FROM items i JOIN trash t ON t.id = i.trash_id
+             WHERE t.topic_id IS NULL AND t.purged = 0",
+        )?;
+        for row in stmt.query_map([], |r| {
+            Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get::<_, String>(3)?)))
+        })? {
+            let (entry, found) = row?;
+            titles.insert(entry, found);
+        }
+        let mut stmt = tx.prepare(
+            "SELECT id, at, topic_id FROM trash WHERE purged = 0 ORDER BY at DESC, id DESC",
+        )?;
+        let entries = stmt
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, Option<i64>>(2)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(entries
+            .into_iter()
+            .filter_map(|(id, at, topic)| {
+                let (kind, title, path, held, subtopics) = match topic {
+                    Some(topic) => {
+                        let (parent, name) = topics.get(&topic)?;
+                        (
+                            "topic".to_string(),
+                            crate::import_check::cut(name),
+                            path_of(&topics, *parent),
+                            items.get(&id).copied().unwrap_or(0),
+                            (inside.get(&id).copied().unwrap_or(1) - 1).max(0),
+                        )
+                    }
+                    None => {
+                        let (kind, topic, title) = titles.remove(&id)?;
+                        (
+                            kind,
+                            crate::import_check::cut(&title),
+                            path_of(&topics, Some(topic)),
+                            0,
+                            0,
+                        )
+                    }
+                };
+                Some(TrashEntry {
+                    id,
+                    at,
+                    kind,
+                    title,
+                    path,
+                    items: held,
+                    subtopics,
+                })
+            })
+            .collect())
     }
 }
 
@@ -430,7 +705,7 @@ mod source_tests {
         // An item the user trashed counts as kept.
         ("undo.rs", 4),
         // The Trash itself.
-        ("trash.rs", 2),
+        ("trash.rs", 6),
     ];
 
     #[test]

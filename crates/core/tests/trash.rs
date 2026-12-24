@@ -274,3 +274,161 @@ fn trashing_between_check_and_import_saves_nothing() {
     ));
     assert!(ids(&db, topic).is_empty());
 }
+
+use atlas_core::study::GOOD;
+use atlas_core::trash::{Destination, Restored};
+
+fn renamed(restored: &Restored) -> Option<&str> {
+    match restored {
+        Restored::Item { renamed_key, .. } => renamed_key.as_deref(),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn keys(db: &Db, topic: i64) -> Vec<String> {
+    db.items(topic)
+        .unwrap()
+        .iter()
+        .map(|i| i.content.key().unwrap_or_default().to_string())
+        .collect()
+}
+
+#[test]
+fn a_restored_item_comes_back_with_its_id_revision_and_history() {
+    let (mut db, topic, all) = library();
+    let [note, card, ..] = all[..] else {
+        panic!("six items");
+    };
+    db.answer_card(card, true, 5, NOW).unwrap();
+    let drill_before = db.drill_pool(topic, NOW + 1).unwrap().available;
+    let before = format!("{:?}", db.items(topic).unwrap());
+    let kept = db.highlight_notes(note).unwrap();
+    let video = db.video_of(note, "abcdefghijk").unwrap();
+    for id in [note, card] {
+        let entry = db.trash_item(id, NOW).unwrap();
+        let restored = db.restore_entry(entry, Destination::Original, NOW).unwrap();
+        assert_eq!(renamed(&restored), None);
+    }
+    assert_eq!(format!("{:?}", db.items(topic).unwrap()), before);
+    assert_eq!(db.highlight_notes(note).unwrap(), kept);
+    assert_eq!(db.video_of(note, "abcdefghijk").unwrap(), video);
+    assert!(db.listed_items(topic).unwrap()[0].learned_at.is_some());
+    assert_eq!(
+        db.drill_pool(topic, NOW + 1).unwrap().available,
+        drill_before
+    );
+    assert!(db.list_trash().unwrap().is_empty());
+    let _ = GOOD;
+}
+
+#[test]
+fn a_taken_key_gets_a_number_and_nothing_is_overwritten() {
+    let mut db = Db::in_memory().unwrap();
+    let card =
+        |front: &str, key: &str| json!({ "type": "card", "key": key, "front": front, "back": "b" });
+    let add = |db: &mut Db, front: &str, key: &str| {
+        db.import(&payload(&["T"], &[card(front, key)]), "t", CREATE, NOW)
+            .unwrap();
+    };
+    add(&mut db, "one", "k");
+    let topic = root(&db);
+    let first = db.trash_item(ids(&db, topic)[0], NOW).unwrap();
+    add(&mut db, "two", "k");
+    let second = db.trash_item(ids(&db, topic)[0], NOW).unwrap();
+    add(&mut db, "three", "k");
+
+    let restored = db.restore_entry(first, Destination::Original, NOW).unwrap();
+    assert_eq!(renamed(&restored), Some("k-2"));
+    let restored = db
+        .restore_entry(second, Destination::Original, NOW)
+        .unwrap();
+    assert_eq!(renamed(&restored), Some("k-3"));
+    let mut found = keys(&db, topic);
+    found.sort();
+    assert_eq!(found, ["k", "k-2", "k-3"]);
+    assert!(matches!(
+        db.restore_entry(second, Destination::Original, NOW),
+        Err(Error::Rejected(_))
+    ));
+
+    // As long a key as there can be, ending in an emoji: cut by whole characters.
+    let long = format!("{}🙂", "a".repeat(format::MAX_TEXT - 1));
+    add(&mut db, "long", &long);
+    let id = *ids(&db, topic).last().unwrap();
+    let entry = db.trash_item(id, NOW).unwrap();
+    add(&mut db, "other", &long);
+    let restored = db.restore_entry(entry, Destination::Original, NOW).unwrap();
+    let key = renamed(&restored).unwrap();
+    assert_eq!(key.chars().count(), format::MAX_TEXT);
+    assert!(key.ends_with("-2"));
+}
+
+#[test]
+fn a_renamed_challenge_says_its_progress_is_gone() {
+    let (mut db, topic, all) = library();
+    let challenge = all[3];
+    db.record_attempt(challenge, 1, true, 1, NOW).unwrap();
+    let entry = db.trash_item(challenge, NOW).unwrap();
+    db.import(&payload(&["T"], &[six()[3].clone()]), "t", CREATE, NOW)
+        .unwrap();
+    let restored = db.restore_entry(entry, Destination::Original, NOW).unwrap();
+    assert!(
+        matches!(restored, Restored::Item { challenge_reset: true, id, .. } if id == challenge),
+        "{restored:?}"
+    );
+    let found = db.challenge(challenge).unwrap();
+    assert!(!found.summary.solved && !found.summary.shipped);
+    assert_eq!(keys(&db, topic).len(), 7);
+}
+
+#[test]
+fn the_list_holds_titles_only_and_the_newest_first() {
+    let (mut db, _, all) = library();
+    assert!(db.list_trash().unwrap().is_empty());
+    for (n, id) in all.iter().enumerate() {
+        db.trash_item(*id, NOW + n as i64).unwrap();
+    }
+    let list = db.list_trash().unwrap();
+    let kinds: Vec<&str> = list.iter().map(|e| e.kind.as_str()).collect();
+    assert_eq!(
+        kinds,
+        [
+            "code",
+            "drawing",
+            "challenge",
+            "multiple_choice",
+            "card",
+            "note"
+        ]
+    );
+    for entry in &list {
+        assert_eq!(entry.title, SECRET, "{}", entry.kind);
+        assert_eq!(entry.path, ["T"]);
+    }
+    let shown = format!("{list:?}");
+    for hidden in ["elements", "-- ", "abcd1234"] {
+        assert!(!shown.contains(hidden), "{shown}");
+    }
+}
+
+#[test]
+fn long_and_odd_titles_are_cut_by_characters() {
+    let mut db = Db::in_memory().unwrap();
+    let odd = "\u{202E}a\u{200B}b\n👨‍👩‍👧 שלום ";
+    for title in ["x".repeat(200), "x".repeat(201), odd.repeat(30)] {
+        let note = json!({ "type": "note", "title": title, "body": "b" });
+        db.import(&payload(&["T"], &[note]), "t", CREATE, NOW)
+            .unwrap();
+    }
+    let topic = root(&db);
+    for id in ids(&db, topic) {
+        db.trash_item(id, NOW).unwrap();
+    }
+    let lengths: Vec<usize> = db
+        .list_trash()
+        .unwrap()
+        .iter()
+        .map(|e| e.title.chars().count())
+        .collect();
+    assert_eq!(lengths, [201, 201, 200]);
+}
