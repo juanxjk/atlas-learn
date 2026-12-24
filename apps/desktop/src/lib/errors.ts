@@ -183,6 +183,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^the database of this backup is damaged$/, "rejected.restoreDamaged"],
   [/^this backup was made by a newer version of the app; update the app$/, "rejected.restoreNewer"],
   [/^that folder is not a backup$/, "rejected.restoreNotBackup"],
+  [/^the restore was cancelled$/, "rejected.restoreCancelled"],
   [/^a file of this backup is not a plain file$/, "rejected.restoreNotPlain"],
   [/^this copy has an unfinished change; open it once in Atlas Learn, close it, then copy it again$/, "rejected.restoreUnfinished"],
   [/^this backup has no database$/, "rejected.restoreNoDatabase"],

@@ -109,17 +109,28 @@ pub fn write_then_place(
     fill: impl FnOnce(&Path, &mut fs::File) -> Result<()>,
 ) -> Result<()> {
     let temporary = dst.with_file_name(format!(".atlas-copy-{:016x}.tmp", rand::random::<u64>()));
+    write_then_place_as(&temporary, dst, fill)
+}
+
+/// [`write_then_place`] with a temporary name the caller chose, in the folder of `dst`. A file
+/// that already has that name is refused and left as it is.
+pub fn write_then_place_as(
+    temporary: &Path,
+    dst: &Path,
+    fill: impl FnOnce(&Path, &mut fs::File) -> Result<()>,
+) -> Result<()> {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(temporary)?;
     let placed = (|| -> Result<()> {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)?;
-        fill(&temporary, &mut file)?;
+        fill(temporary, &mut file)?;
         file.sync_all()?;
-        place_new(&temporary, dst)
+        place_new(temporary, dst)
     })();
+    drop(file);
     if placed.is_err() {
-        let _ = fs::remove_file(&temporary);
+        let _ = fs::remove_file(temporary);
     }
     placed
 }

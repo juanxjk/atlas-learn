@@ -8,6 +8,7 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
 
 use rusqlite::config::DbConfig;
@@ -100,12 +101,34 @@ fn exists(path: &Path) -> bool {
     path.symlink_metadata().is_ok()
 }
 
+const PIECE: u64 = 1024 * 1024;
+
+/// Ends the copying once `stop` is set: the preview it was for is no longer wanted.
+pub fn check_stop(stop: &AtomicBool) -> Result<()> {
+    if stop.load(Ordering::Relaxed) {
+        return Err(rejected("the restore was cancelled"));
+    }
+    Ok(())
+}
+
 /// Copies a plain file into a new one, counting what is read against what is left of the limit.
-fn copy_capped(from: &Path, to: &Path, left: &mut u64) -> Result<()> {
+fn copy_capped(from: &Path, to: &Path, left: &mut u64, stop: &AtomicBool) -> Result<()> {
+    check_stop(stop)?;
     let source = profile_folder::open_plain(from)?
         .ok_or_else(|| rejected("a file of this backup is not a plain file"))?;
+    let mut source = source.take(left.saturating_add(1));
     let mut target = OpenOptions::new().write(true).create_new(true).open(to)?;
-    let copied = std::io::copy(&mut source.take(left.saturating_add(1)), &mut target)?;
+    // A piece at a time, so a large file can be stopped half way. `io::copy` keeps the system's
+    // fast copy within a piece.
+    let mut copied = 0;
+    loop {
+        check_stop(stop)?;
+        let piece = std::io::copy(&mut (&mut source).take(PIECE), &mut target)?;
+        if piece == 0 {
+            break;
+        }
+        copied += piece;
+    }
     *left = left.checked_sub(copied).ok_or_else(too_large)?;
     Ok(())
 }
@@ -227,13 +250,23 @@ impl Profiles {
     }
 
     pub fn stage_backup_within(&self, source: &Path, limits: Limits) -> Result<Staged> {
+        self.stage_backup_until(source, limits, &AtomicBool::new(false))
+    }
+
+    /// [`Self::stage_backup_within`], giving up and removing the copy once `stop` is set.
+    pub fn stage_backup_until(
+        &self,
+        source: &Path,
+        limits: Limits,
+        stop: &AtomicBool,
+    ) -> Result<Staged> {
         let source = fs::canonicalize(source).map_err(|e| match e.kind() {
             ErrorKind::NotFound => rejected("the folder does not exist"),
             _ => e.into(),
         })?;
         self.refuse_live(&source)?;
         let by_hand = !exists(&source.join(BACKUP_FILE));
-        self.stage_with(limits, |staging| {
+        self.stage_with_until(limits, stop, |staging| {
             if by_hand && !exists(&source.join(MANIFEST_FILE)) {
                 return Err(wrong_folder(&source));
             }
@@ -252,22 +285,22 @@ impl Profiles {
             for name in [BACKUP_FILE, MANIFEST_FILE] {
                 if exists(&source.join(name)) {
                     let mut small = profile_folder::MAX_MANIFEST;
-                    copy_capped(&source.join(name), &staging.join(name), &mut small)?;
+                    copy_capped(&source.join(name), &staging.join(name), &mut small, stop)?;
                 }
             }
             if !exists(&source.join(DB_FILE)) {
                 return Err(rejected("this backup has no database"));
             }
-            copy_capped(&source.join(DB_FILE), &staging.join(DB_FILE), &mut left)?;
+            copy_capped(&source.join(DB_FILE), &staging.join(DB_FILE), &mut left, stop)?;
             if exists(&source.join(WAL_FILE)) {
-                copy_capped(&source.join(WAL_FILE), &staging.join(WAL_FILE), &mut left)?;
+                copy_capped(&source.join(WAL_FILE), &staging.join(WAL_FILE), &mut left, stop)?;
             }
             for (file, _) in &files {
                 let to = staging.join(FILES_DIR).join(file);
                 if let Some(folder) = to.parent() {
                     fs::create_dir_all(folder)?;
                 }
-                copy_capped(&source.join(FILES_DIR).join(file), &to, &mut left)?;
+                copy_capped(&source.join(FILES_DIR).join(file), &to, &mut left, stop)?;
             }
             if by_hand && state(&source) != before {
                 return Err(rejected(
@@ -285,6 +318,18 @@ impl Profiles {
         limits: Limits,
         fill: impl FnOnce(&Path) -> Result<()>,
     ) -> Result<Staged> {
+        self.stage_with_until(limits, &AtomicBool::new(false), fill)
+    }
+
+    /// [`Self::stage_with`], not going on to the checks once `stop` is set. `fill` is to watch
+    /// it too.
+    pub fn stage_with_until(
+        &self,
+        limits: Limits,
+        stop: &AtomicBool,
+        fill: impl FnOnce(&Path) -> Result<()>,
+    ) -> Result<Staged> {
+        check_stop(stop)?;
         let staging = self.new_staging()?;
         let mut staged = Staged {
             staging,
@@ -299,6 +344,7 @@ impl Profiles {
         };
         fs::create_dir(staged.staging.folder.join(FILES_DIR))?;
         fill(&staged.staging.folder)?;
+        check_stop(stop)?;
         let says = says(&staged.staging.folder)?;
         let db = staged.staging.folder.join(DB_FILE);
         if !profile_folder::is_plain_file(&db) {

@@ -15,7 +15,7 @@ static REPAIR: Mutex<()> = Mutex::new(());
 
 fn has_table(conn: &Connection, name: &str) -> Result<bool> {
     Ok(conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM main.sqlite_schema WHERE type = 'table' AND name = ?1)",
+        "SELECT EXISTS (SELECT 1 FROM main.sqlite_schema WHERE type = 'table' AND name = ?1 COLLATE NOCASE)",
         [name],
         |r| r.get(0),
     )?)
@@ -89,7 +89,7 @@ fn missing(conn: &Connection) -> Result<Vec<&'static str>> {
     ] {
         let found: bool = conn.query_row(
             "SELECT EXISTS (SELECT 1 FROM main.sqlite_schema
-             WHERE type = 'index' AND name = ?1 AND instr(sql, ?2) > 0)",
+             WHERE type = 'index' AND name = ?1 COLLATE NOCASE AND instr(lower(sql), lower(?2)) > 0)",
             [name, part],
             |r| r.get(0),
         )?;
@@ -103,7 +103,7 @@ fn missing(conn: &Connection) -> Result<Vec<&'static str>> {
 
 fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool> {
     Ok(conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1, 'main') WHERE name = ?2)",
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1, 'main') WHERE name = ?2 COLLATE NOCASE)",
         [table, column],
         |r| r.get(0),
     )?)

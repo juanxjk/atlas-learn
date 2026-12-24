@@ -12,6 +12,8 @@ export const drafts = $state({
   accepted: {} as Record<string, boolean>,
   /** Solutions begun from code that did not ship with the app: they need a tick wherever they are used. */
   foreign: {} as Record<string, boolean>,
+  /** The language a solution was written in, when it was taken into another one and not typed in since. */
+  origin: {} as Record<string, Language>,
   /** When each solution was last typed, to offer the earlier ones from the newest. */
   edited: {} as Record<string, number>,
   filter: { difficulty: "all", unsolved: false } as Filter,
@@ -38,6 +40,7 @@ export type Earlier = { key: string; language: Language };
 let stamp = 0;
 export function markEdited(key: string) {
   drafts.edited[key] = ++stamp;
+  delete drafts.origin[key];
 }
 
 /**
@@ -50,31 +53,49 @@ export function earlierDraft(profile: string, id: number, current: string, langu
   for (const [key, text] of Object.entries(drafts.source)) {
     const of = partsOf(key);
     if (key === current || of?.profile !== profile || of.id !== id) continue;
-    if (of.language !== language && offered.includes(of.language)) continue;
+    const written = drafts.origin[key] ?? of.language;
+    if (written !== language && offered.includes(written)) continue;
     if (text === of.starter) continue;
     const at = drafts.edited[key] ?? 0;
-    if (at >= newest) [found, newest] = [{ key, language: of.language }, at];
+    if (at >= newest) [found, newest] = [{ key, language: written }, at];
   }
   return found;
 }
 
-/** Makes an earlier solution the one of this code. An edited one already there takes its place, so neither is lost. */
+/**
+ * Makes an earlier solution the one of this code. An edited one already there is kept to be taken back: in the earlier
+ * one's place when both are of one language, otherwise under a key of its own language, so it is never filed as another.
+ */
 export function useEarlier(from: string, key: string, starter: string) {
   const earlier = drafts.source[from];
   const now = drafts.source[key];
   const foreign = drafts.foreign[from] === true;
-  if (now !== undefined && now !== starter) {
-    drafts.source[from] = now;
-    drafts.foreign[from] = drafts.foreign[key] === true;
-    // Last in line, so taking again goes through every earlier one.
-    drafts.edited[from] = Math.min(0, ...Object.values(drafts.edited)) - 1;
-    // A tick is for the text it was given for.
-    delete drafts.accepted[from];
-  } else dropDraft(from);
+  const to = partsOf(key)!;
+  const slot = partsOf(from)!.language;
+  const found = drafts.origin[from] ?? slot;
+  const written = drafts.origin[key] ?? to.language;
+  const displaced = now !== undefined && now !== starter;
+  const nowForeign = drafts.foreign[key] === true;
+  // Last in line, so taking again goes through every earlier one.
+  const last = Math.min(0, ...Object.values(drafts.edited)) - 1;
+  dropDraft(from);
+  if (displaced) {
+    // A seventh part makes a key nothing else has; no screen's code is filed under it.
+    const aside =
+      written === slot
+        ? from
+        : JSON.stringify(["challenge", to.profile, to.id, to.revision, written, to.starter, last]);
+    drafts.source[aside] = now;
+    drafts.starter[aside] ??= starter;
+    drafts.foreign[aside] = nowForeign;
+    drafts.edited[aside] = last;
+    delete drafts.origin[aside];
+  }
   drafts.source[key] = earlier;
   drafts.starter[key] = starter;
-  drafts.foreign[key] = foreign || drafts.foreign[key] === true;
+  drafts.foreign[key] = foreign || nowForeign;
   markEdited(key);
+  if (found !== to.language) drafts.origin[key] = found;
   delete drafts.accepted[key];
 }
 
@@ -83,12 +104,13 @@ export function dropDraft(key: string) {
   delete drafts.foreign[key];
   delete drafts.edited[key];
   delete drafts.accepted[key];
+  delete drafts.origin[key];
 }
 
 /** Drops what is kept for items that were deleted for good: nothing can show it again. */
 export function dropItemDrafts(profile: string, ids: number[]) {
   const gone = new Set(ids);
-  for (const record of [drafts.source, drafts.starter, drafts.accepted, drafts.foreign, drafts.edited]) {
+  for (const record of [drafts.source, drafts.starter, drafts.accepted, drafts.foreign, drafts.edited, drafts.origin]) {
     for (const key of Object.keys(record)) {
       const of = partsOf(key);
       if (of?.profile === profile && gone.has(of.id)) delete record[key];

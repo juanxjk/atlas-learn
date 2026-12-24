@@ -192,3 +192,16 @@ fn many_rejections_that_are_all_handled_are_not_an_error() {
     assert_eq!(out.error, None);
     assert_eq!(out.output, "30000\n");
 }
+
+#[test]
+fn running_out_of_memory_is_an_error_even_when_a_promise_handles_it() {
+    let fill = "const a = []; for (;;) a.push({ n: a.length })";
+    for source in [
+        format!("new Promise(() => {{ {fill} }}).catch(() => {{}}); console.log('end')"),
+        format!("async function f() {{ {fill} }} f().catch(() => {{}})"),
+    ] {
+        let out = run(Language::Javascript, &source, 10_000);
+        let error = out.error.clone().unwrap_or_default();
+        assert!(error.contains("out of memory"), "{source}: {out:?}");
+    }
+}

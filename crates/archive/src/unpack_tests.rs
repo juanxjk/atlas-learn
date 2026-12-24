@@ -338,3 +338,45 @@ fn packing_never_replaces_a_file_or_leaves_half_a_zip() {
     drop(made);
     assert!(!working.exists());
 }
+
+#[test]
+fn a_stopped_preview_of_a_zip_leaves_nothing_behind() {
+    let temp = temp();
+    let (store, id) = library(&temp);
+    let zip = zip_backup(&temp, &store, &id);
+    // Set after staging has begun, so it is the unpacking that sees it.
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let stopped = store.stage_with_until(Limits::default(), &stop, |into| {
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        unpack_until(&zip, into, Limits::default(), &stop)
+    });
+    assert!(stopped.unwrap_err().to_string().contains("cancelled"));
+    assert_eq!(hidden(&temp), 0);
+}
+
+/// What a crash while zipping leaves is a file the user can see, and it is never written over.
+#[test]
+fn an_unfinished_zip_is_visible_and_kept() {
+    let temp = temp();
+    let (store, id) = library(&temp);
+    let (made, parent) = store
+        .back_up_for_zip(&id, &temp.0.join("out"), "0.1.0", NOW)
+        .unwrap();
+    let left = parent.join(format!("{}.zip-unfinished", made.name));
+    fs::write(&left, "half").unwrap();
+    let written = pack(&made.folder, &made.name, &parent).unwrap();
+    assert_eq!(written, parent.join(format!("{}-2.zip", made.name)));
+    assert_eq!(fs::read(&left).unwrap(), b"half");
+    let mut names: Vec<String> = fs::read_dir(&parent)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        [
+            format!("{}-2.zip", made.name),
+            format!("{}.zip-unfinished", made.name)
+        ]
+    );
+}
