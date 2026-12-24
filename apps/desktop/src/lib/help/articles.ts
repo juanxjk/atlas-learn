@@ -6,11 +6,14 @@ export type HelpEntry = { slug: string; seeAlso: string[] };
 
 /** The articles, in the order the reader sees them. Each slug needs a file in every language and a `help.<slug>.title` key. */
 export const HELP: HelpEntry[] = [
-  { slug: "getting-started", seeAlso: ["import-from-ai", "study-and-drill"] },
+  { slug: "getting-started", seeAlso: ["import-from-ai", "organize-topics", "study-and-drill"] },
+  { slug: "organize-topics", seeAlso: ["getting-started"] },
   { slug: "write-notes", seeAlso: ["study-and-drill", "highlights"] },
   { slug: "highlights", seeAlso: ["write-notes", "study-and-drill"] },
   { slug: "video-notes", seeAlso: ["write-notes", "highlights"] },
-  { slug: "code-editor", seeAlso: ["write-notes", "profiles-and-data"] },
+  { slug: "drawings", seeAlso: ["write-notes", "organize-topics"] },
+  { slug: "code-editor", seeAlso: ["write-notes", "coding-challenges"] },
+  { slug: "coding-challenges", seeAlso: ["code-editor", "study-and-drill"] },
   { slug: "import-from-ai", seeAlso: ["profiles-and-data", "import-from-github"] },
   { slug: "import-from-github", seeAlso: ["profiles-and-data", "import-from-ai"] },
   { slug: "study-and-drill", seeAlso: ["exams"] },
