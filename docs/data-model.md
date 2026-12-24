@@ -77,7 +77,7 @@ Deleting an item or a topic moves it to the Trash (`trash.rs`). Nothing is copie
 - `restore_entry(entry, destination)` brings an entry back where it was, at the top level (topics) or into a chosen topic. When the original place is gone or too deep it changes nothing and answers `needs_destination`. A key or name taken meanwhile gets a suffix (`key-2`, `Name (2)`); a renamed challenge key is a new revision, so it loses its solved mark.
 - `purge_entries(entries)` deletes for good, all or nothing: items with their revisions, schedule, review log, exam question rows, highlight notes, learned mark and transcripts. Exam scores stay, and an unfinished exam that held a purged question has to be started again. A purged topic that still holds something trashed earlier stays, hidden, until that entry is restored or purged. Freed pages are overwritten (`secure_delete`) and the write-ahead log is truncated if no other program is reading.
 - Nothing is emptied automatically.
-- A version 3 database of an earlier development build gets these columns, tables and indexes when the app opens it, after a copy to `backups/`; no version bump. `Db::open_shared` never changes it and refuses it until the app has opened it.
+- A version 3 database of an earlier development build gets these columns, tables and indexes, and loses the unused `note_videos` table, when the app opens it, after a copy to `backups/`; no version bump. `Db::open_shared` never changes it and refuses it until the app has opened it.
 
 ## Sharing the database
 

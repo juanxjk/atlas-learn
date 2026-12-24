@@ -494,8 +494,6 @@ impl Db {
         }
         ensure_topic_position(&conn)?;
         ensure_highlight_columns(&conn)?;
-        // The one-video-per-note table of an earlier development build; nothing shipped kept data in it.
-        conn.execute_batch("DROP TABLE IF EXISTS note_videos")?;
         conn.execute_batch(MIGRATE_2_TO_3)?;
         crate::trash::repair(&conn, path.filter(|_| !copied))?;
         crate::trash::create_views(&conn)?;
