@@ -154,8 +154,8 @@
     // Whatever was deleted from under the open topic must leave its list too. A topic deleted
     // elsewhere leaves the screen alone, so a drill or an exam in progress goes on.
     const touched = gone !== undefined && (trashed === undefined || within(gone));
-    if (trashed === undefined || gone === undefined) selected = id;
-    else if (selected === gone || ancestors(topics, selected ?? 0).includes(gone)) selected = id;
+    // A deletion that does not take the open topic away leaves it open.
+    if (!deleting || gone === undefined || selected === null || selected === gone || ancestors(topics, selected).includes(gone)) selected = id;
     if (deleting) {
       removals += 1;
       if (touched) reloads += 1;
@@ -180,7 +180,8 @@
         removals += 1;
         await refresh();
         // A drill or an exam in progress is not left for the topic that came back.
-        if ((view === "drill" || view === "exam") && find(topics, selected)) return;
+        // Nor is text that was typed while the restore was running.
+        if ((view === "drill" || view === "exam" || unsaved.dirty) && find(topics, selected)) return;
         if (within(restored.id)) reloads += 1;
         selected = restored.id;
       }

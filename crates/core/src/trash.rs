@@ -55,6 +55,13 @@ fn missing(conn: &Connection) -> Result<Vec<&'static str>> {
             "DROP INDEX IF EXISTS items_key",
             "CREATE UNIQUE INDEX items_key ON items (topic_id, key) WHERE key IS NOT NULL AND trash_id IS NULL",
         ),
+        // Without it, emptying the Trash reads every item once per entry.
+        (
+            "items_trash",
+            "(trash_id)",
+            "DROP INDEX IF EXISTS items_trash",
+            "CREATE INDEX items_trash ON items (trash_id) WHERE trash_id IS NOT NULL",
+        ),
         (
             "items_topic",
             "(topic_id)",
@@ -323,7 +330,10 @@ fn restore_item(
         // Only the key changes, as for a merge: content an earlier build stored is not judged
         // again, which would leave no way to bring it back.
         let mut value: serde_json::Value = serde_json::from_str(&content)?;
-        value["key"] = new.clone().into();
+        value
+            .as_object_mut()
+            .ok_or_else(|| Error::Rejected("this entry of the Trash is damaged".into()))?
+            .insert("key".into(), new.clone().into());
         let content = serde_json::to_string(&serde_json::from_value::<Item>(value)?)?;
         let batch = crate::notes::edit_batch(tx, now)?;
         tx.execute(
