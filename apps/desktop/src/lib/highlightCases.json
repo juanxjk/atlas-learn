@@ -2287,5 +2287,148 @@
     ],
     "plain": "see ](http://w.org/a_(b)==) not== then c and ](a(b) d",
     "stripped": "see ](http://w.org/a_(b)==) not== then ==c== and ](a(b) ==d=="
+  },
+  {
+    "name": "stray bracket after a link",
+    "body": "[x](u) ==tea==)",
+    "markers": [
+      {
+        "text": "tea",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "[x](u) tea)",
+    "stripped": "[x](u) ==tea==)"
+  },
+  {
+    "name": "open bracket in an address ends at its first closer",
+    "body": "[x](u/a_() ==tea==)",
+    "markers": [
+      {
+        "text": "tea",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "[x](u/a_() tea)",
+    "stripped": "[x](u/a_() ==tea==)"
+  },
+  {
+    "name": "an address with a space and no title is no link",
+    "body": "[x](u ==tea==)",
+    "markers": [
+      {
+        "text": "tea",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "[x](u tea)",
+    "stripped": "[x](u ==tea==)"
+  },
+  {
+    "name": "no closer at all",
+    "body": "](==tea==",
+    "markers": [
+      {
+        "text": "tea",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "](tea",
+    "stripped": "](==tea=="
+  },
+  {
+    "name": "title holding a bracket",
+    "body": "[x](u \"==tea==)\") ==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "[x](u \"==tea==)\") a",
+    "stripped": "[x](u \"==tea==)\") ==a=="
+  },
+  {
+    "name": "title in single quotes",
+    "body": "[x](u '==tea==') ==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "[x](u '==tea==') a",
+    "stripped": "[x](u '==tea==') ==a=="
+  },
+  {
+    "name": "title in brackets",
+    "body": "[x](u (==tea==)) ==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "[x](u (==tea==)) a",
+    "stripped": "[x](u (==tea==)) ==a=="
+  },
+  {
+    "name": "address in angles",
+    "body": "[x]( <a ==tea==> ) ==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "[x]( <a ==tea==> ) a",
+    "stripped": "[x]( <a ==tea==> ) ==a=="
+  },
+  {
+    "name": "address with brackets two deep",
+    "body": "[x](a_(b_(c_==tea==))) ==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "[x](a_(b_(c_==tea==))) a",
+    "stripped": "[x](a_(b_(c_==tea==))) ==a=="
+  },
+  {
+    "name": "escaped quote in a title",
+    "body": "[x](u \"\\\" ==tea==\") ==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "[x](u \"\\\" ==tea==\") a",
+    "stripped": "[x](u \"\\\" ==tea==\") ==a=="
+  },
+  {
+    "name": "escaped bracket in an address",
+    "body": "[x](a\\)==tea==) ==a==",
+    "markers": [
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "[x](a\\)==tea==) a",
+    "stripped": "[x](a\\)==tea==) ==a=="
   }
 ]

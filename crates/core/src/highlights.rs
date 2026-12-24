@@ -391,22 +391,113 @@ fn formula_end(formula: &[usize], mut k: usize) -> usize {
     k
 }
 
-/// Where the `)` that closes an address starting at `from` is, taking pairs of brackets one level
-/// deep, or `None` when they do not close on the line. A second `](` ends the search, so a long run
-/// of them is read once.
-fn nested_end(s: &[char], from: usize) -> Option<usize> {
-    let mut open = false;
-    for (j, &c) in s.iter().enumerate().skip(from) {
-        match c {
-            '\n' => return None,
-            '(' if open => return None,
-            '(' => open = true,
-            ')' if open => open = false,
-            ')' => return Some(j),
-            _ => {}
+/// Where link addresses end, the twin of `linkEnds` in the interface: it reads as Marked does, an
+/// address without spaces, its brackets in pairs to any depth, or `<...>`, then an optional title.
+/// An address with a bracket left open ends at its first `)`. Every answer comes from tables filled
+/// once, so a long run of `](` is read once.
+struct LinkEnds<'a> {
+    s: &'a [char],
+    /// From each position: the next one that is no space, the next space, the next `)` of any
+    /// kind, where the address that starts there stops, and the next `>` or `<`.
+    solid: Vec<usize>,
+    space: Vec<usize>,
+    paren: Vec<usize>,
+    stop: Vec<usize>,
+    angle: Vec<usize>,
+    /// The next unescaped `"`, `'` and `)` on the line, which close a title.
+    closers: [Vec<usize>; 3],
+}
+
+impl<'a> LinkEnds<'a> {
+    fn new(s: &'a [char]) -> Self {
+        let n = s.len();
+        let table = || vec![n; n + 3];
+        let mut t = LinkEnds {
+            s,
+            solid: table(),
+            space: table(),
+            paren: table(),
+            stop: table(),
+            angle: table(),
+            closers: [table(), table(), table()],
+        };
+        let mut escaped = vec![false; n + 1];
+        for i in 1..=n {
+            escaped[i] = s[i - 1] == '\\' && !escaped[i - 1];
         }
+        for i in (0..n).rev() {
+            let c = s[i];
+            let line = c == '\n' || c == '\r';
+            let blank = is_space(c);
+            t.solid[i] = if blank && !line { t.solid[i + 1] } else { i };
+            t.space[i] = if blank { i } else { t.space[i + 1] };
+            t.paren[i] = if c == ')' { i } else { t.paren[i + 1] };
+            t.angle[i] = if line {
+                n
+            } else if c == '>' || c == '<' {
+                i
+            } else {
+                t.angle[i + 1]
+            };
+            for (closer, next) in ['"', '\'', ')'].into_iter().zip(&mut t.closers) {
+                next[i] = if line {
+                    n
+                } else if c == closer && !escaped[i] {
+                    i
+                } else {
+                    next[i + 1]
+                };
+            }
+            t.stop[i] = if blank || c == ')' {
+                i
+            } else if c == '\\' && i + 1 < n && !is_space(s[i + 1]) {
+                t.stop[i + 2]
+            } else if c == '(' && s.get(t.stop[i + 1]) == Some(&')') {
+                t.stop[t.stop[i + 1] + 1]
+            } else {
+                t.stop[i + 1]
+            };
+        }
+        t
     }
-    None
+
+    /// After the address: spaces, maybe a title, spaces and the `)`.
+    fn close(&self, after: usize) -> Option<usize> {
+        let mut i = self.solid[after];
+        if self.s.get(i) == Some(&')') {
+            return Some(i + 1);
+        }
+        if i == after {
+            return None;
+        }
+        let kind = match self.s.get(i) {
+            Some('"') => 0,
+            Some('\'') => 1,
+            Some('(') => 2,
+            _ => return None,
+        };
+        let end = self.closers[kind][i + 1];
+        if end >= self.s.len() {
+            return None;
+        }
+        i = self.solid[end + 1];
+        (self.s.get(i) == Some(&')')).then_some(i + 1)
+    }
+
+    /// For the position after a `](`: the one after the `)` that closes the link, if there is one.
+    fn end(&self, from: usize) -> Option<usize> {
+        let start = self.solid[from];
+        if self.s.get(start) == Some(&'<') {
+            let shut = self.angle[start + 1];
+            if self.s.get(shut) == Some(&'>')
+                && let Some(end) = self.close(shut + 1)
+            {
+                return Some(end);
+            }
+        }
+        self.close(self.stop[start])
+            .or_else(|| (self.paren[start] < self.space[start]).then(|| self.paren[start] + 1))
+    }
 }
 
 /// Marks an address. One that runs into a formula is an address: the formula cannot be held by a
@@ -764,29 +855,22 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>, Vec<usize>, bool) {
     }
 
     // Link addresses, `<autolinks>` and bare addresses: `==` in them is part of the address.
-    // `\]\([^)\n]*\)`
+    let links = LinkEnds::new(s);
     let mut k = 0;
     while k + 1 < n {
         if formula[k] != 0 {
             k = formula_end(&formula, k);
             continue;
         }
-        if s[k] == ']' && s[k + 1] == '(' {
-            let mut j = k + 2;
-            while j < n && s[j] != ')' && s[j] != '\n' {
-                j += 1;
+        match (s[k] == ']' && s[k + 1] == '(')
+            .then(|| links.end(k + 2))
+            .flatten()
+        {
+            Some(end) => {
+                address(&mut code, &mut formula, k, end);
+                k = end;
             }
-            if j < n && s[j] == ')' {
-                // The address may hold one level of brackets, as in `..._(film)`.
-                j = nested_end(s, k + 2).unwrap_or(j);
-                address(&mut code, &mut formula, k, j + 1);
-                k = j + 1;
-            } else {
-                // No start before `j` can find a `)` either.
-                k = j.max(k + 1);
-            }
-        } else {
-            k += 1;
+            None => k += 1,
         }
     }
     // `<[a-z][a-z0-9+.-]*:[^>\s]*>`, ignoring case.
@@ -1483,7 +1567,10 @@ mod tests {
             "==a=={blue id=abcd ".repeat(20_000),
             "==a==={".repeat(30_000),
         ];
-        for body in &hostile {
+        // A long run of link openers, with an `==` so that the note is read at all.
+        let links = ["](", "](<", "](a \"", "](a (", "](a ", "](   ", "](\\"]
+            .map(|unit| format!("{}==a==", unit.repeat(200_000 / unit.len())));
+        for body in hostile.iter().chain(&links) {
             let start = std::time::Instant::now();
             parse_markers(body);
             assert!(

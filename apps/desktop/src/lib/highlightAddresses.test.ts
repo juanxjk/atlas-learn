@@ -1,0 +1,88 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { paint, paintEvery } from "./highlightEdits";
+import { render } from "./markdown";
+import { parseMarkers } from "./highlightSyntax";
+
+const whole = (body: string) => paint(body, 0, body.length);
+const body = (edit: ReturnType<typeof paint>) => (edit.ok ? edit.body : edit.reason);
+/** The addresses a reader can follow or see as links, and how many highlights are drawn. */
+function drawn(source: string) {
+  const root = document.createElement("div");
+  root.innerHTML = render(source);
+  return { links: [...root.querySelectorAll(".md-href")].map((e) => e.textContent), marks: root.querySelectorAll("mark").length };
+}
+
+describe("highlighting next to addresses", () => {
+  it.each([
+    ["(https://a.com) now", "(https://a.com) ==now=="],
+    ["see (https://a.com) now", "==see== (https://a.com) ==now=="],
+    ['see "https://a.com" now', '==see== "https://a.com" ==now=='],
+    ["see **(https://a.com) now**", "==see== **(https://a.com) ==now**=="],
+    ["see (https://a.com). Then", "==see== (https://a.com). ==Then=="],
+    ["(see https://a.com), now", "==(see== https://a.com), ==now=="],
+    ["https://a.com/x), now", "https://a.com/x), ==now=="],
+    ["https://w.org/A_(b)<br>now", "https://w.org/A_(b)<br>==now=="],
+    ["https://a.com<br>now", "https://a.com<br>==now=="],
+    ["x https://a.com/(tea) tea", "==x== https://a.com/(tea) ==tea=="],
+    ['<a href="https://a.com">tea</a>', '==<a== href="https://a.com">==tea</a>=='],
+    ["[https://a.com](https://b.com), tea", null],
+    ["<https://a.com>, tea", null],
+  ])("paints all of %j", (source, expected) => {
+    const edit = whole(source);
+    expect(edit.ok).toBe(true);
+    if (expected) expect(body(edit)).toBe(expected);
+    else expect(body(edit)).toContain("tea==");
+  });
+
+  it.each([
+    "x https://a.com/(tea) tea",
+    "x https://a.com/a)tea tea",
+    "[x](https://a.com/a_(b_(tea))) tea",
+    "[x](https://a.com/a_(b_(c_(tea)))) tea",
+    '[x](https://a.com/tea "a) tea") tea',
+    "[x](<https://a.com/a tea>) tea",
+  ])("leaves the address of %j alone when every word is highlighted", (source) => {
+    const edit = paintEvery(source, "tea");
+    expect(body(edit)).toBe(source.replace(/tea$/, "==tea=="));
+  });
+
+  it("keeps the link as it was drawn", () => {
+    for (const source of ["(https://a.com) now", "https://a.com/x), now", "https://w.org/A_(b) now", "[x](https://a.com/a_(b_(c))) now"]) {
+      const edit = whole(source);
+      expect(edit.ok).toBe(true);
+      const after = drawn(body(edit));
+      expect(after.links).toEqual(drawn(source).links);
+      expect(after.marks).toBeGreaterThan(0);
+    }
+  });
+
+  it.each([
+    ["[x](u/a_() ==tea==)", 1],
+    ["[x](u) ==tea==)", 1],
+    ["[x](u ==tea==)", 1],
+    ["[x](u ) ==tea==)", 1],
+    ['[x](u "==tea==)") ', 0],
+    ["[x](u '==tea==') ", 0],
+    ["[x](<a ==tea==>) ", 0],
+    ["[x](a_(b_(c_==tea==))) ", 0],
+    ["[x](a_(==tea==) ", 0],
+    ["](==tea==", 1],
+  ] as const)("reads %j with %i highlight", (source, count) => {
+    expect(parseMarkers(source)).toHaveLength(count);
+  });
+
+  it.each(["](", "](<", '](a "', "](a (", "](a ", "](   ", "](\\"])("reads %j repeated quickly", (unit) => {
+    const long = (unit.repeat(Math.ceil(20_000 / unit.length)).slice(0, 19_990) + " ==a==").padEnd(20_000, " ");
+    const start = performance.now();
+    parseMarkers(long);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it("highlights every word of a line full of addresses quickly", () => {
+    const long = "tea https://a.com/(x) ".repeat(900);
+    const start = performance.now();
+    expect(paintEvery(long, "tea").ok).toBe(true);
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+});
