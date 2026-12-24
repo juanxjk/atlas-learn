@@ -105,6 +105,16 @@ pub struct ProfileStats {
 }
 
 /// The first start's notice and what could not be opened, as one text, or nothing.
+/// The agents' switches a profile gets when it is listed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Agents {
+    /// Both on, as nothing stored means.
+    Both,
+    /// Neither, until the user allows it. Used by restoring a backup.
+    #[allow(dead_code)]
+    Neither,
+}
+
 fn join(notice: Option<String>, problems: Vec<String>) -> Option<String> {
     let all: Vec<String> = notice.into_iter().chain(problems).collect();
     (!all.is_empty()).then(|| all.join("\n"))
@@ -959,25 +969,51 @@ impl Profiles {
         folder: &Path,
         fill: impl FnOnce(&mut Db) -> Result<()>,
     ) -> Result<String> {
-        let manifest = |name: &str| Manifest {
-            version: profile_folder::VERSION,
-            id: id.to_string(),
-            name: name.to_string(),
-        };
-        profile_folder::create_layout(staging, &manifest(base))?;
+        profile_folder::create_layout(
+            staging,
+            &Manifest {
+                version: profile_folder::VERSION,
+                id: id.to_string(),
+                name: base.to_string(),
+            },
+        )?;
         {
             // Closed before the profile is listed, so nothing holds its files open.
             let mut db = Db::open(&profile_folder::db_path(staging))?;
             fill(&mut db)?;
         }
+        self.list_staged(base, id, staging, folder, Agents::Both, || Ok(()))
+    }
+
+    /// Lists a folder that is ready: inside one transaction on the app database it takes a free
+    /// name, runs `ready` (which lets go of anything held in the folder and checks it), renames
+    /// `staging` to `folder` and adds the row with the agents' switches asked for. Nothing may
+    /// hold a file of `staging` open after `ready`.
+    fn list_staged(
+        &self,
+        base: &str,
+        id: &str,
+        staging: &Path,
+        folder: &Path,
+        agents: Agents,
+        ready: impl FnOnce() -> Result<()>,
+    ) -> Result<String> {
         let mut app = self.app()?;
         app.immediate(|tx| {
+            ready()?;
             let rows = app_db::list(tx)?;
             let name = free_name(&rows, base)?;
-            fs::rename(staging, folder)?;
             if name != base {
-                profile_folder::write_manifest(folder, &manifest(&name))?;
+                profile_folder::write_manifest(
+                    staging,
+                    &Manifest {
+                        version: profile_folder::VERSION,
+                        id: id.to_string(),
+                        name: name.clone(),
+                    },
+                )?;
             }
+            fs::rename(staging, folder)?;
             app_db::insert(
                 tx,
                 &Row {
@@ -988,6 +1024,9 @@ impl Profiles {
                     last_opened_at: None,
                 },
             )?;
+            if agents == Agents::Neither {
+                app_db::set_agents_access(tx, id, Some(false), Some(false))?;
+            }
             Ok(name)
         })
     }
