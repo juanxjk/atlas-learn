@@ -29,6 +29,10 @@ pub const LOCK_FILE: &str = "profile.lock";
 pub const VERSION: u64 = 1;
 const MAX_DEPTH: usize = 8;
 const MAX_FILES: usize = 10_000;
+/// Every directory entry counts towards this, whatever it is.
+const MAX_ENTRIES: usize = 20_000;
+/// The largest manifest that is read.
+pub(crate) const MAX_MANIFEST: u64 = 64 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
@@ -48,14 +52,46 @@ pub fn holds_profile(folder: &Path) -> bool {
     folder.join(DB_FILE).exists() || folder.join(MANIFEST_FILE).exists()
 }
 
+/// Opens a regular file that is not a link, for reading. `None` when it is something else, which
+/// is then never opened: opening a FIFO would wait for ever. A file swapped for a link between the
+/// check and the open is noticed where the system can tell (Unix).
+pub(crate) fn open_plain(path: &Path) -> std::io::Result<Option<fs::File>> {
+    let seen = fs::symlink_metadata(path)?;
+    if !seen.file_type().is_file() {
+        return Ok(None);
+    }
+    let file = fs::File::open(path)?;
+    let opened = file.metadata()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if (seen.dev(), seen.ino()) != (opened.dev(), opened.ino()) {
+            return Ok(None);
+        }
+    }
+    Ok(opened.is_file().then_some(file))
+}
+
+/// The bytes of a small plain file. `None` when it is not plain or is over `limit`.
+pub(crate) fn read_small(path: &Path, limit: u64) -> std::io::Result<Option<Vec<u8>>> {
+    use std::io::Read;
+    let Some(file) = open_plain(path)? else {
+        return Ok(None);
+    };
+    let mut bytes = Vec::new();
+    file.take(limit + 1).read_to_end(&mut bytes)?;
+    Ok((bytes.len() as u64 <= limit).then_some(bytes))
+}
+
 /// `None` when there is no manifest. A newer `format` is refused.
 pub fn read_manifest(folder: &Path) -> Result<Option<Manifest>> {
-    let bytes = match fs::read(folder.join(MANIFEST_FILE)) {
-        Ok(bytes) => bytes,
+    let not_a_profile = || Error::Rejected("that folder does not hold a profile".into());
+    let bytes = match read_small(&folder.join(MANIFEST_FILE), MAX_MANIFEST) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return Err(not_a_profile()),
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e.into()),
     };
-    let not_a_profile = || Error::Rejected("that folder does not hold a profile".into());
     let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| not_a_profile())?;
     let version = value.get("version").or_else(|| value.get("format"));
     if version
@@ -125,12 +161,23 @@ pub fn copy_into(
     Ok(made)
 }
 
-/// The regular files under `from`, copied. Symbolic links are skipped, never followed. The tree is
-/// walked and its limits checked before anything is copied, so a refusal is quick and leaves nothing.
+/// The regular files under `from`, copied into new files. Symbolic links are skipped, never
+/// followed, and `from` itself must be a plain folder. The tree is walked and its limits checked before anything is copied, so a refusal is quick and leaves nothing.
 fn copy_files(from: &Path, to: &Path, made: &mut Vec<PathBuf>) -> Result<()> {
     let mut folders = vec![to.to_path_buf()];
     let mut files: Vec<(PathBuf, PathBuf)> = Vec::new();
     let mut pending = vec![(from.to_path_buf(), to.to_path_buf(), 0_usize)];
+    let mut seen = 0_usize;
+    match fs::symlink_metadata(from) {
+        Ok(found) if !found.is_dir() => {
+            return Err(Error::Rejected(
+                "the files folder of this profile is not a plain folder".into(),
+            ));
+        }
+        Ok(_) => {}
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e.into()),
+    }
     while let Some((source, target, depth)) = pending.pop() {
         let entries = match fs::read_dir(&source) {
             Ok(entries) => entries,
@@ -139,6 +186,12 @@ fn copy_files(from: &Path, to: &Path, made: &mut Vec<PathBuf>) -> Result<()> {
         };
         for entry in entries {
             let entry = entry?;
+            seen += 1;
+            if seen > MAX_ENTRIES {
+                return Err(Error::Rejected(
+                    "this profile has too many files to copy".into(),
+                ));
+            }
             let kind = fs::symlink_metadata(entry.path())?.file_type();
             let destination = target.join(entry.file_name());
             if kind.is_dir() {
@@ -163,8 +216,14 @@ fn copy_files(from: &Path, to: &Path, made: &mut Vec<PathBuf>) -> Result<()> {
         fs::create_dir_all(folder)?;
     }
     for (source, destination) in files {
-        write_then_place(&destination, |temporary, _| {
-            fs::copy(&source, temporary)?;
+        write_then_place(&destination, |_, file| {
+            let Some(mut from) = open_plain(&source)? else {
+                return Err(Error::Rejected(
+                    "a file of this profile changed while it was being copied".into(),
+                ));
+            };
+            // Into a new file, so a mode such as read-only is not carried over.
+            std::io::copy(&mut from, file)?;
             Ok(())
         })?;
         made.push(destination);
@@ -267,5 +326,68 @@ pub fn lock(folder: &Path) -> Result<Option<fs::File>> {
         Ok(()) => Ok(Some(file)),
         Err(fs::TryLockError::WouldBlock) => Ok(None),
         Err(fs::TryLockError::Error(e)) => Err(e.into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(label: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!(
+            "atlas-folder-{label}-{:016x}",
+            rand::random::<u64>()
+        ));
+        fs::create_dir_all(folder.join(FILES_DIR)).unwrap();
+        folder
+    }
+
+    /// Case 33 of the backup plan: a linked `files/` or file is not followed.
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_files_folder_or_file_is_not_followed() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let (from, to, outside) = (folder("from"), folder("to"), folder("outside"));
+        fs::write(outside.join("secret"), "s").unwrap();
+        fs::write(from.join("files/plain"), "p").unwrap();
+        fs::set_permissions(from.join("files/plain"), fs::Permissions::from_mode(0o444)).unwrap();
+        symlink(outside.join("secret"), from.join("files/link")).unwrap();
+        let mut made = Vec::new();
+        copy_files(&from.join(FILES_DIR), &to.join(FILES_DIR), &mut made).unwrap();
+        assert!(!to.join("files/link").exists());
+        let copied = fs::metadata(to.join("files/plain")).unwrap();
+        assert!(!copied.permissions().readonly());
+
+        fs::remove_dir_all(from.join(FILES_DIR)).unwrap();
+        symlink(&outside, from.join(FILES_DIR)).unwrap();
+        let again = folder("again");
+        assert!(copy_files(&from.join(FILES_DIR), &again.join(FILES_DIR), &mut made).is_err());
+        assert!(!again.join("files/secret").exists());
+        for folder in [from, to, outside, again] {
+            fs::remove_dir_all(folder).unwrap();
+        }
+    }
+
+    /// Case 47: a manifest that is a link, a FIFO or too large is refused at once.
+    #[cfg(unix)]
+    #[test]
+    fn a_manifest_that_is_not_a_small_plain_file_is_refused_without_waiting() {
+        let target = folder("manifest");
+        let manifest = target.join(MANIFEST_FILE);
+        let made = std::process::Command::new("mkfifo")
+            .arg(&manifest)
+            .status()
+            .unwrap();
+        assert!(made.success());
+        assert!(read_manifest(&target).is_err());
+        fs::remove_file(&manifest).unwrap();
+        let real = target.join("real.json");
+        fs::write(&real, br#"{"version":1,"id":"default","name":"A"}"#).unwrap();
+        std::os::unix::fs::symlink(&real, &manifest).unwrap();
+        assert!(read_manifest(&target).is_err());
+        fs::remove_file(&manifest).unwrap();
+        fs::write(&manifest, vec![b' '; MAX_MANIFEST as usize + 1]).unwrap();
+        assert!(read_manifest(&target).is_err());
+        fs::remove_dir_all(target).unwrap();
     }
 }

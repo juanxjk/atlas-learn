@@ -978,6 +978,8 @@ export const en = {
   "trash.list": "In the Trash",
   "trash.challenge": "Challenge",
   "trash.confirmItems": "{items} will be deleted with review and exam history. This cannot be undone.",
+  "rejected.filesNotFolder": "The files folder of this profile is a link or a file, so it was not copied.",
+  "rejected.fileChanged": "A file of this profile changed while it was being copied.",
 } as const;
 
 /** Every entry of a dictionary, including the plural forms. */

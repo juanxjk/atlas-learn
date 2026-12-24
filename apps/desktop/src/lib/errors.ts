@@ -138,6 +138,8 @@ const REJECTED: [RegExp, Key][] = [
   [/^topics can be (?<depth>\d+) levels deep at most$/, "rejected.topicDepth"],
   [/^a topic named "(?<name>.*)" is already there; merge them instead$/s, "rejected.topicExists"],
   [/^this topic no longer exists$/, "rejected.topicGone"],
+  [/^the files folder of this profile is not a plain folder$/, "rejected.filesNotFolder"],
+  [/^a file of this profile changed while it was being copied$/, "rejected.fileChanged"],
   [/^this item no longer exists$/, "rejected.itemGone"],
   [/^this is no longer in the Trash$/, "rejected.trashGone"],
   [/^this profile cannot take any more items$/, "rejected.noMoreItems"],

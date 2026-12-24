@@ -978,4 +978,6 @@ export const es: Record<Entry, string> = {
   "trash.list": "En la Papelera",
   "trash.challenge": "Desafío",
   "trash.confirmItems": "Se eliminará para siempre {items}, con el historial de repasos y exámenes. No se puede deshacer.",
+  "rejected.filesNotFolder": "La carpeta de archivos de este perfil es un enlace o un archivo, así que no se copió.",
+  "rejected.fileChanged": "Un archivo de este perfil cambió mientras se copiaba.",
 };

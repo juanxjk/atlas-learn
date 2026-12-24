@@ -978,4 +978,6 @@ export const ptBR: Record<Entry, string> = {
   "trash.list": "Na Lixeira",
   "trash.challenge": "Desafio",
   "trash.confirmItems": "Exclusão definitiva de {items}, com o histórico de revisões e provas. Não é possível desfazer.",
+  "rejected.filesNotFolder": "A pasta de arquivos deste perfil é um link ou um arquivo, por isso não foi copiada.",
+  "rejected.fileChanged": "Um arquivo deste perfil mudou durante a cópia.",
 };
