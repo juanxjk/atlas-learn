@@ -96,6 +96,28 @@ describe("importing", () => {
     expect(document.activeElement).toBe(panel()!.querySelector("h4"));
   });
 
+  it("goes back to an empty box for another import", async () => {
+    const { box, press, panel } = await checked();
+    await press("Import 2 items");
+    await press("Import something else");
+    expect(panel()).toBeNull();
+    expect(box.value).toBe("");
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("ignores a late refusal of a check after an edit", async () => {
+    let refuse = (_: unknown) => {};
+    api.importCheck.mockImplementation(() => new Promise((_, reject) => (refuse = reject)));
+    const { type, button, target } = show();
+    type("a");
+    button("Check").click();
+    type("b");
+    refuse({ message: "old", details: [] });
+    await settle();
+    flushSync();
+    expect(target.querySelector("[role=alert]")).toBeNull();
+  });
+
   it("opens the topic that was imported into", async () => {
     const { press, openTopic } = await checked();
     await press("Import 2 items");
@@ -350,6 +372,19 @@ describe("choosing a file", () => {
     expect(target.querySelector("[role=alert]")!.textContent).toContain("could not be read");
   });
 
+  it("takes the later of two chosen files, whichever is read first", async () => {
+    const { box, choose } = show();
+    let finish = (_: ArrayBuffer) => {};
+    const slow = new File(["{}"], "a.json");
+    slow.arrayBuffer = () => new Promise((resolve) => (finish = resolve));
+    await choose(slow);
+    await choose(new File(["second"], "b.json"));
+    finish(new TextEncoder().encode("first").buffer);
+    await settle();
+    flushSync();
+    expect(box.value).toBe("second");
+  });
+
   it("does not let a slow file replace what was typed meanwhile", async () => {
     const { box, type, choose } = show();
     let finish = (_: ArrayBuffer) => {};
@@ -385,6 +420,110 @@ describe("asking your AI", () => {
     expect(chip("Hard").getAttribute("aria-pressed")).toBe("true");
     expect(chip("Any").getAttribute("aria-pressed")).toBe("false");
     expect(target.querySelector("summary")!.textContent).toContain("Hard");
+  });
+});
+
+describe("while an import runs", () => {
+  const running = async () => {
+    let answer = (_: unknown) => {};
+    let refuse = (_: unknown) => {};
+    api.importContent.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          answer = resolve;
+          refuse = reject;
+        }),
+    );
+    const screen = await checked();
+    screen.button("Import 2 items").click();
+    flushSync();
+    const finish = async (done: () => void) => {
+      done();
+      await settle();
+      flushSync();
+    };
+    return { ...screen, succeed: () => finish(() => answer(REPORT)), fail: (code = "other") => finish(() => refuse({ message: "raw", code, details: [] })) };
+  };
+
+  it("says so, until it succeeds or is refused", async () => {
+    for (const end of ["succeed", "fail"] as const) {
+      const screen = await running();
+      expect(unsaved.importing).toBe(true);
+      await screen[end]();
+      expect(unsaved.importing).toBe(false);
+    }
+  });
+
+  it("does not say so while only checking", async () => {
+    api.importCheck.mockImplementation(() => new Promise(() => {}));
+    const { type, button } = show();
+    type("{}");
+    button("Check").click();
+    flushSync();
+    expect(unsaved.importing).toBe(false);
+  });
+
+  it("stops saying so when the screen is left, and a late answer leaves the next screen's flag", async () => {
+    const screen = await running();
+    unmount(mounted.pop()!);
+    expect(unsaved.importing).toBe(false);
+    unsaved.importing = true;
+    await screen.succeed();
+    expect(unsaved.importing).toBe(true);
+    unsaved.importing = false;
+  });
+
+  it("leaves the next screen's flag alone when a late refusal arrives", async () => {
+    const screen = await running();
+    unmount(mounted.pop()!);
+    unsaved.importing = true;
+    await screen.fail();
+    expect(unsaved.importing).toBe(true);
+    unsaved.importing = false;
+  });
+
+  it("asks about leaving with an emptied box, until the import ends", async () => {
+    for (const end of ["succeed", "fail"] as const) {
+      const screen = await running();
+      screen.type("");
+      const away = vi.fn();
+      leave(away);
+      expect(away).not.toHaveBeenCalled();
+      expect(unsaved.pending).not.toBeNull();
+      await screen[end]();
+      expect(unsaved.pending).toBeNull();
+    }
+  });
+
+  it("keeps text typed meanwhile when it succeeds", async () => {
+    const screen = await running();
+    screen.type("newer");
+    await screen.succeed();
+    expect(screen.box.value).toBe("newer");
+  });
+
+  it("drops a question about leaving once nothing is left to lose", async () => {
+    const screen = await running();
+    const away = vi.fn();
+    leave(away);
+    await screen.succeed();
+    expect(unsaved.pending).toBeNull();
+    expect(away).not.toHaveBeenCalled();
+  });
+
+  it("shows a refusal and keeps the text", async () => {
+    const screen = await running();
+    await screen.fail();
+    expect(screen.target.querySelector("[role=alert]")!.textContent).toContain("raw");
+    expect(screen.box.value).toBe("{}");
+  });
+
+  it("says nothing was imported when the check after a change fails too", async () => {
+    const screen = await running();
+    api.importCheck.mockRejectedValue({ message: "broken", details: [] });
+    await screen.fail("changed_since_check");
+    expect(screen.target.textContent).toContain("Nothing was imported.");
+    expect(screen.target.textContent).toContain("broken");
   });
 });
 

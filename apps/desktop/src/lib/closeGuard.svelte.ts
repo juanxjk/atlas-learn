@@ -5,7 +5,7 @@ import { drafts } from "./drafts.svelte";
 import { scratch, STARTER, type Language } from "./scratch.svelte";
 import { unsaved } from "./unsaved.svelte";
 
-export type Loss = "editor" | "import" | "scratchpad" | "challenges";
+export type Loss = "editor" | "import" | "importing" | "scratchpad" | "challenges";
 
 export const closing = $state({ asked: false, error: "" });
 
@@ -14,7 +14,8 @@ export function losses(): Loss[] {
   try {
     const lost: Loss[] = [];
     if (unsaved.dirty) lost.push("editor");
-    if (unsaved.pasted) lost.push("import");
+    if (unsaved.importing) lost.push("importing");
+    else if (unsaved.pasted) lost.push("import");
     const languages = Object.keys(STARTER) as Language[];
     if (languages.some((l) => changed(scratch.source[l], STARTER[l], scratch.clean[l]))) lost.push("scratchpad");
     if (Object.entries(drafts.source).some(([key, text]) => changed(text, drafts.starter[key] ?? ""))) lost.push("challenges");
