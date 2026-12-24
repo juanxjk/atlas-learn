@@ -5,7 +5,7 @@
 //!
 //! **A change to the schema in `db.rs` must be accepted here too.**
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rusqlite::Connection;
 
@@ -215,20 +215,33 @@ fn columns(conn: &Connection, table: &str) -> Result<HashMap<String, Column>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// The foreign keys of a table, each whole: a key over two columns is not two keys over one.
 fn foreign_keys(conn: &Connection, table: &str) -> Result<HashSet<String>> {
     let mut statement = conn.prepare(&format!("PRAGMA main.foreign_key_list(\"{table}\")"))?;
     let rows = statement.query_map([], |r| {
-        Ok(format!(
-            "{} {} {:?} {} {}",
-            r.get::<_, String>("table")?,
-            r.get::<_, String>("from")?,
-            r.get::<_, Option<String>>("to")?,
-            r.get::<_, String>("on_update")?,
-            r.get::<_, String>("on_delete")?,
-        )
-        .to_ascii_lowercase())
+        Ok((
+            r.get::<_, i64>("id")?,
+            r.get::<_, i64>("seq")?,
+            format!(
+                "{} {} {:?} {} {}",
+                r.get::<_, String>("table")?,
+                r.get::<_, String>("from")?,
+                r.get::<_, Option<String>>("to")?,
+                r.get::<_, String>("on_update")?,
+                r.get::<_, String>("on_delete")?,
+            )
+            .to_ascii_lowercase(),
+        ))
     })?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    let mut keys: BTreeMap<i64, BTreeMap<i64, String>> = BTreeMap::new();
+    for row in rows {
+        let (id, seq, part) = row?;
+        keys.entry(id).or_default().insert(seq, part);
+    }
+    Ok(keys
+        .into_values()
+        .map(|parts| parts.into_values().collect::<Vec<_>>().join(", "))
+        .collect())
 }
 
 struct Object {

@@ -138,6 +138,16 @@ fn anything_the_app_did_not_write_is_refused() {
         ),
         ("missing table", with("DROP TABLE exam_questions;")),
         (
+            "split key",
+            format!(
+                "{SCHEMA} {}",
+                OLD_HIGHLIGHTS.replace(
+                    "FOREIGN KEY (item_id, norm) REFERENCES note_phrases(item_id, norm)",
+                    "FOREIGN KEY (item_id) REFERENCES note_phrases(item_id)",
+                )
+            ),
+        ),
+        (
             "rule on the sequence",
             with(
                 "PRAGMA writable_schema = ON;
