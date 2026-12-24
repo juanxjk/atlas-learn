@@ -35,6 +35,8 @@ You can also choose **Skip** to leave an item for later. It comes back at the en
 
 The app uses your answers to decide when to show each item again.
 
+A day brings at most 20 items you have never studied, so a large import does not arrive all at once. Notes are for reading and are not drilled.
+
 ## Mark items as learned
 
 - On a note, card or question, press the round button **Mark as learned**. It is dimmed and listed last, and you can hide learned items with the box above the list.

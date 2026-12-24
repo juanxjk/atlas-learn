@@ -11,7 +11,7 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 
 - Uma seleção que começa ou termina no meio de uma palavra leva a palavra inteira, e uma vírgula, um ponto, uma interrogação, um parêntese ou uma aspa que encosta nela também é incluída, e uma que cruza parágrafos, itens de lista ou células de tabela destaca cada linha separadamente. Uma linha com um nome em negrito é um só destaque.
 - Um destaque com nota mostra um pequeno selo redondo com três pontos no canto e fica sublinhado; a nota aparece quando você passa o mouse sobre ele.
-- Destacar muda o texto da nota, então fica salvo com a nota, e cada mudança é uma versão no histórico dela. Se a nota mudou em outro lugar nesse meio tempo, o destaque é recusado em vez de sobrescrevê-la.
+- Destacar muda o texto da nota, então fica salvo com a nota. Se a nota mudou em outro lugar nesse meio tempo, o destaque é recusado em vez de sobrescrevê-la.
 - Você também pode destacar na aba **Prévia** enquanto edita, mesmo antes de salvar.
 - Pintar por cima de um destaque mantém a nota, o status e o cartão no novo. Se você pintar por cima de vários que os têm, o app pergunta antes.
 - Um destaque pode incluir fórmulas de uma linha de texto: selecione passando por elas, ou selecione uma sozinha. Uma seleção que começa ou termina dentro de uma fórmula pega a fórmula inteira.
@@ -56,6 +56,7 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 ## Veja todas as suas palavras
 
 - Escolha **Ferramentas de estudo** na barra lateral e depois **Destaques** para ver todos os destaques de todas as suas notas, com a nota e o status de aprendizado. Cada destaque é uma linha, então uma palavra destacada em vários lugares aparece uma vez para cada um. Escolha uma aba para ver **Todos**, **A aprender**, **Já sei** ou **Sem status**, filtre por palavra ou nota, e escolha o título de uma nota para abri-la ou seu tópico para abrir o tópico.
+- Na aba **A aprender**, o botão Criar cartões faz um cartão para cada palavra mostrada que tem nota e ainda não tem cartão, com a palavra na frente e a nota no verso. Para a frente levar também a frase, crie os cartões pela nota.
 
 ## Quando você edita o texto
 
@@ -64,7 +65,7 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 
 ## Copie sua nota
 
-- As notas que você escreve nos destaques ficam separadas do texto, então nunca saem junto com uma cópia, uma exportação ou uma busca. Escolha **Copiar como Markdown**, o botão ao lado de **Editar** abaixo da nota, para copiar o Markdown da nota com os destaques e as cores.
+- As notas que você escreve nos destaques ficam separadas do texto, então nunca saem junto com uma cópia, um estudo compartilhado ou uma busca. Um backup do perfil as guarda. Escolha **Copiar como Markdown**, o botão ao lado de **Editar** abaixo da nota, para copiar o Markdown da nota com os destaques e as cores.
 
 ## Bom saber
 

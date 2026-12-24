@@ -5,11 +5,11 @@ Você pode pedir a um agente de IA, como um chatbot, que prepare material de est
 ## Pergunte à sua IA
 
 1. Escolha **Importar** na barra lateral.
-2. Em **1. Pergunte à sua IA**, descreva o material que você quer e escolha uma categoria.
-3. Abra **Mais opções** se quiser definir o idioma, a dificuldade ou quantos itens vai receber.
+2. Em **1. Pergunte à sua IA**, cole seu texto ou digite o assunto em **Material para importar** e escolha uma categoria.
+3. Abra **Mais opções** se quiser dizer se é um assunto ou um texto, ou definir o idioma, a dificuldade, quantos itens vai receber ou, para desafios de programação, o **Código inicial**.
 4. Escolha **Copiar instruções**, cole-as no seu agente de IA e envie.
 
-Para colocar o material em um tópico novo, escolha essa opção na lista de tópicos e digite o nome.
+Para colocar o material em um tópico novo, escolha essa opção na lista de tópicos e digite o nome. O botão **Importar** no alto de um tópico abre esta tela com esse tópico já escolhido.
 
 Para novos desafios de programação, escolha **Novos desafios de programação com IA** na página Desafios de programação (em Ferramentas de estudo): a mesma tela abre com a categoria Desafios de programação escolhida. Antes de executar um desafio feito assim, leia o código e marque que leu.
 
@@ -19,6 +19,7 @@ Para novos desafios de programação, escolha **Novos desafios de programação 
 2. Cole na caixa em **2. Traga a resposta** ou use **Escolher arquivo**.
 3. Escolha **Verificar**. Nada é salvo ainda.
 4. Veja para onde os itens vão e o que mudaria, depois escolha o botão **Importar** que mostra quantos itens ele importa.
+5. Depois, escolha **Abrir tópico** para ver os itens.
 
 ## Bom saber
 
@@ -27,4 +28,6 @@ Para novos desafios de programação, escolha **Novos desafios de programação 
 - Se itens forem substituídos, você precisa marcar uma caixa antes. Substituir sobrescreve suas mudanças e pode excluir as anotações, o estado de aprendizado e as ligações com cartões dos destaques, e a marca de resolvido dos desafios. Não dá para desfazer.
 - Se seus dados mudarem enquanto você olha, nada é importado e você vê uma nova verificação.
 - Se uma resposta for recusada, **Copiar pedido de correção para a sua IA** dá uma mensagem que pede uma corrigida.
+- Se a resposta reusar a chave de um item de outro tipo, **Importar** fica desligado até as chaves serem mudadas.
+- Um arquivo escolhido pode ter até 5 MB.
 - O material de estudo é salvo no idioma em que foi escrito.

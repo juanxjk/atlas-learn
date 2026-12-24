@@ -846,6 +846,8 @@ export const es: Record<Entry, string> = {
   "help.code-editor.title": "Escribe y ejecuta código",
   "help.organize-topics.title": "Organiza tus temas",
   "help.drawings.title": "Dibujos",
+  "help.trash.title": "Eliminar y restaurar",
+  "help.settings.title": "Ajustes y Acerca de",
   "help.coding-challenges.title": "Resuelve desafíos de programación",
   "drill.skip": "Omitir",
   "drill.keys.skip": "S omite este por ahora.",

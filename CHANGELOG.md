@@ -13,6 +13,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 - Back up a profile to a zip file or folder, and restore it as a new profile. The backup format can still change before the first release.
 - Help guides on organizing topics, drawings and coding challenges, and the other guides are brought up to date.
+- Help guides on deleting and restoring, and on Settings and About; the other guides are corrected to match the app.
 - New challenges from AI on the Challenges page, and AI agents connected directly (MCP) can add coding challenges. Their code runs only after you say you read it.
 - Each exam now keeps its settings (topics, number of questions, learned ones included), ready for a later score history.
 - A security policy, install steps for the unsigned installers and checksum files for each installer build.
