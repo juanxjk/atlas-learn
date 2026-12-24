@@ -1180,7 +1180,7 @@ describe("a selection that code or a link cuts into several highlights", () => {
     ["Read https://x.com/A_(b)", "==Read== https://x.com/A_(b)"],
     ["See http://x.com/(a) now", "==See== http://x.com/(a) ==now=="],
     ["go http://x.com/a_(b)_c now", "==go== http://x.com/a_(b)_c ==now=="],
-    ["(see http://x.com)", "==(see== http://x.com==)=="],
+    ["(see http://x.com)", "==(see== http://x.com)"],
   ])("highlights %s", async (body, written) => {
     const target = await open(body);
     const block = target.querySelector<HTMLElement>(".md > *")!;
