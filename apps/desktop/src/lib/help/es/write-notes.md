@@ -4,7 +4,9 @@
 
 1. Abre un tema y elige **Nueva nota**.
 2. Escribe un título y el texto. Las notas usan Markdown, y las fórmulas van entre signos `$`.
-3. Elige **Guardar**.
+3. Elige **Guardar**, o pulsa `Cmd+S` (Mac) o `Ctrl+S` (Windows y Linux). `Esc` cancela cuando no estás escribiendo en un campo.
+
+Los botones sobre el texto añaden **Negrita**, **Cursiva**, **Encabezado**, **Lista**, **Código** y **Fórmula**, y **Bloque de código…** añade un bloque en el lenguaje que elijas.
 
 ## Dejar el título vacío
 
@@ -17,7 +19,7 @@ Puedes omitir el título. La nota se llamará como la primera línea de su texto
 
 ## Etiquetas
 
-- Añade etiquetas separadas por comas. Aparecen como pequeñas etiquetas en la nota cuando lees un tema.
+- Escribe una etiqueta y pulsa `Enter` o una coma para añadirla. Pulsa la cruz de una etiqueta, o `Backspace` en el campo vacío, para quitarla. Las etiquetas aparecen como pequeñas marcas en la nota cuando lees un tema.
 
 ## Código en una nota
 

@@ -5,9 +5,11 @@ A profile is a separate place for your study material. Use one for each person o
 ## Work with profiles
 
 - Open **Manage profiles** from the profile switcher to see all of them.
-- Choose **New profile**, type a name and choose **Create**. A new profile starts empty and opens right away.
+- Choose **New profile**, type a name and choose **Create**. A new profile starts empty and opens right away. To keep its files somewhere else, first use **Choose where to keep it…**.
+- Choose **Open a profile folder…** to add a profile you already have in a folder.
+- Use the pencil on a profile to **Rename** it. **Remove from list** takes it off the list, and its folder and files stay where they are. The open profile cannot be removed.
 - Choose **Switch** to open another profile.
-- Choose **Set as default** to open a profile every time the app starts.
+- Press the star on a profile (**Set as default**) to open it every time the app starts.
 
 ## Your data
 

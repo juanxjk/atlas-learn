@@ -27,18 +27,24 @@ Each challenge is added to the topic shown above it. One marked **In your librar
 
 Drill shows you the items that are due for review.
 
-1. Start a session with **Start**.
-2. Read the card, then choose **Show answer**.
-3. Tell the app how it went: **Again** if you missed it, **Good** if you knew it.
+1. Open a topic and choose Drill. The session starts at once and takes in the subtopics. If some items are learned, choose **Start** first.
+2. For a card, choose **Show answer**. For a question, pick an option, then choose **Answer**, or **I guessed** if you were not sure.
+3. After a card, tell the app how it went: **Again** if you missed it, **Good** if you knew it. After a question, read why and choose **Next**.
 
 You can also choose **Skip** to leave an item for later. It comes back at the end of the session, and nothing is recorded for it.
 
 The app uses your answers to decide when to show each item again.
 
+## Mark items as learned
+
+- On a note, card or question, press the round button **Mark as learned**. It is dimmed and listed last, and you can hide learned items with the box above the list.
+- Drills and exams leave learned items out, unless you tick **Include learned items**.
+- Press **Study again** on the item to bring it back. If you edit a learned item, the app asks whether to study it again.
+
 ## Tips
 
 - Short, regular sessions work better than one long one.
-- Keys are shown next to the buttons, so you can drill without the mouse.
+- With the keyboard: `Space` or `Enter` shows the answer, `1` is Again and `2` is Good, `1` to `6` pick an option, `G` means you guessed and `S` skips.
 
 ## Deleted items
 

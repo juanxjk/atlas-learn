@@ -2,7 +2,7 @@
 
 ## Onde escrever código
 
-- O **Rascunho** na barra lateral é uma página livre para testar um script. O que você escreve ali fica até você fechar o app, e só é salvo quando você aperta **Salvar em um tópico**. Se você alterou o texto e fechar o app, ele pergunta antes.
+- O **Rascunho**, em **Ferramentas de estudo** na barra lateral, é uma página livre para testar um script. O que você escreve ali fica até você fechar o app. Para guardar, aperte **Salvar em um tópico** e escolha o **Tópico**, o **Título** e o **Nome do arquivo**. Se você alterou o texto e fechar o app, ele pergunta antes.
 - **Novo código** em um tópico guarda código junto das suas notas. Um item de código pode ter até 20 arquivos.
 
 ## Execute
@@ -38,3 +38,4 @@
 - Aperte **Adicionar arquivo** para outro arquivo. Dê um duplo clique em uma aba, ou aperte `F2`, para renomeá-la. Use a cruz ao lado de uma aba, ou aperte `Delete` nela, para fechá-la. O app pergunta antes, e nada é definitivo até você salvar.
 - **Ocultar detalhes** recolhe o título, a descrição e as tags para dar mais espaço ao código, e **Mostrar detalhes** os traz de volta.
 - Embaixo do editor você vê a linguagem, a linha e a coluna, o tamanho e um interruptor **Quebrar linhas**. Aperte Cmd ou Ctrl com + ou - dentro do editor para mudar o tamanho do texto.
+- Aperte Cmd ou Ctrl + F dentro do editor para buscar, e Tab para indentar. Para sair do editor pelo teclado, aperte Esc e depois Tab.

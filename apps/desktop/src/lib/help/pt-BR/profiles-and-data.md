@@ -5,9 +5,11 @@ Um perfil é um lugar separado para o seu material de estudo. Use um para cada p
 ## Trabalhe com perfis
 
 - Abra **Gerenciar perfis** no seletor de perfil para ver todos eles.
-- Escolha **Novo perfil**, digite um nome e escolha **Criar**. Um perfil novo começa vazio e abre na hora.
+- Escolha **Novo perfil**, digite um nome e escolha **Criar**. Um perfil novo começa vazio e abre na hora. Para guardar os arquivos em outro lugar, use antes **Escolher onde guardar…**.
+- Escolha **Abrir uma pasta de perfil…** para adicionar um perfil que você já tem em uma pasta.
+- Use o lápis de um perfil para **Renomear**. **Remover da lista** tira o perfil da lista, e a pasta e os arquivos ficam onde estão. O perfil aberto não pode ser removido.
 - Escolha **Trocar** para abrir outro perfil.
-- Escolha **Definir como padrão** para abrir um perfil toda vez que o app iniciar.
+- Aperte a estrela de um perfil (**Definir como padrão**) para abri-lo toda vez que o app iniciar.
 
 ## Seus dados
 
