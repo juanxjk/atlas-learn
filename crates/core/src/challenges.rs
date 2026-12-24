@@ -308,7 +308,8 @@ mod tests {
     #[test]
     fn undo_names_the_items_it_removed() {
         let mut db = Db::in_memory().unwrap();
-        db.import(&payload(FIRST), "mcp:test", options(), 1).unwrap();
+        db.import(&payload(FIRST), "mcp:test", options(), 1)
+            .unwrap();
         let id = db.challenges().unwrap()[0].id;
         let batch = db.agent_batches().unwrap()[0].id;
         assert_eq!(db.undo_batch(batch).unwrap().removed_items, [id]);
