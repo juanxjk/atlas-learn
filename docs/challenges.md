@@ -71,4 +71,4 @@ Planned: saving solutions (this needs a new table). Not planned yet: Python, cus
 
 ## Deleting a challenge
 
-A challenge in the [Trash](data-model.md#trash) cannot be opened, run or submitted. Restoring it brings back its solved mark; deleting it permanently also drops the unsaved solution the screen kept. A restore that has to rename its key is a new revision, so the solved mark and unsaved solution are gone.
+A challenge in the [Trash](data-model.md#trash) cannot be opened, run or submitted. Restoring it brings back its solved mark; deleting it permanently also drops the unsaved solution the screen kept. A restore that has to rename its key is a new revision, so the solved mark is gone and the unsaved solution is offered as an earlier one.

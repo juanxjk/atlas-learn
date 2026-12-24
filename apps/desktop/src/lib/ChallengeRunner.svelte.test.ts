@@ -58,6 +58,7 @@ beforeEach(() => {
   drafts.accepted = {};
   drafts.starter = {};
   drafts.foreign = {};
+  drafts.edited = {};
 });
 afterEach(() => {
   for (const m of mounted.splice(0)) unmount(m);
@@ -211,6 +212,73 @@ describe("challenge page", () => {
     button(target, "Use my earlier code")!.click();
     await settle();
     expect(button(target, "Run examples")!.disabled).toBe(true);
+  });
+
+  /** Opens the page again on another version of the challenge. */
+  async function reopen(over: Partial<Challenge>) {
+    for (const m of mounted.splice(0)) unmount(m);
+    document.body.innerHTML = "";
+    challenge = { ...base, shipped: false, ...over };
+    return open();
+  }
+  const tick = (target: HTMLElement) => {
+    target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    flushSync();
+  };
+  const type = (target: HTMLElement, text: string) => {
+    view(target).dispatch({ changes: { from: 0, insert: text } });
+    flushSync();
+  };
+  const press = async (target: HTMLElement, label: string) => {
+    button(target, label)!.click();
+    await settle();
+  };
+  const second = { revision: 2, starter: { lua: "theirs2()\n" } };
+  const first = { revision: 1, starter: { lua: "theirs1()\n" } };
+
+  it("never keeps a tick for code it was not given for: after Reset", async () => {
+    type(await open(), "-- mine\n");
+    const target = await reopen(second);
+    await press(target, "Use my earlier code");
+    tick(target);
+    await press(target, "Reset");
+    await press(target, "Discard my code?");
+    expect(button(target, "Run examples")!.disabled).toBe(true);
+  });
+
+  it("never keeps a tick for code it was not given for: after a swap and an undo", async () => {
+    let target = await reopen(first);
+    tick(target);
+    type(target, "-- one\n");
+    target = await reopen(second);
+    type(target, "-- two\n");
+    await press(target, "Use my earlier code");
+    target = await reopen(first);
+    expect(button(target, "Run examples")!.disabled).toBe(true);
+  });
+
+  it("never keeps a tick for code it was not given for: after taking one and an undo", async () => {
+    type(await open(), "-- mine\n");
+    let target = await reopen(second);
+    await press(target, "Use my earlier code");
+    tick(target);
+    target = await reopen({ revision: 3, starter: { lua: "theirs3()\n" } });
+    await press(target, "Use my earlier code");
+    target = await reopen(second);
+    expect(button(target, "Run examples")!.disabled).toBe(true);
+  });
+
+  it("goes through every earlier solution", async () => {
+    type(await open(), "-- v1\n");
+    type(await reopen({ revision: 2 }), "-- v2\n");
+    const target = await reopen({ revision: 3 });
+    type(target, "-- v3\n");
+    const seen = new Set<string>();
+    for (let i = 0; i < 2; i++) {
+      await press(target, "Use my earlier code");
+      seen.add(view(target).state.doc.toString().split("\n")[0]);
+    }
+    expect([...seen]).toEqual(["-- v2", "-- v1"]);
   });
 
   it("warns about starter code with invisible characters", async () => {

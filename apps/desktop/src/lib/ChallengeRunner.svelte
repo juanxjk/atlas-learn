@@ -5,7 +5,7 @@
   import { onDestroy, onMount } from "svelte";
   import { failure, type Challenge, type ChallengeRun, type Language } from "./api";
   import { useApi } from "./context";
-  import { draftKey, drafts, dropDraft, earlierDraft, useEarlier } from "./drafts.svelte";
+  import { draftKey, drafts, dropDraft, earlierDraft, markEdited, useEarlier } from "./drafts.svelte";
   import { codeSpans, t } from "./i18n.svelte";
   import { difficultyText, formatTime, statusText, summary } from "./judging";
   import CallText from "./CallText.svelte";
@@ -80,6 +80,7 @@
     drafts.language = next;
     result = null;
     resetting = false;
+    discarding = false;
   }
 
   function reset() {
@@ -96,6 +97,7 @@
     useEarlier(earlier.key, key, starter);
     result = null;
     discarding = false;
+    resetting = false;
     version += 1;
     setTimeout(() => document.querySelector<HTMLElement>(".solution .cm-content")?.focus(), 0);
   }
@@ -173,6 +175,7 @@
             change={(text) => {
               drafts.source[key] = text;
               drafts.starter[key] = starter;
+              markEdited(key);
               if (!challenge!.shipped) drafts.foreign[key] = true;
             }}
             {session}
