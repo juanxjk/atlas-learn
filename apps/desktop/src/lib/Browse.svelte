@@ -17,6 +17,7 @@
   import DrawingEditor from "./DrawingEditor.svelte";
   import DrawingPreview from "./DrawingPreview.svelte";
   import ItemEditor from "./ItemEditor.svelte";
+  import { blankItem } from "./itemDraft";
   import LearnedButton from "./LearnedButton.svelte";
   import { ITEM_ICONS } from "./itemIcons";
   import { stripIds } from "./highlightSyntax";
@@ -53,8 +54,8 @@
   } = $props();
   let items = $state<Item[] | null>(null);
   let error = $state("");
-  /** The item being edited, "new" for a new note, or nothing. */
-  let editing = $state<Item | "new" | null>(null);
+  /** The item being edited, "new" for a new note, the type of a new card or question, or nothing. */
+  let editing = $state<Item | "new" | "card" | "multiple_choice" | null>(null);
   /** A drawing being edited (loaded with its scene), or "new". */
   let drawing = $state<Drawing | "new" | null>(null);
 
@@ -290,9 +291,9 @@
   let askReset = $state<Item | null>(null);
 
   function close(saved: boolean) {
-    const edited = editing !== "new" ? editing : null;
+    const edited = typeof editing === "object" ? editing : null;
     // A new item must not be saved out of sight.
-    if (saved && (editing === "new" || drawing === "new" || code === "new")) clearFilter();
+    if (saved && (typeof editing === "string" || drawing === "new" || code === "new")) clearFilter();
     editing = null;
     drawing = null;
     code = null;
@@ -343,6 +344,8 @@
   <CodeItemEditor {topic} item={code === "new" ? null : code} files={codeFiles ?? undefined} {close} />
 {:else if drawing}
   <DrawingEditor {topic} drawing={drawing === "new" ? null : drawing} {close} />
+{:else if editing === "card" || editing === "multiple_choice"}
+  <ItemEditor item={{ topic, content: blankItem(editing) }} {close} />
 {:else if editing && editing !== "new" && (editing.content.type === "card" || editing.content.type === "multiple_choice")}
   <ItemEditor item={{ ...editing, content: editing.content }} {close} />
 {:else if editing}
@@ -350,6 +353,8 @@
 {:else}
 <div class="actions flex-wrap !justify-start">
   <button class="btn" onclick={() => (editing = "new")}><FilePlus size={16} /> {t("browse.newNote")}</button>
+  <button class="btn" onclick={() => (editing = "card")}><ITEM_ICONS.card size={16} /> {t("browse.newCard")}</button>
+  <button class="btn" onclick={() => (editing = "multiple_choice")}><ITEM_ICONS.multiple_choice size={16} /> {t("browse.newQuestion")}</button>
   <button class="btn" onclick={() => (code = "new")}><FileCode size={16} /> {t("browse.newCode")}</button>
   <button class="btn" onclick={() => (drawing = "new")}><PenLine size={16} /> {t("browse.newDrawing")}</button>
   <label class="btn cursor-pointer">

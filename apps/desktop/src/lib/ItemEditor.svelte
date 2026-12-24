@@ -16,7 +16,11 @@
   let {
     item,
     close,
-  }: { item: { id: number; revision: number; content: Editable }; close: (saved: boolean) => void } = $props();
+  }: {
+    /** A stored item to edit, or the topic and blank content of a new one. */
+    item: { id: number; revision: number; content: Editable } | { topic: number; content: Editable };
+    close: (saved: boolean) => void;
+  } = $props();
 
   // The editor works on a copy taken when it opens.
   // svelte-ignore state_referenced_locally
@@ -45,10 +49,14 @@
   }
 
   async function save() {
+    // A second press while the first is saving must not make a second item.
+    if (busy) return;
     busy = true;
     problem = null;
     try {
-      await api.updateItem(start.id, start.revision, fromDraft(draft, start.content));
+      const content = fromDraft(draft, start.content);
+      if ("topic" in start) await api.createItem(start.topic, content);
+      else await api.updateItem(start.id, start.revision, content);
       unsaved.dirty = false;
       close(true);
     } catch (e) {
@@ -59,8 +67,8 @@
 </script>
 
 <article class="panel" bind:this={form}>
-  <h3>{card ? t("item.editCard") : t("item.editQuestion")}</h3>
-  <p class="text-muted text-[.8rem]">{t("item.hint")}</p>
+  <h3>{t("topic" in start ? (card ? "browse.newCard" : "browse.newQuestion") : card ? "item.editCard" : "item.editQuestion")}</h3>
+  <p class="text-muted text-[.8rem]">{t("topic" in start ? "item.newHint" : "item.hint")}</p>
   {#if card}
     <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
       <label>{t("item.front")} <textarea class="field font-mono text-[.85rem]" rows="5" bind:value={draft.front}></textarea></label>

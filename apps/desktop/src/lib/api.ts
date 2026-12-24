@@ -348,6 +348,7 @@ export const apiFor = (profile: string) => ({
     invoke<number>("update_drawing", { profile, id, revision, title, scene }),
   updateItem: (id: number, revision: number, item: Editable | CodeContent) =>
     invoke<number>("update_item", { profile, id, revision, item }),
+  createItem: (topic: number, item: Editable) => invoke<number>("create_item", { profile, topic, item }),
   codeItem: (id: number) => invoke<CodeItem>("code_item", { profile, id }),
   /**
    * Whether every version of a note came from the app or its examples, so its code runs without the tick. False when
