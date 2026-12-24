@@ -1,11 +1,20 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { draftKey, drafts, dropItemDrafts } from "./drafts.svelte";
+import { draftKey, drafts, dropItemDrafts, earlierDraft, markEdited, useEarlier } from "./drafts.svelte";
 
 beforeEach(() => {
   drafts.source = {};
   drafts.starter = {};
   drafts.accepted = {};
+  drafts.foreign = {};
+  drafts.edited = {};
+  drafts.origin = {};
 });
+
+function type(key: string, text: string, starter: string) {
+  drafts.source[key] = text;
+  drafts.starter[key] = starter;
+  markEdited(key);
+}
 
 describe("challenge drafts", () => {
   // Found in review: these two share a 53-bit hash, so a key built from one carried the tick over to the other.
@@ -23,5 +32,46 @@ describe("challenge drafts", () => {
     dropItemDrafts("p", [5]);
     expect(Object.keys(drafts.accepted)).toEqual(kept);
     expect(drafts.source).toEqual({});
+  });
+
+  it("never files a solution under another language when taking code of a language that is gone", () => {
+    const lua = draftKey("p", 5, 1, "lua", "old");
+    const js = draftKey("p", 5, 2, "javascript", "new");
+    type(lua, "lua code", "old");
+    type(js, "js code", "new");
+    useEarlier(lua, js, "new");
+    expect(drafts.source[js]).toBe("lua code");
+    // The JavaScript text is offered as JavaScript, and nothing of it is left in a Lua slot.
+    const back = earlierDraft("p", 5, js, "javascript", ["javascript"])!;
+    expect(back.language).toBe("javascript");
+    expect(drafts.source[back.key]).toBe("js code");
+    expect(Object.entries(drafts.source).filter(([k]) => JSON.parse(k)[4] === "lua")).toEqual([]);
+    // Taking it back returns the untouched Lua text to Lua.
+    useEarlier(back.key, js, "new");
+    expect(drafts.source[js]).toBe("js code");
+    const again = earlierDraft("p", 5, js, "javascript", ["javascript"])!;
+    expect(again.language).toBe("lua");
+    expect(drafts.source[again.key]).toBe("lua code");
+  });
+
+  it("counts carried code as the new language once it is typed in", () => {
+    const lua = draftKey("p", 5, 1, "lua", "old");
+    const js = draftKey("p", 5, 2, "javascript", "new");
+    type(lua, "lua code", "old");
+    useEarlier(lua, js, "new");
+    type(js, "ported", "new");
+    const next = draftKey("p", 5, 3, "javascript", "third");
+    expect(earlierDraft("p", 5, next, "javascript", ["javascript"])).toEqual({ key: js, language: "javascript" });
+  });
+
+  it("does not overwrite another solution when both languages share a starter", () => {
+    const lua = draftKey("p", 5, 1, "lua", "");
+    const oldJs = draftKey("p", 5, 1, "javascript", "");
+    const js = draftKey("p", 5, 2, "javascript", "new");
+    type(oldJs, "old js", "");
+    type(lua, "lua code", "");
+    type(js, "js code", "new");
+    useEarlier(lua, js, "new");
+    expect(Object.values(drafts.source).sort()).toEqual(["js code", "lua code", "old js"]);
   });
 });
