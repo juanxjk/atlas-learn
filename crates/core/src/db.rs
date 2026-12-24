@@ -162,6 +162,7 @@ CREATE TABLE review_log (
 );
 CREATE INDEX review_log_item ON review_log (item_id);
 CREATE INDEX items_topic ON items (topic_id);
+CREATE INDEX items_trash ON items (trash_id) WHERE trash_id IS NOT NULL;
 CREATE INDEX topics_parent ON topics (parent_id);
 CREATE TABLE exams (
   id INTEGER PRIMARY KEY,

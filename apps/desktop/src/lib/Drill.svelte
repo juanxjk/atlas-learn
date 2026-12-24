@@ -64,9 +64,19 @@
       await action();
       error = "";
     } catch (e) {
+      // Deleted while the session was open: it leaves the session, which could not end otherwise.
+      if ((e as { code?: unknown }).code === "in_trash") drop();
       error = failure(e).message;
     }
     busy = false;
+  }
+
+  function drop() {
+    queue?.splice(position, 1);
+    revealed = false;
+    chosen = null;
+    feedback = null;
+    shownAt = Date.now();
   }
 
   function next() {
