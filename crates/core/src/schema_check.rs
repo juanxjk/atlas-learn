@@ -368,7 +368,12 @@ pub(crate) fn check(conn: &Connection, version: i64) -> Result<()> {
             .keys()
             .filter(|column| !has.contains_key(*column))
             .any(|column| !ADDED_LATER.contains(&(name, column.as_str())));
-        if lacking || !foreign_keys(conn, name)?.is_subset(&foreign_keys(&reference, name)?) {
+        let keys = foreign_keys(conn, name)?;
+        let known_keys = foreign_keys(&reference, name)?;
+        // Merging and purging topics rely on the cascades of `exam_topics`, and no build made it
+        // without them.
+        let dropped = name == "exam_topics" && keys != known_keys;
+        if lacking || dropped || !keys.is_subset(&known_keys) {
             return Err(unexpected());
         }
     }

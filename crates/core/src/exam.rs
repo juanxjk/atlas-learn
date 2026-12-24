@@ -403,6 +403,10 @@ mod tests {
                 "ALTER TABLE exams ADD COLUMN requested INTEGER;".to_string(),
             ),
             (3, table.to_string()),
+            (
+                3,
+                "ALTER TABLE exams ADD COLUMN Requested INTEGER;".to_string(),
+            ),
         ];
         for (case, (version, extra)) in cases.iter().enumerate() {
             let dir = std::env::temp_dir().join(format!(
@@ -426,7 +430,12 @@ mod tests {
             }
             drop(Db::open(&path).unwrap());
             let mut db = Db::open(&path).unwrap();
-            assert_eq!(shape(&db), whole, "case {case}");
+            let lower = |names: Vec<String>| {
+                let mut names: Vec<_> = names.iter().map(|n| n.to_ascii_lowercase()).collect();
+                names.sort();
+                names
+            };
+            assert_eq!(lower(shape(&db)), lower(whole.clone()), "case {case}");
             assert_eq!(settings(&db, 7), (None, None, None));
             let correct: i64 = db
                 .conn

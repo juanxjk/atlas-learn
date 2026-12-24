@@ -251,6 +251,10 @@ fn malformed_exam_settings_are_refused() {
             "REFERENCES topics(id) ON DELETE SET NULL,\n  PRIMARY KEY (exam_id, topic_id)",
         ),
         (
+            "topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,\n  PRIMARY KEY (exam_id, topic_id)",
+            "topic_id INTEGER NOT NULL,\n  PRIMARY KEY (exam_id, topic_id)",
+        ),
+        (
             "  PRIMARY KEY (exam_id, topic_id)",
             "  extra TEXT,\n  PRIMARY KEY (exam_id, topic_id)",
         ),

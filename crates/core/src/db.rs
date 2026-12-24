@@ -148,12 +148,14 @@ fn ensure_exam_settings(conn: &Connection) -> Result<()> {
             .query_map([], |r| r.get(0))?
             .collect::<std::result::Result<_, _>>()?;
         // No `exams` table at all is not this repair's business.
-        if !names.iter().any(|n| n == "started_at") {
+        // SQLite reads names whatever their case, so a file from elsewhere may write them otherwise.
+        let has = |name: &str| names.iter().any(|n| n.eq_ignore_ascii_case(name));
+        if !has("started_at") {
             return Ok(Vec::new());
         }
         Ok(EXAM_SETTINGS
             .iter()
-            .filter(|(name, _)| !names.iter().any(|n| n == name))
+            .filter(|(name, _)| !has(name))
             .map(|(_, add)| *add)
             .collect())
     };
