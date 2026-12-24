@@ -9,6 +9,7 @@
   import ImportCheck from "./ImportCheck.svelte";
   import { readImportFile } from "./importFile";
   import ImportPrompt from "./ImportPrompt.svelte";
+  import { shownText } from "./shownText";
   import { unsaved } from "./unsaved.svelte";
 
   const api = useApi();
@@ -32,7 +33,11 @@
   let fileProblem = $state<Key | null>(null);
   /** Counts what was put in the box, so a late answer or a slow file never replaces something newer. */
   let input = 0;
+  /** Counts file reads, so of two the later choice wins. */
+  let reads = 0;
   let rounds = 0;
+  /** The screen was left: a late answer must not touch what belongs to the next one. */
+  let gone = false;
   let box: HTMLTextAreaElement;
   let picker: HTMLInputElement;
 
@@ -42,6 +47,7 @@
     unsaved.pasted = json.trim() !== "";
   });
   onDestroy(() => {
+    gone = true;
     unsaved.pasted = false;
     unsaved.pending = null;
   });
@@ -62,10 +68,12 @@
     // Cleared, so choosing the same file again (after fixing it) reads it again.
     field.value = "";
     if (!file) return;
-    const mine = ++input;
+    const mine = ++reads;
+    const at = input;
     fileProblem = null;
     const read = await readImportFile(file);
-    if (mine !== input) return;
+    // A refused file leaves the text as it was, so only an accepted one drops what was said about it.
+    if (mine !== reads || at !== input) return;
     if ("text" in read) {
       replaced();
       json = read.text;
@@ -96,6 +104,8 @@
     changed = "";
     try {
       const result = await api.importContent(text, found.levels.some((level) => level.new), replace, found.seal);
+      // The topics still changed, so the workspace is told.
+      if (gone) return done();
       // Text put in the box meanwhile is not what was imported, so it stays.
       if (json === text) json = "";
       checked = null;
@@ -104,16 +114,17 @@
       if (!json) unsaved.pending = null;
       done();
     } catch (e) {
+      busy = false;
+      if (gone) return;
       const refusal = failure(e);
-      if ((e as { code?: unknown }).code === "changed_since_check") {
-        busy = false;
-        if (mine !== input) return;
-        const message = refusal.message;
+      const stale = (e as { code?: unknown }).code === "changed_since_check";
+      // The text was edited meanwhile: nothing about the old one is shown, only that it was not imported.
+      if (mine !== input) changed = stale ? t("import.notImported") : `${t("import.notImported")} ${refusal.message}`;
+      else if (stale) {
         await check();
-        changed = message;
-        return;
-      }
-      problem = refusal;
+        changed = checked ? refusal.message : t("import.notImported");
+      } else problem = refusal;
+      return;
     }
     busy = false;
   }
@@ -168,7 +179,7 @@
   {#if problem}
     <div class="text-bad [overflow-wrap:anywhere]" role="alert">
       <p class="m-0">{problem.message}</p>
-      <ul class="m-0">{#each problem.details as line}<li><bdi>{line}</bdi></li>{/each}</ul>
+      <ul class="m-0">{#each problem.details as line}<li><bdi>{shownText(line, 300)}</bdi></li>{/each}</ul>
     </div>
     {#if problem.fix}{#key problem}<FixRequest text={problem.fix} />{/key}{/if}
     <div class="actions m-0"><button type="button" class="btn" onclick={edit}>{t("import.edit")}</button></div>

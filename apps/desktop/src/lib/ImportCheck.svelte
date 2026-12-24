@@ -22,13 +22,17 @@
   const id = $props.id();
   let replace = $state(false);
 
-  const same = (a: string[], b: string[]) => a.length === b.length && a.every((name, i) => name.toLowerCase() === b[i].toLowerCase());
+  // The core sends names in NFC, cut to 200 characters.
+  const fold = (name: string) => [...name.normalize("NFC").toLowerCase()].slice(0, 200).join("");
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((name, i) => fold(name) === fold(b[i]));
+  /** Untrusted text inside a sentence keeps its own direction, as `<bdi>` would. */
+  const isolated = (text: string) => `\u2068${text}\u2069`;
   let elsewhere = $derived(chosen !== null && !same(chosen, check.levels.map((level) => level.name)));
   let changes = $derived(check.added + check.replaced);
   /** Why Import cannot be pressed, if it cannot. */
   let blocked = $derived(check.clashes.length ? t("import.check.clashBlocks") : check.replaced && !replace ? t("import.check.tickFirst") : "");
 
-  const path = (names: string[]) => names.map(shownText).join(" › ");
+  const path = (names: string[]) => names.map((name) => shownText(name)).join(" › ");
   /** A card's side may have several lines; the list shows it on one. */
   const line = (text: string) => shownText(text.replace(/[\r\n\t]+/g, " "));
   const focus = (node: HTMLElement) => node.focus();
@@ -50,7 +54,7 @@
         {#each check.similar as names, i (i)}<li><bdi>{path(names)}</bdi></li>{/each}
       </ul>
     {/if}
-    {#if elsewhere}<p class="m-0 mt-1 font-medium">{t("import.check.elsewhere", { topic: path(chosen!) })}</p>{/if}
+    {#if elsewhere}<p class="m-0 mt-1 font-medium">{t("import.check.elsewhere", { topic: isolated(path(chosen!)) })}</p>{/if}
   </div>
 
   <ul class="m-0 flex list-none flex-wrap gap-x-4 p-0 text-muted">
@@ -64,9 +68,10 @@
       <p class="m-0">{t("import.check.clashes")}</p>
       <ul class="m-0">
         {#each check.clashes as clash, i (i)}
-          <li>{t("import.check.clash", { key: shownText(clash.key), from: t(`import.type.${clash.from}`), to: t(`import.type.${clash.to}`) })}</li>
+          <li>{t("import.check.clash", { key: isolated(shownText(clash.key)), from: t(`import.type.${clash.from}`), to: t(`import.type.${clash.to}`) })}</li>
         {/each}
       </ul>
+      {#if check.clash_count > check.clashes.length}<p class="m-0">{t("import.check.andMore", { count: check.clash_count - check.clashes.length })}</p>{/if}
     </div>
     {#if check.fix}<FixRequest text={check.fix} />{/if}
   {/if}
@@ -100,7 +105,7 @@
   {#if blocked}<p class="m-0 text-muted" id="{id}-why">{blocked}</p>{/if}
   <div class="actions m-0">
     <button type="button" class="btn" disabled={busy} onclick={back}>{t("import.check.back")}</button>
-    {#if changes || check.clashes.length}
+    {#if changes}
       <!-- Blocked, not disabled: the keyboard still reaches it, so the reason is read out. -->
       <button type="button" class="btn-primary aria-disabled:cursor-default aria-disabled:opacity-50" disabled={busy} aria-disabled={blocked ? true : undefined} aria-describedby={blocked ? `${id}-why` : undefined} onclick={() => blocked || confirm(replace)}>
         {t("import.check.confirm", { count: changes })}

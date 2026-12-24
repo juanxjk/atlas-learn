@@ -150,6 +150,8 @@ export type ImportCheck = {
   solved_lost: number;
   own_code_notes: number;
   clashes: { key: string; from: ItemKind; to: ItemKind }[];
+  /** Every key of another type, listed or not. */
+  clash_count: number;
   code_items: number;
   /** For keys of another type: what to tell the AI. */
   fix: string | null;

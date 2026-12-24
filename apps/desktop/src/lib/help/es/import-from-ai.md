@@ -16,13 +16,13 @@ Para poner el material en un tema nuevo, elígelo en la lista de temas y escribe
 1. Copia la respuesta del agente con el botón de copiar de su bloque de código, para que no se cuele ningún carácter.
 2. Pégala en la caja bajo **2. Trae la respuesta** o usa **Elegir archivo**.
 3. Elige **Revisar**. Todavía no se guarda nada.
-4. Mira adónde van los elementos y qué cambiaría, y elige el botón **Importar** que muestra cuántos elementos añade.
+4. Mira adónde van los elementos y qué cambiaría, y elige el botón **Importar** que muestra cuántos elementos importa.
 
 ## Conviene saber
 
 - Todo se revisa antes de guardarse. Si algo está mal, ves qué corregir y no se importa nada.
 - Un tema marcado como nuevo se crea al importar. Se muestran temas parecidos que ya tienes, para que notes un error al escribir.
-- Si se van a reemplazar elementos, primero tienes que marcar una casilla. Reemplazar sobrescribe tus cambios y puede eliminar las notas, el estado de aprendizaje y los vínculos con tarjetas de los resaltados. No se puede deshacer.
+- Si se van a reemplazar elementos, primero tienes que marcar una casilla. Reemplazar sobrescribe tus cambios y puede eliminar las notas, el estado de aprendizaje y los vínculos con tarjetas de los resaltados, y la marca de resuelto de los desafíos. No se puede deshacer.
 - Si tus datos cambian mientras miras, no se importa nada y ves una nueva revisión.
 - Si se rechaza una respuesta, **Copiar petición de corrección para tu IA** te da un mensaje que pide una corregida.
 - El material de estudio se guarda en el idioma en que se escribió.

@@ -27,6 +27,7 @@ const CHECK: Check = {
   solved_lost: 0,
   own_code_notes: 0,
   clashes: [],
+  clash_count: 0,
   code_items: 0,
   fix: null,
   seal: "s1",
@@ -150,7 +151,7 @@ describe("importing", () => {
   it("blocks Import on a key of another type", async () => {
     const { target, button } = await checked({ clashes: [{ key: "k", from: "card", to: "note" }] });
     expect(button("Import 2 items").getAttribute("aria-disabled")).toBe("true");
-    expect(target.textContent).toContain("k: now a card, sent as a note");
+    expect(target.textContent).toContain("\u2068k\u2069: now a card, sent as a note");
   });
 
   it("offers no Import when nothing would change, and states repeats and code", async () => {
@@ -165,7 +166,7 @@ describe("importing", () => {
   it("says when the reply goes elsewhere than the topic chosen in step 1", async () => {
     const topics = [{ id: 7, name: "Art", notes: 0, cards: 0, questions: 0, challenges: 0, drawings: 0, code: 0, due: 0, children: [] }];
     const { target } = await checked({}, { topic: 7, topics });
-    expect(target.textContent).toContain("You chose Art in step 1.");
+    expect(target.textContent).toContain("You chose \u2068Art\u2069 in step 1.");
   });
 
   it("writes out invisible and turning characters in names", async () => {
@@ -208,6 +209,50 @@ describe("importing", () => {
     expect(target.querySelector("[role=alert]")!.textContent).toContain("changed since the check");
     expect(target.querySelector<HTMLInputElement>("input[type=checkbox]")!.checked).toBe(false);
     expect(box.value).toBe("{}");
+  });
+
+  it("says how many keys of another type are not listed, and offers no empty import", async () => {
+    const { target, button } = await checked({ added: 0, clashes: [{ key: "k", from: "card", to: "note" }], clash_count: 30 });
+    expect(target.textContent).toContain("and 29 more");
+    expect(button(/^Import \d/)).toBeUndefined();
+  });
+
+  it("writes out invisible characters in the lines of a refusal", async () => {
+    api.importCheck.mockRejectedValue({ message: "no", details: ["unknown field `a\u202Eb`"] });
+    const { type, press, target } = show();
+    type("{}");
+    await press("Check");
+    expect(target.textContent).toContain("unknown field `a⟨U+202E⟩b`");
+  });
+
+  it("still says nothing was imported when the text was edited before the refusal", async () => {
+    for (const code of ["changed_since_check", "other"]) {
+      const screen = await checked();
+      let refuse = (_: unknown) => {};
+      api.importContent.mockImplementation(() => new Promise((_, reject) => (refuse = reject)));
+      screen.button("Import 2 items").click();
+      screen.type("new");
+      refuse({ message: "raw", code, details: [] });
+      await settle();
+      flushSync();
+      expect(screen.target.querySelector("[role=alert]")!.textContent).toContain("Nothing was imported.");
+      expect(screen.box.value).toBe("new");
+    }
+  });
+
+  it("leaves another screen's question alone when it was left mid-import", async () => {
+    const screen = await checked();
+    let answer = (_: unknown) => {};
+    api.importContent.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    screen.button("Import 2 items").click();
+    unmount(mounted.pop()!);
+    const other = () => {};
+    unsaved.pending = other;
+    answer(REPORT);
+    await settle();
+    expect(unsaved.pending).not.toBeNull();
+    expect(screen.done).toHaveBeenCalled();
+    unsaved.pending = null;
   });
 
   it("shows a refusal with its lines and keeps the text", async () => {

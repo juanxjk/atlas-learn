@@ -16,13 +16,13 @@ To put the material in a new topic, choose it in the topic list and type its nam
 1. Copy the agent's reply, using the copy button of its code block so no stray characters come along.
 2. Paste it into the box under **2. Bring back the reply**, or use **Choose file**.
 3. Choose **Check**. Nothing is saved yet.
-4. Read where the items go and what would change, then choose the **Import** button that shows how many items it adds.
+4. Read where the items go and what would change, then choose the **Import** button that shows how many items it imports.
 
 ## Good to know
 
 - Everything is checked before it is saved. If something is wrong, you see what to fix and nothing is imported.
 - A topic marked as new is created when you import. Similar topics you already have are listed, so you can spot a typo.
-- If items would be replaced, you have to tick a box first. Replacing overwrites your changes and can delete the notes, learning status and card links of highlights. It cannot be undone.
+- If items would be replaced, you have to tick a box first. Replacing overwrites your changes and can delete the notes, learning status and card links of highlights, and the solved mark of challenges. It cannot be undone.
 - If your data changes while you are looking, nothing is imported and you see a new check.
 - If a reply is refused, **Copy a fix request for your AI** gives you a message that asks for a corrected one.
 - Study material is saved in the language it was written in.

@@ -16,13 +16,13 @@ Para colocar o material em um tópico novo, escolha essa opção na lista de tó
 1. Copie a resposta do agente, usando o botão de copiar do bloco de código, para não vir nenhum caractere a mais.
 2. Cole na caixa em **2. Traga a resposta** ou use **Escolher arquivo**.
 3. Escolha **Verificar**. Nada é salvo ainda.
-4. Veja para onde os itens vão e o que mudaria, depois escolha o botão **Importar** que mostra quantos itens ele adiciona.
+4. Veja para onde os itens vão e o que mudaria, depois escolha o botão **Importar** que mostra quantos itens ele importa.
 
 ## Bom saber
 
 - Tudo é verificado antes de ser salvo. Se algo estiver errado, você vê o que corrigir e nada é importado.
 - Um tópico marcado como novo é criado quando você importa. Tópicos parecidos que você já tem aparecem, para você notar um erro de digitação.
-- Se itens forem substituídos, você precisa marcar uma caixa antes. Substituir sobrescreve suas mudanças e pode excluir as anotações, o estado de aprendizado e as ligações com cartões dos destaques. Não dá para desfazer.
+- Se itens forem substituídos, você precisa marcar uma caixa antes. Substituir sobrescreve suas mudanças e pode excluir as anotações, o estado de aprendizado e as ligações com cartões dos destaques, e a marca de resolvido dos desafios. Não dá para desfazer.
 - Se seus dados mudarem enquanto você olha, nada é importado e você vê uma nova verificação.
 - Se uma resposta for recusada, **Copiar pedido de correção para a sua IA** dá uma mensagem que pede uma corrigida.
 - O material de estudo é salvo no idioma em que foi escrito.

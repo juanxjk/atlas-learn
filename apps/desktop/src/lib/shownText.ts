@@ -4,9 +4,9 @@
 const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
 export const MAX_SHOWN = 80;
 
-export function shownText(text: string): string {
+export function shownText(text: string, max = MAX_SHOWN): string {
   const chars = [...text];
-  const cut = chars.length > MAX_SHOWN ? `${chars.slice(0, MAX_SHOWN).join("")}…` : text;
+  const cut = chars.length > max ? `${chars.slice(0, max).join("")}…` : text;
   return cut.replace(HIDDEN, (hidden) =>
     hidden === "\uFE0E" || hidden === "\uFE0F"
       ? hidden

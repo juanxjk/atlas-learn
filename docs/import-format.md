@@ -145,7 +145,7 @@ The Import screen saves nothing until the person has seen what would happen. `im
 - counts by type, how many items are added, replaced or unchanged, and how many added ones repeat content (items without a `key` are added again every time);
 - the first 20 items that would be replaced (stored and new title, and whether it was edited in the app), and [what replacing deletes](data-model.md#identity-and-re-import);
 - keys that belong to an item of another type, which block the import, and how many items hold code;
-- a **seal**, a fingerprint of that outcome.
+- a **seal**, a fingerprint of the content, of what each item would do, of the replaced items' stored content and highlight rows, and of the counts of what is lost.
 
 `import_content` takes the same text and the seal, and commits only if the outcome is still the sealed one; otherwise it fails with `changed_since_check` and the screen checks again. The seal is required: the app has no way to import a paste without a check. Replacing needs a tick in the panel (`update_existing`), and new topics are created because the panel showed them (`create_topics`). The panel belongs to the exact text checked: any edit discards it.
 
