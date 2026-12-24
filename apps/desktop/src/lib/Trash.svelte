@@ -28,6 +28,15 @@
 
   const TITLE = 200;
   const name = (entry: TrashEntry) => shownText(entry.title, TITLE);
+  const KINDS = {
+    topic: "trash.topic",
+    note: "browse.note",
+    card: "browse.card",
+    multiple_choice: "browse.question",
+    code: "browse.code",
+    drawing: "browse.drawing",
+    challenge: "trash.challenge",
+  } as const;
   const where = (entry: TrashEntry) => entry.path.map((part) => shownText(part)).join(" › ");
   let choices = $derived(paths(topics));
 
@@ -104,10 +113,12 @@
     busy = false;
   }
 
-  const counted = (list: TrashEntry[]) => ({
-    items: t("count.items", { count: list.reduce((sum, e) => sum + (e.kind === "topic" ? e.items : 1), 0) }),
-    topics: t("count.topics", { count: list.reduce((sum, e) => sum + (e.kind === "topic" ? 1 + e.subtopics : 0), 0) }),
-  });
+  /** What the question says goes: topics are only named when there are some. */
+  function consequences(list: TrashEntry[]) {
+    const items = t("count.items", { count: list.reduce((sum, e) => sum + (e.kind === "topic" ? e.items : 1), 0) });
+    const topics = list.reduce((sum, e) => sum + (e.kind === "topic" ? 1 + e.subtopics : 0), 0);
+    return topics ? t("trash.confirmNote", { items, topics: t("count.topics", { count: topics }) }) : t("trash.confirmItems", { items });
+  }
 
   // Removed rather than closed, so the focus is given back by hand, to what opened it.
   function modal(dialog: HTMLDialogElement) {
@@ -143,7 +154,7 @@
       <div class="min-w-0 flex-[1_1_12rem]">
         <p class="m-0 truncate font-semibold" title={name(entry)}><bdi>{name(entry)}</bdi></p>
         <p class="m-0 text-[.85rem] text-muted [overflow-wrap:anywhere]">
-          {entry.kind === "topic" ? t("trash.topic") : t(`browse.types.${entry.kind}`)}
+          {t(KINDS[entry.kind])}
           {#if entry.path.length}· <bdi>{where(entry)}</bdi>{/if}
           {#if entry.kind === "topic"}· {t("count.items", { count: entry.items })} · {t("count.subtopics", { count: entry.subtopics })}{/if}
           · {t("trash.deletedOn", { date: formatDate(entry.at * 1000) })}
@@ -184,7 +195,7 @@
   >
     <h3 class="mt-0" id="purge-title">{t(asking.all ? "trash.confirmEmpty" : "trash.confirmPurge")}</h3>
     {#if !asking.all}<p class="[overflow-wrap:anywhere]"><bdi>{name(asking.entries[0])}</bdi></p>{/if}
-    <p id="purge-note">{t("trash.confirmNote", counted(asking.entries))}</p>
+    <p id="purge-note">{consequences(asking.entries)}</p>
     <div class="actions">
       <button class="btn" type="button" data-keep onclick={() => (asking = null)}>{t("common.cancel")}</button>
       <button class="btn-primary" type="button" data-purge onclick={purge}>{t(asking.all ? "trash.emptyAll" : "trash.purge")}</button>

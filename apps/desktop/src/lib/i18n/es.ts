@@ -976,4 +976,6 @@ export const es: Record<Entry, string> = {
   "trash.place": "Ponerlo en",
   "trash.restoreHere": "Restaurar aquí",
   "trash.list": "En la Papelera",
+  "trash.challenge": "Desafío",
+  "trash.confirmItems": "Se eliminará para siempre {items}, con el historial de repasos y exámenes. No se puede deshacer.",
 };

@@ -976,4 +976,6 @@ export const ptBR: Record<Entry, string> = {
   "trash.place": "Colocar em",
   "trash.restoreHere": "Restaurar aqui",
   "trash.list": "Na Lixeira",
+  "trash.challenge": "Desafio",
+  "trash.confirmItems": "Exclusão definitiva de {items}, com o histórico de revisões e provas. Não é possível desfazer.",
 };

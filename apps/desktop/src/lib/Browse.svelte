@@ -372,8 +372,8 @@
 <!-- Where the deleted card was, as tall as it was, so that nothing else moves under the pointer. -->
 {#snippet placeholder()}
   {#if deleted}
-    <div class="panel flex items-start gap-3 text-muted" style:min-height="{deleted.height}px">
-      <span class="self-center">{t("trash.deleted")}</span>
+    <div class="panel flex items-center gap-3 text-muted" style:min-height="{deleted.height}px">
+      <span>{t("trash.deleted")}</span>
       <button class="btn" data-undo onclick={undo}><Undo2 size={15} aria-hidden="true" /> {t("trash.undo")}</button>
     </div>
   {/if}

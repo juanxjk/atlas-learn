@@ -176,6 +176,11 @@
     if (next === view) return void refresh();
     leave(() => {
       view = next;
+      // The Trash screen restores and purges by itself: an older offer to undo would be stale there.
+      if (next === "trash") {
+        notice = "";
+        undoable = null;
+      }
       refresh();
     });
   }
