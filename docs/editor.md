@@ -40,14 +40,16 @@ The examples menu is described in [saved code](code-files.md#examples).
 
 ## Cards and questions
 
-Existing cards and multiple-choice questions can be edited from the topic view, with plain text fields and a live preview. Front, back, question, options, the correct option, explanations and tags can change; options can be added or removed.
+Cards and multiple-choice questions are created (**New card**, **New question**) and edited in the topic view, in one editor with plain text fields and a live preview. It holds front, back, question, options, the correct option, explanations and tags; options can be added or removed. A new question starts with two empty options, none marked correct.
+
+- A new one goes through the same import validation (`create_item`, which takes a card or a question only): exactly one correct option, and an explanation on each wrong one. It has no `key` and is not compared with the items already there, so the same text can be added twice. It is due at once.
 
 - A save follows the same rules as a note: import validation, a new revision, the same `key`, and a stale save is refused. An unchanged save adds nothing.
 - The schedule and review log are untouched, even when the correct option changes. Past exams keep the revision they showed.
 - Tags left untouched are saved as stored, so a tag containing a comma is not split.
 - The command is `update_item`. It takes a card, question or [code item](code-files.md); notes use `update_note`.
 
-Every item's card has a Delete button, which moves it to the [Trash](data-model.md#trash) and offers Undo in its place. Not included: creating cards or questions in the app, images, autosave.
+Every item's card has a Delete button, which moves it to the [Trash](data-model.md#trash) and offers Undo in its place. Not included: images, autosave.
 
 ## Video notes
 
