@@ -388,7 +388,8 @@
         const row = kept.get(c.from);
         return row && (row.note || row.status) ? [{ id: c.to, note: row.note, status: row.status }] : [];
       });
-      toStore = [...written, ...copies];
+      // What is being set goes last: it wins over the copy made for a repeated id.
+      toStore = [...copies, ...written];
       // What they were, so Undo can put them back.
       // A highlight the edit takes out of the text loses its note and status when the text is saved, so Undo gets them back too.
       const named = new Set(parseMarkers(edit.body).map((m) => m.id).filter(Boolean));
@@ -506,18 +507,38 @@
     await loading;
     if (source !== before) return refuse(t("phrases.cannotHere"));
     const painted = paint(source, from, to, defaultColor.value, heldIds());
+    if (!painted.ok) return void (await apply(painted, "added", 1));
+    const after = parseMarkers(painted.body);
+    const shown = plainSpans(painted.body);
+    // One selection is several highlights when lines, code or a link address cut it: each one gets the status. A piece
+    // that is only punctuation (the full stop after a link) is no word to learn.
+    const all = [...new Set((painted.starts ?? []).map((at) => shown.findIndex((s) => s.a <= at && at < s.b)))].filter((i) => i >= 0);
+    const words = all.filter((i) => /[\p{L}\p{N}\p{S}]/u.test(painted.body.slice(after[i].textFrom, after[i].textTo).replace(/&#?\w+;|~/g, " ")));
+    const indexes = words.length ? words : all;
+    // The selection is highlights that are there already, whatever their color: this is pressing on each of them.
+    const was = plainSpans(source);
+    if (indexes.length > 0 && painted.copies.length === 0 && was.length === shown.length && was.every((s, i) => s.a === shown[i].a && s.b === shown[i].b)) {
+      return void (await setStatus(indexes, indexes.every((i) => statusOf(markers[i]) === status) ? "" : status));
+    }
+    // Before the question about what painting would lose: a selection too large is refused either way.
+    if (indexes.length > PER_CALL) return refuse(t("phrases.wordsTooMany", { max: PER_CALL }));
     const run = async () => {
-      if (!painted.ok) return void (await apply(painted, "added", 1));
-      const after = parseMarkers(painted.body);
-      // The new highlight is the one that holds where the painting starts. It gets the status at once.
-      const at = painted.at ?? 0;
-      const index = plainSpans(painted.body).findIndex((s) => s.a <= at && at < s.b);
-      if (index < 0) return void (await apply(painted, "added", 1));
-      // It may have taken over the id of one it painted over.
-      const own = after[index].id;
-      const id = own || newHighlightId(new Set(after.map((m) => m.id).filter(Boolean)));
-      const edit = own ? painted : setIds(painted.body, new Map([[index, id]]));
-      await apply(edit.ok ? { ...edit, copies: painted.copies } : edit, "added", 1, [{ id, status }]);
+      if (indexes.length === 0) return void (await apply(painted, "added", 1));
+      const taken = new Set(after.map((m) => m.id).filter(Boolean));
+      const ids = new Map<number, string>();
+      const written: HighlightChange[] = [];
+      for (const i of indexes) {
+        // It may have taken over the id of one it painted over.
+        let id = after[i].id;
+        if (!id) {
+          id = newHighlightId(taken);
+          taken.add(id);
+          ids.set(i, id);
+        }
+        written.push({ id, status });
+      }
+      const edit = ids.size ? setIds(painted.body, ids) : painted;
+      await apply(edit.ok ? { ...edit, copies: painted.copies } : edit, "added", indexes.length, written);
     };
     if (!asked(painted, chosen.range.getBoundingClientRect(), () => void run(), chosen.range)) await run();
   }

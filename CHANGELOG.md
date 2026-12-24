@@ -126,10 +126,12 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 ### Fixed
 
 - A JavaScript run whose promise fails, for one by running out of memory, is reported as an error, not a success.
+- A challenge solution you typed is kept when the challenge is replaced, and you can take it back.
 - Checking an import now warns about code inside quotes and lists, and no longer says you edited an item whose key was only renamed.
 - Merging topics that hold a damaged item now shows an error instead of failing without one.
 - For users of earlier development builds: the database is copied to `backups/` before the old video table is removed.
 - A paragraph selected with a double or triple click can be highlighted, noted and marked again, also next to code, formulas or videos, or at the end of a note.
+- A paragraph that ends in a link can be highlighted, and To learn or Known marks every part of a selection that inline code or a link splits.
 - For contributors: the automatic checks no longer fail on Windows line endings or open test databases, or pass over a failed interface test.
 - Leaving the Import screen or closing the window while an import is running now says so, instead of saying the pasted text is simply lost.
 - A study imported from GitHub now starts with agent writing off, like every other new profile.

@@ -23,6 +23,6 @@ En un desafío escribes una función, en Lua o JavaScript, y la app comprueba co
 
 ## Conviene saber
 
-- Tu código se conserva hasta que cierras la app. No se guarda en el disco. Si lo cambiaste y cierras la app, antes te pregunta.
+- Tu código se conserva hasta que cierras la app. No se guarda en el disco. Si lo cambiaste y cierras la app, antes te pregunta. Si el reto cambia (por ejemplo, por tu agente de IA), aparece el nuevo código inicial y puedes pulsar **Usar mi código anterior** para recuperar el tuyo.
 - **Restablecer** recupera el código inicial. Púlsalo una segunda vez para confirmar.
 - Un desafío que no vino con Atlas Learn muestra un aviso. Lee su código y marca la casilla para poder ejecutarlo. No es un sandbox completo: ejecuta solo código que entiendas.

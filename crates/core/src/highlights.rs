@@ -391,6 +391,24 @@ fn formula_end(formula: &[usize], mut k: usize) -> usize {
     k
 }
 
+/// Where the `)` that closes an address starting at `from` is, taking pairs of brackets one level
+/// deep, or `None` when they do not close on the line. A second `](` ends the search, so a long run
+/// of them is read once.
+fn nested_end(s: &[char], from: usize) -> Option<usize> {
+    let mut open = false;
+    for (j, &c) in s.iter().enumerate().skip(from) {
+        match c {
+            '\n' => return None,
+            '(' if open => return None,
+            '(' => open = true,
+            ')' if open => open = false,
+            ')' => return Some(j),
+            _ => {}
+        }
+    }
+    None
+}
+
 /// Marks an address. One that runs into a formula is an address: the formula cannot be held by a
 /// highlight.
 fn address(code: &mut [bool], formula: &mut [usize], from: usize, to: usize) {
@@ -759,6 +777,8 @@ fn masks(t: &Text) -> (Vec<bool>, Vec<bool>, Vec<usize>, bool) {
                 j += 1;
             }
             if j < n && s[j] == ')' {
+                // The address may hold one level of brackets, as in `..._(film)`.
+                j = nested_end(s, k + 2).unwrap_or(j);
                 address(&mut code, &mut formula, k, j + 1);
                 k = j + 1;
             } else {

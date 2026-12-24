@@ -53,6 +53,8 @@ Challenges are never drilled or examined and never get a schedule.
 
 The challenge page uses the same workbench, run session and consent gate (`ConsentGate.svelte`) as the scratchpad and code items; a challenge's tick and the unsaved solution are kept per profile, revision, language and the starter code (the whole text, not a hash an agent could collide). The code matters because a revision number can come back with other code (undoing an [agent import](mcp.md#access-and-undo) frees it). A starter with invisible or text-direction characters gets one more warning.
 
+When a challenge is replaced (a new revision or other starter code), an edited solution kept for the earlier one is not applied to it and not dropped: the page offers it (**Use my earlier code**, or discard it after a second click), also when its language is no longer offered (`earlierDraft`, `useEarlier` in `drafts.svelte.ts`). Taking it swaps it with an edited solution already there, and clears the tick. A solution begun from code that did not ship with the app needs a tick wherever it is used, also on a shipped challenge (`drafts.foreign`).
+
 Nothing runs on import, preview or opening a challenge. **There is no operating-system sandbox**: code runs with the limits above and nothing stronger. For that reason a challenge that did not ship with the app shows a warning, and Run and Submit stay disabled until the user ticks that they read the code. The warning is part of the interface, not a boundary.
 
 "Shipped" means the current revision came from an import batch with the source `seed`, which only the app's code sets. A shipped challenge replaced by an import, or whose key a topic merge renamed, counts as not shipped.
@@ -69,4 +71,4 @@ Planned: saving solutions (this needs a new table). Not planned yet: Python, cus
 
 ## Deleting a challenge
 
-A challenge in the [Trash](data-model.md#trash) cannot be opened, run or submitted. Restoring it brings back its solved mark; deleting it permanently also drops the unsaved solution the screen kept. A restore that has to rename its key is a new revision, so the solved mark and unsaved solution are gone.
+A challenge in the [Trash](data-model.md#trash) cannot be opened, run or submitted. Restoring it brings back its solved mark; deleting it permanently also drops the unsaved solution the screen kept. A restore that has to rename its key is a new revision, so the solved mark is gone and the unsaved solution is offered as an earlier one.

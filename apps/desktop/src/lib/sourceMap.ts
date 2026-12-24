@@ -704,7 +704,8 @@ function onText(box: HTMLElement, range: Range): Range | null {
   let startHolds = false;
   let endHolds = false;
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
-    if (!range.intersectsNode(node) || node.parentElement?.closest(ADDED)) continue;
+    // A link's address is shown but is nothing to highlight: an end in it moves back onto the text.
+    if (!range.intersectsNode(node) || node.parentElement?.closest(`${ADDED}, .md-href`)) continue;
     const from = node === range.startContainer ? range.startOffset : 0;
     const part = node.data.slice(from, node === range.endContainer ? range.endOffset : node.data.length);
     if (BLANK.test(part)) continue;

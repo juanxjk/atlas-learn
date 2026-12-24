@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import capabilities from "../../src-tauri/capabilities/default.json";
 import CloseDialog from "./CloseDialog.svelte";
 import { closeRequested, closing } from "./closeGuard.svelte";
-import { draftKey, drafts, dropOldDrafts } from "./drafts.svelte";
+import { draftKey, drafts, dropDraft } from "./drafts.svelte";
 import { scratch, STARTER } from "./scratch.svelte";
 import { unsaved } from "./unsaved.svelte";
 
@@ -165,13 +165,13 @@ describe("closing with text held only in memory", () => {
     expect(close()).toHaveBeenCalled();
   });
 
-  it("asks about an edited solution of any profile, not of a replaced revision", () => {
+  it("asks about an edited solution of any profile, and no more once it is dropped", () => {
     const [p, q] = [draftKey("p", 1, 1, "lua", "start"), draftKey("q", 1, 1, "lua", "start")];
     Object.assign(drafts, { source: { [p]: "mine", [q]: "start" }, starter: { [p]: "start", [q]: "start" } });
     expect(close()).toHaveBeenCalled();
     expect(dialog()!.textContent).toContain("challenge");
     press("[data-keep]");
-    dropOldDrafts("p", 1, 2, {});
+    dropDraft(p);
     expect(close()).not.toHaveBeenCalled();
   });
 });
