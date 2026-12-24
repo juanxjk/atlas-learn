@@ -25,7 +25,7 @@ The app keeps its own database, `<system data folder>/atlas.app.db` (`app_db.rs`
 | Table | Columns | Meaning |
 | --- | --- | --- |
 | `profile` | `id TEXT PRIMARY KEY` (`default` or 16 hex digits), `name TEXT NOT NULL` (unique, ignoring case), `folder TEXT NULL` (canonical path of the profile's own folder, unique, ignoring case; `NULL` means its place in the data root), `created_at INTEGER NOT NULL`, `last_opened_at INTEGER NULL` | Every profile the app knows, opened before or only saved |
-| `meta` | `key TEXT PRIMARY KEY`, `value TEXT NOT NULL` | `default` = the profile that opens at start; `migrated_legacy` = the old layout was imported; `migration_notice` = shown once; `agents_read:<profile id>` and `agents_write:<profile id>` = `0` when the user switched agent reading or writing off (a missing key means on, so profiles that existed before the switches keep working; a profile made later gets `agents_write` = `0`) |
+| `meta` | `key TEXT PRIMARY KEY`, `value TEXT NOT NULL` | `default` = the profile that opens at start; `migrated_legacy` = the old layout was imported; `migration_notice` = shown once; `agents_read:<profile id>` and `agents_write:<profile id>` = `0` when the user switched agent reading or writing off (a missing key means on, so profiles that existed before the switches keep working; a new profile gets `agents_write` = `0`: one made or added later, and the default profile of a new install, meaning there was no old database or registry and no `default` folder in the data root) |
 
 - A newer `user_version` is refused ("the list of profiles was written by a newer version of the app") and the file kept.
 - The default order is the default profile first, then in the order they were made.

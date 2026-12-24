@@ -89,7 +89,7 @@ A drawing scene is untrusted data for a canvas. The core refuses images, embedde
 ## Agents
 
 - MCP tools return stored content as data in structured fields, and search returns only short snippets. This reduces, but does not remove, the risk of instructions hidden in study material.
-- MCP imports are recorded as batches (`source` `mcp:<client>`). The user can undo an agent batch and switch agent reading and writing off per profile (no access key: the server is stdio only, so a key on the same disk protects nothing). There is no approval inbox yet.
+- MCP imports are recorded as batches (`source` `mcp:<client>`). The user can undo an agent batch and switch agent reading and writing off per profile; a new profile, the first one included, starts with writing off (no access key: the server is stdio only, so a key on the same disk protects nothing). There is no approval inbox yet.
 - The server has exactly five tools and no way to delete, move, reset or run anything. `import_content` takes an allowlist of kinds (notes, cards, questions); challenges, code and drawings from an agent are refused.
 - Everything returned is cut and cleaned: snippets of 200 characters, names and keys of 200, at most 500 topics and 20 results, control, line-ordering and zero-width characters removed.
 - The server shares the profile's database with the app and does not take `profile.lock`: see [MCP server](mcp.md#sharing-the-database-with-the-app). It opens a profile from a path it re-validates, read-write only after the checks of a foreign profile, and never migrates it.
