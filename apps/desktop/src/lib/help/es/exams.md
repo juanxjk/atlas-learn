@@ -5,7 +5,7 @@ Un examen es un conjunto de preguntas de opción múltiple de un tema, para prob
 ## Haz un examen
 
 1. Abre un tema y elige **Examen**.
-2. Elige el **Número de preguntas** y luego **Iniciar**.
+2. El tema abierto ya está marcado. Marca otros si quieres, elige el **Número de preguntas** y luego **Iniciar**.
 3. Responde cada pregunta. Puedes dejar algunas para después.
 4. Cuando termines, elige **Enviar examen**.
 
