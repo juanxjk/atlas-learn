@@ -161,6 +161,13 @@ fn files_that_do_not_follow_the_format_are_reported_by_path() {
 }
 
 #[test]
+fn a_file_of_a_newer_format_makes_the_study_newer() {
+    let newer = r#"{"version":2,"topic":["T"],"items":[]}"#.to_string();
+    let error = check(&study("s", &[("content/a.json", newer)])).unwrap_err();
+    assert!(error.to_string().contains("newer version"), "{error}");
+}
+
+#[test]
 fn the_same_key_with_other_content_in_two_files_is_refused() {
     let one = payload(
         &["A"],
