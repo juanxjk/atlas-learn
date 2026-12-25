@@ -183,7 +183,13 @@ function pieces(plain: string, from: number, to: number, read = reading(plain)):
     // A closing marker cannot be followed by a letter: before an address the `(` or quote against it is left out.
     // Against a web address it can, after a word or what closes one (`see:`, `**Link:**`); an opening mark, a quote
     // or a `=` there is still left out, and the whole word before a `=`, as in `href="https://…`.
-    if (code[b0] && isWord(plain[b0]) && b === b0 && !(WEB_ADDRESS.test(plain.slice(b, b + 8)) && ENDS_WORD.test(plain.slice(Math.max(a, b - 8), b)))) {
+    const glued = code[b0] && isWord(plain[b0]) && b === b0;
+    if (glued && WEB_ADDRESS.test(plain.slice(b, b + 8)) && ENDS_WORD.test(plain.slice(Math.max(a, b - 8), b))) {
+      // Marks with no other half before them open what holds the address: they stay outside.
+      let n = 0;
+      while (b - n > a && MARKS.includes(plain[b - n - 1])) n++;
+      if (n && !plain.slice(a, b - n).includes([...plain.slice(b - n, b)].reverse().join(""))) b -= n;
+    } else if (glued) {
       while (b > a && !formula[b - 1] && PUNCTUATION.test(plain[b - 1])) b--;
       if (plain[b] === "=") while (b > a && !/\s/.test(plain[b - 1])) b--;
     }
@@ -192,9 +198,17 @@ function pieces(plain: string, from: number, to: number, read = reading(plain)):
     // them can break the formatting.
     if (code[a0 - 1]) a += /^[*_~]+(?=\s|$)/.exec(plain.slice(a, b))?.[0].length ?? 0;
     if (code[b0]) b -= /(?<=^|\s)[*_~]+$/.exec(plain.slice(a, b))?.[0].length ?? 0;
-    // Nor can a marker sit against a `=`: three in a row are no marker.
-    while (a < b && (/\s/.test(plain[a]) || plain[a] === "=" || plain[a - 1] === "=")) a++;
-    while (b > a && (/\s/.test(plain[b - 1]) || plain[b - 1] === "=" || plain[b] === "=")) b--;
+    while (a < b && /\s/.test(plain[a])) a++;
+    while (b > a && /\s/.test(plain[b - 1])) b--;
+    // Nor can a marker sit against a `=`, as three in a row are no marker: the whole word there is left out.
+    while (a < b && (plain[a] === "=" || plain[a - 1] === "=")) {
+      while (a < b && !/\s/.test(plain[a])) a++;
+      while (a < b && /\s/.test(plain[a])) a++;
+    }
+    while (b > a && (plain[b - 1] === "=" || plain[b] === "=")) {
+      while (b > a && !/\s/.test(plain[b - 1])) b--;
+      while (b > a && /\s/.test(plain[b - 1])) b--;
+    }
     // A hard break written as a backslash at the end of a line is not text.
     if (b > a && plain[b - 1] === "\\" && (b === plain.length || plain[b] === "\n" || plain[b] === "\r")) b--;
     // A link's opening bracket left at the end of a piece would be a highlight of nothing, and takes its note.
@@ -262,44 +276,54 @@ function hoist(plain: string, from: number, to: number): [number, number] {
 const edge = (c: string | undefined) => c === undefined || /\s/.test(c) || PUNCTUATION.test(c);
 const blank = (c: string | undefined) => c === undefined || /\s/.test(c);
 
-/** Where `run` stands on its own in [from, to), no other mark against it, as the other half of formatting; or -1. */
-function otherHalf(plain: string, run: string, from: number, to: number, fits: (at: number) => boolean): number {
-  for (let i = from; i + run.length <= to; i++) {
-    if (plain.startsWith(run, i) && !MARKS.includes(plain[i - 1] || " ") && !MARKS.includes(plain[i + run.length] || " ") && fits(i)) return i;
-  }
-  return -1;
-}
+/** Whether `run` is at `i` on its own, no other mark against it. */
+const alone = (plain: string, run: string, i: number) => plain.startsWith(run, i) && !MARKS.includes(plain[i - 1] || " ") && !MARKS.includes(plain[i + run.length] || " ");
 
 /**
  * A marker against the outer side of formatting that starts or ends with punctuation (`**Link:**`, `**(a)**`) stops
  * Markdown from reading the formatting, which would change the text shown. The marker goes inside the marks instead,
- * and the piece is cut where their other half is. A run with no other half in the piece stays as it is, as does one
- * against a `=`, which no marker can sit against.
+ * and the piece is cut where their other half is, the nearest one. A run with no other half in the piece stays as it
+ * is, as does one against a `=`, which no marker can sit against.
  */
-function settle(plain: string, a: number, b: number): [number, number][] {
-  const part = (x: number, y: number): [number, number][] => {
+function settle(plain: string, from: number, to: number): [number, number][] {
+  const out: [number, number][] = [];
+  const punctuation = (c: string) => c !== "=" && PUNCTUATION.test(c);
+  // The parts still to read, the first of the text on top.
+  const todo: [number, number][] = [[from, to]];
+  const part = (x: number, y: number) => {
     while (x < y && /\s/.test(plain[x])) x++;
     while (y > x && /\s/.test(plain[y - 1])) y--;
-    return y > x ? settle(plain, x, y) : [];
+    if (y > x) todo.push([x, y]);
   };
-  const punctuation = (c: string) => c !== "=" && PUNCTUATION.test(c);
-  let n = 0;
-  while (b - n > a && MARKS.includes(plain[b - n - 1])) n++;
-  if (n && b - n > a && punctuation(plain[b - n - 1]) && edge(plain[b])) {
-    const run = plain.slice(b - n, b);
-    const other = [...run].reverse().join("");
-    const open = otherHalf(plain, other, a, b - n, (i) => edge(plain[i - 1]) && !blank(plain[i + n]));
-    if (open >= 0) return [...part(a, open), ...part(open + n, b - n)];
+  next: while (todo.length) {
+    const [a, b] = todo.pop()!;
+    let n = 0;
+    while (b - n > a && MARKS.includes(plain[b - n - 1])) n++;
+    if (n && n <= 3 && b - n > a && punctuation(plain[b - n - 1]) && edge(plain[b])) {
+      const other = [...plain.slice(b - n, b)].reverse().join("");
+      for (let i = b - 2 * n; i >= a; i--) {
+        if (alone(plain, other, i) && edge(plain[i - 1]) && !blank(plain[i + n])) {
+          part(i + n, b - n);
+          part(a, i);
+          continue next;
+        }
+      }
+    }
+    n = 0;
+    while (a + n < b && MARKS.includes(plain[a + n])) n++;
+    if (n && n <= 3 && a + n < b && punctuation(plain[a + n]) && edge(plain[a - 1])) {
+      const other = [...plain.slice(a, a + n)].reverse().join("");
+      for (let i = a + n; i + n <= b; i++) {
+        if (alone(plain, other, i) && !blank(plain[i - 1]) && edge(plain[i + n])) {
+          part(i + n, b);
+          part(a + n, i);
+          continue next;
+        }
+      }
+    }
+    out.push([a, b]);
   }
-  n = 0;
-  while (a + n < b && MARKS.includes(plain[a + n])) n++;
-  if (n && a + n < b && punctuation(plain[a + n]) && edge(plain[a - 1])) {
-    const run = plain.slice(a, a + n);
-    const other = [...run].reverse().join("");
-    const close = otherHalf(plain, other, a + n, b, (i) => !blank(plain[i - 1]) && edge(plain[i + n]));
-    if (close >= 0) return [...part(a + n, close), ...part(close + n, b)];
-  }
-  return [[a, b]];
+  return out;
 }
 
 /** The highlights of a note in reading order, as ranges of its text without any marker syntax. */

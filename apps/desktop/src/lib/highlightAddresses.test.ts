@@ -122,6 +122,11 @@ describe("highlighting next to addresses", () => {
     ["a <b x= https://a.com now", "==a <b== x= https://a.com ==now=="],
     ["a <b x = https://a.com now", "==a <b x== = https://a.com ==now=="],
     ["a <b, x=\"1\" y = https://a.com, z> d", "==a <b, x=\"1\" y== = https://a.com, ==z> d=="],
+    ["tea= https://a.com now", "tea= https://a.com ==now=="],
+    ["詳細は**https://a.com**", "==詳細は==**https://a.com**"],
+    ["Link:**https://a.com** now", "==Link:==**https://a.com** ==now=="],
+    ["**tea** and **Link:** https://a.com", "==**tea** and== **==Link:==** https://a.com"],
+    ["*(a)* and *(b)* https://a.com", "*==(a)==* ==and== *==(b)==* https://a.com"],
   ])("paints %j without changing the text shown", (source, expected) => {
     const edit = whole(source);
     expect(body(edit)).toBe(expected);
@@ -133,6 +138,21 @@ describe("highlighting next to addresses", () => {
     expect(edit.ok).toBe(true);
     expect(drawn(body(edit)).links).toEqual(drawn(source).links);
     expect(body(edit)).toContain("), ==now==");
+  });
+
+  it.each([
+    ["詳細= https://a.com", 0, 14],
+    ["a=詳細", 2, 4],
+    ["x=-5", 2, 4],
+  ])("never highlights part of a word against a `=` (%j)", (source, from, to) => {
+    expect(body(paint(source, from, to))).toBe("none");
+  });
+
+  it.each(["*(a)* ", "*(a ", "**x:** ", "a)** "])("paints a long line of %j quickly", (unit) => {
+    const long = unit.repeat(Math.floor(19_000 / unit.length));
+    const start = performance.now();
+    whole(long);
+    expect(performance.now() - start).toBeLessThan(1500);
   });
 
   it("still reads a link label that holds brackets of its own", () => {
