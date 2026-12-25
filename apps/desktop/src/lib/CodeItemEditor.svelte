@@ -267,7 +267,7 @@
     {#if draft.description.trim()}
       <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("code.descriptionPreview")}><Markdown source={draft.description} /></section>
     {/if}
-    <div>{t("editor.tags")} <TagInput bind:tags={draft.tags} bind:pending={typedTag} readonly={busy} /></div>
+    <TagInput bind:tags={draft.tags} bind:pending={typedTag} readonly={busy} />
     {#if !start && !given}
       <label class="inline-block">
         {t("code.language")}

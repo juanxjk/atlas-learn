@@ -220,7 +220,7 @@
     tabindex="0"
     class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
   >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} change={changeBody} {draftNotes} onNotes={holdNotes} />{/if}</div>
-  <div>{t("editor.tags")} <TagInput bind:tags bind:pending={typedTag} readonly={busy} /></div>
+  <TagInput bind:tags bind:pending={typedTag} readonly={busy} />
   </div>
   </div>
   {#if problem}
