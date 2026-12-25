@@ -1,23 +1,29 @@
 <script lang="ts">
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import BookOpen from "@lucide/svelte/icons/book-open";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import Folder from "@lucide/svelte/icons/folder";
   import FolderInput from "@lucide/svelte/icons/folder-input";
   import FolderOpen from "@lucide/svelte/icons/folder-open";
+  import GraduationCap from "@lucide/svelte/icons/graduation-cap";
   import Merge from "@lucide/svelte/icons/merge";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
+  import Repeat from "@lucide/svelte/icons/repeat";
   import Trash from "@lucide/svelte/icons/trash-2";
-  import { tick } from "svelte";
+  import Upload from "@lucide/svelte/icons/upload";
+  import { onDestroy, tick } from "svelte";
   import { type Topic } from "./api";
+  import ContextMenu, { type MenuEntry } from "./ContextMenu.svelte";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
   import NewTopicForm from "./NewTopicForm.svelte";
   import Tree from "./TopicTree.svelte";
+  import { locate } from "./tree";
   import { closeTreeUi, isCollapsed, setCollapsed, treeUi } from "./tree-ui.svelte";
 
   const api = useApi();
@@ -28,9 +34,11 @@
     select: (id: number) => void;
     changed: () => Promise<void>;
     act: (mode: "move" | "merge" | "delete", topic: Topic) => void;
+    /** Opens a topic on one of its screens. */
+    go: (screen: "browse" | "drill" | "exam" | "import", id: number) => void;
     nested?: boolean;
   };
-  let { topics, selected, select, changed, act, nested = false }: Props = $props();
+  let { topics, selected, select, changed, act, go, nested = false }: Props = $props();
 
   function start(id: number, kind: "rename" | "add") {
     closeTreeUi();
@@ -84,6 +92,72 @@
     closeTreeUi();
     act(mode, topic);
   }
+
+  const row = (id: number) => document.querySelector<HTMLElement>(`[data-topic="${id}"]`);
+
+  /** Opens the menu of a topic at the pointer, or under its row when there is none (the keyboard). */
+  function openMenu(event: MouseEvent | KeyboardEvent, id: number) {
+    event.preventDefault();
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const pointed = event instanceof MouseEvent && (event.clientX || event.clientY);
+    const anchor = pointed ? { x: event.clientX, y: event.clientY } : { x: rect.left + 24, y: rect.bottom, above: rect.top };
+    closeTreeUi();
+    treeUi.context = { id, anchor };
+  }
+
+  function menuKey(event: KeyboardEvent, id: number) {
+    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) openMenu(event, id);
+  }
+
+  function closeMenu(back: boolean) {
+    const id = treeUi.context?.id;
+    treeUi.context = null;
+    if (back && id !== undefined) row(id)?.focus();
+  }
+
+  /** Only the top list draws the menu, so there is one however deep the topic is. */
+  // svelte-ignore state_referenced_locally
+  const root = !nested;
+  let target = $derived(root && treeUi.context ? locate(topics, treeUi.context.id) : null);
+  if (root) onDestroy(() => (treeUi.context = null));
+
+  let entries = $derived.by((): MenuEntry[] => {
+    if (!target) return [];
+    const { topic, siblings, index } = target;
+    const { id } = topic;
+    // The menu goes first, so whatever the action opens takes the focus after it.
+    const then = (back: boolean, run: () => void) => () => {
+      closeMenu(back);
+      run();
+    };
+    const move = (direction: "up" | "down") => async () => {
+      closeMenu(true);
+      await reorder(id, direction);
+      await tick();
+      if (document.activeElement === document.body) row(id)?.focus();
+    };
+    const fold: MenuEntry[] = topic.children.length
+      ? [{
+          label: t(isCollapsed(id) ? "tree.expandTitle" : "tree.collapseTitle"),
+          icon: isCollapsed(id) ? ChevronRight : ChevronDown,
+          run: then(true, () => setCollapsed(id, !isCollapsed(id))),
+        }]
+      : [];
+    return [
+      { label: t("workspace.browse"), icon: BookOpen, run: then(false, () => go("browse", id)) },
+      { label: t("workspace.drill", { due: topic.due }), icon: Repeat, run: then(false, () => go("drill", id)) },
+      { label: t("workspace.exam"), icon: GraduationCap, run: then(false, () => go("exam", id)) },
+      { label: t("workspace.import"), icon: Upload, run: then(false, () => go("import", id)) },
+      { label: t("tree.addSubtopic"), icon: Plus, divided: true, run: then(false, () => start(id, "add")) },
+      { label: t("common.rename"), icon: Pencil, run: then(false, () => start(id, "rename")) },
+      ...fold,
+      { label: t("tree.moveUp"), icon: ArrowUp, divided: true, disabled: index === 0, run: move("up") },
+      { label: t("tree.moveDown"), icon: ArrowDown, disabled: index === siblings.length - 1, run: move("down") },
+      { label: t("tree.move"), icon: FolderInput, run: then(true, () => act("move", topic)) },
+      { label: t("tree.merge"), icon: Merge, run: then(true, () => act("merge", topic)) },
+      { label: t("tree.delete"), icon: Trash, divided: true, danger: true, run: then(true, () => act("delete", topic)) },
+    ];
+  });
 </script>
 
 {#snippet arrow(topic: Topic, direction: "up" | "down", atEnd: boolean)}
@@ -106,7 +180,12 @@
         <NameInput label={t("tree.topicName")} value={topic.name} save={(name) => rename(topic.id, name)} cancel={closeTreeUi} />
       {:else}
         {@const shown = topic.id === selected || treeUi.menu === topic.id}
-        <div class={["group flex items-center rounded-lg pr-1 hover:bg-accent/10", topic.id === selected && "bg-accent/15"]}>
+        <div
+          class={["group flex items-center rounded-lg pr-1 hover:bg-accent/10", topic.id === selected ? "bg-accent/15" : treeUi.context?.id === topic.id && "bg-accent/10"]}
+          role="presentation"
+          oncontextmenu={(e) => openMenu(e, topic.id)}
+          onkeydown={(e) => menuKey(e, topic.id)}
+        >
           {#if topic.children.length}
             <button
               class="icon-btn flex-none"
@@ -167,7 +246,11 @@
           <NewTopicForm label={t("tree.newSubtopic")} save={(name) => addChild(topic.id, name)} cancel={() => cancelChild(topic.id)} />
         </div>
       {/if}
-      {#if topic.children.length && !isCollapsed(topic.id)}<Tree topics={topic.children} {selected} {select} {changed} {act} nested />{/if}
+      {#if topic.children.length && !isCollapsed(topic.id)}<Tree topics={topic.children} {selected} {select} {changed} {act} {go} nested />{/if}
     </li>
   {/each}
 </ul>
+
+{#if target && treeUi.context}
+  <ContextMenu label={t("tree.menu", { name: target.topic.name })} anchor={treeUi.context.anchor} {entries} close={closeMenu} />
+{/if}
