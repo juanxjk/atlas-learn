@@ -60,6 +60,7 @@
   const MAX_BODY = 20_000;
 
   let box = $state<HTMLDivElement>();
+  let root = $state<HTMLDivElement>();
   let problem = $state<Failure | null>(null);
   // Why an action was refused: a short tooltip next to the selection for a few seconds, never a line that moves the text.
   let warn = $state<{ x: number; y: number; bottom: number; below: boolean; text: string } | null>(null);
@@ -585,14 +586,17 @@
     await apply(removeMarkers(source, chosen), "removed", chosen.length);
   }
 
+  /** The number a panel's highlight has now, or -1 when it is not in the note as it was. */
+  const whereIs = (opened: Opened) => plainSpans(source).findIndex((s, i) => s.a === opened.a && s.b === opened.b && textOf(markers[i]) === opened.text);
+
   /** Whether the open panel holds a note that was typed and not stored. */
   const typed = () => pop?.index !== undefined && draft.trim() !== pop.opened?.note;
 
-  /** The note's text nodes, without the tools under the code blocks. */
+  /** The note's text nodes, without the tools under the code blocks and the videos, whose own text changes as they load. */
   function noteTexts(): Text[] {
     const walker = document.createTreeWalker(rendered(), NodeFilter.SHOW_TEXT);
     const found: Text[] = [];
-    for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) if (!n.parentElement?.closest("[data-note-ui]")) found.push(n);
+    for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) if (!n.parentElement?.closest("[data-note-ui], .md-video")) found.push(n);
     return found;
   }
 
@@ -637,7 +641,8 @@
     await tick();
     // Something else was opened or selected meanwhile.
     if (pop || !box?.isConnected) return;
-    reselect(offsets);
+    // A selection made meanwhile is the one to act on.
+    if (window.getSelection()?.isCollapsed !== false) reselect(offsets);
     refreshPop(event);
   }
 
@@ -740,9 +745,14 @@
       return true;
     }
     const stored = await storeNote(index, marker, text);
-    if (!stored && !pop) {
-      pop = was;
-      draft = written;
+    // It comes back over the buttons of a selection made meanwhile, on the highlight it was typed for.
+    if (!stored && was?.opened && pop?.index === undefined) {
+      const at = whereIs(was.opened);
+      if (at < 0) tell(t("phrases.noteDropped"));
+      else {
+        pop = { ...was, index: at };
+        draft = written;
+      }
     }
     return stored;
   }
@@ -1020,10 +1030,21 @@
       const forward = range.startContainer === anchor && range.startOffset === chosen.anchorOffset;
       chosen.extend(forward ? edge.endContainer : edge.startContainer, forward ? edge.endOffset : edge.startOffset);
     };
-    const away = (event: Event) => {
+    // A click elsewhere closes the panel. It is taken before the thing clicked acts, as that may close the note or save
+    // it: a typed note is stored first, and the click is then made again. It stays unmade when storing fails.
+    const away = (event: MouseEvent) => {
       if (pop?.index === undefined) return;
-      if (event.target instanceof Element && event.target.closest("[role=toolbar], mark.hl, [data-panel-opener], [data-note-ui]")) return;
-      void saveNote();
+      const target = event.target instanceof Element ? event.target : null;
+      const own = target && root?.contains(target) && target.closest("[role=toolbar], mark.hl, [data-panel-opener], .phrase-undo");
+      if (own || target?.closest("[data-note-ui]")) return;
+      if (!target || !typed()) return void saveNote();
+      event.preventDefault();
+      event.stopPropagation();
+      void saveNote().then(async (stored) => {
+        if (!stored) return;
+        await tick();
+        if (target.isConnected) target.dispatchEvent(new MouseEvent("click", event));
+      });
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && pop) pop = null;
@@ -1032,8 +1053,9 @@
         defaultColor.eraser = false;
       }
     };
-    const moved = (event?: Event) => (pop?.index !== undefined ? void saveNote() : refreshPop(event));
-    document.addEventListener("click", away);
+    // After a failure, scrolling does not try again: a click or Save does.
+    const moved = (event?: Event) => (pop?.index === undefined ? refreshPop(event) : problem ? undefined : void saveNote());
+    document.addEventListener("click", away, true);
     document.addEventListener("keydown", escape);
     document.addEventListener("mouseup", refreshPop);
     document.addEventListener("keyup", refreshPop);
@@ -1041,7 +1063,7 @@
     window.addEventListener("scroll", moved, true);
     window.addEventListener("resize", moved);
     return () => {
-      document.removeEventListener("click", away);
+      document.removeEventListener("click", away, true);
       document.removeEventListener("keydown", escape);
       document.removeEventListener("mouseup", refreshPop);
       document.removeEventListener("keyup", refreshPop);
@@ -1064,12 +1086,24 @@
       // The panel closes too, unless a note typed in it can stay with its highlight under its new number.
       if (pop?.index !== undefined) {
         const opened = pop.opened;
-        const at = opened && typed() ? plainSpans(source).findIndex((s, i) => s.a === opened.a && s.b === opened.b && textOf(markers[i]) === opened.text) : -1;
+        const at = opened && typed() ? whereIs(opened) : -1;
         if (opened && typed() && at < 0) tell(t("phrases.noteDropped"));
         pop = at < 0 ? null : { ...pop, index: at };
       }
       // The cards dialog knows its words by their number too: it closes rather than act on other words.
       cardsFor = null;
+    });
+  });
+
+  // The panel's note can change under it: notes read after it opened, or an Undo. What is typed is measured against what
+  // is stored now, and an untouched panel shows it.
+  $effect(() => {
+    const index = pop?.index;
+    const now = index === undefined ? undefined : noteOf(markers[index]);
+    untrack(() => {
+      if (now === undefined || !pop?.opened || pop.opened.note === now) return;
+      if (draft.trim() === pop.opened.note) draft = now;
+      pop.opened.note = now;
     });
   });
 
@@ -1117,7 +1151,7 @@
   </div>
 {/snippet}
 
-<div class="mt-2">
+<div class="mt-2" bind:this={root}>
   <div class="mb-2 flex flex-wrap items-center gap-2">
     <div class="relative inline-flex" bind:this={colorBox}>
       <button
@@ -1255,6 +1289,7 @@
               type="text"
               maxlength="500"
               bind:value={draft}
+              readonly={itemId === undefined}
               use:focusOnMount
               onkeydown={(e) => {
                 if (e.key === "Enter" && !e.isComposing) {
@@ -1264,6 +1299,7 @@
               }}
             />
           </label>
+          {#if itemId === undefined}<p class="m-0 text-[.8rem] text-muted">{t("phrases.saveNoteFirst")}</p>{/if}
           {#if itemId !== undefined}
             <div class="text-[.8rem] text-muted" id="phrase-status-label">{t("phrases.statusLabel")}</div>
             <!-- svelte-ignore a11y_interactive_supports_focus -->

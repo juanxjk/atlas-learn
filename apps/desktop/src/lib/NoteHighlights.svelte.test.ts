@@ -1436,4 +1436,95 @@ describe("a note typed in a highlight's panel is never dropped", () => {
     expect(field(target)).toBeNull();
     expect(target.textContent).toContain("was not kept");
   });
+
+  it("is stored before a button elsewhere acts, so what it saves or closes has the note", async () => {
+    const target = await open("==cup== and tea");
+    const outside = document.body.appendChild(document.createElement("button"));
+    const seen: string[] = [];
+    outside.addEventListener("click", () => seen.push(host.source));
+    await press(target, 0);
+    type(target, "hot");
+    await click(outside);
+    expect(seen).toEqual([host.source]);
+    expect(noteFor(seen[0], "cup")).toBe("hot");
+  });
+
+  it("is not skipped past: the click stays unmade when storing fails", async () => {
+    change.mockImplementation(async () => {
+      throw { code: "storage", message: "disk full" };
+    });
+    const target = await open("==cup== and tea");
+    const outside = document.body.appendChild(document.createElement("button"));
+    const acted = vi.fn();
+    outside.addEventListener("click", acted);
+    await press(target, 0);
+    type(target, "hot");
+    await click(outside);
+    expect(acted).not.toHaveBeenCalled();
+    expect(field(target)!.value).toBe("hot");
+  });
+
+  it("comes back on its own highlight when storing fails after the note changed elsewhere", async () => {
+    let fail = () => {};
+    change.mockImplementation(() => new Promise<void>((_, reject) => (fail = () => reject({ code: "storage", message: "disk full" }))));
+    const target = await open("x ==cup== ==tea==");
+    await press(target, 0);
+    type(target, "hot");
+    await click(document.body);
+    host.source = "==zero== x ==cup== ==tea==";
+    flushSync();
+    fail();
+    await settle();
+    flushSync();
+    expect(field(target)).toBeNull();
+    expect(target.textContent).toContain("was not kept");
+  });
+
+  it("comes back over the buttons of a selection made while storing failed", async () => {
+    let fail = () => {};
+    change.mockImplementation(() => new Promise<void>((_, reject) => (fail = () => reject({ code: "storage", message: "disk full" }))));
+    const target = await open("==cup== and tea");
+    await press(target, 0);
+    type(target, "hot");
+    await click(document.body);
+    selectText(target, "tea");
+    fail();
+    await settle();
+    flushSync();
+    expect(field(target)!.value).toBe("hot");
+  });
+
+  it("can be typed back after Undo took it off", async () => {
+    const stored = [{ id: "aaaaaaaa", note: "" }];
+    api.highlightNotes.mockImplementation(async () => stored);
+    const target = await open("==cup=={id=aaaaaaaa} and tea");
+    await press(target, 0);
+    type(target, "hot");
+    await click(button(target, "Save"));
+    await press(target, 0);
+    type(target, "hotter");
+    await click(button(target, "Undo"));
+    type(target, "hot");
+    api.setHighlightNotes.mockClear();
+    await click(document.body);
+    expect(written()).toEqual([{ id: "aaaaaaaa", note: "hot" }]);
+  });
+
+  it("keeps the selection where it was when a video above draws itself again", async () => {
+    const target = await open("https://youtu.be/dQw4w9WgXcQ\n\n==cup== and tea words");
+    await press(target, 0);
+    type(target, "hot");
+    // What a player shows once loaded is not there after the note is drawn again.
+    target.querySelector(".md-video")!.append("a long transcript of the video");
+    await drag(target, "tea");
+    await click(named(target, "Highlight"));
+    expect(host.source).toContain("==tea==");
+  });
+
+  it("is not asked for on a note that is not saved yet", async () => {
+    const target = await open("==cup== and tea", null);
+    await press(target, 0);
+    expect(field(target)!.readOnly).toBe(true);
+    expect(toolbar(target)!.textContent).toContain("Save the note before");
+  });
 });

@@ -129,7 +129,7 @@ function uncrossed(plain: string, a: number, b: number, spans: () => Formatting[
     // marker after them would stop Markdown reading them, or when they close together with what holds them.
     if (a >= s.innerFrom && a < s.innerTo && b > s.innerTo && b <= s.to && (marksNeedText(plain, s) || spans().some((p) => p !== s && p.innerTo === s.to && p.from < s.from))) return uncrossed(plain, a, s.innerTo, spans);
     // The same for one that starts before formatting nested at the end of what holds it (`**big *bold***`).
-    if (a < s.from && b === s.to && spans().some((p) => p !== s && p.innerTo === s.to && p.from < s.from && a >= p.innerFrom)) return uncrossed(plain, a, s.innerTo, spans);
+    if (!s.del && a < s.from && b === s.to && spans().some((p) => p !== s && p.innerTo === s.to && p.from < s.from && a >= p.innerFrom)) return uncrossed(plain, a, s.innerTo, spans);
     if (a >= s.innerFrom && a < s.to && b > s.to && /[^\s*_~]/.test(plain.slice(s.to, b))) {
       return [...uncrossed(plain, a, s.innerTo, spans), ...uncrossed(plain, s.to, b, spans)];
     }
