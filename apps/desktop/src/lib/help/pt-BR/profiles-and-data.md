@@ -34,12 +34,12 @@ Perfis não têm senha: qualquer pessoa que use a sua conta do computador pode a
 
 Uma pasta ou um zip copiado enquanto uma alteração era gravada não pode ser aberto nem restaurado. Se você ainda tem o original, abra-o no app, feche o app e copie novamente.
 
-Se esta é a sua única cópia, e ela é sua, você mesmo pode concluir a alteração:
+Se esta é a sua única cópia, e ela é sua, você mesmo pode desfazer a alteração inacabada. O que estava sendo gravado naquele momento se perde:
 
 1. Se for um zip, descompacte-o.
 2. Faça uma segunda cópia da pasta inteira e guarde-a. Não apague nem mova nenhum arquivo dela, inclusive o que termina em `-journal`.
 3. Instale a ferramenta gratuita de linha de comando do SQLite, `sqlite3`, se o seu computador não a tiver.
-4. Em um terminal, entre na pasta e execute `sqlite3 profile.db "PRAGMA integrity_check;"`. O comando conclui a alteração e deve responder `ok`.
+4. Em um terminal, entre na pasta que contém `profile.db` e `profile.db-journal` e execute `sqlite3 profile.db "PRAGMA integrity_check;"`. O comando desfaz a alteração e deve responder `ok`, e o arquivo que termina em `-journal` deixa de existir.
 5. Abra a pasta ou restaure-a novamente. Se o `sqlite3` responder outra coisa, guarde a sua segunda cópia.
 
 ## Quando o app usa a internet

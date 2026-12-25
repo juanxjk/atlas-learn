@@ -469,6 +469,7 @@ fn a_cut_off_change_finished_by_hand_lets_the_only_copy_be_added() {
     // The table is only the test's way of making a change large enough to be journaled.
     owner.execute_batch("DROP TABLE later").unwrap();
     drop(owner);
+    drop(folder.store().stage_backup(&outside).unwrap());
     folder.store().add_folder(&outside).unwrap();
 }
 

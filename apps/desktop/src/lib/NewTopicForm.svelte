@@ -48,6 +48,7 @@
       aria-describedby={error ? errorId : undefined}
       bind:this={field}
       bind:value={name}
+      readonly={busy}
       use:focus
     />
   </label>

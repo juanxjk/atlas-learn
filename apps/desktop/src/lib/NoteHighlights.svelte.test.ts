@@ -1249,3 +1249,28 @@ describe("edges of a status on several pieces", () => {
     expect(host.source).toContain("](http://w.org/Foo_(bar))");
   });
 });
+
+describe("a slow write and another highlight", () => {
+  it("opens no other panel until it ends, so a note is not stored on the wrong highlight", async () => {
+    let finish!: () => void;
+    api.setHighlightNotes.mockImplementationOnce(() => new Promise<void>((r) => (finish = r)));
+    const target = await open("==cup== and ==tea==");
+    const marks = () => target.querySelectorAll<HTMLElement>("mark.hl");
+    window.getSelection()?.removeAllRanges();
+    marks()[0].click();
+    flushSync();
+    document.querySelector<HTMLElement>('[data-status-choice="study"]')!.click();
+    await settle();
+    marks()[1].click();
+    flushSync();
+    expect(document.querySelectorAll('input[maxlength="500"]')).toHaveLength(1);
+    const box = document.querySelector<HTMLInputElement>('input[maxlength="500"]')!;
+    box.value = "kept";
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    document.body.click();
+    flushSync();
+    expect(document.querySelector<HTMLInputElement>('input[maxlength="500"]')?.value).toBe("kept");
+    finish();
+    await settle();
+  });
+});

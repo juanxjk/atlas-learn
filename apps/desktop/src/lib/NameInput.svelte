@@ -43,6 +43,7 @@
     aria-label={label}
     placeholder={label}
     bind:value={name}
+    readonly={busy}
     use:focus
     onkeydown={(e) => e.key === "Escape" && cancel()}
   />

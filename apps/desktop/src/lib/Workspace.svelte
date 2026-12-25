@@ -155,22 +155,23 @@
   const takesOpen = (id: number) =>
     selected !== null && (selected === id || ancestors(topics, selected).includes(id));
 
-  async function changed(id: number | null, message: string, trashed?: number) {
-    const gone = dialog?.topic.id;
-    const mode = dialog?.mode;
+  async function changed(id: number | null, message: string, trashed: number | undefined, of: { mode: "move" | "merge" | "delete"; topic: Topic; left: boolean }) {
+    const gone = of.topic.id;
+    const mode = of.mode;
     const deleting = mode === "delete";
-    dialog = null;
+    if (!of.left) dialog = null;
+    // A dialog dismissed before it ended takes no editor opened meanwhile with it.
+    const writing = of.left && unsaved.dirty;
     notice = message;
     // The Trash screen has its own way back, and lists what was just deleted.
     undoable = trashed === undefined || view === "trash" ? null : { entry: trashed, notice: message };
     // Whatever was deleted from under the open topic must leave its list too. A topic deleted
     // elsewhere leaves the screen alone, so a drill or an exam in progress goes on.
-    const touched = gone !== undefined && (trashed === undefined || within(gone));
+    const touched = !writing && (trashed === undefined || within(gone));
     // A deletion that does not take the open topic away leaves it open. So does any change under a running
     // exam that keeps its topic, since opening another one would end the exam.
-    const stays = unsaved.exam
-      ? mode === "move" || !(gone !== undefined && takesOpen(gone))
-      : deleting && gone !== undefined && selected !== null && !takesOpen(gone);
+    const stays =
+      writing || (unsaved.exam ? mode === "move" || !takesOpen(gone) : deleting && selected !== null && !takesOpen(gone));
     if (!stays) selected = id;
     if (deleting) {
       removals += 1;

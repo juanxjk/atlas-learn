@@ -34,12 +34,12 @@ Profiles have no password: anyone using your computer account can open them.
 
 A folder or zip copied while a change was being written cannot be opened or restored. If you still have the original, open it in the app, close the app and copy it again.
 
-If this is your only copy, and it is your own, you can finish the change yourself:
+If this is your only copy, and it is your own, you can undo the unfinished change yourself. Whatever was being saved at that moment is lost:
 
 1. If it is a zip, unzip it.
 2. Make a second copy of the whole folder and keep it aside. Do not delete or move any file in it, the one ending in `-journal` included.
 3. Install the free SQLite command-line tool, `sqlite3`, if your computer does not have it.
-4. In a terminal, go into the folder and run `sqlite3 profile.db "PRAGMA integrity_check;"`. It finishes the change and should answer `ok`.
+4. In a terminal, go into the folder that holds `profile.db` and `profile.db-journal`, and run `sqlite3 profile.db "PRAGMA integrity_check;"`. It undoes the change and should answer `ok`, and the file ending in `-journal` is then gone.
 5. Open the folder or restore it again. If `sqlite3` answered anything else, keep your second copy.
 
 ## When the app goes online

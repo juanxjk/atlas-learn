@@ -7,6 +7,7 @@
   import { i18n, t } from "./i18n.svelte";
   import { type EditorHandle, mountEditor } from "./excalidraw/mount";
   import { isDark, sceneProblem, sceneSignature, sceneText } from "./excalidraw/scene";
+  import { keepFocus } from "./keepFocus";
   import { lateWrite } from "./outside.svelte";
   import { isSaveChord } from "./shortcuts";
   import { leave, unsaved } from "./unsaved.svelte";
@@ -109,6 +110,7 @@
       problem = { message: unsupported, details: [] };
       return;
     }
+    const refocus = keepFocus();
     busy = true;
     try {
       if (start) await api.updateDrawing(start.id, start.revision, title, sceneText(scene));
@@ -120,6 +122,7 @@
       problem = failure(e);
     }
     busy = false;
+    await refocus();
   }
 </script>
 

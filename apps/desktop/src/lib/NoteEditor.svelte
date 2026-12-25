@@ -20,6 +20,7 @@
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
   import { codeLanguages } from "./languages";
   import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
+  import { keepFocus } from "./keepFocus";
   import { lateWrite } from "./outside.svelte";
   import TagInput from "./TagInput.svelte";
   import { withTags } from "./tags";
@@ -147,6 +148,7 @@
 
   async function save() {
     if (busy) return;
+    const refocus = keepFocus();
     busy = true;
     problem = null;
     tags = withTags(tags, typedTag);
@@ -176,6 +178,7 @@
       problem = failure(e);
     }
     busy = false;
+    await refocus();
   }
 </script>
 

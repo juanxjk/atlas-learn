@@ -14,6 +14,7 @@
   import type { Key } from "./i18n/en";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
+  import { keepFocus } from "./keepFocus";
   import { lateWrite } from "./outside.svelte";
   import { profiles } from "./profiles.svelte";
   import RunOutput from "./RunOutput.svelte";
@@ -244,6 +245,7 @@
       root.querySelector<HTMLElement>(`input[data-rename="${renaming}"]`)?.focus();
       return;
     }
+    const refocus = keepFocus();
     busy = true;
     problem = null;
     draft.tags = withTags(draft.tags, typedTag);
@@ -262,6 +264,7 @@
       if (problem.details.some((line) => !line.startsWith("file"))) metaOpen = true;
     }
     busy = false;
+    await refocus();
   }
 </script>
 

@@ -630,6 +630,8 @@
   }
 
   function openPanel(index: number, rect: DOMRect) {
+    // Not while a write runs: it would end over this panel, with what was typed here.
+    if (busy) return;
     const m = markers[index];
     if (!m) return;
     draft = noteOf(m);
@@ -644,6 +646,8 @@
   }
 
   async function saveNote() {
+    // The panel stays, with what was typed: the note cannot be stored while another write runs.
+    if (busy) return;
     const index = pop?.index;
     const text = draft.trim();
     pop = null;
@@ -668,7 +672,7 @@
   async function setColor(index: number, color: HighlightColor) {
     if (!markers[index] || markers[index].color === color) return;
     const keep = pop;
-    if ((await apply(changeMarker(source, index, { color }), "changed", 1)) && !pop) pop = keep;
+    if ((await apply(changeMarker(source, index, { color }), "changed", 1)) && (!pop || pop.index === index)) pop = keep;
   }
 
   /**
@@ -882,8 +886,8 @@
   /** A status chosen in the panel: stored at once, and the panel stays open on the same highlight. */
   async function pickStatus(index: number, status: HighlightStatus) {
     const keep = pop;
-    // Not over a panel opened meanwhile.
-    if ((await setStatus([index], status)) && !pop) {
+    // Not over a popup opened meanwhile.
+    if ((await setStatus([index], status)) && (!pop || pop.index === index)) {
       pop = keep;
       await tick();
       document.querySelector<HTMLElement>(`[data-status-choice="${status}"]`)?.focus();

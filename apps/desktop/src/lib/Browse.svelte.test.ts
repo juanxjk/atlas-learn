@@ -415,4 +415,18 @@ describe("something slow that finishes late", () => {
     expect(target.querySelector('[role="tablist"]')).not.toBeNull();
     expect(target.querySelector(".code-page")).toBeNull();
   });
+
+  it("does not replace a note being written with a drawing that arrives late", async () => {
+    let arrive!: (drawing: { scene: string }) => void;
+    api.drawing.mockImplementationOnce(() => new Promise<{ scene: string }>((r) => (arrive = r)));
+    stored = [{ id: 3, revision: 1, learned_at: null, content: { type: "drawing", title: "D", tags: [], scene: "{}" } } as unknown as Item];
+    const target = await open();
+    press(article(target, 3), /Edit|Open/);
+    press(target, /New note/);
+    await settle();
+    arrive({ scene: "{}" });
+    await settle();
+    expect(target.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(target.querySelector(".drawing-host")).toBeNull();
+  });
 });

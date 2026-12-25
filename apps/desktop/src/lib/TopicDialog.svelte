@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { failure, type MergeReport, type Topic } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
@@ -20,7 +20,8 @@
     topics: Topic[];
     close: () => void;
     /** `trashed` is the Trash entry of the topic, when that is how it was deleted. */
-    done: (select: number | null, notice: string, trashed?: number) => void;
+    /** `of` says what was done, and `left` that the dialog was dismissed before it ended: another may be open. */
+    done: (select: number | null, notice: string, trashed: number | undefined, of: { mode: "move" | "merge" | "delete"; topic: Topic; left: boolean }) => void;
   } = $props();
 
   // The dialog is created for one topic and action, so these are read once.
@@ -45,6 +46,8 @@
   let dialog: HTMLDialogElement;
 
   onMount(() => dialog.showModal());
+  let left = false;
+  onDestroy(() => (left = true));
 
   const heading = () => t(`dialog.${mode}.heading` as Key, { name: topic.name });
   const verb = () => t(`dialog.${mode}` as Key);
@@ -60,20 +63,23 @@
     event.preventDefault();
     if (busy || !ready) return;
     busy = true;
+    // Taken now: the props are gone once the dialog is dismissed.
+    const acted = { mode, topic };
+    const finish = (select: number | null, notice: string, trashed?: number) => done(select, notice, trashed, { ...acted, left });
     try {
       if (mode === "move") {
         await api.moveTopic(topic.id, target === 0 ? null : Number(target));
-        done(topic.id, t("dialog.movedTopic", { name: topic.name }));
+        finish(topic.id, t("dialog.movedTopic", { name: topic.name }));
       } else if (mode === "merge") {
         const report = await api.mergeTopic(topic.id, Number(target));
-        done(Number(target), summary(report));
+        finish(Number(target), summary(report));
       } else if (toTrash) {
         const entry = await api.trashTopic(topic.id);
-        done(parent, t("dialog.trashed", { name: topic.name }), entry);
+        finish(parent, t("dialog.trashed", { name: topic.name }), entry);
       } else {
         const destination = empty ? null : Number(target);
         const report = await api.deleteTopic(topic.id, destination);
-        done(destination ?? parent, empty ? t("dialog.deleted") : `${t("dialog.deleted")} ${summary(report)}`);
+        finish(destination ?? parent, empty ? t("dialog.deleted") : `${t("dialog.deleted")} ${summary(report)}`);
       }
     } catch (e) {
       error = failure(e).message;
@@ -84,7 +90,7 @@
 
 <dialog
   class="w-[min(26rem,90vw)] rounded-xl border border-line bg-panel px-6 py-5 text-ink backdrop:bg-black/45"
-  bind:this={dialog} onclose={close} aria-labelledby="topic-dialog-title">
+  bind:this={dialog} onclose={close} oncancel={(e) => busy && e.preventDefault()} aria-labelledby="topic-dialog-title">
   <form onsubmit={confirm}>
     <h3 class="mt-0" id="topic-dialog-title">{heading()}</h3>
     {#if mode === "delete" && empty}
@@ -121,7 +127,7 @@
     {/if}
     {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
     <div class="actions">
-      <button class="btn" type="button" onclick={() => dialog.close()}>{t("common.cancel")}</button>
+      <button class="btn" type="button" disabled={busy} onclick={() => dialog.close()}>{t("common.cancel")}</button>
       <button class="btn-primary" disabled={busy || !ready}>{verb()}</button>
     </div>
   </form>

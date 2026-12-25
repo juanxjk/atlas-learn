@@ -1065,7 +1065,7 @@ export const en = {
   "rejected.restoreNotBackup": "That folder is not a backup.",
   "rejected.restoreCancelled": "The restore was cancelled.",
   "rejected.restoreNotPlain": "A file of this backup is not a plain file.",
-  "rejected.restoreUnfinished": "This copy has an unfinished change. If you still have the original, open it in Atlas Learn, close it and copy it again. If this is your only copy, the Help article \"Profiles and your data\" says how to finish the change.",
+  "rejected.restoreUnfinished": "This copy has an unfinished change. If you still have the original, open it in Atlas Learn, close it and copy it again. If this is your only copy, the Help article \"Profiles and your data\" says how to recover it.",
   "rejected.restoreNoDatabase": "This backup has no database.",
   "rejected.restoreChanged": "The copy changed while it was being read. Try again.",
   "rejected.restoreAgain": "Choose the backup again.",

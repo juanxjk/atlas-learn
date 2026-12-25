@@ -246,6 +246,8 @@ describe("a rename that finishes late", () => {
     treeUi.input = { id: 1, kind: "rename" };
     flushSync();
     target.querySelector<HTMLFormElement>("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    flushSync();
+    expect(target.querySelector<HTMLInputElement>("form input")!.readOnly).toBe(true);
     closeTreeUi();
     treeUi.input = { id: 4, kind: "rename" };
     flushSync();
