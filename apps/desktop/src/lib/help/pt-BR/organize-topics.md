@@ -11,6 +11,7 @@ Os tópicos guardam seu material de estudo. Um tópico pode ter subtópicos, em 
 
 - Use a seta ao lado de um tópico para recolher ou expandir seus subtópicos.
 - Para colocar os tópicos na sua ordem, use as setas para cima e para baixo de um tópico. **Subir** e **Descer** também estão no menu “…”.
+- Clique com o botão direito em um tópico para ver um menu com tudo o que dá para fazer com ele: **Explorar**, a prática, **Prova**, **Importar**, **Adicionar subtópico**, **Renomear**, **Subir**, **Descer**, **Mover…**, **Mesclar…** e **Excluir…**. Pelo teclado, chegue até o tópico e pressione `Shift+F10` ou a tecla de menu, escolha com as setas e pressione `Enter`. `Esc` fecha o menu.
 
 ## Renomear, mover e mesclar
 
