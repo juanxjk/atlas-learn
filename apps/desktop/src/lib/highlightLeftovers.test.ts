@@ -157,3 +157,14 @@ describe("found by the review", () => {
     done(source, paint(source, 2, 3));
   });
 });
+
+describe("a selection that runs past formatting ending in punctuation", () => {
+  it.each([
+    ["Read **(the main page)** www.site.com first", "main", ".com", "mainpage)"],
+    ["Read **(the main page)** www.site.com first", "main", "first", "mainpage)first"],
+    ["Read _x y_ www.site.com first", "y", "first", "yfirst"],
+    ["Read **big *bold*** **x y**", "big", "x y", "bigboldxy"],
+  ])("in %j from %j to %j", (source, first, last, expected) => {
+    expect(squashed(covered(done(source, between(source, first, last)).body))).toBe(expected);
+  });
+});

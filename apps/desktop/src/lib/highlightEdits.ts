@@ -106,6 +106,8 @@ function timesIn(plain: string): [number, number][] {
 /** The time that holds the character at `i` and the one before it, so that a range cannot end between them. */
 const timeAround = (times: [number, number][], i: number) => times.find(([from, to]) => from < i && i < to);
 
+const marksNeedText = (plain: string, s: Formatting) => plain[s.innerTo] === "_" || (!MARKS.includes(plain[s.innerTo - 1]) && PUNCTUATION.test(plain[s.innerTo - 1]));
+
 /**
  * [a, b) cut where a marker pair would not be read as one highlight: `<mark>` opened inside formatting ends for good
  * where that formatting closes, and struck text also ends a highlight that only closes inside it.
@@ -123,8 +125,11 @@ function uncrossed(plain: string, a: number, b: number, spans: () => Formatting[
   }
   if (!/[*_~]/.test(plain.slice(a, b + 1))) return [[a, b]];
   for (const s of spans()) {
-    // Formatting that closes together with what holds it: a highlight from inside it stops before its closing marks.
-    if (a >= s.innerFrom && a < s.innerTo && b > s.innerTo && b <= s.to && spans().some((p) => p !== s && p.innerTo === s.to && p.from < s.from)) return uncrossed(plain, a, s.innerTo, spans);
+    // A highlight from inside formatting stops before its closing marks when they follow punctuation (`**(a)**`), as a
+    // marker after them would stop Markdown reading them, or when they close together with what holds them.
+    if (a >= s.innerFrom && a < s.innerTo && b > s.innerTo && b <= s.to && (marksNeedText(plain, s) || spans().some((p) => p !== s && p.innerTo === s.to && p.from < s.from))) return uncrossed(plain, a, s.innerTo, spans);
+    // The same for one that starts before formatting nested at the end of what holds it (`**big *bold***`).
+    if (a < s.from && b === s.to && spans().some((p) => p !== s && p.innerTo === s.to && p.from < s.from && a >= p.innerFrom)) return uncrossed(plain, a, s.innerTo, spans);
     if (a >= s.innerFrom && a < s.to && b > s.to && /[^\s*_~]/.test(plain.slice(s.to, b))) {
       return [...uncrossed(plain, a, s.innerTo, spans), ...uncrossed(plain, s.to, b, spans)];
     }
