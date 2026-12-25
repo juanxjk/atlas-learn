@@ -204,8 +204,12 @@ fn says(folder: &Path) -> Result<Says> {
 
 /// The copy, opened as a file from elsewhere: nothing in it is trusted to run.
 fn hardened(db: &Path) -> Result<Connection> {
+    // SQLite refuses a link anywhere in the path, and the way to the app's own folder may hold
+    // one (a moved data folder, `/var` on macOS). Only the file itself must not be a link.
+    let folder = db.parent().ok_or_else(damaged)?;
+    let db = fs::canonicalize(folder)?.join(db.file_name().ok_or_else(damaged)?);
     let conn = Connection::open_with_flags(
-        db,
+        &db,
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,
     )?;
     conn.execute_batch("PRAGMA trusted_schema = OFF; PRAGMA cell_size_check = ON;")?;

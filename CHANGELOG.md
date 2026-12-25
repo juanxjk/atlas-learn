@@ -131,6 +131,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - A profile whose database writes a column or table name in another letter case now opens, backs up and restores instead of failing.
 - If the app's list of profiles is lost, the profiles found again no longer let AI agents read or write them until you allow it.
 - Cancelling a restore now stops the copying at once, and quitting no longer waits to clean up old copies.
+- Restoring a backup no longer fails as "damaged" when the app's data folder is reached through a link.
 - Two zip backups made in the same second no longer make one of them fail.
 - A zip backup cut short leaves a visible "zip-unfinished" file, not a hidden one.
 - A JavaScript script that runs out of memory and carries on is now reported as an error.

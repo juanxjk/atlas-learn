@@ -191,3 +191,16 @@ fn zip_backups_made_at_once_all_get_a_name_of_their_own() {
         assert!(names.iter().all(|n| n.ends_with(".zip")), "{names:?}");
     }
 }
+
+/// The app's data folder can sit behind a link: a home folder moved to another disk.
+#[cfg(unix)]
+#[test]
+fn a_backup_restores_when_the_data_folder_is_reached_through_a_link() {
+    let f = Fixture::new();
+    let link = f.base.join("link");
+    std::os::unix::fs::symlink(f.base.join("data"), &link).unwrap();
+    let store = Profiles::new(link.join("atlas.db")).unwrap();
+    let folder = store.back_up(&f.id, &f.out, "0.1.0", NOW).unwrap();
+    let staged = store.stage_backup(&folder.path).unwrap();
+    store.restore(staged, NOW).unwrap();
+}
