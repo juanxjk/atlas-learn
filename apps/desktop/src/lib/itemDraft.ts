@@ -10,7 +10,7 @@ export type Draft = {
   back: string;
   prompt: string;
   options: DraftOption[];
-  tags: string;
+  tags: string[];
 };
 
 export function toDraft(item: Editable): Draft {
@@ -22,7 +22,7 @@ export function toDraft(item: Editable): Draft {
     options: card
       ? []
       : item.options.map((o, id) => ({ id, text: o.text, correct: o.correct, explanation: o.explanation ?? "" })),
-    tags: item.tags.join(", "),
+    tags: [...item.tags],
   };
 }
 
@@ -38,11 +38,7 @@ export function blankItem(type: Editable["type"]): Editable {
 
 /** `original` is what the editor opened. Validation is left to the backend. */
 export function fromDraft(draft: Draft, original: Editable): Editable {
-  // A stored tag may hold a comma, so untouched tags are not split again.
-  const tags =
-    draft.tags === original.tags.join(", ")
-      ? [...original.tags]
-      : draft.tags.split(",").map((t) => t.trim()).filter(Boolean);
+  const tags = [...draft.tags];
   if (original.type === "card") return { type: "card", tags, front: draft.front, back: draft.back };
   return {
     type: "multiple_choice",
