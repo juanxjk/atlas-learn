@@ -294,3 +294,21 @@ fn the_letter_case_of_names_does_not_matter() {
     assert_ne!(bent, odd);
     assert!(check(&database(&bent), SCHEMA_VERSION).is_err());
 }
+
+/// Another letter case hides nothing: not a second table of the same name, nor a view under a
+/// known one.
+#[test]
+fn another_letter_case_smuggles_nothing_in() {
+    let twice = database(SCHEMA);
+    twice
+        .execute_batch(
+            "PRAGMA writable_schema = ON;
+             INSERT INTO sqlite_schema (type, name, tbl_name, rootpage, sql)
+               SELECT type, 'TRASH', 'TRASH', rootpage, sql FROM sqlite_schema WHERE name = 'trash';",
+        )
+        .unwrap();
+    assert!(check(&twice, SCHEMA_VERSION).is_err());
+    let view = SCHEMA.replace("CREATE TABLE trash (", "CREATE TABLE spare (");
+    let view = database(&format!("{view} CREATE VIEW TRASH AS SELECT 1;"));
+    assert!(check(&view, SCHEMA_VERSION).is_err());
+}

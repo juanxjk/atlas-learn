@@ -199,7 +199,8 @@
             </button>
           {/if}
         </div>
-        {#if available}
+        <!-- A backup that is running or just ended stays, also if its drive has gone. -->
+        {#if available || backups.of[profile.id]}
           {@const backup = backups.of[profile.id]}
           <div class="flex flex-wrap gap-2">
             <button

@@ -64,7 +64,8 @@ impl Drop for Staging {
     fn drop(&mut self) {
         // The folder is under a name only this value uses, and holds only what it copied.
         if self.lock.take().is_some() {
-            let _ = fs::remove_dir_all(&self.folder);
+            // A sweep takes what this cannot.
+            crate::folders::remove_patiently(&self.folder);
         }
     }
 }

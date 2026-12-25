@@ -440,3 +440,22 @@ fn a_backup_cancelled_at_any_moment_leaves_nothing() {
         }
     }
 }
+
+/// "Nothing was saved" is only said when that is known.
+#[test]
+fn a_cancel_that_cannot_see_its_copy_go_says_so() {
+    let base = std::env::temp_dir().join(format!("atlas-gone-{:016x}", rand::random::<u64>()));
+    fs::create_dir_all(&base).unwrap();
+    let stop: Stop = std::sync::Arc::new(|| true);
+    let told = |made: &Path| cancelled_or(damaged(), &stop, made).to_string();
+    let made = base.join("copy-unfinished");
+    assert_eq!(told(&made), CANCELLED);
+    fs::create_dir(&made).unwrap();
+    assert_ne!(told(&made), CANCELLED);
+    assert!(remove_patiently(&made));
+    // The folder it was in has gone, as with a drive pulled out.
+    let away = base.join("drive/copy-unfinished");
+    assert_ne!(told(&away), CANCELLED);
+    assert!(!remove_patiently(&away));
+    fs::remove_dir_all(base).unwrap();
+}

@@ -20,7 +20,7 @@ use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 
 use crate::db::{OLDEST_SCHEMA_VERSION, SCHEMA_VERSION};
-use crate::folders::{self, write_then_place};
+use crate::folders::{self, remove_patiently, write_then_place};
 use crate::profile_folder::{self, DB_FILE, FILES_DIR};
 use crate::profiles::{self, Figures, Profiles};
 use crate::{Error, Result};
@@ -79,17 +79,21 @@ pub fn copy_until(
 }
 
 /// What a backup that failed tells. A cancelled one says only that, whatever failed because of
-/// it, unless `made`, what it was writing, is still there.
+/// it, unless `made`, what it was writing, is not known to be gone. The caller has tried to remove
+/// it: nothing is removed here, as the name may be another backup's by now.
 pub fn cancelled_or(error: Error, stop: &Stop, made: &Path) -> Error {
     if !stop() {
-        error
-    } else if made.symlink_metadata().is_ok() {
+        return error;
+    }
+    let gone = matches!(made.symlink_metadata(), Err(e) if e.kind() == ErrorKind::NotFound)
+        && made.parent().is_some_and(Path::is_dir);
+    if gone {
+        Error::Rejected(CANCELLED.into())
+    } else {
         Error::Rejected(
             "the backup was cancelled, but an unfinished copy could not be removed from the folder you chose"
                 .into(),
         )
-    } else {
-        Error::Rejected(CANCELLED.into())
     }
 }
 
@@ -97,18 +101,6 @@ pub fn cancelled_or(error: Error, stop: &Stop, made: &Path) -> Error {
 fn watch(conn: &Connection, stop: &Stop) {
     let stop = stop.clone();
     conn.progress_handler(STEPS, Some(move || stop()));
-}
-
-/// Removes a folder this call made. A scanner or a sync tool may hold a file for a moment
-/// (Windows), so it tries for about two seconds.
-fn remove_patiently(folder: &Path) {
-    for _ in 0..10 {
-        match fs::remove_dir_all(folder) {
-            Ok(()) => return,
-            Err(e) if e.kind() == ErrorKind::NotFound => return,
-            Err(_) => std::thread::sleep(Duration::from_millis(200)),
-        }
-    }
 }
 
 /// The same limits for writing and reading: the app never writes what it would refuse to restore.

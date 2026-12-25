@@ -210,9 +210,12 @@ pub async fn backup_profile(
     form: Form,
     title: String,
 ) -> Reply<Option<BackedUp>> {
-    let store = store(&app.state::<App>())?;
-    // Before the dialog, so a cancel that comes while it is open is not lost.
+    // Before anything that can wait, so a cancel that comes early is not lost.
     let running = app.state::<BackingUp>().start(&id);
+    let store = store(&app.state::<App>())?;
+    if (running.stop())() {
+        return Ok(None);
+    }
     let Some(parent) = app
         .dialog()
         .file()
