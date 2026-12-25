@@ -26,4 +26,4 @@ Before the tag, keep a backup made by the version being released, so later versi
 
 ## Installers
 
-Installers for Linux, Windows and macOS are built by hand with the `build` workflow on GitHub (Actions > build > Run workflow). They are unsigned. Attach every installer and its `SHA256SUMS-<system>.txt` to the GitHub release.
+Installers for Linux, Windows and macOS are built by hand with the `build` workflow on GitHub (Actions > build > Run workflow). For a release, pick the tag `vX.Y.Z` under **Use workflow from** (the form preselects `dev`) and check that the artifact names have no `+<commit>`. They are unsigned. Attach every installer and its `SHA256SUMS-<system>.txt` to the GitHub release.

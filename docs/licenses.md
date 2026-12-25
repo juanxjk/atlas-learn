@@ -32,5 +32,5 @@ Accepted by the project owner on 2026-12-24: the five MPL-2.0 crates that come w
 
 ## Open points
 
-- Not checked: what the installers themselves add. In particular an AppImage is expected to carry system libraries such as WebKitGTK and GTK (LGPL), whose texts are not collected. No installer has been built.
+- Not checked: what the installers themselves add. In particular an AppImage is expected to carry system libraries such as WebKitGTK and GTK (LGPL), whose texts are not collected. No installer's contents have been inspected.
 - The `objc2` project notes that the terms of Apple's SDKs, from which its crates are generated, may matter for them; its crates themselves are MIT, Zlib or Apache-2.0.

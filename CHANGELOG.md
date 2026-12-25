@@ -85,7 +85,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Pull request template and a `create-pr` skill, so every contributor opens PRs the same way.
 - Coding challenges in Lua or JavaScript, with 31 examples, hidden tests, timing and solved marks.
 - A second agent prompt on the import screen, to ask for new coding challenges.
-- Manual workflow to build installers for Linux, Windows and macOS (not yet tried).
+- Manual workflow to build installers for Linux, Windows and macOS.
 - Keyboard shortcuts for drilling, shown under each card and question.
 - Note editor shortcuts: Cmd or Ctrl + S saves, Esc cancels when you are not typing in a field.
 - Color themes: light, dark, black and white, developer and colorful, or follow your system (default).
@@ -132,6 +132,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- Building installers no longer fails after a version bump: every part of the app now gets the new number.
 - A slow save or load no longer closes, or takes the place of, an editor or name box you opened meanwhile.
 - A code file name you are still typing is no longer lost when you save or quit.
 - The message about a copy with an unfinished change now says what to do when it is your only copy; Help has the steps.
