@@ -648,9 +648,9 @@ impl Profiles {
         if db.meta("migrated_legacy")?.is_some() {
             return Ok(());
         }
-        let done = db.immediate(|tx| {
+        db.immediate(|tx| {
             if app_db::meta(tx, "migrated_legacy")?.is_some() {
-                return Ok(false);
+                return Ok(());
             }
             let legacy = self.legacy_load()?;
             let new_install = self.is_new_install(&legacy);
@@ -701,17 +701,28 @@ impl Profiles {
                     ),
                 )?;
             }
-            app_db::set_meta(tx, "migrated_legacy", "1")?;
-            Ok(true)
-        })?;
-        let json = self.legacy_registry_path();
-        if done && json.is_file() {
-            let kept = self.beside(".profiles.json.migrated");
-            if !kept.exists() {
-                let _ = fs::copy(&json, kept);
+            // The mark that the old layout was imported, which outlives the app database and the
+            // data root: a copy of the old registry, or an empty file when there was none. Written
+            // before the commit, so no import goes unmarked; one that fails after it is taken for
+            // a lost list next time, the safe side.
+            if !new_install {
+                self.mark_imported();
             }
+            app_db::set_meta(tx, "migrated_legacy", "1")?;
+            Ok(())
+        })
+    }
+
+    fn mark_imported(&self) {
+        let json = self.legacy_registry_path();
+        let kept = self.beside(".profiles.json.migrated");
+        if !kept.exists() {
+            let _ = if json.is_file() {
+                fs::copy(&json, kept).map(drop)
+            } else {
+                fs::write(kept, "")
+            };
         }
-        Ok(())
     }
 
     /// Nothing was here before: no old database or registry, not even a damaged one, and nothing

@@ -23,6 +23,7 @@ Profiles have no password: anyone using your computer account can open them.
 ## Back up and restore
 
 - In **Manage profiles**, choose **Back up…** on a profile, pick **One zip file** or **A folder**, then choose where to save it. Copying a profile's folder by hand while the app is open can miss recent changes, so use **Back up…**.
+- To stop a backup that is running, choose **Cancel** beside it. Nothing is saved.
 - A backup is not encrypted: anyone who can open it can read it. A folder that syncs online uploads it.
 - Choose **Restore a backup…**, then the zip file or folder. Look at what it holds and choose **Restore**. It becomes a new profile, and your other profiles are not changed.
 - Restore only backups you made or trust: code in them can run without asking.

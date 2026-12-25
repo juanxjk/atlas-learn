@@ -11,7 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
-- Back up a profile to a zip file or folder, and restore it as a new profile. The backup format can still change before the first release.
+- Back up a profile to a zip file or folder, and restore it as a new profile. The backup format can still change before the first release. A running backup can be cancelled.
 - Help guides on organizing topics, drawings and coding challenges, and the other guides are brought up to date.
 - Help guides on deleting and restoring, and on Settings and About; the other guides are corrected to match the app.
 - New challenges from AI on the Challenges page, and AI agents connected directly (MCP) can add coding challenges. Their code runs only after you say you read it.
@@ -129,9 +129,11 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 - Content, databases, profiles and shared studies from a newer version of the app are refused with a message that says so, and left unchanged.
 - "Use my earlier code" no longer files the code it replaces under the wrong language.
-- A profile whose database writes a column or table name in another letter case now opens instead of failing.
+- A profile whose database writes a column or table name in another letter case now opens, backs up and restores instead of failing.
 - If the app's list of profiles is lost, the profiles found again no longer let AI agents read or write them until you allow it.
 - Cancelling a restore now stops the copying at once, and quitting no longer waits to clean up old copies.
+- Restoring a backup no longer fails as "damaged" when the app's data folder is reached through a link.
+- Two zip backups made in the same second no longer make one of them fail.
 - A zip backup cut short leaves a visible "zip-unfinished" file, not a hidden one.
 - A JavaScript script that runs out of memory and carries on is now reported as an error.
 
