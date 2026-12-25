@@ -60,6 +60,7 @@
   const MAX_BODY = 20_000;
 
   let box = $state<HTMLDivElement>();
+  let root = $state<HTMLDivElement>();
   let problem = $state<Failure | null>(null);
   // Why an action was refused: a short tooltip next to the selection for a few seconds, never a line that moves the text.
   let warn = $state<{ x: number; y: number; bottom: number; below: boolean; text: string } | null>(null);
@@ -184,11 +185,13 @@
     await tick();
     const mark = box?.querySelector<HTMLElement>(`mark[data-i="${index}"]`);
     mark?.scrollIntoView?.({ block: "center" });
-    if (mark) openPanel(index, mark.getBoundingClientRect());
+    if (mark) void openPanel(index, mark.getBoundingClientRect());
   }
 
+  // A panel's highlight as it was opened: the note it had, and where it is in the text without marker syntax.
+  type Opened = { note: string; a: number; b: number; text: string };
   // Where the buttons float, and the panel of a highlight when `index` is given.
-  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; overlapping?: number[]; every?: number; text?: string; words?: boolean; status?: HighlightStatus; inside?: boolean; merge?: { lost: number; source: string; range: Range | undefined; run: () => void } } | null>(null);
+  let pop = $state<{ x: number; y: number; bottom: number; below: boolean; index?: number; opened?: Opened; overlapping?: number[]; every?: number; text?: string; words?: boolean; status?: HighlightStatus; inside?: boolean; merge?: { lost: number; source: string; range: Range | undefined; run: () => void } } | null>(null);
   let draft = $state("");
   let pickingColor = $state(false);
   let colorBox = $state<HTMLElement>();
@@ -434,6 +437,9 @@
     const last = undo;
     // Only while the note is still as this change left it: older text never replaces a newer change.
     if (!last || busy || last.wrote !== source) return;
+    // Undo would take away the highlight a note is being typed for: the note is stored, and nothing is undone.
+    const opened = pop?.opened;
+    if (opened && typed() && !plainSpans(last.body).some((s) => s.a === opened.a && s.b === opened.b)) return void (await saveNote());
     busy = true;
     problem = null;
     try {
@@ -489,7 +495,7 @@
     const start = plainPosition(before, from);
     const index = plainSpans(source).findIndex((s) => start < s.b);
     const mark = index >= 0 ? box?.querySelector<HTMLElement>(`mark[data-i="${index}"]`) : null;
-    if (mark) openPanel(index, mark.getBoundingClientRect());
+    if (mark) void openPanel(index, mark.getBoundingClientRect());
   }
 
   /**
@@ -580,6 +586,66 @@
     await apply(removeMarkers(source, chosen), "removed", chosen.length);
   }
 
+  /** The number a panel's highlight has now, or -1 when it is not in the note as it was. */
+  const whereIs = (opened: Opened) => plainSpans(source).findIndex((s, i) => s.a === opened.a && s.b === opened.b && textOf(markers[i]) === opened.text);
+
+  /** Whether the open panel holds a note that was typed and not stored. */
+  const typed = () => pop?.index !== undefined && draft.trim() !== pop.opened?.note;
+
+  /** The note's text nodes, without the tools under the code blocks and the videos, whose own text changes as they load. */
+  function noteTexts(): Text[] {
+    const walker = document.createTreeWalker(rendered(), NodeFilter.SHOW_TEXT);
+    const found: Text[] = [];
+    for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) if (!n.parentElement?.closest("[data-note-ui], .md-video")) found.push(n);
+    return found;
+  }
+
+  /** Where the two ends of a range are, counted in the characters the note shows: a new render keeps them. */
+  function shownOffsets(range: Range): [number, number] {
+    const texts = noteTexts();
+    const offset = (node: Node, at: number) => {
+      const point = document.createRange();
+      point.setStart(node, at);
+      let seen = 0;
+      for (const n of texts) {
+        if (n === node) return seen + at;
+        if (point.comparePoint(n, 0) >= 0) break;
+        seen += n.length;
+      }
+      return seen;
+    };
+    return [offset(range.startContainer, range.startOffset), offset(range.endContainer, range.endOffset)];
+  }
+
+  /** Selects again what {@link shownOffsets} counted. */
+  function reselect([from, to]: [number, number]) {
+    const point = (offset: number, end: boolean) => {
+      let seen = 0;
+      for (const n of noteTexts()) {
+        if (offset < seen + n.length || (end && offset === seen + n.length)) return [n, offset - seen] as const;
+        seen += n.length;
+      }
+    };
+    const a = point(from, false);
+    const b = point(to, true);
+    if (a && b) window.getSelection()?.setBaseAndExtent(a[0], a[1], b[0], b[1]);
+  }
+
+  /**
+   * A selection made while the panel holds a typed note: the note is stored first, then the selection, which storing may
+   * have dropped with a new render, is made again and shown the buttons.
+   */
+  async function saveThenPop(range: Range, event?: Event) {
+    const offsets = shownOffsets(range);
+    if (!(await saveNote())) return;
+    await tick();
+    // Something else was opened or selected meanwhile.
+    if (pop || !box?.isConnected) return;
+    // A selection made meanwhile is the one to act on.
+    if (window.getSelection()?.isCollapsed !== false) reselect(offsets);
+    refreshPop(event);
+  }
+
   /** Shows the buttons next to the selection, or paints or erases at once when the pen or the eraser is on. */
   function refreshPop(event?: Event) {
     // A question waits for its answer: releasing the key that asked it, or scrolling, leaves it while the selection stays.
@@ -598,6 +664,7 @@
       if (pop?.index === undefined) pop = null;
       return;
     }
+    if (typed()) return void saveThenPop(live, event);
     const range = snapToWords(live);
     // A selection that ran past the note is cut back to it, so no bar is painted below the card.
     const chosen = window.getSelection();
@@ -633,44 +700,76 @@
     pop = placed(range.getBoundingClientRect(), { overlapping: touching, every: every > 1 ? every : undefined, text, words: !!where && touching.length === 0 && wordCount(source.slice(where.from, where.to)) > 1, status: statusOf(inside), inside: !!inside });
   }
 
-  function openPanel(index: number, rect: DOMRect) {
+  /** Opens a highlight's panel; a note typed in another one is stored first. `ask`: with the removal to confirm. */
+  async function openPanel(index: number, rect: DOMRect, ask = false) {
     // Not while a write runs: it would end over this panel, with what was typed here.
     if (busy) return;
+    if (typed()) {
+      // The same highlight again: what was typed stays.
+      if (pop?.index === index) {
+        if (ask) confirming = "panel";
+        return;
+      }
+      if (!(await saveNote())) return;
+      await tick();
+      if (pop) return;
+      rect = box?.querySelector<HTMLElement>(`mark[data-i="${index}"]`)?.getBoundingClientRect() ?? rect;
+    }
     const m = markers[index];
     if (!m) return;
+    const { a, b } = plainSpans(source)[index];
     draft = noteOf(m);
-    confirming = null;
-    pop = placed(rect, { index });
+    confirming = ask ? "panel" : null;
+    pop = placed(rect, { index, opened: { note: draft, a, b, text: textOf(m) } });
   }
 
   function clicked(event: MouseEvent) {
     const mark = event.target instanceof Element ? event.target.closest<HTMLElement>("mark.hl") : null;
     if (!mark?.dataset.i || !window.getSelection()?.isCollapsed) return;
-    openPanel(Number(mark.dataset.i), mark.getBoundingClientRect());
+    void openPanel(Number(mark.dataset.i), mark.getBoundingClientRect());
   }
 
-  async function saveNote() {
-    // The panel stays, with what was typed: the note cannot be stored while another write runs.
-    if (busy) return;
-    const index = pop?.index;
-    const text = draft.trim();
+  /** `pop` as it is after a wait, which the type checker does not see. */
+  const shownPop = () => pop;
+
+  /** Stores the panel's note and closes it. False when it could not be: the panel stays, or comes back, with what was typed. */
+  async function saveNote(): Promise<boolean> {
+    // The note cannot be stored while another write runs.
+    if (busy) return false;
+    const was = pop;
+    const index = was?.index;
+    const written = draft;
+    const text = written.trim();
     pop = null;
     const marker = index === undefined ? undefined : markers[index];
-    if (index === undefined || !marker || text === noteOf(marker)) return;
+    if (index === undefined || !marker || text === was?.opened?.note || text === noteOf(marker)) return true;
     if (itemId === undefined) {
       refuse(t("phrases.saveNoteFirst"));
-      return;
+      return true;
     }
+    const stored = await storeNote(index, marker, text);
+    // It comes back over the buttons of a selection made meanwhile, on the highlight it was typed for.
+    if (!stored && was?.opened && shownPop()?.index === undefined) {
+      const at = whereIs(was.opened);
+      if (at < 0) tell(t("phrases.noteDropped"));
+      else {
+        pop = { ...was, index: at };
+        draft = written;
+      }
+    }
+    return stored;
+  }
+
+  async function storeNote(index: number, marker: Marker, text: string): Promise<boolean> {
     // No note: the highlight forgets its id too, unless it still has a status or a card. A note: the highlight gets an
     // id the first time.
     if (!text) {
       const edit: Edit = holds(marker, "note") ? { ok: true, body: source, count: markers.length, copies: [] } : changeMarker(source, index, { id: "" });
-      await apply(edit, "changed", 1, [{ id: marker.id, note: "" }]);
-      return;
+      return apply(edit, "changed", 1, [{ id: marker.id, note: "" }]);
     }
     const id = marker.id || newHighlightId(new Set(markers.map((m) => m.id).filter(Boolean)));
     const edit: Edit = marker.id ? { ok: true, body: source, count: markers.length, copies: [] } : changeMarker(source, index, { id });
-    await apply(edit, "changed", 1, [{ id, note: text }]);
+    return apply(edit, "changed", 1, [{ id, note: text }]);
   }
 
   async function setColor(index: number, color: HighlightColor) {
@@ -718,12 +817,17 @@
       confirming = key;
       return;
     }
+    // A note typed for another highlight is stored first; one typed for this highlight goes with it.
+    if (pop?.index !== index && typed() && !(await saveNote())) return;
+    if (busy) return;
     confirming = null;
     pop = null;
     await apply(removeMarker(source, index), "removed", 1);
   }
 
   async function splitHere(index: number) {
+    if (typed() && !(await saveNote())) return;
+    if (busy) return;
     pop = null;
     let edit = splitMarker(source, index);
     const words = edit.ok ? edit.count - (markers.length - 1) : 0;
@@ -929,10 +1033,21 @@
       const forward = range.startContainer === anchor && range.startOffset === chosen.anchorOffset;
       chosen.extend(forward ? edge.endContainer : edge.startContainer, forward ? edge.endOffset : edge.startOffset);
     };
-    const away = (event: Event) => {
+    // A click elsewhere closes the panel. It is taken before the thing clicked acts, as that may close the note or save
+    // it: a typed note is stored first, and the click is then made again. It stays unmade when storing fails.
+    const away = (event: MouseEvent) => {
       if (pop?.index === undefined) return;
-      if (event.target instanceof Element && event.target.closest("[role=toolbar], mark.hl, [data-panel-opener], [data-note-ui]")) return;
-      void saveNote();
+      const target = event.target instanceof Element ? event.target : null;
+      const own = target && root?.contains(target) && target.closest("[role=toolbar], mark.hl, [data-panel-opener], .phrase-undo");
+      if (own || target?.closest("[data-note-ui]")) return;
+      if (!target || !typed()) return void saveNote();
+      event.preventDefault();
+      event.stopPropagation();
+      void saveNote().then(async (stored) => {
+        if (!stored) return;
+        await tick();
+        if (target.isConnected) target.dispatchEvent(new MouseEvent("click", event));
+      });
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && pop) pop = null;
@@ -941,8 +1056,9 @@
         defaultColor.eraser = false;
       }
     };
-    const moved = (event?: Event) => (pop?.index !== undefined ? void saveNote() : refreshPop(event));
-    document.addEventListener("click", away);
+    // After a failure, scrolling does not try again: a click or Save does.
+    const moved = (event?: Event) => (pop?.index === undefined ? refreshPop(event) : problem ? undefined : void saveNote());
+    document.addEventListener("click", away, true);
     document.addEventListener("keydown", escape);
     document.addEventListener("mouseup", refreshPop);
     document.addEventListener("keyup", refreshPop);
@@ -950,7 +1066,7 @@
     window.addEventListener("scroll", moved, true);
     window.addEventListener("resize", moved);
     return () => {
-      document.removeEventListener("click", away);
+      document.removeEventListener("click", away, true);
       document.removeEventListener("keydown", escape);
       document.removeEventListener("mouseup", refreshPop);
       document.removeEventListener("keyup", refreshPop);
@@ -970,9 +1086,27 @@
     untrack(() => {
       confirming = null;
       if (ticked.size > 0) ticked = new Set();
-      if (pop?.index !== undefined) pop = null;
+      // The panel closes too, unless a note typed in it can stay with its highlight under its new number.
+      if (pop?.index !== undefined) {
+        const opened = pop.opened;
+        const at = opened && typed() ? whereIs(opened) : -1;
+        if (opened && typed() && at < 0) tell(t("phrases.noteDropped"));
+        pop = at < 0 ? null : { ...pop, index: at };
+      }
       // The cards dialog knows its words by their number too: it closes rather than act on other words.
       cardsFor = null;
+    });
+  });
+
+  // The panel's note can change under it: notes read after it opened, or an Undo. What is typed is measured against what
+  // is stored now, and an untouched panel shows it.
+  $effect(() => {
+    const index = pop?.index;
+    const now = index === undefined ? undefined : noteOf(markers[index]);
+    untrack(() => {
+      if (now === undefined || !pop?.opened || pop.opened.note === now) return;
+      if (draft.trim() === pop.opened.note) draft = now;
+      pop.opened.note = now;
     });
   });
 
@@ -1020,7 +1154,7 @@
   </div>
 {/snippet}
 
-<div class="mt-2">
+<div class="mt-2" bind:this={root}>
   <div class="mb-2 flex flex-wrap items-center gap-2">
     <div class="relative inline-flex" bind:this={colorBox}>
       <button
@@ -1107,9 +1241,7 @@
         const i = Number(alt.dataset.i);
         // With a note, its panel opens with the confirmation ready.
         if (noteOf(markers[i])) {
-          openPanel(i, alt.getBoundingClientRect());
-          confirming = "panel";
-          return;
+          return void openPanel(i, alt.getBoundingClientRect(), true);
         }
         return void removeHere(i);
       }
@@ -1160,6 +1292,7 @@
               type="text"
               maxlength="500"
               bind:value={draft}
+              readonly={itemId === undefined}
               use:focusOnMount
               onkeydown={(e) => {
                 if (e.key === "Enter" && !e.isComposing) {
@@ -1169,6 +1302,7 @@
               }}
             />
           </label>
+          {#if itemId === undefined}<p class="m-0 text-[.8rem] text-muted">{t("phrases.saveNoteFirst")}</p>{/if}
           {#if itemId !== undefined}
             <div class="text-[.8rem] text-muted" id="phrase-status-label">{t("phrases.statusLabel")}</div>
             <!-- svelte-ignore a11y_interactive_supports_focus -->
@@ -1200,7 +1334,7 @@
             </button>
           {/if}
           <div class="flex gap-1.5">
-            <button class="btn-primary" disabled={busy || draft.trim() === noteOf(marker)} onclick={saveNote}><Check size={16} /> {t("common.save")}</button>
+            <button class="btn-primary" disabled={busy || draft.trim() === pop.opened?.note} onclick={saveNote}><Check size={16} /> {t("common.save")}</button>
             <button
               class="btn ml-auto"
               class:text-bad={confirming === "panel"}

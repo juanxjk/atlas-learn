@@ -801,6 +801,7 @@ export const ptBR: Record<Entry, string> = {
   "phrases.mergeWarn": "Destaques com nota, status ou cartão que serão perdidos: {count}. Pintar por cima assim mesmo?",
   "phrases.confirmShort": "Confirmar",
   "phrases.saveNoteFirst": "Salve a nota antes de adicionar notas aos destaques.",
+  "phrases.noteDropped": "O destaque mudou, então a anotação digitada não foi mantida.",
   "phrases.every": "Destacar todos ({count})",
   "phrases.everyTitle": "Destaca todos os lugares da nota em que estas palavras aparecem",
   "phrases.cannotHere": "Este texto não pode ser destacado aqui. Selecione texto simples, em parágrafos ou linhas inteiras, fora de código, fórmulas e endereços da web.",
