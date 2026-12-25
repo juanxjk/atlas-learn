@@ -71,6 +71,16 @@
   let busy = $state(false);
   // Settles when the write that runs now has ended.
   let writing: Promise<void> = Promise.resolve();
+  /** Marks a write as running, for the buttons and for what waits for it. Returns what ends it. */
+  function startWrite(): () => void {
+    let ended = () => {};
+    writing = new Promise((resolve) => (ended = resolve));
+    busy = true;
+    return () => {
+      busy = false;
+      ended();
+    };
+  }
   const markers = $derived(parseMarkers(source));
   // The tools are drawn into the rendered note after each render. They sit in a `data-note-ui` subtree that every handler
   // here, the mapping to the source and the sentences of cards skip, so they never change a highlight.
@@ -372,9 +382,7 @@
       refuse(t("phrases.cannotHere"));
       return false;
     }
-    busy = true;
-    let ended = () => {};
-    writing = new Promise((resolve) => (ended = resolve));
+    const ended = startWrite();
     const before = source;
     // What was written before the text, and what it replaced: if the text then fails, the rows are put back.
     let toStore: HighlightChange[] = [];
@@ -411,7 +419,8 @@
       const chosen = window.getSelection();
       if (edit.partial && chosen && chosen.rangeCount > 0 && !chosen.isCollapsed) anchor = chosen.getRangeAt(0).getBoundingClientRect();
       // The result is the thing to look at: a selection left over would hide it.
-      window.getSelection()?.removeAllRanges();
+      // Only one in this note: WebKit would also take the caret from a field being typed in elsewhere.
+      if (currentRange()) window.getSelection()?.removeAllRanges();
       clearTimeout(undoTimer);
       notice = null;
       undo = { body: before, wrote: edit.body, count, kind, notes: previous };
@@ -426,7 +435,6 @@
       if (ids.size > 0) await writeNotes(previous.filter((p) => ids.has(p.id))).catch(() => {});
       return false;
     } finally {
-      busy = false;
       ended();
     }
   }
@@ -438,7 +446,7 @@
     // Undo would take away the highlight a note is being typed for: the note is stored, and nothing is undone.
     const opened = pop?.opened;
     if (opened && typed() && !plainSpans(last.body).some((s) => s.a === opened.a && s.b === opened.b)) return void (await saveNote());
-    busy = true;
+    const ended = startWrite();
     problem = null;
     try {
       // The notes go back first: the text names them.
@@ -449,7 +457,7 @@
     } catch (e) {
       problem = failure(e);
     } finally {
-      busy = false;
+      ended();
     }
   }
 
@@ -774,7 +782,11 @@
     while (busy) await writing;
     return typed() ? saveNote() : true;
   }
-  $effect(() => untrack(() => holdPanel({ pending: () => saving !== null || typed(), store: storePanel })));
+  $effect(() => {
+    const release = untrack(() => holdPanel({ pending: () => saving !== null || typed(), store: storePanel }));
+    // A note off the page while it is being stored is still waited for.
+    return () => void (saving ? saving.finally(release) : release());
+  });
 
   async function storeNote(index: number, marker: Marker, text: string): Promise<boolean> {
     // No note: the highlight forgets its id too, unless it still has a status or a card. A note: the highlight gets an
@@ -1062,8 +1074,9 @@
       });
     };
     const escape = (event: KeyboardEvent) => {
-      // Escape there answers the question about closing: it discards nothing.
-      if (closing.asked) return;
+      // Escape in the question about closing, or in a dialog over the note, answers that: it discards nothing.
+      const target = event.target instanceof Element ? event.target : null;
+      if (closing.asked || (target?.closest("dialog") && !root?.contains(target))) return;
       if (event.key === "Escape" && pop) pop = null;
       else if (event.key === "Escape" && (defaultColor.marker || defaultColor.eraser)) {
         defaultColor.marker = false;
@@ -1076,7 +1089,7 @@
     // while it is still there.
     const elsewhere = (event: FocusEvent) => {
       const field = event.target instanceof Element && event.target.matches("input:not([type=checkbox], [type=radio]), textarea, select, .cm-content");
-      if (field && typed() && !closing.asked && !root?.contains(event.target as Node)) void saveNote();
+      if (field && typed() && !closing.asked && !root?.contains(event.target as Node)) void storePanel();
     };
     document.addEventListener("click", away, true);
     document.addEventListener("keydown", escape);

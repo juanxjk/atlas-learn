@@ -216,6 +216,68 @@ describe("the list of notes with a note typed in a highlight's panel", () => {
     expectStored();
   });
 
+  /** Holds the next write of notes until it is released. */
+  function held() {
+    let release = () => {};
+    api.setHighlightNotes.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+    return () => release();
+  }
+  const button = (target: ParentNode, name: RegExp) => [...target.querySelectorAll<HTMLButtonElement>("button")].find((b) => name.test(b.textContent ?? ""))!;
+
+  it("waits for an Undo that is writing, without hanging", async () => {
+    stored = [note(1, "==cup=={id=aaaaaaaa} and tea")];
+    const target = await browse();
+    await type(target);
+    target.querySelector<HTMLButtonElement>('.phrase-toolbar [role=radio][data-color="blue"]')!.click();
+    await settle();
+    let release = () => {};
+    api.updateNote.mockImplementationOnce(() => new Promise<number>((resolve) => (release = () => resolve(3))));
+    button(target.querySelector(".phrase-undo")!, /Undo/).click();
+    await settle();
+    const action = vi.fn();
+    leave(action);
+    await settle();
+    expect(action).not.toHaveBeenCalled();
+    release();
+    await settle();
+    expect(action).toHaveBeenCalledOnce();
+    expect(written()).toContainEqual(expect.objectContaining({ note: "hot" }));
+  });
+
+  it("opens the editor only once a save in flight has ended, on the saved text", async () => {
+    const target = await browse();
+    await type(target);
+    const release = held();
+    key(field(target)!, "Enter");
+    button(target, /^\s*Edit\s*$/).click();
+    await settle();
+    expect(target.querySelector(".cm-editor")).toBeNull();
+    release();
+    await settle();
+    await settle();
+    expect(target.querySelector(".cm-content")?.textContent).toContain("==cup=={id=");
+  });
+
+  it("leaves the selection outside the note alone", async () => {
+    const target = await browse();
+    await type(target);
+    const other = document.body.appendChild(document.createElement("p"));
+    other.textContent = "elsewhere";
+    window.getSelection()!.selectAllChildren(other);
+    leave(() => {});
+    await settle();
+    expectStored();
+    expect(window.getSelection()!.toString()).toBe("elsewhere");
+  });
+
+  it("keeps it on Escape in a dialog over the note", async () => {
+    const target = await browse();
+    await type(target);
+    const dialog = document.body.appendChild(document.createElement("dialog"));
+    key(dialog, "Escape");
+    expect(field(target)!.value).toBe("hot");
+  });
+
   it.each(["Escape", "Remove"])("still discards it with %s", async (how) => {
     const target = await browse();
     await type(target);
