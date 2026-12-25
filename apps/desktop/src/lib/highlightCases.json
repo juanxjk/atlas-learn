@@ -2488,5 +2488,31 @@
     "markers": [],
     "plain": "==tea==https://a.com",
     "stripped": "==tea==https://a.com"
+  },
+  {
+    "name": "color block then an equals sign",
+    "body": "==x=={green}=5",
+    "markers": [
+      {
+        "text": "x",
+        "color": "green",
+        "id": ""
+      }
+    ],
+    "plain": "x=5",
+    "stripped": "==x=={green}=5"
+  },
+  {
+    "name": "color block then an equals sign and a space",
+    "body": "==word=={green}= 5",
+    "markers": [
+      {
+        "text": "word",
+        "color": "green",
+        "id": ""
+      }
+    ],
+    "plain": "word= 5",
+    "stripped": "==word=={green}= 5"
   }
 ]
