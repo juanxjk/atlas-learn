@@ -26,4 +26,4 @@ Before the tag, keep a backup made by the version being released, so later versi
 
 ## Installers
 
-Installers for Linux, Windows and macOS are built by hand with the `build` workflow on GitHub (Actions > build > Run workflow). They are unsigned.
+Installers for Linux, Windows and macOS are built by hand with the `build` workflow on GitHub (Actions > build > Run workflow). They are unsigned. Attach every installer and its `SHA256SUMS-<system>.txt` to the GitHub release.
