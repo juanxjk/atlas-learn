@@ -14,6 +14,7 @@ Perfis não têm senha: qualquer pessoa que use a sua conta do computador pode a
 - Use o lápis de um perfil para **Renomear**. **Remover da lista** tira o perfil da lista, e a pasta e os arquivos ficam onde estão. O perfil aberto não pode ser removido.
 - Escolha **Trocar** para abrir outro perfil.
 - Aperte a estrela de um perfil (**Definir como padrão**) para abri-lo toda vez que o app iniciar.
+- Um perfil salvo por uma versão mais nova do app avisa isso no cartão. Atualize o app para abri-lo. Nada nele é alterado.
 
 ## Seus dados
 

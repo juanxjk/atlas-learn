@@ -59,7 +59,7 @@ fn rejects_each_broken_rule() {
     let ok = question("q");
     assert!(format::parse(&ok).is_ok());
     for (from, to, expected) in [
-        (r#""version":1"#, r#""version":2"#, "version"),
+        (r#""version":1"#, r#""version":0"#, "version"),
         (r#"["Math"]"#, "[]", "topic"),
         (r#"["Math"]"#, r#"[" "]"#, "must not be empty"),
         (r#""key":"k""#, r#""key":"k","extra":1"#, "unknown field"),

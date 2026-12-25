@@ -493,6 +493,10 @@ impl Profiles {
                     let _ = fs::remove_file(path.join(MARKER));
                     continue;
                 }
+                // A restored profile that still has its mark, since written by a newer version.
+                if !staged && profile_folder::holds_newer(&path) {
+                    continue;
+                }
                 // Not `profile_folder::lock`, which would make a folder that has just gone.
                 let free = OpenOptions::new()
                     .create(true)
