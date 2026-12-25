@@ -34,7 +34,7 @@ The app keeps its own database, `<system data folder>/atlas.app.db` (`app_db.rs`
 
 ## First start and a lost app database
 
-When the app database is new, `Profiles` sets it up once, in one `BEGIN IMMEDIATE` transaction: it lists the default profile and every profile folder already in the data root. A folder is listed when its `profile.json` names that profile and it has a `profile.db`, in whatever state (opening it says what is wrong), when its database is whole and current but its `profile.json` is there, cannot be read and names no other profile (a folder with no `profile.json` is not listed: a move that stopped half way looks so), and also when it cannot be opened here (a newer or a development version) or has a change still to roll back, so that it does not vanish. Nothing is deleted or set aside.
+When the app database is new, `Profiles` sets it up once, in one `BEGIN IMMEDIATE` transaction: it lists the default profile and every profile folder already in the data root. A folder is listed when its `profile.json` names that profile and it has a `profile.db` that is a plain file, damaged or not (opening it says what is wrong), when its database is whole and current but its `profile.json` is there, cannot be read and names no other profile (a folder with no `profile.json` is not listed: a move that stopped half way looks so), and also when it cannot be opened here (a newer or a development version) or has a change still to roll back, so that it does not vanish. Nothing is deleted or set aside.
 
 The list counts as lost when the data root already has something under a profile's id, or cannot be read. The agent switches went with it, so every profile gets agent reading and writing **off** until the user allows them again.
 
@@ -52,7 +52,7 @@ Development builds from before the first release kept loose files beside the app
 - Folder checks as everywhere: absolute, no `..`, 1 to 1024 characters, no control characters, an existing writable directory, not a network share, not inside the program's folder, canonical. Synced folders (Dropbox, iCloud) are allowed with a warning that syncing an open database can damage it.
 - The folder dialog is `tauri-plugin-dialog`, used from Rust only: no dialog or filesystem permission is in `capabilities/default.json`.
 
-`Session::set_folder` (moving a profile's data to another folder, `FolderMode::Move`, or pointing it at one, `Use`) stays in `core`, tested, but the interface does not offer it. A folder used as it is that names an unlisted id takes this profile's id and name. Copying copies the database with `VACUUM INTO` from the live connection, the manifest and `files/` (symbolic links skipped, limits of 8 levels and 10,000 files), sets the old database, manifest and `files/` aside as `….moved-<time>`, and never deletes anything.
+`Session::set_folder` (moving a profile's data to another folder, `FolderMode::Move`, or pointing it at one, `Use`) stays in `core`, tested, but the interface does not offer it. A folder used as it is that names an unlisted id takes this profile's id and name. Writing a new id into a folder (here or when adding one) is refused while another copy of the app has the folder open. Copying copies the database with `VACUUM INTO` from the live connection, the manifest and `files/` (symbolic links skipped, limits of 8 levels and 10,000 files), sets the old database, manifest and `files/` aside as `….moved-<time>`, and never deletes anything.
 
 ## Ownership and unavailable profiles
 
