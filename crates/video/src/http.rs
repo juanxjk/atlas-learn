@@ -455,8 +455,9 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/", listener.local_addr().unwrap());
         drop(listener);
+        // Windows takes about two seconds to give up on a port that refuses.
         assert_eq!(
-            local(1000, SECOND).get(&url).err(),
+            local(1000, 10 * SECOND).get(&url).err(),
             Some(TransportError::Offline)
         );
     }
