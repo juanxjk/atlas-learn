@@ -121,6 +121,8 @@ fn the_app_starts_beside_a_list_of_development_profiles() {
     let list = session.list().unwrap();
     assert_eq!(list.active, None);
     assert!(list.warning.unwrap().contains("development version"));
+    let cards = atlas_core::profiles::stats(session.files().unwrap());
+    assert!(cards.iter().all(|c| c.development && !c.newer));
     let target = folder.0.join("backups");
     fs::create_dir(&target).unwrap();
     assert!(
@@ -263,4 +265,163 @@ fn a_folder_with_another_profiles_manifest_is_not_opened() {
     folder.lose_the_list();
 
     assert!(message(folder.store().open("default", NOW)).contains("another profile"));
+}
+
+/// The header alone can say what was never committed, so only the check under the write lock
+/// sees what the rolled back database is. Rolling it back is what asking costs.
+#[test]
+fn a_move_asks_the_version_again_under_the_lock() {
+    for (committed, refusal) in [(NEWER, "newer version"), (3, "development version")] {
+        let folder = Folder::new();
+        let (mut session, ana) = two_profiles(&folder);
+        session.switch("default", NOW).unwrap();
+        let own = folder.profile(&ana);
+        cut_off(&folder, &own, committed);
+        let database = own.join(pf::DB_FILE);
+        let mut bytes = fs::read(&database).unwrap();
+        bytes[60..64].copy_from_slice(&4_i32.to_be_bytes());
+        fs::write(&database, bytes).unwrap();
+        let target = folder.0.join("elsewhere");
+        fs::create_dir(&target).unwrap();
+
+        let refused = session.set_folder(&ana, Some(&target), FolderMode::Move, NOW);
+
+        assert!(message(refused).contains(refusal), "{committed}");
+        assert_eq!(fs::read_dir(&target).unwrap().count(), 0);
+    }
+}
+
+#[test]
+fn a_cut_off_database_that_is_not_this_builds_is_not_rolled_back() {
+    for (version, refusal) in [(NEWER, "newer version"), (3, "development version")] {
+        let folder = Folder::new();
+        let own = folder.0.join("copy");
+        fs::create_dir(&own).unwrap();
+        cut_off(&folder, &own, version);
+        let database = own.join(pf::DB_FILE);
+        let journal = own.join("profile.db-journal");
+        let before = (fs::read(&database).unwrap(), fs::read(&journal).unwrap());
+
+        assert!(message(Db::open(&database)).contains(refusal));
+        assert!(message(Db::open_shared(&database)).contains(refusal));
+        if version == NEWER {
+            assert!(message(atlas_core::app_db::AppDb::open(&database)).contains(refusal));
+        }
+
+        let after = (fs::read(&database).unwrap(), fs::read(&journal).unwrap());
+        assert!(after == before, "{version}");
+    }
+}
+
+#[test]
+fn an_emptied_profile_is_not_set_up_again() {
+    let folder = Folder::new();
+    let (session, ana) = two_profiles(&folder);
+    drop(session);
+    let own = folder.profile(&ana);
+    for suffix in ["-wal", "-shm"] {
+        let _ = fs::remove_file(own.join(format!("{}{suffix}", pf::DB_FILE)));
+    }
+    let database = own.join(pf::DB_FILE);
+    fs::write(&database, b"").unwrap();
+
+    assert!(message(folder.store().open(&ana, NOW)).contains("not laid out"));
+    assert_eq!(fs::read(&database).unwrap(), b"");
+}
+
+#[test]
+fn a_database_of_something_else_without_a_version_is_not_written() {
+    let folder = Folder::new();
+    let database = folder.0.join(pf::DB_FILE);
+    Connection::open(&database)
+        .unwrap()
+        .execute_batch("CREATE TABLE other (x); INSERT INTO other VALUES (1);")
+        .unwrap();
+    let before = fs::read(&database).unwrap();
+
+    assert!(message(Db::open(&database)).contains("not laid out"));
+    assert_eq!(fs::read(&database).unwrap(), before);
+}
+
+/// As after a crash right after setting up: the file's header still says nothing, the log has it.
+#[test]
+fn a_profile_whose_schema_is_still_in_the_log_opens() {
+    let folder = Folder::new();
+    let (session, ana) = two_profiles(&folder);
+    drop(session);
+    let source = folder.0.join("live.db");
+    let live = Db::open(&source).unwrap();
+    let own = folder.profile(&ana);
+    let _ = fs::remove_file(own.join(format!("{}-shm", pf::DB_FILE)));
+    let database = own.join(pf::DB_FILE);
+    let wal = own.join(format!("{}-wal", pf::DB_FILE));
+    fs::copy(&source, &database).unwrap();
+    fs::copy(folder.0.join("live.db-wal"), &wal).unwrap();
+    drop(live);
+    assert_eq!(fs::read(&database).unwrap()[60..64], [0; 4]);
+
+    folder.store().open(&ana, NOW).unwrap();
+}
+
+/// A first start that was cut off leaves the default profile with an empty file.
+#[test]
+fn an_empty_default_profile_is_set_up() {
+    let folder = Folder::new();
+    let own = folder.profile("default");
+    let store = folder.store();
+    store.load().unwrap();
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join(pf::DB_FILE), b"").unwrap();
+
+    store.open("default", NOW).unwrap();
+}
+
+#[test]
+fn a_rebuilt_list_takes_back_a_profile_with_a_damaged_manifest() {
+    let folder = Folder::new();
+    let (mut session, ana) = two_profiles(&folder);
+    let other = session.create("Bo").unwrap();
+    let gone = session.create("Cy").unwrap();
+    drop(session);
+    fs::write(folder.profile(&ana).join(pf::MANIFEST_FILE), "damaged").unwrap();
+    // It names another profile, so it is not taken for this one.
+    fs::write(
+        folder.profile(&other).join(pf::MANIFEST_FILE),
+        format!(r#"{{"id":"{ana}"}}"#),
+    )
+    .unwrap();
+    fs::remove_file(folder.profile(&gone).join(pf::MANIFEST_FILE)).unwrap();
+    folder.lose_the_list();
+
+    let store = folder.store();
+    let listed: Vec<String> = store
+        .load()
+        .unwrap()
+        .profiles
+        .into_iter()
+        .map(|p| p.id)
+        .collect();
+
+    assert!(listed.contains(&ana), "{listed:?}");
+    assert!(!listed.contains(&other) && !listed.contains(&gone), "{listed:?}");
+    let access = store.agents_access(&ana).unwrap();
+    assert!(!access.read && !access.write);
+    store.open(&ana, NOW).unwrap();
+}
+
+#[test]
+fn a_folder_with_a_cut_off_change_is_refused_in_words() {
+    let folder = Folder::new();
+    let (session, ana) = two_profiles(&folder);
+    drop(session);
+    let outside = folder.0.join("outside");
+    fs::create_dir(&outside).unwrap();
+    fs::copy(
+        folder.profile(&ana).join(pf::MANIFEST_FILE),
+        outside.join(pf::MANIFEST_FILE),
+    )
+    .unwrap();
+    cut_off(&folder, &outside, 4);
+
+    assert!(message(folder.store().add_folder(&outside)).contains("unfinished change"));
 }

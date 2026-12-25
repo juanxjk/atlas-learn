@@ -377,6 +377,22 @@ fn check_folder(folder: &Path, strict: bool) -> Result<Manifest> {
     }
     let manifest = read_manifest(folder)?
         .ok_or_else(|| Error::Rejected("that folder does not hold a profile".into()))?;
+    check_database(folder, strict)?;
+    Ok(manifest)
+}
+
+/// A whole database of this build beside a manifest that cannot be read and does not name another
+/// profile: what a listed profile opens with, so a rebuilt list takes it back. A missing manifest
+/// does not count: a move that stopped half way leaves a database without one.
+pub(crate) fn has_damaged_manifest_only(folder: &Path, id: &str) -> bool {
+    let named = manifest_value(folder).and_then(|v| Some(v.get("id")?.as_str()?.to_string()));
+    fs::symlink_metadata(folder.join(MANIFEST_FILE)).is_ok()
+        && read_manifest(folder).is_err()
+        && named.is_none_or(|named| named == id)
+        && check_database(folder, false).is_ok()
+}
+
+fn check_database(folder: &Path, strict: bool) -> Result<()> {
     let db = db_path(folder);
     let unreadable = || Error::Rejected("that folder does not hold a readable profile".into());
     if !is_plain_file(&db) {
@@ -389,9 +405,10 @@ fn check_folder(folder: &Path, strict: bool) -> Result<Manifest> {
     conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
         .map_err(|_| unreadable())?;
     // Asked of the header when the database cannot be read as it is, so the refusal says why.
-    let version: i64 = conn
+    let asked: Option<i64> = conn
         .pragma_query_value(None, "user_version", |r| r.get(0))
-        .ok()
+        .ok();
+    let version = asked
         .or_else(|| header_version(&db))
         .ok_or_else(unreadable)?;
     if version > SCHEMA_VERSION {
@@ -405,6 +422,12 @@ fn check_folder(folder: &Path, strict: bool) -> Result<Manifest> {
     if version < OLDEST_SCHEMA_VERSION {
         return Err(unreadable());
     }
+    // A change that was cut off keeps a read-only connection from reading anything.
+    if asked.is_none() && has_journal(folder) {
+        return Err(Error::Rejected(
+            "this copy has an unfinished change; open it once in Atlas Learn, close it, then copy it again".into(),
+        ));
+    }
     // Before anything reads the data, and so before a check that would run a rule of its own.
     if strict {
         crate::schema_check::check(&conn)?;
@@ -415,7 +438,7 @@ fn check_folder(folder: &Path, strict: bool) -> Result<Manifest> {
     if answer != "ok" {
         return Err(unreadable());
     }
-    Ok(manifest)
+    Ok(())
 }
 
 /// Gives the database, manifest and `files/` an inert name, so the folder no longer looks like a

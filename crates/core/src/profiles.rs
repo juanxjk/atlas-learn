@@ -101,6 +101,8 @@ pub struct ProfileStats {
     pub available: bool,
     /// Written by a newer version of the app, so it cannot be opened here.
     pub newer: bool,
+    /// Made by a development build before the first release, so it cannot be opened here.
+    pub development: bool,
 }
 
 /// Said once, on a first start beside the loose files of a development build.
@@ -362,7 +364,8 @@ impl Session {
                     )?;
                 held_open.busy_timeout(Duration::from_secs(5))?;
                 held_open.execute_batch("BEGIN IMMEDIATE")?;
-                // Asked again under the lock, which has rolled back a change that was cut off.
+                // Asked again under the lock, which has rolled back a change that was cut off: what
+                // the header said before may not be what was committed.
                 let version: i64 =
                     held_open.pragma_query_value(None, "user_version", |r| r.get(0))?;
                 if version > SCHEMA_VERSION || crate::db::is_development(version) {
@@ -751,6 +754,7 @@ impl Profiles {
             let listed = self.adoptable(&folder, &id)
                 || profile_folder::holds_newer(&folder)
                 || profile_folder::holds_development(&folder)
+                || profile_folder::has_damaged_manifest_only(&folder, &id)
                 || (profile_folder::has_journal(&folder)
                     && matches!(profile_folder::read_manifest(&folder), Ok(Some(m)) if m.id == id));
             if !listed {
@@ -1303,6 +1307,7 @@ pub fn stats(files: Vec<(String, PathBuf)>) -> Vec<ProfileStats> {
             figures: figures(&path).ok().flatten(),
             available: path.is_file(),
             newer: path.parent().is_some_and(profile_folder::holds_newer),
+            development: path.parent().is_some_and(profile_folder::holds_development),
             id,
         })
         .collect()
