@@ -520,6 +520,29 @@ export function paintAll(body: string, ranges: [number, number][], color: Highli
   return paintPlain(body, plain, spans, ranges.map(([from, to]) => [map(from), map(to)] as [number, number]), color, held);
 }
 
+/**
+ * {@link build} of what is left after taking highlighting off the `gone` ranges. A marker left right against formatting
+ * that ends in punctuation (`==see (tea)==**Link:**`) stops Markdown reading it: then the highlight next to the marks
+ * gives up that punctuation mark. Refused still if that would lose a highlight that has an id, and so maybe a note.
+ */
+function without(body: string, plain: string, spans: Span[], gone: [number, number][]): Edit {
+  const edit = build(body, plain, spans);
+  if (edit.ok || edit.reason !== "invalid") return edit;
+  const marksOnly = (x: number, y: number) => /^[*_~]+$/.test(plain.slice(x, y));
+  const next = tidy(
+    plain,
+    spans.map((s) => {
+      let { a, b } = s;
+      if (PUNCTUATION.test(plain[a]) && gone.some(([, y]) => marksOnly(y, a))) a++;
+      if (PUNCTUATION.test(plain[b - 1]) && gone.some(([x]) => marksOnly(b, x))) b--;
+      return { ...s, a, b };
+    }),
+  );
+  if (spans.some((s) => s.id && !next.some((n) => n.id === s.id))) return edit;
+  const again = build(body, plain, next);
+  return again.ok ? again : edit;
+}
+
 /** Takes the highlighting off the source range [from, to): a highlight it cuts through keeps what is outside. */
 export function erase(body: string, from: number, to: number): Edit {
   const { plain, map, spans } = toPlain(body);
@@ -530,7 +553,7 @@ export function erase(body: string, from: number, to: number): Edit {
   if (formula[a]) a = formula[a] - 1;
   if (b > 0 && formula[b - 1]) b = formulaEnd(formula, b - 1);
   if (!spans.some((s) => s.a < b && s.b > a)) return { ok: false, reason: "none" };
-  return build(body, plain, tidy(plain, carve(spans, a, b)));
+  return without(body, plain, tidy(plain, carve(spans, a, b)), [[a, b]]);
 }
 
 /** Takes a whole highlight off, by its number in the note. */
@@ -543,7 +566,8 @@ export function removeMarkers(body: string, indexes: number[]): Edit {
   const { plain, spans } = toPlain(body);
   const gone = new Set(indexes);
   if (![...gone].some((i) => spans[i])) return { ok: false, reason: "none" };
-  return build(body, plain, spans.filter((_, i) => !gone.has(i)));
+  const taken = spans.filter((_, i) => gone.has(i)).map((s): [number, number] => [s.a, s.b]);
+  return without(body, plain, spans.filter((_, i) => !gone.has(i)), taken);
 }
 
 /** Changes the color or the id (its note's key) of a highlight, by its number. `undefined` leaves one as it is. */
