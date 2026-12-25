@@ -64,6 +64,24 @@ describe("tags of a card or question", () => {
     expect(api.createItem.mock.calls[0]).toMatchObject([4, { tags: ["x"] }]);
   });
 
+  it("saves a half-typed tag when the field never lost focus", async () => {
+    open("multiple_choice");
+    typeTag("typed");
+    button("Save").click();
+    await settle();
+    expect(api.createItem.mock.calls[0]).toMatchObject([4, { tags: ["typed"] }]);
+  });
+
+  it("keeps a half-typed tag, still unsaved, when the save is refused", async () => {
+    api.createItem.mockRejectedValueOnce({ message: "no", details: [] });
+    open("card");
+    typeTag("typed");
+    button("Save").click();
+    await settle();
+    expect(chips()).toEqual(["typed"]);
+    expect(unsaved.dirty).toBe(true);
+  });
+
   it("shows stored tags, repeated or with a comma, and saves a removal", async () => {
     edit();
     expect(chips()).toEqual(["a, b", "c", "c"]);

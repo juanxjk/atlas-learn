@@ -10,6 +10,7 @@
   import { MAX_OPTIONS, MIN_OPTIONS, emptyOption, fromDraft, toDraft } from "./itemDraft";
   import Markdown from "./Markdown.svelte";
   import TagInput from "./TagInput.svelte";
+  import { withTags } from "./tags";
   import { leave, unsaved } from "./unsaved.svelte";
 
   const api = useApi();
@@ -39,7 +40,7 @@
 
   $effect(() => {
     void unsaved.discards;
-    unsaved.dirty = JSON.stringify(draft) !== initial || typedTag.trim() !== "";
+    unsaved.dirty = JSON.stringify(draft) !== initial || withTags(draft.tags, typedTag).length !== draft.tags.length;
   });
   $effect(() => () => {
     unsaved.dirty = false;
@@ -59,6 +60,8 @@
     if (busy) return;
     busy = true;
     problem = null;
+    draft.tags = withTags(draft.tags, typedTag);
+    typedTag = "";
     try {
       const content = fromDraft(draft, start.content);
       if ("topic" in start) await api.createItem(start.topic, content);

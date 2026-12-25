@@ -20,6 +20,7 @@
   import { codeLanguages } from "./languages";
   import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
   import TagInput from "./TagInput.svelte";
+  import { withTags } from "./tags";
   import { leave, unsaved } from "./unsaved.svelte";
 
   const api = useApi();
@@ -35,6 +36,7 @@
   let title = $state(start?.title ?? "");
   let body = $state(start?.body ?? "");
   let tags = $state<string[]>(start?.tags ?? []);
+  let typedTag = $state("");
   let problem = $state<Failure | null>(null);
   // The revision the next save is made over: a save that stored the text but not all the held notes is tried again
   // over the revision it made, so the retry is not refused as a change made elsewhere.
@@ -114,7 +116,7 @@
   const initial = JSON.stringify([title, body, tags]);
   $effect(() => {
     void unsaved.discards;
-    unsaved.dirty = JSON.stringify([title, body, tags]) !== initial || draftNotes.size > 0;
+    unsaved.dirty = JSON.stringify([title, body, tags]) !== initial || draftNotes.size > 0 || withTags(tags, typedTag).length !== tags.length;
   });
   $effect(() => () => {
     unsaved.dirty = false;
@@ -140,6 +142,8 @@
     if (busy) return;
     busy = true;
     problem = null;
+    tags = withTags(tags, typedTag);
+    typedTag = "";
     // A title left empty is made from the note, so saving never fails for want of one.
     const name = noteTitle(title, body, t("note.untitled"));
     try {
@@ -216,7 +220,7 @@
     tabindex="0"
     class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
   >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} change={changeBody} {draftNotes} onNotes={holdNotes} />{/if}</div>
-  <div>{t("editor.tags")} <TagInput bind:tags /></div>
+  <div>{t("editor.tags")} <TagInput bind:tags bind:pending={typedTag} readonly={busy} /></div>
   </div>
   </div>
   {#if problem}

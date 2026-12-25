@@ -289,6 +289,18 @@ describe("a new item", () => {
     expect(api.createCode).toHaveBeenCalledWith(3, { type: "code", title: "Untitled code", description: "", tags: [], files: [{ name: "example.py", content: "print('p')" }] });
   });
 
+  it("counts a tag typed and not added as unsaved, and saves it with the keyboard", async () => {
+    const { target, close } = await open();
+    const box = target.querySelector<HTMLInputElement>("[role=group] input")!;
+    typeName(box, "typed");
+    expect(unsaved.dirty).toBe(true);
+    const mac = navigator.platform.startsWith("Mac");
+    key(box, "s", mac ? { metaKey: true } : { ctrlKey: true });
+    await settle();
+    expect(api.updateItem).toHaveBeenCalledWith(5, 1, expect.objectContaining({ tags: ["typed"] }));
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
   it("starts as main.lua and runs it", async () => {
     const { target } = await open(null);
     expect(tab(target, "main.lua")).toBeTruthy();
