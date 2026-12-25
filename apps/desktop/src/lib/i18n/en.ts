@@ -621,6 +621,7 @@ export const en = {
   "rejected.folderUnreadable": "That folder does not hold a readable profile.",
   "rejected.profileNewer": "This profile was written by a newer version of the app.",
   "rejected.profileDevelopment": "This profile was made by a development version from before the first release, so it cannot be opened. Its files were left as they are.",
+  "rejected.profileForeign": "The profile's folder belongs to another profile.",
   "rejected.copyDepth": "This profile has folders nested too deeply to copy.",
   "rejected.copyCount": "This profile has too many files to copy.",
   "rejected.copyIntegrity": "The copy of the database did not pass its integrity check.",

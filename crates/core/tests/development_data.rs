@@ -240,3 +240,20 @@ fn a_marked_folder_survives_a_lost_list_even_with_a_damaged_manifest() {
 
     assert!(own.join(pf::DB_FILE).is_file());
 }
+
+/// Default never opens what says it is another profile's.
+#[test]
+fn a_folder_with_another_profiles_manifest_is_not_opened() {
+    let folder = Folder::new();
+    let (session, ana) = two_profiles(&folder);
+    drop(session);
+    let own = folder.profile("default");
+    fs::copy(
+        folder.profile(&ana).join(pf::MANIFEST_FILE),
+        own.join(pf::MANIFEST_FILE),
+    )
+    .unwrap();
+    folder.lose_the_list();
+
+    assert!(message(folder.store().open("default", NOW)).contains("another profile"));
+}

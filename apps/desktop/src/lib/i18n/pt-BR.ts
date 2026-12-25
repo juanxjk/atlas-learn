@@ -621,6 +621,7 @@ export const ptBR: Record<Entry, string> = {
   "rejected.folderUnreadable": "Essa pasta não tem um perfil legível.",
   "rejected.profileNewer": "Este perfil foi gravado por uma versão mais nova do app.",
   "rejected.profileDevelopment": "Este perfil foi criado por uma versão de desenvolvimento anterior ao primeiro lançamento e por isso não pode ser aberto. Os arquivos dele foram mantidos como estavam.",
+  "rejected.profileForeign": "A pasta do perfil pertence a outro perfil.",
   "rejected.copyDepth": "Este perfil tem pastas aninhadas fundo demais para copiar.",
   "rejected.copyCount": "Este perfil tem arquivos demais para copiar.",
   "rejected.copyIntegrity": "A cópia do banco de dados não passou na verificação de integridade.",

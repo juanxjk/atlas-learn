@@ -742,6 +742,10 @@ impl Profiles {
         folders.sort();
         for (id, folder) in folders {
             let rows = app_db::list(tx)?;
+            // Asked first: the checks below read the whole database.
+            if rows.iter().any(|r| r.id == id) {
+                continue;
+            }
             // One that cannot be opened here, or not yet, is listed too, so that it does not
             // vanish: opening it says why, or rolls back a change that was cut off.
             let listed = self.adoptable(&folder, &id)
@@ -749,7 +753,7 @@ impl Profiles {
                 || profile_folder::holds_development(&folder)
                 || (profile_folder::has_journal(&folder)
                     && matches!(profile_folder::read_manifest(&folder), Ok(Some(m)) if m.id == id));
-            if rows.iter().any(|r| r.id == id) || !listed {
+            if !listed {
                 continue;
             }
             let wanted = profile_folder::any_name(&folder)
@@ -870,6 +874,14 @@ impl Profiles {
                     },
                 )?;
             }
+        }
+        // Never another profile's data under this one's name. A missing or damaged manifest passes.
+        if let Ok(Some(manifest)) = profile_folder::read_manifest(folder)
+            && manifest.id != profile.id
+        {
+            return Err(Error::Rejected(
+                "the profile's folder belongs to another profile".into(),
+            ));
         }
         let mut db = Db::open(&file)?;
         if profile.id == DEFAULT_ID {

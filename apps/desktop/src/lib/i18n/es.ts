@@ -621,6 +621,7 @@ export const es: Record<Entry, string> = {
   "rejected.folderUnreadable": "Esa carpeta no tiene un perfil legible.",
   "rejected.profileNewer": "Este perfil fue escrito por una versión más nueva de la app.",
   "rejected.profileDevelopment": "Este perfil lo creó una versión de desarrollo anterior al primer lanzamiento y por eso no se puede abrir. Sus archivos se dejaron como estaban.",
+  "rejected.profileForeign": "La carpeta del perfil pertenece a otro perfil.",
   "rejected.copyDepth": "Este perfil tiene carpetas anidadas demasiado profundo para copiar.",
   "rejected.copyCount": "Este perfil tiene demasiados archivos para copiar.",
   "rejected.copyIntegrity": "La copia de la base de datos no pasó la comprobación de integridad.",

@@ -111,6 +111,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^this profile has too many files to copy$/, "rejected.copyCount"],
   [/^the copy of the database did not pass its integrity check$/, "rejected.copyIntegrity"],
   [/^the file of this profile is missing$/, "rejected.profileFileMissing"],
+  [/^the profile's folder belongs to another profile$/, "rejected.profileForeign"],
   [/^the list of profiles was written by a newer version of the app$/, "rejected.profileListNewer"],
   [/^this profile does not exist$/, "rejected.profileMissing"],
   [/^a profile named "(?<name>.*)" already exists$/s, "rejected.profileExists"],
