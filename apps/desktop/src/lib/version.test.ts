@@ -17,7 +17,7 @@ describe("the app version", () => {
     expect(first(cargo, /\[workspace\.package\][^[]*?\nversion = "([^"]+)"/)).toBe(version);
     expect(pkg.version).toBe(version);
     expect(tauri.version).toBe(version);
-    for (const name of ["atlas-core", "atlas-learn", "atlas-runner"]) {
+    for (const name of ["atlas-archive", "atlas-core", "atlas-github", "atlas-learn", "atlas-mcp", "atlas-runner", "atlas-video"]) {
       expect(first(lock, new RegExp(`name = "${name}"\\nversion = "([^"]+)"`)), name).toBe(version);
     }
   });

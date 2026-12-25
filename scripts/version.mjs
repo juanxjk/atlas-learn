@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const file = (p) => join(root, p);
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-const LOCKED = ["atlas-core", "atlas-learn", "atlas-runner"];
+const LOCKED = ["atlas-archive", "atlas-core", "atlas-github", "atlas-learn", "atlas-mcp", "atlas-runner", "atlas-video"];
 
 const read = (p) => readFileSync(file(p), "utf8");
 const version = () => {

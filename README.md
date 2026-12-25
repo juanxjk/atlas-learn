@@ -60,19 +60,23 @@ Downloads will be on the [releases page](https://github.com/juanxjk/atlas-learn/
 
 The installers are not signed with a developer certificate, so your system warns you. Only continue with a file you got from this repository, after checking it.
 
-**Check the file.** Each system has a `SHA256SUMS-<system>.txt` next to its installers. Compare it with the number your computer works out:
+The installers are for 64-bit Intel or AMD computers on Windows and Linux, and for both Apple silicon and Intel Macs.
 
-- macOS: `shasum -a 256 <file>`
-- Linux: `sha256sum <file>`
-- Windows (PowerShell): `Get-FileHash <file>`
+**Check the file.** Download the `SHA256SUMS-<system>.txt` of your system into the same folder as the installer, then:
+
+- macOS: `shasum -a 256 -c --ignore-missing SHA256SUMS-macos.txt`
+- Linux: `sha256sum -c --ignore-missing SHA256SUMS-linux.txt`
+- Windows (PowerShell): run `Get-FileHash <file>` and compare the result with the line for that file in `SHA256SUMS-windows.txt` (capital or small letters do not matter).
+
+On macOS and Linux, the line for your file must end in `OK`.
 
 This shows the download is complete and matches the list. It does not prove who made it.
 
 **Install.**
 
 - **macOS** (`.dmg`): drag Atlas Learn to Applications and open it once. After the warning, go to System Settings, Privacy & Security, and choose **Open Anyway**.
-- **Windows** (`-setup.exe` or `.msi`): on "Windows protected your PC", choose **More info**, then **Run anyway**. Some work computers do not allow it.
-- **Linux**: run `sudo apt install ./<file>.deb` or `sudo dnf install ./<file>.rpm`. For the AppImage, run `chmod +x <file>.AppImage`, then open it.
+- **Windows** (`-setup.exe` or `.msi`): on "Windows protected your PC", choose **More info**, then **Run anyway**. Smart App Control and some work computers block unsigned apps with no such button.
+- **Linux**: run `sudo apt install ./<file>.deb` or `sudo dnf install ./<file>.rpm`. For the AppImage, run `chmod +x <file>.AppImage`, then open it; if it says FUSE is missing, install `libfuse2` (`libfuse2t64` on Ubuntu 24.04 and later). Linux builds need a system at least as new as Ubuntu 22.04 or Debian 12.
 
 To report a security problem, see the [security policy](SECURITY.md).
 
