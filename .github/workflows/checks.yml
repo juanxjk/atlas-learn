@@ -3,6 +3,12 @@ name: checks
 on:
   push:
     branches: [main, dev]
+    # A push that changes only documentation is not checked. Pull requests always are, so that a
+    # required check never stays pending and the docs links are checked before a release.
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.agents/**'
   pull_request:
 
 permissions:
