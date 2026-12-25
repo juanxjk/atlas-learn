@@ -331,6 +331,16 @@ pub(crate) fn unix_now() -> i64 {
 /// Snapshots kept per database, the new one included; older ones are removed after it is made.
 const KEEP_SNAPSHOTS: usize = 3;
 
+/// For a database of a newer version, about to be refused: closing the connection then leaves its
+/// log beside it instead of moving it into the file.
+pub(crate) fn leave_untouched(conn: &Connection) -> Result<()> {
+    conn.set_db_config(
+        rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
+        true,
+    )?;
+    Ok(())
+}
+
 /// The time in the name of a snapshot of the database called `stem`, or `None` for any other file.
 /// Names are `<stem>-v<schema version>-<time, 20 digits>.db`.
 fn snapshot_time(name: &str, stem: &str) -> Option<u128> {
@@ -457,7 +467,7 @@ impl Db {
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
         let mark: i64 = conn.pragma_query_value(None, "application_id", |r| r.get(0))?;
-        if mark == MOVED_MARK {
+        if version <= SCHEMA_VERSION && mark == MOVED_MARK {
             return Err(Error::Rejected(
                 "this profile was moved to another folder; start this program again".into(),
             ));
@@ -468,8 +478,9 @@ impl Db {
             )));
         }
         if version > SCHEMA_VERSION {
+            leave_untouched(&conn)?;
             return Err(Error::Rejected(format!(
-                "this profile was written by a newer Atlas Learn (schema version {version}); update this program to match the app"
+                "this profile was written by a newer version of the app (schema version {version}); update this program to match the app"
             )));
         }
         if crate::trash::needs_repair(&conn)? {
@@ -522,6 +533,14 @@ impl Db {
         // defensive mode blocks the ways a crafted file could damage itself or the process.
         conn.pragma_update(None, "trusted_schema", false)?;
         conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
+        // Before anything that writes, the change of journal mode included.
+        let found: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if found > SCHEMA_VERSION {
+            leave_untouched(&conn)?;
+            return Err(Error::Rejected(
+                "this profile was written by a newer version of the app".into(),
+            ));
+        }
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
@@ -558,8 +577,19 @@ impl Db {
                     } else {
                         MIGRATE_2_TO_3.to_string()
                     };
+                    conn.execute_batch("BEGIN IMMEDIATE")?;
+                    // Read again under the lock: a newer version may have migrated it meanwhile.
+                    let now_at: i64 =
+                        conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+                    if now_at > SCHEMA_VERSION {
+                        conn.execute_batch("ROLLBACK")?;
+                        leave_untouched(&conn)?;
+                        return Err(Error::Rejected(
+                            "this profile was written by a newer version of the app".into(),
+                        ));
+                    }
                     conn.execute_batch(&format!(
-                        "BEGIN IMMEDIATE; {steps} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
+                        "{steps} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
                     ))?;
                 }
             }

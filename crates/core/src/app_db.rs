@@ -55,6 +55,10 @@ pub struct Row {
     pub last_opened_at: Option<i64>,
 }
 
+fn newer() -> Error {
+    Error::Rejected("the list of profiles was written by a newer version of the app".into())
+}
+
 #[derive(Debug)]
 pub struct AppDb {
     conn: Connection,
@@ -68,6 +72,16 @@ impl AppDb {
         let mut conn = Connection::open(path)?;
         // Long, because another copy may be migrating a large profile into its folder at the same moment.
         conn.busy_timeout(Duration::from_secs(60))?;
+        // Before anything that writes, the change of journal mode included.
+        let mut found = 0;
+        retry_busy(|| {
+            found = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+            Ok(())
+        })?;
+        if found > VERSION {
+            crate::db::leave_untouched(&conn)?;
+            return Err(newer());
+        }
         // Switching to WAL ignores the busy timeout when another copy is doing it at the same moment.
         retry_busy(|| conn.pragma_update(None, "journal_mode", "WAL"))?;
         // Two copies of the app may both find a new file: one creates the tables, the other waits.
@@ -79,11 +93,7 @@ impl AppDb {
                 tx.pragma_update(None, "user_version", VERSION)?;
             }
             VERSION => {}
-            _ => {
-                return Err(Error::Rejected(
-                    "the list of profiles was written by a newer version of the app".into(),
-                ));
-            }
+            _ => return Err(newer()),
         }
         tx.commit()?;
         Ok(Self { conn })

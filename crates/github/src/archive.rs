@@ -43,6 +43,7 @@ pub enum ArchiveError {
     MoreThanOneRoot,
     NoManifest,
     Manifest(&'static str),
+    UnknownField(String),
     NewerVersion,
     Empty,
     TooManyFiles,
@@ -63,6 +64,7 @@ impl ArchiveError {
             ArchiveError::MoreThanOneRoot => "archive_more_than_one_root",
             ArchiveError::NoManifest => "archive_no_manifest",
             ArchiveError::Manifest(_) => "archive_manifest",
+            ArchiveError::UnknownField(_) => "archive_unknown_field",
             ArchiveError::NewerVersion => "archive_newer_version",
             ArchiveError::Empty => "archive_empty",
             ArchiveError::TooManyFiles => "archive_too_many_files",
@@ -80,6 +82,7 @@ impl ArchiveError {
             | ArchiveError::FileTooBig(path)
             | ArchiveError::NotText(path) => vec![("path", path.clone())],
             ArchiveError::Manifest(field) => vec![("field", (*field).to_string())],
+            ArchiveError::UnknownField(name) => vec![("field", name.clone())],
             _ => Vec::new(),
         }
     }
@@ -103,6 +106,10 @@ impl std::fmt::Display for ArchiveError {
             ArchiveError::MoreThanOneRoot => write!(f, "the zip is not one repository folder"),
             ArchiveError::NoManifest => write!(f, "the repository has no {MANIFEST}"),
             ArchiveError::Manifest(field) => write!(f, "{MANIFEST} is not valid: {field}"),
+            ArchiveError::UnknownField(name) => write!(
+                f,
+                "{MANIFEST} has a field this version does not know ({name}); the study may need a newer version of Atlas Learn"
+            ),
             ArchiveError::NewerVersion => {
                 write!(f, "this study was made by a newer version of Atlas Learn")
             }
@@ -141,6 +148,9 @@ pub struct Study {
     pub manifest: Manifest,
     pub files: Vec<StudyFile>,
 }
+
+/// The fields of [`RawManifest`]; a test holds the two together.
+const MANIFEST_FIELDS: [&str; 5] = ["version", "name", "description", "language", "content"];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -302,6 +312,14 @@ fn manifest(bytes: &[u8]) -> Result<Manifest, ArchiveError> {
         Some(1) => {}
         Some(n) if n > 1 => return Err(ArchiveError::NewerVersion),
         _ => return Err(bad("version")),
+    }
+    let unknown = value.as_object().and_then(|fields| {
+        fields
+            .keys()
+            .find(|k| !MANIFEST_FIELDS.contains(&k.as_str()))
+    });
+    if let Some(field) = unknown {
+        return Err(ArchiveError::UnknownField(shown(field)));
     }
     let raw: RawManifest = serde_json::from_value(value).map_err(|_| bad("fields"))?;
 

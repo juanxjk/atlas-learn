@@ -14,6 +14,7 @@ Los perfiles no tienen contraseña: cualquiera que use tu cuenta del equipo pued
 - Usa el lápiz de un perfil para **Renombrar** el perfil. **Quitar de la lista** lo saca de la lista, y su carpeta y sus archivos se quedan donde están. El perfil abierto no se puede quitar.
 - Elige **Cambiar** para abrir otro perfil.
 - Pulsa la estrella de un perfil (**Usar como predeterminado**) para abrirlo cada vez que la app inicie.
+- Un perfil guardado por una versión más nueva de la app lo indica en su tarjeta. Actualiza la app para abrirlo. No se cambia nada en él.
 
 ## Tus datos
 

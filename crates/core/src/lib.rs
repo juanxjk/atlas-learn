@@ -60,6 +60,11 @@ pub enum Error {
     Changed,
     #[error("this item is in the Trash")]
     Trashed,
+    /// An import written for a later format version, or a mistake of whoever wrote it.
+    #[error(
+        "this content uses format version {0}, which needs a newer version of the app; update the app, or ask your AI for version 1"
+    )]
+    NewerFormat(u64),
 }
 
 impl Error {
@@ -78,6 +83,7 @@ impl Error {
             Error::PromptOption(_) => "prompt_option",
             Error::Changed => "changed_since_check",
             Error::Trashed => "in_trash",
+            Error::NewerFormat(_) => "newer_format",
             Error::NotJson {
                 copied_from_chat: true,
                 ..
@@ -95,6 +101,7 @@ impl Error {
             Error::Json(e) => vec![("detail", e.to_string())],
             Error::Scheduling(detail) => vec![("detail", detail.clone())],
             Error::PromptOption(field) => vec![("field", (*field).to_string())],
+            Error::NewerFormat(version) => vec![("version", version.to_string())],
             Error::NotJson { line, column, .. } => {
                 vec![("line", line.to_string()), ("column", column.to_string())]
             }
@@ -139,6 +146,7 @@ mod tests {
             Error::PromptOption("language"),
             Error::Changed,
             Error::Trashed,
+            Error::NewerFormat(2),
             Error::NotJson {
                 line: 1,
                 column: 1,

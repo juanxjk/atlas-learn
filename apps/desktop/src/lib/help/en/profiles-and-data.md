@@ -14,6 +14,7 @@ Profiles have no password: anyone using your computer account can open them.
 - Use the pencil on a profile to **Rename** it. **Remove from list** takes it off the list, and its folder and files stay where they are. The open profile cannot be removed.
 - Choose **Switch** to open another profile.
 - Press the star on a profile (**Set as default**) to open it every time the app starts.
+- A profile saved by a newer version of the app says so on its card. Update the app to open it. Nothing in it is changed.
 
 ## Your data
 

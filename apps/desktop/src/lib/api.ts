@@ -282,7 +282,7 @@ export type BackupPreview = {
   files_missing: boolean;
   broken_references: boolean;
 };
-export type ProfileStats = { id: string; figures: Figures | null; available: boolean };
+export type ProfileStats = { id: string; figures: Figures | null; available: boolean; newer?: boolean };
 /** What a video shows before it plays; the picture is a `data:` URL. */
 export type VideoPreview = { title: string; thumbnail: string | null; /** Rumble: the id of the video's player. */ embed?: string | null };
 

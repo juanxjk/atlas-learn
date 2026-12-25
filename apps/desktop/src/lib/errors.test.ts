@@ -57,6 +57,30 @@ describe("highlight note errors", () => {
   });
 });
 
+describe("data of a newer version", () => {
+  it("is refused in each language", () => {
+    for (const locale of ["en", "pt-BR", "es"] as const) {
+      setLocale(locale);
+      for (const raw of [
+        { message: "x", code: "newer_format", params: { version: "2" } },
+        { message: "this study was made by a newer version of Atlas Learn", code: "rejected" },
+      ]) {
+        const shown = failure(raw).message;
+        expect(shown, locale).not.toBe(raw.message);
+        expect(shown).not.toContain("{");
+      }
+    }
+  });
+
+  it("is named in the reader's language when the data cannot be opened at start", () => {
+    setLocale("es");
+    const reason = "the list of profiles was written by a newer version of the app";
+    const shown = failure({ message: "x", code: "open_data", params: { reason } }).message;
+    expect(shown).toContain("versión más nueva");
+    expect(shown).not.toContain(reason);
+  });
+});
+
 describe("example challenge errors", () => {
   it("are written in each language", () => {
     for (const locale of ["en", "pt-BR", "es"] as const) {

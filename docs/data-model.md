@@ -100,7 +100,7 @@ Each [profile](profiles.md) is a folder whose `profile.db` is a separate SQLite 
 - The user can save a profile as a folder or zip and restore it as a new profile: see [Backup and restore](profiles.md#backup-and-restore).
 - The database is copied before every migration (see Sharing the database), keeping the newest three. Planned: copies on a schedule. Moving a profile does not move its `backups/` folder yet.
 - Planned: export a topic or the whole library in the [import format](import-format.md), including keys; a full export may also include the review log.
-- An import with a `version` other than 1 is refused. The file is read strictly before the version is checked, so a newer file with an unknown field or item type gets that parse error, not a message to update the app.
-- A database of a newer schema is refused, unchanged. Stored item JSON is read with the same strict types: an unknown field or item type under a known schema version fails whole lists as unreadable data.
+- An import with a `version` other than 1 is refused. A higher one is checked before the strict reading, so a newer file is called newer whatever else it holds.
+- A database of a newer schema is refused, unchanged: `user_version` is read before anything writes (the journal mode included), and the log of such a database is not moved into its file on close. The app database is treated the same way. Stored item JSON is read with the same strict types: an unknown field or item type under a known schema version fails whole lists as unreadable data.
 
 Where a profile's folder lives is recorded in the app database, not in the profile: see [The app database](profiles.md#the-app-database) for its schema. The schema of each profile database is unchanged.

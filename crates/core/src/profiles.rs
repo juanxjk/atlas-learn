@@ -105,6 +105,8 @@ pub struct ProfileStats {
     pub figures: Option<Figures>,
     /// The profile's database is there. A profile on a drive that is not connected is not.
     pub available: bool,
+    /// Written by a newer version of the app, so it cannot be opened here.
+    pub newer: bool,
 }
 
 /// The first start's notice and what could not be opened, as one text, or nothing.
@@ -310,6 +312,9 @@ impl Session {
         let registry = self.store.load()?;
         let profile = find(&registry, id)?.clone();
         let current = self.store.folder_of(&profile);
+        if profile_folder::holds_newer(&current) {
+            return Err(profile_folder::newer());
+        }
         let target = self.store.target_folder(&registry, &profile, folder)?;
         // Compared in canonical form: a data root may sit behind a symbolic link.
         if fs::canonicalize(&current).is_ok_and(|c| c == target) {
@@ -497,6 +502,11 @@ impl Profiles {
         // and no stored switch reads as on.
         conn.execute_batch("BEGIN")?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if version > app_db::VERSION {
+            return Err(Error::Rejected(
+                "the list of profiles was written by a newer version of the app".into(),
+            ));
+        }
         if version != app_db::VERSION {
             return Err(Error::Rejected(
                 "the list of profiles was written by a different version of Atlas Learn".into(),
@@ -651,7 +661,11 @@ impl Profiles {
                 let source = self.legacy_path(&profile.id);
                 // A folder of ours that already holds this profile means the list was lost, not the
                 // data: it is adopted as it is, never overwritten with the older copy.
-                let adopt = self.adoptable(&self.root.join(&profile.id), &profile.id);
+                // One that a newer version wrote is left as it is too, and refused when opened.
+                let own = self.root.join(&profile.id);
+                let adopt = self.adoptable(&own, &profile.id)
+                    || profile_folder::holds_newer(&own)
+                    || profile_folder::has_journal(&own);
                 if !adopt
                     && source.is_file()
                     && let Err(error) = self.copy_legacy(&source, profile)
@@ -775,13 +789,13 @@ impl Profiles {
         folders.sort();
         for (id, folder) in folders {
             let rows = app_db::list(tx)?;
-            if rows.iter().any(|r| r.id == id) || !self.adoptable(&folder, &id) {
+            // One of a newer version is listed too, so that it does not vanish: opening it says why.
+            if rows.iter().any(|r| r.id == id)
+                || !(self.adoptable(&folder, &id) || profile_folder::holds_newer(&folder))
+            {
                 continue;
             }
-            let wanted = profile_folder::read_manifest(&folder)
-                .ok()
-                .flatten()
-                .map(|m| m.name)
+            let wanted = profile_folder::any_name(&folder)
                 .and_then(|n| valid_name(&n).ok())
                 .filter(|n| check_free(&rows, n, None).is_ok());
             let name = wanted.unwrap_or_else(|| {
@@ -809,6 +823,7 @@ impl Profiles {
         let registry = self.load()?;
         let profile = find(&registry, id)?.clone();
         let folder = self.folder_of(&profile);
+        profile_folder::refuse_newer(&folder)?;
         Ok((profile, folder))
     }
 
@@ -920,6 +935,8 @@ impl Profiles {
         let owner = profile_folder::lock(&folder)?.ok_or_else(|| {
             Error::Rejected("this profile is open in another copy of the app".into())
         })?;
+        // Again under the lock: a newer version may have written it since it was found.
+        profile_folder::refuse_newer(&folder)?;
         let db = self.open_in(&profile, &folder, now)?;
         Ok((db, owner))
     }
@@ -1438,6 +1455,7 @@ pub fn stats(files: Vec<(String, PathBuf)>) -> Vec<ProfileStats> {
         .map(|(id, path)| ProfileStats {
             figures: figures(&path).ok().flatten(),
             available: path.is_file(),
+            newer: path.parent().is_some_and(profile_folder::holds_newer),
             id,
         })
         .collect()

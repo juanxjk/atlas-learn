@@ -76,6 +76,44 @@ fn stream(entry: &mut impl Read, file: &mut File, stop: &AtomicBool) -> Result<u
     }
 }
 
+/// Refuses a zip whose `backup.json`, at the top or one folder down, is of a later version. One
+/// that cannot be read is left to the checks that follow.
+fn refuse_newer(archive: &mut ZipArchive<File>) -> Result<()> {
+    for index in 0..archive.len() {
+        let file = archive.by_index_raw(index).map_err(|_| unreadable())?;
+        let named = file.name().is_ok_and(|name| {
+            name == BACKUP_FILE
+                || name
+                    .split_once('/')
+                    .is_some_and(|(_, rest)| rest == BACKUP_FILE)
+        });
+        drop(file);
+        if !named {
+            continue;
+        }
+        let Ok(file) = archive.by_index(index) else {
+            continue;
+        };
+        let mut bytes = Vec::new();
+        if file.take(MAX_SMALL).read_to_end(&mut bytes).is_err() {
+            continue;
+        }
+        let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
+        let newer = serde_json::from_slice::<serde_json::Value>(bytes).is_ok_and(|v| {
+            v["kind"] == "atlas-learn-backup"
+                && v["version"]
+                    .as_u64()
+                    .is_some_and(|v| v > atlas_core::backup::VERSION)
+        });
+        if newer {
+            return Err(rejected(
+                "this backup was made by a newer version of the app; update the app",
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Puts the backup in `zip` into `into`, an empty folder: `backup.json`, `profile.json`, the
 /// database, its log and `files/`. Everything else in the zip is left alone.
 pub fn unpack(zip: &Path, into: &Path, limits: Limits) -> Result<()> {
@@ -99,6 +137,9 @@ pub fn unpack_until(zip: &Path, into: &Path, limits: Limits, stop: &AtomicBool) 
     archive
         .validate_header_consistency()
         .map_err(|_| unreadable())?;
+
+    // First, so that a newer backup is called newer and not judged by the rules of this one.
+    refuse_newer(&mut archive)?;
 
     let mut entries = Vec::new();
     let mut seen = HashSet::new();

@@ -127,6 +127,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- Content, databases, profiles and shared studies from a newer version of the app are refused with a message that says so, and left unchanged.
 - "Use my earlier code" no longer files the code it replaces under the wrong language.
 - A profile whose database writes a column or table name in another letter case now opens, backs up and restores instead of failing.
 - If the app's list of profiles is lost, the profiles found again no longer let AI agents read or write them until you allow it.
