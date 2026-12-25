@@ -16,6 +16,10 @@ How the version is stored and shown is in `docs/development.md` ("Version"). Rel
 
 Every `Added` or `Changed` entry in `CHANGELOG.md` since the last tag maps to a help article or to an `n/a` in a plan; a user-facing entry cannot be `n/a`.
 
+## Release pull request
+
+Every official release reaches `main` through a full pull request from `dev` (the one PR that starts from `dev`): never merge or push to `main` directly. Fill in the whole template (`create-pr`), wait for the checks, and have the user merge it with a merge commit, not squash or rebase. Tag the merged commit on `main`.
+
 ## Bump and tag
 
 Bump only when releasing to `main`: `node scripts/version.mjs bump patch|minor|major|X.Y.Z`, commit as `chore: release vX.Y.Z` together with rotating `[Unreleased]` in `CHANGELOG.md`, then tag `vX.Y.Z` on `main`. Before 1.0 a breaking change bumps the minor, anything else the patch; either way released data is migrated.
