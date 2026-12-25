@@ -28,7 +28,8 @@
     if (event.key === "Enter" || event.key === ",") {
       event.preventDefault();
       add(pending);
-    } else if (event.key === "Backspace" && !pending && tags.length) {
+    } else if (event.key === "Backspace" && !event.repeat && !pending && tags.length) {
+      // A held key clears what is typed and stops there.
       tags = tags.slice(0, -1);
     }
   }
@@ -71,7 +72,7 @@
       {id}
       type="text"
       {readonly}
-      class="h-[26px] min-w-[min(12ch,100%)] flex-1 text-ellipsis border-0 bg-transparent py-0 pl-1 pr-6 outline-none"
+      class={["h-[26px] min-w-[min(12ch,100%)] flex-1 text-ellipsis border-0 bg-transparent py-0 pl-1 outline-none", adds ? "pr-6" : "pr-1"]}
       placeholder={tags.length ? t("tags.more") : t("tags.add")}
       onkeydown={keydown}
       onblur={() => add(pending)}

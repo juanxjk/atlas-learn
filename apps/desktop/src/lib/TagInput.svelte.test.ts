@@ -66,6 +66,18 @@ describe("tag field", () => {
     expect(mark()).toBeNull();
   });
 
+  it("removes the last tag with a press of Backspace, not with a held one", () => {
+    open(["a", "b"]);
+    const press = (repeat: boolean) => {
+      input().dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", repeat, bubbles: true, cancelable: true }));
+      flushSync();
+    };
+    press(true);
+    expect(chips()).toEqual(["a", "b"]);
+    press(false);
+    expect(chips()).toEqual(["a"]);
+  });
+
   it("gives the focus back to the input after a removal", () => {
     open(["a", "b"]);
     group().querySelector<HTMLButtonElement>('button[aria-label="Remove tag a"]')!.click();
