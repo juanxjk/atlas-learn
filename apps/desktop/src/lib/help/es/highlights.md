@@ -16,6 +16,8 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 - Al pintar encima de un resaltado, su nota, estado y tarjeta pasan al nuevo. Si pintas encima de varios que los tienen, la app pregunta antes.
 - Un resaltado puede incluir fórmulas de una línea de texto: selecciona a través de ellas, o selecciona una sola. Una selección que empieza o termina dentro de una fórmula toma la fórmula entera.
 - El código y las fórmulas que van en líneas propias no se pueden resaltar; resalta las palabras de alrededor.
+- Algunas direcciones web y de correo tampoco se pueden resaltar: el resto de la selección sí se resalta, y la app avisa de que una parte quedó fuera.
+- Una selección que empieza dentro de un texto en negrita o tachado y sigue más allá se convierte en dos resaltados, para que se vea entera.
 
 ## Usa el marcador
 

@@ -27,6 +27,13 @@ const lexer = new Marked({
   ],
 });
 
+/** The tokens of the last source: each selection in a note reads them again. */
+let last: { source: string; tokens: Tok[] } | null = null;
+function read(source: string): Tok[] {
+  if (last?.source !== source) last = { source, tokens: (lexer.lexer(source) as unknown as Tok[]).filter((t) => t.type !== "space" && t.type !== "def") };
+  return last.tokens;
+}
+
 interface Tok {
   type: string;
   raw: string;
@@ -225,7 +232,7 @@ function build(box: HTMLElement, source: string): Mapping {
   }
   let tokens: Tok[];
   try {
-    tokens = (lexer.lexer(plain) as unknown as Tok[]).filter((t) => t.type !== "space" && t.type !== "def");
+    tokens = read(plain);
   } catch {
     return mapping;
   }

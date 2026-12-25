@@ -156,6 +156,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - A paragraph with a bare web address, even in brackets or quotes or with parentheses of its own, can be highlighted; long runs of link marks no longer slow a note down.
 - Text can also be highlighted when an address is stuck to Chinese or Japanese text or to "**Link:**", follows a "=", or follows a stray "<".
 - Changing a highlight never changes the text or formatting of a note: a change that would is refused. A word right before a "=" can be highlighted with a color again.
+- A highlight across bold or crossed-out text now always shows whole, one awkward spot no longer refuses a whole selection, and highlighting a very long line of stray marks is faster.
 - For contributors: the automatic checks no longer fail on Windows line endings or open test databases, or pass over a failed interface test.
 - Leaving the Import screen or closing the window while an import is running now says so, instead of saying the pasted text is simply lost.
 - A study imported from GitHub now starts with agent writing off, like every other new profile.
