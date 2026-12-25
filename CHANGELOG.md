@@ -132,6 +132,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- A note typed in a highlight’s panel is now saved when you leave by keyboard, Open under a code block or closing the window; Cmd/Ctrl+S saves it too.
 - Building installers no longer fails after a version bump: every part of the app now gets the new number.
 - A slow save or load no longer closes, or takes the place of, an editor or name box you opened meanwhile.
 - A code file name you are still typing is no longer lost when you save or quit.

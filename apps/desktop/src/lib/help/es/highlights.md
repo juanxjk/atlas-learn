@@ -33,7 +33,7 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 
 ## Cambia un resaltado
 
-- Haz clic en un resaltado para escribir o editar su nota y elegir **Guardar**, para darle un **Color**, para elegir **Dividir en palabras** (un resaltado por palabra, cada uno con el mismo estado de aprendizaje; la nota se queda con la primera), o para elegir **Quitar resaltado**. Si tiene nota, haz clic otra vez para confirmar. Una nota que estás escribiendo se guarda cuando seleccionas otra cosa o haces clic en otro lugar; `Esc` la descarta.
+- Haz clic en un resaltado para escribir o editar su nota y elegir **Guardar**, para darle un **Color**, para elegir **Dividir en palabras** (un resaltado por palabra, cada uno con el mismo estado de aprendizaje; la nota se queda con la primera), o para elegir **Quitar resaltado**. Si tiene nota, haz clic otra vez para confirmar. Una nota que estás escribiendo se guarda cuando seleccionas otra cosa, haces clic en otro lugar o sales de la nota de otra forma, también con el teclado o al cerrar la ventana; `Esc` la descarta.
 - Un resaltado nuevo sobre uno antiguo reemplaza lo que cubre, como un marcador: el antiguo conserva el resto. Dos resaltados de colores distintos no pueden tocarse: deja un espacio entre ellos.
 - Cuando las palabras que seleccionas aparecen más de una vez, un botón “Resaltar todos” con su número resalta todos los lugares de una vez.
 

@@ -26,7 +26,7 @@
   import { lateWrite } from "./outside.svelte";
   import TagInput from "./TagInput.svelte";
   import { withTags } from "./tags";
-  import { leave, unsaved } from "./unsaved.svelte";
+  import { afterPanels, leave, panelPending, storePanels, unsaved } from "./unsaved.svelte";
 
   const api = useApi();
 
@@ -81,9 +81,12 @@
   let view = $state<NoteView>(loadNoteView());
   const views: NoteView[] = ["edit", "preview"];
   function show(next: NoteView, focus = false) {
-    view = next;
-    saveNoteView(next);
-    if (focus) queueMicrotask(() => root.querySelector<HTMLElement>(`#note-tab-${uid}-${next}`)?.focus());
+    // Leaving the preview takes a highlight's panel with it, so its note is stored first.
+    afterPanels(() => {
+      view = next;
+      saveNoteView(next);
+      if (focus) queueMicrotask(() => root.querySelector<HTMLElement>(`#note-tab-${uid}-${next}`)?.focus());
+    });
   }
   // The arrow keys move between the two tabs, as the tab pattern asks: the tabs are stacked, and Left and Right work too.
   function tabKey(event: KeyboardEvent) {
@@ -150,6 +153,8 @@
 
   async function save() {
     if (busy) return;
+    // A note typed in a highlight's panel is part of what is saved.
+    if (panelPending() && (!(await storePanels()) || busy || left)) return;
     const refocus = keepFocus();
     busy = true;
     problem = null;

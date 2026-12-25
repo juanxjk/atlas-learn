@@ -33,7 +33,7 @@ Every note can be highlighted: open a note, select some text and use the buttons
 
 ## Change a highlight
 
-- Click a highlight to write or edit its note and choose **Save**, to give it a **Color**, to choose **Split into words** (one highlight per word, each with the same learning status; the note stays with the first), or to choose **Remove highlight**. If it has a note, click again to confirm. A note you are typing is saved when you select or click something else; `Esc` discards it.
+- Click a highlight to write or edit its note and choose **Save**, to give it a **Color**, to choose **Split into words** (one highlight per word, each with the same learning status; the note stays with the first), or to choose **Remove highlight**. If it has a note, click again to confirm. A note you are typing is saved when you select or click something else, or leave the note in another way, including with the keyboard or by closing the window; `Esc` discards it.
 - A new highlight over an old one replaces what it covers, like a marker pen: the old one keeps the rest. Two highlights of different colors cannot touch: leave a space between them.
 - When the words you select appear more than once, a button “Highlight all” with their number highlights every place at once.
 

@@ -47,6 +47,7 @@ export const ptBR: Record<Entry, string> = {
   "unsaved.leaveExam": "Sair da prova",
   "close.question": "Fechar sem salvar?",
   "close.editor": "As alterações no editor aberto serão perdidas.",
+  "close.note": "A nota digitada para um destaque será perdida.",
   "close.import": "O texto que você colou para importar será perdido.",
   "close.importing": "Uma importação ainda está em andamento. Ela pode terminar ou não, e o texto da caixa não é mantido.",
   "close.scratchpad": "O texto do seu Rascunho será perdido.",

@@ -32,6 +32,7 @@
   import TopicFilter from "./TopicFilter.svelte";
   import { ITEM_TYPES, topicFilter, type ItemType } from "./topicFilter";
   import { outside } from "./outside.svelte";
+  import { leave } from "./unsaved.svelte";
   import { profiles } from "./profiles.svelte";
 
   const api = useApi();
@@ -103,8 +104,10 @@
     open: (block) => {
       if (block.run) openScratchpad?.({ language: block.run, text: block.text });
       else {
-        codeFiles = [{ name: fileNameFor(block), content: block.text }];
-        code = "new";
+        leave(() => {
+          codeFiles = [{ name: fileNameFor(block), content: block.text }];
+          code = "new";
+        }, true);
       }
     },
   });

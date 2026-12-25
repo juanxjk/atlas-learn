@@ -14,6 +14,7 @@
   import X from "@lucide/svelte/icons/x";
   import { tick, untrack } from "svelte";
   import { failure, HIGHLIGHT_COLORS, type Failure, type HighlightChange, type HighlightColor, type HighlightStatus } from "./api";
+  import { closing } from "./closeGuard.svelte";
   import { useApi } from "./context";
   import { defaultColor, setDefaultColor } from "./defaultColor.svelte";
   import { type Edit, changeMarker, countOccurrences, erase, paint, paintEvery, paintWords, plainPosition, plainSpans, removeMarker, removeMarkers, setIds, splitMarker, wordCount } from "./highlightEdits";
@@ -26,6 +27,7 @@
   import { render } from "./markdown";
   import type { NoteCode } from "./noteCode.svelte";
   import { formulaSources, sourceRange } from "./sourceMap";
+  import { holdPanel } from "./unsaved.svelte";
 
   // A note's text with its highlights. A highlight is part of the Markdown (`==text==`), so every change here is
   // a new text for the note, which `change` stores (and the parent then gives back as `source`).
@@ -70,6 +72,8 @@
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   // Set while a change is stored: the buttons that change highlights wait, so a quick second click is not lost.
   let busy = $state(false);
+  // Settles when the write that runs now has ended.
+  let writing: Promise<void> = Promise.resolve();
   const markers = $derived(parseMarkers(source));
   // The tools are drawn into the rendered note after each render. They sit in a `data-note-ui` subtree that every handler
   // here, the mapping to the source and the sentences of cards skip, so they never change a highlight.
@@ -378,6 +382,8 @@
       return false;
     }
     busy = true;
+    let ended = () => {};
+    writing = new Promise((resolve) => (ended = resolve));
     const before = source;
     // What was written before the text, and what it replaced: if the text then fails, the rows are put back.
     let toStore: HighlightChange[] = [];
@@ -430,6 +436,7 @@
       return false;
     } finally {
       busy = false;
+      ended();
     }
   }
 
@@ -747,9 +754,25 @@
       refuse(t("phrases.saveNoteFirst"));
       return true;
     }
-    const stored = await storeNote(index, marker, text);
+    const run = storeNote(index, marker, text).then((stored) => {
+      if (!stored) restore(was, written);
+      return stored;
+    });
+    saving = run;
+    try {
+      return await run;
+    } finally {
+      if (saving === run) saving = null;
+    }
+  }
+
+  // The note being stored, which leaving the note waits for.
+  let saving = $state.raw<Promise<boolean> | null>(null);
+
+  /** Puts back a panel whose note could not be stored. */
+  function restore(was: typeof pop, written: string) {
     // It comes back over the buttons of a selection made meanwhile, on the highlight it was typed for.
-    if (!stored && was?.opened && shownPop()?.index === undefined) {
+    if (was?.opened && shownPop()?.index === undefined) {
       const at = whereIs(was.opened);
       if (at < 0) tell(t("phrases.noteDropped"));
       else {
@@ -757,8 +780,15 @@
         draft = written;
       }
     }
-    return stored;
   }
+
+  /** Stores what the panel holds, after any write that runs now: for the ways out that are not a click on the page. */
+  async function storePanel(): Promise<boolean> {
+    if (saving && !(await saving)) return false;
+    while (busy) await writing;
+    return typed() ? saveNote() : true;
+  }
+  $effect(() => untrack(() => holdPanel({ pending: () => saving !== null || typed(), store: storePanel })));
 
   async function storeNote(index: number, marker: Marker, text: string): Promise<boolean> {
     // No note: the highlight forgets its id too, unless it still has a status or a card. A note: the highlight gets an
@@ -1036,7 +1066,8 @@
     // A click elsewhere closes the panel. It is taken before the thing clicked acts, as that may close the note or save
     // it: a typed note is stored first, and the click is then made again. It stays unmade when storing fails.
     const away = (event: MouseEvent) => {
-      if (pop?.index === undefined) return;
+      // The question about closing the window has its own buttons, which must not be held back.
+      if (pop?.index === undefined || closing.asked) return;
       const target = event.target instanceof Element ? event.target : null;
       const own = target && root?.contains(target) && target.closest("[role=toolbar], mark.hl, [data-panel-opener], .phrase-undo");
       if (own || target?.closest("[data-note-ui]")) return;
@@ -1050,6 +1081,8 @@
       });
     };
     const escape = (event: KeyboardEvent) => {
+      // Escape there answers the question about closing: it discards nothing.
+      if (closing.asked) return;
       if (event.key === "Escape" && pop) pop = null;
       else if (event.key === "Escape" && (defaultColor.marker || defaultColor.eraser)) {
         defaultColor.marker = false;
@@ -1057,9 +1090,16 @@
       }
     };
     // After a failure, scrolling does not try again: a click or Save does.
-    const moved = (event?: Event) => (pop?.index === undefined ? refreshPop(event) : problem ? undefined : void saveNote());
+    const moved = (event?: Event) => (pop?.index === undefined ? refreshPop(event) : problem || closing.asked ? undefined : void saveNote());
+    // Typing somewhere else, reached with the keyboard, may take the note off the page (the filter of a topic): store it
+    // while it is still there.
+    const elsewhere = (event: FocusEvent) => {
+      const field = event.target instanceof Element && event.target.matches("input:not([type=checkbox], [type=radio]), textarea, select, .cm-content");
+      if (field && typed() && !closing.asked && !root?.contains(event.target as Node)) void saveNote();
+    };
     document.addEventListener("click", away, true);
     document.addEventListener("keydown", escape);
+    document.addEventListener("focusin", elsewhere);
     document.addEventListener("mouseup", refreshPop);
     document.addEventListener("keyup", refreshPop);
     document.addEventListener("selectionchange", hideIfEmpty);
@@ -1068,6 +1108,7 @@
     return () => {
       document.removeEventListener("click", away, true);
       document.removeEventListener("keydown", escape);
+      document.removeEventListener("focusin", elsewhere);
       document.removeEventListener("mouseup", refreshPop);
       document.removeEventListener("keyup", refreshPop);
       document.removeEventListener("selectionchange", hideIfEmpty);

@@ -33,7 +33,7 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 
 ## Altere um destaque
 
-- Clique em um destaque para escrever ou editar a nota dele e escolher **Salvar**, para dar uma **Cor** a ele, para escolher **Dividir em palavras** (um destaque por palavra, cada um com o mesmo status de aprendizado; a nota fica com a primeira), ou para escolher **Remover destaque**. Se ele tem nota, clique de novo para confirmar. Uma anotação que você está digitando é salva quando você seleciona ou clica em outra coisa; `Esc` a descarta.
+- Clique em um destaque para escrever ou editar a nota dele e escolher **Salvar**, para dar uma **Cor** a ele, para escolher **Dividir em palavras** (um destaque por palavra, cada um com o mesmo status de aprendizado; a nota fica com a primeira), ou para escolher **Remover destaque**. Se ele tem nota, clique de novo para confirmar. Uma anotação que você está digitando é salva quando você seleciona ou clica em outra coisa, ou sai da nota de outra forma, inclusive pelo teclado ou fechando a janela; `Esc` a descarta.
 - Um destaque novo sobre um antigo substitui o que cobre, como um marca-texto: o antigo fica com o resto. Dois destaques de cores diferentes não podem se tocar: deixe um espaço entre eles.
 - Quando as palavras que você seleciona aparecem mais de uma vez, um botão “Destacar todos” com o número delas destaca todos os lugares de uma vez.
 

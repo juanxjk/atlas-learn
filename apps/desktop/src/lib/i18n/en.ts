@@ -47,6 +47,7 @@ export const en = {
   "unsaved.leaveExam": "Leave exam",
   "close.question": "Close without saving?",
   "close.editor": "Changes in the open editor will be lost.",
+  "close.note": "The note typed for a highlight will be lost.",
   "close.import": "Your pasted import text will be lost.",
   "close.importing": "An import is still running. It may or may not finish, and the text in the box is not kept.",
   "close.scratchpad": "Your Scratchpad text will be lost.",

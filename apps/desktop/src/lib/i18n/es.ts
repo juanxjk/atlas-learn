@@ -47,6 +47,7 @@ export const es: Record<Entry, string> = {
   "unsaved.leaveExam": "Salir del examen",
   "close.question": "¿Cerrar sin guardar?",
   "close.editor": "Se perderán los cambios del editor abierto.",
+  "close.note": "Se perderá la nota escrita para un resaltado.",
   "close.import": "Se perderá el texto que pegaste para importar.",
   "close.importing": "Una importación sigue en curso. Puede terminar o no, y el texto del cuadro no se conserva.",
   "close.scratchpad": "Se perderá el texto de tu Borrador.",
