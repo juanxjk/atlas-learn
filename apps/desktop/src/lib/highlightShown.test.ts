@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { changeMarker, colorMarkers, paint, paintEvery, paintWords, removeMarkers } from "./highlightEdits";
+import { changeMarker, colorMarkers, erase, paint, paintEvery, paintWords, removeMarkers } from "./highlightEdits";
 import { render } from "./markdown";
 
 const whole = (s: string) => paint(s, 0, s.length);
@@ -140,5 +140,35 @@ describe("tables", () => {
     expect(paint(source, from, source.indexOf(" now"))).toEqual({ ok: false, reason: "invalid" });
     const edit = paint(source, source.indexOf("now"), source.indexOf("now") + 3);
     expect(edit.ok && formatting(edit.body)).toBe(formatting(source));
+  });
+});
+
+describe("taking one highlight off next to formatting", () => {
+  it.each([
+    ['**"a"**, **"b"**', 0],
+    ['see (tea)**"Link"**', 1],
+    ["**(a)**—**(b)**", 0],
+    ["**(a)**—**(b)**", 2],
+    ["(注)**「結論」**", 1],
+    ['He said:**"tea"**', 1],
+  ])("keeps %j looking the same without highlight %i", (source, index) => {
+    const painted = whole(source);
+    if (!painted.ok) throw new Error(painted.reason);
+    const edit = removeMarkers(painted.body, [index]);
+    if (!edit.ok) throw new Error(edit.reason);
+    expect(text(edit.body)).toBe(text(source));
+    expect(formatting(edit.body)).toBe(formatting(source));
+  });
+
+  it("does so for the eraser too", () => {
+    const body = '==see (tea)==**=="Link"==**';
+    const from = body.indexOf('"Link"');
+    const edit = erase(body, from, from + 6);
+    expect(edit.ok && edit.body).toBe('==see (tea==)**"Link"**');
+  });
+
+  it("is refused when the highlight that would give way has a note", () => {
+    const body = '**=="a"==**==,=={id=abcd1234} **=="b"==**';
+    expect(removeMarkers(body, [0])).toEqual({ ok: false, reason: "invalid" });
   });
 });
