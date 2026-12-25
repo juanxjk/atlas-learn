@@ -204,6 +204,22 @@ fn unsafe_and_ambiguous_names_are_refused() {
 
 /// Case 63: sizes are refused from what is declared, and counted from what comes out.
 #[test]
+fn a_newer_backup_is_called_newer_whatever_else_its_zip_holds() {
+    let temp = temp();
+    let newer: &[u8] = br#"{"version":2,"kind":"atlas-learn-backup"}"#;
+    for root in ["", "study/"] {
+        let zip = zip_of(&[
+            (&format!("{root}backup.json"), newer),
+            (&format!("{root}files/a:b?"), b"x"),
+            ("other/thing", b"x"),
+        ]);
+        let (result, _) = unpacked(&temp, &zip, Limits::default());
+        let message = result.unwrap_err().to_string();
+        assert!(message.contains("newer version"), "{message}");
+    }
+}
+
+#[test]
 fn sizes_are_limited_and_must_be_what_the_zip_says() {
     let t = temp();
     let zeros = vec![0_u8; 100_000];
