@@ -1,7 +1,7 @@
 // Changing the highlights of a note by changing its Markdown source. Every function takes the source and
 // returns the new source; none touches the page. A highlight is `==text==` with an optional `{color id=…}`; its note
 // is kept elsewhere under the id.
-import { type HighlightColor, MAX_MARKERS, formatAttributes, masks, newHighlightId, parseMarkers } from "./highlightSyntax";
+import { type HighlightColor, MAX_MARKERS, WEB_ADDRESS, formatAttributes, masks, newHighlightId, parseMarkers } from "./highlightSyntax";
 
 /** A highlight cut in two keeps its id on the first piece; the second gets a new one, and its note is a copy of the first one's. */
 export type Copy = { from: string; to: string };
@@ -66,7 +66,22 @@ function formulaEnd(formula: Int32Array, i: number): number {
 const TAG = /<\/?[a-z][^<>\n]{0,500}>/iy;
 /** From a tag's `<` to an address that is the value of one of its attributes. */
 const ATTRIBUTE = /^<[a-z][a-z0-9-]*\s[^<>\n]*=[ \t]*["']?$/i;
+/** A whole opening tag as Marked reads one, from its `<`: other text between `<` and `>` is text. */
+const OPEN_TAG = /^<[a-z][a-z0-9-]*(?:\s+[a-z_:][a-z0-9_.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/iy;
 const PUNCTUATION = /^[\p{P}\p{S}]$/u;
+/** A text ending in what a highlight can end with: no space, opening mark, quote or `=`, under any formatting marks. */
+const ENDS_WORD = /[^\s\p{Ps}\p{Pi}"'=\\*_~][*_~]*$/u;
+
+/** Whether `s`, an address and what runs on from it, closes the link label it is in: a `](` whose `[` is not in it. */
+function closesLabel(s: string): boolean {
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === "\\") i++;
+    else if (s[i] === "[") depth++;
+    else if (s[i] === "]" && depth-- === 0) return s[i + 1] === "(";
+  }
+  return false;
+}
 
 /**
  * Where no marker can go or be: code and addresses, and after a bare address all up to the next space, as Marked reads
@@ -83,14 +98,14 @@ function blocked(plain: string) {
     const lt = plain.lastIndexOf("<", from);
     const bracket = plain.lastIndexOf("[", from);
     // In a link's label: nothing after the link is part of the address.
-    if (bracket >= 0 && from - bracket < 500 && /^\[[^\]\n]*$/.test(plain.slice(bracket, from)) && plain.slice(from, to).includes("](")) continue;
+    if (bracket >= 0 && from - bracket < 500 && /^\[[^\]\n]*$/.test(plain.slice(bracket, from)) && closesLabel(plain.slice(from, to))) continue;
     if (lt >= 0 && from - lt < 500 && ATTRIBUTE.test(plain.slice(lt, from))) {
       // In a tag's attribute: the whole tag is left out, as a marker in it would make a link of the address.
-      const shut = /[^<>\n]{0,500}>/y;
-      shut.lastIndex = to;
-      if (shut.test(plain)) {
+      OPEN_TAG.lastIndex = 0;
+      const tag = OPEN_TAG.exec(plain.slice(lt, to + 1000));
+      if (tag && lt + tag[0].length > to) {
         start = lt;
-        end = shut.lastIndex;
+        end = lt + tag[0].length;
       }
     }
     if (end === to) {
@@ -167,8 +182,12 @@ function pieces(plain: string, from: number, to: number, read = reading(plain)):
     let a = a0;
     let b = b0;
     // A closing marker cannot be followed by a letter: before an address the `(` or quote against it is left out.
-    // Nor by a `=`, as in `href="https://…`: the whole word before it is left out then.
-    if (code[b0] && isWord(plain[b0]) && b === b0) {
+    // Against a web address it can, after a word or what closes one (`see:`, `**Link:**`); an opening mark, a quote
+    // or a `=` there is still left out, and the whole word before a `=`, as in `href="https://…`.
+    const glued = code[b0] && isWord(plain[b0]) && b === b0;
+    const close = glued && WEB_ADDRESS.test(plain.slice(b, b + 8)) ? beforeAddress(plain, a, b) : -1;
+    if (close >= 0) b = close;
+    else if (glued) {
       while (b > a && !formula[b - 1] && PUNCTUATION.test(plain[b - 1])) b--;
       if (plain[b] === "=") while (b > a && !/\s/.test(plain[b - 1])) b--;
     }
@@ -179,6 +198,15 @@ function pieces(plain: string, from: number, to: number, read = reading(plain)):
     if (code[b0]) b -= /(?<=^|\s)[*_~]+$/.exec(plain.slice(a, b))?.[0].length ?? 0;
     while (a < b && /\s/.test(plain[a])) a++;
     while (b > a && /\s/.test(plain[b - 1])) b--;
+    // Nor can a marker sit against a `=`, as three in a row are no marker: the whole word there is left out.
+    while (a < b && (plain[a] === "=" || plain[a - 1] === "=")) {
+      while (a < b && !/\s/.test(plain[a])) a++;
+      while (a < b && /\s/.test(plain[a])) a++;
+    }
+    while (b > a && (plain[b - 1] === "=" || plain[b] === "=")) {
+      while (b > a && !/\s/.test(plain[b - 1])) b--;
+      while (b > a && /\s/.test(plain[b - 1])) b--;
+    }
     // A hard break written as a backslash at the end of a line is not text.
     if (b > a && plain[b - 1] === "\\" && (b === plain.length || plain[b] === "\n" || plain[b] === "\r")) b--;
     // A link's opening bracket left at the end of a piece would be a highlight of nothing, and takes its note.
@@ -187,7 +215,7 @@ function pieces(plain: string, from: number, to: number, read = reading(plain)):
       // A marker cannot sit between a formula and a letter or digit (`$n$th`, `2$x$`): the piece takes them in.
       if (formula[a]) while (!code[a - 1] && isWord(plain[a - 1])) a--;
       if (formula[b - 1]) while (!code[b] && isWord(plain[b])) b++;
-      trimmedPieces.push(hoist(shown, ...reach(shown, a, b)));
+      trimmedPieces.push(...settle(shown, ...hoist(shown, ...reach(shown, a, b))));
     }
   }
   return trimmedPieces;
@@ -240,6 +268,110 @@ function hoist(plain: string, from: number, to: number): [number, number] {
     b = k;
   }
   return [a, b];
+}
+
+/** Whether `c`, next to a run of formatting marks, lets it open or close: a space, punctuation or the end. */
+const edge = (c: string | undefined) => c === undefined || /\s/.test(c) || PUNCTUATION.test(c);
+const blank = (c: string | undefined) => c === undefined || /\s/.test(c);
+const isMark = (c: string | undefined) => c !== undefined && MARKS.includes(c);
+
+/**
+ * Where the other half of a run of marks is: the first marks from `i` on, going by `step` and staying in [from, to),
+ * when they are exactly `run` and not escaped. Or -1: no half further off is taken.
+ */
+function otherHalf(plain: string, run: string, i: number, step: 1 | -1, from: number, to: number): number {
+  while (i >= from && i < to && !isMark(plain[i])) i += step;
+  if (i < from || i >= to) return -1;
+  const at = step === 1 ? i : i - run.length + 1;
+  const whole = at >= from && at + run.length <= to && plain.startsWith(run, at) && !isMark(plain[at - 1]) && !isMark(plain[at + run.length]);
+  return whole && plain[at - 1] !== "\\" ? at : -1;
+}
+
+/** Whether an odd number of runs of this mark is in `s`: formatting of it is left open. */
+const leftOpen = (s: string, mark: string) => (s.match(/\*+|_+|~+/g) ?? []).filter((run) => run[0] === mark).length % 2 === 1;
+const lineStartOf = (plain: string, i: number) => plain.lastIndexOf("\n", i - 1) + 1;
+
+/** Whether an address is in the word around `i`: marks there are part of it. */
+function inAddress(plain: string, i: number): boolean {
+  let a = i;
+  let b = i;
+  while (a > 0 && i - a < 500 && !/\s/.test(plain[a - 1])) a--;
+  while (b < plain.length && b - i < 500 && !/\s/.test(plain[b])) b++;
+  return plain.slice(a, b).includes("://");
+}
+
+/**
+ * A marker against the outer side of formatting that starts or ends with punctuation (`**Link:**`, `**(a)**`) stops
+ * Markdown from reading the formatting, which would change the text shown. The marker goes inside the marks instead,
+ * and the piece is cut where their other half is. Only a clear case is cut: the other half is the nearest marks, and
+ * nothing is escaped, in an address or a link's label, or left against a `=`. Otherwise the piece stays as it is.
+ */
+function settle(plain: string, from: number, to: number): [number, number][] {
+  const out: [number, number][] = [];
+  const punctuation = (c: string) => c !== "=" && c !== "\\" && PUNCTUATION.test(c);
+  // The parts still to read, the first of the text on top.
+  const todo: [number, number][] = [[from, to]];
+  // Where each run of marks of the line starts, by mark, read once: a long line is cut many times.
+  const line = lineStartOf(plain, from);
+  const starts: Record<string, number[]> = { "*": [], _: [], "~": [] };
+  for (const run of plain.slice(line, to).matchAll(/\*+|_+|~+/g)) starts[run[0][0]].push(line + run.index);
+  /** Whether formatting of the mark at `i` is left open there. */
+  const openBefore = (i: number) => {
+    const at = starts[plain[i]];
+    let low = 0;
+    for (let high = at.length; low < high; ) {
+      const mid = (low + high) >> 1;
+      if (at[mid] < i) low = mid + 1;
+      else high = mid;
+    }
+    return low % 2 === 1;
+  };
+  const part = (x: number, y: number) => {
+    while (x < y && /\s/.test(plain[x])) x++;
+    while (y > x && /\s/.test(plain[y - 1])) y--;
+    if (y > x) todo.push([x, y]);
+  };
+  next: while (todo.length) {
+    const [a, b] = todo.pop()!;
+    let n = 0;
+    while (n <= 3 && b - n > a && isMark(plain[b - n - 1])) n++;
+    if (n && n <= 3 && b - n > a && plain[b] !== "]" && punctuation(plain[b - n - 1]) && edge(plain[b]) && !inAddress(plain, b - 1)) {
+      const i = otherHalf(plain, [...plain.slice(b - n, b)].reverse().join(""), b - n - 1, -1, a, b - n);
+      if (i >= 0 && edge(plain[i - 1]) && !blank(plain[i + n]) && !inAddress(plain, i) && !openBefore(i)) {
+        part(i + n, b - n);
+        part(a, i);
+        continue next;
+      }
+    }
+    n = 0;
+    while (n <= 3 && a + n < b && isMark(plain[a + n])) n++;
+    if (n && n <= 3 && a + n < b && plain[a - 1] !== "[" && plain[a - 1] !== "\\" && punctuation(plain[a + n]) && edge(plain[a - 1]) && !inAddress(plain, a)) {
+      const i = otherHalf(plain, [...plain.slice(a, a + n)].reverse().join(""), a + n, 1, a + n, b);
+      if (i >= 0 && !blank(plain[i - 1]) && edge(plain[i + n]) && !inAddress(plain, i) && !openBefore(a)) {
+        part(i + n, b);
+        part(a + n, i);
+        continue next;
+      }
+    }
+    out.push([a, b]);
+  }
+  const against = out.some(([a, b]) => [plain[a - 1], plain[a], plain[b - 1], plain[b]].includes("="));
+  return against ? [[from, to]] : out;
+}
+
+/**
+ * Where a piece that ends right against a web address can close: after a word or what closes one (`see:`,
+ * `**Link:**`), with marks that open what holds the address left outside. Or -1 when it cannot be told.
+ */
+function beforeAddress(plain: string, a: number, b: number): number {
+  // A `==` in the text would close the highlight early.
+  if (!ENDS_WORD.test(plain.slice(Math.max(a, b - 8), b)) || plain.slice(a, b).includes("==")) return -1;
+  let n = 0;
+  while (b - n > a && isMark(plain[b - n - 1])) n++;
+  // Nothing left open on the line: marks at the end open. Left open before the piece: a marker would change what they do.
+  if (n && !leftOpen(plain.slice(lineStartOf(plain, b), b - n), plain[b - 1])) b -= n;
+  // Formatting that would be left half in the highlight and half out of it.
+  return [..."*_~"].some((mark) => leftOpen(plain.slice(a, b), mark)) ? -1 : b;
 }
 
 /** The highlights of a note in reading order, as ranges of its text without any marker syntax. */
