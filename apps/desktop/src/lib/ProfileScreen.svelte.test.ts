@@ -8,7 +8,12 @@ import { profiles } from "./profiles.svelte";
 vi.mock("./api", async (original) => ({
   ...(await original<typeof import("./api")>()),
   foldersApi: {},
-  profilesApi: { stats: async () => [{ id: "a", figures: null, available: true, newer: true }] },
+  profilesApi: {
+    stats: async () => [
+      { id: "a", figures: null, available: true, newer: true },
+      { id: "b", figures: null, available: true, development: true },
+    ],
+  },
 }));
 
 const mounted: ReturnType<typeof mount>[] = [];
@@ -18,13 +23,14 @@ afterEach(() => {
   profiles.list = null;
 });
 
-describe("a profile of a newer version", () => {
+describe("a profile that cannot be opened here", () => {
   it("says so on its card instead of looking damaged", async () => {
-    profiles.list = { active: null, default: "a", root: "/x", warning: null, profiles: [{ id: "a", name: "Ana", folder: null, location: "/x" }] };
+    profiles.list = { active: null, default: "a", root: "/x", warning: null, profiles: [{ id: "a", name: "Ana", folder: null, location: "/x" }, { id: "b", name: "Bo", folder: null, location: "/y" }] };
     const target = document.body.appendChild(document.createElement("div"));
     mounted.push(mount(ProfileScreen, { target }));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(target.textContent).toContain(t("rejected.profileNewer"));
+    expect(target.textContent).toContain(t("rejected.profileDevelopment"));
     expect(target.textContent).not.toContain(t("profile.unreadable"));
   });
 });

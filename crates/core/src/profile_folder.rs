@@ -115,6 +115,9 @@ pub(crate) fn peek_version(database: &Path) -> Option<i64> {
     if !is_plain_file(database) {
         return None;
     }
+    if crate::db::is_emptied(database) {
+        return Some(0);
+    }
     Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .and_then(|conn| conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0)))
         .ok()
@@ -122,7 +125,7 @@ pub(crate) fn peek_version(database: &Path) -> Option<i64> {
 }
 
 /// `user_version` as the header of a SQLite file holds it.
-fn header_version(database: &Path) -> Option<i64> {
+pub(crate) fn header_version(database: &Path) -> Option<i64> {
     use std::io::Read;
     let mut header = [0u8; 64];
     open_plain(database).ok()??.read_exact(&mut header).ok()?;
@@ -360,26 +363,36 @@ pub fn is_plain_file(path: &Path) -> bool {
 /// Checks a folder the user points at before it is used as a profile. Its database never went
 /// through import validation, so it is opened read-only with the schema not trusted.
 pub fn check_foreign(folder: &Path) -> Result<Manifest> {
-    check_folder(folder, true)
+    check_folder(folder)
 }
 
-/// The same checks without the schema's: for a folder this app already lists, whose recovery
-/// must never set it aside and put an old copy in its place.
-pub(crate) fn check_recovered(folder: &Path) -> Result<Manifest> {
-    check_folder(folder, false)
-}
-
-fn check_folder(folder: &Path, strict: bool) -> Result<Manifest> {
-    if strict && fs::symlink_metadata(folder.join(crate::backup::BACKUP_FILE)).is_ok() {
+fn check_folder(folder: &Path) -> Result<Manifest> {
+    if fs::symlink_metadata(folder.join(crate::backup::BACKUP_FILE)).is_ok() {
         return Err(Error::Rejected(
             "that folder is a backup; use Restore a backup".into(),
         ));
     }
     let manifest = read_manifest(folder)?
         .ok_or_else(|| Error::Rejected("that folder does not hold a profile".into()))?;
+    check_database(folder, true)?;
+    Ok(manifest)
+}
+
+/// A whole database of this build beside a manifest that cannot be read and does not name another
+/// profile: what a listed profile opens with, so a rebuilt list takes it back. A missing manifest
+/// does not count: a move that stopped half way leaves a database without one.
+pub(crate) fn has_damaged_manifest_only(folder: &Path, id: &str) -> bool {
+    let named = manifest_value(folder).and_then(|v| Some(v.get("id")?.as_str()?.to_string()));
+    fs::symlink_metadata(folder.join(MANIFEST_FILE)).is_ok()
+        && read_manifest(folder).is_err()
+        && named.is_none_or(|named| named == id)
+        && check_database(folder, false).is_ok()
+}
+
+fn check_database(folder: &Path, strict: bool) -> Result<()> {
     let db = db_path(folder);
     let unreadable = || Error::Rejected("that folder does not hold a readable profile".into());
-    if !is_plain_file(&db) {
+    if !is_plain_file(&db) || crate::db::is_emptied(&db) {
         return Err(unreadable());
     }
     let conn = Connection::open_with_flags(&db, OpenFlags::SQLITE_OPEN_READ_ONLY)
@@ -389,9 +402,10 @@ fn check_folder(folder: &Path, strict: bool) -> Result<Manifest> {
     conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
         .map_err(|_| unreadable())?;
     // Asked of the header when the database cannot be read as it is, so the refusal says why.
-    let version: i64 = conn
+    let asked: Option<i64> = conn
         .pragma_query_value(None, "user_version", |r| r.get(0))
-        .ok()
+        .ok();
+    let version = asked
         .or_else(|| header_version(&db))
         .ok_or_else(unreadable)?;
     if version > SCHEMA_VERSION {
@@ -405,6 +419,12 @@ fn check_folder(folder: &Path, strict: bool) -> Result<Manifest> {
     if version < OLDEST_SCHEMA_VERSION {
         return Err(unreadable());
     }
+    // A change that was cut off keeps a read-only connection from reading anything.
+    if asked.is_none() && has_journal(folder) {
+        return Err(Error::Rejected(
+            "this copy has an unfinished change; open it once in Atlas Learn, close it, then copy it again".into(),
+        ));
+    }
     // Before anything reads the data, and so before a check that would run a rule of its own.
     if strict {
         crate::schema_check::check(&conn)?;
@@ -415,7 +435,7 @@ fn check_folder(folder: &Path, strict: bool) -> Result<Manifest> {
     if answer != "ok" {
         return Err(unreadable());
     }
-    Ok(manifest)
+    Ok(())
 }
 
 /// Gives the database, manifest and `files/` an inert name, so the folder no longer looks like a

@@ -358,14 +358,18 @@ fn the_sweep_of_restores_leaves_a_newer_profile_it_does_not_know() {
     let folder = Folder::new();
     let (store, _) = two_profiles(&folder);
     let root = folder.0.join("atlas.profiles");
-    // Two folders with the mark of an unfinished restore, neither of them listed.
+    // Three folders with the mark of an unfinished restore, neither of them listed.
     let mut made = Vec::new();
-    for (id, version) in [("aaaaaaaaaaaaaaaa", 99), ("bbbbbbbbbbbbbbbb", 3)] {
+    for (id, version) in [
+        ("aaaaaaaaaaaaaaaa", 99),
+        ("bbbbbbbbbbbbbbbb", 3),
+        ("cccccccccccccccc", 4),
+    ] {
         let own = root.join(id);
         fs::create_dir(&own).unwrap();
         fs::write(own.join(".restoring"), b"").unwrap();
         drop(newer_database(&own.join(pf::DB_FILE), "DELETE", version));
-        // Both still pending, as a restore that stopped before listing them would leave them.
+        // All still pending, as a restore that stopped before listing them would leave them.
         Connection::open(folder.0.join("atlas.app.db"))
             .unwrap()
             .execute(
@@ -379,5 +383,6 @@ fn the_sweep_of_restores_leaves_a_newer_profile_it_does_not_know() {
     let _ = store.stage_with(Limits::default(), |_| Ok(()));
 
     assert!(made[0].join(pf::DB_FILE).is_file());
-    assert!(!made[1].exists(), "the sweep did not run");
+    assert!(made[1].join(pf::DB_FILE).is_file(), "a development one");
+    assert!(!made[2].exists(), "the sweep did not run");
 }

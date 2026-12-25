@@ -101,6 +101,8 @@ pub struct ProfileStats {
     pub available: bool,
     /// Written by a newer version of the app, so it cannot be opened here.
     pub newer: bool,
+    /// Made by a development build before the first release, so it cannot be opened here.
+    pub development: bool,
 }
 
 /// Said once, on a first start beside the loose files of a development build.
@@ -342,6 +344,8 @@ impl Session {
             name: profile.name.clone(),
         };
         let mut made: Vec<PathBuf> = Vec::new();
+        // A folder used as it is may name an id that is not listed; it then takes this one's.
+        let mut take_over = false;
         let mut lock_new = false;
         let mut write_guard: Option<Connection> = None;
         let mut mark_warning: Option<String> = None;
@@ -351,10 +355,15 @@ impl Session {
                     "that folder already holds a profile".into(),
                 ));
             }
+            // A copy would carry this profile's id, and so take over another one's data.
+            refuse_foreign(&current, &profile.id)?;
             let from = profile_folder::db_path(&current);
             // Holds the write lock of the old database until it is marked as moved, so a program
             // that writes to it from outside (the MCP server) cannot commit between the copy and
             // the move. Readers, the copy included, are not held up.
+            if crate::db::is_emptied(&from) {
+                return Err(crate::schema_check::unexpected());
+            }
             if from.is_file() {
                 let held_open =
                     Connection::open_with_flags(&from, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(
@@ -362,15 +371,18 @@ impl Session {
                     )?;
                 held_open.busy_timeout(Duration::from_secs(5))?;
                 held_open.execute_batch("BEGIN IMMEDIATE")?;
-                // Asked again under the lock, which has rolled back a change that was cut off.
+                // Asked again under the lock, which has rolled back a change that was cut off: what
+                // the header said before may not be what was committed.
                 let version: i64 =
                     held_open.pragma_query_value(None, "user_version", |r| r.get(0))?;
-                if version > SCHEMA_VERSION || crate::db::is_development(version) {
+                if version != SCHEMA_VERSION {
                     crate::db::leave_untouched(&held_open)?;
                     return Err(if version > SCHEMA_VERSION {
                         profile_folder::newer()
-                    } else {
+                    } else if crate::db::is_development(version) {
                         crate::db::development_build()
+                    } else {
+                        crate::schema_check::unexpected()
                     });
                 }
                 profile_folder::refuse_newer(&current)?;
@@ -394,6 +406,7 @@ impl Session {
                         "that folder holds a copy of a profile that is already listed".into(),
                     ));
                 }
+                take_over = found.id != profile.id;
                 Ok(())
             })
         };
@@ -409,11 +422,24 @@ impl Session {
             } else {
                 None
             };
+            // Another copy of the app may have it open, and would lose it to the new id. The open
+            // profile holds its lock already.
+            let _held_target = if take_over && !active {
+                lock_new = !target.join(profile_folder::LOCK_FILE).exists();
+                Some(lock_folder(&target)?)
+            } else {
+                None
+            };
             // A folder of its own is stored as chosen; the place in the data root as nothing.
             let own = folder.map(|_| target.to_string_lossy().into_owned());
-            self.store
-                .app()?
-                .immediate(|tx| app_db::set_folder(tx, id, own.as_deref()))?;
+            self.store.app()?.immediate(|tx| {
+                app_db::set_folder(tx, id, own.as_deref())?;
+                // Without it the folder would be refused at the next open.
+                if take_over {
+                    profile_folder::write_manifest(&target, &manifest)?;
+                }
+                Ok(())
+            })?;
             Ok(opened)
         });
         match outcome {
@@ -722,12 +748,6 @@ impl Profiles {
             })
     }
 
-    /// The folder holds this very profile, whole enough to open.
-    fn adoptable(&self, folder: &Path, id: &str) -> bool {
-        matches!(profile_folder::read_manifest(folder), Ok(Some(m)) if m.id == id)
-            && profile_folder::check_recovered(folder).is_ok()
-    }
-
     /// Profile folders in the data root that the list does not know, for example after the app
     /// database was lost, are listed again.
     fn recover_listed_folders(&self, tx: &rusqlite::Transaction) -> Result<()> {
@@ -746,13 +766,14 @@ impl Profiles {
             if rows.iter().any(|r| r.id == id) {
                 continue;
             }
-            // One that cannot be opened here, or not yet, is listed too, so that it does not
-            // vanish: opening it says why, or rolls back a change that was cut off.
-            let listed = self.adoptable(&folder, &id)
+            // One that names itself and has a database is listed whatever state that is in, so
+            // that it does not vanish: opening it says why, or rolls back a change that was cut off.
+            let named = matches!(profile_folder::read_manifest(&folder), Ok(Some(m)) if m.id == id)
+                && profile_folder::is_plain_file(&profile_folder::db_path(&folder));
+            let listed = named
                 || profile_folder::holds_newer(&folder)
                 || profile_folder::holds_development(&folder)
-                || (profile_folder::has_journal(&folder)
-                    && matches!(profile_folder::read_manifest(&folder), Ok(Some(m)) if m.id == id));
+                || profile_folder::has_damaged_manifest_only(&folder, &id);
             if !listed {
                 continue;
             }
@@ -785,6 +806,8 @@ impl Profiles {
         let profile = find(&registry, id)?.clone();
         let folder = self.folder_of(&profile);
         profile_folder::refuse_newer(&folder)?;
+        // Never another profile's data under this one's name.
+        refuse_foreign(&folder, &profile.id)?;
         Ok((profile, folder))
     }
 
@@ -875,15 +898,21 @@ impl Profiles {
                 )?;
             }
         }
-        // Never another profile's data under this one's name. A missing or damaged manifest passes.
-        if let Ok(Some(manifest)) = profile_folder::read_manifest(folder)
-            && manifest.id != profile.id
-        {
-            return Err(Error::Rejected(
-                "the profile's folder belongs to another profile".into(),
-            ));
-        }
-        let mut db = Db::open(&file)?;
+        // Again, since it was found.
+        refuse_foreign(folder, &profile.id)?;
+        // Every other profile was set up before it was listed. The default one is set up when first
+        // opened, which may have been cut off.
+        let never_opened = profile.id == DEFAULT_ID
+            && profile.folder.is_none()
+            && self
+                .app()?
+                .get(&profile.id)?
+                .is_none_or(|row| row.last_opened_at.is_none());
+        let mut db = if never_opened || !file.exists() {
+            Db::open(&file)?
+        } else {
+            Db::open_existing(&file)?
+        };
         if profile.id == DEFAULT_ID {
             db.seed_if_empty(now)?;
         }
@@ -1149,7 +1178,7 @@ impl Profiles {
         let own_place = target.parent() == Some(root.as_path())
             && target.file_name().and_then(|n| n.to_str()) == Some(found.id.as_str())
             && is_id(&found.id);
-        let (added, rewrite) = app.immediate(|tx| {
+        let added = app.immediate(|tx| {
             let rows = app_db::list(tx)?;
             let mut manifest = found.clone();
             let mut rewrite = false;
@@ -1183,20 +1212,20 @@ impl Profiles {
                     last_opened_at: None,
                 },
             )?;
-            Ok((
-                Profile {
-                    id: manifest.id.clone(),
-                    name,
-                    folder,
-                    location: own.clone(),
-                },
-                rewrite.then_some(manifest),
-            ))
+            // The last step, and only for a new id. A folder left with the old one would never
+            // open, so a manifest that cannot be written undoes the listing.
+            if rewrite {
+                // Not while another copy of the app has it open: it would lose it to the new id.
+                let _held = lock_folder(&target)?;
+                profile_folder::write_manifest(&target, &manifest)?;
+            }
+            Ok(Profile {
+                id: manifest.id,
+                name,
+                folder,
+                location: own.clone(),
+            })
         })?;
-        // Only now that the profile is listed, and only for the new id.
-        if let Some(manifest) = rewrite {
-            let _ = profile_folder::write_manifest(&target, &manifest);
-        }
         Ok(added)
     }
 
@@ -1241,7 +1270,9 @@ impl Profiles {
                 .map_or_else(|| self.root.join(id), PathBuf::from))
         })?;
         // The manifest repeats the name, for a folder that is moved or exported. Best effort.
-        if let Ok(Some(mut manifest)) = profile_folder::read_manifest(&folder) {
+        if let Ok(Some(mut manifest)) = profile_folder::read_manifest(&folder)
+            && manifest.id == id
+        {
             manifest.name = name;
             let _ = profile_folder::write_manifest(&folder, &manifest);
         }
@@ -1289,6 +1320,22 @@ impl Profiles {
     }
 }
 
+/// The folder's lock, held for as long as the file is.
+fn lock_folder(folder: &Path) -> Result<fs::File> {
+    profile_folder::lock(folder)?
+        .ok_or_else(|| Error::Rejected("this profile is open in another copy of the app".into()))
+}
+
+/// Refuses a folder whose manifest names another profile. A missing or damaged one passes.
+fn refuse_foreign(folder: &Path, id: &str) -> Result<()> {
+    match profile_folder::read_manifest(folder) {
+        Ok(Some(manifest)) if manifest.id != id => Err(Error::Rejected(
+            "the profile's folder belongs to another profile".into(),
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// Figures for each of [`Session::files`]. Reading them changes no data.
 pub fn stats(files: Vec<(String, PathBuf)>) -> Vec<ProfileStats> {
     files
@@ -1297,6 +1344,7 @@ pub fn stats(files: Vec<(String, PathBuf)>) -> Vec<ProfileStats> {
             figures: figures(&path).ok().flatten(),
             available: path.is_file(),
             newer: path.parent().is_some_and(profile_folder::holds_newer),
+            development: path.parent().is_some_and(profile_folder::holds_development),
             id,
         })
         .collect()
@@ -1305,6 +1353,9 @@ pub fn stats(files: Vec<(String, PathBuf)>) -> Vec<ProfileStats> {
 /// Read-only, so a profile that is not open is never created, migrated or changed.
 /// `None` for a schema this version does not know.
 fn figures(path: &Path) -> Result<Option<Figures>> {
+    if crate::db::is_emptied(path) {
+        return Ok(None);
+    }
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let mut conn = Connection::open_with_flags(path, flags)?;
     // The window is waiting, so give up soon rather than late.
