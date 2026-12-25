@@ -333,3 +333,129 @@ fn what_a_zip_would_leave_out_or_refuse_is_treated_the_same_in_a_folder() {
     fs::write(&deep, "x").unwrap();
     assert!(f.refused().contains("other systems"));
 }
+
+/// The long part of a backup is one statement, so the statement itself must be able to stop.
+#[test]
+fn copying_and_checking_a_database_can_be_interrupted() {
+    let base = std::env::temp_dir().join(format!("atlas-stop-{:016x}", rand::random::<u64>()));
+    fs::create_dir_all(&base).unwrap();
+    let conn = Connection::open(base.join("from.db")).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE t (i INTEGER PRIMARY KEY, x TEXT);
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
+         INSERT INTO t SELECT i, printf('%0100d', i) FROM n;",
+    )
+    .unwrap();
+    watch(&conn, &(std::sync::Arc::new(|| true) as Stop));
+    let to = base.join("to.db").to_string_lossy().into_owned();
+    for error in [
+        conn.execute("VACUUM INTO ?1", [to]).map(drop),
+        conn.query_row("PRAGMA integrity_check", [], |_| Ok(())),
+    ] {
+        assert_eq!(
+            error.unwrap_err().sqlite_error_code(),
+            Some(rusqlite::ErrorCode::OperationInterrupted)
+        );
+    }
+    drop(conn);
+    fs::remove_dir_all(base).unwrap();
+}
+
+/// Answers `true` from the `k`th time it is asked.
+fn stop_after(k: usize) -> Stop {
+    let asked = std::sync::atomic::AtomicUsize::new(0);
+    std::sync::Arc::new(move || asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= k)
+}
+
+/// Every file under `folder` with its bytes.
+fn contents(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut all = Vec::new();
+    let mut pending = vec![folder.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        for entry in fs::read_dir(next).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if !path.to_string_lossy().ends_with("-shm") {
+                let bytes = fs::read(&path).unwrap();
+                // Reading a database may leave an empty log beside it.
+                if !(bytes.is_empty() && path.to_string_lossy().ends_with("-wal")) {
+                    all.push((path, bytes));
+                }
+            }
+        }
+    }
+    all.sort();
+    all
+}
+
+/// Cancelling at any moment leaves nothing, and never touches the profile. Both kinds of backup,
+/// stopped at each place that asks, until it is allowed to finish.
+#[test]
+fn a_backup_cancelled_at_any_moment_leaves_nothing() {
+    let f = fixture("Work");
+    let files = f.folder().join(FILES_DIR);
+    fs::create_dir_all(files.join("deep")).unwrap();
+    fs::write(files.join("deep/large.bin"), vec![7_u8; 3 * PIECE as usize]).unwrap();
+    let source = contents(&f.folder());
+    let root = f.base.join("data/atlas-learn.profiles");
+    let staged = || {
+        fs::read_dir(&root)
+            .unwrap()
+            .filter(|e| {
+                let name = e.as_ref().unwrap().file_name();
+                name.to_string_lossy().starts_with('.')
+            })
+            .count()
+    };
+    for zip in [false, true] {
+        let mut k = 0;
+        loop {
+            let stop = stop_after(k);
+            let made = if zip {
+                f.store
+                    .back_up_for_zip_until(&f.id, &f.out, "0.1.0", NOW, &stop)
+                    .map(drop)
+            } else {
+                f.store
+                    .back_up_until(&f.id, &f.out, "0.1.0", NOW, Limits::default(), &stop)
+                    .map(drop)
+            };
+            assert_eq!(contents(&f.folder()), source, "zip {zip}, stop {k}");
+            assert_eq!(staged(), 0, "zip {zip}, stop {k}");
+            match made {
+                Ok(()) => break,
+                Err(e) => assert_eq!(e.to_string(), CANCELLED, "zip {zip}, stop {k}"),
+            }
+            assert!(f.made().is_empty(), "zip {zip}, stop {k}: {:?}", f.made());
+            k += 1 + k / 50;
+        }
+        // It was asked on the way, between the pieces of the large file too.
+        assert!(k >= 6, "{k}");
+        // The finished folder; the first half of a zip backup writes nothing there.
+        let made = f.made();
+        assert_eq!(made.len(), usize::from(!zip), "{made:?}");
+        for name in made {
+            fs::remove_dir_all(f.out.join(name)).unwrap();
+        }
+    }
+}
+
+/// "Nothing was saved" is only said when that is known.
+#[test]
+fn a_cancel_that_cannot_see_its_copy_go_says_so() {
+    let base = std::env::temp_dir().join(format!("atlas-gone-{:016x}", rand::random::<u64>()));
+    fs::create_dir_all(&base).unwrap();
+    let stop: Stop = std::sync::Arc::new(|| true);
+    let told = |made: &Path| cancelled_or(damaged(), &stop, made).to_string();
+    let made = base.join("copy-unfinished");
+    assert_eq!(told(&made), CANCELLED);
+    fs::create_dir(&made).unwrap();
+    assert_ne!(told(&made), CANCELLED);
+    assert!(remove_patiently(&made));
+    // The folder it was in has gone, as with a drive pulled out.
+    let away = base.join("drive/copy-unfinished");
+    assert_ne!(told(&away), CANCELLED);
+    assert!(!remove_patiently(&away));
+    fs::remove_dir_all(base).unwrap();
+}

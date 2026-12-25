@@ -130,9 +130,33 @@ pub fn write_then_place_as(
     })();
     drop(file);
     if placed.is_err() {
-        let _ = fs::remove_file(temporary);
+        remove_patiently(temporary);
     }
     placed
+}
+
+/// Removes a file or folder this program made. A scanner or a sync tool may hold it for a moment
+/// (Windows), so it tries for about two seconds. Says whether it is known to be gone: a drive that
+/// went away, or a folder that can no longer be read, does not count.
+pub fn remove_patiently(made: &Path) -> bool {
+    for attempt in 0..10 {
+        let removed = match fs::symlink_metadata(made) {
+            Ok(found) if found.is_dir() => fs::remove_dir_all(made),
+            Ok(_) => fs::remove_file(made),
+            Err(e) => Err(e),
+        };
+        match removed {
+            Ok(()) => return true,
+            Err(e) if e.kind() == ErrorKind::NotFound => {
+                return made
+                    .parent()
+                    .is_some_and(|p| fs::metadata(p).is_ok_and(|m| m.is_dir()));
+            }
+            Err(_) if attempt < 9 => std::thread::sleep(std::time::Duration::from_millis(200)),
+            Err(_) => {}
+        }
+    }
+    false
 }
 
 /// Gives `temporary` the name `dst` only if nothing has that name. A hard link fails if the name is

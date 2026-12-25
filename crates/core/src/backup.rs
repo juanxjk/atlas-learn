@@ -7,18 +7,20 @@
 //!   backup.json    written last: a folder without it is not a finished backup
 //! ```
 //!
-//! Nothing here replaces or deletes anything that was there before the call.
+//! Nothing here replaces or deletes anything that was there before the call. A backup that is
+//! cancelled removes what it made.
 
 use std::fs;
-use std::io::{ErrorKind, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 
 use crate::db::{OLDEST_SCHEMA_VERSION, SCHEMA_VERSION};
-use crate::folders::{self, write_then_place};
+use crate::folders::{self, remove_patiently, write_then_place};
 use crate::profile_folder::{self, DB_FILE, FILES_DIR};
 use crate::profiles::{self, Figures, Profiles};
 use crate::{Error, Result};
@@ -33,6 +35,73 @@ const MAX_PATH_BYTES: usize = 512;
 const MAX_DEPTH: usize = 8;
 /// Of a path below `files/`, so that it still fits in a zip under the folder's name.
 const MAX_BELOW_BYTES: usize = 200;
+/// The refusal of a cancelled backup. Nothing it made is left.
+pub const CANCELLED: &str = "the backup was cancelled";
+/// SQLite instructions between two looks at whether to stop.
+const STEPS: i32 = 1000;
+/// Bytes copied between two looks at whether to stop.
+const PIECE: u64 = 1024 * 1024;
+
+/// Asked over and over while a backup is made. Once it answers `true` it must go on doing so.
+pub type Stop = Arc<dyn Fn() -> bool + Send + Sync>;
+
+/// A [`Stop`] for a backup nobody can cancel.
+pub fn never() -> Stop {
+    Arc::new(|| false)
+}
+
+/// Ends the backup once `stop` says so.
+pub fn check_cancel(stop: &Stop) -> Result<()> {
+    if stop() {
+        return Err(Error::Rejected(CANCELLED.into()));
+    }
+    Ok(())
+}
+
+/// Copies all of `from` into `to` a piece at a time, so a large file can be stopped half way.
+/// `io::copy` keeps the system's fast copy within a piece.
+pub fn copy_until(
+    from: &mut impl Read,
+    to: &mut impl Write,
+    stop: &dyn Fn() -> bool,
+) -> Result<u64> {
+    let mut copied = 0;
+    loop {
+        if stop() {
+            return Err(Error::Rejected(CANCELLED.into()));
+        }
+        let piece = std::io::copy(&mut (&mut *from).take(PIECE), to)?;
+        if piece == 0 {
+            return Ok(copied);
+        }
+        copied += piece;
+    }
+}
+
+/// What a backup that failed tells. A cancelled one says only that, whatever failed because of
+/// it, unless `made`, what it was writing, is not known to be gone. The caller has tried to remove
+/// it: nothing is removed here, as the name may be another backup's by now.
+pub fn cancelled_or(error: Error, stop: &Stop, made: &Path) -> Error {
+    if !stop() {
+        return error;
+    }
+    let gone = matches!(made.symlink_metadata(), Err(e) if e.kind() == ErrorKind::NotFound)
+        && made.parent().is_some_and(Path::is_dir);
+    if gone {
+        Error::Rejected(CANCELLED.into())
+    } else {
+        Error::Rejected(
+            "the backup was cancelled, but an unfinished copy could not be removed from the folder you chose"
+                .into(),
+        )
+    }
+}
+
+/// Makes a statement of `conn` end with an error soon after `stop` says so.
+fn watch(conn: &Connection, stop: &Stop) {
+    let stop = stop.clone();
+    conn.progress_handler(STEPS, Some(move || stop()));
+}
 
 /// The same limits for writing and reading: the app never writes what it would refuse to restore.
 #[derive(Debug, Clone, Copy)]
@@ -266,20 +335,39 @@ impl Profiles {
         now: i64,
         limits: Limits,
     ) -> Result<Backup> {
+        self.back_up_until(id, parent, app, now, limits, &never())
+    }
+
+    /// [`Self::back_up_within`], giving up and removing what it made once `stop` says so. After
+    /// the backup has its name it is finished, and is returned.
+    pub fn back_up_until(
+        &self,
+        id: &str,
+        parent: &Path,
+        app: &str,
+        now: i64,
+        limits: Limits,
+        stop: &Stop,
+    ) -> Result<Backup> {
+        check_cancel(stop)?;
         let parent = folders::validate_folder(parent)?;
         self.outside_profiles(&parent)?;
         let source = self.source(id, limits)?;
         let base = backup_name(&source.name, now)?;
         let (name, working) = claim(&parent, &base)?;
-        match write_backup(&source, &working, app, now, limits) {
+        let written = write_backup(&source, &working, app, now, limits, stop).and_then(|figures| {
+            check_cancel(stop)?;
+            Ok(figures)
+        });
+        match written {
             Ok(figures) => Ok(Backup {
                 path: finish(&working, &parent.join(name)),
                 figures,
             }),
             Err(error) => {
                 // Made just now, by this call, and holds only what this call wrote.
-                let _ = fs::remove_dir_all(&working);
-                Err(error)
+                remove_patiently(&working);
+                Err(cancelled_or(error, stop, &working))
             }
         }
     }
@@ -293,6 +381,19 @@ impl Profiles {
         app: &str,
         now: i64,
     ) -> Result<(Unpacked, PathBuf)> {
+        self.back_up_for_zip_until(id, parent, app, now, &never())
+    }
+
+    /// [`Self::back_up_for_zip`], giving up and removing what it made once `stop` says so.
+    pub fn back_up_for_zip_until(
+        &self,
+        id: &str,
+        parent: &Path,
+        app: &str,
+        now: i64,
+        stop: &Stop,
+    ) -> Result<(Unpacked, PathBuf)> {
+        check_cancel(stop)?;
         let limits = Limits::default();
         let parent = folders::validate_folder(parent)?;
         self.outside_profiles(&parent)?;
@@ -301,7 +402,14 @@ impl Profiles {
         let staging = self.new_staging()?;
         let folder = staging.folder.join(&name);
         fs::create_dir(&folder)?;
-        let figures = write_backup(&source, &folder, app, now, limits)?;
+        let figures = write_backup(&source, &folder, app, now, limits, stop).map_err(|error| {
+            // Dropping the staging folder removes it, and a sweep does if that fails.
+            if stop() {
+                Error::Rejected(CANCELLED.into())
+            } else {
+                error
+            }
+        })?;
         Ok((
             Unpacked {
                 folder,
@@ -359,6 +467,10 @@ fn claim(parent: &Path, base: &str) -> Result<(String, PathBuf)> {
             continue;
         }
         match fs::create_dir(&working) {
+            // Another backup may have finished under this name since it was looked for.
+            Ok(()) if parent.join(&name).symlink_metadata().is_ok() => {
+                let _ = fs::remove_dir(&working);
+            }
             Ok(()) => return Ok((name, working)),
             Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e.into()),
@@ -375,21 +487,26 @@ fn write_backup(
     app: &str,
     now: i64,
     limits: Limits,
+    stop: &Stop,
 ) -> Result<Option<Figures>> {
+    check_cancel(stop)?;
     let db = working.join(DB_FILE);
     let target = db
         .to_str()
         .ok_or_else(|| Error::Rejected("the folder path is not valid text".into()))?;
     // The database first, so the files are never older than the rows that name them.
-    read_only(&profile_folder::db_path(&source.folder))?
-        .execute("VACUUM INTO ?1", [target])
+    let from = read_only(&profile_folder::db_path(&source.folder))?;
+    watch(&from, stop);
+    from.execute("VACUUM INTO ?1", [target])
         .map_err(copy_failed)?;
+    drop(from);
     let mut made = Vec::new();
     fs::create_dir(working.join(FILES_DIR))?;
-    profile_folder::copy_files(
+    profile_folder::copy_files_until(
         &source.folder.join(FILES_DIR),
         &working.join(FILES_DIR),
         &mut made,
+        &**stop,
     )?;
     // Again on the copy: the profile may have grown in the meantime.
     let (count, bytes) = measure_files(&working.join(FILES_DIR), limits)?;
@@ -401,6 +518,7 @@ fn write_backup(
         // not test `CHECK` rules in an integrity check on a read-only connection.
         let mut copy = Connection::open_with_flags(&db, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         copy.execute_batch("PRAGMA trusted_schema = OFF;")?;
+        watch(&copy, stop);
         // What restore would refuse is refused now, while there is still a profile to fix.
         crate::schema_check::check(&copy).map_err(|e| match e {
             Error::Rejected(_) => Error::Rejected(
@@ -420,6 +538,8 @@ fn write_backup(
         }
         profiles::count(&mut copy).ok().flatten()
     };
+    // The count swallows its errors, being stopped included.
+    check_cancel(stop)?;
     // Windows flushes only a handle that may write.
     fs::OpenOptions::new().write(true).open(&db)?.sync_all()?;
     let info = Info {

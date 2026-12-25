@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { backupsApi, profilesApi, type BackupPreview } from "./api";
 import BackupDialog from "./BackupDialog.svelte";
-import { backups } from "./backups.svelte";
+import { backUp, backups, cancelBackUp } from "./backups.svelte";
 import RestoreDialog from "./RestoreDialog.svelte";
 
 const found: BackupPreview = {
@@ -89,6 +89,30 @@ describe("backing up", () => {
     button("Choose where…").click();
     await settle();
     expect(made.mock.calls[0].slice(0, 2)).toEqual(["ana", "zip"]);
-    expect(backups.of.ana).toEqual({ busy: false, path: "/b/x.zip", error: "" });
+    expect(backups.of.ana).toMatchObject({ busy: false, cancelled: false, path: "/b/x.zip", error: "" });
+  });
+
+  it("says a cancelled backup was cancelled, and shows one that had already finished", async () => {
+    let end = (_: { path: string; figures: null } | null) => {};
+    vi.spyOn(backupsApi, "backUp").mockImplementation(() => new Promise((resolve) => (end = resolve)));
+    const cancel = vi.spyOn(backupsApi, "cancelBackUp").mockResolvedValue();
+    for (const [answer, shownAs] of [
+      [null, { cancelled: true, path: null }],
+      [{ path: "/b/x.zip", figures: null }, { cancelled: false, path: "/b/x.zip" }],
+    ] as const) {
+      const done = backUp("bo", "zip");
+      await cancelBackUp("bo");
+      await cancelBackUp("bo");
+      expect(backups.of.bo).toMatchObject({ busy: true, stopping: true });
+      end(answer);
+      await done;
+      expect(backups.of.bo).toMatchObject({ busy: false, stopping: false, ...shownAs });
+    }
+    expect(cancel.mock.calls).toEqual([["bo"], ["bo"]]);
+    // A folder dialog that is closed leaves nothing to say.
+    const closed = backUp("bo", "zip");
+    end(null);
+    await closed;
+    expect(backups.of.bo).toBeUndefined();
   });
 });

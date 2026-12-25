@@ -23,6 +23,7 @@ Los perfiles no tienen contraseña: cualquiera que use tu cuenta del equipo pued
 ## Respalda y restaura
 
 - En **Gestionar perfiles**, elige **Respaldar…** en un perfil, marca **Un archivo zip** o **Una carpeta** y elige dónde guardarlo. Copiar a mano la carpeta de un perfil con la app abierta puede dejar fuera cambios recientes, así que usa **Respaldar…**.
+- Para detener un respaldo en curso, elige **Cancelar** a su lado. No se guarda nada.
 - El respaldo no está cifrado: quien pueda abrirlo podrá leerlo. Una carpeta que se sincroniza por internet lo sube.
 - Elige **Restaurar un respaldo…** y luego el archivo zip o la carpeta. Mira lo que contiene y elige **Restaurar**. Se convierte en un perfil nuevo, y tus otros perfiles no cambian.
 - Restaura solo respaldos hechos por ti o de confianza: el código que contienen puede ejecutarse sin preguntar.

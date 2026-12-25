@@ -177,6 +177,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^a caption has a time that cannot be read$/, "error.video_captions"],
   [/^that highlight is in this note more than once; edit the note and save it again$/, "rejected.highlightRepeated"],
   [/^this profile is too large to back up$/, "rejected.backupTooLarge"],
+  [/^the backup was cancelled, but an unfinished copy could not be removed from the folder you chose$/, "rejected.backupNotRemoved"],
   [/^a file of this profile has a name that other systems cannot use$/, "rejected.backupFileName"],
   [/^the database of this profile holds something Atlas Learn did not write, so no backup was made$/, "rejected.backupSchema"],
   [/^the database of this profile is damaged, so no backup was made$/, "rejected.backupSourceDamaged"],

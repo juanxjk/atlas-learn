@@ -926,6 +926,7 @@ fn main() {
         .manage(Runner::default())
         .manage(github::Preview::default())
         .manage(backup::Restoring::default())
+        .manage(backup::BackingUp::default())
         .manage(video::Fetching::default())
         .setup(|app| {
             let handle = app.handle().clone();
@@ -961,6 +962,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             pick_folder,
             backup::backup_profile,
+            backup::backup_cancel,
             backup::restore_preview,
             backup::restore_profile,
             backup::restore_cancel,

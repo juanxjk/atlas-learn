@@ -199,8 +199,9 @@ fn objects(conn: &Connection) -> Result<Vec<Object>> {
     let rows = statement.query_map([], |r| {
         Ok(Object {
             kind: r.get(0)?,
-            name: r.get(1)?,
-            table: r.get(2)?,
+            // SQLite ignores the letter case of these names, so the checks do too.
+            name: r.get::<_, String>(1)?.to_ascii_lowercase(),
+            table: r.get::<_, String>(2)?.to_ascii_lowercase(),
             root: r.get(3)?,
             sql: r.get(4)?,
         })
@@ -235,6 +236,12 @@ pub(crate) fn check(conn: &Connection) -> Result<()> {
 
     // Every object is judged by its own row before any statement touches a table.
     let found = objects(conn)?;
+    // Two names that differ only in letter case are one name to SQLite, and only a crafted file
+    // holds both.
+    let mut names = HashSet::new();
+    if !found.iter().all(|o| names.insert(o.name.as_str())) {
+        return Err(unexpected());
+    }
     for object in &found {
         let fine = match object.kind.as_str() {
             // A virtual table has no page of its own.
