@@ -168,6 +168,9 @@ fn cut_off(folder: &Folder, to: &Path, version: i64) {
              BEGIN; UPDATE later SET x = hex(randomblob(1000));"
         ))
         .unwrap();
+    // The changed pages go to the file now, after the journal is synced, whatever the page cache
+    // of the other tests leaves this one.
+    writer.cache_flush().unwrap();
     let database = to.join(pf::DB_FILE);
     for suffix in ["-wal", "-shm"] {
         let _ = fs::remove_file(to.join(format!("{}{suffix}", pf::DB_FILE)));
@@ -180,9 +183,13 @@ fn cut_off(folder: &Folder, to: &Path, version: i64) {
     .unwrap();
     // What makes the case: a read-only connection cannot even ask the version.
     let read = Connection::open_with_flags(&database, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    let asked = read.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0));
+    let journal = fs::read(to.join("profile.db-journal")).unwrap();
     assert!(
-        read.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
-            .is_err()
+        asked.is_err(),
+        "{asked:?}, journal of {} bytes starting {:?}",
+        journal.len(),
+        &journal[..journal.len().min(32)]
     );
 }
 
