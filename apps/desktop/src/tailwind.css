@@ -85,6 +85,11 @@
   }
 }
 
+/* A tag. The tint shows it on every background, and the fixed radius keeps its shape when a long one wraps. */
+@utility tag-pill {
+  @apply inline-flex max-w-full items-center rounded-[.7rem] border border-line bg-ink/6 px-2 py-px text-xs text-muted [overflow-wrap:anywhere];
+}
+
 /* Settings: one flat card per group, with a thin line between its rows. */
 @utility settings-card {
   @apply m-0! min-w-0 divide-y divide-line overflow-hidden p-0!;
