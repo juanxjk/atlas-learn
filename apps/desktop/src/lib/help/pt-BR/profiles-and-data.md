@@ -23,6 +23,7 @@ Perfis não têm senha: qualquer pessoa que use a sua conta do computador pode a
 ## Faça backup e restaure
 
 - Em **Gerenciar perfis**, escolha **Fazer backup…** em um perfil, marque **Um arquivo zip** ou **Uma pasta** e escolha onde salvar. Copiar a pasta de um perfil à mão com o app aberto pode deixar de fora mudanças recentes, por isso use **Fazer backup…**.
+- Para parar um backup em andamento, escolha **Cancelar** ao lado dele. Nada é salvo.
 - O backup não é criptografado: quem conseguir abri-lo poderá lê-lo. Uma pasta sincronizada pela internet o envia para lá.
 - Escolha **Restaurar um backup…** e depois o arquivo zip ou a pasta. Veja o que há nele e escolha **Restaurar**. Ele vira um perfil novo, e seus outros perfis não mudam.
 - Restaure apenas backups feitos por você ou de confiança: o código neles pode ser executado sem perguntar.

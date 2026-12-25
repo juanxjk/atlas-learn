@@ -956,3 +956,19 @@ fn a_default_profile_from_before_keeps_agent_writing_on() {
     assert!(folder.profile_db(DEFAULT_ID).is_file());
     assert_eq!(default_access(folder.store()), (false, false));
 }
+
+/// With the app database and the data root both gone, only the old database says a profile was
+/// here, so the mark left by the import is what keeps agents out.
+#[test]
+fn only_the_old_database_left_after_an_import_gives_agents_no_access() {
+    let folder = Folder::new();
+    add(&mut Db::open(&folder.0.join("atlas.db")).unwrap());
+    let first = folder.store().agents_access(DEFAULT_ID).unwrap();
+    assert_eq!((first.read, first.write), (true, true));
+    for name in ["atlas.app.db", "atlas.app.db-wal", "atlas.app.db-shm"] {
+        let _ = fs::remove_file(folder.0.join(name));
+    }
+    fs::remove_dir_all(folder.0.join("atlas.profiles")).unwrap();
+    let access = folder.store().agents_access(DEFAULT_ID).unwrap();
+    assert_eq!((access.read, access.write), (false, false));
+}
