@@ -136,6 +136,7 @@
       {@const open = profile.id === profiles.list?.active}
       {@const isDefault = profile.id === profiles.list?.default}
       {@const figures = stats?.find((s) => s.id === profile.id)?.figures}
+      {@const newer = stats?.find((s) => s.id === profile.id)?.newer}
       {@const available = stats?.find((s) => s.id === profile.id)?.available ?? true}
       <li class={["panel m-0 flex flex-col gap-3", open && "border-accent"]}>
         {#if editing === profile.id}
@@ -168,7 +169,9 @@
           </div>
         {/if}
 
-        {#if figures}
+        {#if newer}
+          <p class="m-0 text-bad text-[.8rem]">{t("rejected.profileNewer")}</p>
+        {:else if figures}
           <dl class="m-0 flex flex-wrap justify-between gap-x-3 gap-y-2">
             {#each counts(figures) as count (count.label)}
               <div class="flex flex-col-reverse">

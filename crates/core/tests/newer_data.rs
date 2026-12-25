@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use atlas_core::app_db::AppDb;
 use atlas_core::profile_folder as pf;
-use atlas_core::profiles::{Profiles, Session};
-use atlas_core::{Db, format};
+use atlas_core::profiles::{FolderMode, Profiles, Session, stats};
+use atlas_core::{Db, format, prompt};
 use rusqlite::Connection;
 
 const NOW: i64 = 1_800_000_000;
@@ -259,4 +259,95 @@ fn a_rebuilt_list_does_not_replace_a_newer_profile_with_an_older_copy() {
 
     assert_eq!(fs::read(&database).unwrap(), before);
     assert_eq!(session.list().unwrap().active, None);
+}
+
+#[test]
+fn a_rebuilt_list_still_lists_a_newer_profile_under_its_name() {
+    for by_manifest in [false, true] {
+        let folder = Folder::new();
+        let (store, ana) = two_profiles(&folder);
+        let manifest = manifest_of(&folder, &ana);
+        let database = manifest.with_file_name(pf::DB_FILE);
+        if by_manifest {
+            fs::write(
+                &manifest,
+                format!(r#"{{"version":2,"id":"{ana}","name":"Ana"}}"#),
+            )
+            .unwrap();
+        } else {
+            Connection::open(&database)
+                .unwrap()
+                .pragma_update(None, "user_version", 99)
+                .unwrap();
+        }
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = fs::remove_file(folder.0.join(format!("atlas.app.db{suffix}")));
+        }
+
+        let session = Session::start(store.clone(), NOW).unwrap();
+
+        let list = session.list().unwrap();
+        assert!(
+            list.profiles.iter().any(|p| p.id == ana && p.name == "Ana"),
+            "{:?}",
+            list.profiles
+        );
+        newer(store.open(&ana, NOW));
+        let stats = stats(session.files().unwrap());
+        assert!(
+            stats.iter().all(|s| s.newer == (s.id == ana)),
+            "{by_manifest}"
+        );
+    }
+}
+
+#[test]
+fn a_newer_database_is_not_moved_to_another_folder() {
+    let folder = Folder::new();
+    let (store, ana) = two_profiles(&folder);
+    let mut session = Session::start(store, NOW).unwrap();
+    let database = manifest_of(&folder, &ana).with_file_name(pf::DB_FILE);
+    Connection::open(&database)
+        .unwrap()
+        .pragma_update(None, "user_version", 99)
+        .unwrap();
+    let before = fs::read(&database).unwrap();
+    let target = folder.0.join("elsewhere");
+    fs::create_dir(&target).unwrap();
+
+    newer(session.set_folder(&ana, Some(&target), FolderMode::Move, NOW));
+
+    assert_eq!(fs::read(&database).unwrap(), before);
+    assert!(names(&target).is_empty());
+}
+
+#[test]
+fn a_database_with_a_change_to_roll_back_is_not_set_aside() {
+    let folder = Folder::new();
+    drop(Db::open(&folder.0.join("atlas.db")).unwrap());
+    let store = Profiles::new(folder.0.join("atlas.db")).unwrap();
+    drop(Session::start(store.clone(), NOW).unwrap());
+    let own = folder.0.join("atlas.profiles/default");
+    // Not a journal SQLite would act on: only its presence is what counts here.
+    fs::write(own.join("profile.db-journal"), [0u8; 512]).unwrap();
+    fs::write(own.join(pf::MANIFEST_FILE), "unreadable").unwrap();
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = fs::remove_file(folder.0.join(format!("atlas.app.db{suffix}")));
+    }
+
+    drop(Session::start(store, NOW));
+
+    assert!(
+        !names(&own).iter().any(|n| n.contains(".moved-")),
+        "{:?}",
+        names(&own)
+    );
+}
+
+#[test]
+fn version_two_from_an_ai_can_still_be_sent_back_to_it() {
+    let text = r#"{"version":2,"topic":["T"],"items":[]}"#;
+    let error = format::parse(text).unwrap_err();
+    assert_eq!(error.code(), "newer_format");
+    assert!(prompt::fix_for(&error, text.len()).is_some());
 }

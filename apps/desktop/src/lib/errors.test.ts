@@ -58,16 +58,17 @@ describe("highlight note errors", () => {
 });
 
 describe("data of a newer version", () => {
-  it("is refused in each language", async () => {
-    const source = (await import("../../../../crates/core/src/format.rs?raw")).default;
-    const written = /"(this content uses format version [^"]+)"/.exec(source)?.[1];
-    const message = written?.replace("{n}", "2").replace("{VERSION}", "1") ?? "";
+  it("is refused in each language", () => {
     for (const locale of ["en", "pt-BR", "es"] as const) {
       setLocale(locale);
-      const shown = failure({ message, code: "rejected" }).message;
-      expect(shown, locale).not.toBe(message);
-      expect(shown).toContain("2");
-      expect(shown).not.toContain("{");
+      for (const raw of [
+        { message: "x", code: "newer_format", params: { version: "2" } },
+        { message: "this study was made by a newer version of Atlas Learn", code: "rejected" },
+      ]) {
+        const shown = failure(raw).message;
+        expect(shown, locale).not.toBe(raw.message);
+        expect(shown).not.toContain("{");
+      }
     }
   });
 

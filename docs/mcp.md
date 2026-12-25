@@ -6,7 +6,7 @@ It ships inside the app: `"Atlas Learn" --mcp --profile-id <id>` runs it with no
 
 ## Tools
 
-Results are JSON in `structuredContent` (a text copy in `content`). Every successful result names the profile: `"profile": { "id", "name" }`. A failure is a tool error (`isError: true`) with `{ "error": { "code", "message", "details" } }`, where `code` is `Error::code()` (`invalid_format`, `missing_topic`, `existing_keys`, `rejected`, `database`, `file`, `unreadable_data`, `scheduling`) and `details` lists at most 100 problems of at most 500 characters, then one line saying how many more are not listed.
+Results are JSON in `structuredContent` (a text copy in `content`). Every successful result names the profile: `"profile": { "id", "name" }`. A failure is a tool error (`isError: true`) with `{ "error": { "code", "message", "details" } }`, where `code` is `Error::code()` (`invalid_format`, `newer_format`, `missing_topic`, `existing_keys`, `rejected`, `database`, `file`, `unreadable_data`, `scheduling`) and `details` lists at most 100 problems of at most 500 characters, then one line saying how many more are not listed.
 
 | Tool | Input | Output |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Results are JSON in `structuredContent` (a text copy in `content`). Every succes
 | `validate_content` | `content` (object), `create_topics`, `update_existing` | `valid`, `problems`, `topic_exists`, `would_add`, `would_update`, `would_leave_unchanged`. Reads one snapshot; never takes the write lock |
 | `import_content` | `content` (object), `create_topics` (false), `update_existing` (false) | `added`, `updated`, `unchanged`, `duplicates` |
 
-- There is no tool for the app's fix request: an agent gets the problems from `validate_content` (and from a refused `import_content`) and corrects its own content. The check seal is the app's alone; MCP imports are undone as a batch.
+- There is no tool for the app's fix request: an agent gets the problems from `validate_content` (and from a refused `import_content`) and corrects its own content. Content with a `version` above 1 is a problem like any other in `validate_content`, and `newer_format` from `import_content`. The check seal is the app's alone; MCP imports are undone as a batch.
 - Unknown arguments, wrong types and out-of-range numbers are refused. Nothing but these five tools exists: no delete, move, rename, merge, reset, learned or code tools. Deleting and the [Trash](data-model.md#trash) are deliberately left to the person: an agent follows instructions found in study material, so it must not be able to hide or remove work. What is in the Trash is invisible to every tool, and importing its key adds a new item.
 - `import_content` accepts only `note`, `card`, `multiple_choice` and `challenge` (an allowlist, `db::AGENT_KINDS`). Code and drawings are refused; add those in the app.
 - A [challenge](challenges.md) is the one kind with code an agent wrote. Nothing runs on import, the server cannot run anything, and because the batch is not `seed` the app asks the user to read the starter code before [running it](challenges.md#imported-code). Its tests are data. A challenge is replaced by key only with `update_existing`, like any item; it then loses its solved mark.

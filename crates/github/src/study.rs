@@ -78,6 +78,11 @@ pub fn check(study: &Study) -> Result<Summary> {
                     }
                 }
             }
+            Err(Error::NewerFormat(_)) => {
+                return Err(Error::Rejected(
+                    "this study was made by a newer version of Atlas Learn".into(),
+                ));
+            }
             Err(other) => return Err(other),
         }
     }

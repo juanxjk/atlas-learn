@@ -295,6 +295,10 @@ pub fn fix_for(error: &Error, pasted_bytes: usize) -> Option<String> {
         return None;
     }
     match error {
+        // Far more often a slip of the AI than a file from a newer app.
+        Error::NewerFormat(_) => Some(fix_request(&[
+            "version: only version 1 is supported".to_string()
+        ])),
         Error::NotJson {
             copied_from_chat: false,
             ..

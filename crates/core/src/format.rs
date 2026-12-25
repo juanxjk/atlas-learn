@@ -36,9 +36,10 @@ pub const MAX_ARGS: usize = 6;
 pub const MAX_NESTING: usize = 6;
 /// Bytes of the arguments and expected value of one test, as JSON.
 pub const MAX_TEST_BYTES: usize = 4_000;
-/// The largest whole number both Lua and JavaScript hold exactly.
 /// The import format version this build reads and writes.
 const VERSION: u32 = 1;
+
+/// The largest whole number both Lua and JavaScript hold exactly.
 const MAX_NUMBER: u64 = (1 << 53) - 1;
 /// Words that cannot name a function in Lua or in JavaScript.
 const RESERVED: &str = "and arguments async await break case catch class const continue \
@@ -446,9 +447,7 @@ fn refuse_newer(json: &str) -> crate::Result<()> {
         .and_then(|p| p.version)
         .and_then(|v| v.as_u64());
     match found {
-        Some(n) if n > u64::from(VERSION) => Err(crate::Error::Rejected(format!(
-            "this content uses format version {n}, which needs a newer version of the app; update the app, or ask your AI for version {VERSION}"
-        ))),
+        Some(n) if n > u64::from(VERSION) => Err(crate::Error::NewerFormat(n)),
         _ => Ok(()),
     }
 }

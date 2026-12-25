@@ -25,6 +25,7 @@ pub const DB_FILE: &str = "profile.db";
 pub const MANIFEST_FILE: &str = "profile.json";
 pub const FILES_DIR: &str = "files";
 pub const LOCK_FILE: &str = "profile.lock";
+const JOURNAL_FILE: &str = "profile.db-journal";
 /// The folder layout version this build writes and understands.
 pub const VERSION: u64 = 1;
 const MAX_DEPTH: usize = 8;
@@ -83,7 +84,7 @@ pub(crate) fn read_small(path: &Path, limit: u64) -> std::io::Result<Option<Vec<
     Ok((bytes.len() as u64 <= limit).then_some(bytes))
 }
 
-fn newer() -> Error {
+pub(crate) fn newer() -> Error {
     Error::Rejected("this profile was written by a newer version of the app".into())
 }
 
@@ -119,6 +120,16 @@ pub(crate) fn holds_newer(folder: &Path) -> bool {
                     conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
                 })
                 .is_ok_and(|version| version > SCHEMA_VERSION))
+}
+
+/// The name in the manifest, of whatever version it is.
+pub(crate) fn any_name(folder: &Path) -> Option<String> {
+    Some(manifest_value(folder)?.get("name")?.as_str()?.to_string())
+}
+
+/// A change that was cut off is still to be rolled back, so the database cannot be judged read-only.
+pub(crate) fn has_journal(folder: &Path) -> bool {
+    fs::metadata(folder.join(JOURNAL_FILE)).is_ok_and(|m| m.len() > 0)
 }
 
 /// `None` when there is no manifest. A newer `format` is refused.
@@ -373,6 +384,7 @@ pub fn set_aside(folder: &Path, stamp: i64) -> Result<()> {
         DB_FILE,
         "profile.db-wal",
         "profile.db-shm",
+        JOURNAL_FILE,
         MANIFEST_FILE,
         FILES_DIR,
     ] {

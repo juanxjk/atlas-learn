@@ -339,6 +339,25 @@ fn a_challenge_is_accepted_and_code_is_not() {
 }
 
 #[test]
+fn a_later_format_version_is_reported_as_a_problem_to_fix() {
+    let s = scratch();
+    let content = json!({ "version": 2, "topic": ["T"], "items": [card("a", "x")] });
+    let checked = run(
+        &s,
+        "validate_content",
+        json!({ "content": content.clone() }),
+    )
+    .unwrap();
+    assert_eq!(checked["valid"], false);
+    assert_eq!(
+        checked["problems"],
+        json!(["version: only version 1 is supported"])
+    );
+    let error = import(&s, content, json!({ "create_topics": true })).unwrap_err();
+    assert_eq!(error.code, "newer_format");
+}
+
+#[test]
 fn invalid_payloads_give_the_same_problems_as_the_app() {
     let s = scratch();
     let corpus = [
