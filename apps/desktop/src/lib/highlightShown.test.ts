@@ -47,13 +47,17 @@ describe("painting keeps what is shown", () => {
   });
 });
 
-describe("an edit that would change formatting is refused", () => {
+describe("an edit never changes formatting", () => {
   const source = "**Note.**, see (tea)**Link:** now";
   const from = source.indexOf(", see");
 
-  it("when the part with the comma is painted", () => {
+  it("when the part with the comma is painted: what cannot be is left out and said so", () => {
     const to = source.indexOf(" now");
-    for (const color of ["", "green"] as const) expect(paint(source, from, to, color)).toEqual({ ok: false, reason: "invalid" });
+    for (const color of ["", "green"] as const) {
+      const edit = paint(source, from, to, color);
+      expect(edit).toMatchObject({ ok: true, partial: true });
+      expect(edit.ok && formatting(edit.body)).toBe(formatting(source));
+    }
   });
 
   it("but not the whole of it, which keeps it", () => {
@@ -98,9 +102,11 @@ describe("a highlight with a color against a `=`", () => {
 describe("what the review found", () => {
   const unmarked = (s: string) => drawn(s).innerHTML.replace(/<\/?mark[^>]*>/g, "");
 
-  it("refuses a highlight that would end a strikethrough early", () => {
+  it("cuts a highlight that would end a strikethrough early", () => {
     const source = "Old: ~~ten euros a month~~ twelve";
-    expect(paint(source, 0, source.indexOf(" euros"))).toEqual({ ok: false, reason: "invalid" });
+    const edit = paint(source, 0, source.indexOf(" euros"));
+    expect(edit.ok && edit.body).toBe("==Old:== ~~==ten== euros a month~~ twelve");
+    expect(edit.ok && formatting(edit.body)).toBe(formatting(source));
   });
 
   it.each([
@@ -137,7 +143,9 @@ describe("tables", () => {
   it("are read, so an edit in one is checked", () => {
     const source = "| a |\n|---|\n| **Note.**, see (tea)**Link:** now |";
     const from = source.indexOf(", see");
-    expect(paint(source, from, source.indexOf(" now"))).toEqual({ ok: false, reason: "invalid" });
+    const some = paint(source, from, source.indexOf(" now"));
+    expect(some).toMatchObject({ ok: true, partial: true });
+    expect(some.ok && formatting(some.body)).toBe(formatting(source));
     const edit = paint(source, source.indexOf("now"), source.indexOf("now") + 3);
     expect(edit.ok && formatting(edit.body)).toBe(formatting(source));
   });

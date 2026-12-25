@@ -16,6 +16,8 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 - Pintar por cima de um destaque mantém a nota, o status e o cartão no novo. Se você pintar por cima de vários que os têm, o app pergunta antes.
 - Um destaque pode incluir fórmulas de uma linha de texto: selecione passando por elas, ou selecione uma sozinha. Uma seleção que começa ou termina dentro de uma fórmula pega a fórmula inteira.
 - Código e fórmulas exibidas em linhas próprias não podem ser destacados; destaque as palavras ao redor.
+- Alguns endereços da web e de e-mail também não podem ser destacados: o restante da seleção é destacado, e o app avisa que uma parte ficou de fora.
+- Uma seleção que começa dentro de um texto em negrito ou riscado e vai além dele vira dois destaques, para que ela apareça inteira.
 
 ## Use o marca-texto
 

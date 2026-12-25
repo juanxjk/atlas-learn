@@ -20,7 +20,7 @@
   import HighlightCardsDialog from "./HighlightCardsDialog.svelte";
   import { type CardWord, cardWords, countByStatus } from "./highlightWords";
   import { sentencesOfMarks } from "./sentences";
-  import { type Marker, newHighlightId, parseMarkers } from "./highlightSyntax";
+  import { type Marker, namedIds, newHighlightId, parseMarkers } from "./highlightSyntax";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
   import { render } from "./markdown";
@@ -407,12 +407,16 @@
         return true;
       }
       await change(edit.body);
+      // What was left out is said where the selection was.
+      const chosen = window.getSelection();
+      if (edit.partial && chosen && chosen.rangeCount > 0 && !chosen.isCollapsed) anchor = chosen.getRangeAt(0).getBoundingClientRect();
       // The result is the thing to look at: a selection left over would hide it.
       window.getSelection()?.removeAllRanges();
       clearTimeout(undoTimer);
       notice = null;
       undo = { body: before, wrote: edit.body, count, kind, notes: previous };
       undoTimer = setTimeout(() => (undo = null), 10_000);
+      if (edit.partial) refuse(t("phrases.partly"));
       return true;
     } catch (e) {
       problem = failure(e);
@@ -538,7 +542,7 @@
         written.push({ id, status });
       }
       const edit = ids.size ? setIds(painted.body, ids) : painted;
-      await apply(edit.ok ? { ...edit, copies: painted.copies } : edit, "added", indexes.length, written);
+      await apply(edit.ok ? { ...edit, copies: painted.copies, partial: painted.partial } : edit, "added", indexes.length, written);
     };
     if (!asked(painted, chosen.range.getBoundingClientRect(), () => void run(), chosen.range)) await run();
   }
@@ -803,8 +807,11 @@
       written.push({ id, status: "study" });
       return id;
     });
-    if (written.length > PER_CALL) return refuse(t("phrases.wordsTooMany", { max: PER_CALL }));
-    if ((await apply(edit, "added", written.length, written)) && undo) undo.label = t("phrases.wordsDone", { count: written.length });
+    // A word left out of the edit has no highlight for its status.
+    const named = edit.ok ? namedIds(edit.body) : new Set<string>();
+    const used = edit.ok ? written.filter((w) => named.has(w.id)) : written;
+    if (used.length > PER_CALL) return refuse(t("phrases.wordsTooMany", { max: PER_CALL }));
+    if ((await apply(edit, "added", used.length, used)) && undo) undo.label = t("phrases.wordsDone", { count: used.length });
   }
 
   async function removeTicked() {

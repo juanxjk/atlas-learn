@@ -16,6 +16,8 @@ Every note can be highlighted: open a note, select some text and use the buttons
 - Painting over a highlight keeps its note, status and card in the new one. If you paint over several that have them, you are asked first.
 - A highlight can include formulas in a line of text: select across them, or select one on its own. A selection that starts or ends inside a formula takes all of it.
 - Code and formulas shown on their own lines cannot be highlighted, so highlight the words around them.
+- Some web and email addresses cannot be highlighted either: the rest of the selection is, and the app says that part was left out.
+- A selection that starts inside bold or crossed-out text and goes past it becomes two highlights, so the whole of it shows.
 
 ## Use the highlighter
 
