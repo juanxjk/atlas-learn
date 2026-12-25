@@ -207,7 +207,7 @@ fn a_manifest_keeps_the_fields_this_version_does_not_know() {
     let manifest = manifest_of(&folder, &ana);
     fs::write(
         &manifest,
-        format!(r#"{{"format":1,"id":"{ana}","name":"Ana","color":"red"}}"#),
+        format!(r#"{{"version":1,"id":"{ana}","name":"Ana","color":"red"}}"#),
     )
     .unwrap();
 
@@ -365,6 +365,14 @@ fn the_sweep_of_restores_leaves_a_newer_profile_it_does_not_know() {
         fs::create_dir(&own).unwrap();
         fs::write(own.join(".restoring"), b"").unwrap();
         drop(newer_database(&own.join(pf::DB_FILE), "DELETE", version));
+        // Both still pending, as a restore that stopped before listing them would leave them.
+        Connection::open(folder.0.join("atlas.app.db"))
+            .unwrap()
+            .execute(
+                "INSERT INTO meta (key, value) VALUES (?1, '1')",
+                [format!("restoring:{id}")],
+            )
+            .unwrap();
         made.push(own);
     }
 

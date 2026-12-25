@@ -274,14 +274,11 @@ impl Db {
 
 #[cfg(test)]
 mod tests {
-    use rusqlite::Connection;
-
     use super::*;
     use crate::db::ImportOptions;
     use crate::trash::Destination;
 
     const NOW: i64 = 1_000;
-    const BEFORE: &str = include_str!("../tests/fixtures/before_exam_settings.sql");
 
     /// Adds one question to a new topic at the top level and returns the topic.
     fn topic(db: &mut Db, name: &str) -> i64 {
@@ -365,89 +362,5 @@ mod tests {
         db.purge_entries(&[entry]).unwrap();
         assert_eq!(chosen(&db, exam), [b]);
         assert_eq!(settings(&db, exam), (Some(5), Some(false), Some(2)));
-    }
-
-    fn shape(db: &Db) -> Vec<String> {
-        db.conn
-            .prepare(
-                "SELECT name FROM pragma_table_info('exams') UNION ALL
-                 SELECT name FROM main.sqlite_schema WHERE name LIKE 'exam_topics%'
-                 ORDER BY 1",
-            )
-            .unwrap()
-            .query_map([], |r| r.get(0))
-            .unwrap()
-            .collect::<rusqlite::Result<_>>()
-            .unwrap()
-    }
-
-    #[test]
-    fn a_database_without_the_settings_gets_them_and_keeps_its_exams() {
-        let whole = shape(&Db::in_memory().unwrap());
-        let table = "CREATE TABLE exam_topics (
-          exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-          topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
-          PRIMARY KEY (exam_id, topic_id));";
-        let all_columns = "ALTER TABLE exams ADD COLUMN requested INTEGER;
-          ALTER TABLE exams ADD COLUMN include_learned INTEGER;
-          ALTER TABLE exams ADD COLUMN total INTEGER;";
-        // Every released-looking version, then shapes that hold only some of the pieces.
-        let cases = [
-            (1, String::new()),
-            (2, String::new()),
-            (3, String::new()),
-            (3, all_columns.to_string()),
-            (3, "ALTER TABLE exams ADD COLUMN total INTEGER;".to_string()),
-            (
-                3,
-                "ALTER TABLE exams ADD COLUMN requested INTEGER;".to_string(),
-            ),
-            (3, table.to_string()),
-            (
-                3,
-                "ALTER TABLE exams ADD COLUMN Requested INTEGER;".to_string(),
-            ),
-        ];
-        for (case, (version, extra)) in cases.iter().enumerate() {
-            let dir = std::env::temp_dir().join(format!(
-                "atlas-exam-{}-{}-{case}",
-                std::process::id(),
-                crate::db::unix_now()
-            ));
-            std::fs::create_dir_all(&dir).unwrap();
-            let path = dir.join("atlas.db");
-            let old = Connection::open(&path).unwrap();
-            old.execute_batch(&format!(
-                "{BEFORE} {extra} PRAGMA user_version = {version};
-                 INSERT INTO exams (id, started_at, finished_at, correct) VALUES (7, 1, 2, 3);"
-            ))
-            .unwrap();
-            drop(old);
-            // The MCP program leaves the shape as it is.
-            if *version == 3 && extra.is_empty() {
-                let shared = Db::open_shared(&path).unwrap();
-                assert!(!shape(&shared).contains(&"total".to_string()));
-            }
-            drop(Db::open(&path).unwrap());
-            let mut db = Db::open(&path).unwrap();
-            let lower = |names: Vec<String>| {
-                let mut names: Vec<_> = names.iter().map(|n| n.to_ascii_lowercase()).collect();
-                names.sort();
-                names
-            };
-            assert_eq!(lower(shape(&db)), lower(whole.clone()), "case {case}");
-            assert_eq!(settings(&db, 7), (None, None, None));
-            let correct: i64 = db
-                .conn
-                .query_row("SELECT correct FROM exams WHERE id = 7", [], |r| r.get(0))
-                .unwrap();
-            assert_eq!(correct, 3);
-            let (a, b) = (topic(&mut db, "A"), topic(&mut db, "B"));
-            let exam = db.start_exam(&[a], 1, NOW).unwrap().id;
-            db.merge_topic(a, b, NOW).unwrap();
-            assert_eq!(chosen(&db, exam), [b]);
-            drop(db);
-            std::fs::remove_dir_all(dir).unwrap();
-        }
     }
 }

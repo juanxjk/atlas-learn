@@ -70,7 +70,7 @@ impl AppDb {
             std::fs::create_dir_all(folder)?;
         }
         let mut conn = Connection::open(path)?;
-        // Long, because another copy may be migrating a large profile into its folder at the same moment.
+        // Long, because another copy may hold the lock while it sets the list up.
         conn.busy_timeout(Duration::from_secs(60))?;
         // Before anything that writes, the change of journal mode included.
         let mut found = 0;
@@ -150,6 +150,14 @@ pub fn meta(conn: &Connection, key: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
+/// The `meta` keys that start with `prefix`.
+pub fn meta_keys(conn: &Connection, prefix: &str) -> Result<Vec<String>> {
+    let mut statement =
+        conn.prepare("SELECT key FROM meta WHERE substr(key, 1, length(?1)) = ?1")?;
+    let keys = statement.query_map([prefix], |r| r.get(0))?;
+    Ok(keys.collect::<rusqlite::Result<_>>()?)
+}
+
 pub fn set_meta(conn: &Connection, key: &str, value: &str) -> Result<()> {
     conn.execute(
         "INSERT INTO meta (key, value) VALUES (?1, ?2)
@@ -224,8 +232,8 @@ pub fn set_agents_access(
 }
 
 /// A new profile, made or added by the user or the default one of a new install: agents may read it,
-/// and may not write until the user says so. A profile migrated from an earlier layout is not new and
-/// keeps both on; one found again after this database was lost gets neither.
+/// and may not write until the user says so. One found again after this database was lost gets
+/// neither.
 pub fn insert_new(conn: &Connection, row: &Row) -> Result<()> {
     insert(conn, row)?;
     set_meta(conn, &access_key("write", &row.id), "0")

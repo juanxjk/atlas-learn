@@ -15,70 +15,6 @@ use crate::{Error, Result};
 const MAX_OBJECTS: i64 = 64;
 const MAX_SQL: i64 = 8 * 1024;
 
-/// The table of one video per note that an earlier development build made; opening drops it.
-const NOTE_VIDEOS: &str = "CREATE TABLE note_videos (
-  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
-  video_id TEXT NOT NULL CHECK (length(video_id) = 11),
-  title TEXT NOT NULL DEFAULT '',
-  lang TEXT NOT NULL DEFAULT '',
-  source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
-  transcript TEXT NOT NULL DEFAULT '[]'
-);";
-
-/// The tables of highlights that two earlier development builds made. Opening leaves them.
-const OLD_HIGHLIGHTS: &str = "CREATE TABLE note_phrases (
-  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  norm TEXT NOT NULL,
-  shown TEXT NOT NULL,
-  at INTEGER NOT NULL,
-  meaning TEXT NOT NULL DEFAULT '',
-  color TEXT NOT NULL DEFAULT '' CHECK (color IN ('', 'yellow', 'green', 'blue', 'pink', 'orange', 'purple')),
-  PRIMARY KEY (item_id, norm)
-);
-CREATE TABLE note_phrase_places (
-  item_id INTEGER NOT NULL,
-  norm TEXT NOT NULL,
-  nth INTEGER NOT NULL CHECK (nth >= 0),
-  before TEXT NOT NULL,
-  after TEXT NOT NULL,
-  PRIMARY KEY (item_id, norm, nth, before, after),
-  FOREIGN KEY (item_id, norm) REFERENCES note_phrases(item_id, norm) ON DELETE CASCADE ON UPDATE CASCADE
-);
-CREATE TABLE note_highlights (
-  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
-  lang TEXT NOT NULL
-);";
-
-/// Indexes as builds before the trash wrote them, which opening replaces.
-const OLD_INDEXES: [&str; 2] = [
-    "CREATE UNIQUE INDEX topics_sibling ON topics (ifnull(parent_id, 0), name_fold)",
-    "CREATE UNIQUE INDEX items_key ON items (topic_id, key) WHERE key IS NOT NULL",
-];
-
-/// Columns an older shape lacks, which opening adds.
-const ADDED_LATER: [(&str, &str); 8] = [
-    ("topics", "position"),
-    ("topics", "trash_id"),
-    ("items", "trash_id"),
-    ("highlight_notes", "status"),
-    ("highlight_notes", "card_key"),
-    ("exams", "requested"),
-    ("exams", "include_learned"),
-    ("exams", "total"),
-];
-
-/// Tables a database of the given version may lack, because opening it makes them.
-fn may_lack(table: &str, version: i64) -> bool {
-    match table {
-        "learned" => version < 2,
-        "highlight_notes" | "video_transcripts" | "item_ids" | "trash" => true,
-        "note_videos" | "sqlite_sequence" => true,
-        "exam_topics" => true,
-        "note_phrases" | "note_phrase_places" | "note_highlights" => true,
-        _ => false,
-    }
-}
-
 pub(crate) fn unexpected() -> Error {
     Error::Rejected(
         "the database of that profile is not laid out as Atlas Learn writes it, so it was not opened"
@@ -273,8 +209,9 @@ fn objects(conn: &Connection) -> Result<Vec<Object>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// Refuses a database of schema `version` that holds anything this app did not write there.
-pub(crate) fn check(conn: &Connection, version: i64) -> Result<()> {
+/// Refuses a database that does not hold exactly what this app writes. The version is checked
+/// before this: only the current schema gets here.
+pub(crate) fn check(conn: &Connection) -> Result<()> {
     let (count, longest): (i64, i64) = conn.query_row(
         "SELECT count(*), ifnull(max(length(sql)), 0) FROM main.sqlite_schema",
         [],
@@ -284,7 +221,7 @@ pub(crate) fn check(conn: &Connection, version: i64) -> Result<()> {
         return Err(unexpected());
     }
     let reference = Connection::open_in_memory()?;
-    reference.execute_batch(&format!("{SCHEMA} {NOTE_VIDEOS} {OLD_HIGHLIGHTS}"))?;
+    reference.execute_batch(SCHEMA)?;
     let known = objects(&reference)?;
     let tables: HashMap<&str, &Object> = known
         .iter()
@@ -295,14 +232,6 @@ pub(crate) fn check(conn: &Connection, version: i64) -> Result<()> {
         .iter()
         .filter(|o| o.kind == "index")
         .filter_map(|o| Some((o.name.as_str(), tokens(o.sql.as_deref()?))))
-        .chain(OLD_INDEXES.iter().map(|sql| {
-            let name = if sql.contains("topics_sibling") {
-                "topics_sibling"
-            } else {
-                "items_key"
-            };
-            (name, tokens(sql))
-        }))
         .collect();
 
     // Every object is judged by its own row before any statement touches a table.
@@ -362,36 +291,20 @@ pub(crate) fn check(conn: &Connection, version: i64) -> Result<()> {
         let has = columns(conn, name)?;
         let wanted = columns(&reference, name)?;
         for (column, shape) in &has {
-            let Some(known) = wanted.get(column) else {
-                return Err(unexpected());
-            };
-            // An earlier build made the highlight note with no default.
-            let old_note = name == "highlight_notes" && column == "note" && shape.2.is_none();
-            if shape != known && !old_note {
+            if wanted.get(column) != Some(shape) {
                 return Err(unexpected());
             }
         }
-        let lacking = wanted
-            .keys()
-            .filter(|column| !has.contains_key(*column))
-            .any(|column| !ADDED_LATER.contains(&(name, column.as_str())));
-        let keys = foreign_keys(conn, name)?;
-        let known_keys = foreign_keys(&reference, name)?;
-        // Merging and purging topics rely on the cascades of `exam_topics`, and no build made it
-        // without them.
-        let dropped = name == "exam_topics" && keys != known_keys;
-        if lacking || dropped || !keys.is_subset(&known_keys) {
+        let lacking = wanted.keys().any(|column| !has.contains_key(column));
+        if lacking || foreign_keys(conn, name)? != foreign_keys(&reference, name)? {
             return Err(unexpected());
         }
     }
-    let present: HashSet<&str> = found
+    // Every table and index, or a rule the app relies on would be missing.
+    let present: HashSet<&str> = found.iter().map(|o| o.name.as_str()).collect();
+    if known
         .iter()
-        .filter(|o| o.kind == "table")
-        .map(|o| o.name.as_str())
-        .collect();
-    if tables
-        .keys()
-        .any(|table| !present.contains(table) && !may_lack(table, version))
+        .any(|o| o.name != "sqlite_sequence" && !present.contains(o.name.as_str()))
     {
         return Err(unexpected());
     }

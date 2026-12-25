@@ -11,7 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
-- Back up a profile to a zip file or folder, and restore it as a new profile. The backup format can still change before the first release. A running backup can be cancelled.
+- Back up a profile to a zip file or folder, and restore it as a new profile. A running backup can be cancelled.
 - Help guides on organizing topics, drawings and coding challenges, and the other guides are brought up to date.
 - Help guides on deleting and restoring, and on Settings and About; the other guides are corrected to match the app.
 - New challenges from AI on the Challenges page, and AI agents connected directly (MCP) can add coding challenges. Their code runs only after you say you read it.
@@ -94,6 +94,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- The data formats are settled for 0.1. Profiles and backups made by earlier development builds no longer open; their files are left as they are.
+- The app identifier is now `io.github.juanxjk.atlaslearn`, so the window position and settings such as language and theme start again.
 - Challenges are now called Coding challenges, so the name is clear.
 - The Liberation Sans font in drawings is now version 2.1.5, under the SIL Open Font License, instead of the GPL 1.05 one.
 - Leaving the Import screen or closing the window now asks first while pasted text has not been imported.

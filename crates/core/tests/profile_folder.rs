@@ -230,19 +230,12 @@ fn only_one_process_owns_a_profile_folder() {
 }
 
 #[test]
-fn a_manifest_written_with_the_old_field_name_is_still_read() {
+fn a_manifest_of_a_development_build_is_refused_and_left_as_it_is() {
     let folder = Folder::new();
     let p = folder.dir("p");
-    fs::write(
-        p.join("profile.json"),
-        br#"{"format":1,"id":"x","name":"y"}"#,
-    )
-    .unwrap();
-    assert_eq!(pf::read_manifest(&p).unwrap().unwrap().version, 1);
-    fs::write(
-        p.join("profile.json"),
-        br#"{"format":99,"id":"x","name":"y"}"#,
-    )
-    .unwrap();
-    rejected(pf::read_manifest(&p), "newer version");
+    let theirs = r#"{"format":1,"id":"x","name":"y"}"#;
+    fs::write(p.join("profile.json"), theirs).unwrap();
+    rejected(pf::read_manifest(&p), "development version");
+    rejected(pf::check_foreign(&p), "development version");
+    assert_eq!(fs::read_to_string(p.join("profile.json")).unwrap(), theirs);
 }

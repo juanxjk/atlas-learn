@@ -959,45 +959,6 @@ mod tests {
         assert!(db.video_of(id, ID).is_err());
     }
 
-    #[test]
-    fn a_schema_3_file_without_the_table_gets_it_once_on_open() {
-        let dir = std::env::temp_dir().join(format!("atlas-video-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("p.db");
-        {
-            let db = Db::open(&path).unwrap();
-            db.conn.execute("DROP TABLE video_transcripts", []).unwrap();
-        }
-        for _ in 0..2 {
-            let mut db = Db::open(&path).unwrap();
-            let (db_ref, id) = {
-                let json = r#"{"version":1,"topic":["T"],"items":[
-                    {"type":"note","key":"n","title":"N","body":"b"}]}"#;
-                let options = ImportOptions {
-                    create_topics: true,
-                    update_existing: true,
-                };
-                db.import(json, "app", options, 1).unwrap();
-                let id: i64 = db
-                    .conn
-                    .query_row("SELECT id FROM items WHERE key = 'n'", [], |r| r.get(0))
-                    .unwrap();
-                (&mut db, id)
-            };
-            db_ref
-                .set_video(id, &input(vec![line(Some(1), "a")]))
-                .unwrap();
-            assert!(db_ref.video_of(id, ID).unwrap().is_some());
-        }
-        // The shared open never adds it, and still opens either shape.
-        {
-            let db = Db::open(&path).unwrap();
-            db.conn.execute("DROP TABLE video_transcripts", []).unwrap();
-        }
-        assert!(Db::open_shared(&path).is_ok());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
     /// The same table is read by `videoTime.test.ts`, so both languages read a time the same way.
     #[test]
     fn times_match_the_shared_table() {

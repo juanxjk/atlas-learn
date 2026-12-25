@@ -1,113 +1,12 @@
 //! The trash, and the ids of items that are gone.
 
 use std::collections::{BTreeSet, HashMap};
-use std::path::Path;
-use std::sync::{Mutex, PoisonError};
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
 use crate::format::{Item, MAX_DEPTH, MAX_TEXT};
 use crate::{Db, Error, Result};
-
-/// One repair at a time in this process. Another process cannot hold the same profile.
-static REPAIR: Mutex<()> = Mutex::new(());
-
-fn has_table(conn: &Connection, name: &str) -> Result<bool> {
-    Ok(conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM main.sqlite_schema WHERE type = 'table' AND name = ?1 COLLATE NOCASE)",
-        [name],
-        |r| r.get(0),
-    )?)
-}
-
-/// The statements that bring a version 3 database of an earlier development build up to date.
-/// Nothing is released with the older shape, so there is no version bump.
-fn missing(conn: &Connection) -> Result<Vec<&'static str>> {
-    let mut steps = Vec::new();
-    if !has_table(conn, "item_ids")? {
-        steps.push(
-            "CREATE TABLE item_ids (\n  id INTEGER PRIMARY KEY CHECK (id = 1),\n  last INTEGER NOT NULL\n)",
-        );
-    }
-    if !has_table(conn, "trash")? {
-        steps.push(
-            "CREATE TABLE trash (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  at INTEGER NOT NULL,\n  topic_id INTEGER,\n  purged INTEGER NOT NULL DEFAULT 0\n)",
-        );
-    }
-    if !has_column(conn, "topics", "trash_id")? {
-        steps.push("ALTER TABLE topics ADD COLUMN trash_id INTEGER");
-    }
-    if !has_column(conn, "items", "trash_id")? {
-        steps.push("ALTER TABLE items ADD COLUMN trash_id INTEGER");
-    }
-    // `CREATE INDEX IF NOT EXISTS` would keep an old index, so the text of each is read.
-    for (name, part, drop, create) in [
-        (
-            "topics_sibling",
-            "trash_id IS NULL",
-            "DROP INDEX IF EXISTS topics_sibling",
-            "CREATE UNIQUE INDEX topics_sibling ON topics (ifnull(parent_id, 0), name_fold) WHERE trash_id IS NULL",
-        ),
-        (
-            "items_key",
-            "trash_id IS NULL",
-            "DROP INDEX IF EXISTS items_key",
-            "CREATE UNIQUE INDEX items_key ON items (topic_id, key) WHERE key IS NOT NULL AND trash_id IS NULL",
-        ),
-        // Without it, emptying the Trash reads every item once per entry.
-        (
-            "items_trash",
-            "(trash_id)",
-            "DROP INDEX IF EXISTS items_trash",
-            "CREATE INDEX items_trash ON items (trash_id) WHERE trash_id IS NOT NULL",
-        ),
-        (
-            "items_topic",
-            "(topic_id)",
-            "DROP INDEX IF EXISTS items_topic",
-            "CREATE INDEX items_topic ON items (topic_id)",
-        ),
-        (
-            "topics_parent",
-            "(parent_id)",
-            "DROP INDEX IF EXISTS topics_parent",
-            "CREATE INDEX topics_parent ON topics (parent_id)",
-        ),
-        (
-            "review_log_item",
-            "(item_id)",
-            "DROP INDEX IF EXISTS review_log_item",
-            "CREATE INDEX review_log_item ON review_log (item_id)",
-        ),
-        (
-            "exam_questions_item",
-            "(item_id)",
-            "DROP INDEX IF EXISTS exam_questions_item",
-            "CREATE INDEX exam_questions_item ON exam_questions (item_id)",
-        ),
-    ] {
-        let found: bool = conn.query_row(
-            "SELECT EXISTS (SELECT 1 FROM main.sqlite_schema
-             WHERE type = 'index' AND name = ?1 COLLATE NOCASE AND instr(lower(sql), lower(?2)) > 0)",
-            [name, part],
-            |r| r.get(0),
-        )?;
-        if !found {
-            steps.push(drop);
-            steps.push(create);
-        }
-    }
-    Ok(steps)
-}
-
-fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool> {
-    Ok(conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1, 'main') WHERE name = ?2 COLLATE NOCASE)",
-        [table, column],
-        |r| r.get(0),
-    )?)
-}
 
 /// The views every read of items and topics goes through: what is not in the Trash. They are
 /// temporary, so they are never stored in the file and a file from elsewhere cannot define them
@@ -689,53 +588,6 @@ fn new_entry(conn: &Connection, topic: Option<i64>, now: i64) -> Result<i64> {
     Ok(conn.last_insert_rowid())
 }
 
-/// Whether [`repair`] would change anything. It writes nothing.
-pub(crate) fn needs_repair(conn: &Connection) -> Result<bool> {
-    Ok(!missing(conn)?.is_empty())
-}
-
-/// The steps of [`repair`]: what is [`missing`], and the one-video-per-note table of an earlier
-/// development build to drop. That table alone does not make a program that cannot repair refuse
-/// the file, so it is not part of [`needs_repair`].
-fn pending(conn: &Connection) -> Result<Vec<&'static str>> {
-    let mut steps = missing(conn)?;
-    if has_table(conn, "note_videos")? {
-        steps.push("DROP TABLE note_videos");
-    }
-    Ok(steps)
-}
-
-/// Adds what is missing and drops what is obsolete, in one transaction, after copying the database
-/// to `backups/` beside `copy_from`. `None` when there is nothing to copy (memory) or this open already made a copy.
-/// A copy that fails, or a step that fails, leaves the database as it was.
-pub(crate) fn repair(conn: &Connection, copy_from: Option<&Path>) -> Result<()> {
-    if pending(conn)?.is_empty() {
-        return Ok(());
-    }
-    let _one = REPAIR.lock().unwrap_or_else(PoisonError::into_inner);
-    if pending(conn)?.is_empty() {
-        return Ok(());
-    }
-    if let Some(path) = copy_from {
-        let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        crate::db::snapshot(conn, path, version, crate::db::unix_now())?;
-    }
-    conn.execute_batch("BEGIN IMMEDIATE")?;
-    // Read again under the lock: another connection may have repaired it first.
-    let done = pending(conn).and_then(|steps| {
-        steps
-            .into_iter()
-            .try_for_each(|step| conn.execute_batch(step).map_err(Error::from))
-    });
-    match done.and_then(|()| Ok(conn.execute_batch("COMMIT")?)) {
-        Ok(()) => Ok(()),
-        Err(e) => {
-            let _ = conn.execute_batch("ROLLBACK");
-            Err(e)
-        }
-    }
-}
-
 /// The id for a new item: one more than the highest there is or ever was. SQLite alone gives the
 /// id of a removed last row again, and things kept by id outside the database (the "I read the
 /// code" tick, a solution being typed) must never pass to another item.
@@ -762,275 +614,24 @@ pub(crate) fn mark_removed(conn: &Connection, id: i64) -> Result<()> {
 }
 
 #[cfg(test)]
-mod repair_tests {
-    use std::path::PathBuf;
-
+mod view_tests {
     use super::*;
-    use crate::ImportOptions;
-
-    const BEFORE_TRASH: &str = include_str!("../tests/fixtures/before_trash.sql");
-
-    struct Scratch(PathBuf);
-
-    impl Scratch {
-        fn new(label: &str) -> Self {
-            let nanos = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
-            let dir = std::env::temp_dir().join(format!("atlas-trash-{label}-{nanos}"));
-            std::fs::create_dir_all(&dir).unwrap();
-            Self(dir)
-        }
-
-        /// A file as an earlier development build left it, with a topic and one card.
-        fn old(&self) -> PathBuf {
-            let path = self.0.join("profile.db");
-            let conn = Connection::open(&path).unwrap();
-            conn.execute_batch(&format!(
-                r#"BEGIN; {BEFORE_TRASH} PRAGMA user_version = 3;
-                 INSERT INTO topics (id, name, name_fold) VALUES (1, 'Rust', 'rust');
-                 INSERT INTO items (id, topic_id, kind, key, content, revision)
-                   VALUES (7, 1, 'card', 'k', '{{"type":"card","key":"k","front":"f","back":"b"}}', 1);
-                 COMMIT;"#
-            ))
-            .unwrap();
-            path
-        }
-
-        fn backups(&self) -> usize {
-            std::fs::read_dir(self.0.join("backups")).map_or(0, |d| d.count())
-        }
-    }
-
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-
-    fn card() -> &'static str {
-        r#"{"version":1,"topic":["Rust"],"items":[{"type":"card","front":"g","back":"b"}]}"#
-    }
-
-    fn newest(db: &Db) -> i64 {
-        db.conn
-            .query_row("SELECT max(id) FROM items", [], |r| r.get(0))
-            .unwrap()
-    }
-
-    #[test]
-    fn an_older_file_is_repaired_once_with_one_copy_and_keeps_its_rows() {
-        let scratch = Scratch::new("repair");
-        let path = scratch.old();
-        drop(Db::open(&path).unwrap());
-        assert_eq!(scratch.backups(), 1);
-        let db = Db::open(&path).unwrap();
-        assert_eq!(scratch.backups(), 1, "a second open changes nothing");
-        assert_eq!(newest(&db), 7);
-        assert!(!needs_repair(&db.conn).unwrap());
-    }
-
-    #[test]
-    fn a_shared_open_refuses_an_older_file_and_leaves_it_unchanged() {
-        let scratch = Scratch::new("shared");
-        let path = scratch.old();
-        let before = std::fs::read(&path).unwrap();
-        let refused = Db::open_shared(&path);
-        assert!(matches!(refused, Err(Error::Rejected(m)) if m.contains("open it once")));
-        assert_eq!(std::fs::read(&path).unwrap(), before);
-        assert_eq!(scratch.backups(), 0);
-    }
-
-    #[test]
-    fn a_copy_that_cannot_be_made_refuses_the_open_and_changes_nothing() {
-        let scratch = Scratch::new("nocopy");
-        let path = scratch.old();
-        // A file where the folder of copies goes.
-        std::fs::write(scratch.0.join("backups"), "x").unwrap();
-        assert!(Db::open(&path).is_err());
-        let conn = Connection::open(&path).unwrap();
-        assert!(needs_repair(&conn).unwrap());
-    }
-
-    /// A database of this shape that still has the video table of an earlier build, with a row.
-    fn with_note_videos(path: &std::path::Path) {
-        let conn = Connection::open(path).unwrap();
-        conn.execute_batch(
-            "CREATE TABLE note_videos (item_id INTEGER PRIMARY KEY, video_id TEXT NOT NULL);
-             INSERT INTO note_videos VALUES (1, 'abcdefghijk');",
-        )
-        .unwrap();
-    }
-
-    fn videos(path: &std::path::Path) -> Option<i64> {
-        Connection::open(path)
-            .unwrap()
-            .query_row("SELECT count(*) FROM note_videos", [], |r| r.get(0))
-            .ok()
-    }
-
-    fn only_backup(scratch: &Scratch) -> std::path::PathBuf {
-        assert_eq!(scratch.backups(), 1);
-        let mut entries = std::fs::read_dir(scratch.0.join("backups")).unwrap();
-        entries.next().unwrap().unwrap().path()
-    }
-
-    #[test]
-    fn the_old_video_table_is_copied_before_it_is_dropped() {
-        for old_trash_shape in [false, true] {
-            let scratch = Scratch::new(if old_trash_shape {
-                "videos-old"
-            } else {
-                "videos"
-            });
-            let path = if old_trash_shape {
-                scratch.old()
-            } else {
-                let path = scratch.0.join("profile.db");
-                drop(Db::open(&path).unwrap());
-                path
-            };
-            with_note_videos(&path);
-
-            drop(Db::open(&path).unwrap());
-            assert_eq!(videos(&path), None);
-            assert_eq!(videos(&only_backup(&scratch)), Some(1));
-
-            drop(Db::open(&path).unwrap());
-            assert_eq!(scratch.backups(), 1);
-        }
-    }
-
-    #[test]
-    fn the_old_video_table_stays_when_it_cannot_be_copied() {
-        let scratch = Scratch::new("videos-nocopy");
-        let path = scratch.0.join("profile.db");
-        drop(Db::open(&path).unwrap());
-        with_note_videos(&path);
-        std::fs::write(scratch.0.join("backups"), "x").unwrap();
-        assert!(Db::open(&path).is_err());
-        assert_eq!(videos(&path), Some(1));
-    }
-
-    #[test]
-    fn two_opens_at_once_both_work() {
-        let scratch = Scratch::new("race");
-        let path = scratch.old();
-        let open = || {
-            let path = path.clone();
-            std::thread::spawn(move || newest(&Db::open(&path).unwrap()))
-        };
-        let (a, b) = (open(), open());
-        assert_eq!((a.join().unwrap(), b.join().unwrap()), (7, 7));
-    }
-
-    #[test]
-    fn ids_go_on_from_the_highest_ever_and_stop_at_the_largest() {
-        let mut db = Db::in_memory().unwrap();
-        let options = ImportOptions {
-            create_topics: true,
-            update_existing: false,
-        };
-        assert_eq!(next_item_id(&db.conn).unwrap(), 1, "nothing yet");
-        db.import(card(), "t", options, 0).unwrap();
-        mark_removed(&db.conn, 50).unwrap();
-        mark_removed(&db.conn, 9).unwrap();
-        assert_eq!(next_item_id(&db.conn).unwrap(), 51);
-
-        mark_removed(&db.conn, i64::MAX).unwrap();
-        let before = newest(&db);
-        assert!(matches!(
-            db.import(card(), "t", options, 0),
-            Err(Error::Rejected(_))
-        ));
-        assert_eq!(newest(&db), before);
-
-        db.conn.execute("DELETE FROM item_ids", []).unwrap();
-        db.conn
-            .execute(
-                "INSERT INTO items (id, topic_id, kind, content, revision) VALUES (?1, 1, 'card', '{}', 1)",
-                [i64::MAX],
-            )
-            .unwrap();
-        assert!(next_item_id(&db.conn).is_err());
-    }
-}
-
-#[cfg(test)]
-mod shape_tests {
-    use super::*;
-    use crate::db::unix_now;
-
-    const BEFORE_TRASH: &str = include_str!("../tests/fixtures/before_trash.sql");
-
-    fn old(version: i64, cut: Option<&str>, extra: &str) -> std::path::PathBuf {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir =
-            std::env::temp_dir().join(format!("atlas-shape-{version}-{nanos}-{}", unix_now()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("profile.db");
-        let schema = match cut {
-            Some(cut) => BEFORE_TRASH.split(cut).next().unwrap(),
-            None => BEFORE_TRASH,
-        };
-        Connection::open(&path)
-            .unwrap()
-            .execute_batch(&format!(
-                "BEGIN; {schema} PRAGMA user_version = {version};
-                 INSERT INTO topics (id, name, name_fold) VALUES (1, 'Rust', 'rust');
-                 INSERT INTO items (id, topic_id, kind, content, revision)
-                   VALUES (7, 1, 'note', '{{}}', 1);
-                 {extra} COMMIT;"
-            ))
-            .unwrap();
-        path
-    }
-
-    fn check(path: &std::path::Path) {
-        let db = Db::open(path).unwrap();
-        assert!(!needs_repair(&db.conn).unwrap());
-        let count = |sql: &str| -> i64 { db.conn.query_row(sql, [], |r| r.get(0)).unwrap() };
-        assert_eq!(count("SELECT count(*) FROM live_items WHERE id = 7"), 1);
-        assert_eq!(count("SELECT count(*) FROM live_topics"), 1);
-        let dir = path.parent().unwrap();
-        assert_eq!(std::fs::read_dir(dir.join("backups")).unwrap().count(), 1);
-        drop(db);
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn every_older_shape_is_brought_up_to_date_with_one_copy() {
-        check(&old(1, Some("CREATE TABLE learned"), ""));
-        check(&old(2, Some("CREATE TABLE highlight_notes"), ""));
-        check(&old(3, None, ""));
-        // Half way: one column and one new index are already there.
-        check(&old(
-            3,
-            None,
-            "ALTER TABLE items ADD COLUMN trash_id INTEGER;
-             CREATE INDEX review_log_item ON review_log (item_id);",
-        ));
-    }
 
     #[test]
     fn a_table_in_the_file_named_like_a_view_is_not_read() {
-        let path = old(
-            3,
-            None,
-            "CREATE TABLE live_items (id INTEGER); INSERT INTO live_items VALUES (99);",
-        );
-        let db = Db::open(&path).unwrap();
-        let id: i64 = db
-            .conn
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(&format!(
+            "{} INSERT INTO topics (id, name, name_fold) VALUES (1, 'Rust', 'rust');
+             INSERT INTO items (id, topic_id, kind, content, revision) VALUES (7, 1, 'note', '{{}}', 1);
+             CREATE TABLE live_items (id INTEGER); INSERT INTO live_items VALUES (99);",
+            crate::db::SCHEMA
+        ))
+        .unwrap();
+        create_views(&conn).unwrap();
+        let id: i64 = conn
             .query_row("SELECT id FROM live_items", [], |r| r.get(0))
             .unwrap();
         assert_eq!(id, 7);
-        drop(db);
-        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 }
 
@@ -1039,7 +640,7 @@ mod source_tests {
     /// How many times each file reads `items` itself, trashed rows included. A new read goes
     /// through `live_items`; if it must see the Trash, raise the number here and say why.
     const RAW_ITEMS: [(&str, usize); 5] = [
-        // Figures of a file that may have no trash columns yet.
+        // The figures of a profile that is not open, read without the views.
         ("profiles.rs", 1),
         // Moving content carries what is trashed.
         ("topics.rs", 3),
@@ -1084,7 +685,7 @@ mod topic_source_tests {
     const RAW_TOPICS: [(&str, usize); 5] = [
         // Whether the library was ever used.
         ("db.rs", 1),
-        // Figures of a file that may have no trash columns yet.
+        // The figures of a profile that is not open, read without the views.
         ("profiles.rs", 1),
         // Counts what is in the Trash under each topic.
         ("study.rs", 1),

@@ -410,8 +410,6 @@ export const profilesApi = {
 export const foldersApi = {
   /** The system folder dialog. `null` when it is cancelled. */
   pick: (title: string) => invoke<string | null>("pick_folder", { title }),
-  /** The folder an earlier build was set to use, shown once. */
-  oldDataFolder: () => invoke<string | null>("old_data_folder"),
 };
 
 /** The folder and file dialogs are the app's: no path ever goes from the window. */

@@ -307,6 +307,9 @@ impl Profiles {
                 "this profile was written by a newer version of the app".into(),
             ));
         }
+        if crate::db::is_development(schema) {
+            return Err(crate::db::development_build());
+        }
         if schema < OLDEST_SCHEMA_VERSION {
             return Err(damaged());
         }
@@ -517,7 +520,7 @@ fn write_backup(
         copy.execute_batch("PRAGMA trusted_schema = OFF;")?;
         watch(&copy, stop);
         // What restore would refuse is refused now, while there is still a profile to fix.
-        crate::schema_check::check(&copy, source.schema).map_err(|e| match e {
+        crate::schema_check::check(&copy).map_err(|e| match e {
             Error::Rejected(_) => Error::Rejected(
                 "the database of this profile holds something Atlas Learn did not write, so no backup was made"
                     .into(),

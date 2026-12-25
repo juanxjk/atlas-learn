@@ -35,8 +35,7 @@ describe("highlights in every theme", () => {
   });
 });
 
-// The learning statuses are written in the core (`STATUSES`, the table's check in the schema and the migration, and the
-// column repair of `ensure_highlight_columns`) and once here.
+// The learning statuses are written in the core (`STATUSES` and the table's check in the schema) and once here.
 describe("highlight statuses", () => {
   it("are the same in the core, its schema and the interface", async () => {
     const notes = (await import("../../../../crates/core/src/highlight_notes.rs?raw")).default;
@@ -44,7 +43,7 @@ describe("highlight statuses", () => {
     const inCore = /pub const STATUSES: \[&str; \d+\] = \[([^\]]*)\]/.exec(notes)![1].match(/"(\w+)"/g)!.map((c) => c.slice(1, -1));
     expect(inCore).toEqual([...HIGHLIGHT_STATUSES]);
     const checks = [...db.matchAll(/CHECK \(status IN \(''((?:, '\w+')*)\)\)/g)].map((m) => m[1].match(/\w+/g));
-    expect(checks.length).toBe(3);
+    expect(checks.length).toBe(1);
     for (const check of checks) expect(check).toEqual([...HIGHLIGHT_STATUSES]);
     for (const status of HIGHLIGHT_STATUSES) expect(css).toContain(`[data-status="${status}"]`);
   });

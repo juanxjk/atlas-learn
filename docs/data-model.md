@@ -24,7 +24,6 @@
 
 - `exams` holds `requested` (the number of questions asked for), `include_learned` and `total` (the number drawn, kept because a permanent delete removes rows of `exam_questions`), beside the times and `correct`. All three are NULL for an exam started before they existed.
 - `exam_topics` (`exam_id`, `topic_id`) lists the topics chosen, not their subtopics; both columns cascade. Merging a topic moves its rows to the destination (once, if the exam had both). A topic in the Trash keeps them; one removed for good leaves the list, so a reused topic id never takes over an old exam.
-- A database of an earlier development build (version 3, or 1 or 2 right after its migration) gets whichever of them it lacks from `ensure_exam_settings` in `db.rs` when the app opens it, with no version bump. `Db::open_shared` never adds them.
 
 ## Editing
 
@@ -36,7 +35,7 @@ A highlight is part of a note's `body`: a `==text==` marker with an optional att
 
 The note a person writes on a highlight, its learning status and the key of the card made from it are never in the text. They are kept in the `highlight_notes` table (`highlight_notes.rs`), under the highlight's id:
 
-- Columns: `item_id` (references `items`, `ON DELETE CASCADE`), `hid` (the id, 4 to 16 characters), `note` (empty when none), `status` (`''`, `study` or `known`, by a `CHECK` and `STATUSES`), `card_key` (empty, or the folded text the highlight's card was made under, written only by core); the primary key is `(item_id, hid)`. A row exists only while it has a note, a status or a card key. A schema-3 database made by an earlier development build may lack `status` and `card_key` (and have `note` with no default): when the app opens it, `ensure_highlight_columns` in `db.rs` adds the missing ones with `ALTER TABLE` (checked again inside a `BEGIN IMMEDIATE`, safe to run twice, no version bump). `Db::open_shared` never adds them; the MCP server only takes rows by `(item_id, hid)` when an import replaces a note, which works on either shape.
+- Columns: `item_id` (references `items`, `ON DELETE CASCADE`), `hid` (the id, 4 to 16 characters), `note` (empty when none), `status` (`''`, `study` or `known`, by a `CHECK` and `STATUSES`), `card_key` (empty, or the folded text the highlight's card was made under, written only by core); the primary key is `(item_id, hid)`. A row exists only while it has a note, a status or a card key. The MCP server only takes rows by `(item_id, hid)` when an import replaces a note.
 - Like the learned mark, it is the user's own work: writing one creates no item revision, is not part of the content fingerprint, and never reaches an export, the [import format](import-format.md), the MCP server or search. `update_note`, an update by `key` and a re-import never write to the table, apart from `prune` below; `prune` removes a row only when the body no longer holds its id as a whole `id=` token; a note whose id is not on a highlight (inside code, say) is kept and not shown. Deleting the item deletes its highlight notes, and `undo_batch` keeps an item that has any.
 - `Db::highlight_notes(item_id)` lists them ordered by id, as `{id, note, status, card}` (`card` says a card key is kept; the key itself is not returned). `Db::set_highlight_notes(item_id, changes)` writes `{id, note?, status?}` in one `BEGIN IMMEDIATE` transaction, all or nothing: the item must be a note, each id must match `[a-z0-9]{4,16}`, each note is stored NFC and trimmed, on one line, with no control or invisible characters and at most 500 characters, and a status must be one of the three. A field that is given replaces the stored one (empty clears it) and one that is left out stays; a row left with no note, no status and no card key is deleted. At most 500 entries per call and 2000 per note. Saving the text of a note (`update_note`, or an import that replaces it) deletes, in the same transaction, the rows whose id the new text no longer names (`highlight_notes::prune`), so a removed highlight's note is really gone; the interface writes it back if the removal is undone.
 
@@ -83,7 +82,27 @@ Deleting an item or a topic moves it to the Trash (`trash.rs`). Nothing is copie
 - `restore_entry(entry, destination)` brings an entry back where it was, at the top level (topics) or into a chosen topic. When the original place is gone or too deep it changes nothing and answers `needs_destination`. A key or name taken meanwhile gets a suffix (`key-2`, `Name (2)`); a renamed challenge key is a new revision, so it loses its solved mark.
 - `purge_entries(entries)` deletes for good, all or nothing: items with their revisions, schedule, review log, exam question rows, highlight notes, learned mark and transcripts. Exam scores and settings stay (a purged topic leaves the list of an exam's topics), and an unfinished exam that held a purged question has to be started again. A purged topic that still holds something trashed earlier stays, hidden, until that entry is restored or purged. Freed pages are overwritten (`secure_delete`) and the write-ahead log is truncated if no other program is reading.
 - Nothing is emptied automatically.
-- A version 3 database of an earlier development build gets these columns, tables and indexes, and loses the unused `note_videos` table, when the app opens it, after a copy to `backups/`; no version bump. `Db::open_shared` never changes it and refuses it until the app has opened it (a leftover `note_videos` alone is ignored).
+
+## Released layouts
+
+Each layout has its own number, frozen at the first release, and changes on its own (the compatibility rule is in `AGENTS.md`):
+
+| Layout | Number |
+| --- | --- |
+| Profile database (`user_version`), with the item JSON in it | 4 |
+| App database | 1 |
+| Profile folder and `profile.json` | 1 |
+| Backup (`backup.json`), which also names the database schema | 1 |
+| Study in a GitHub repository | 1 |
+| [Import format](import-format.md) | 1 |
+
+- The import format, stored item JSON and the GitHub manifest refuse fields they do not know, so every addition to them is a new version, and the app reads the older ones too. A study or export is to be written with the lowest version that can hold it. `profile.json` and `backup.json` ignore unknown fields (`profile.json` keeps them when rewritten).
+- The `--mcp` flags and MCP tool names saved in agents' settings only gain additions.
+- The names of the settings kept on the device only gain additions; a reader falls back to its default on a value it does not know (`deviceKeys.test.ts`).
+- The app identifier is `io.github.juanxjk.atlaslearn`.
+- `crates/core/tests/fixtures/schema_v4.sql` and `app_schema_v1.sql` are frozen copies that migration tests start from, and `tests/backups/` keeps a backup made by each release.
+
+Planned: record which app version wrote a profile.
 
 ## Sharing the database
 
@@ -91,14 +110,14 @@ Each [profile](profiles.md) is a folder whose `profile.db` is a separate SQLite 
 
 - `core` decides its location, so both programs agree without depending on Tauri.
 - WAL mode with a busy timeout (about 5 s), short write transactions and `BEGIN IMMEDIATE` for imports.
-- The schema version is kept in `PRAGMA user_version` (now 3). Only the app migrates, from version 1 or 2: it first copies the database to a `backups/` folder beside it (`VACUUM INTO`, newest three kept per database), then adds what the older schema lacked (version 2: `learned`; version 3: `highlight_notes`, with its `status` and `card_key` columns) and bumps the version to 3 in one `BEGIN IMMEDIATE` transaction, so a version 1 database goes straight to 3. On every open the app also repairs, with no version bump, shapes that earlier development builds left at version 3: `topics.position`, the `status` and `card_key` columns of `highlight_notes`, and the [exam settings](#exams). The migration can safely run twice. If the copy fails, nothing is changed. Listing or adding a profile still at version 1 or 2 reads it as it is and never migrates it. The MCP program opens a profile with `Db::open_shared` (existing file only, never creates, migrates or seeds) and refuses any schema other than 3, or one without the [Trash](#trash) shape, saying what to do. A profile moved to another folder leaves its old database with `PRAGMA application_id` 0x4d4f5645 (`user_version` unchanged, so the kept copy still opens in the app), and a program still connected to it stops. `Db::data_version()` (`PRAGMA data_version`) tells a connection that another one has committed. Every write transaction starts `IMMEDIATE`, because a deferred read-then-write fails with a snapshot error beside a second writer.
+- The schema version is kept in `PRAGMA user_version` (now 4, the first released one). Nothing is migrated yet. Versions 1 to 3 were written only by development builds from before the first release: every way in (open, the MCP server, adding a folder, backing up, restoring) refuses them and changes nothing in the database; only SQLite's own recovery of a change that was cut off can happen first, and the profile folder can get its lock file. The first migration after a release starts from 4 and copies the database to a `backups/` folder beside it first (`db::snapshot`, `VACUUM INTO`, newest three kept per database). The MCP program opens a profile with `Db::open_shared` (existing file only, never creates or seeds) and refuses any schema other than the current one, saying what to do. A profile moved to another folder leaves its old database with `PRAGMA application_id` 0x4d4f5645 (`user_version` unchanged, so the kept copy still opens in the app), and a program still connected to it stops. `Db::data_version()` (`PRAGMA data_version`) tells a connection that another one has committed. Every write transaction starts `IMMEDIATE`, because a deferred read-then-write fails with a snapshot error beside a second writer.
 - The app detects outside writes (for example with `PRAGMA data_version`) and refreshes.
 - The file must not live in a network or cloud-synced folder.
 
 ## Backup and export
 
 - The user can save a profile as a folder or zip and restore it as a new profile: see [Backup and restore](profiles.md#backup-and-restore).
-- The database is copied before every migration (see Sharing the database), keeping the newest three. Planned: copies on a schedule. Moving a profile does not move its `backups/` folder yet.
+- From the first migration on, the database is copied before it (see Sharing the database). Planned: copies on a schedule. Moving a profile does not move its `backups/` folder yet.
 - Planned: export a topic or the whole library in the [import format](import-format.md), including keys; a full export may also include the review log.
 - An import with a `version` other than 1 is refused. A higher one is checked before the strict reading, so a newer file is called newer whatever else it holds.
 - A database of a newer schema is refused, unchanged: `user_version` is read before anything writes (the journal mode included), and the log of such a database is not moved into its file on close. The app database is treated the same way. Stored item JSON is read with the same strict types: an unknown field or item type under a known schema version fails whole lists as unreadable data.

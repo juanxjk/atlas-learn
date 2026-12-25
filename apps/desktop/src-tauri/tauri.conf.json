@@ -3,7 +3,7 @@
   "productName": "Atlas Learn",
   "mainBinaryName": "Atlas Learn",
   "version": "0.1.0",
-  "identifier": "dev.atlaslearn.desktop",
+  "identifier": "io.github.juanxjk.atlaslearn",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",

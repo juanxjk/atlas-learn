@@ -209,7 +209,10 @@ describe("translated errors", () => {
     expect(open).not.toContain("the file of this profile");
     expect(warningText("something unknown")).toBe("something unknown");
     setLocale("es");
-    expect(warningText("These profiles could not be moved into their own folders and are not listed: \"Bo\" (x). Their files are where they were.")).toContain("Bo");
+    const files = "Files made by a development version from before the first release were left where they are and not imported.";
+    expect(warningText(files)).not.toBe(files);
+    const refused = "this profile was made by a development version from before the first release, so it cannot be opened; its files were left as they are";
+    expect(failure({ message: refused, code: "rejected" }).message).not.toBe(refused);
   });
 });
 

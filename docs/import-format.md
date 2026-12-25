@@ -1,6 +1,6 @@
 # Import format
 
-This format is Atlas Learn's public contract. Everything uploaded must follow it, whether an AI agent produced it or you wrote it yourself. The `version` field (only `1` exists) is there so the format can change without breaking older files. A `version` higher than the app knows is refused before anything else in the file is read, with a message to update the app (or to ask the AI for version 1).
+This format is Atlas Learn's public contract. Everything uploaded must follow it, whether an AI agent produced it or you wrote it yourself. The `version` field (only `1` exists) is there so the format can change without breaking older files. A `version` higher than the app knows is refused before anything else in the file is read, with a message to update the app (or to ask the AI for version 1). Version 1 is frozen at the first release: the next addition to the format is version 2, and the app reads both (see [released layouts](data-model.md#released-layouts)).
 
 ```json
 {

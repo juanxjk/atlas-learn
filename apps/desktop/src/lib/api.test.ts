@@ -54,7 +54,7 @@ describe("api", () => {
 
   it("names its profile in every data call", () => {
     callEverything("ana");
-    const unbound = ["import_prompt", "agent_setup", "agent_access", "set_agent_access", "agent_batches", "undo_batch", "github_preview", "github_import", "github_cancel", "video_preview", "open_video", "profiles", "profile_stats", "create_profile", "rename_profile", "switch_profile", "run_script", "stop_script", "open_link", "pick_folder", "old_data_folder", "app_version", "add_profile_folder", "set_default_profile", "forget_profile", "backup_profile", "backup_cancel", "restore_preview", "restore_profile", "restore_cancel"];
+    const unbound = ["import_prompt", "agent_setup", "agent_access", "set_agent_access", "agent_batches", "undo_batch", "github_preview", "github_import", "github_cancel", "video_preview", "open_video", "profiles", "profile_stats", "create_profile", "rename_profile", "switch_profile", "run_script", "stop_script", "open_link", "pick_folder", "app_version", "add_profile_folder", "set_default_profile", "forget_profile", "backup_profile", "backup_cancel", "restore_preview", "restore_profile", "restore_cancel"];
     for (const [command, args] of calls.filter(([command]) => !unbound.includes(command))) {
       expect(args.profile, command).toBe("ana");
     }

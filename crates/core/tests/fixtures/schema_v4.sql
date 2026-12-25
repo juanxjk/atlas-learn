@@ -3,9 +3,10 @@ CREATE TABLE topics (
   parent_id INTEGER REFERENCES topics(id),
   name TEXT NOT NULL,
   name_fold TEXT NOT NULL,
-  position INTEGER NOT NULL DEFAULT 0
+  position INTEGER NOT NULL DEFAULT 0,
+  trash_id INTEGER
 );
-CREATE UNIQUE INDEX topics_sibling ON topics (ifnull(parent_id, 0), name_fold);
+CREATE UNIQUE INDEX topics_sibling ON topics (ifnull(parent_id, 0), name_fold) WHERE trash_id IS NULL;
 CREATE TABLE import_batches (
   id INTEGER PRIMARY KEY,
   source TEXT NOT NULL,
@@ -18,9 +19,10 @@ CREATE TABLE items (
   kind TEXT NOT NULL,
   key TEXT,
   content TEXT NOT NULL,
-  revision INTEGER NOT NULL
+  revision INTEGER NOT NULL,
+  trash_id INTEGER
 );
-CREATE UNIQUE INDEX items_key ON items (topic_id, key) WHERE key IS NOT NULL;
+CREATE UNIQUE INDEX items_key ON items (topic_id, key) WHERE key IS NOT NULL AND trash_id IS NULL;
 CREATE TABLE item_revisions (
   item_id INTEGER NOT NULL REFERENCES items(id),
   revision INTEGER NOT NULL,
@@ -47,11 +49,18 @@ CREATE TABLE review_log (
   chosen_option INTEGER,
   source TEXT NOT NULL
 );
+CREATE INDEX review_log_item ON review_log (item_id);
+CREATE INDEX items_topic ON items (topic_id);
+CREATE INDEX items_trash ON items (trash_id) WHERE trash_id IS NOT NULL;
+CREATE INDEX topics_parent ON topics (parent_id);
 CREATE TABLE exams (
   id INTEGER PRIMARY KEY,
   started_at INTEGER NOT NULL,
   finished_at INTEGER,
-  correct INTEGER
+  correct INTEGER,
+  requested INTEGER,
+  include_learned INTEGER,
+  total INTEGER
 );
 CREATE TABLE exam_questions (
   exam_id INTEGER NOT NULL REFERENCES exams(id),
@@ -62,6 +71,13 @@ CREATE TABLE exam_questions (
   chosen INTEGER,
   PRIMARY KEY (exam_id, position)
 );
+CREATE INDEX exam_questions_item ON exam_questions (item_id);
+CREATE TABLE exam_topics (
+  exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+  topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+  PRIMARY KEY (exam_id, topic_id)
+);
+CREATE INDEX exam_topics_topic ON exam_topics (topic_id);
 CREATE TABLE learned (
   item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
   at INTEGER NOT NULL
@@ -82,4 +98,14 @@ CREATE TABLE video_transcripts (
   source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
   transcript TEXT NOT NULL DEFAULT '[]',
   PRIMARY KEY (item_id, video_id)
+);
+CREATE TABLE item_ids (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  last INTEGER NOT NULL
+);
+CREATE TABLE trash (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  topic_id INTEGER,
+  purged INTEGER NOT NULL DEFAULT 0
 );
