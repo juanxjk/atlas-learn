@@ -61,7 +61,7 @@ export const en = {
   "tree.addSubtopic": "Add subtopic",
   "tree.addSubtopicTo": "Add subtopic to {name}",
   "tree.more": "More actions for {name}",
-  "tree.moreTitle": "Reorder, move, merge or delete",
+  "tree.moreTitle": "More actions",
   "tree.menu": "Actions for {name}",
   "tree.move": "Move…",
   "tree.merge": "Merge…",

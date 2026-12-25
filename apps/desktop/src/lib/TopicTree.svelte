@@ -105,14 +105,22 @@
     treeUi.context = { id, anchor };
   }
 
+  /** The "..." button of a row: the same menu, under the button. */
+  function toggleMenu(opener: HTMLElement, id: number) {
+    if (treeUi.context?.id === id) return closeMenu(true);
+    const rect = opener.getBoundingClientRect();
+    closeTreeUi();
+    treeUi.context = { id, anchor: { x: rect.left, y: rect.bottom, above: rect.top }, opener };
+  }
+
   function menuKey(event: KeyboardEvent, id: number) {
     if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) openMenu(event, id);
   }
 
   function closeMenu(back: boolean) {
-    const id = treeUi.context?.id;
+    const from = treeUi.context;
     treeUi.context = null;
-    if (back && id !== undefined) row(id)?.focus();
+    if (back && from) (from.opener ?? row(from.id))?.focus();
   }
 
   /** Only the top list draws the menu, so there is one however deep the topic is. */
@@ -179,9 +187,10 @@
       {#if treeUi.input?.id === topic.id && treeUi.input.kind === "rename"}
         <NameInput label={t("tree.topicName")} value={topic.name} save={(name) => rename(topic.id, name)} cancel={closeTreeUi} />
       {:else}
-        {@const shown = topic.id === selected || treeUi.menu === topic.id}
+        {@const open = treeUi.context?.id === topic.id}
+        {@const shown = topic.id === selected || open}
         <div
-          class={["group flex items-center rounded-lg pr-1 hover:bg-accent/10", topic.id === selected ? "bg-accent/15" : treeUi.context?.id === topic.id && "bg-accent/10"]}
+          class={["group flex items-center rounded-lg pr-1 hover:bg-accent/10", topic.id === selected ? "bg-accent/15" : open && "bg-accent/10"]}
           role="presentation"
           oncontextmenu={(e) => openMenu(e, topic.id)}
           onkeydown={(e) => menuKey(e, topic.id)}
@@ -224,22 +233,14 @@
               class="icon-btn"
               aria-label={t("tree.more", { name: topic.name })}
               title={t("tree.moreTitle")}
-              aria-expanded={treeUi.menu === topic.id}
-              onclick={() => (treeUi.menu = treeUi.menu === topic.id ? null : topic.id)}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              onclick={(e) => toggleMenu(e.currentTarget, topic.id)}
             >
               <Ellipsis size={15} />
             </button>
           </span>
         </div>
-        {#if treeUi.menu === topic.id}
-          <div class="menu menu-box my-1 ml-6">
-            <button class="menu-item" disabled={index === 0} onclick={() => reorder(topic.id, "up")}><ArrowUp size={15} /> {t("tree.moveUp")}</button>
-            <button class="menu-item" disabled={index === topics.length - 1} onclick={() => reorder(topic.id, "down")}><ArrowDown size={15} /> {t("tree.moveDown")}</button>
-            <button class="menu-item" onclick={() => choose("move", topic)}><FolderInput size={15} /> {t("tree.move")}</button>
-            <button class="menu-item" onclick={() => choose("merge", topic)}><Merge size={15} /> {t("tree.merge")}</button>
-            <button class="menu-item text-bad!" onclick={() => choose("delete", topic)}><Trash size={15} /> {t("tree.delete")}</button>
-          </div>
-        {/if}
       {/if}
       {#if treeUi.input?.id === topic.id && treeUi.input.kind === "add"}
         <div class="ml-4">

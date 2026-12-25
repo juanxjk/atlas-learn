@@ -4,9 +4,8 @@ import { loadCollapsed, saveCollapsed } from "./treeCollapsed";
 // Which sidebar row is being renamed, getting a subtopic or showing a menu, and which topics are folded.
 export const treeUi = $state({
   input: null as { id: number; kind: "rename" | "add" } | null,
-  menu: null as number | null,
-  /** The topic whose right-click menu is open, and where. */
-  context: null as { id: number; anchor: Anchor } | null,
+  /** The topic whose menu is open, where, and the button it came from, if any. */
+  context: null as { id: number; anchor: Anchor; opener?: HTMLElement } | null,
   /** The topic being moved by its arrows. */
   moving: null as number | null,
   profile: "",
@@ -15,7 +14,6 @@ export const treeUi = $state({
 
 export function closeTreeUi() {
   treeUi.input = null;
-  treeUi.menu = null;
   treeUi.context = null;
 }
 

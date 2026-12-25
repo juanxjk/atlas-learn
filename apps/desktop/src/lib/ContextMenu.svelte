@@ -29,6 +29,12 @@
   } = $props();
 
   let menu: HTMLDivElement;
+
+  // Drawn in the body: no list that scrolls or clips, and no transformed box, can hold it.
+  const float = (node: HTMLElement) => {
+    document.body.appendChild(node);
+    return () => node.remove();
+  };
   const enabled = () => [...menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
   const focus = (item: HTMLElement | undefined) => item?.focus({ preventScroll: true });
 
@@ -68,7 +74,10 @@
 
   /** A press or a scroll anywhere else closes the menu; the focus goes where the user put it. */
   function outside(event: Event) {
-    if (!menu.contains(event.target as Node)) close(false);
+    const target = event.target as Element;
+    // The button that opened it closes it with its own click.
+    const opener = event.type === "pointerdown" && target.closest?.('[aria-haspopup="menu"][aria-expanded="true"]');
+    if (!menu.contains(target) && !opener) close(false);
   }
 </script>
 
@@ -80,27 +89,31 @@
   onblur={() => close(false)}
 />
 
-<div
-  bind:this={menu}
-  class="menu-box fixed z-40 max-h-[calc(100vh-1rem)] max-w-[calc(100vw-1rem)] min-w-48 overflow-y-auto text-[.9rem]"
-  role="menu"
-  aria-label={label}
-  tabindex="-1"
-  onmousedown={(e) => e.preventDefault()}
-  oncontextmenu={(e) => e.preventDefault()}
->
-  {#each entries as entry (entry.label)}
-    {#if entry.divided}<div class="mx-1 my-1 flex-none border-t border-line" role="separator"></div>{/if}
-    <button
-      class={["menu-item flex-none whitespace-nowrap focus:bg-accent/10", entry.danger && "text-bad!"]}
-      role="menuitem"
-      tabindex="-1"
-      disabled={entry.disabled}
-      onpointermove={(e) => focus(e.currentTarget)}
-      onclick={entry.run}
-    >
-      <entry.icon size={15} class="flex-none" />
-      {entry.label}
-    </button>
-  {/each}
+<!-- The wrapper stays where Svelte put it; only the menu inside moves to the body. -->
+<div class="contents">
+  <div
+    bind:this={menu}
+    {@attach float}
+    class="menu-box fixed z-40 max-h-[calc(100vh-1rem)] max-w-[calc(100vw-1rem)] min-w-48 overflow-y-auto text-[.9rem]"
+    role="menu"
+    aria-label={label}
+    tabindex="-1"
+    onmousedown={(e) => e.preventDefault()}
+    oncontextmenu={(e) => e.preventDefault()}
+  >
+    {#each entries as entry (entry.label)}
+      {#if entry.divided}<div class="mx-1 my-1 flex-none border-t border-line" role="separator"></div>{/if}
+      <button
+        class={["menu-item flex-none whitespace-nowrap focus:bg-accent/10", entry.danger && "text-bad!"]}
+        role="menuitem"
+        tabindex="-1"
+        disabled={entry.disabled}
+        onpointermove={(e) => focus(e.currentTarget)}
+        onclick={entry.run}
+      >
+        <entry.icon size={15} class="flex-none" />
+        {entry.label}
+      </button>
+    {/each}
+  </div>
 </div>
