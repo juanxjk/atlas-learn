@@ -360,24 +360,18 @@ pub fn is_plain_file(path: &Path) -> bool {
 /// Checks a folder the user points at before it is used as a profile. Its database never went
 /// through import validation, so it is opened read-only with the schema not trusted.
 pub fn check_foreign(folder: &Path) -> Result<Manifest> {
-    check_folder(folder, true)
+    check_folder(folder)
 }
 
-/// The same checks without the schema's: for a folder this app already lists, whose recovery
-/// must never set it aside and put an old copy in its place.
-pub(crate) fn check_recovered(folder: &Path) -> Result<Manifest> {
-    check_folder(folder, false)
-}
-
-fn check_folder(folder: &Path, strict: bool) -> Result<Manifest> {
-    if strict && fs::symlink_metadata(folder.join(crate::backup::BACKUP_FILE)).is_ok() {
+fn check_folder(folder: &Path) -> Result<Manifest> {
+    if fs::symlink_metadata(folder.join(crate::backup::BACKUP_FILE)).is_ok() {
         return Err(Error::Rejected(
             "that folder is a backup; use Restore a backup".into(),
         ));
     }
     let manifest = read_manifest(folder)?
         .ok_or_else(|| Error::Rejected("that folder does not hold a profile".into()))?;
-    check_database(folder, strict)?;
+    check_database(folder, true)?;
     Ok(manifest)
 }
 

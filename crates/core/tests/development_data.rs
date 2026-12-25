@@ -433,3 +433,96 @@ fn a_folder_with_a_cut_off_change_is_refused_in_words() {
 
     assert!(message(folder.store().add_folder(&outside)).contains("unfinished change"));
 }
+
+/// Bo's folder ends up holding what is Ana's, by hand or by a sync tool.
+#[test]
+fn another_profiles_folder_is_not_backed_up_moved_or_written() {
+    let folder = Folder::new();
+    let (mut session, ana) = two_profiles(&folder);
+    let bo = session.create("Bo").unwrap();
+    let manifest = folder.profile(&bo).join(pf::MANIFEST_FILE);
+    fs::copy(folder.profile(&ana).join(pf::MANIFEST_FILE), &manifest).unwrap();
+    let theirs = fs::read(&manifest).unwrap();
+    let target = folder.0.join("elsewhere");
+    fs::create_dir(&target).unwrap();
+
+    let store = folder.store();
+    assert!(message(store.back_up(&bo, &target, "0.1.0", NOW)).contains("another profile"));
+    let moved = session.set_folder(&bo, Some(&target), FolderMode::Move, NOW);
+    assert!(message(moved).contains("another profile"));
+    session.rename(&bo, "Bob").unwrap();
+
+    assert_eq!(fs::read_dir(&target).unwrap().count(), 0);
+    assert_eq!(fs::read(&manifest).unwrap(), theirs);
+}
+
+#[test]
+fn a_used_folder_of_an_unlisted_profile_still_opens_the_next_time() {
+    let folder = Folder::new();
+    let (mut session, ana) = two_profiles(&folder);
+    let other = folder.0.join("other");
+    let theirs = pf::Manifest {
+        version: pf::VERSION,
+        id: "eeeeeeeeeeeeeeee".into(),
+        name: "Elsewhere".into(),
+    };
+    pf::create_layout(&other, &theirs).unwrap();
+    drop(Db::open(&other.join(pf::DB_FILE)).unwrap());
+
+    session
+        .set_folder(&ana, Some(&other), FolderMode::Use, NOW)
+        .unwrap();
+    drop(session);
+
+    folder.store().open(&ana, NOW).unwrap();
+}
+
+/// `chflags` is what makes replacing one file fail without making its folder read-only.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_copy_whose_new_id_cannot_be_written_is_not_listed() {
+    let folder = Folder::new();
+    let (session, ana) = two_profiles(&folder);
+    drop(session);
+    let copy = folder.0.join("copy");
+    fs::create_dir(&copy).unwrap();
+    for name in [pf::DB_FILE, pf::MANIFEST_FILE] {
+        fs::copy(folder.profile(&ana).join(name), copy.join(name)).unwrap();
+    }
+    let manifest = copy.join(pf::MANIFEST_FILE);
+    let flag = |value: &str| {
+        let status = std::process::Command::new("chflags")
+            .arg(value)
+            .arg(&manifest)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    };
+    let store = folder.store();
+    let before = store.load().unwrap().profiles.len();
+
+    flag("uchg");
+    let added = store.add_folder(&copy);
+    flag("nouchg");
+
+    assert!(added.is_err());
+    assert_eq!(store.load().unwrap().profiles.len(), before);
+}
+
+#[test]
+fn a_rebuilt_list_takes_back_a_profile_with_a_damaged_database() {
+    let folder = Folder::new();
+    let (session, ana) = two_profiles(&folder);
+    drop(session);
+    let own = folder.profile(&ana);
+    for suffix in ["-wal", "-shm"] {
+        let _ = fs::remove_file(own.join(format!("{}{suffix}", pf::DB_FILE)));
+    }
+    fs::write(own.join(pf::DB_FILE), [7u8; 4096]).unwrap();
+    folder.lose_the_list();
+
+    let store = folder.store();
+    assert!(store.load().unwrap().profiles.iter().any(|p| p.id == ana));
+    assert!(store.open(&ana, NOW).is_err());
+    assert_eq!(fs::read(own.join(pf::DB_FILE)).unwrap(), [7u8; 4096]);
+}
