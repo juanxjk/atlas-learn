@@ -122,7 +122,7 @@ pub(crate) fn peek_version(database: &Path) -> Option<i64> {
 }
 
 /// `user_version` as the header of a SQLite file holds it.
-fn header_version(database: &Path) -> Option<i64> {
+pub(crate) fn header_version(database: &Path) -> Option<i64> {
     use std::io::Read;
     let mut header = [0u8; 64];
     open_plain(database).ok()??.read_exact(&mut header).ok()?;

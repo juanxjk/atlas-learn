@@ -69,6 +69,9 @@ impl AppDb {
         if let Some(folder) = path.parent() {
             std::fs::create_dir_all(folder)?;
         }
+        if crate::db::refuse_cut_off(path, VERSION).is_some() {
+            return Err(newer());
+        }
         let mut conn = Connection::open(path)?;
         // Long, because another copy may hold the lock while it sets the list up.
         conn.busy_timeout(Duration::from_secs(60))?;

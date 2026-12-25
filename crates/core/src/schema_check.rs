@@ -132,7 +132,15 @@ fn rules(sql: &str) -> (Vec<String>, bool) {
         }
         checks.push(format!("{body:?}"));
     }
+    checks.sort();
     (checks, conflict)
+}
+
+fn autoincrements(sql: &str) -> usize {
+    tokens(sql)
+        .iter()
+        .filter(|t| matches!(t, Token::Word(w) if w == "autoincrement"))
+        .count()
 }
 
 type Column = (String, i64, Option<String>, i64, i64);
@@ -283,9 +291,11 @@ pub(crate) fn check(conn: &Connection) -> Result<()> {
             continue;
         }
         let known_sql = tables[name].sql.as_deref().unwrap_or_default();
-        let (checks, conflict) = rules(object.sql.as_deref().ok_or_else(unexpected)?);
-        let (allowed, _) = rules(known_sql);
-        if conflict || checks.iter().any(|c| !allowed.contains(c)) {
+        let sql = object.sql.as_deref().ok_or_else(unexpected)?;
+        let (checks, conflict) = rules(sql);
+        let (wanted_checks, _) = rules(known_sql);
+        // The same rules: a missing one lets in what the app relies on never being there.
+        if conflict || checks != wanted_checks || autoincrements(sql) != autoincrements(known_sql) {
             return Err(unexpected());
         }
         let has = columns(conn, name)?;

@@ -883,7 +883,13 @@ impl Profiles {
                 "the profile's folder belongs to another profile".into(),
             ));
         }
-        let mut db = Db::open(&file)?;
+        // Every other profile was set up before it was listed. The default one is set up when first
+        // opened, which may have been cut off.
+        let mut db = if profile.id == DEFAULT_ID && profile.folder.is_none() {
+            Db::open(&file)?
+        } else {
+            Db::open_existing(&file)?
+        };
         if profile.id == DEFAULT_ID {
             db.seed_if_empty(now)?;
         }

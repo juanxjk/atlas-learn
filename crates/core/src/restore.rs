@@ -513,8 +513,12 @@ impl Profiles {
                 if !unfinished {
                     continue;
                 }
-                // A restored profile that still has its mark, since written by a newer version.
-                if !staged && profile_folder::holds_newer(&path) {
+                // A restored profile that still has its mark, since written by a newer version, or
+                // data of a development build, which is always left as it is.
+                if !staged
+                    && (profile_folder::holds_newer(&path)
+                        || profile_folder::holds_development(&path))
+                {
                     continue;
                 }
                 // Not `profile_folder::lock`, which would make a folder that has just gone.

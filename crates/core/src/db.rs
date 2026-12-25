@@ -55,6 +55,20 @@ fn refuse_version(conn: &Connection, version: i64) -> Result<()> {
     })
 }
 
+/// Refuses, without opening it, a database whose last change was cut off and whose header already
+/// says it is not this build's: opening it would roll the change back, which writes the file. Only
+/// with a journal, since otherwise the header can be older than what a write-ahead log holds.
+pub(crate) fn refuse_cut_off(path: &Path, current: i64) -> Option<i64> {
+    let mut journal = path.as_os_str().to_owned();
+    journal.push("-journal");
+    if !std::fs::metadata(journal).is_ok_and(|m| m.len() > 0) {
+        return None;
+    }
+    let version = crate::profile_folder::header_version(path)?;
+    (version > current || (current == SCHEMA_VERSION && is_development(version)))
+        .then_some(version)
+}
+
 pub(crate) const SCHEMA: &str = "
 CREATE TABLE topics (
   id INTEGER PRIMARY KEY,
@@ -292,7 +306,24 @@ pub struct Db {
 
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
-        Self::init(Connection::open(path)?)
+        Self::open_file(path, true)
+    }
+
+    /// Opens a database that was set up before: an empty one is not set up again, which would
+    /// pass a lost profile off as a new one.
+    pub(crate) fn open_existing(path: &Path) -> Result<Self> {
+        Self::open_file(path, false)
+    }
+
+    fn open_file(path: &Path, may_create: bool) -> Result<Self> {
+        if let Some(version) = refuse_cut_off(path, SCHEMA_VERSION) {
+            return Err(if version > SCHEMA_VERSION {
+                crate::profile_folder::newer()
+            } else {
+                development_build()
+            });
+        }
+        Self::init(Connection::open(path)?, may_create)
     }
 
     /// Opens a database that already exists, for a program that runs beside the app (the MCP
@@ -301,6 +332,13 @@ impl Db {
     /// it is checked once and its schema is not trusted to run functions.
     pub fn open_shared(path: &Path) -> Result<Self> {
         use rusqlite::OpenFlags;
+        if let Some(version) = refuse_cut_off(path, SCHEMA_VERSION) {
+            return Err(if version > SCHEMA_VERSION {
+                crate::profile_folder::newer()
+            } else {
+                development_build()
+            });
+        }
         let conn = Connection::open_with_flags(
             path,
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -363,10 +401,10 @@ impl Db {
     }
 
     pub fn in_memory() -> Result<Self> {
-        Self::init(Connection::open_in_memory()?)
+        Self::init(Connection::open_in_memory()?, true)
     }
 
-    fn init(conn: Connection) -> Result<Self> {
+    fn init(conn: Connection, may_create: bool) -> Result<Self> {
         conn.busy_timeout(Duration::from_secs(5))?;
         // A profile folder can come from elsewhere. Its schema is never trusted to run functions, and
         // defensive mode blocks the ways a crafted file could damage itself or the process.
@@ -375,6 +413,17 @@ impl Db {
         // Before anything that writes, the change of journal mode included.
         let found: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
         refuse_version(&conn, found)?;
+        // Version 0 is a new file, or one whose setting up was cut off, and holds nothing. Asked
+        // in one statement, so another program setting it up meanwhile is not read halfway.
+        let (version, objects): (i64, i64) = conn.query_row(
+            "SELECT user_version, (SELECT count(*) FROM sqlite_schema) FROM pragma_user_version",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        if version == 0 && (objects > 0 || !may_create) {
+            leave_untouched(&conn)?;
+            return Err(crate::schema_check::unexpected());
+        }
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;

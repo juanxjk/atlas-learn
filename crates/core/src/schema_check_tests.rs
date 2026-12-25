@@ -92,6 +92,15 @@ fn anything_the_app_did_not_write_is_refused() {
                 "position INTEGER NOT NULL DEFAULT (length(zeroblob(9)))",
             ),
         ),
+        (
+            "missing check",
+            changed(" CHECK (length(hid) BETWEEN 4 AND 16)", ""),
+        ),
+        (
+            "missing second check",
+            changed(" CHECK (source IN ('fetched', 'pasted'))", ""),
+        ),
+        ("missing autoincrement", changed(" AUTOINCREMENT", "")),
         ("missing table", with("DROP TABLE exam_questions;")),
         ("missing index", with("DROP INDEX items_key;")),
         (
