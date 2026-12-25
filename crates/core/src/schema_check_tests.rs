@@ -272,3 +272,25 @@ fn malformed_exam_settings_are_refused() {
         assert!(check(&conn, SCHEMA_VERSION).is_err(), "{to}");
     }
 }
+
+/// SQLite takes `ITEMS` for `items`, so a database that writes it so is the same database.
+#[test]
+fn the_letter_case_of_names_does_not_matter() {
+    let odd = SCHEMA
+        .replace("CREATE TABLE items (", "CREATE TABLE Items (")
+        .replace("CREATE TABLE exam_topics (", "CREATE TABLE Exam_Topics (")
+        .replace(
+            "CREATE INDEX items_trash ON items",
+            "CREATE INDEX Items_Trash ON ITEMS",
+        );
+    assert!(odd.contains("Items_Trash") && odd.contains("Exam_Topics"));
+    check(&database(&odd), SCHEMA_VERSION).unwrap();
+    // The rules for a table still apply to it under another case.
+    let bent = odd.replacen(
+        "  kind TEXT NOT NULL,\n",
+        "  kind TEXT NOT NULL UNIQUE,\n",
+        1,
+    );
+    assert_ne!(bent, odd);
+    assert!(check(&database(&bent), SCHEMA_VERSION).is_err());
+}
