@@ -5,7 +5,7 @@ Topics group study content, for example Engineering > Calculus > Differentials.
 ## Decisions
 
 - Topics form a tree, at most 16 levels deep (`format::MAX_DEPTH`), in imports and in the app.
-- A topic has one parent at most. Tags connect content across branches.
+- A topic has one parent at most. Tags label items, and the filter of a topic matches them among its items. Planned: searching and filtering by tag across all topics.
 - Notes, cards and questions can be attached at any level.
 - Drilling a topic includes everything under it, with questions and cards from all subtopics mixed together.
 - An import that names a missing topic is rejected, listing similar existing paths, unless it explicitly allows creating topics. In the app, the Import screen's check marks a new topic and pressing Import creates it.

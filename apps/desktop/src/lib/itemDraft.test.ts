@@ -19,10 +19,11 @@ describe("item drafts", () => {
     expect(fromDraft(toDraft(question), question)).toStrictEqual(question);
   });
 
-  it("splits tags only once they are edited", () => {
+  it("keeps a stored comma tag whole when others are added, without touching the original", () => {
     const draft = toDraft(card);
-    draft.tags = " x , y,, ";
-    expect(fromDraft(draft, card).tags).toEqual(["x", "y"]);
+    draft.tags.push("x");
+    expect(fromDraft(draft, card).tags).toEqual(["a, b", "c", "x"]);
+    expect(card.tags).toEqual(["a, b", "c"]);
   });
 
   it("leaves a blank explanation out", () => {

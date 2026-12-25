@@ -9,6 +9,7 @@
   import { t } from "./i18n.svelte";
   import { MAX_OPTIONS, MIN_OPTIONS, emptyOption, fromDraft, toDraft } from "./itemDraft";
   import Markdown from "./Markdown.svelte";
+  import TagInput from "./TagInput.svelte";
   import { leave, unsaved } from "./unsaved.svelte";
 
   const api = useApi();
@@ -27,6 +28,7 @@
   const start = item;
   const initial = JSON.stringify(toDraft(start.content));
   let draft = $state(toDraft(start.content));
+  let typedTag = $state("");
   const card = start.content.type === "card";
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
@@ -37,7 +39,7 @@
 
   $effect(() => {
     void unsaved.discards;
-    unsaved.dirty = JSON.stringify(draft) !== initial;
+    unsaved.dirty = JSON.stringify(draft) !== initial || typedTag.trim() !== "";
   });
   $effect(() => () => {
     unsaved.dirty = false;
@@ -123,7 +125,7 @@
       disabled={busy || draft.options.length >= MAX_OPTIONS}
       onclick={() => draft.options.push(emptyOption(draft.options))}><Plus size={15} /> {t("item.addOption")}</button>
   {/if}
-  <label>{t("editor.tags")} <input class="field" type="text" readonly={busy} bind:value={draft.tags} /></label>
+  <div>{t("editor.tags")} <TagInput bind:tags={draft.tags} bind:pending={typedTag} readonly={busy} /></div>
   {#if problem}
     <div role="alert">
       <p class="text-bad">{problem.message}</p>
