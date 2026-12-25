@@ -1,5 +1,3 @@
-import { tick } from "svelte";
-
 // Guards navigation while the editor holds text that has not been saved.
 // `pasted` is text pasted on the Import screen that was not imported: leaving that screen loses it.
 // `importing` is set while pasted text is being imported: leaving does not stop that.
@@ -24,8 +22,6 @@ export const panelPending = () => [...panels].some((panel) => panel.pending());
 /** Stores what the panels hold. False when one could not be stored. */
 export async function storePanels(): Promise<boolean> {
   for (const panel of [...panels]) if (panel.pending() && !(await panel.store())) return false;
-  // An editor counts the stored note as its own unsaved change in an effect, which must run before anything asks.
-  await tick();
   return true;
 }
 

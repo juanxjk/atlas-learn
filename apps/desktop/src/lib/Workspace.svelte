@@ -182,7 +182,7 @@
 
   // Reading the list again closes an editor, so ask first.
   function undoDelete() {
-    const editing = unsaved.dirty || panelPending();
+    const editing = unsaved.dirty;
     leave(() => {
       // Text the user just agreed to discard goes now, so only what is typed afterwards counts.
       if (editing) reloads += 1;

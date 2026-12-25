@@ -10,9 +10,8 @@
   import SquareCode from "@lucide/svelte/icons/square-code";
   import X from "@lucide/svelte/icons/x";
   import { onDestroy } from "svelte";
-  import { failure, type Failure, type HighlightChange } from "./api";
+  import { failure, type Failure } from "./api";
   import { useApi } from "./context";
-  import { storeHeld, without } from "./heldNotes";
   import { i18n, t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
   import CodeEditor from "./CodeEditor.svelte";
@@ -26,7 +25,7 @@
   import { lateWrite } from "./outside.svelte";
   import TagInput from "./TagInput.svelte";
   import { withTags } from "./tags";
-  import { afterPanels, leave, panelPending, storePanels, unsaved } from "./unsaved.svelte";
+  import { leave, unsaved } from "./unsaved.svelte";
 
   const api = useApi();
 
@@ -43,50 +42,15 @@
   let tags = $state<string[]>(start?.tags ?? []);
   let typedTag = $state("");
   let problem = $state<Failure | null>(null);
-  // The revision the next save is made over: a save that stored the text but not all the held notes is tried again
-  // over the revision it made, so the retry is not refused as a change made elsewhere.
-  let revision = start?.revision ?? 0;
   let busy = $state(false);
-  // The notes and learning statuses given to highlights while editing: stored with the note when it is saved, dropped
-  // when it is cancelled. A later change of a field replaces the earlier one; a field never changed stays out.
-  let draftNotes = $state<Map<string, HighlightChange>>(new Map());
-  function holdNotes(list: HighlightChange[]) {
-    const next = new Map(draftNotes);
-    for (const n of list) {
-      const was = next.get(n.id);
-      next.set(n.id, { id: n.id, note: n.note ?? was?.note, status: n.status ?? was?.status });
-    }
-    draftNotes = next;
-  }
   let editor = $state<EditorView>();
-  /** A highlight made in the preview is an edit of the text in the editor, so it is one step of its undo and the note is saved as usual. */
-  async function changeBody(next: string) {
-    if (!editor) {
-      body = next;
-      return;
-    }
-    const current = editor.state.doc.toString();
-    let from = 0;
-    while (from < current.length && from < next.length && current[from] === next[from]) from++;
-    let end = current.length;
-    let nextEnd = next.length;
-    while (end > from && nextEnd > from && current[end - 1] === next[nextEnd - 1]) {
-      end--;
-      nextEnd--;
-    }
-    editor.dispatch({ changes: { from, to: end, insert: next.slice(from, nextEnd) } });
-    body = next;
-  }
   const uid = $props.id();
   let view = $state<NoteView>(loadNoteView());
   const views: NoteView[] = ["edit", "preview"];
   function show(next: NoteView, focus = false) {
-    // Leaving the preview takes a highlight's panel with it, so its note is stored first.
-    afterPanels(() => {
-      view = next;
-      saveNoteView(next);
-      if (focus) queueMicrotask(() => root.querySelector<HTMLElement>(`#note-tab-${uid}-${next}`)?.focus());
-    });
+    view = next;
+    saveNoteView(next);
+    if (focus) queueMicrotask(() => root.querySelector<HTMLElement>(`#note-tab-${uid}-${next}`)?.focus());
   }
   // The arrow keys move between the two tabs, as the tab pattern asks: the tabs are stacked, and Left and Right work too.
   function tabKey(event: KeyboardEvent) {
@@ -124,7 +88,7 @@
   const initial = JSON.stringify([title, body, tags]);
   $effect(() => {
     void unsaved.discards;
-    unsaved.dirty = JSON.stringify([title, body, tags]) !== initial || draftNotes.size > 0 || withTags(tags, typedTag).length !== tags.length;
+    unsaved.dirty = JSON.stringify([title, body, tags]) !== initial || withTags(tags, typedTag).length !== tags.length;
   });
   $effect(() => () => {
     unsaved.dirty = false;
@@ -153,8 +117,6 @@
 
   async function save() {
     if (busy) return;
-    // A note typed in a highlight's panel is part of what is saved.
-    if (panelPending() && (!(await storePanels()) || busy || left)) return;
     const refocus = keepFocus();
     busy = true;
     problem = null;
@@ -163,24 +125,13 @@
     // A title left empty is made from the note, so saving never fails for want of one.
     const name = noteTitle(title, body, t("note.untitled"));
     try {
-      if (start) {
-        const text = body;
-        revision = await api.updateNote(start.id, revision, name, text, tags);
-        // The text names the notes' ids now, so the notes are stored after it. Each part stored leaves what is held, so
-        // after a failure the editor stays open with the rest, and Save tries again.
-        await storeHeld(
-          draftNotes,
-          text,
-          (part) => api.setHighlightNotes(start.id, part),
-          (part) => (draftNotes = without(draftNotes, part)),
-        );
-      }
+      if (start) await api.updateNote(start.id, start.revision, name, body, tags);
       else await api.createNote(topic, name, body, tags);
       if (left) return lateWrite();
       unsaved.dirty = false;
       close(true);
     } catch (e) {
-      // Part of it may be stored.
+      // It may have been stored.
       if (left) return lateWrite();
       problem = failure(e);
     }
@@ -242,7 +193,7 @@
     class:hidden={view !== "preview"}
     tabindex="0"
     class="note-preview max-h-[60vh] min-h-[16rem] overflow-auto rounded-md border border-dashed border-line pl-3"
-  >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} change={changeBody} {draftNotes} onNotes={holdNotes} />{/if}</div>
+  >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} readonly />{/if}</div>
   </div>
   <TagInput bind:tags bind:pending={typedTag} readonly={busy} />
   </div>

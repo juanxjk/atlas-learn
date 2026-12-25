@@ -29,6 +29,7 @@ pre { white-space: pre-wrap; font-size: .85rem; }
    tokens, so a highlight looks the same in every theme. Without a chosen color it is a pale indigo. Only one with a note
    has an underline, so the line also tells which ones carry a note. */
 .md mark.hl { --hl: #4f46e5; --tint: #d8d6f9; background: var(--tint); color: #14171f; border-radius: 2px; cursor: pointer; }
+.hl-readonly .md mark.hl { cursor: default; }
 .md mark.hl[data-note] { border-bottom: 2px solid var(--hl); }
 /* A chosen color: a bright Tailwind 300 fill, and the 500 shade for the lines. The status stays in the underline, so
    the color is never the only cue. */

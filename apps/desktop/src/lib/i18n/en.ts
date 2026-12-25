@@ -801,7 +801,6 @@ export const en = {
   "phrases.filter": "Filter highlights",
   "phrases.mergeWarn": "Highlights with a note, status or card that would be lost: {count}. Paint over anyway?",
   "phrases.confirmShort": "Confirm",
-  "phrases.saveNoteFirst": "Save the note before adding notes to highlights.",
   "phrases.noteDropped": "The highlight changed, so the note you typed was not kept.",
   "phrases.every": "Highlight all ({count})",
   "phrases.everyTitle": "Highlight every place these words appear in the note",

@@ -33,7 +33,6 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
 };
 
 const BODY = "==cup== and tea\n\n```lua\nprint(1)\n```\n\n```python\nprint(2)\n```";
-const mac = navigator.platform.startsWith("Mac");
 const mounted: ReturnType<typeof mount>[] = [];
 let stored: Item[] = [];
 const note = (id: number, body: string) => ({ id, revision: 1, learned_at: null, content: { type: "note", title: `Note ${id}`, body, tags: [] } }) as unknown as Item;
@@ -72,10 +71,10 @@ async function browse(props: { openScratchpad?: (code: unknown) => void } = {}) 
   await settle();
   return target;
 }
-async function editor(close: (saved: boolean) => void = () => {}) {
+async function editor(body: string) {
   localStorage.setItem(NOTE_VIEW_KEY, "preview");
   const target = root();
-  mounted.push(mount(NoteEditor, { target, props: { topic: 1, note: { id: 1, revision: 1, title: "Note 1", body: BODY, tags: [] }, close } }));
+  mounted.push(mount(NoteEditor, { target, props: { topic: 1, note: { id: 1, revision: 1, title: "Note 1", body, tags: [] }, close: () => {} } }));
   await settle();
   return target;
 }
@@ -94,7 +93,6 @@ const key = (on: Element | Document, name: string, init: KeyboardEventInit = {})
   on.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }));
   flushSync();
 };
-const save = (on: Element) => key(on, "s", mac ? { metaKey: true } : { ctrlKey: true });
 const written = () => api.setHighlightNotes.mock.calls.flatMap(([, list]) => list as HighlightChange[]).filter((n) => n.note);
 /** The note went to the database under the id that the stored text gives the highlight. */
 function expectStored(text = "hot") {
@@ -105,54 +103,49 @@ function expectStored(text = "hot") {
   expect(storedBody().replace(`{id=${id}}`, "")).toBe(BODY);
 }
 const openButtons = (target: ParentNode) => [...target.querySelectorAll<HTMLButtonElement>('[data-part="open"]')];
-const tab = (target: ParentNode, id: string) => target.querySelector<HTMLButtonElement>(`[id^="note-tab-"][id$="-${id}"]`)!;
 const failing = () => api.updateNote.mockRejectedValue({ code: "conflict", message: "no", details: [] });
 
-describe("the note editor with a note typed in a highlight's panel", () => {
-  it("saves it with the keyboard", async () => {
-    const close = vi.fn();
-    const target = await editor(close);
-    await type(target);
-    save(field(target)!);
-    await settle();
-    expectStored();
-    expect(close).toHaveBeenCalledWith(true);
+describe("the note editor's preview", () => {
+  const source = "==cup=={blue id=aaaaaaaa} and ==tea== and milk";
+
+  it("shows highlights, colors, notes and statuses", async () => {
+    api.highlightNotes.mockImplementation(async () => [{ id: "aaaaaaaa", note: "hot", status: "known" }]);
+    const target = await editor(source);
+    const mark = target.querySelector<HTMLElement>("mark.hl")!;
+    expect(mark.dataset.color).toBe("blue");
+    expect(mark.hasAttribute("data-note")).toBe(true);
+    expect(mark.dataset.status).toBe("known");
+    mark.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    expect(target.querySelector("[role=tooltip]")?.textContent).toContain("hot");
   });
 
-  it("stays open, with what was typed, when the note cannot be saved", async () => {
-    const close = vi.fn();
-    const target = await editor(close);
-    await type(target);
-    // The editor holds the note until its text is saved, so the failure is the save's.
-    failing();
-    save(field(target)!);
+  it("offers nothing that makes, changes or removes one", async () => {
+    const target = await editor(source);
+    const preview = target.querySelector<HTMLElement>("[id^=note-panel-][id$=-preview]")!;
+    expect(preview.querySelectorAll("button")).toHaveLength(0);
+    const region = preview.querySelector<HTMLElement>("[role=region]")!;
+    const walker = document.createTreeWalker(region, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode() as Text;
+    while (!text.data.includes("milk")) text = walker.nextNode() as Text;
+    const range = document.createRange();
+    range.setStart(text, text.data.indexOf("milk"));
+    range.setEnd(text, text.data.indexOf("milk") + 4);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    region.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    document.dispatchEvent(new Event("selectionchange"));
+    for (const name of ["h", "n", "l", "k", "w", "Delete"]) key(region, name);
+    const mark = preview.querySelector<HTMLElement>("mark.hl")!;
+    window.getSelection()!.removeAllRanges();
+    mark.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    mark.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true }));
     await settle();
-    expect(close).not.toHaveBeenCalled();
-    expect(written()).toEqual([]);
-    expect(unsaved.dirty).toBe(true);
-  });
-
-  it("keeps it when the arrow keys go back to Edit", async () => {
-    const close = vi.fn();
-    const target = await editor(close);
-    await type(target);
-    key(tab(target, "preview"), "ArrowUp");
-    await settle();
-    expect(field(target)).toBeNull();
-    expect(unsaved.dirty).toBe(true);
-    save(target.querySelector(".cm-content")!);
-    await settle();
-    expectStored();
-  });
-
-  it("asks before it is left, as the note is then an unsaved change", async () => {
-    const target = await editor();
-    await type(target);
-    const action = vi.fn();
-    leave(action);
-    await settle();
-    expect(action).not.toHaveBeenCalled();
-    expect(unsaved.pending).toBe(action);
+    expect(preview.querySelector(".phrase-toolbar")).toBeNull();
+    expect(preview.querySelectorAll("mark.hl")).toHaveLength(2);
+    expect(panelPending()).toBe(false);
+    expect(unsaved.dirty).toBe(false);
+    expect(api.setHighlightNotes).not.toHaveBeenCalled();
   });
 });
 
@@ -247,13 +240,6 @@ describe("closing the window with a note typed in a highlight's panel", () => {
     await type(target);
     expect(await close()).not.toHaveBeenCalled();
     expectStored();
-  });
-
-  it("stores it in the editor and asks about the editor", async () => {
-    const target = await editor();
-    await type(target);
-    expect(await close()).toHaveBeenCalled();
-    expect(losses()).toEqual(["editor"]);
   });
 
   it("asks when it cannot be stored; Escape keeps the text and closing anyway works", async () => {

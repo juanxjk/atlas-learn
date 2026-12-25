@@ -801,7 +801,6 @@ export const es: Record<Entry, string> = {
   "phrases.filter": "Filtrar resaltados",
   "phrases.mergeWarn": "Resaltados con nota, estado o tarjeta que se perderán: {count}. ¿Pintar encima de todos modos?",
   "phrases.confirmShort": "Confirmar",
-  "phrases.saveNoteFirst": "Guarda la nota antes de añadir notas a los resaltados.",
   "phrases.noteDropped": "El resaltado cambió, así que la nota que escribiste no se guardó.",
   "phrases.every": "Resaltar todos ({count})",
   "phrases.everyTitle": "Resalta todos los lugares de la nota en que aparecen estas palabras",

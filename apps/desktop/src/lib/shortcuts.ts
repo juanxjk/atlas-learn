@@ -13,14 +13,11 @@ export type Surroundings = {
   control: boolean;
   /** A dialog or a menu is open. */
   overlay: boolean;
-  /** The only one open is the toolbar or panel of a highlight, which Save works over. */
-  highlightOnly?: boolean;
 };
 
 const FIELDS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor';
 const CONTROLS = 'button, a[href], summary, [role="button"], [tabindex]:not([tabindex="-1"])';
-const DIALOGS = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], .menu';
-const OVERLAYS = `${DIALOGS}, .phrase-toolbar`;
+const OVERLAYS = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], .menu, .phrase-toolbar';
 
 export function surroundings(target: EventTarget | null, page: Document = document): Surroundings {
   const element = target instanceof Element ? target : null;
@@ -28,7 +25,6 @@ export function surroundings(target: EventTarget | null, page: Document = docume
     typing: !!element?.closest(FIELDS),
     control: !!element?.closest(CONTROLS),
     overlay: !!page.querySelector(OVERLAYS),
-    highlightOnly: !page.querySelector(DIALOGS),
   };
 }
 
@@ -87,9 +83,8 @@ export function editorKey(
   around: Surroundings & { inside: boolean },
 ): "save" | "cancel" | null {
   if (event.repeat || event.isComposing || event.defaultPrevented) return null;
-  const chord = isSaveChord(event, state.mac);
-  if (state.busy || (around.overlay && !(chord && around.highlightOnly))) return null;
-  if (chord) return around.inside || !around.typing ? "save" : null;
+  if (around.overlay || state.busy) return null;
+  if (isSaveChord(event, state.mac)) return around.inside || !around.typing ? "save" : null;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return null;
   return event.key === "Escape" && !around.typing ? "cancel" : null;
 }

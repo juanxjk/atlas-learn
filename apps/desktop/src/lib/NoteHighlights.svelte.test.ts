@@ -270,22 +270,6 @@ describe("the panel of a highlight", () => {
     expect(lastBody()).toBe("A ==cup of tea== please");
   });
 
-  it("does not store a note for a note that is not saved yet", async () => {
-    const target = await open("A ==cup== please", null);
-    expect([...target.querySelectorAll("button")].some((b) => b.title.startsWith("Highlight and add a note"))).toBe(false);
-    mark(target).click();
-    flushSync();
-    const field = toolbar(target)!.querySelector<HTMLInputElement>("input")!;
-    field.value = "x";
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    named(target, "Save").click();
-    await settle();
-    expect(api.setHighlightNotes).not.toHaveBeenCalled();
-    expect(change.mock.calls).toEqual([]);
-    expect(target.textContent).toContain("Save the note before adding notes");
-  });
-
   it("changes the color and removes the highlight", async () => {
     api.highlightNotes.mockImplementation(async () => [{ id: "abcd1234", note: "n" }]);
     const target = await open("A ==cup of tea=={id=abcd1234} please");
@@ -381,26 +365,6 @@ describe("what the review found", () => {
     expect(marks[0].hasAttribute("data-note")).toBe(true);
     expect(marks[1].hasAttribute("data-note")).toBe(false);
     expect(marks[2].hasAttribute("data-note")).toBe(false);
-  });
-
-  it("holds the notes of a draft until the editor stores them", async () => {
-    const held: { id: string; note?: string }[][] = [];
-    const target = document.body.appendChild(document.createElement("div"));
-    const props = $state({ source: "A ==cup==", itemId: 5, change: async (b: string) => void (props.source = b), draftNotes: new Map<string, { id: string; note?: string }>(), onNotes: (l: { id: string; note?: string }[]) => void held.push(l) });
-    mounted.push(mount(NoteHighlights, { target, props }));
-    await settle();
-    flushSync();
-    mark(target).click();
-    flushSync();
-    const field = toolbar(target)!.querySelector<HTMLInputElement>("input")!;
-    field.value = "draft note";
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    named(target, "Save").click();
-    await settle();
-    // Nothing stored: the editor holds it.
-    expect(api.setHighlightNotes).not.toHaveBeenCalled();
-    expect(held.at(-1)).toEqual([{ id: expect.stringMatching(/^[a-z0-9]{8}$/), note: "draft note" }]);
   });
 
   it("Undo brings back a note that was cleared", async () => {
@@ -879,26 +843,6 @@ describe("learning status", () => {
     expect(lastBody()).toBe(`==hot=={id=aaaa1111} ==tea=={id=${second}}`);
     expect(written()).toEqual([{ id: second, status: "study" }]);
   });
-
-  it("holds a status set in the editor's preview until the note is saved", async () => {
-    const held: { id: string; status?: string }[][] = [];
-    const target = document.body.appendChild(document.createElement("div"));
-    const props = $state({ source: "A ==cup==", itemId: 5, change: async (b: string) => void (props.source = b), draftNotes: new Map<string, { id: string; status?: "" | "study" | "known" }>(), onNotes: (l: { id: string; status?: string }[]) => void held.push(l) });
-    mounted.push(mount(NoteHighlights, { target, props }));
-    await settle();
-    flushSync();
-    selectText(target, "cup");
-    named(target, "To learn").click();
-    await settle();
-    expect(api.setHighlightNotes).not.toHaveBeenCalled();
-    expect(held.at(-1)).toEqual([{ id: expect.stringMatching(/^[a-z0-9]{8}$/), status: "study" }]);
-  });
-
-  it("offers no status for a note that is not saved yet", async () => {
-    const target = await open("A cup of tea.", null);
-    selectText(target, "cup");
-    expect(toolbar(target)!.textContent).not.toContain("To learn");
-  });
 });
 
 describe("cards from the list", () => {
@@ -942,16 +886,6 @@ describe("cards from the list", () => {
     await settle();
     flushSync();
     expect(document.body.textContent).not.toContain("Cards from highlighted words");
-  });
-
-  it("offers no cards in the editor's draft", async () => {
-    const target = document.body.appendChild(document.createElement("div"));
-    const props = $state({ source: "A ==cup==", itemId: 5, change: async (b: string) => void (props.source = b), draftNotes: new Map(), onNotes: () => {} });
-    mounted.push(mount(NoteHighlights, { target, props }));
-    await settle();
-    flushSync();
-    openList(target);
-    expect(document.querySelector("dialog")!.textContent).not.toContain("Make cards");
   });
 });
 
@@ -1519,12 +1453,5 @@ describe("a note typed in a highlight's panel is never dropped", () => {
     await drag(target, "tea");
     await click(named(target, "Highlight"));
     expect(host.source).toContain("==tea==");
-  });
-
-  it("is not asked for on a note that is not saved yet", async () => {
-    const target = await open("==cup== and tea", null);
-    await press(target, 0);
-    expect(field(target)!.readOnly).toBe(true);
-    expect(toolbar(target)!.textContent).toContain("Save the note before");
   });
 });
