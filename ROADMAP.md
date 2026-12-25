@@ -8,7 +8,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 
 ## Version 0.1
 
-- [ ] Automatic checks pass on Linux, Windows and macOS
+- [x] Automatic checks pass on Linux, Windows and macOS
 - [ ] First tested downloads for Linux, Windows and macOS
 - [x] Help guides for every feature
 - [x] Call challenges "Coding challenges" throughout the app and help, so the name is clear
