@@ -23,6 +23,14 @@ git merge --no-ff <branch> -m "feat: merge <what> into dev"
 
 Always `--no-ff`, so the feature stays visible as one merge (see earlier merges with `git log --merges --oneline`). Add no AI attribution line. On a conflict, stop and show the user; do not resolve content conflicts by guessing.
 
+Every commit that would be pushed must be signed. After the merge, this must print nothing:
+
+```sh
+git rev-list dev --not --remotes | while read c; do git cat-file commit $c | sed '/^$/q' | grep -q '^gpgsig' || echo "unsigned: $c"; done
+```
+
+If it prints a commit, do not report the branch as landed: tell the user (see `semantic-commit`).
+
 ## 3. Run the full CI set on the merged result
 
 The same commands as `.github/workflows/checks.yml`, on `dev` after the merge:

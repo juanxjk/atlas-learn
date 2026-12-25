@@ -34,5 +34,6 @@ Example: `feat(core): validate multiple-choice questions`
 ## Amending and history
 
 - Do not push unless asked.
+- Never bypass commit signing (`--no-gpg-sign`, `commit.gpgsign=false`): the remote rejects unsigned commits. `git commit-tree` ignores `commit.gpgsign`, so always give it `-S`. If signing fails, stop and tell the user.
 - Amending is allowed only for a commit that has not been pushed, as `create-plan` describes for rework found before the next item starts. Check with `git status` (ahead of its upstream) or `git branch -r --contains HEAD` (empty means not pushed).
 - Never rewrite pushed history: no amend, rebase, reset or force-push of commits that are on a remote. Fix them with a new commit or `git revert`.
