@@ -105,4 +105,39 @@ describe("highlighting next to addresses", () => {
     expect(paintEvery(long, "tea").ok).toBe(true);
     expect(performance.now() - start).toBeLessThan(1500);
   });
+
+  const shownText = (s: string) => Object.assign(document.createElement("div"), { innerHTML: render(s) }).textContent;
+
+  it.each([
+    ["詳細はhttps://a.com", "==詳細は==https://a.com"],
+    ["看https://a.com", "==看==https://a.com"],
+    ["詳しくはHTTP://a.com を", "==詳しくは==HTTP://a.com ==を=="],
+    ["**詳細は**https://a.com", "==**詳細は**==https://a.com"],
+    ["**Link:**https://a.com now", "==**Link:**==https://a.com ==now=="],
+    ["**詳細：**https://a.com", "==**詳細：**==https://a.com"],
+    ["**Link:** https://a.com now", "**==Link:==** https://a.com ==now=="],
+    ["see **Link:** https://a.com", "==see== **==Link:==** https://a.com"],
+    ["a **(x)** https://a.com", "==a== **==(x)==** https://a.com"],
+    ["_**Note.**_ https://a.com", "_**==Note.==**_ https://a.com"],
+    ["a <b x= https://a.com now", "==a <b== x= https://a.com ==now=="],
+    ["a <b x = https://a.com now", "==a <b x== = https://a.com ==now=="],
+    ["a <b, x=\"1\" y = https://a.com, z> d", "==a <b, x=\"1\" y== = https://a.com, ==z> d=="],
+  ])("paints %j without changing the text shown", (source, expected) => {
+    const edit = whole(source);
+    expect(body(edit)).toBe(expected);
+    expect(shownText(body(edit))).toBe(shownText(source));
+  });
+
+  it.each(["[ https://a.com/[docs](http://u.v), now", "x [a https://a.com/[docs](http://u.v)), now"])("puts no marker in the address of %j, after a `[` left open", (source) => {
+    const edit = whole(source);
+    expect(edit.ok).toBe(true);
+    expect(drawn(body(edit)).links).toEqual(drawn(source).links);
+    expect(body(edit)).toContain("), ==now==");
+  });
+
+  it("still reads a link label that holds brackets of its own", () => {
+    const edit = whole("[https://a.com/a[1]](u) tea");
+    expect(edit.ok).toBe(true);
+    expect(body(edit)).toContain("tea==");
+  });
 });

@@ -79,6 +79,13 @@ fn is_word(c: char) -> bool {
     word.is_match(c.encode_utf8(&mut buf))
 }
 
+/// Whether a web address starts here (`http://` or `https://`, in any case): a marker may close
+/// right against it, as in text of a script without spaces.
+fn web_address(s: &[char]) -> bool {
+    let start = lower_ascii(&s[..s.len().min(8)]);
+    start.starts_with("http://") || start.starts_with("https://")
+}
+
 fn is_ascii_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
@@ -1072,7 +1079,7 @@ pub fn parse_markers(body: &str) -> Vec<Marker> {
             let refused = before == Some('=')
                 || before.is_some_and(is_space)
                 || next == Some('=')
-                || next.is_some_and(is_word);
+                || (next.is_some_and(is_word) && !web_address(&s[j + 2..]));
             is_closer[j] = !refused;
             !refused
         } else {

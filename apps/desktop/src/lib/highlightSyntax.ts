@@ -30,6 +30,8 @@ const COLOR_NAME = new RegExp(`^(?:${HIGHLIGHT_COLORS.join("|")})$`);
 // A letter or digit of a script that uses spaces: `a==b` is not a highlight. Han, kana and Hangul have no spaces, so they do not count.
 const WORD = /^(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])[\p{L}\p{N}]$/u;
 const SPACE = /\s/;
+/** A web address: a marker may close right against it, as in text of a script without spaces. */
+export const WEB_ADDRESS = /^https?:\/\//i;
 
 /** Skips the spaces and tabs of `s` from `i`, at column `col`: a tab goes on to the next multiple of four. */
 function skipSpaces(s: string, i: number, col: number): { i: number; col: number } {
@@ -505,8 +507,8 @@ export function parseMarkers(body: string): Marker[] {
     else if (c === "=" && body[j + 1] === "=" && !escaped[j] && !escaped[j + 1]) {
       const before = body[j - 1];
       const next = body[j + 2];
-      // A run of three or more, a space before, or a letter after is not a closer.
-      here = !(before === "=" || SPACE.test(before ?? "") || next === "=" || (next !== undefined && WORD.test(next)));
+      // A run of three or more, a space before, or a letter after (but that of a web address) is not a closer.
+      here = !(before === "=" || SPACE.test(before ?? "") || next === "=" || (next !== undefined && WORD.test(next) && !WEB_ADDRESS.test(body.slice(j + 2, j + 10))));
       if (here) closes[j] = 1;
     }
     stop[j] = here ? j : stop[j + 1];

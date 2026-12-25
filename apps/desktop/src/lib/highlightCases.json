@@ -2430,5 +2430,56 @@
     ],
     "plain": "[x](a\\)==tea==) a",
     "stripped": "[x](a\\)==tea==) ==a=="
+  },
+  {
+    "name": "closer against a web address after Japanese text",
+    "body": "==詳細は==https://a.com",
+    "markers": [
+      {
+        "text": "詳細は",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "詳細はhttps://a.com",
+    "stripped": "==詳細は==https://a.com"
+  },
+  {
+    "name": "closer against a web address in capitals",
+    "body": "**==Link==**:==a==HTTP://a.com",
+    "markers": [
+      {
+        "text": "Link",
+        "color": "",
+        "id": ""
+      },
+      {
+        "text": "a",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "**Link**:aHTTP://a.com",
+    "stripped": "**==Link==**:==a==HTTP://a.com"
+  },
+  {
+    "name": "closer against a secure web address",
+    "body": "==看==https://a.com",
+    "markers": [
+      {
+        "text": "看",
+        "color": "",
+        "id": ""
+      }
+    ],
+    "plain": "看https://a.com",
+    "stripped": "==看==https://a.com"
+  },
+  {
+    "name": "closer against a letter that starts no address",
+    "body": "==a==httpx://a.com",
+    "markers": [],
+    "plain": "==a==httpx://a.com",
+    "stripped": "==a==httpx://a.com"
   }
 ]
