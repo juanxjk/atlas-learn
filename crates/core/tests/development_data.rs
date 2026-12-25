@@ -526,3 +526,98 @@ fn a_rebuilt_list_takes_back_a_profile_with_a_damaged_database() {
     assert!(store.open(&ana, NOW).is_err());
     assert_eq!(fs::read(own.join(pf::DB_FILE)).unwrap(), [7u8; 4096]);
 }
+
+/// SQLite would delete the log beside an empty file on merely reading it.
+#[test]
+fn an_emptied_database_keeps_its_logs() {
+    let folder = Folder::new();
+    let (mut session, ana) = two_profiles(&folder);
+    session.switch("default", NOW).unwrap();
+    let target = folder.0.join("elsewhere");
+    fs::create_dir(&target).unwrap();
+    for id in ["default", ana.as_str()] {
+        if id == "default" {
+            session.switch(&ana, NOW).unwrap();
+        }
+        let own = folder.profile(id);
+        let database = own.join(pf::DB_FILE);
+        let _ = fs::remove_file(own.join(format!("{}-shm", pf::DB_FILE)));
+        fs::write(&database, b"").unwrap();
+        let logs = ["-wal", "-journal"].map(|s| own.join(format!("{}{s}", pf::DB_FILE)));
+        for log in &logs {
+            fs::write(log, [7u8; 4096]).unwrap();
+        }
+
+        let store = folder.store();
+        assert!(store.open(id, NOW).is_err(), "{id}");
+        assert!(Db::open_shared(&database).is_err(), "{id}");
+        atlas_core::profiles::stats(vec![(id.into(), database.clone())]);
+        let _ = store.back_up(id, &target, "0.1.0", NOW);
+        let _ = session.set_folder(id, Some(&target), FolderMode::Move, NOW);
+
+        for log in &logs {
+            assert_eq!(fs::read(log).unwrap(), [7u8; 4096], "{id} {log:?}");
+        }
+        assert_eq!(fs::read(&database).unwrap(), b"");
+        session.switch("default", NOW).ok();
+    }
+}
+
+#[test]
+fn a_default_profile_that_was_used_and_emptied_is_not_set_up_again() {
+    let folder = Folder::new();
+    drop(Session::start(folder.store(), NOW).unwrap());
+    let own = folder.profile("default");
+    for suffix in ["-wal", "-shm"] {
+        let _ = fs::remove_file(own.join(format!("{}{suffix}", pf::DB_FILE)));
+    }
+    fs::write(own.join(pf::DB_FILE), b"").unwrap();
+
+    assert!(message(folder.store().open("default", NOW)).contains("not laid out"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_rebuilt_list_does_not_take_back_a_linked_database() {
+    let folder = Folder::new();
+    let (session, ana) = two_profiles(&folder);
+    drop(session);
+    let database = folder.profile(&ana).join(pf::DB_FILE);
+    fs::remove_file(&database).unwrap();
+    std::os::unix::fs::symlink(folder.profile("default").join(pf::DB_FILE), &database).unwrap();
+    folder.lose_the_list();
+
+    let listed = folder.store().load().unwrap().profiles;
+
+    assert!(!listed.iter().any(|p| p.id == ana));
+}
+
+#[test]
+fn a_folder_open_elsewhere_does_not_get_a_new_id() {
+    let folder = Folder::new();
+    let (mut session, ana) = two_profiles(&folder);
+    session.switch("default", NOW).unwrap();
+    let other = folder.0.join("other");
+    let theirs = pf::Manifest {
+        version: pf::VERSION,
+        id: ana.clone(),
+        name: "Elsewhere".into(),
+    };
+    pf::create_layout(&other, &theirs).unwrap();
+    drop(Db::open(&other.join(pf::DB_FILE)).unwrap());
+    let held = pf::lock(&other).unwrap().unwrap();
+    let bo = session.create("Bo").unwrap();
+
+    // The id is taken, so adding it would give it a new one.
+    assert!(message(folder.store().add_folder(&other)).contains("another copy"));
+    // Not listed there, so using it would give it Bo's.
+    let unlisted = pf::Manifest {
+        id: "eeeeeeeeeeeeeeee".into(),
+        ..theirs
+    };
+    pf::write_manifest(&other, &unlisted).unwrap();
+    let used = session.set_folder(&bo, Some(&other), FolderMode::Use, NOW);
+    assert!(message(used).contains("another copy"));
+    assert_eq!(pf::read_manifest(&other).unwrap().unwrap(), unlisted);
+    drop(held);
+}

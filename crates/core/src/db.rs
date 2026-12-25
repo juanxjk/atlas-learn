@@ -55,17 +55,29 @@ fn refuse_version(conn: &Connection, version: i64) -> Result<()> {
     })
 }
 
-/// Refuses, without opening it, a database whose last change was cut off and whose header already
-/// says it is not this build's: opening it would roll the change back, which writes the file. Only
-/// with a journal, since otherwise the header can be older than what a write-ahead log holds.
-pub(crate) fn refuse_cut_off(path: &Path, current: i64) -> Option<i64> {
-    let mut journal = path.as_os_str().to_owned();
-    journal.push("-journal");
-    if !std::fs::metadata(journal).is_ok_and(|m| m.len() > 0) {
+/// A database file with nothing in it. SQLite deletes the logs beside such a file as soon as it
+/// reads it, even to refuse it, so it is asked about before any connection is made.
+pub(crate) fn is_emptied(path: &Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() == 0)
+}
+
+/// Whether there is something in the file SQLite keeps beside a database under this suffix.
+fn holds_log(path: &Path, suffix: &str) -> bool {
+    let mut log = path.as_os_str().to_owned();
+    log.push(suffix);
+    std::fs::metadata(log).is_ok_and(|m| m.len() > 0)
+}
+
+/// The version of a database whose last change was cut off and whose header already says it is
+/// not one this build reads (below `oldest` but set, or above `current`), asked without opening
+/// it: opening would roll the change back, which writes the file. Only with a journal, since
+/// otherwise the header can be older than what a write-ahead log holds.
+pub(crate) fn refuse_cut_off(path: &Path, oldest: i64, current: i64) -> Option<i64> {
+    if !holds_log(path, "-journal") {
         return None;
     }
     let version = crate::profile_folder::header_version(path)?;
-    (version > current || (current == SCHEMA_VERSION && is_development(version))).then_some(version)
+    (version > current || (1..oldest).contains(&version)).then_some(version)
 }
 
 pub(crate) const SCHEMA: &str = "
@@ -315,12 +327,16 @@ impl Db {
     }
 
     fn open_file(path: &Path, may_create: bool) -> Result<Self> {
-        if let Some(version) = refuse_cut_off(path, SCHEMA_VERSION) {
+        if let Some(version) = refuse_cut_off(path, OLDEST_SCHEMA_VERSION, SCHEMA_VERSION) {
             return Err(if version > SCHEMA_VERSION {
                 crate::profile_folder::newer()
             } else {
                 development_build()
             });
+        }
+        // An interrupted first start leaves an empty file with no write-ahead log.
+        if is_emptied(path) && (!may_create || holds_log(path, "-wal")) {
+            return Err(crate::schema_check::unexpected());
         }
         Self::init(Connection::open(path)?, may_create)
     }
@@ -331,12 +347,18 @@ impl Db {
     /// it is checked once and its schema is not trusted to run functions.
     pub fn open_shared(path: &Path) -> Result<Self> {
         use rusqlite::OpenFlags;
-        if let Some(version) = refuse_cut_off(path, SCHEMA_VERSION) {
+        if let Some(version) = refuse_cut_off(path, OLDEST_SCHEMA_VERSION, SCHEMA_VERSION) {
             return Err(if version > SCHEMA_VERSION {
                 crate::profile_folder::newer()
             } else {
                 development_build()
             });
+        }
+        let not_set_up = || {
+            Error::Rejected("this profile is not set up yet; open it once in Atlas Learn".into())
+        };
+        if is_emptied(path) {
+            return Err(not_set_up());
         }
         let conn = Connection::open_with_flags(
             path,
@@ -362,9 +384,8 @@ impl Db {
         }
         refuse_version(&conn, version)?;
         if version != SCHEMA_VERSION {
-            return Err(Error::Rejected(
-                "this profile is not set up yet; open it once in Atlas Learn".into(),
-            ));
+            leave_untouched(&conn)?;
+            return Err(not_set_up());
         }
         crate::trash::create_views(&conn)?;
         Ok(Self { conn, shared: true })

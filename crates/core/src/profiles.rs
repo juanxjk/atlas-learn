@@ -361,6 +361,9 @@ impl Session {
             // Holds the write lock of the old database until it is marked as moved, so a program
             // that writes to it from outside (the MCP server) cannot commit between the copy and
             // the move. Readers, the copy included, are not held up.
+            if crate::db::is_emptied(&from) {
+                return Err(crate::schema_check::unexpected());
+            }
             if from.is_file() {
                 let held_open =
                     Connection::open_with_flags(&from, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(
@@ -372,12 +375,14 @@ impl Session {
                 // the header said before may not be what was committed.
                 let version: i64 =
                     held_open.pragma_query_value(None, "user_version", |r| r.get(0))?;
-                if version > SCHEMA_VERSION || crate::db::is_development(version) {
+                if version != SCHEMA_VERSION {
                     crate::db::leave_untouched(&held_open)?;
                     return Err(if version > SCHEMA_VERSION {
                         profile_folder::newer()
-                    } else {
+                    } else if crate::db::is_development(version) {
                         crate::db::development_build()
+                    } else {
+                        crate::schema_check::unexpected()
                     });
                 }
                 profile_folder::refuse_newer(&current)?;
@@ -414,6 +419,14 @@ impl Session {
                 })?;
                 let db = Db::open(&profile_folder::db_path(&target))?;
                 Some((db, owner))
+            } else {
+                None
+            };
+            // Another copy of the app may have it open, and would lose it to the new id. The open
+            // profile holds its lock already.
+            let _held_target = if take_over && !active {
+                lock_new = !target.join(profile_folder::LOCK_FILE).exists();
+                Some(lock_folder(&target)?)
             } else {
                 None
             };
@@ -756,7 +769,7 @@ impl Profiles {
             // One that names itself and has a database is listed whatever state that is in, so
             // that it does not vanish: opening it says why, or rolls back a change that was cut off.
             let named = matches!(profile_folder::read_manifest(&folder), Ok(Some(m)) if m.id == id)
-                && fs::symlink_metadata(profile_folder::db_path(&folder)).is_ok();
+                && profile_folder::is_plain_file(&profile_folder::db_path(&folder));
             let listed = named
                 || profile_folder::holds_newer(&folder)
                 || profile_folder::holds_development(&folder)
@@ -889,7 +902,13 @@ impl Profiles {
         refuse_foreign(folder, &profile.id)?;
         // Every other profile was set up before it was listed. The default one is set up when first
         // opened, which may have been cut off.
-        let mut db = if profile.id == DEFAULT_ID && profile.folder.is_none() {
+        let never_opened = profile.id == DEFAULT_ID
+            && profile.folder.is_none()
+            && self
+                .app()?
+                .get(&profile.id)?
+                .is_none_or(|row| row.last_opened_at.is_none());
+        let mut db = if never_opened || !file.exists() {
             Db::open(&file)?
         } else {
             Db::open_existing(&file)?
@@ -1196,6 +1215,8 @@ impl Profiles {
             // The last step, and only for a new id. A folder left with the old one would never
             // open, so a manifest that cannot be written undoes the listing.
             if rewrite {
+                // Not while another copy of the app has it open: it would lose it to the new id.
+                let _held = lock_folder(&target)?;
                 profile_folder::write_manifest(&target, &manifest)?;
             }
             Ok(Profile {
@@ -1299,6 +1320,12 @@ impl Profiles {
     }
 }
 
+/// The folder's lock, held for as long as the file is.
+fn lock_folder(folder: &Path) -> Result<fs::File> {
+    profile_folder::lock(folder)?
+        .ok_or_else(|| Error::Rejected("this profile is open in another copy of the app".into()))
+}
+
 /// Refuses a folder whose manifest names another profile. A missing or damaged one passes.
 fn refuse_foreign(folder: &Path, id: &str) -> Result<()> {
     match profile_folder::read_manifest(folder) {
@@ -1326,6 +1353,9 @@ pub fn stats(files: Vec<(String, PathBuf)>) -> Vec<ProfileStats> {
 /// Read-only, so a profile that is not open is never created, migrated or changed.
 /// `None` for a schema this version does not know.
 fn figures(path: &Path) -> Result<Option<Figures>> {
+    if crate::db::is_emptied(path) {
+        return Ok(None);
+    }
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let mut conn = Connection::open_with_flags(path, flags)?;
     // The window is waiting, so give up soon rather than late.

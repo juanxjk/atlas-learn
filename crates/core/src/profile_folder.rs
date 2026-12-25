@@ -115,6 +115,9 @@ pub(crate) fn peek_version(database: &Path) -> Option<i64> {
     if !is_plain_file(database) {
         return None;
     }
+    if crate::db::is_emptied(database) {
+        return Some(0);
+    }
     Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .and_then(|conn| conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0)))
         .ok()
@@ -389,7 +392,7 @@ pub(crate) fn has_damaged_manifest_only(folder: &Path, id: &str) -> bool {
 fn check_database(folder: &Path, strict: bool) -> Result<()> {
     let db = db_path(folder);
     let unreadable = || Error::Rejected("that folder does not hold a readable profile".into());
-    if !is_plain_file(&db) {
+    if !is_plain_file(&db) || crate::db::is_emptied(&db) {
         return Err(unreadable());
     }
     let conn = Connection::open_with_flags(&db, OpenFlags::SQLITE_OPEN_READ_ONLY)
