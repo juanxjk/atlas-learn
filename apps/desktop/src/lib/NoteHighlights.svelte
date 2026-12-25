@@ -729,6 +729,9 @@
     void openPanel(Number(mark.dataset.i), mark.getBoundingClientRect());
   }
 
+  /** `pop` as it is after a wait, which the type checker does not see. */
+  const shownPop = () => pop;
+
   /** Stores the panel's note and closes it. False when it could not be: the panel stays, or comes back, with what was typed. */
   async function saveNote(): Promise<boolean> {
     // The note cannot be stored while another write runs.
@@ -746,7 +749,7 @@
     }
     const stored = await storeNote(index, marker, text);
     // It comes back over the buttons of a selection made meanwhile, on the highlight it was typed for.
-    if (!stored && was?.opened && (pop as typeof was)?.index === undefined) {
+    if (!stored && was?.opened && shownPop()?.index === undefined) {
       const at = whereIs(was.opened);
       if (at < 0) tell(t("phrases.noteDropped"));
       else {
