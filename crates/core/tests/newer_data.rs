@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use atlas_core::app_db::AppDb;
+use atlas_core::backup::Limits;
 use atlas_core::profile_folder as pf;
 use atlas_core::profiles::{FolderMode, Profiles, Session, stats};
 use atlas_core::{Db, format, prompt};
@@ -350,4 +351,25 @@ fn version_two_from_an_ai_can_still_be_sent_back_to_it() {
     let error = format::parse(text).unwrap_err();
     assert_eq!(error.code(), "newer_format");
     assert!(prompt::fix_for(&error, text.len()).is_some());
+}
+
+#[test]
+fn the_sweep_of_restores_leaves_a_newer_profile_it_does_not_know() {
+    let folder = Folder::new();
+    let (store, _) = two_profiles(&folder);
+    let root = folder.0.join("atlas.profiles");
+    // Two folders with the mark of an unfinished restore, neither of them listed.
+    let mut made = Vec::new();
+    for (id, version) in [("aaaaaaaaaaaaaaaa", 99), ("bbbbbbbbbbbbbbbb", 3)] {
+        let own = root.join(id);
+        fs::create_dir(&own).unwrap();
+        fs::write(own.join(".restoring"), b"").unwrap();
+        drop(newer_database(&own.join(pf::DB_FILE), "DELETE", version));
+        made.push(own);
+    }
+
+    let _ = store.stage_with(Limits::default(), |_| Ok(()));
+
+    assert!(made[0].join(pf::DB_FILE).is_file());
+    assert!(!made[1].exists(), "the sweep did not run");
 }

@@ -353,7 +353,16 @@ pub fn call(
                 create_topics: args.boolean("create_topics")?,
                 update_existing: args.boolean("update_existing")?,
             };
-            let payload = args.content()?;
+            let payload = args.content().map_err(|error| {
+                if error.code == "newer_format" {
+                    ToolError {
+                        message: "only version 1 of the format is supported; a later version needs a newer version of the app".into(),
+                        ..error
+                    }
+                } else {
+                    error
+                }
+            })?;
             args.finish()?;
             check_agent_kinds(&payload)?;
             let (profile, mut db) = open_profile(config, Need::Write)?;
