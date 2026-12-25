@@ -53,7 +53,7 @@ afterEach(() => {
 });
 
 async function press(name: string) {
-  const found = [...target.querySelectorAll("button, [role=menuitem]")].find((one) =>
+  const found = [...document.body.querySelectorAll("button, [role=menuitem]")].find((one) =>
     (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name),
   );
   if (!found) throw new Error(`no button "${name}"`);
