@@ -61,7 +61,7 @@ export const es: Record<Entry, string> = {
   "tree.addSubtopic": "Añadir subtema",
   "tree.addSubtopicTo": "Añadir subtema a {name}",
   "tree.more": "Más acciones para {name}",
-  "tree.moreTitle": "Reordenar, mover, combinar o eliminar",
+  "tree.moreTitle": "Más acciones",
   "tree.menu": "Acciones de {name}",
   "tree.move": "Mover…",
   "tree.merge": "Combinar…",
