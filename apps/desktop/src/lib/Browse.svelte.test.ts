@@ -5,6 +5,7 @@ import type { Item } from "./api";
 import Browse from "./Browse.svelte";
 import { setLocale } from "./i18n.svelte";
 import { outside } from "./outside.svelte";
+import { discard, unsaved } from "./unsaved.svelte";
 import { forgetPositions } from "./videoPosition";
 
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -25,6 +26,10 @@ const api = {
   drawing: vi.fn(async () => ({ scene: "{}" })),
   importExcalidraw: vi.fn(async () => 4),
   createItem: vi.fn(async () => 9),
+  createNote: vi.fn(async () => 9),
+  codeItem: vi.fn(),
+  createDrawing: vi.fn(async () => 9),
+  noteOwn: vi.fn(async () => true),
   setLearned: vi.fn(async (ids: number[], learned: boolean) => {
     stored = stored.map((item) => (ids.includes(item.id) ? { ...item, learned_at: learned ? 1 : null } : item));
   }),
@@ -366,5 +371,62 @@ describe("new card and new question", () => {
     expect(api.createItem).toHaveBeenCalledWith(1, { type: "card", tags: [], front: "", back: "" });
     expect(filter().value).toBe("");
     expect(article(target, 2)).not.toBeNull();
+  });
+});
+
+describe("something slow that finishes late", () => {
+  it("does not close the editor opened after a note was left while saving, and reads the list again", async () => {
+    let finish!: (id: number) => void;
+    api.createNote.mockImplementationOnce(() => new Promise<number>((r) => (finish = r)));
+    const target = await open();
+    press(target, /New note/);
+    await settle();
+    press(target, /^\s*Save/);
+    await settle();
+    press(target, /Cancel/);
+    press(target, /New card/);
+    await settle();
+    const front = target.querySelector("textarea")!;
+    front.value = "half a card";
+    front.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    const reads = api.items.mock.calls.length;
+    finish(9);
+    await settle();
+    expect(target.querySelector("textarea")).toBe(front);
+    expect(front.value).toBe("half a card");
+    expect(unsaved.dirty).toBe(true);
+    press(target, /Cancel/);
+    discard();
+    await settle();
+    expect(api.items.mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it("does not replace a note being written with a code item that arrives late", async () => {
+    let arrive!: (item: unknown) => void;
+    api.codeItem.mockImplementationOnce(() => new Promise((r) => (arrive = r)));
+    stored = [{ id: 3, revision: 1, learned_at: null, content: { type: "code", title: "C", description: "", tags: [], files: ["a.lua"] } } as unknown as Item];
+    const target = await open();
+    press(article(target, 3), /Edit|Open/);
+    press(target, /New note/);
+    await settle();
+    arrive({ id: 3, revision: 1, own: true, content: { type: "code", title: "C", description: "", tags: [], files: [{ name: "a.lua", content: "" }] } });
+    await settle();
+    expect(target.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(target.querySelector(".code-page")).toBeNull();
+  });
+
+  it("does not replace a note being written with a drawing that arrives late", async () => {
+    let arrive!: (drawing: { scene: string }) => void;
+    api.drawing.mockImplementationOnce(() => new Promise<{ scene: string }>((r) => (arrive = r)));
+    stored = [{ id: 3, revision: 1, learned_at: null, content: { type: "drawing", title: "D", tags: [], scene: "{}" } } as unknown as Item];
+    const target = await open();
+    press(article(target, 3), /Edit|Open/);
+    press(target, /New note/);
+    await settle();
+    arrive({ scene: "{}" });
+    await settle();
+    expect(target.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(target.querySelector(".drawing-host")).toBeNull();
   });
 });

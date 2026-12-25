@@ -191,7 +191,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^that folder is not a backup$/, "rejected.restoreNotBackup"],
   [/^the restore was cancelled$/, "rejected.restoreCancelled"],
   [/^a file of this backup is not a plain file$/, "rejected.restoreNotPlain"],
-  [/^this copy has an unfinished change; open it once in Atlas Learn, close it, then copy it again$/, "rejected.restoreUnfinished"],
+  [/^this copy has an unfinished change; if you still have the original, open it in Atlas Learn, close it and copy it again; if this is your only copy, Help, "Profiles and your data", says how to recover it$/, "rejected.restoreUnfinished"],
   [/^this backup has no database$/, "rejected.restoreNoDatabase"],
   [/^the copy changed while it was being read; try again$/, "rejected.restoreChanged"],
   [/^choose the backup again$/, "rejected.restoreAgain"],

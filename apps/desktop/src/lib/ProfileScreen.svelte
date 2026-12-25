@@ -109,14 +109,18 @@
     node.focus();
   };
 
+  /** Counts the name boxes opened and closed, so a slow rename does not close one opened after it. */
+  let boxes = 0;
   function close() {
+    boxes += 1;
     refocus = editing ?? "";
     editing = null;
   }
 
   async function rename(id: string, name: string) {
+    const before = boxes;
     await renameProfile(id, name);
-    close();
+    if (boxes === before) close();
   }
 </script>
 
@@ -147,7 +151,7 @@
               aria-label={t("common.renameTarget", { name: profile.name })}
               title={t("common.rename")}
               {@attach focusIf(profile.id)}
-              onclick={() => (editing = profile.id)}><Pencil size={15} /></button
+              onclick={() => ((boxes += 1), (editing = profile.id))}><Pencil size={15} /></button
             >
             <!-- Which profile opens at start: a filled star for it, a button on the others. -->
             {#if isDefault}

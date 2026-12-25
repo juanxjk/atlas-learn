@@ -62,7 +62,8 @@
   async function openDrawing(id: number) {
     error = "";
     try {
-      drawing = await api.drawing(id);
+      const loaded = await api.drawing(id);
+      if (!editing && !drawing && !code) drawing = loaded;
     } catch (e) {
       error = failure(e).message;
     }
@@ -217,7 +218,9 @@
 
   const openCode = (id: number) =>
     api.codeItem(id).then(
-      (v) => ((code = v), (error = "")),
+      (v) => {
+        if (!editing && !drawing && !code) (code = v), (error = "");
+      },
       (e) => (error = failure(e).message),
     );
 

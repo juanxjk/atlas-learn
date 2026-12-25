@@ -358,7 +358,10 @@ impl Db {
             Error::Rejected("this profile is not set up yet; open it once in Atlas Learn".into())
         };
         if is_emptied(path) {
-            return Err(not_set_up());
+            // The app refuses such a file too, so opening it there is no way out.
+            return Err(Error::Rejected(
+                "this profile's database file is empty; in Atlas Learn, restore a backup of this profile".into(),
+            ));
         }
         let conn = Connection::open_with_flags(
             path,
@@ -1352,7 +1355,7 @@ mod version_tests {
         assert!(!path.exists());
         std::fs::write(&path, b"").unwrap();
         let error = Db::open_shared(&path).err().unwrap().to_string();
-        assert!(error.contains("not set up"), "{error}");
+        assert!(error.contains("restore a backup"), "{error}");
         assert_eq!(std::fs::read(&path).unwrap(), b"");
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }

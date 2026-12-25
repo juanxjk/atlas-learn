@@ -1066,7 +1066,7 @@ export const es: Record<Entry, string> = {
   "rejected.restoreNotBackup": "Esa carpeta no es un respaldo.",
   "rejected.restoreCancelled": "La restauración se canceló.",
   "rejected.restoreNotPlain": "Un archivo de este respaldo no es un archivo normal.",
-  "rejected.restoreUnfinished": "Esta copia tiene un cambio sin terminar. Ábrela una vez en Atlas Learn, ciérrala y vuelve a copiarla.",
+  "rejected.restoreUnfinished": "Esta copia tiene un cambio sin terminar. Si aún tienes el original, ábrelo en Atlas Learn, ciérralo y vuelve a copiarlo. Si esta es tu única copia, el artículo de Ayuda \"Perfiles y tus datos\" explica cómo recuperarla.",
   "rejected.restoreNoDatabase": "Este respaldo no tiene base de datos.",
   "rejected.restoreChanged": "La copia cambió mientras se leía. Inténtalo de nuevo.",
   "rejected.restoreAgain": "Vuelve a elegir el respaldo.",

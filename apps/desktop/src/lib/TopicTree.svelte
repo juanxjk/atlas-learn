@@ -46,15 +46,18 @@
   }
 
   async function rename(id: number, name: string) {
+    // Another box may be open by the time the save is done, with a name half typed.
+    const box = treeUi.input;
     await api.renameTopic(id, name);
-    closeTreeUi();
+    if (treeUi.input === box) closeTreeUi();
     await changed();
   }
 
   async function addChild(parent: number, name: string) {
+    const box = treeUi.input;
     const id = await api.createTopic(parent, name);
     setCollapsed(parent, false);
-    closeTreeUi();
+    if (treeUi.input === box) closeTreeUi();
     await changed();
     select(id);
   }

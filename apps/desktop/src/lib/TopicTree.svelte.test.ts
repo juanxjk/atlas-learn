@@ -266,3 +266,22 @@ describe("topic right-click menu", () => {
     expect(menu()).toBeNull();
   });
 });
+
+describe("a rename that finishes late", () => {
+  it("does not close the name box opened meanwhile", async () => {
+    let finish!: () => void;
+    api.renameTopic.mockImplementationOnce(() => new Promise<void>((r) => (finish = r)));
+    const target = show();
+    treeUi.input = { id: 1, kind: "rename" };
+    flushSync();
+    target.querySelector<HTMLFormElement>("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    flushSync();
+    expect(target.querySelector<HTMLInputElement>("form input")!.readOnly).toBe(true);
+    closeTreeUi();
+    treeUi.input = { id: 4, kind: "rename" };
+    flushSync();
+    finish();
+    await settle();
+    expect(treeUi.input).toEqual({ id: 4, kind: "rename" });
+  });
+});

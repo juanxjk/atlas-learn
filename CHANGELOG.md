@@ -132,6 +132,9 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- A slow save or load no longer closes, or takes the place of, an editor or name box you opened meanwhile.
+- A code file name you are still typing is no longer lost when you save or quit.
+- The message about a copy with an unfinished change now says what to do when it is your only copy; Help has the steps.
 - A tag typed but not yet added now counts as unsaved in notes and code items, and Save keeps it, so it is no longer lost.
 - An emptied or replaced profile database is refused instead of started over, and a profile with a damaged `profile.json` is found again after the list of profiles is lost.
 - A profile folder holding another profile's data is no longer backed up or moved under the wrong name, and adding a copied profile either works or lists nothing.

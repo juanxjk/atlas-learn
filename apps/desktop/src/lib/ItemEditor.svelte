@@ -9,6 +9,7 @@
   import { t } from "./i18n.svelte";
   import { MAX_OPTIONS, MIN_OPTIONS, emptyOption, fromDraft, toDraft } from "./itemDraft";
   import Markdown from "./Markdown.svelte";
+  import { lateWrite } from "./outside.svelte";
   import TagInput from "./TagInput.svelte";
   import { withTags } from "./tags";
   import { leave, unsaved } from "./unsaved.svelte";
@@ -66,7 +67,7 @@
       const content = fromDraft(draft, start.content);
       if ("topic" in start) await api.createItem(start.topic, content);
       else await api.updateItem(start.id, start.revision, content);
-      if (left) return;
+      if (left) return lateWrite();
       unsaved.dirty = false;
       close(true);
     } catch (e) {

@@ -240,3 +240,22 @@ describe("note editor", () => {
     });
   });
 });
+
+describe("a note save that finishes after the editor was left", () => {
+  it("closes nothing and leaves the newer editor unsaved", async () => {
+    let finish!: (id: number) => void;
+    createNote.mockImplementationOnce(() => new Promise<number>((r) => (finish = r)));
+    const closed = vi.fn();
+    const target = open(null, closed);
+    await settle();
+    target.querySelector<HTMLButtonElement>(".btn-primary")!.click();
+    await settle();
+    expect(target.querySelector("article")!.inert).toBe(true);
+    unmount(mounted.pop()!);
+    unsaved.dirty = true;
+    finish(1);
+    await settle();
+    expect(closed).not.toHaveBeenCalled();
+    expect(unsaved.dirty).toBe(true);
+  });
+});

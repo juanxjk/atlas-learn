@@ -48,7 +48,7 @@ describe("deleting a topic", () => {
     expect(target.querySelector("select")).toBeNull();
     await submit();
     expect(api.trashTopic).toHaveBeenCalledWith(1);
-    expect(done).toHaveBeenCalledWith(null, expect.stringContaining("Bio"), 9);
+    expect(done).toHaveBeenCalledWith(null, expect.stringContaining("Bio"), 9, expect.objectContaining({ mode: "delete", left: false }));
   });
 
   it("says the other choice cannot be undone", () => {
@@ -70,5 +70,15 @@ describe("deleting a topic", () => {
     const used = open(topic({ trashed: 3 }));
     await used.submit();
     expect(api.trashTopic).toHaveBeenCalledWith(1);
+  });
+});
+
+describe("a dialog dismissed before its work ends", () => {
+  it("says what it did, so that nothing else is taken for it", async () => {
+    const { done, submit } = open(topic({ drawings: 2 }));
+    submit();
+    unmount(mounted.pop()!);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(done).toHaveBeenCalledWith(null, expect.any(String), 9, expect.objectContaining({ mode: "delete", left: true }));
   });
 });

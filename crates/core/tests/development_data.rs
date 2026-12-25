@@ -164,7 +164,12 @@ fn cut_off(folder: &Folder, to: &Path, version: i64) {
 /// The change that was cut off had also set the version to `uncommitted`, which is journaled.
 fn cut_off_changing_to(folder: &Folder, to: &Path, version: i64, uncommitted: i64) {
     let source = folder.0.join(format!("cut-{:x}.db", rand::random::<u64>()));
-    let writer = Connection::open(&source).unwrap();
+    cut_off_in(&source, to, version, uncommitted);
+}
+
+/// The change is made to `source`, a new file or a copy of a profile's database.
+fn cut_off_in(source: &Path, to: &Path, version: i64, uncommitted: i64) {
+    let writer = Connection::open(source).unwrap();
     writer
         .execute_batch(&format!(
             "PRAGMA journal_mode = DELETE; PRAGMA cache_size = 1;
@@ -182,7 +187,7 @@ fn cut_off_changing_to(folder: &Folder, to: &Path, version: i64, uncommitted: i6
     for suffix in ["-wal", "-shm"] {
         let _ = fs::remove_file(to.join(format!("{}{suffix}", pf::DB_FILE)));
     }
-    fs::copy(&source, &database).unwrap();
+    fs::copy(source, &database).unwrap();
     fs::copy(
         source.with_extension("db-journal"),
         to.join("profile.db-journal"),
@@ -431,7 +436,41 @@ fn a_folder_with_a_cut_off_change_is_refused_in_words() {
     .unwrap();
     cut_off(&folder, &outside, 4);
 
+    assert!(message(folder.store().add_folder(&outside)).contains("if this is your only copy"));
+}
+
+/// What Help tells the owner of an only copy to run: SQLite rolls the change back, and the folder
+/// is taken.
+#[test]
+fn a_cut_off_change_finished_by_hand_lets_the_only_copy_be_added() {
+    let folder = Folder::new();
+    let (session, ana) = two_profiles(&folder);
+    drop(session);
+    let outside = folder.0.join("outside");
+    fs::create_dir(&outside).unwrap();
+    fs::copy(
+        folder.profile(&ana).join(pf::MANIFEST_FILE),
+        outside.join(pf::MANIFEST_FILE),
+    )
+    .unwrap();
+    let source = folder.0.join("copy-of-ana.db");
+    Connection::open(folder.profile(&ana).join(pf::DB_FILE))
+        .unwrap()
+        .execute("VACUUM INTO ?1", [source.to_str().unwrap()])
+        .unwrap();
+    cut_off_in(&source, &outside, 4, 4);
     assert!(message(folder.store().add_folder(&outside)).contains("unfinished change"));
+
+    let owner = Connection::open(outside.join(pf::DB_FILE)).unwrap();
+    let answer: String = owner
+        .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(answer, "ok");
+    // The table is only the test's way of making a change large enough to be journaled.
+    owner.execute_batch("DROP TABLE later").unwrap();
+    drop(owner);
+    drop(folder.store().stage_backup(&outside).unwrap());
+    folder.store().add_folder(&outside).unwrap();
 }
 
 /// Bo's folder ends up holding what is Ana's, by hand or by a sync tool.

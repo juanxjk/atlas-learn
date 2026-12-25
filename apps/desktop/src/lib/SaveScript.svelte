@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { failure, type Failure, type Language } from "./api";
   import { useApi } from "./context";
   import { t } from "./i18n.svelte";
@@ -12,7 +12,11 @@
     source,
     close,
     saved,
-  }: { language: Language; source: string; close: () => void; saved: (path: string, language: Language, source: string) => void } = $props();
+  }: { language: Language; source: string; close: () => void; saved: (path: string, language: Language, source: string, left: boolean) => void } = $props();
+
+  // A save can finish after the dialog was dismissed, with another one open in its place.
+  let left = false;
+  onDestroy(() => (left = true));
 
   let topics = $state<Entry[] | null>(null);
   let topic = $state<number>();
@@ -44,7 +48,7 @@
       const written = { language, source };
       const files = [{ name, content: written.source }];
       await api.createCode(topic, { type: "code", title, description: "", tags: [], files });
-      saved(topics!.find((e) => e.id === topic)!.path, written.language, written.source);
+      saved(topics!.find((e) => e.id === topic)!.path, written.language, written.source, left);
     } catch (e) {
       problem = failure(e);
       busy = false;
