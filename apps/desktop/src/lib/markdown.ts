@@ -187,6 +187,41 @@ export function pairCodeBlocks(root: ParentNode, blocks: CodeBlock[]): { block: 
   return blocks.map((block, i) => ({ block, code: codes[i] }));
 }
 
+type Drawn = Token & { raw?: string; href?: string; depth?: number; ordered?: boolean; start?: number | string; checked?: boolean; tex?: string; url?: string; time?: string; header?: Drawn[]; rows?: Drawn[][] };
+
+/**
+ * What `render` shows of a note with its highlights aside: the text and the formatting it is in, read by the same Marked
+ * setup, with the highlight placeholders in place as they change what Markdown reads. Two sources with the same shape
+ * look the same but for their highlights. Null when the note cannot be read.
+ */
+export function shape(source: string): string | null {
+  const bare = (s: string) => s.replace(/\uE000\d+\uE002|\uE001/g, "");
+  let out = "";
+  const put = (token: Drawn) => {
+    if (token.type === "space" || token.type === "def") return;
+    // Text is only itself, however Marked cuts it into tokens.
+    const wrapped = token.type !== "text" && token.type !== "escape";
+    // A link's address is not stripped: a placeholder that got into one changes it.
+    if (wrapped) out += `\u0001${[token.type, token.depth, token.ordered, token.start, token.checked, token.lang, token.href, token.url, token.time].join("\u0003")}\u0002`;
+    if (token.header) {
+      for (const cells of [token.header, ...token.rows!]) {
+        for (const cell of cells) put({ ...cell, type: "cell" });
+        out += "\u0004";
+      }
+    } else if (token.type === "link" || token.type === "image") out += bare(token.text ?? ""); // Drawn as written.
+    else if (token.items) token.items.forEach((item) => put(item as Drawn));
+    else if (token.tokens) token.tokens.forEach((child) => put(child as Drawn));
+    else out += bare(token.text ?? token.tex ?? "");
+    if (wrapped) out += "\u0004";
+  };
+  try {
+    (marked.lexer(withPlaceholders(source).text) as unknown as Drawn[]).forEach(put);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 export function render(source: string): string {
   try {
     const { text, markers } = withPlaceholders(source);
