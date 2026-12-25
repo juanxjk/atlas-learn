@@ -65,8 +65,7 @@ pub(crate) fn refuse_cut_off(path: &Path, current: i64) -> Option<i64> {
         return None;
     }
     let version = crate::profile_folder::header_version(path)?;
-    (version > current || (current == SCHEMA_VERSION && is_development(version)))
-        .then_some(version)
+    (version > current || (current == SCHEMA_VERSION && is_development(version))).then_some(version)
 }
 
 pub(crate) const SCHEMA: &str = "

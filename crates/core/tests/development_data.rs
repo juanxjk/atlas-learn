@@ -158,6 +158,11 @@ fn a_rebuilt_list_still_lists_a_development_profile_and_a_folder_of_one_is_refus
 /// A database of `version` whose last change was cut off, so that its journal is still to be
 /// rolled back, copied into `to`.
 fn cut_off(folder: &Folder, to: &Path, version: i64) {
+    cut_off_changing_to(folder, to, version, version);
+}
+
+/// The change that was cut off had also set the version to `uncommitted`, which is journaled.
+fn cut_off_changing_to(folder: &Folder, to: &Path, version: i64, uncommitted: i64) {
     let source = folder.0.join(format!("cut-{:x}.db", rand::random::<u64>()));
     let writer = Connection::open(&source).unwrap();
     writer
@@ -167,7 +172,7 @@ fn cut_off(folder: &Folder, to: &Path, version: i64) {
              WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200)
                INSERT INTO later SELECT hex(zeroblob(1000)) FROM n;
              PRAGMA user_version = {version};
-             BEGIN; UPDATE later SET x = hex(randomblob(1000));"
+             BEGIN; PRAGMA user_version = {uncommitted}; UPDATE later SET x = hex(randomblob(1000));"
         ))
         .unwrap();
     // The changed pages go to the file now, after the journal is synced, whatever the page cache
@@ -276,7 +281,7 @@ fn a_move_asks_the_version_again_under_the_lock() {
         let (mut session, ana) = two_profiles(&folder);
         session.switch("default", NOW).unwrap();
         let own = folder.profile(&ana);
-        cut_off(&folder, &own, committed);
+        cut_off_changing_to(&folder, &own, committed, 4);
         let database = own.join(pf::DB_FILE);
         let mut bytes = fs::read(&database).unwrap();
         bytes[60..64].copy_from_slice(&4_i32.to_be_bytes());
@@ -379,7 +384,7 @@ fn an_empty_default_profile_is_set_up() {
 #[test]
 fn a_rebuilt_list_takes_back_a_profile_with_a_damaged_manifest() {
     let folder = Folder::new();
-    let (mut session, ana) = two_profiles(&folder);
+    let (session, ana) = two_profiles(&folder);
     let other = session.create("Bo").unwrap();
     let gone = session.create("Cy").unwrap();
     drop(session);
@@ -403,7 +408,10 @@ fn a_rebuilt_list_takes_back_a_profile_with_a_damaged_manifest() {
         .collect();
 
     assert!(listed.contains(&ana), "{listed:?}");
-    assert!(!listed.contains(&other) && !listed.contains(&gone), "{listed:?}");
+    assert!(
+        !listed.contains(&other) && !listed.contains(&gone),
+        "{listed:?}"
+    );
     let access = store.agents_access(&ana).unwrap();
     assert!(!access.read && !access.write);
     store.open(&ana, NOW).unwrap();

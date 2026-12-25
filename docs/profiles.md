@@ -34,7 +34,7 @@ The app keeps its own database, `<system data folder>/atlas.app.db` (`app_db.rs`
 
 ## First start and a lost app database
 
-When the app database is new, `Profiles` sets it up once, in one `BEGIN IMMEDIATE` transaction: it lists the default profile and every profile folder already in the data root. A folder is listed when it holds that profile and passes the recovery checks, and also when it cannot be opened here (a newer or a development version) or has a change still to roll back, so that it does not vanish. Nothing is deleted or set aside.
+When the app database is new, `Profiles` sets it up once, in one `BEGIN IMMEDIATE` transaction: it lists the default profile and every profile folder already in the data root. A folder is listed when it holds that profile and passes the recovery checks, when its database is whole and current but its `profile.json` is there, cannot be read and names no other profile (a folder with no `profile.json` is not listed: a move that stopped half way looks so), and also when it cannot be opened here (a newer or a development version) or has a change still to roll back, so that it does not vanish. Nothing is deleted or set aside.
 
 The list counts as lost when the data root already has something under a profile's id, or cannot be read. The agent switches went with it, so every profile gets agent reading and writing **off** until the user allows them again.
 
@@ -97,7 +97,7 @@ Limits, the same when writing and reading: 10 GiB uncompressed, 10,000 files, `b
 2. The copy is checked: schema version, the [schema allow-list](security.md#profiles), `integrity_check`, then the counts shown.
 3. On confirmation it is opened, gets a `profile.json`, a free name (`Work (2)`) and a fresh id, and is listed with agent reading and writing **off**. It is not opened or made the default.
 
-A sweep removes what a restore that never finished left: `.restoring-<id>` folders, and a folder under an id only while the app database still says that restore is pending. A folder it cannot prove to be its own unfinished restore is kept, whatever mark it carries, for example after the app database was lost.
+A sweep removes what a restore that never finished left: `.restoring-<id>` folders, and a folder under an id only while the app database still says that restore is pending. A folder it cannot prove to be its own unfinished restore is kept, whatever mark it carries, for example after the app database was lost. So is one under an id whose data is of a newer or a development version.
 
 The window holds only a token for the checked copy. Cancel, a failure, a new preview and exit remove the copy, and stop one still being made: the copy and the unzipping look at a flag between pieces (a database check already running finishes first). A sweep at start and before a preview removes what a crash or a quit left; there is none at exit, so quitting never waits for it.
 
@@ -105,7 +105,7 @@ The window holds only a token for the checked copy. Cancel, a failure, a new pre
 
 Opened from the Profiles section of Settings ("Manage profiles"), which also switches the open profile with a list, and shown on its own when no profile is open. One card per profile: name with rename beside it, counts of topics, notes, cards and questions, the day it was last studied (an answer or a finished exam), its folder, a star for the default, **Back up…**, **Remove from list**, and switch. **New profile**, **Open a profile folder…**, **Import from GitHub** and **Restore a backup…** are at the end. Creating a profile opens it. A compact profile switcher also sits under the app name in the sidebar.
 
-The figures come from `profile_stats`, which opens every listed database **read-only**: it never creates, migrates or writes one. A missing, unreadable or other-schema file shows no figures. SQLite may leave `-wal` and `-shm` files beside a database read this way.
+The figures come from `profile_stats`, which opens every listed database **read-only**: it never creates, migrates or writes one. A missing, unreadable or other-schema file shows no figures; the card of a newer or a development version's profile says so. SQLite may leave `-wal` and `-shm` files beside a database read this way.
 
 ## Switching
 
