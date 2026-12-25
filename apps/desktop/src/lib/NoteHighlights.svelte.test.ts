@@ -1283,3 +1283,157 @@ describe("a slow write and another highlight", () => {
     await settle();
   });
 });
+
+describe("a note typed in a highlight's panel is never dropped", () => {
+  const field = (target: HTMLElement) => toolbar(target)?.querySelector<HTMLInputElement>("input") ?? null;
+  const type = (target: HTMLElement, text: string) => {
+    field(target)!.value = text;
+    field(target)!.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+  };
+  /** A press on a highlight, as the browser sends it, with nothing selected. */
+  const press = async (target: HTMLElement, at: number, init: MouseEventInit = {}) => {
+    window.getSelection()!.removeAllRanges();
+    mark(target, at).dispatchEvent(new MouseEvent("mouseup", { bubbles: true, ...init }));
+    mark(target, at).dispatchEvent(new MouseEvent("click", { bubbles: true, ...init }));
+    await settle();
+    flushSync();
+  };
+  /** A drag over some words ends with mouseup and then a click. */
+  const drag = async (target: HTMLElement, words: string) => {
+    selectText(target, words);
+    document.body.click();
+    await settle();
+    flushSync();
+  };
+  const button = (target: HTMLElement, text: string) => [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === text)!;
+  const click = async (element: HTMLElement) => {
+    element.click();
+    await settle();
+    flushSync();
+  };
+  const written = () => api.setHighlightNotes.mock.calls.flatMap(([, list]) => list).filter((n) => n.note);
+  const noteFor = (body: string, highlight: string) => written().find((n) => body.includes(`==${highlight}=={id=${n.id}}`))?.note;
+
+  it.each(["==cup== and tea", "==cup=={id=aaaaaaaa} and tea"])("when other text is dragged over, in %j, which then gets the buttons", async (source) => {
+    const target = await open(source);
+    await press(target, 0);
+    type(target, "hot");
+    await drag(target, "tea");
+    expect(noteFor(host.source, "cup")).toBe("hot");
+    await click(named(target, "Highlight"));
+    expect(host.source).toContain("==tea==");
+  });
+
+  it("when the pen is on, which then paints the words", async () => {
+    const target = await open("==cup== and tea");
+    await press(target, 0);
+    type(target, "hot");
+    defaultColor.marker = true;
+    await drag(target, "tea");
+    expect(noteFor(host.source, "cup")).toBe("hot");
+    expect(host.source).toContain("==tea==");
+  });
+
+  it("when the eraser is on, which then erases", async () => {
+    const target = await open("==cup== and ==tea==");
+    await press(target, 0);
+    type(target, "hot");
+    defaultColor.eraser = true;
+    await drag(target, "tea");
+    expect(noteFor(host.source, "cup")).toBe("hot");
+    expect(host.source).toMatch(/ and tea$/);
+  });
+
+  it("when another highlight is clicked", async () => {
+    const target = await open("==cup== and ==tea==");
+    await press(target, 0);
+    type(target, "hot");
+    await press(target, 1);
+    expect(noteFor(host.source, "cup")).toBe("hot");
+    expect(field(target)!.value).toBe("");
+  });
+
+  it("when the same highlight is clicked again", async () => {
+    const target = await open("==cup== and tea");
+    await press(target, 0);
+    type(target, "hot");
+    await press(target, 0);
+    expect(field(target)!.value).toBe("hot");
+  });
+
+  it("when another highlight is removed with Alt+click", async () => {
+    const target = await open("==cup== and ==tea==");
+    await press(target, 0);
+    type(target, "hot");
+    await press(target, 1, { altKey: true });
+    expect(noteFor(host.source, "cup")).toBe("hot");
+    expect(host.source).toMatch(/ and tea$/);
+  });
+
+  it("when the highlight is split into words", async () => {
+    const target = await open("==green tea==");
+    await press(target, 0);
+    type(target, "hot");
+    await click(named(target, "Split into words"));
+    expect(noteFor(host.source, "green")).toBe("hot");
+    expect(host.source).toContain("==tea==");
+  });
+
+  it("when it cannot be stored", async () => {
+    api.setHighlightNotes.mockImplementation(async () => {
+      throw { code: "storage", message: "disk full" };
+    });
+    const target = await open("==cup== and tea");
+    await press(target, 0);
+    type(target, "hot");
+    await drag(target, "tea");
+    expect(field(target)!.value).toBe("hot");
+    expect(target.textContent).toContain("disk full");
+  });
+
+  it("when Undo takes another highlight off, and the panel follows its own", async () => {
+    const target = await open("tea and ==cup==");
+    selectText(target, "tea");
+    await click(named(target, "Highlight"));
+    await press(target, 1);
+    type(target, "hot");
+    await click(button(target, "Undo"));
+    expect(host.source).toMatch(/^tea and ==cup==/);
+    expect(field(target)!.value).toBe("hot");
+    await click(document.body);
+    expect(noteFor(host.source, "cup")).toBe("hot");
+  });
+
+  it("when Undo would take its highlight off: the note is stored and nothing is undone", async () => {
+    const target = await open("cup of tea");
+    selectText(target, "tea");
+    await click(named(target, "Highlight"));
+    await press(target, 0);
+    type(target, "hot");
+    await click(button(target, "Undo"));
+    expect(noteFor(host.source, "tea")).toBe("hot");
+  });
+
+  it("when Unmark is pressed while a write runs", async () => {
+    const target = await open("==cup== and tea");
+    await press(target, 0);
+    type(target, "hot");
+    let finish = () => {};
+    change.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    await click(toolbar(target)!.querySelector<HTMLElement>('[role=radio][aria-label="Blue"]')!);
+    await click(named(target, "Remove highlight"));
+    expect(field(target)!.value).toBe("hot");
+    finish();
+  });
+
+  it("says so when the note changes elsewhere and its highlight is gone", async () => {
+    const target = await open("==cup== and tea");
+    await press(target, 0);
+    type(target, "hot");
+    host.source = "cup and tea";
+    flushSync();
+    expect(field(target)).toBeNull();
+    expect(target.textContent).toContain("was not kept");
+  });
+});

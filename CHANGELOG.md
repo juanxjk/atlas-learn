@@ -167,6 +167,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - A new item no longer takes the number of one that was removed, so it cannot inherit that item's card links or unsaved work.
 - Pressing Import twice no longer imports twice, and a file that is too big or is not plain UTF-8 text is refused with a message.
 - The window no longer jumps to the bottom-right corner when the app opens on a monitor with another resolution.
+- A note typed in a highlight's panel is no longer lost when you select or click something else, split the highlight or press Undo.
+- Selecting from inside bold text that ends in punctuation, such as "(see this)", to past it is highlighted again.
 - A selection that includes a math formula now becomes one highlight that paints the formula too; painting over highlights keeps their note, or asks before notes would be lost.
 - A highlight with no color now looks the same in every theme, with dark text, as colored highlights do.
 - Challenge examples and results keep repeated spaces, and right-to-left arguments stay in their own order.
