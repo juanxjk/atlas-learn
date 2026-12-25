@@ -668,7 +668,7 @@
   async function setColor(index: number, color: HighlightColor) {
     if (!markers[index] || markers[index].color === color) return;
     const keep = pop;
-    if (await apply(changeMarker(source, index, { color }), "changed", 1)) pop = keep;
+    if ((await apply(changeMarker(source, index, { color }), "changed", 1)) && !pop) pop = keep;
   }
 
   /**
@@ -882,7 +882,8 @@
   /** A status chosen in the panel: stored at once, and the panel stays open on the same highlight. */
   async function pickStatus(index: number, status: HighlightStatus) {
     const keep = pop;
-    if (await setStatus([index], status)) {
+    // Not over a panel opened meanwhile.
+    if ((await setStatus([index], status)) && !pop) {
       pop = keep;
       await tick();
       document.querySelector<HTMLElement>(`[data-status-choice="${status}"]`)?.focus();

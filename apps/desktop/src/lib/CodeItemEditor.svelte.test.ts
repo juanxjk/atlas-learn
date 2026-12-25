@@ -680,3 +680,67 @@ describe("examples in a code item", () => {
     expect(panel(target).querySelector(".statusbar")!.textContent).toContain("CRLF");
   });
 });
+
+describe("a file name still being typed", () => {
+  const start = async (value: string) => {
+    const opened = await open();
+    key(tab(opened.target, "main.lua"), "F2");
+    await settle();
+    typeName(renameInput(opened.target)!, value);
+    return opened;
+  };
+  const save = async (from: Element) => {
+    const mac = navigator.platform.startsWith("Mac");
+    key(from, "s", mac ? { metaKey: true } : { ctrlKey: true });
+    await settle();
+  };
+
+  it("counts as unsaved, but not while it is unchanged", async () => {
+    const { target } = await start("main.lua");
+    expect(unsaved.dirty).toBe(false);
+    typeName(renameInput(target)!, "ha");
+    expect(unsaved.dirty).toBe(true);
+  });
+
+  it("is saved by the save keys", async () => {
+    const { target, close } = await start("half.lua");
+    await save(renameInput(target)!);
+    expect(api.updateItem).toHaveBeenCalledWith(5, 1, expect.objectContaining({ files: expect.arrayContaining([{ name: "half.lua", content: "print('a')" }]) }));
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it("holds the save when it is refused, and stays", async () => {
+    const { target, close } = await start("a/");
+    await save(renameInput(target)!);
+    expect(api.updateItem).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    expect(renameInput(target)!.value).toBe("a/");
+    expect(unsaved.dirty).toBe(true);
+  });
+
+  it("is kept when the box loses the focus, and Save does not drop it", async () => {
+    const { target } = await start("a/");
+    renameInput(target)!.dispatchEvent(new FocusEvent("blur"));
+    [...target.querySelectorAll<HTMLButtonElement>(".actions .btn-primary")].at(-1)!.click();
+    await settle();
+    expect(api.updateItem).not.toHaveBeenCalled();
+    expect(renameInput(target)!.value).toBe("a/");
+    expect(unsaved.dirty).toBe(true);
+  });
+});
+
+describe("a save that finishes after the editor was left", () => {
+  it("closes nothing and leaves the newer editor unsaved", async () => {
+    let finish!: (revision: number) => void;
+    api.updateItem.mockImplementationOnce(() => new Promise<number>((r) => (finish = r)));
+    const { target, close } = await open();
+    [...target.querySelectorAll<HTMLButtonElement>(".actions .btn-primary")].at(-1)!.click();
+    await settle();
+    unmount(mounted.pop()!);
+    unsaved.dirty = true;
+    finish(2);
+    await settle();
+    expect(close).not.toHaveBeenCalled();
+    expect(unsaved.dirty).toBe(true);
+  });
+});

@@ -1,12 +1,13 @@
 <script lang="ts">
   import Save from "@lucide/svelte/icons/save";
   import X from "@lucide/svelte/icons/x";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { failure, type Drawing, type Failure } from "./api";
   import { useApi } from "./context";
   import { i18n, t } from "./i18n.svelte";
   import { type EditorHandle, mountEditor } from "./excalidraw/mount";
   import { isDark, sceneProblem, sceneSignature, sceneText } from "./excalidraw/scene";
+  import { lateWrite } from "./outside.svelte";
   import { isSaveChord } from "./shortcuts";
   import { leave, unsaved } from "./unsaved.svelte";
 
@@ -94,6 +95,11 @@
     save();
   }
 
+  // A save can finish after the editor was left: a newer editor may then be open, so it closes nothing
+  // and marks nothing saved.
+  let left = false;
+  onDestroy(() => (left = true));
+
   async function save() {
     if (busy || !handle) return;
     problem = null;
@@ -107,6 +113,7 @@
     try {
       if (start) await api.updateDrawing(start.id, start.revision, title, sceneText(scene));
       else await api.createDrawing(topic, title, sceneText(scene));
+      if (left) return lateWrite();
       unsaved.dirty = false;
       close(true);
     } catch (e) {
@@ -118,7 +125,7 @@
 
 <svelte:window onkeydowncapture={onkey} />
 
-<article class="panel">
+<article class="panel" inert={busy}>
   <h3>{start ? t("drawing.edit") : t("browse.newDrawing")}</h3>
   <label>{t("note.title")} <input class="field" type="text" bind:value={title} /></label>
   <div

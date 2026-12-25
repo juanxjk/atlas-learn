@@ -109,14 +109,18 @@
     node.focus();
   };
 
+  /** Counts the closed name boxes, so a slow rename does not close one opened after it. */
+  let closed = 0;
   function close() {
+    closed += 1;
     refocus = editing ?? "";
     editing = null;
   }
 
   async function rename(id: string, name: string) {
+    const before = closed;
     await renameProfile(id, name);
-    close();
+    if (editing === id && closed === before) close();
   }
 </script>
 

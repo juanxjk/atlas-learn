@@ -118,15 +118,19 @@
 
   let addingTop = $state(false);
   let newTopicButton: HTMLButtonElement;
+  /** Counts the dismissed forms, so a slow save does not close the one opened after it. */
+  let topForms = 0;
   function cancelTop() {
+    topForms += 1;
     addingTop = false;
     newTopicButton.focus();
   }
   let dialog = $state<{ mode: "move" | "merge" | "delete"; topic: Topic } | null>(null);
 
   async function addTopic(name: string) {
+    const form = topForms;
     const id = await api.createTopic(null, name);
-    addingTop = false;
+    if (form === topForms) addingTop = false;
     await refresh();
     select(id);
   }

@@ -7,6 +7,7 @@
   import Sigma from "@lucide/svelte/icons/sigma";
   import SquareCode from "@lucide/svelte/icons/square-code";
   import X from "@lucide/svelte/icons/x";
+  import { onDestroy } from "svelte";
   import { failure, type Failure, type HighlightChange } from "./api";
   import { useApi } from "./context";
   import { storeHeld, without } from "./heldNotes";
@@ -19,6 +20,7 @@
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
   import { codeLanguages } from "./languages";
   import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
+  import { lateWrite } from "./outside.svelte";
   import TagInput from "./TagInput.svelte";
   import { withTags } from "./tags";
   import { leave, unsaved } from "./unsaved.svelte";
@@ -138,6 +140,11 @@
     else if (action === "cancel") cancel();
   }
 
+  // A save can finish after the editor was left: a newer editor may then be open, so it closes nothing
+  // and marks nothing saved.
+  let left = false;
+  onDestroy(() => (left = true));
+
   async function save() {
     if (busy) return;
     busy = true;
@@ -160,9 +167,12 @@
         );
       }
       else await api.createNote(topic, name, body, tags);
+      if (left) return lateWrite();
       unsaved.dirty = false;
       close(true);
     } catch (e) {
+      // Part of it may be stored.
+      if (left) return lateWrite();
       problem = failure(e);
     }
     busy = false;
@@ -171,7 +181,8 @@
 
 <svelte:window onkeydowncapture={onkey} />
 
-<article class="panel" bind:this={root}>
+<!-- Nothing can be typed while saving: the editor closes after it, and would drop it. -->
+<article class="panel" bind:this={root} inert={busy}>
   <h3>{start ? t("note.edit") : t("note.new")}</h3>
   <label>{t("note.title")} <input class="field" type="text" dir="auto" bind:value={title} placeholder={noteTitle("", body, t("note.untitled"))} /></label>
   <div>

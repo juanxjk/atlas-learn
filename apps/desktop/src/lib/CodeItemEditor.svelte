@@ -14,6 +14,7 @@
   import type { Key } from "./i18n/en";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
+  import { lateWrite } from "./outside.svelte";
   import { profiles } from "./profiles.svelte";
   import RunOutput from "./RunOutput.svelte";
   import { createRunSession } from "./runSession.svelte";
@@ -102,9 +103,11 @@
   });
 
   let anyChanged = $derived(draftChanged(opened, draft));
+  /** A name typed in a tab and not yet given to its file is unsaved text too. */
+  const halfNamed = () => renaming !== null && renameText.normalize("NFC") !== draft.files.find((f) => f.id === renaming)?.name;
   $effect(() => {
     void unsaved.discards;
-    unsaved.dirty = anyChanged || withTags(draft.tags, typedTag).length !== draft.tags.length;
+    unsaved.dirty = anyChanged || halfNamed() || withTags(draft.tags, typedTag).length !== draft.tags.length;
   });
   $effect(() => () => {
     unsaved.dirty = false;
@@ -229,8 +232,18 @@
     else if (action === "cancel") cancel();
   }
 
+  // A save can finish after the editor was left: a newer editor may then be open, so it closes nothing
+  // and marks nothing saved.
+  let left = false;
+  onDestroy(() => (left = true));
+
   async function save() {
     if (busy) return;
+    // A name still being typed is saved with the rest; a refused one holds the save, and stays to be corrected.
+    if (!commitRename()) {
+      root.querySelector<HTMLElement>(`input[data-rename="${renaming}"]`)?.focus();
+      return;
+    }
     busy = true;
     problem = null;
     draft.tags = withTags(draft.tags, typedTag);
@@ -239,9 +252,11 @@
       const content = fromDraft(draft);
       if (start) await api.updateItem(start.id, start.revision, content);
       else await api.createCode(topic, content);
+      if (left) return lateWrite();
       unsaved.dirty = false;
       close(true);
     } catch (e) {
+      if (left) return;
       problem = failure(e);
       // A complaint about the title, the description or the tags must not hide behind a folded header.
       if (problem.details.some((line) => !line.startsWith("file"))) metaOpen = true;
@@ -252,7 +267,7 @@
 
 <svelte:window onkeydowncapture={onkey} />
 
-<article class="panel code-page" class:folded={!metaOpen} bind:this={root}>
+<article class="panel code-page" class:folded={!metaOpen} bind:this={root} inert={busy}>
   <div class="flex items-center justify-between gap-2">
     <h3 class="m-0">{start ? t("code.edit") : t("code.new")}</h3>
     <button class="btn-sm" aria-expanded={metaOpen} aria-controls="code-details" onclick={() => (metaOpen = !metaOpen)}>
@@ -311,7 +326,8 @@
                 bind:value={renameText}
                 oninput={() => (renameError = null)}
                 onblur={() => {
-                  if (renaming === f.id && !commitRename()) revertRename();
+                  // A refused name stays to be corrected (Escape reverts it). With nothing typed there is nothing to keep.
+                  if (renaming === f.id && !commitRename() && (!renameText || renameText === f.name)) revertRename();
                 }}
                 onkeydown={(event) => {
                   if (event.isComposing) return;
