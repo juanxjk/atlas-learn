@@ -43,6 +43,11 @@ function toPlain(body: string) {
 
 const PREFIX = /^[ \t]*(?:>[ \t]*)*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?(?:#{1,6}[ \t]+)?/;
 
+const NO_TEXT = /^ {0,3}(?:#{1,6}[ \t]*$|\[[^\]\n]+\]:[ \t]*\S+[ \t]*$|<[!/a-z][^<>]*>[ \t]*$)/i;
+/** A character reference (`&amp;`): its name is not a word, and a marker inside it would break it. */
+const ENTITY = /&(?:#\d{1,7}|#x[\da-f]{1,6}|[a-z][a-z\d]{1,31});/gi;
+const withoutEntities = (text: string) => text.replace(ENTITY, (entity) => " ".repeat(entity.length));
+
 const WORD_CHAR = /[\p{L}\p{N}\p{M}]/u;
 const SCRIPTLESS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 /** A character a marker cannot sit against: a letter or digit of a script that uses spaces. */
@@ -148,8 +153,9 @@ function pieces(plain: string, from: number, to: number, attributes: boolean, re
     const line = plain.slice(lineStart, lineEnd).replace(/\r$/, "");
     const lineTo = lineStart + line.length;
     const isTable = /^\s*\|/.test(line);
-    // Rows that hold no text: a table's separator, a rule, a setext underline.
-    const separator = (/^[\s|:-]+$/.test(line) && line.includes("-") && (line.includes("|") || /^\s*-{3,}\s*$/.test(line))) || /^\s*([-*_]\s*){3,}$/.test(line) || /^\s*(=+|-+)\s*$/.test(line);
+    // Rows that hold no text: a table's separator, a rule, a setext underline, an empty heading, a link definition,
+    // a tag or comment on its own.
+    const separator = (/^[\s|:-]+$/.test(line) && line.includes("-") && (line.includes("|") || /^\s*-{3,}\s*$/.test(line))) || /^\s*([-*_]\s*){3,}$/.test(line) || /^\s*(=+|-+)\s*$/.test(line) || NO_TEXT.test(line);
     if (!separator && lineStart < to && lineTo >= from) {
       let a = Math.max(from, lineStart);
       if (a === lineStart) a += PREFIX.exec(line)?.[0].length ?? 0;
@@ -385,12 +391,14 @@ export function plainSpans(body: string): readonly Readonly<Span>[] {
 }
 
 /**
- * Whether `next` shows the text and formatting of the note as it was (`old`), or as it is with no highlight at all
- * (`plain`), which a note whose highlights already change them goes back to.
+ * Whether each block of `next` shows the text and formatting it did (`old`), or does with no highlight at all (`plain`),
+ * which a note whose highlights already change them goes back to. A note too deep to be read can only lose highlights.
  */
-function looksTheSame(old: string, plain: string, next: string): boolean {
+function looksTheSame(old: string, plain: string, next: string, fewer: boolean): boolean {
   const after = shape(next);
-  return after === shape(plain) || after === shape(old);
+  if (!after) return fewer;
+  const [before, bare] = [shape(old), shape(plain)];
+  return [before, bare].some((s) => s?.join() === after.join()) || (before?.length === after.length && bare?.length === after.length && after.every((block, i) => block === before[i] || block === bare[i]));
 }
 
 /** The source again from the plain text and the highlights of it, or why it cannot be. `old` is the source edited. */
@@ -438,7 +446,7 @@ function build(old: string, plain: string, spans: Span[]): Edit {
   const same =
     back.length === merged.length &&
     back.every((m, i) => body.slice(m.textFrom, m.textTo) === plain.slice(merged[i].a, merged[i].b) && m.color === merged[i].color && m.id === merged[i].id);
-  return same && looksTheSame(old, plain, body) ? { ok: true, body, count: merged.length, copies } : { ok: false, reason: "invalid" };
+  return same && looksTheSame(old, plain, body, merged.length < parseMarkers(old).length) ? { ok: true, body, count: merged.length, copies } : { ok: false, reason: "invalid" };
 }
 
 /** The highlights with the part [a, b) taken out of them: a highlight it cuts through becomes two. */
@@ -473,13 +481,10 @@ function paintPlain(old: string, plain: string, spans: Span[], ranges: [number, 
   // More than a note holds is refused before any of the work.
   if (ranges.length > MAX_MARKERS) return { ok: false, reason: "limit" };
   const read = reading(plain);
-  const attempt = (cut: boolean): Edit => {
+  const found = (cut: boolean) => ranges.flatMap(([from, to]) => pieces(plain, from, to, color !== "", read, cut)).sort((x, y) => x[0] - y[0]);
+  const attempt = (parts: [number, number][]): Edit => {
     let next = spans;
-    const fresh: Span[] = [];
-    for (const [from, to] of ranges) {
-      for (const [a, b] of pieces(plain, from, to, color !== "", read, cut)) fresh.push({ a, b, color, id: "" });
-    }
-    fresh.sort((x, y) => x.a - y.a);
+    const fresh: Span[] = parts.map(([a, b]) => ({ a, b, color, id: "" }));
     if (fresh.length === 0) return { ok: false, reason: "none" };
     for (const span of fresh) {
       // A highlight painted over whole hands its id, and so what is kept for it, to the new one. Of several, one with
@@ -491,10 +496,13 @@ function paintPlain(old: string, plain: string, spans: Span[], ranges: [number, 
     const edit = build(old, plain, tidy(plain, next));
     return edit.ok ? { ...edit, starts: fresh.map((span) => span.a) } : edit;
   };
-  const edit = attempt(true);
+  const parts = found(true);
+  const edit = attempt(parts);
   if (edit.ok || edit.reason !== "invalid") return edit;
   // Cut at formatting it cannot be written: the pieces whole may.
-  const whole = attempt(false);
+  const uncut = found(false);
+  if (uncut.join() === parts.join()) return edit;
+  const whole = attempt(uncut);
   return whole.ok ? whole : edit;
 }
 
@@ -564,11 +572,14 @@ function matchesIn(plain: string, text: string): [number, number][] {
   // Case-insensitive without changing lengths (lowercasing "İ" would).
   const finder = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
   const own = masks(needle).formula;
+  const entities = [...plain.matchAll(ENTITY)].map((m) => [m.index, m.index + m[0].length]);
   for (const hit of plain.matchAll(finder)) {
     const at = hit.index;
     const end = at + hit[0].length;
     if (isWord(shown[at - 1]) && isWord(shown[at])) continue;
     if (isWord(shown[end]) && isWord(shown[end - 1])) continue;
+    // A match inside a character reference is not in what is shown.
+    if (entities.some(([x, y]) => at < y && end > x && !(at <= x && end >= y))) continue;
     let fits = true;
     for (let i = at; fits && i < end; i++) {
       // A formula is matched whole and as written (`$X$` is not `$x$`); anything else in code is no match.
@@ -630,7 +641,7 @@ export function splitMarker(body: string, index: number): Edit {
   const span = spans[index];
   if (!span) return { ok: false, reason: "none" };
   // Words break at formulas, which then lose the highlight.
-  const words = wordRanges(withoutFormulas(plain, " ").slice(span.a, span.b));
+  const words = wordRanges(withoutEntities(withoutFormulas(plain, " ")).slice(span.a, span.b));
   if (words.length < 2) return { ok: false, reason: "none" };
   const shown = withoutFormulas(plain, "x");
   const pieces: Span[] = words.map(([a, b], i) => {
@@ -660,7 +671,7 @@ export function paintWords(body: string, from: number, to: number, color: Highli
   const b = map(to);
   if (spans.some((s) => s.a < b && s.b > a)) return { ok: false, reason: "none" };
   const fresh: Span[] = [];
-  const blank = withoutFormulas(plain, " ");
+  const blank = withoutEntities(withoutFormulas(plain, " "));
   const shown = withoutFormulas(plain, "x");
   for (const [pa, pb] of pieces(plain, a, b, true)) {
     for (const [x, y] of wordRanges(blank.slice(pa, pb))) {

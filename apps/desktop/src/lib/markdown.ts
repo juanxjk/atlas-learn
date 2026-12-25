@@ -83,6 +83,9 @@ export const videoBlock: TokenizerAndRendererExtension = {
   renderer: (token) => `<div class="md-video" data-site="${escape(token.video.site)}" data-video="${escape(token.video.id)}"${token.video.hash ? ` data-hash="${escape(token.video.hash)}"` : ""}${token.video.page ? ' data-page="1"' : ""}><p>${escape(token.url)}</p></div>`,
 };
 
+/** A highlight's placeholders (see below), whole or in part. */
+const PLACEHOLDERS = /\uE000\d+\uE002|[\uE000-\uE002]/g;
+
 const marked = new Marked({
   extensions: [
     videoBlock,
@@ -94,7 +97,7 @@ const marked = new Marked({
     // Raw HTML is shown as text, images and links are not followed.
     html: ({ text }) => escape(text),
     code: ({ text, lang }) =>
-      `<pre><code data-lang="${escape((lang ?? "").replace(/[\uE000-\uE002]/g, "").trim().split(/\s+/)[0] ?? "")}">${escape(text.replace(/[\uE000-\uE002]/g, ""))}\n</code></pre>`,
+      `<pre><code data-lang="${escape((lang ?? "").replace(PLACEHOLDERS, "").trim().split(/\s+/)[0] ?? "")}">${escape(text.replace(PLACEHOLDERS, ""))}\n</code></pre>`,
     image: ({ text }) => escape(text),
     // The address sits in its own span so that counting and marking learned phrases can skip it.
     link: ({ text, href }) => `${escape(text)} <span class="md-href">(${escape(href)})</span>`,
@@ -162,8 +165,8 @@ export function codeBlocks(source: string): CodeBlock[] {
       for (const token of tokens) {
         if (token.type === "code") {
           const fenced = token.codeBlockStyle !== "indented";
-          const lang = fenced ? ((token.lang ?? "").replace(/[\uE000-\uE002]/g, "").trim().split(/\s+/)[0] ?? "").toLowerCase() : "";
-          out.push({ index: out.length, fenced, lang, run: fenced ? blockLanguage(lang) : null, text: (token.text ?? "").replace(/[\uE000-\uE002]/g, "") });
+          const lang = fenced ? ((token.lang ?? "").replace(PLACEHOLDERS, "").trim().split(/\s+/)[0] ?? "").toLowerCase() : "";
+          out.push({ index: out.length, fenced, lang, run: fenced ? blockLanguage(lang) : null, text: (token.text ?? "").replace(PLACEHOLDERS, "") });
         }
         if (token.tokens) walk(token.tokens);
         if (token.items) walk(token.items);
@@ -187,24 +190,34 @@ export function pairCodeBlocks(root: ParentNode, blocks: CodeBlock[]): { block: 
   return blocks.map((block, i) => ({ block, code: codes[i] }));
 }
 
-type Drawn = Token & { raw?: string; href?: string; depth?: number; ordered?: boolean; start?: number | string; checked?: boolean; tex?: string; url?: string; time?: string; header?: Drawn[]; rows?: Drawn[][] };
+type Drawn = Token & { raw?: string; href?: string; depth?: number; ordered?: boolean; start?: number | string; checked?: boolean; block?: boolean; tex?: string; url?: string; time?: string; header?: Drawn[]; rows?: Drawn[][] };
+
+/** A character reference with a placeholder inside it, which is then shown as written and not as its character. */
+const CUT_ENTITY = /&(?=[#a-z0-9]*[\uE000\uE001])(?:\uE000\d+\uE002|\uE001|[#a-z0-9])+;/i;
+
+/** Whether a highlight from before this text ends inside it: the browser then ends a `<del>` there for good. */
+function endsInside(raw: string): boolean {
+  let open = 0;
+  for (const [mark] of raw.matchAll(/[\uE000\uE001]/g)) if ((open += mark === "\uE000" ? 1 : -1) < 0) return true;
+  return false;
+}
 
 /**
- * What `render` shows of a note with its highlights aside: the text and the formatting it is in, read by the same Marked
- * setup, with the highlight placeholders in place as they change what Markdown reads. Two sources with the same shape
- * look the same but for their highlights. Null when the note cannot be read.
+ * What `render` shows of a note with its highlights aside, block by block: the text and the formatting it is in, read by
+ * the same Marked setup, with the highlight placeholders in place as they change what Markdown reads. Two blocks with the
+ * same shape look the same but for their highlights. Null when the note cannot be read.
  */
-export function shape(source: string): string | null {
-  const bare = (s: string) => s.replace(/\uE000\d+\uE002|\uE001/g, "");
+export function shape(source: string): string[] | null {
+  const bare = (s: string) => (CUT_ENTITY.test(s) ? s : s.replace(PLACEHOLDERS, ""));
   let out = "";
   const put = (token: Drawn) => {
     if (token.type === "space" || token.type === "def") return;
-    // Text is only itself, however Marked cuts it into tokens.
-    const wrapped = token.type !== "text" && token.type !== "escape";
-    // A link's address is not stripped: a placeholder that got into one changes it.
-    if (wrapped) out += `\u0001${[token.type, token.depth, token.ordered, token.start, token.checked, token.lang, token.href, token.url, token.time].join("\u0003")}\u0002`;
-    if (token.header) {
-      for (const cells of [token.header, ...token.rows!]) {
+    // Text is only itself, however Marked cuts it into tokens, and so is a tag in a line, which is shown as written.
+    const wrapped = token.type !== "text" && token.type !== "escape" && !(token.type === "html" && !token.block);
+    if (wrapped) out += `\u0001${[token.type, token.depth, token.ordered, token.start, token.checked, token.lang, token.href, token.url, token.time].map((v) => bare(String(v ?? ""))).join("\u0003")}\u0002`;
+    if (token.type === "del" && endsInside(token.raw ?? "")) out += "\u0005";
+    if (token.type === "table") {
+      for (const cells of [token.header!, ...token.rows!]) {
         for (const cell of cells) put({ ...cell, type: "cell" });
         out += "\u0004";
       }
@@ -215,8 +228,13 @@ export function shape(source: string): string | null {
     if (wrapped) out += "\u0004";
   };
   try {
-    (marked.lexer(withPlaceholders(source).text) as unknown as Drawn[]).forEach(put);
-    return out;
+    const blocks: string[] = [];
+    for (const token of marked.lexer(withPlaceholders(source).text) as unknown as Drawn[]) {
+      out = "";
+      put(token);
+      if (out) blocks.push(out);
+    }
+    return blocks;
   } catch {
     return null;
   }
