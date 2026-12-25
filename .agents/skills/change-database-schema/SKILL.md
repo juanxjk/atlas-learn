@@ -16,6 +16,11 @@ In `crates/core/src/db.rs`:
 - There is no migration yet: the first one adds its step to `init`, takes a `snapshot` first, lets `OLDEST_SCHEMA_VERSION` stay at 4 and widens `schema_check.rs` to the older shape it accepts. The frozen schema is `crates/core/tests/fixtures/schema_v4.sql`.
 - The app database (`app_db.rs`, its own `VERSION`) has no migration or backup yet: its first change must build both.
 
+## Migration files and confirmation
+
+- Keep migrations as SQL files in `crates/core/migrations/<release>/`, one folder per app release that ships them, named with the full version (`v0.1.1/`, `v0.2.0/`). A folder may hold several files, numbered in the order they run (`01_<what>.sql`, `02_<what>.sql`), so all changes a profile receives can be read in order. Build them into the app. Folders of released versions never change. What SQL cannot do stays in Rust, named in a comment in that folder's files. 0.1.0 is the starting schema and has no folder.
+- When the upgrade stops older versions from opening the data, ask before migrating, for each profile: say so, say where the copy goes and offer a full profile backup first. Declining changes nothing. The MCP program never migrates.
+
 ## Steps
 
 Whether a migration is needed follows the compatibility rule in `AGENTS.md` ("Released versions"): only versions released on `main` are migrated from; unreleased shapes change in place.

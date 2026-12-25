@@ -42,6 +42,9 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Math graph plotter with sliders, opened from the formulas in notes
 - [x] Right-click a topic in the sidebar to open a menu of what you can do with it
 - [ ] Search and filter by tag across all topics
+- [ ] Ask before upgrading a profile that older versions of the app could no longer open, and say where the backup is
+- [ ] A notice when a new version of the app is available, with a link to it
+- [ ] See the installed version from the command line
 
 ## Later
 
