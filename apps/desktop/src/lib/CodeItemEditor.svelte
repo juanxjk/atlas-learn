@@ -18,6 +18,7 @@
   import RunOutput from "./RunOutput.svelte";
   import { createRunSession } from "./runSession.svelte";
   import TagInput from "./TagInput.svelte";
+  import { withTags } from "./tags";
   import { editorKey, isSaveChord, surroundings } from "./shortcuts";
   import { leave, unsaved } from "./unsaved.svelte";
 
@@ -46,6 +47,7 @@
   const opened = toDraft(start?.content ?? given);
   // A new item starts with a title, so a quick snippet needs none typed. It is not an edit, and typing replaces it.
   if (!start) opened.title = draft.title = t("code.defaultTitle");
+  let typedTag = $state("");
   let selected = $state(0);
   let file = $derived(draft.files.find((f) => f.id === selected) ?? draft.files[0]);
   /** Files whose editor has been opened. Each keeps its own cursor and undo history until the file is deleted. */
@@ -102,7 +104,7 @@
   let anyChanged = $derived(draftChanged(opened, draft));
   $effect(() => {
     void unsaved.discards;
-    unsaved.dirty = anyChanged;
+    unsaved.dirty = anyChanged || typedTag.trim() !== "";
   });
   $effect(() => () => {
     unsaved.dirty = false;
@@ -231,6 +233,8 @@
     if (busy) return;
     busy = true;
     problem = null;
+    draft.tags = withTags(draft.tags, typedTag);
+    typedTag = "";
     try {
       const content = fromDraft(draft);
       if (start) await api.updateItem(start.id, start.revision, content);
@@ -263,7 +267,7 @@
     {#if draft.description.trim()}
       <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("code.descriptionPreview")}><Markdown source={draft.description} /></section>
     {/if}
-    <div>{t("editor.tags")} <TagInput bind:tags={draft.tags} /></div>
+    <div>{t("editor.tags")} <TagInput bind:tags={draft.tags} bind:pending={typedTag} readonly={busy} /></div>
     {#if !start && !given}
       <label class="inline-block">
         {t("code.language")}

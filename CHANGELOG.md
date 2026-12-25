@@ -130,6 +130,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- A tag typed but not yet added now counts as unsaved in notes and code items, and Save keeps it, so it is no longer lost.
 - An emptied or replaced profile database is refused instead of started over, and a profile with a damaged `profile.json` is found again after the list of profiles is lost.
 - A profile folder holding another profile's data is no longer backed up or moved under the wrong name, and adding a copied profile either works or lists nothing.
 - Content, databases, profiles and shared studies from a newer version of the app are refused with a message that says so, and left unchanged.

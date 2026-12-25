@@ -1,20 +1,16 @@
 <script lang="ts">
   import { t } from "./i18n.svelte";
+  import { withTags } from "./tags";
 
-  // `pending` is what is typed and not yet a tag, for an editor that counts it as unsaved.
+  // `pending` is what is typed and not yet a tag. An editor binds it, counts it as unsaved and adds it when it saves:
+  // a save from the keyboard does not take the focus, so nothing else would.
   let { tags = $bindable([]), pending = $bindable(""), readonly = false }: { tags: string[]; pending?: string; readonly?: boolean } = $props();
 
   let input = $state<HTMLInputElement>();
 
-  // Adds every non-empty, not yet present name in `text`; commas split a pasted list.
   function add(text: string) {
     if (readonly) return;
-    const next = [...tags];
-    for (const part of text.split(",")) {
-      const name = part.trim();
-      if (name && !next.includes(name)) next.push(name);
-    }
-    tags = next;
+    tags = withTags(tags, text);
     pending = "";
   }
 

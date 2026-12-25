@@ -17,6 +17,7 @@ vi.mock("./context", () => ({
 }));
 
 import NoteEditor from "./NoteEditor.svelte";
+import { unsaved } from "./unsaved.svelte";
 import { NOTE_VIEW_KEY } from "./noteView";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
@@ -68,6 +69,25 @@ describe("note editor", () => {
     target.querySelector<HTMLButtonElement>(".btn-primary")!.click();
     await settle();
     expect(createNote).toHaveBeenCalledWith(7, "Mine", "body", []);
+  });
+
+  it("counts a tag typed and not added as unsaved, and saves it with the keyboard", async () => {
+    const target = open({ id: 1, revision: 1, title: "t", body: "b", tags: [] });
+    await settle();
+    const box = target.querySelector<HTMLInputElement>("[role=group] input")!;
+    const type = (text: string) => {
+      box.value = text;
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      flushSync();
+    };
+    type("typed");
+    expect(unsaved.dirty).toBe(true);
+    type(" ");
+    expect(unsaved.dirty).toBe(false);
+    type("typed");
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "s", [navigator.platform.startsWith("Mac") ? "metaKey" : "ctrlKey"]: true, bubbles: true, cancelable: true }));
+    await settle();
+    expect(updateNote).toHaveBeenLastCalledWith(1, 1, "t", "b", ["typed"]);
   });
 
   it("shows what the title will be as its placeholder", async () => {
