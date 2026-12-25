@@ -39,7 +39,7 @@
   import TopicDialog from "./TopicDialog.svelte";
   import TopicTree from "./TopicTree.svelte";
   import Trash from "./Trash.svelte";
-  import { discard, leave, unsaved } from "./unsaved.svelte";
+  import { discard, leave, panelPending, unsaved } from "./unsaved.svelte";
 
   let version = $state("");
   onMount(async () => {
@@ -161,7 +161,7 @@
     const deleting = mode === "delete";
     if (!of.left) dialog = null;
     // A dialog dismissed before it ended takes no editor opened meanwhile with it.
-    const writing = of.left && unsaved.dirty;
+    const writing = of.left && (unsaved.dirty || panelPending());
     notice = message;
     // The Trash screen has its own way back, and lists what was just deleted.
     undoable = trashed === undefined || view === "trash" ? null : { entry: trashed, notice: message };
@@ -205,7 +205,7 @@
         await refresh();
         // A drill or an exam in progress is not left for the topic that came back.
         // Nor is text that was typed while the restore was running.
-        if ((view === "drill" || view === "exam" || unsaved.dirty) && find(topics, selected)) return;
+        if ((view === "drill" || view === "exam" || unsaved.dirty || panelPending()) && find(topics, selected)) return;
         if (within(restored.id)) reloads += 1;
         selected = restored.id;
       }

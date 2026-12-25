@@ -12,7 +12,7 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 - Una selección que empieza o termina en medio de una palabra toma la palabra entera, y una coma, un punto, una interrogación, un paréntesis o unas comillas que la tocan también se incluyen, y una que cruza párrafos, elementos de lista o celdas de tabla resalta cada línea por separado. Una línea con un nombre en negrita es un solo resaltado.
 - Un resaltado con nota muestra una pequeña insignia redonda con tres puntos en la esquina y está subrayado; la nota aparece al pasar el ratón por encima.
 - Resaltar cambia el texto de la nota, así que se guarda con la nota. Si la nota cambió en otro sitio mientras tanto, el resaltado se rechaza en vez de sobrescribirla.
-- También puedes resaltar en la pestaña **Vista previa** mientras editas, incluso antes de guardar.
+- Mientras editas una nota, la pestaña **Vista previa** muestra sus resaltados, colores y notas. Para agregar, cambiar o quitar resaltados, guarda la nota y hazlo en la lista del tema.
 - Al pintar encima de un resaltado, su nota, estado y tarjeta pasan al nuevo. Si pintas encima de varios que los tienen, la app pregunta antes.
 - Un resaltado puede incluir fórmulas de una línea de texto: selecciona a través de ellas, o selecciona una sola. Una selección que empieza o termina dentro de una fórmula toma la fórmula entera.
 - El código y las fórmulas que van en líneas propias no se pueden resaltar; resalta las palabras de alrededor.
@@ -33,7 +33,7 @@ Cualquier nota puede tener resaltados: abre una nota, selecciona un texto y usa 
 
 ## Cambia un resaltado
 
-- Haz clic en un resaltado para escribir o editar su nota y elegir **Guardar**, para darle un **Color**, para elegir **Dividir en palabras** (un resaltado por palabra, cada uno con el mismo estado de aprendizaje; la nota se queda con la primera), o para elegir **Quitar resaltado**. Si tiene nota, haz clic otra vez para confirmar. Una nota que estás escribiendo se guarda cuando seleccionas otra cosa o haces clic en otro lugar; `Esc` la descarta.
+- Haz clic en un resaltado para escribir o editar su nota y elegir **Guardar**, para darle un **Color**, para elegir **Dividir en palabras** (un resaltado por palabra, cada uno con el mismo estado de aprendizaje; la nota se queda con la primera), o para elegir **Quitar resaltado**. Si tiene nota, haz clic otra vez para confirmar. Una nota que estás escribiendo se guarda cuando seleccionas otra cosa, haces clic en otro lugar o sales de la nota de otra forma, también con el teclado o al cerrar la ventana; `Esc` la descarta.
 - Un resaltado nuevo sobre uno antiguo reemplaza lo que cubre, como un marcador: el antiguo conserva el resto. Dos resaltados de colores distintos no pueden tocarse: deja un espacio entre ellos.
 - Cuando las palabras que seleccionas aparecen más de una vez, un botón “Resaltar todos” con su número resalta todos los lugares de una vez.
 

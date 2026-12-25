@@ -12,7 +12,7 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 - Uma seleção que começa ou termina no meio de uma palavra leva a palavra inteira, e uma vírgula, um ponto, uma interrogação, um parêntese ou uma aspa que encosta nela também é incluída, e uma que cruza parágrafos, itens de lista ou células de tabela destaca cada linha separadamente. Uma linha com um nome em negrito é um só destaque.
 - Um destaque com nota mostra um pequeno selo redondo com três pontos no canto e fica sublinhado; a nota aparece quando você passa o mouse sobre ele.
 - Destacar muda o texto da nota, então fica salvo com a nota. Se a nota mudou em outro lugar nesse meio tempo, o destaque é recusado em vez de sobrescrevê-la.
-- Você também pode destacar na aba **Prévia** enquanto edita, mesmo antes de salvar.
+- Enquanto você edita uma nota, a aba **Prévia** mostra os destaques, cores e anotações. Para criar, mudar ou remover destaques, salve a nota e faça isso na lista do tópico.
 - Pintar por cima de um destaque mantém a nota, o status e o cartão no novo. Se você pintar por cima de vários que os têm, o app pergunta antes.
 - Um destaque pode incluir fórmulas de uma linha de texto: selecione passando por elas, ou selecione uma sozinha. Uma seleção que começa ou termina dentro de uma fórmula pega a fórmula inteira.
 - Código e fórmulas exibidas em linhas próprias não podem ser destacados; destaque as palavras ao redor.
@@ -33,7 +33,7 @@ Toda nota pode ter destaques: abra uma nota, selecione um texto e use os botões
 
 ## Altere um destaque
 
-- Clique em um destaque para escrever ou editar a nota dele e escolher **Salvar**, para dar uma **Cor** a ele, para escolher **Dividir em palavras** (um destaque por palavra, cada um com o mesmo status de aprendizado; a nota fica com a primeira), ou para escolher **Remover destaque**. Se ele tem nota, clique de novo para confirmar. Uma anotação que você está digitando é salva quando você seleciona ou clica em outra coisa; `Esc` a descarta.
+- Clique em um destaque para escrever ou editar a nota dele e escolher **Salvar**, para dar uma **Cor** a ele, para escolher **Dividir em palavras** (um destaque por palavra, cada um com o mesmo status de aprendizado; a nota fica com a primeira), ou para escolher **Remover destaque**. Se ele tem nota, clique de novo para confirmar. Uma anotação que você está digitando é salva quando você seleciona ou clica em outra coisa, ou sai da nota de outra forma, inclusive pelo teclado ou fechando a janela; `Esc` a descarta.
 - Um destaque novo sobre um antigo substitui o que cobre, como um marca-texto: o antigo fica com o resto. Dois destaques de cores diferentes não podem se tocar: deixe um espaço entre eles.
 - Quando as palavras que você seleciona aparecem mais de uma vez, um botão “Destacar todos” com o número delas destaca todos os lugares de uma vez.
 

@@ -3,9 +3,9 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { drafts } from "./drafts.svelte";
 import { scratch, STARTER, type Language } from "./scratch.svelte";
-import { unsaved } from "./unsaved.svelte";
+import { panelPending, storePanels, unsaved } from "./unsaved.svelte";
 
-export type Loss = "editor" | "import" | "importing" | "exam" | "scratchpad" | "challenges";
+export type Loss = "editor" | "note" | "import" | "importing" | "exam" | "scratchpad" | "challenges";
 
 export const closing = $state({ asked: false, error: "" });
 
@@ -14,6 +14,7 @@ export function losses(): Loss[] {
   try {
     const lost: Loss[] = [];
     if (unsaved.dirty) lost.push("editor");
+    if (panelPending()) lost.push("note");
     if (unsaved.importing) lost.push("importing");
     else if (unsaved.pasted) lost.push("import");
     if (unsaved.exam) lost.push("exam");
@@ -43,10 +44,19 @@ function safeLosses(): Loss[] {
   }
 }
 
-export function closeRequested(event: { preventDefault(): void }) {
+export function closeRequested(event: { preventDefault(): void }): void | Promise<void> {
   closing.error = "";
-  closing.asked = losses().length > 0;
-  if (closing.asked) event.preventDefault();
+  const ask = () => {
+    closing.asked = losses().length > 0;
+    if (closing.asked) event.preventDefault();
+  };
+  // A note typed in a highlight's panel is stored first. Tauri waits for the handler, so the event can still be
+  // prevented afterwards. A note that could not be stored is asked about.
+  if (!panelPending()) return ask();
+  return storePanels().then(ask, (e) => {
+    console.error(e);
+    ask();
+  });
 }
 
 /** Closes for good. A failure leaves everything as it was, so the text stays guarded. */

@@ -32,6 +32,7 @@
   import TopicFilter from "./TopicFilter.svelte";
   import { ITEM_TYPES, topicFilter, type ItemType } from "./topicFilter";
   import { outside } from "./outside.svelte";
+  import { leave } from "./unsaved.svelte";
   import { profiles } from "./profiles.svelte";
 
   const api = useApi();
@@ -63,7 +64,9 @@
     error = "";
     try {
       const loaded = await api.drawing(id);
-      if (!editing && !drawing && !code) drawing = loaded;
+      leave(() => {
+        if (!editing && !drawing && !code) drawing = loaded;
+      }, true);
     } catch (e) {
       error = failure(e).message;
     }
@@ -103,8 +106,10 @@
     open: (block) => {
       if (block.run) openScratchpad?.({ language: block.run, text: block.text });
       else {
-        codeFiles = [{ name: fileNameFor(block), content: block.text }];
-        code = "new";
+        leave(() => {
+          codeFiles = [{ name: fileNameFor(block), content: block.text }];
+          code = "new";
+        }, true);
       }
     },
   });
@@ -218,9 +223,10 @@
 
   const openCode = (id: number) =>
     api.codeItem(id).then(
-      (v) => {
-        if (!editing && !drawing && !code) (code = v), (error = "");
-      },
+      (v) =>
+        leave(() => {
+          if (!editing && !drawing && !code) (code = v), (error = "");
+        }, true),
       (e) => (error = failure(e).message),
     );
 
@@ -355,11 +361,11 @@
   <NoteEditor {topic} note={draft(editing)} {close} />
 {:else}
 <div class="actions flex-wrap !justify-start">
-  <button class="btn" onclick={() => (editing = "new")}><FilePlus size={16} /> {t("browse.newNote")}</button>
-  <button class="btn" onclick={() => (editing = "card")}><ITEM_ICONS.card size={16} /> {t("browse.newCard")}</button>
-  <button class="btn" onclick={() => (editing = "multiple_choice")}><ITEM_ICONS.multiple_choice size={16} /> {t("browse.newQuestion")}</button>
-  <button class="btn" onclick={() => (code = "new")}><FileCode size={16} /> {t("browse.newCode")}</button>
-  <button class="btn" onclick={() => (drawing = "new")}><PenLine size={16} /> {t("browse.newDrawing")}</button>
+  <button class="btn" onclick={() => leave(() => (editing = "new"), true)}><FilePlus size={16} /> {t("browse.newNote")}</button>
+  <button class="btn" onclick={() => leave(() => (editing = "card"), true)}><ITEM_ICONS.card size={16} /> {t("browse.newCard")}</button>
+  <button class="btn" onclick={() => leave(() => (editing = "multiple_choice"), true)}><ITEM_ICONS.multiple_choice size={16} /> {t("browse.newQuestion")}</button>
+  <button class="btn" onclick={() => leave(() => (code = "new"), true)}><FileCode size={16} /> {t("browse.newCode")}</button>
+  <button class="btn" onclick={() => leave(() => (drawing = "new"), true)}><PenLine size={16} /> {t("browse.newDrawing")}</button>
   <label class="btn cursor-pointer">
     <FileUp size={16} /> {t("browse.importDrawing")}
     <input class="sr-only" type="file" accept=".excalidraw,application/json" onchange={importFile} />
@@ -405,7 +411,7 @@
       <TagList tags={content.tags ?? []} />
       <NoteHighlights itemId={item.id} revision={item.revision} source={content.body} change={(body) => changeNoteBody(item, body)} code={noteCode} />
       <div class="card-actions">
-        <button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button>
+        <button class="btn" onclick={() => leave(() => (editing = item), true)}><Pencil size={15} /> {t("common.edit")}</button>
         <span class="relative inline-flex self-stretch">
           <button class="btn" aria-label={t("browse.copyMarkdown")} title={t("browse.copyMarkdown")} onclick={() => copyMarkdown(item.id, content.body)}>
             <Copy size={15} aria-hidden="true" />
@@ -423,7 +429,7 @@
       <TagList tags={content.tags ?? []} />
       <Markdown source={content.front} />
       <details><summary>{t("browse.answer")}</summary><Markdown source={content.back} /></details>
-      <div class="card-actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button>{@render deleteButton(item)}</div>
+      <div class="card-actions"><button class="btn" onclick={() => leave(() => (editing = item), true)}><Pencil size={15} /> {t("common.edit")}</button>{@render deleteButton(item)}</div>
     {:else if content.type === "drawing"}
       {@render type("drawing", t("browse.drawing"), false)}
       <h3 class="my-2 [overflow-wrap:anywhere]" dir="auto">{content.title}</h3>
@@ -462,7 +468,7 @@
           </div>
         {/each}
       </details>
-      <div class="card-actions"><button class="btn" onclick={() => (editing = item)}><Pencil size={15} /> {t("common.edit")}</button>{@render deleteButton(item)}</div>
+      <div class="card-actions"><button class="btn" onclick={() => leave(() => (editing = item), true)}><Pencil size={15} /> {t("common.edit")}</button>{@render deleteButton(item)}</div>
     {/if}
     </div>
   </article>

@@ -12,7 +12,7 @@ Every note can be highlighted: open a note, select some text and use the buttons
 - A selection that starts or ends inside a word takes the whole word in, and a comma, full stop, question mark, bracket or quote that touches it is drawn in too, and one that crosses paragraphs, list items or table cells highlights each line on its own. A line with a bold name is one highlight.
 - A highlight that has a note shows a small round badge with three dots floating at its corner and is underlined; its note appears when you hold the mouse over it.
 - Highlighting changes the text of the note, so it is saved with the note. If the note changed somewhere else meanwhile, the highlight is refused instead of overwriting it.
-- You can also highlight in the **Preview** tab while editing, even before saving.
+- While you edit a note, the **Preview** tab shows its highlights, colors and notes. To add, change or remove highlights, save the note and do it in the topic's list.
 - Painting over a highlight keeps its note, status and card in the new one. If you paint over several that have them, you are asked first.
 - A highlight can include formulas in a line of text: select across them, or select one on its own. A selection that starts or ends inside a formula takes all of it.
 - Code and formulas shown on their own lines cannot be highlighted, so highlight the words around them.
@@ -33,7 +33,7 @@ Every note can be highlighted: open a note, select some text and use the buttons
 
 ## Change a highlight
 
-- Click a highlight to write or edit its note and choose **Save**, to give it a **Color**, to choose **Split into words** (one highlight per word, each with the same learning status; the note stays with the first), or to choose **Remove highlight**. If it has a note, click again to confirm. A note you are typing is saved when you select or click something else; `Esc` discards it.
+- Click a highlight to write or edit its note and choose **Save**, to give it a **Color**, to choose **Split into words** (one highlight per word, each with the same learning status; the note stays with the first), or to choose **Remove highlight**. If it has a note, click again to confirm. A note you are typing is saved when you select or click something else, or leave the note in another way, including with the keyboard or by closing the window; `Esc` discards it.
 - A new highlight over an old one replaces what it covers, like a marker pen: the old one keeps the rest. Two highlights of different colors cannot touch: leave a space between them.
 - When the words you select appear more than once, a button “Highlight all” with their number highlights every place at once.
 

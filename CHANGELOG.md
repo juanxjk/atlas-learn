@@ -40,7 +40,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Development builds show their git branch in the window title, with "not committed" while it has uncommitted changes.
 - Track what you are learning with your highlights: mark a word to learn or known (or every word of a selection at once), see how many words you know, list all your highlights across notes on a new Highlights screen, and make cards from highlighted words with their notes, never twice for the same word.
 - Example reading texts for language learning, in English and in Spanish, under a new Languages topic. Only a new database gets them.
-- Highlights for any subject, written into the note's own text (`==text==`) so editing around or inside them never breaks them: select words or whole lines to highlight them, add notes and colors, use a highlighter pen with a default color, erase part of one, highlight every occurrence of a word, remove many at once with an Undo, highlight a draft in the editor's preview, and copy the Markdown without the notes.
+- Highlights for any subject, written into the note's own text (`==text==`) so editing around or inside them never breaks them: select words or whole lines to highlight them, add notes and colors, use a highlighter pen with a default color, erase part of one, highlight every occurrence of a word, remove many at once with an Undo, and copy the Markdown without the notes.
 - Tags on notes are now pills: type a tag and press Enter or comma to add it, click its cross or press Backspace to remove it. The tag field is clearer, with a visible focus and larger targets.
 - Fold and unfold topics with the arrow in the sidebar, and put topics in your own order with Move up and Move down in a topic's menu. New topics go last.
 - A command picker, opened with Cmd+K or Ctrl+K or the search button above the topics: type to jump to a topic or screen, or start an action such as Drill or Import, or change the theme or language.
@@ -95,6 +95,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- The note editor’s Preview shows highlights and their notes but no longer changes them: highlight in the topic’s list.
 - In the note editor, Edit and Preview are now two small buttons floating at the top right of the text, in sight while you scroll.
 - Cards and multiple-choice questions use the same tags field as notes: tags show as labels you add and remove one by one.
 - The data formats are settled for 0.1. Profiles and backups made by earlier development builds no longer open; their files are left as they are.
@@ -132,6 +133,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- A note typed in a highlight’s panel is now saved when you leave by keyboard, Open under a code block or closing the window.
 - Building installers no longer fails after a version bump: every part of the app now gets the new number.
 - A slow save or load no longer closes, or takes the place of, an editor or name box you opened meanwhile.
 - A code file name you are still typing is no longer lost when you save or quit.
