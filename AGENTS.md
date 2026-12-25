@@ -23,11 +23,11 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 ## Version
 
-`VERSION` at the repository root is the only place the number is set (the other files are copies); never write the commit into a tracked file, and bump only when releasing to `main`.
+`VERSION` at the repository root is the only place the number is set (the other files are copies); never write the commit into a tracked file, and bump only when releasing to `main` (`release`).
 
 ## Git and branches
 
-- `dev` holds the code; work happens on a `feat/*`, `fix/*`, `docs/*` or `chore/*` branch and pull requests target `dev`. `main` is the production version of the app; everything else (`dev`, feature branches) counts as the development version.
+- `dev` holds the code; work happens on a `feat/*`, `fix/*`, `docs/*` or `chore/*` branch and pull requests target `dev` (except the release one, see `release`). `main` is the production version of the app; everything else (`dev`, feature branches) counts as the development version.
 - Start a coding agent in the main checkout or a code worktree: `plans-*` and `documentation` worktrees hold the rules and skills only under `code/`.
 - All worktrees live in `worktrees/` at the repository root, which is gitignored. Never create one elsewhere or commit that folder. Do not run `git clean -x` with `-ff`, which would delete them.
 - `documentation` (an orphan branch with the private plans) and `plans-*` are local only. Never push them, including through `git push --all` or `--mirror`, never open a PR from them, and never merge a plan branch into `dev`. Do not point public files such as `README.md` to `documentation`; public files point to `docs/`. A fresh clone does not have `documentation`: carry on without it and say that it is missing.
