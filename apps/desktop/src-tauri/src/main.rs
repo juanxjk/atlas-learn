@@ -19,7 +19,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_core::challenges::{ChallengeSummary, ChallengeTests, ChallengeView};
 use atlas_core::exam::{Exam, ExamResult};
-use atlas_core::folders;
 use atlas_core::format::{self, Item};
 use atlas_core::highlight_cards::{HighlightCard, HighlightCards, WordsCursor, WordsPage};
 use atlas_core::highlight_notes::{HighlightChange, HighlightNote};
@@ -766,13 +765,6 @@ async fn pick_folder(app: AppHandle, title: String) -> Option<String> {
         .map(|p| p.to_string_lossy().into_owned())
 }
 
-/// The folder an earlier build of the app was set to use, once. The file is set aside so the notice
-/// is shown a single time.
-#[tauri::command(async)]
-fn old_data_folder() -> Option<String> {
-    folders::take_old_vault_folder()
-}
-
 /// The version this build shows: `M.m.p`, plus `+<commit>` for builds that are not a release.
 #[tauri::command]
 fn app_version() -> &'static str {
@@ -972,7 +964,6 @@ fn main() {
             backup::restore_preview,
             backup::restore_profile,
             backup::restore_cancel,
-            old_data_folder,
             app_version,
             add_profile_folder,
             set_default_profile,

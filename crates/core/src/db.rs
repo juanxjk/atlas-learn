@@ -14,166 +14,45 @@ use crate::highlights;
 use crate::import_check::{self, Action, Clash, Level, Lost, Trace};
 use crate::{Error, Result};
 
-pub(crate) const SCHEMA_VERSION: i64 = 3;
+/// The first schema that is released. 1 to 3 were written only by development builds, and nothing
+/// migrates them.
+pub(crate) const SCHEMA_VERSION: i64 = 4;
 /// Written to `PRAGMA application_id` in the old database of a profile that has been moved, while
 /// the write lock is held, so a program still connected to it (the MCP server) sees the change
 /// and stops writing there. The app ignores it, so the kept old copy still opens.
 pub(crate) const MOVED_MARK: i64 = 0x4d4f_5645;
-/// The oldest schema this build still migrates (and the oldest it will list or add as a profile).
-pub(crate) const OLDEST_SCHEMA_VERSION: i64 = 1;
+/// The oldest schema this build reads, and the oldest it will list or add as a profile. A database
+/// below it is a development build's. A later schema migrates from here.
+pub(crate) const OLDEST_SCHEMA_VERSION: i64 = SCHEMA_VERSION;
 
-/// Adds `topics.position` to a database made before it existed (the shape is not released, so no version
-/// bump). Checked again inside the write, in case another connection added it first.
-fn ensure_topic_position(conn: &Connection) -> Result<()> {
-    let has = |conn: &Connection| -> Result<bool> {
-        Ok(conn.query_row(
-            "SELECT count(*) FROM pragma_table_info('topics') WHERE name = 'position' COLLATE NOCASE",
-            [],
-            |r| r.get::<_, i64>(0),
-        )? > 0)
-    };
-    if has(conn)? {
-        return Ok(());
-    }
-    conn.execute_batch("BEGIN IMMEDIATE")?;
-    let done = match has(conn) {
-        Ok(true) => Ok(()),
-        Ok(false) => {
-            conn.execute_batch("ALTER TABLE topics ADD COLUMN position INTEGER NOT NULL DEFAULT 0")
-        }
-        Err(e) => {
-            return conn
-                .execute_batch("ROLLBACK")
-                .map_err(Into::into)
-                .and(Err(e));
-        }
-    };
-    match done {
-        Ok(()) => Ok(conn.execute_batch("COMMIT")?),
-        Err(e) => {
-            let _ = conn.execute_batch("ROLLBACK");
-            Err(e.into())
-        }
-    }
+/// Whether the database was written by a development build, before the first release.
+pub(crate) fn is_development(version: i64) -> bool {
+    (1..OLDEST_SCHEMA_VERSION).contains(&version)
 }
 
-/// The columns of `highlight_notes` added after the table first shipped in development builds, with
-/// how to add each one.
-const HIGHLIGHT_COLUMNS: [(&str, &str); 2] = [
-    (
-        "status",
-        "ALTER TABLE highlight_notes ADD COLUMN status TEXT NOT NULL DEFAULT '' CHECK (status IN ('', 'study', 'known'))",
-    ),
-    (
-        "card_key",
-        "ALTER TABLE highlight_notes ADD COLUMN card_key TEXT NOT NULL DEFAULT ''",
-    ),
-];
-
-/// Adds `highlight_notes.status` and `card_key` to a schema-3 database made by a development build
-/// before they existed (not released, so no version bump). Like [`ensure_topic_position`], checked
-/// again inside the write in case another connection added them first. The app runs it on open;
-/// [`Db::open_shared`] never does, and needs neither column (it only takes rows by item and id).
-fn ensure_highlight_columns(conn: &Connection) -> Result<()> {
-    let missing = |conn: &Connection| -> Result<Vec<&'static str>> {
-        let mut statement =
-            conn.prepare("SELECT name FROM pragma_table_info('highlight_notes')")?;
-        let names: Vec<String> = statement
-            .query_map([], |r| r.get(0))?
-            .collect::<std::result::Result<_, _>>()?;
-        // No table at all is not this repair's business.
-        if names.is_empty() {
-            return Ok(Vec::new());
-        }
-        Ok(HIGHLIGHT_COLUMNS
-            .iter()
-            .filter(|(name, _)| !names.iter().any(|n| n.eq_ignore_ascii_case(name)))
-            .map(|(_, add)| *add)
-            .collect())
-    };
-    if missing(conn)?.is_empty() {
-        return Ok(());
-    }
-    conn.execute_batch("BEGIN IMMEDIATE")?;
-    let done = missing(conn).and_then(|adds| {
-        adds.into_iter()
-            .try_for_each(|add| conn.execute_batch(add).map_err(Into::into))
-    });
-    match done {
-        Ok(()) => Ok(conn.execute_batch("COMMIT")?),
-        Err(e) => {
-            let _ = conn.execute_batch("ROLLBACK");
-            Err(e)
-        }
-    }
+/// The refusal of anything a development build made. Nothing of it is changed or deleted.
+pub(crate) fn development_build() -> Error {
+    Error::Rejected(
+        "this profile was made by a development version from before the first release, so it cannot be opened; its files were left as they are".into(),
+    )
 }
 
-/// What the settings of an exam added after development builds had made `exams` without them (not
-/// released, so no version bump), each with the statement that adds it. The rows made before keep
-/// NULL: what was chosen then is not known.
-const EXAM_SETTINGS: [(&str, &str); 5] = [
-    (
-        "requested",
-        "ALTER TABLE exams ADD COLUMN requested INTEGER",
-    ),
-    (
-        "include_learned",
-        "ALTER TABLE exams ADD COLUMN include_learned INTEGER",
-    ),
-    ("total", "ALTER TABLE exams ADD COLUMN total INTEGER"),
-    (
-        "exam_topics",
-        "CREATE TABLE exam_topics (
-  exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-  topic_id INTEGER NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
-  PRIMARY KEY (exam_id, topic_id)
-)",
-    ),
-    (
-        "exam_topics_topic",
-        "CREATE INDEX exam_topics_topic ON exam_topics (topic_id)",
-    ),
-];
-
-/// Adds what is missing of [`EXAM_SETTINGS`], each piece on its own, since a file from elsewhere
-/// may hold only some. Like [`ensure_topic_position`], checked again inside the write.
-/// [`Db::open_shared`] never adds them: the MCP server does not touch exams.
-fn ensure_exam_settings(conn: &Connection) -> Result<()> {
-    let missing = |conn: &Connection| -> Result<Vec<&'static str>> {
-        let mut statement = conn.prepare(
-            "SELECT name FROM pragma_table_info('exams') UNION ALL
-             SELECT name FROM main.sqlite_schema WHERE name COLLATE NOCASE IN ('exam_topics', 'exam_topics_topic')",
-        )?;
-        let names: Vec<String> = statement
-            .query_map([], |r| r.get(0))?
-            .collect::<std::result::Result<_, _>>()?;
-        // No `exams` table at all is not this repair's business.
-        // SQLite reads names whatever their case, so a file from elsewhere may write them otherwise.
-        let has = |name: &str| names.iter().any(|n| n.eq_ignore_ascii_case(name));
-        if !has("started_at") {
-            return Ok(Vec::new());
-        }
-        Ok(EXAM_SETTINGS
-            .iter()
-            .filter(|(name, _)| !has(name))
-            .map(|(_, add)| *add)
-            .collect())
-    };
-    if missing(conn)?.is_empty() {
+/// Refuses a database this build cannot use. Called before anything writes to it, the change of
+/// journal mode included, and leaves its log beside it on close.
+fn refuse_version(conn: &Connection, version: i64) -> Result<()> {
+    if version == 0 || version == SCHEMA_VERSION {
         return Ok(());
     }
-    conn.execute_batch("BEGIN IMMEDIATE")?;
-    let done = missing(conn).and_then(|adds| {
-        adds.into_iter()
-            .try_for_each(|add| conn.execute_batch(add).map_err(Into::into))
-    });
-    match done {
-        Ok(()) => Ok(conn.execute_batch("COMMIT")?),
-        Err(e) => {
-            let _ = conn.execute_batch("ROLLBACK");
-            Err(e)
-        }
-    }
+    leave_untouched(conn)?;
+    Err(if version > SCHEMA_VERSION {
+        Error::Rejected("this profile was written by a newer version of the app".into())
+    } else if is_development(version) {
+        development_build()
+    } else {
+        Error::Rejected(format!(
+            "the database has schema version {version}, which this app cannot open"
+        ))
+    })
 }
 
 pub(crate) const SCHEMA: &str = "
@@ -290,48 +169,10 @@ CREATE TABLE trash (
 );
 ";
 
-/// What schema 1 lacked. Run in one transaction with the version bump. Safe to run twice, for
-/// when another connection migrated between this one reading the version and taking the lock.
-const MIGRATE_1_TO_2: &str = "
-CREATE TABLE IF NOT EXISTS learned (
-  item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
-  at INTEGER NOT NULL
-);
-";
-
-/// What schema 2 lacked: the notes of highlights, which the text of a note refers to by id. Safe
-/// to run twice, like the step before it.
-const MIGRATE_2_TO_3: &str = "
-CREATE TABLE IF NOT EXISTS highlight_notes (
-  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
-  note TEXT NOT NULL DEFAULT '',
-  status TEXT NOT NULL DEFAULT '' CHECK (status IN ('', 'study', 'known')),
-  card_key TEXT NOT NULL DEFAULT '',
-  PRIMARY KEY (item_id, hid)
-);
-CREATE TABLE IF NOT EXISTS video_transcripts (
-  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  video_id TEXT NOT NULL CHECK (length(video_id) = 11),
-  title TEXT NOT NULL DEFAULT '',
-  lang TEXT NOT NULL DEFAULT '',
-  source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
-  transcript TEXT NOT NULL DEFAULT '[]',
-  PRIMARY KEY (item_id, video_id)
-);
-";
-
-/// Seconds since 1970, for the name of a snapshot.
-pub(crate) fn unix_now() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64)
-}
-
 /// Snapshots kept per database, the new one included; older ones are removed after it is made.
 const KEEP_SNAPSHOTS: usize = 3;
 
-/// For a database of a newer version, about to be refused: closing the connection then leaves its
+/// For a database that is about to be refused: closing the connection then leaves its
 /// log beside it instead of moving it into the file.
 pub(crate) fn leave_untouched(conn: &Connection) -> Result<()> {
     conn.set_db_config(
@@ -363,6 +204,9 @@ fn snapshot_time(name: &str, stem: &str) -> Option<u128> {
 /// every file kept is whole. Afterwards only the newest [`KEEP_SNAPSHOTS`] of this database are
 /// kept, and the one just made always is. Fails, and so must stop the migration, if the copy
 /// cannot be made.
+///
+/// Only tests call it until the first migration after a release, which must.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn snapshot(conn: &Connection, path: &Path, version: i64, now: i64) -> Result<PathBuf> {
     let stem = path
         .file_stem()
@@ -448,11 +292,11 @@ pub struct Db {
 
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
-        Self::init(Connection::open(path)?, Some(path))
+        Self::init(Connection::open(path)?)
     }
 
     /// Opens a database that already exists, for a program that runs beside the app (the MCP
-    /// server). It never creates the file, never migrates and never seeds: a schema other than
+    /// server). It never creates the file and never seeds: a schema other than
     /// this build's is refused, with what to do about it. The file may have come from elsewhere, so
     /// it is checked once and its schema is not trusted to run functions.
     pub fn open_shared(path: &Path) -> Result<Self> {
@@ -468,14 +312,10 @@ impl Db {
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
         let mark: i64 = conn.pragma_query_value(None, "application_id", |r| r.get(0))?;
         if version <= SCHEMA_VERSION && mark == MOVED_MARK {
+            leave_untouched(&conn)?;
             return Err(Error::Rejected(
                 "this profile was moved to another folder; start this program again".into(),
             ));
-        }
-        if version < SCHEMA_VERSION {
-            return Err(Error::Rejected(format!(
-                "this profile uses an older schema (version {version}); open it once in Atlas Learn so it can be updated"
-            )));
         }
         if version > SCHEMA_VERSION {
             leave_untouched(&conn)?;
@@ -483,10 +323,10 @@ impl Db {
                 "this profile was written by a newer version of the app (schema version {version}); update this program to match the app"
             )));
         }
-        if crate::trash::needs_repair(&conn)? {
+        refuse_version(&conn, version)?;
+        if version != SCHEMA_VERSION {
             return Err(Error::Rejected(
-                "this profile was made by an earlier build; open it once in Atlas Learn so it can be updated"
-                    .into(),
+                "this profile is not set up yet; open it once in Atlas Learn".into(),
             ));
         }
         crate::trash::create_views(&conn)?;
@@ -523,11 +363,10 @@ impl Db {
     }
 
     pub fn in_memory() -> Result<Self> {
-        Self::init(Connection::open_in_memory()?, None)
+        Self::init(Connection::open_in_memory()?)
     }
 
-    /// `path` is where the database file is, so a migration can copy it first. `None` for memory.
-    fn init(conn: Connection, path: Option<&Path>) -> Result<Self> {
+    fn init(conn: Connection) -> Result<Self> {
         conn.busy_timeout(Duration::from_secs(5))?;
         // A profile folder can come from elsewhere. Its schema is never trusted to run functions, and
         // defensive mode blocks the ways a crafted file could damage itself or the process.
@@ -535,75 +374,18 @@ impl Db {
         conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
         // Before anything that writes, the change of journal mode included.
         let found: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        if found > SCHEMA_VERSION {
-            leave_untouched(&conn)?;
-            return Err(Error::Rejected(
-                "this profile was written by a newer version of the app".into(),
-            ));
-        }
+        refuse_version(&conn, found)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        // Whether this open has already copied the database to `backups/`.
-        let mut copied = false;
-        match version {
-            0 => conn.execute_batch(&format!(
+        if version == 0 {
+            conn.execute_batch(&format!(
                 "BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
-            ))?,
-            SCHEMA_VERSION => {}
-            1 | 2 => {
-                // Copy first, outside the transaction (a copy cannot run inside one). If the
-                // copy fails nothing is changed. A database in memory has nothing to copy.
-                let mut migrated_elsewhere = false;
-                if let Some(path) = path {
-                    if let Err(e) = snapshot(&conn, path, version, unix_now()) {
-                        // Another connection may have migrated in the meantime: then there is
-                        // nothing left to copy or change.
-                        let now_at: i64 =
-                            conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-                        if now_at == version {
-                            return Err(e);
-                        }
-                        migrated_elsewhere = true;
-                    } else {
-                        copied = true;
-                    }
-                }
-                if !migrated_elsewhere {
-                    // One transaction from the version found to the current one. Each step is safe
-                    // to run twice, for a connection that lost the race for the lock.
-                    let steps = if version == 1 {
-                        format!("{MIGRATE_1_TO_2} {MIGRATE_2_TO_3}")
-                    } else {
-                        MIGRATE_2_TO_3.to_string()
-                    };
-                    conn.execute_batch("BEGIN IMMEDIATE")?;
-                    // Read again under the lock: a newer version may have migrated it meanwhile.
-                    let now_at: i64 =
-                        conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-                    if now_at > SCHEMA_VERSION {
-                        conn.execute_batch("ROLLBACK")?;
-                        leave_untouched(&conn)?;
-                        return Err(Error::Rejected(
-                            "this profile was written by a newer version of the app".into(),
-                        ));
-                    }
-                    conn.execute_batch(&format!(
-                        "{steps} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
-                    ))?;
-                }
-            }
-            other => {
-                return Err(Error::Rejected(format!(
-                    "the database has schema version {other}, which this app cannot open"
-                )));
-            }
+            ))?;
+        } else {
+            // Another program may have written it since it was found.
+            refuse_version(&conn, version)?;
         }
-        ensure_topic_position(&conn)?;
-        ensure_highlight_columns(&conn)?;
-        conn.execute_batch(MIGRATE_2_TO_3)?;
-        crate::trash::repair(&conn, path.filter(|_| !copied))?;
-        ensure_exam_settings(&conn)?;
         crate::trash::create_views(&conn)?;
         Ok(Self {
             conn,
@@ -683,7 +465,7 @@ pub(crate) fn apply(
             "an import cannot use the source of the user's own edits".into(),
         ));
     }
-    // Another program may have migrated the database or moved the profile since it was opened.
+    // Another program may have updated the database or moved the profile since it was opened.
     let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
     let mark: i64 = tx.pragma_query_value(None, "application_id", |r| r.get(0))?;
     if version != SCHEMA_VERSION || (shared && mark == MOVED_MARK) {
@@ -1468,327 +1250,42 @@ mod snapshot_tests {
 }
 
 #[cfg(test)]
-mod migrate_tests {
+mod version_tests {
     use super::*;
 
-    /// The schema as development builds wrote version 3 before the trash. Frozen: never cut the
-    /// fixtures from the live text, or they would gain the new shape and test nothing.
-    const BEFORE_TRASH: &str = include_str!("../tests/fixtures/before_trash.sql");
-
-    /// Writes a database as schema 1 built it, with one topic and one item.
-    fn version_one(path: &Path) {
-        let v1 = BEFORE_TRASH.split("CREATE TABLE learned").next().unwrap();
-        let conn = Connection::open(path).unwrap();
-        conn.execute_batch(&format!(
-            "BEGIN; {v1} PRAGMA user_version = 1;
-             INSERT INTO topics (id, name, name_fold) VALUES (1, 'Rust', 'rust');
-             INSERT INTO items (id, topic_id, kind, content, revision)
-               VALUES (7, 1, 'note', '{{}}', 1);
-             COMMIT;"
-        ))
-        .unwrap();
-    }
-
-    /// Writes a database as schema 2 built it, with one topic, one item and one learned mark.
-    fn version_two(path: &Path) {
-        let v2 = BEFORE_TRASH
-            .split("CREATE TABLE highlight_notes")
-            .next()
-            .unwrap();
-        let conn = Connection::open(path).unwrap();
-        conn.execute_batch(&format!(
-            "BEGIN; {v2} PRAGMA user_version = 2;
-             INSERT INTO topics (id, name, name_fold) VALUES (1, 'Rust', 'rust');
-             INSERT INTO items (id, topic_id, kind, content, revision)
-               VALUES (7, 1, 'note', '{{}}', 1);
-             INSERT INTO learned (item_id, at) VALUES (7, 5);
-             COMMIT;"
-        ))
-        .unwrap();
-    }
-
     fn scratch(label: &str) -> PathBuf {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!("atlas-migrate-{label}-{nanos}"));
+        let dir =
+            std::env::temp_dir().join(format!("atlas-version-{label}-{:x}", rand::random::<u64>()));
         std::fs::create_dir_all(&dir).unwrap();
         dir.join("profile.db")
     }
 
     fn version(db: &Db) -> i64 {
-        db.conn
-            .pragma_query_value(None, "user_version", |r| r.get(0))
-            .unwrap()
+        db.schema_version().unwrap()
     }
 
     #[test]
-    fn a_version_1_database_keeps_its_rows_gains_the_table_and_leaves_a_snapshot() {
-        let path = scratch("v1");
-        version_one(&path);
-
-        let db = Db::open(&path).unwrap();
-
-        assert_eq!(version(&db), 3);
-        let items: i64 = db
-            .conn
-            .query_row("SELECT count(*) FROM items WHERE id = 7", [], |r| r.get(0))
-            .unwrap();
-        let learned: i64 = db
-            .conn
-            .query_row("SELECT count(*) FROM learned", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!((items, learned), (1, 0));
-
-        let backups: Vec<_> = std::fs::read_dir(path.parent().unwrap().join("backups"))
-            .unwrap()
-            .map(|e| e.unwrap().path())
-            .collect();
-        assert_eq!(backups.len(), 1);
-        let copy = Connection::open(&backups[0]).unwrap();
-        let old: i64 = copy
-            .pragma_query_value(None, "user_version", |r| r.get(0))
-            .unwrap();
-        let has_table: i64 = copy
-            .query_row(
-                "SELECT count(*) FROM sqlite_master WHERE name = 'learned'",
-                [],
-                |r| r.get(0),
-            )
-            .unwrap();
-        assert_eq!((old, has_table), (1, 0));
-        // Windows cannot remove an open file.
-        drop(db);
-        drop(copy);
-        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
-    }
-
-    #[test]
-    fn migrating_twice_is_harmless_and_makes_no_second_snapshot() {
-        let path = scratch("twice");
-        version_one(&path);
-        drop(Db::open(&path).unwrap());
-        let db = Db::open(&path).unwrap();
-        assert_eq!(version(&db), 3);
-        let count = std::fs::read_dir(path.parent().unwrap().join("backups"))
-            .unwrap()
-            .count();
-        assert_eq!(count, 1);
-        // Windows cannot remove an open file.
-        drop(db);
-        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
-    }
-
-    #[test]
-    fn a_version_2_database_keeps_its_rows_gains_the_table_and_leaves_a_snapshot_at_v2() {
-        let path = scratch("v2");
-        version_two(&path);
-
-        let db = Db::open(&path).unwrap();
-
-        assert_eq!(version(&db), 3);
-        let count = |sql: &str| -> i64 { db.conn.query_row(sql, [], |r| r.get(0)).unwrap() };
-        assert_eq!(count("SELECT count(*) FROM items WHERE id = 7"), 1);
-        assert_eq!(count("SELECT count(*) FROM learned WHERE item_id = 7"), 1);
-        assert_eq!(count("SELECT count(*) FROM highlight_notes"), 0);
-        // The migrated table takes a note and refuses an id of the wrong length.
-        db.conn
-            .execute(
-                "INSERT INTO highlight_notes (item_id, hid, note) VALUES (7, 'abcd', 'n')",
-                [],
-            )
-            .unwrap();
-        assert!(
-            db.conn
-                .execute(
-                    "INSERT INTO highlight_notes (item_id, hid, note) VALUES (7, 'abc', 'n')",
-                    [],
-                )
-                .is_err()
-        );
-        // It keeps a learning status and refuses any other.
-        db.conn
-            .execute(
-                "INSERT INTO highlight_notes (item_id, hid, status) VALUES (7, 'efgh', 'known')",
-                [],
-            )
-            .unwrap();
-        assert!(
-            db.conn
-                .execute(
-                    "INSERT INTO highlight_notes (item_id, hid, status) VALUES (7, 'ijkl', 'plain')",
-                    [],
-                )
-                .is_err()
-        );
-
-        let backups: Vec<_> = std::fs::read_dir(path.parent().unwrap().join("backups"))
-            .unwrap()
-            .map(|e| e.unwrap().path())
-            .collect();
-        assert_eq!(backups.len(), 1);
-        assert!(
-            backups[0].to_str().unwrap().contains("-v2-"),
-            "{:?}",
-            backups[0]
-        );
-        let copy = Connection::open(&backups[0]).unwrap();
-        let old: i64 = copy
-            .pragma_query_value(None, "user_version", |r| r.get(0))
-            .unwrap();
-        let tables: i64 = copy
-            .query_row(
-                "SELECT count(*) FROM sqlite_master WHERE name = 'highlight_notes'",
-                [],
-                |r| r.get(0),
-            )
-            .unwrap();
-        assert_eq!((old, tables), (2, 0));
-        // Windows cannot remove an open file.
-        drop(db);
-        drop(copy);
-        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
-    }
-
-    #[test]
-    fn a_version_1_database_migrates_straight_to_3() {
-        let path = scratch("v1-v3");
-        version_one(&path);
-        let db = Db::open(&path).unwrap();
-        assert_eq!(version(&db), 3);
-        assert!(db.conn.prepare("SELECT item_id, at FROM learned").is_ok());
-        assert!(
-            db.conn
-                .prepare("SELECT item_id, hid, note FROM highlight_notes")
-                .is_ok()
-        );
-        let backups = std::fs::read_dir(path.parent().unwrap().join("backups"))
-            .unwrap()
-            .count();
-        assert_eq!(backups, 1);
-        // Windows cannot remove an open file.
-        drop(db);
-        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
-    }
-
-    #[test]
-    fn migrating_a_version_2_database_twice_is_harmless() {
-        let path = scratch("v2-twice");
-        version_two(&path);
-        drop(Db::open(&path).unwrap());
-        let db = Db::open(&path).unwrap();
-        assert_eq!(version(&db), 3);
-        // A connection that lost the race runs the step again.
-        db.conn
-            .execute_batch(&format!(
-                "BEGIN IMMEDIATE; {MIGRATE_2_TO_3} PRAGMA user_version = 3; COMMIT;"
-            ))
-            .unwrap();
-        let count = std::fs::read_dir(path.parent().unwrap().join("backups"))
-            .unwrap()
-            .count();
-        assert_eq!(count, 1);
-        // Windows cannot remove an open file.
-        drop(db);
-        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
-    }
-
-    #[test]
-    fn a_failed_snapshot_leaves_the_database_at_version_1() {
-        let path = scratch("fails");
-        version_one(&path);
-        // A file where the backups folder should be, so the copy cannot be made.
-        std::fs::write(path.parent().unwrap().join("backups"), b"x").unwrap();
-        assert!(Db::open(&path).is_err());
-        let conn = Connection::open(&path).unwrap();
-        let v: i64 = conn
-            .pragma_query_value(None, "user_version", |r| r.get(0))
-            .unwrap();
-        assert_eq!(v, 1);
-        // Windows cannot remove an open file.
-        drop(conn);
-        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
-    }
-
-    #[test]
-    fn the_migration_can_run_twice_when_two_connections_race() {
-        let path = scratch("race");
-        version_one(&path);
-        let db = Db::open(&path).unwrap();
-        // A second connection that read version 1 before the first finished runs it again.
-        db.conn
-            .execute_batch(&format!(
-                "BEGIN IMMEDIATE; {MIGRATE_1_TO_2} {MIGRATE_2_TO_3} PRAGMA user_version = 3; COMMIT;"
-            ))
-            .unwrap();
-        assert_eq!(version(&db), 3);
-        // Windows cannot remove an open file.
-        drop(db);
-        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
-    }
-
-    #[test]
-    fn a_newer_schema_is_still_refused() {
-        let path = scratch("newer");
-        Connection::open(&path)
-            .unwrap()
-            .pragma_update(None, "user_version", 4)
-            .unwrap();
-        assert!(Db::open(&path).is_err());
-        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
-    }
-
-    #[test]
-    fn a_new_database_has_the_learned_table_and_no_snapshot() {
+    fn a_new_database_gets_the_current_schema_and_no_snapshot() {
         let path = scratch("fresh");
         let db = Db::open(&path).unwrap();
-        assert_eq!(version(&db), 3);
-        assert!(db.conn.prepare("SELECT item_id, at FROM learned").is_ok());
-        assert!(
-            db.conn
-                .prepare("SELECT item_id, hid, note FROM highlight_notes")
-                .is_ok()
-        );
+        assert_eq!(version(&db), SCHEMA_VERSION);
         assert!(!path.parent().unwrap().join("backups").exists());
-        // Windows cannot remove an open file.
         drop(db);
+        assert_eq!(version(&Db::open_shared(&path).unwrap()), SCHEMA_VERSION);
+        // Windows cannot remove an open file.
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
     #[test]
-    fn shared_open_never_creates_or_migrates() {
+    fn a_shared_open_never_creates_or_sets_up_a_file() {
         let path = scratch("shared");
-        // A missing file is not created.
         assert!(Db::open_shared(&path).is_err());
         assert!(!path.exists());
-        // Schema 1 is refused and left at 1.
-        version_one(&path);
+        std::fs::write(&path, b"").unwrap();
         let error = Db::open_shared(&path).err().unwrap().to_string();
-        assert!(error.contains("older"), "{error}");
-        let conn = Connection::open(&path).unwrap();
-        let v: i64 = conn
-            .pragma_query_value(None, "user_version", |r| r.get(0))
-            .unwrap();
-        assert_eq!(v, 1);
-        assert!(!path.parent().unwrap().join("backups").exists());
-        // A newer schema is refused.
-        conn.pragma_update(None, "user_version", 4).unwrap();
-        drop(conn);
-        let error = Db::open_shared(&path).err().unwrap().to_string();
-        assert!(error.contains("newer"), "{error}");
-        // Schema 2 is refused too: only the app migrates.
-        let two = scratch("shared-v2");
-        version_two(&two);
-        let error = Db::open_shared(&two).err().unwrap().to_string();
-        assert!(error.contains("older"), "{error}");
-        // The current schema opens.
-        let current = scratch("shared-ok");
-        drop(Db::open(&current).unwrap());
-        assert_eq!(
-            Db::open_shared(&current).unwrap().schema_version().unwrap(),
-            3
-        );
+        assert!(error.contains("not set up"), "{error}");
+        assert_eq!(std::fs::read(&path).unwrap(), b"");
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
     #[test]
@@ -1891,9 +1388,13 @@ mod migrate_tests {
             .to_string();
         assert!(error.contains("changed while it was open"), "{error}");
         other.pragma_update(None, "application_id", 0).unwrap();
-        other.pragma_update(None, "user_version", 4).unwrap();
+        other
+            .pragma_update(None, "user_version", SCHEMA_VERSION + 1)
+            .unwrap();
         assert!(shared.import_payload(&payload, "t", create, 1).is_err());
-        other.pragma_update(None, "user_version", 3).unwrap();
+        other
+            .pragma_update(None, "user_version", SCHEMA_VERSION)
+            .unwrap();
         assert!(shared.import_payload(&payload, "t", create, 1).is_ok());
         assert!(shared.check_integrity().is_ok());
     }
@@ -2167,196 +1668,5 @@ mod highlight_tests {
         assert!(!same_content(&note("a ==b=="), &note("a c")).unwrap());
         // Equals signs that are not a highlight are text.
         assert!(!same_content(&note("x == y"), &note("x  y")).unwrap());
-    }
-}
-
-#[cfg(test)]
-mod topic_position_tests {
-    use super::*;
-
-    #[test]
-    fn a_database_without_the_position_column_gets_it() {
-        let conn = Connection::open_in_memory().unwrap();
-        conn.execute_batch(&SCHEMA.replace(",\n  position INTEGER NOT NULL DEFAULT 0", ""))
-            .unwrap();
-        conn.pragma_update(None, "user_version", SCHEMA_VERSION)
-            .unwrap();
-        conn.execute(
-            "INSERT INTO topics (name, name_fold) VALUES ('B', 'b'), ('A', 'a')",
-            [],
-        )
-        .unwrap();
-        let mut db = Db::init(conn, None).unwrap();
-        let names: Vec<String> = db.topics(0).unwrap().into_iter().map(|t| t.name).collect();
-        assert_eq!(names, ["A", "B"]);
-        db.create_topic(None, "C").unwrap();
-        // Running it again changes nothing.
-        ensure_topic_position(&db.conn).unwrap();
-    }
-
-    /// A schema-3 file as an earlier development build made it: `highlight_notes` with a `note`
-    /// that has no default, and no `status` or `card_key`.
-    fn old_highlights_file(label: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "atlas-columns-{label}-{}",
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("profile.db");
-        let before = SCHEMA.split("CREATE TABLE highlight_notes").next().unwrap();
-        let conn = Connection::open(&path).unwrap();
-        conn.execute_batch(&format!(
-            "BEGIN; {before}
-             CREATE TABLE highlight_notes (
-               item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-               hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
-               note TEXT NOT NULL,
-               PRIMARY KEY (item_id, hid));
-             CREATE TABLE item_ids (id INTEGER PRIMARY KEY CHECK (id = 1), last INTEGER NOT NULL);
-             CREATE TABLE trash (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL,
-               topic_id INTEGER, purged INTEGER NOT NULL DEFAULT 0);
-             PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"
-        ))
-        .unwrap();
-        path
-    }
-
-    fn columns(conn: &Connection) -> Vec<String> {
-        let mut statement = conn
-            .prepare("SELECT name FROM pragma_table_info('highlight_notes') ORDER BY cid")
-            .unwrap();
-        statement
-            .query_map([], |r| r.get(0))
-            .unwrap()
-            .collect::<std::result::Result<_, _>>()
-            .unwrap()
-    }
-
-    const NOTE: &str = r#"{"version":1,"topic":["T"],"items":[{"type":"note","key":"n","title":"Tea","body":"A ==cup=={id=aaaa} of ==tea=={id=bbbb}."}]}"#;
-    const OPTIONS: ImportOptions = ImportOptions {
-        create_topics: true,
-        update_existing: true,
-    };
-
-    #[test]
-    fn an_old_highlight_table_gets_its_columns_on_open() {
-        let path = old_highlights_file("open");
-        let mut db = Db::open(&path).unwrap();
-        assert_eq!(
-            columns(&db.conn),
-            ["item_id", "hid", "note", "status", "card_key"]
-        );
-        assert_eq!(db.schema_version().unwrap(), SCHEMA_VERSION);
-        db.import(NOTE, "t", OPTIONS, 1).unwrap();
-        let note: i64 = db
-            .conn
-            .query_row("SELECT id FROM items WHERE key = 'n'", [], |r| r.get(0))
-            .unwrap();
-        // A status alone, with the old `note` that has no default, and a card.
-        db.set_highlight_notes(
-            note,
-            &[crate::highlight_notes::HighlightChange {
-                id: "aaaa".into(),
-                note: None,
-                status: Some("study".into()),
-            }],
-        )
-        .unwrap();
-        db.create_highlight_cards(
-            note,
-            &[crate::highlight_cards::HighlightCard {
-                id: "bbbb".into(),
-                front: "tea".into(),
-                back: "chá".into(),
-            }],
-            2,
-        )
-        .unwrap();
-        let kept = db.highlight_notes(note).unwrap();
-        assert_eq!(kept.len(), 2);
-        assert_eq!(kept[0].status, "study");
-        assert!(kept[1].card);
-        // Running it again, or opening the file again, changes nothing.
-        ensure_highlight_columns(&db.conn).unwrap();
-        drop(db);
-        let db = Db::open(&path).unwrap();
-        assert_eq!(columns(&db.conn).len(), 5);
-        assert_eq!(db.highlight_notes(note).unwrap().len(), 2);
-    }
-
-    #[test]
-    fn names_written_in_another_case_are_not_added_again() {
-        let (head, highlights) = SCHEMA.split_once("CREATE TABLE highlight_notes").unwrap();
-        let schema = format!(
-            "{head}CREATE TABLE highlight_notes{}",
-            highlights
-                .replacen(" status TEXT", " Status TEXT", 1)
-                .replacen(" card_key TEXT", " Card_Key TEXT", 1)
-        )
-        .replace("position INTEGER", "Position INTEGER")
-        .replace("trash_id INTEGER", "Trash_Id INTEGER")
-        .replace("CREATE TABLE trash (", "CREATE TABLE Trash (")
-        .replace("CREATE TABLE item_ids (", "CREATE TABLE Item_Ids (")
-        .replace("CREATE TABLE exam_topics (", "CREATE TABLE Exam_Topics (")
-        .replace("INDEX exam_topics_topic", "INDEX Exam_Topics_Topic");
-        let conn = Connection::open_in_memory().unwrap();
-        conn.execute_batch(&schema).unwrap();
-        conn.pragma_update(None, "user_version", SCHEMA_VERSION)
-            .unwrap();
-        for name in ["Status", "Card_Key"] {
-            assert!(columns(&conn).iter().any(|n| n == name), "{name}");
-        }
-        let db = Db::init(conn, None).unwrap();
-        assert_eq!(columns(&db.conn).len(), 5);
-    }
-
-    #[test]
-    fn only_the_missing_column_is_added() {
-        let path = old_highlights_file("one");
-        Connection::open(&path)
-            .unwrap()
-            .execute_batch(HIGHLIGHT_COLUMNS[0].1)
-            .unwrap();
-        let db = Db::open(&path).unwrap();
-        assert_eq!(
-            columns(&db.conn),
-            ["item_id", "hid", "note", "status", "card_key"]
-        );
-    }
-
-    #[test]
-    fn a_shared_open_leaves_an_old_highlight_table_as_it_is_and_still_imports() {
-        let path = old_highlights_file("shared");
-        let mut shared = Db::open_shared(&path).unwrap();
-        // An import that replaces a note takes the rows its text no longer names, by item and id only.
-        shared.import(NOTE, "mcp:test", OPTIONS, 1).unwrap();
-        let note: i64 = shared
-            .conn
-            .query_row("SELECT id FROM items WHERE key = 'n'", [], |r| r.get(0))
-            .unwrap();
-        shared
-            .conn
-            .execute(
-                "INSERT INTO highlight_notes (item_id, hid, note) VALUES (?1, 'aaaa', 'x')",
-                [note],
-            )
-            .unwrap();
-        shared
-            .import(
-                &NOTE.replace("==cup=={id=aaaa}", "cup"),
-                "mcp:test",
-                OPTIONS,
-                2,
-            )
-            .unwrap();
-        let left: i64 = shared
-            .conn
-            .query_row("SELECT count(*) FROM highlight_notes", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(left, 0);
-        assert_eq!(columns(&shared.conn), ["item_id", "hid", "note"]);
     }
 }

@@ -27,6 +27,9 @@ const JOURNAL_FILE: &str = "profile.db-journal";
 const MARKER: &str = ".restoring";
 const STAGING: &str = ".restoring-";
 const DELETING: &str = ".deleting-";
+/// `meta` key in the app database, with the id after it: a restore that has not listed its profile.
+/// It is what proves that a folder under an id is a restore's own, unfinished.
+pub(crate) const PENDING: &str = "restoring:";
 
 /// What a backup holds, for the user to look at before restoring it.
 #[derive(Debug, Clone, Serialize)]
@@ -227,10 +230,13 @@ fn inspect(db: &Path) -> Result<(Option<Figures>, bool)> {
         if version > SCHEMA_VERSION {
             return Err(newer());
         }
+        if crate::db::is_development(version) {
+            return Err(crate::db::development_build());
+        }
         if version < OLDEST_SCHEMA_VERSION {
             return Err(damaged());
         }
-        crate::schema_check::check(&conn, version)?;
+        crate::schema_check::check(&conn)?;
         let answer: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
         if answer != "ok" {
             return Err(damaged());
@@ -377,7 +383,7 @@ impl Profiles {
         let mut app = self.app()?;
         fs::create_dir_all(&self.root)?;
         // Under the app database's write lock, so no sweep sees it before it is held.
-        app.immediate(|_| {
+        app.immediate(|tx| {
             let id = loop {
                 let id = format!("{:016x}", rand::random::<u64>());
                 if !self.root.join(&id).exists() {
@@ -388,6 +394,7 @@ impl Profiles {
             fs::create_dir(&folder)?;
             let lock = profile_folder::lock(&folder)?.ok_or_else(damaged)?;
             fs::write(folder.join(MARKER), b"")?;
+            crate::app_db::set_meta(tx, &format!("{PENDING}{id}"), "1")?;
             Ok(Staging {
                 folder,
                 id,
@@ -459,8 +466,10 @@ impl Profiles {
         }
     }
 
-    /// Removes what a restore that never finished left behind. Only folders nobody holds, and
-    /// never a listed one. Best effort: it runs again later.
+    /// Removes what a restore that never finished left behind: its staging folder, and a folder
+    /// under an id only while the app database still says that restore is pending. Anything else,
+    /// whatever mark it carries, is kept: the list of profiles may have been lost since. Only
+    /// folders nobody holds, and never a listed one. Best effort: it runs again later.
     pub fn sweep_restores(&self) {
         let _ = self.try_sweep();
     }
@@ -491,6 +500,12 @@ impl Profiles {
                 }
                 if rows.iter().any(|r| r.id == name) {
                     let _ = fs::remove_file(path.join(MARKER));
+                    crate::app_db::delete_meta(tx, &format!("{PENDING}{name}"))?;
+                    continue;
+                }
+                let unfinished = staged
+                    || crate::app_db::meta(tx, &format!("{PENDING}{name}"))?.is_some();
+                if !unfinished {
                     continue;
                 }
                 // A restored profile that still has its mark, since written by a newer version.
@@ -512,6 +527,16 @@ impl Profiles {
                     .join(format!("{DELETING}{:016x}", rand::random::<u64>()));
                 if fs::rename(&path, &aside).is_ok() {
                     doomed.push(aside);
+                }
+            }
+            // Nothing is left of a pending restore whose folders are gone.
+            for key in crate::app_db::meta_keys(tx, PENDING)? {
+                let id = &key[PENDING.len()..];
+                let gone = |name: String| {
+                    matches!(fs::symlink_metadata(self.root.join(name)), Err(e) if e.kind() == ErrorKind::NotFound)
+                };
+                if gone(id.to_string()) && gone(format!("{STAGING}{id}")) {
+                    crate::app_db::delete_meta(tx, &key)?;
                 }
             }
             Ok(doomed)

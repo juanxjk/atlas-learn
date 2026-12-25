@@ -162,27 +162,36 @@ fn a_restore_always_makes_a_new_profile_with_the_same_rows() {
 
 /// Cases 8 and 17: an older schema and the mark of a moved profile are dealt with on the copy.
 #[test]
-fn an_older_or_moved_backup_is_brought_up_to_date_on_the_copy_only() {
+fn a_moved_backup_loses_its_mark_on_the_copy_only() {
     let f = fixture();
     let backup = f.backup();
-    let old = include_str!("../tests/fixtures/before_trash.sql");
-    let v1 = old.split("CREATE TABLE learned").next().unwrap();
-    fs::remove_file(backup.join(DB_FILE)).unwrap();
-    let conn = Connection::open(backup.join(DB_FILE)).unwrap();
-    conn.execute_batch(&format!(
-        "{v1} PRAGMA user_version = 1; PRAGMA application_id = 1297045061;
-         INSERT INTO topics (id, name, name_fold) VALUES (1, 'T', 't');
-         INSERT INTO items (id, topic_id, kind, content, revision) VALUES (1, 1, 'note', '{{}}', 1);"
-    ))
-    .unwrap();
-    drop(conn);
+    Connection::open(backup.join(DB_FILE))
+        .unwrap()
+        .pragma_update(None, "application_id", crate::db::MOVED_MARK)
+        .unwrap();
     let before = snapshot_of(&backup);
     let restored = f.restore(&backup).unwrap();
     let conn = Connection::open(Path::new(&restored.location).join(DB_FILE)).unwrap();
-    let pragma = |name: &str| -> i64 { conn.pragma_query_value(None, name, |r| r.get(0)).unwrap() };
-    assert_eq!(pragma("user_version"), SCHEMA_VERSION);
-    assert_eq!(pragma("application_id"), 0);
+    let mark: i64 = conn
+        .pragma_query_value(None, "application_id", |r| r.get(0))
+        .unwrap();
+    assert_eq!(mark, 0);
     assert_eq!(snapshot_of(&backup), before);
+}
+
+#[test]
+fn a_backup_of_a_development_build_is_refused_and_left_as_it_is() {
+    let f = fixture();
+    let backup = f.backup();
+    for version in 1..SCHEMA_VERSION {
+        Connection::open(backup.join(DB_FILE))
+            .unwrap()
+            .pragma_update(None, "user_version", version)
+            .unwrap();
+        let before = snapshot_of(&backup);
+        assert!(f.refused(&backup).contains("development version"));
+        assert_eq!(snapshot_of(&backup), before);
+    }
 }
 
 /// Cases 20 and 21: a copy made by hand, with its latest changes only in the log.
@@ -233,7 +242,7 @@ fn a_newer_damaged_or_crafted_backup_is_refused() {
         ("\"version\": 1", "\"version\": \"1\"", "not a backup"),
         ("\"version\": 1", "\"version\": 1.5", "not a backup"),
         ("\"version\": 1,", "", "not a backup"),
-        ("\"schema\": 3", "\"schema\": 4", "newer version"),
+        ("\"schema\": 4", "\"schema\": 5", "newer version"),
         (KIND, "other", "not a backup"),
     ] {
         assert!(info.contains(from), "{from}");
@@ -402,6 +411,11 @@ fn what_was_previewed_is_restored_and_leftovers_are_swept() {
         fs::create_dir(folder).unwrap();
         fs::write(folder.join(MARKER), "").unwrap();
     }
+    f.store
+        .app()
+        .unwrap()
+        .immediate(|tx| crate::app_db::set_meta(tx, &format!("{PENDING}fedcba9876543210"), "1"))
+        .unwrap();
     // A listed profile whose marker stayed is never touched, only the marker.
     let listed = Path::new(&restored.location);
     fs::write(listed.join(MARKER), "").unwrap();
@@ -474,79 +488,6 @@ fn a_trashed_item_survives_backup_and_restore() {
     assert!(db.items(topic).unwrap().iter().any(|item| item.id == id));
 }
 
-/// A backup whose database is the one a build before the Trash wrote, with one card in it.
-fn backup_from_before_the_trash(f: &Fixture) -> PathBuf {
-    let backup = f.backup();
-    fs::remove_file(backup.join(DB_FILE)).unwrap();
-    let old = include_str!("../tests/fixtures/before_trash.sql");
-    let conn = Connection::open(backup.join(DB_FILE)).unwrap();
-    conn.execute_batch(&format!(
-        r#"{old} PRAGMA user_version = 3;
-        INSERT INTO topics (id, name, name_fold) VALUES (1, 'T', 't');
-        INSERT INTO items (id, topic_id, kind, key, content, revision)
-          VALUES (7, 1, 'card', 'k', '{{"type":"card","key":"k","front":"f","back":"b"}}', 1);"#
-    ))
-    .unwrap();
-    backup
-}
-
-/// Case 59: a backup made before the Trash is repaired in the copy, never where it was.
-#[test]
-fn a_backup_from_before_the_trash_is_repaired_in_the_copy_only() {
-    let f = fixture();
-    let backup = backup_from_before_the_trash(&f);
-    let before = snapshot_of(&backup);
-
-    let staged = f.store.stage_backup(&backup).unwrap();
-    assert_eq!(staged.preview.figures.as_ref().unwrap().cards, 1);
-    let restored = f.store.restore(staged, NOW).unwrap();
-
-    assert_eq!(snapshot_of(&backup), before);
-    assert!(!backup.join("backups").exists());
-    let folder = Path::new(&restored.location);
-    // The repair changes the file, so it keeps a copy of what it found, beside the new one.
-    assert_eq!(fs::read_dir(folder.join("backups")).unwrap().count(), 1);
-    let mut db = Db::open(&folder.join(DB_FILE)).unwrap();
-    db.trash_item(7, NOW).unwrap();
-    assert_eq!(db.list_trash().unwrap().len(), 1);
-}
-
-/// A backup that still has the video table of an earlier build passes the schema check, and only
-/// the restored copy drops it, after keeping it in its own `backups/`.
-#[test]
-fn a_backup_with_the_old_video_table_drops_it_in_the_copy_only() {
-    let f = fixture();
-    let backup = f.backup();
-    Connection::open(backup.join(DB_FILE))
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE note_videos (
-                 item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
-                 video_id TEXT NOT NULL CHECK (length(video_id) = 11),
-                 title TEXT NOT NULL DEFAULT '',
-                 lang TEXT NOT NULL DEFAULT '',
-                 source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
-                 transcript TEXT NOT NULL DEFAULT '[]');",
-        )
-        .unwrap();
-    let before = snapshot_of(&backup);
-    let has_table = |path: &Path| {
-        Connection::open(path)
-            .unwrap()
-            .table_exists(None, "note_videos")
-            .unwrap()
-    };
-
-    let restored = f.restore(&backup).unwrap();
-
-    assert_eq!(snapshot_of(&backup), before);
-    let folder = Path::new(&restored.location);
-    assert!(!has_table(&folder.join(DB_FILE)));
-    let kept: Vec<_> = fs::read_dir(folder.join("backups")).unwrap().collect();
-    assert_eq!(kept.len(), 1);
-    assert!(has_table(&kept[0].as_ref().unwrap().path()));
-}
-
 /// The settings of each exam come back as they were, and a backup made before they were kept gets
 /// the places for them in the copy only, with its exams unchanged.
 #[test]
@@ -577,29 +518,6 @@ fn exam_settings_survive_backup_and_restore() {
     assert!(original.iter().any(|row| row.starts_with("exam_topics ")));
     let restored = f.restore(&f.backup()).unwrap();
     assert_eq!(dump(&Path::new(&restored.location).join(DB_FILE)), original);
-
-    let old = f.backup_at(NOW + 1);
-    fs::remove_file(old.join(DB_FILE)).unwrap();
-    let before_settings = include_str!("../tests/fixtures/before_exam_settings.sql");
-    Connection::open(old.join(DB_FILE))
-        .unwrap()
-        .execute_batch(&format!(
-            "{before_settings} PRAGMA user_version = 3;
-             INSERT INTO exams (id, started_at, finished_at, correct) VALUES (7, 1, 2, 3);"
-        ))
-        .unwrap();
-    let before = snapshot_of(&old);
-    let restored = f.restore(&old).unwrap();
-    assert_eq!(snapshot_of(&old), before);
-    let conn = Connection::open(Path::new(&restored.location).join(DB_FILE)).unwrap();
-    let row: (i64, Option<i64>, Option<i64>, i64) = conn
-        .query_row(
-            "SELECT correct, requested, total, (SELECT count(*) FROM exam_topics) FROM exams",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-        )
-        .unwrap();
-    assert_eq!(row, (3, None, None, 0));
 }
 
 /// Case 59: ids used up make a restored profile refuse new items, and reuse none.

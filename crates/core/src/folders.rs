@@ -165,29 +165,6 @@ pub fn copy_database_into(from: &Path, to: &Path) -> Result<()> {
     })
 }
 
-/// The folder an earlier, unreleased build of the app had been set to use (its `location.json`), once.
-/// The file is renamed afterwards, so the notice is not repeated. `None` when there is none.
-pub fn take_old_vault_folder() -> Option<String> {
-    // Development runs on its own files and leaves the real configuration alone.
-    if std::env::var_os("ATLAS_LEARN_DB").is_some() {
-        return None;
-    }
-    let file = dirs::config_dir()?
-        .join("atlas-learn")
-        .join("location.json");
-    let value: serde_json::Value = serde_json::from_slice(&fs::read(&file).ok()?).ok()?;
-    let folder = value["folder"].as_str().map(String::from).or_else(|| {
-        let current = value["current"].as_str()?;
-        value["vaults"]
-            .as_array()?
-            .iter()
-            .find(|v| v["id"].as_str() == Some(current))
-            .and_then(|v| v["path"].as_str().map(String::from))
-    });
-    let _ = fs::rename(&file, file.with_extension("json.seen"));
-    folder
-}
-
 /// Writes `bytes` to `dst` through a temporary name and replaces what was there, in one step.
 pub fn replace_file(dst: &Path, bytes: &[u8]) -> Result<()> {
     use std::io::Write;

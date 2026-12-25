@@ -1,9 +1,6 @@
 use rusqlite::Connection;
 
 use super::*;
-use crate::db::SCHEMA_VERSION;
-
-const BEFORE_TRASH: &str = include_str!("../tests/fixtures/before_trash.sql");
 
 fn database(sql: &str) -> Connection {
     let conn = Connection::open_in_memory().unwrap();
@@ -11,56 +8,15 @@ fn database(sql: &str) -> Connection {
     conn
 }
 
-/// Case 42: every shape a real database can have.
+/// Case 42: what a new database holds is what is accepted.
 #[test]
-fn every_schema_this_app_wrote_is_accepted() {
-    check(&database(SCHEMA), SCHEMA_VERSION).unwrap();
-    check(&database(BEFORE_TRASH), SCHEMA_VERSION).unwrap();
-    let v1 = BEFORE_TRASH.split("CREATE TABLE learned").next().unwrap();
-    check(&database(v1), 1).unwrap();
-    let v2 = BEFORE_TRASH
-        .split("CREATE TABLE highlight_notes")
-        .next()
-        .unwrap();
-    check(&database(v2), 2).unwrap();
-    let dev = format!(
-        "{v2}
-         CREATE TABLE highlight_notes (
-           item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-           hid TEXT NOT NULL CHECK (length(hid) BETWEEN 4 AND 16),
-           note TEXT NOT NULL,
-           PRIMARY KEY (item_id, hid));
-         CREATE TABLE note_videos (
-           item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
-           video_id TEXT NOT NULL CHECK (length(video_id) = 11),
-           title TEXT NOT NULL DEFAULT '',
-           lang TEXT NOT NULL DEFAULT '',
-           source TEXT NOT NULL CHECK (source IN ('fetched', 'pasted')),
-           transcript TEXT NOT NULL DEFAULT '[]');"
-    );
-    check(&database(&dev), SCHEMA_VERSION).unwrap();
-    check(
-        &database(&format!("{BEFORE_TRASH} {OLD_HIGHLIGHTS}")),
-        SCHEMA_VERSION,
-    )
+fn the_current_schema_is_accepted() {
+    check(&database(SCHEMA)).unwrap();
+    // With rows in every table SQLite makes for itself.
+    check(&database(&format!(
+        "{SCHEMA} INSERT INTO trash (at) VALUES (1);"
+    )))
     .unwrap();
-}
-
-/// A database of an earlier build, opened by this one, still passes: the repairs write their
-/// statements into the file.
-#[test]
-fn a_repaired_database_is_accepted() {
-    let path = std::env::temp_dir().join(format!("atlas-schema-{:016x}.db", rand::random::<u64>()));
-    let old = BEFORE_TRASH.replace("  position INTEGER NOT NULL DEFAULT 0,\n", "");
-    let old = old.replace(",\n  position INTEGER NOT NULL DEFAULT 0", "");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(&format!("{old} PRAGMA user_version = 3;"))
-        .unwrap();
-    drop(crate::Db::open(&path).unwrap());
-    check(&Connection::open(&path).unwrap(), 3).unwrap();
-    let _ = std::fs::remove_file(&path);
-    let _ = std::fs::remove_dir_all(path.with_file_name("backups"));
 }
 
 /// Cases 16 and 41: one database for each thing that could act on its own.
@@ -137,15 +93,14 @@ fn anything_the_app_did_not_write_is_refused() {
             ),
         ),
         ("missing table", with("DROP TABLE exam_questions;")),
+        ("missing index", with("DROP INDEX items_key;")),
         (
-            "split key",
-            format!(
-                "{SCHEMA} {}",
-                OLD_HIGHLIGHTS.replace(
-                    "FOREIGN KEY (item_id, norm) REFERENCES note_phrases(item_id, norm)",
-                    "FOREIGN KEY (item_id) REFERENCES note_phrases(item_id)",
-                )
-            ),
+            "missing column",
+            changed("  position INTEGER NOT NULL DEFAULT 0,\n", ""),
+        ),
+        (
+            "table of a development build",
+            with("CREATE TABLE note_videos (item_id INTEGER PRIMARY KEY);"),
         ),
         (
             "rule on the sequence",
@@ -169,7 +124,7 @@ fn anything_the_app_did_not_write_is_refused() {
         ),
     ] {
         let conn = database(&sql);
-        assert!(check(&conn, SCHEMA_VERSION).is_err(), "{what}");
+        assert!(check(&conn).is_err(), "{what}");
     }
 }
 
@@ -188,49 +143,13 @@ fn a_virtual_table_that_claims_a_page_is_refused() {
              PRAGMA writable_schema = RESET;"
         ))
         .unwrap();
-        assert!(check(&conn, SCHEMA_VERSION).is_err(), "{module}");
+        assert!(check(&conn).is_err(), "{module}");
     }
     assert!(!plain_table(
         "CREATE VIRTUAL TABLE trash USING fts5(a)",
         "trash"
     ));
     assert!(plain_table("CREATE TABLE \"items\" (a)", "items"));
-}
-
-const BEFORE_EXAM_SETTINGS: &str = include_str!("../tests/fixtures/before_exam_settings.sql");
-
-/// An exam's settings were added after development builds had made `exams` without them: a database
-/// with all, none or only some of the pieces is one this app wrote.
-#[test]
-fn exam_settings_may_be_missing_in_whole_or_in_part() {
-    check(&database(BEFORE_EXAM_SETTINGS), SCHEMA_VERSION).unwrap();
-    for columns in [
-        &["requested", "include_learned", "total"][..],
-        &["requested"],
-        &["include_learned"],
-        &["total"],
-    ] {
-        let added: String = columns
-            .iter()
-            .map(|c| format!("ALTER TABLE exams ADD COLUMN {c} INTEGER;"))
-            .collect();
-        check(
-            &database(&format!("{BEFORE_EXAM_SETTINGS} {added}")),
-            SCHEMA_VERSION,
-        )
-        .unwrap();
-    }
-    check(
-        &database(&format!("{SCHEMA} DROP TABLE exam_topics;")),
-        SCHEMA_VERSION,
-    )
-    .unwrap();
-    // The most objects a real file can hold stays under the limit.
-    check(
-        &database(&format!("{SCHEMA} {NOTE_VIDEOS} {OLD_HIGHLIGHTS}")),
-        SCHEMA_VERSION,
-    )
-    .unwrap();
 }
 
 #[test]
@@ -269,6 +188,6 @@ fn malformed_exam_settings_are_refused() {
     ] {
         assert!(SCHEMA.contains(from), "{from}");
         let conn = database(&SCHEMA.replacen(from, to, 1));
-        assert!(check(&conn, SCHEMA_VERSION).is_err(), "{to}");
+        assert!(check(&conn).is_err(), "{to}");
     }
 }

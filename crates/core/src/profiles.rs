@@ -3,15 +3,13 @@
 //!
 //! Profiles organise study data. They are not a security boundary.
 //!
-//! Everything is named after the file given to [`Profiles::new`], the old default
-//! database: `<stem>.app.db` is the list, `<stem>.profiles/<id>/` holds a profile that
-//! has no folder of its own, and the old `<name>.profiles.json` and `<name>.profile-<id>.db`
-//! are read once, to migrate. No file name comes from text the user typed.
+//! Everything is named after the file given to [`Profiles::new`]: `<stem>.app.db` is the list and
+//! `<stem>.profiles/<id>/` holds a profile that has no folder of its own. The loose files of
+//! development builds (`<name>`, `<name>.profiles.json`, `<name>.profile-<id>.db`) are only looked
+//! for, to say that they are not read. No file name comes from text the user typed.
 
-use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -26,8 +24,6 @@ use crate::{Db, Error, Result, format};
 pub const DEFAULT_ID: &str = "default";
 pub const MAX_NAME: usize = 40;
 const DEFAULT_NAME: &str = "Default";
-/// The version of the old JSON registry.
-const VERSION: u64 = 1;
 const ID_LENGTH: usize = 16;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -42,11 +38,9 @@ pub struct Profile {
     pub location: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct Registry {
-    version: u64,
-    /// The profile that opens at start. The old registry called it the one used last.
-    #[serde(alias = "current")]
+    /// The profile that opens at start.
     pub default: String,
     pub profiles: Vec<Profile>,
 }
@@ -108,6 +102,9 @@ pub struct ProfileStats {
     /// Written by a newer version of the app, so it cannot be opened here.
     pub newer: bool,
 }
+
+/// Said once, on a first start beside the loose files of a development build.
+const DEVELOPMENT_FILES: &str = "Files made by a development version from before the first release were left where they are and not imported.";
 
 /// The first start's notice and what could not be opened, as one text, or nothing.
 /// The agents' switches a profile gets when it is listed.
@@ -315,6 +312,9 @@ impl Session {
         if profile_folder::holds_newer(&current) {
             return Err(profile_folder::newer());
         }
+        if profile_folder::holds_development(&current) {
+            return Err(crate::db::development_build());
+        }
         let target = self.store.target_folder(&registry, &profile, folder)?;
         // Compared in canonical form: a data root may sit behind a symbolic link.
         if fs::canonicalize(&current).is_ok_and(|c| c == target) {
@@ -362,6 +362,18 @@ impl Session {
                     )?;
                 held_open.busy_timeout(Duration::from_secs(5))?;
                 held_open.execute_batch("BEGIN IMMEDIATE")?;
+                // Asked again under the lock, which has rolled back a change that was cut off.
+                let version: i64 =
+                    held_open.pragma_query_value(None, "user_version", |r| r.get(0))?;
+                if version > SCHEMA_VERSION || crate::db::is_development(version) {
+                    crate::db::leave_untouched(&held_open)?;
+                    return Err(if version > SCHEMA_VERSION {
+                        profile_folder::newer()
+                    } else {
+                        crate::db::development_build()
+                    });
+                }
+                profile_folder::refuse_newer(&current)?;
                 write_guard = Some(held_open);
             }
             let separate;
@@ -561,7 +573,7 @@ impl Profiles {
         })
     }
 
-    /// `main` is the old default database, normally `db::default_path()`. It names the files
+    /// `main` is normally `db::default_path()`. It names the files
     /// beside it; nothing is read or written until the profiles are first used.
     pub fn new(main: PathBuf) -> Result<Self> {
         let name = main
@@ -583,7 +595,7 @@ impl Profiles {
         })
     }
 
-    /// The profiles, from the app database. The first time, the old layout is migrated.
+    /// The profiles, from the app database, which is set up the first time.
     pub fn load(&self) -> Result<Registry> {
         let db = self.app()?;
         let rows = db.list()?;
@@ -598,7 +610,6 @@ impl Profiles {
             .or_else(|| rows.first().map(|r| r.id.clone()))
             .unwrap_or_else(|| DEFAULT_ID.into());
         Ok(Registry {
-            version: VERSION,
             default,
             profiles: rows
                 .into_iter()
@@ -618,7 +629,7 @@ impl Profiles {
 
     pub(crate) fn app(&self) -> Result<AppDb> {
         let mut db = AppDb::open(&self.app_path)?;
-        self.migrate(&mut db)?;
+        self.set_up(&mut db)?;
         Ok(db)
     }
 
@@ -630,109 +641,60 @@ impl Profiles {
             .map_or_else(|| self.root.join(&profile.id), PathBuf::from)
     }
 
-    /// Takes what the first start could not move, to tell the user once.
+    /// Takes what the first start has to say, to tell the user once.
     fn take_notice(&self) -> Result<Option<String>> {
         self.app()?.immediate(|tx| {
-            let notice = app_db::meta(tx, "migration_notice")?;
+            let notice = app_db::meta(tx, "setup_notice")?;
             if notice.is_some() {
-                app_db::delete_meta(tx, "migration_notice")?;
+                app_db::delete_meta(tx, "setup_notice")?;
             }
             Ok(notice)
         })
     }
 
-    /// Imports the old layout, once: a single `<name>` database, `<name>.profile-<id>.db` files and
-    /// `<name>.profiles.json`. Each profile is copied into its own folder and checked before it is
-    /// listed. The old files are never changed.
-    fn migrate(&self, db: &mut AppDb) -> Result<()> {
+    /// Fills a new app database, once: the default profile, and the profile folders already in
+    /// the data root, which an earlier, lost app database may have listed.
+    fn set_up(&self, db: &mut AppDb) -> Result<()> {
+        // The key's name is part of the app database's format.
         if db.meta("migrated_legacy")?.is_some() {
             return Ok(());
         }
-        let done = db.immediate(|tx| {
+        db.immediate(|tx| {
             if app_db::meta(tx, "migrated_legacy")?.is_some() {
-                return Ok(false);
+                return Ok(());
             }
-            let legacy = self.legacy_load()?;
-            let new_install = self.is_new_install(&legacy);
-            // Looked for before anything is copied, which makes such folders.
-            let found_again = self.was_migrated_before();
-            let mut skipped: Vec<String> = Vec::new();
-            for profile in &legacy.profiles {
-                let source = self.legacy_path(&profile.id);
-                // A folder of ours that already holds this profile means the list was lost, not the
-                // data: it is adopted as it is, never overwritten with the older copy.
-                // One that a newer version wrote is left as it is too, and refused when opened.
-                let own = self.root.join(&profile.id);
-                let adopt = self.adoptable(&own, &profile.id)
-                    || profile_folder::holds_newer(&own)
-                    || profile_folder::has_journal(&own);
-                if !adopt
-                    && source.is_file()
-                    && let Err(error) = self.copy_legacy(&source, profile)
-                {
-                    skipped.push(format!("\"{}\" ({error})", profile.name));
-                    continue;
-                }
-                let row = Row {
-                    id: profile.id.clone(),
-                    name: profile.name.clone(),
-                    folder: None,
-                    created_at: unix_now(),
-                    last_opened_at: None,
-                };
-                // On a new install the default profile is as new as any the user makes.
-                if found_again {
-                    insert_found(tx, &row)?;
-                } else if new_install {
-                    app_db::insert_new(tx, &row)?;
-                } else {
-                    app_db::insert(tx, &row)?;
-                }
+            let found_again = self.was_set_up_before();
+            // A development build was here. Its files are not read, but they are a sign of an
+            // earlier use, so the agents stay out as after a lost list.
+            let development = self.has_development_files();
+            let row = Row {
+                id: DEFAULT_ID.into(),
+                name: DEFAULT_NAME.into(),
+                folder: None,
+                created_at: unix_now(),
+                last_opened_at: None,
+            };
+            // On a new install the default profile is as new as any the user makes.
+            if found_again || development {
+                insert_found(tx, &row)?;
+            } else {
+                app_db::insert_new(tx, &row)?;
             }
             self.recover_listed_folders(tx)?;
-            app_db::set_meta(tx, "default", &legacy.default)?;
-            if !skipped.is_empty() {
-                app_db::set_meta(
-                    tx,
-                    "migration_notice",
-                    &format!(
-                        "These profiles could not be moved into their own folders and are not listed: {}. Their files are where they were.",
-                        skipped.join(", ")
-                    ),
-                )?;
+            app_db::set_meta(tx, "default", DEFAULT_ID)?;
+            if !found_again && development {
+                app_db::set_meta(tx, "setup_notice", DEVELOPMENT_FILES)?;
             }
             app_db::set_meta(tx, "migrated_legacy", "1")?;
-            Ok(true)
-        })?;
-        let json = self.legacy_registry_path();
-        if done && json.is_file() {
-            let kept = self.beside(".profiles.json.migrated");
-            if !kept.exists() {
-                let _ = fs::copy(&json, kept);
-            }
-        }
-        Ok(())
-    }
-
-    /// Nothing was here before: no old database or registry, not even a damaged one, and nothing
-    /// where the default profile will be. `legacy` then lists only the default profile.
-    fn is_new_install(&self, legacy: &Registry) -> bool {
-        let absent = |path: PathBuf| matches!(fs::symlink_metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound);
-        legacy.profiles.len() == 1
-            && absent(self.legacy_path(DEFAULT_ID))
-            && absent(self.legacy_registry_path())
-            && absent(self.root.join(DEFAULT_ID))
+            Ok(())
+        })
     }
 
     /// The app database is new, yet an earlier one was here: the data root has something under a
-    /// profile's id, or the old registry was marked as imported. The agent switches were lost with
-    /// it. Whatever is under the id counts, also a folder the profile was moved out of. An
-    /// interrupted first migration looks the same, and, like a data root that cannot be read, errs
-    /// to the safe side.
-    fn was_migrated_before(&self) -> bool {
-        if self.beside(".profiles.json.migrated").exists() {
-            return true;
-        }
+    /// profile's id. The agent switches were lost with it. Whatever is under the id counts, also a
+    /// folder the profile was moved out of. An interrupted first start looks the same, and, like a
+    /// data root that cannot be read, errs to the safe side.
+    fn was_set_up_before(&self) -> bool {
         match fs::read_dir(&self.root) {
             Ok(mut entries) => entries
                 .any(|entry| entry.map_or(true, |e| e.file_name().to_str().is_some_and(is_id))),
@@ -740,22 +702,24 @@ impl Profiles {
         }
     }
 
-    /// One old database into its folder in the data root.
-    fn copy_legacy(&self, source: &Path, profile: &Profile) -> Result<()> {
-        let folder = self.root.join(&profile.id);
-        // Something already in the way (an interrupted earlier copy, or a profile that is not this
-        // one) is set aside under an inert name, never deleted.
-        if profile_folder::holds_profile(&folder) {
-            profile_folder::set_aside(&folder, unix_now())?;
-        }
-        let conn = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        let manifest = Manifest {
-            version: profile_folder::VERSION,
-            id: profile.id.clone(),
-            name: profile.name.clone(),
+    /// The loose files of a development build are beside the app database. They are not read.
+    fn has_development_files(&self) -> bool {
+        let there = |path: PathBuf| fs::symlink_metadata(path).is_ok();
+        let prefix = format!("{}.profile-", self.name);
+        let beside = |suffix: &str| self.main.with_file_name(format!("{}{suffix}", self.name));
+        let folder = match self.main.parent() {
+            Some(folder) if !folder.as_os_str().is_empty() => folder,
+            _ => Path::new("."),
         };
-        profile_folder::copy_into(&conn, None, &folder, &manifest)?;
-        Ok(())
+        there(self.main.clone())
+            || there(beside(".profiles.json"))
+            || fs::read_dir(folder).is_ok_and(|entries| {
+                entries.flatten().any(|e| {
+                    let file = e.file_name();
+                    file.to_str()
+                        .is_some_and(|f| f.starts_with(&prefix) && f.ends_with(".db"))
+                })
+            })
     }
 
     /// The folder holds this very profile, whole enough to open.
@@ -764,8 +728,8 @@ impl Profiles {
             && profile_folder::check_recovered(folder).is_ok()
     }
 
-    /// Profile folders in the data root that the list does not know, for example profiles made after
-    /// an earlier migration when the app database was lost, are listed again.
+    /// Profile folders in the data root that the list does not know, for example after the app
+    /// database was lost, are listed again.
     fn recover_listed_folders(&self, tx: &rusqlite::Transaction) -> Result<()> {
         let Ok(entries) = fs::read_dir(&self.root) else {
             return Ok(());
@@ -778,10 +742,14 @@ impl Profiles {
         folders.sort();
         for (id, folder) in folders {
             let rows = app_db::list(tx)?;
-            // One of a newer version is listed too, so that it does not vanish: opening it says why.
-            if rows.iter().any(|r| r.id == id)
-                || !(self.adoptable(&folder, &id) || profile_folder::holds_newer(&folder))
-            {
+            // One that cannot be opened here, or not yet, is listed too, so that it does not
+            // vanish: opening it says why, or rolls back a change that was cut off.
+            let listed = self.adoptable(&folder, &id)
+                || profile_folder::holds_newer(&folder)
+                || profile_folder::holds_development(&folder)
+                || (profile_folder::has_journal(&folder)
+                    && matches!(profile_folder::read_manifest(&folder), Ok(Some(m)) if m.id == id));
+            if rows.iter().any(|r| r.id == id) || !listed {
                 continue;
             }
             let wanted = profile_folder::any_name(&folder)
@@ -1080,6 +1048,7 @@ impl Profiles {
                     last_opened_at: None,
                 },
             )?;
+            app_db::delete_meta(tx, &format!("{}{id}", crate::restore::PENDING))?;
             if agents == Agents::Neither {
                 app_db::set_agents_access(tx, id, Some(false), Some(false))?;
             }
@@ -1306,135 +1275,6 @@ impl Profiles {
             Ok(())
         })
     }
-
-    /// Where a profile's old database was, before it was migrated.
-    fn legacy_path(&self, id: &str) -> PathBuf {
-        if id == DEFAULT_ID {
-            self.main.clone()
-        } else {
-            self.beside(&format!(".profile-{id}.db"))
-        }
-    }
-
-    fn legacy_registry_path(&self) -> PathBuf {
-        self.beside(".profiles.json")
-    }
-
-    fn beside(&self, suffix: &str) -> PathBuf {
-        self.main.with_file_name(format!("{}{suffix}", self.name))
-    }
-
-    /// The old registry as it should be, even if its file is missing or damaged. Reading never writes.
-    fn legacy_load(&self) -> Result<Registry> {
-        let stored = self.read()?.unwrap_or_else(|| Registry {
-            version: VERSION,
-            default: DEFAULT_ID.into(),
-            profiles: Vec::new(),
-        });
-
-        let mut ids = HashSet::new();
-        let mut entries: Vec<Profile> = stored
-            .profiles
-            .into_iter()
-            .filter(|p| is_id(&p.id) && ids.insert(p.id.clone()))
-            .collect();
-        if ids.insert(DEFAULT_ID.into()) {
-            entries.insert(
-                0,
-                Profile {
-                    id: DEFAULT_ID.into(),
-                    name: DEFAULT_NAME.into(),
-                    folder: None,
-                    location: String::new(),
-                },
-            );
-        }
-        // A database the registry does not list is still someone's data.
-        for id in self.files()? {
-            if ids.insert(id.clone()) {
-                entries.push(Profile {
-                    id,
-                    name: String::new(),
-                    folder: None,
-                    location: String::new(),
-                });
-            }
-        }
-
-        let mut taken = HashSet::new();
-        for entry in &mut entries {
-            entry.name = match valid_name(&entry.name) {
-                Ok(name) if taken.insert(name.to_lowercase()) => name,
-                _ => String::new(),
-            };
-        }
-        let mut number = 0;
-        for entry in entries.iter_mut().filter(|p| p.name.is_empty()) {
-            entry.name = loop {
-                number += 1;
-                let name = format!("Recovered profile {number}");
-                if taken.insert(name.to_lowercase()) {
-                    break name;
-                }
-            };
-        }
-
-        let current = if ids.contains(&stored.default) {
-            stored.default
-        } else {
-            DEFAULT_ID.into()
-        };
-        Ok(Registry {
-            version: VERSION,
-            default: current,
-            profiles: entries,
-        })
-    }
-
-    /// `None` when there is no registry or it cannot be understood.
-    fn read(&self) -> Result<Option<Registry>> {
-        let bytes = match fs::read(self.legacy_registry_path()) {
-            Ok(bytes) => bytes,
-            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(e.into()),
-        };
-        let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
-            return Ok(None);
-        };
-        if value["version"].as_u64().is_some_and(|v| v > VERSION) {
-            return Err(Error::Rejected(
-                "the list of profiles was written by a newer version of the app".into(),
-            ));
-        }
-        Ok(serde_json::from_value(value).ok())
-    }
-
-    /// Ids of the profile databases present, in a stable order.
-    fn files(&self) -> Result<Vec<String>> {
-        let folder = match self.main.parent() {
-            Some(folder) if !folder.as_os_str().is_empty() => folder,
-            _ => Path::new("."),
-        };
-        let entries = match fs::read_dir(folder) {
-            Ok(entries) => entries,
-            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(e) => return Err(e.into()),
-        };
-        let prefix = format!("{}.profile-", self.name);
-        let mut ids = Vec::new();
-        for entry in entries {
-            let file = entry?.file_name();
-            let id = file
-                .to_str()
-                .and_then(|f| f.strip_prefix(&prefix))
-                .and_then(|f| f.strip_suffix(".db"));
-            if let Some(id) = id.filter(|id| is_generated(id)) {
-                ids.push(id.to_string());
-            }
-        }
-        ids.sort();
-        Ok(ids)
-    }
 }
 
 /// Figures for each of [`Session::files`]. Reading them changes no data.
@@ -1465,29 +1305,16 @@ pub(crate) fn count(conn: &mut Connection) -> Result<Option<Figures>> {
     // One transaction, so the figures agree with each other.
     let tx = conn.transaction()?;
     let version: i64 = tx.pragma_query_value(None, "user_version", |r| r.get(0))?;
-    // An older schema is read as it is: opening the profile is what migrates it.
     if !(OLDEST_SCHEMA_VERSION..=SCHEMA_VERSION).contains(&version) {
         return Ok(None);
     }
-    // A file that was not opened since the trash existed has no such column, and no trash.
-    let live = |table: &str| -> Result<&'static str> {
-        let has: bool = tx.query_row(
-            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'trash_id' COLLATE NOCASE)",
-            [table],
-            |r| r.get(0),
-        )?;
-        Ok(if has { " WHERE trash_id IS NULL" } else { "" })
-    };
-    let topics = format!("SELECT count(*) FROM topics{}", live("topics")?);
-    let items = format!(
-        "SELECT kind, count(*) FROM items{} GROUP BY kind",
-        live("items")?
-    );
+    let topics = "SELECT count(*) FROM topics WHERE trash_id IS NULL";
+    let items = "SELECT kind, count(*) FROM items WHERE trash_id IS NULL GROUP BY kind";
     let mut figures = Figures {
-        topics: tx.query_row(&topics, [], |r| r.get(0))?,
+        topics: tx.query_row(topics, [], |r| r.get(0))?,
         ..Figures::default()
     };
-    let mut kinds = tx.prepare(&items)?;
+    let mut kinds = tx.prepare(items)?;
     for row in kinds.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get(1)?)))? {
         let (kind, count) = row?;
         match kind.as_str() {
@@ -1593,48 +1420,6 @@ fn check_free(rows: &[Row], name: &str, except: Option<&str>) -> Result<()> {
         )));
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod older_schema {
-    use super::*;
-
-    #[test]
-    fn a_profile_still_at_schema_1_is_read_as_it_is_and_not_migrated() {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!("atlas-older-{nanos}"));
-        fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("profile.db");
-        let conn = Connection::open(&path).unwrap();
-        conn.execute_batch(
-            "CREATE TABLE topics (id INTEGER PRIMARY KEY, parent_id INTEGER, name TEXT, name_fold TEXT);
-             CREATE TABLE items (id INTEGER PRIMARY KEY, topic_id INTEGER, kind TEXT, key TEXT,
-               content TEXT, revision INTEGER);
-             CREATE TABLE review_log (id INTEGER PRIMARY KEY, at INTEGER);
-             CREATE TABLE exams (id INTEGER PRIMARY KEY, finished_at INTEGER);
-             INSERT INTO topics (id, name, name_fold) VALUES (1, 'Rust', 'rust');
-             INSERT INTO items (topic_id, kind, content, revision) VALUES (1, 'note', '{}', 1);
-             PRAGMA user_version = 1;",
-        )
-        .unwrap();
-        drop(conn);
-
-        let found = figures(&path).unwrap().expect("schema 1 is listed");
-        assert_eq!((found.topics, found.notes), (1, 1));
-        // Reading never migrates: still version 1, and no snapshot was made.
-        let conn = Connection::open(&path).unwrap();
-        let v: i64 = conn
-            .pragma_query_value(None, "user_version", |r| r.get(0))
-            .unwrap();
-        assert_eq!(v, 1);
-        assert!(!dir.join("backups").exists());
-        // Windows cannot remove an open file.
-        drop(conn);
-        fs::remove_dir_all(&dir).unwrap();
-    }
 }
 
 #[cfg(test)]

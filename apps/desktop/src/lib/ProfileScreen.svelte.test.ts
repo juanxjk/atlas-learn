@@ -7,7 +7,7 @@ import { profiles } from "./profiles.svelte";
 
 vi.mock("./api", async (original) => ({
   ...(await original<typeof import("./api")>()),
-  foldersApi: { oldDataFolder: async () => null },
+  foldersApi: {},
   profilesApi: { stats: async () => [{ id: "a", figures: null, available: true, newer: true }] },
 }));
 

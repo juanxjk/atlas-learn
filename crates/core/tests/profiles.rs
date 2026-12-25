@@ -23,10 +23,6 @@ impl Folder {
         Profiles::new(self.0.join("atlas.db")).unwrap()
     }
 
-    fn registry(&self) -> PathBuf {
-        self.0.join("atlas.db.profiles.json")
-    }
-
     /// Where a profile's database is in the data root.
     fn profile_db(&self, id: &str) -> PathBuf {
         self.0.join("atlas.profiles").join(id).join("profile.db")
@@ -82,27 +78,6 @@ fn topic_names(db: &Db) -> Vec<String> {
 fn names(store: &Profiles) -> Vec<String> {
     let registry = store.load().unwrap();
     registry.profiles.into_iter().map(|p| p.name).collect()
-}
-
-#[test]
-fn an_existing_database_becomes_the_default_profile_untouched() {
-    let folder = Folder::new();
-    add(&mut Db::open(&folder.0.join("atlas.db")).unwrap());
-    let store = folder.store();
-
-    let registry = store.load().unwrap();
-    assert_eq!(registry.default, DEFAULT_ID);
-    assert_eq!(names(&store), ["Default"]);
-    // Copied into its own folder; the old file stays where it was, untouched.
-    assert_eq!(folder.databases(), ["default/profile.db"]);
-    assert_eq!(
-        topic_names(&Db::open(&folder.0.join("atlas.db")).unwrap()),
-        ["Mine"]
-    );
-
-    store.create("Ana").unwrap();
-    let db = store.open(DEFAULT_ID, NOW).unwrap();
-    assert_eq!(topic_names(&db), ["Mine"], "not reseeded or replaced");
 }
 
 #[test]
@@ -193,142 +168,6 @@ fn names_never_become_file_names() {
         .collect();
     assert_eq!(root, ["atlas.app.db", "atlas.profiles"]);
     assert_eq!(folder.databases(), [format!("{}/profile.db", profile.id)]);
-}
-
-/// An old layout: the default database, one more profile, and a registry that may be spoiled.
-fn old_layout(registry: Option<&str>) -> (Folder, String) {
-    let folder = Folder::new();
-    add(&mut Db::open(&folder.0.join("atlas.db")).unwrap());
-    let id = "0123456789abcdef".to_string();
-    add(&mut Db::open(&folder.0.join(format!("atlas.db.profile-{id}.db"))).unwrap());
-    if let Some(text) = registry {
-        fs::write(folder.registry(), text).unwrap();
-    }
-    (folder, id)
-}
-
-#[test]
-fn migration_rebuilds_a_missing_or_damaged_registry_from_the_files() {
-    for damaged in [
-        None,
-        Some(""),
-        Some("{\"version\":1,"),
-        Some("[1,2]"),
-        Some("{\"version\":1}"),
-    ] {
-        let (folder, id) = old_layout(damaged);
-        let store = folder.store();
-        assert_eq!(
-            names(&store),
-            ["Default", "Recovered profile 1"],
-            "{damaged:?}"
-        );
-        assert_eq!(topic_names(&store.open(&id, NOW).unwrap()), ["Mine"]);
-        // The old registry, spoiled or not, is left as it was.
-        if let Some(text) = damaged {
-            assert_eq!(fs::read_to_string(folder.registry()).unwrap(), text);
-        }
-    }
-}
-
-#[test]
-fn migration_copies_every_profile_and_leaves_the_old_files_alone() {
-    let (folder, id) = old_layout(Some(
-        r#"{"version":1,"current":"0123456789abcdef","profiles":[
-            {"id":"default","name":"Me"},{"id":"0123456789abcdef","name":"Ana"}]}"#,
-    ));
-    let store = folder.store();
-    assert_eq!(names(&store), ["Me", "Ana"]);
-    assert_eq!(store.load().unwrap().default, id);
-    assert_eq!(folder.databases().len(), 2);
-    assert!(folder.0.join("atlas.db.profiles.json.migrated").is_file());
-    assert!(folder.registry().is_file(), "the old registry stays");
-    // Each folder has its manifest and files folder.
-    for p in ["default", id.as_str()] {
-        let dir = folder.0.join("atlas.profiles").join(p);
-        assert!(dir.join("profile.json").is_file() && dir.join("files").is_dir());
-    }
-    assert_eq!(
-        topic_names(&Db::open(&folder.0.join("atlas.db")).unwrap()),
-        ["Mine"]
-    );
-    // Run again: nothing is migrated twice.
-    let before = folder.databases();
-    assert_eq!(names(&folder.store()), ["Me", "Ana"]);
-    assert_eq!(folder.databases(), before);
-}
-
-#[test]
-fn migration_runs_once_even_when_two_copies_start_together() {
-    let (folder, _) = old_layout(None);
-    let opens: Vec<_> = (0..4)
-        .map(|_| {
-            let main = folder.0.join("atlas.db");
-            std::thread::spawn(move || Profiles::new(main).unwrap().load().unwrap().profiles.len())
-        })
-        .collect();
-    for open in opens {
-        assert_eq!(open.join().unwrap(), 2);
-    }
-    assert_eq!(folder.databases().len(), 2);
-}
-
-#[test]
-fn a_profile_that_cannot_be_copied_is_reported_and_the_others_still_move() {
-    let folder = Folder::new();
-    add(&mut Db::open(&folder.0.join("atlas.db")).unwrap());
-    fs::write(
-        folder.0.join("atlas.db.profile-0123456789abcdef.db"),
-        b"junk",
-    )
-    .unwrap();
-    let mut session = Session::start(folder.store(), NOW).unwrap();
-    let list = session.list().unwrap();
-    assert_eq!(list.profiles.len(), 1);
-    assert!(list.warning.unwrap().contains("could not be moved"));
-    assert_eq!(topic_names(session.db(DEFAULT_ID).unwrap()), ["Mine"]);
-    assert_eq!(
-        fs::read(folder.0.join("atlas.db.profile-0123456789abcdef.db")).unwrap(),
-        b"junk",
-        "its file is where it was"
-    );
-}
-
-#[test]
-fn ignores_tampered_ids_and_repairs_names() {
-    let folder = Folder::new();
-    let store = folder.store();
-    fs::write(
-        folder.registry(),
-        r#"{"version":1,"current":"../outside","profiles":[
-            {"id":"../outside","name":"Out"},
-            {"id":"0123456789ABCDEF","name":"Upper"},
-            {"id":"0123456789abcdef","name":"Default"},
-            {"id":"0123456789abcdef","name":"Twice"}]}"#,
-    )
-    .unwrap();
-    let registry = store.load().unwrap();
-    let listed: Vec<(&str, &str)> = registry
-        .profiles
-        .iter()
-        .map(|p| (p.id.as_str(), p.name.as_str()))
-        .collect();
-    assert_eq!(
-        listed,
-        [
-            (DEFAULT_ID, "Default"),
-            ("0123456789abcdef", "Recovered profile 1")
-        ]
-    );
-    assert_eq!(registry.default, DEFAULT_ID);
-    assert!(matches!(
-        store.open("../outside", NOW),
-        Err(Error::Rejected(_))
-    ));
-    assert!(matches!(
-        store.set_default("../outside"),
-        Err(Error::Rejected(_))
-    ));
 }
 
 #[test]
@@ -531,10 +370,10 @@ fn a_missing_damaged_or_empty_profile_has_no_figures_and_is_left_alone() {
 }
 
 #[test]
-fn losing_the_app_database_keeps_what_was_done_since_the_migration() {
-    let (folder, old_id) = old_layout(None);
+fn losing_the_app_database_keeps_what_was_done() {
+    let folder = Folder::new();
     let mut session = Session::start(folder.store(), NOW).unwrap();
-    // Work done after the migration: in the default profile, and a profile made since.
+    // Work in the default profile, and in a profile made since.
     let options = ImportOptions {
         create_topics: true,
         update_existing: false,
@@ -559,12 +398,11 @@ fn losing_the_app_database_keeps_what_was_done_since_the_migration() {
         let _ = fs::remove_file(folder.0.join(name));
     }
     let store = folder.store();
-    assert_eq!(names(&store), ["Default", "Recovered profile 1", "Bia"]);
+    assert_eq!(names(&store), ["Default", "Bia"]);
     let default = topic_names(&store.open(DEFAULT_ID, NOW).unwrap());
     assert!(default.contains(&"Newer".to_string()), "{default:?}");
     assert_eq!(topic_names(&store.open(&bia, NOW).unwrap()), ["Mine"]);
-    assert_eq!(topic_names(&store.open(&old_id, NOW).unwrap()), ["Mine"]);
-    for id in [DEFAULT_ID, bia.as_str(), old_id.as_str()] {
+    for id in [DEFAULT_ID, bia.as_str()] {
         let access = store.agents_access(id).unwrap();
         assert_eq!((access.read, access.write), (false, false), "{id}");
     }
@@ -575,22 +413,6 @@ fn losing_the_app_database_keeps_what_was_done_since_the_migration() {
         .filter(|n| n.contains(".moved-"))
         .collect();
     assert!(strays.is_empty(), "{strays:?}");
-}
-
-/// A folder that can no longer be adopted is copied again from the old file: agents stay shut out.
-#[test]
-fn a_profile_copied_again_after_losing_the_app_database_gets_no_agent_access() {
-    let (folder, old_id) = old_layout(None);
-    let store = folder.store();
-    names(&store);
-    let first = store.agents_access(&old_id).unwrap();
-    assert_eq!((first.read, first.write), (true, true));
-    for name in ["atlas.app.db", "atlas.app.db-wal", "atlas.app.db-shm"] {
-        let _ = fs::remove_file(folder.0.join(name));
-    }
-    fs::write(folder.profile_db(&old_id), b"not a database").unwrap();
-    let access = folder.store().agents_access(&old_id).unwrap();
-    assert_eq!((access.read, access.write), (false, false));
 }
 
 /// The default profile moved out of the data root leaves a folder there with no profile in it.
@@ -842,13 +664,12 @@ fn the_session_notices_a_write_by_another_program_and_not_its_own() {
 }
 
 #[test]
-fn agent_switches_default_on_for_old_profiles_and_write_off_for_new_ones() {
+fn agent_switches_are_set_per_profile_and_write_starts_off() {
     let dir = Folder::new();
-    add(&mut Db::open(&dir.0.join("atlas.db")).unwrap());
     let session = Session::start(dir.store(), NOW).unwrap();
-    // The profile that was there before the switches keeps working as it did.
-    let old = session.agents_access(DEFAULT_ID).unwrap();
-    assert!(old.read && old.write);
+    session
+        .set_agents_access(DEFAULT_ID, None, Some(true))
+        .unwrap();
     let made = session.create("Ana").unwrap();
     let new = session.agents_access(&made).unwrap();
     assert!(new.read && !new.write, "{new:?}");
@@ -923,36 +744,43 @@ fn a_new_install_stays_off_when_copies_start_together_or_the_first_start_is_cut_
     assert_eq!(default_access(folder.store()), (true, false));
 }
 
+/// The loose files of a development build are not read. They are left as they are, the user is
+/// told once, and agents get nothing until allowed.
 #[test]
-fn a_default_profile_from_before_keeps_agent_writing_on() {
-    // An old database.
+fn the_files_of_a_development_build_are_left_alone_and_said_so() {
+    for name in [
+        "atlas.db",
+        "atlas.db.profiles.json",
+        "atlas.db.profile-0123456789abcdef.db",
+    ] {
+        let folder = Folder::new();
+        fs::write(folder.0.join(name), b"theirs").unwrap();
+        let mut session = Session::start(folder.store(), NOW).unwrap();
+        let list = session.list().unwrap();
+        assert_eq!(list.profiles.len(), 1, "{name}");
+        assert!(list.warning.unwrap().contains("development version"));
+        assert!(topic_names(session.db(DEFAULT_ID).unwrap()) != ["Mine"]);
+        let access = session.agents_access(DEFAULT_ID).unwrap();
+        assert_eq!((access.read, access.write), (false, false), "{name}");
+        drop(session);
+        assert_eq!(fs::read(folder.0.join(name)).unwrap(), b"theirs");
+        let again = Session::start(folder.store(), NOW).unwrap();
+        assert_eq!(again.list().unwrap().warning, None, "{name}");
+    }
+}
+
+/// With the app database and the data root both gone, only the old database says a profile was
+/// here, and it keeps agents out.
+#[test]
+fn only_the_old_database_left_gives_agents_no_access() {
     let folder = Folder::new();
     add(&mut Db::open(&folder.0.join("atlas.db")).unwrap());
-    assert_eq!(default_access(folder.store()), (true, true));
-
-    // An old registry, even a damaged one.
-    let folder = Folder::new();
-    fs::write(folder.registry(), "not json").unwrap();
-    assert_eq!(default_access(folder.store()), (true, true));
-
-    // An old database of another profile.
-    let folder = Folder::new();
-    add(&mut Db::open(&folder.0.join("atlas.db.profile-0123456789abcdef.db")).unwrap());
-    assert_eq!(default_access(folder.store()), (true, true));
-
-    // An app database with nothing stored for it, as earlier builds left it.
-    let folder = Folder::new();
-    default_access(folder.store());
-    rusqlite::Connection::open(folder.0.join("atlas.app.db"))
-        .unwrap()
-        .execute("DELETE FROM meta WHERE key LIKE 'agents_%'", [])
-        .unwrap();
-    assert_eq!(default_access(folder.store()), (true, true));
-
-    // A lost app database: the default profile's folder is adopted, with agents shut out.
-    for suffix in ["", "-wal", "-shm"] {
-        let _ = fs::remove_file(folder.0.join(format!("atlas.app.db{suffix}")));
+    let first = folder.store().agents_access(DEFAULT_ID).unwrap();
+    assert_eq!((first.read, first.write), (false, false));
+    for name in ["atlas.app.db", "atlas.app.db-wal", "atlas.app.db-shm"] {
+        let _ = fs::remove_file(folder.0.join(name));
     }
-    assert!(folder.profile_db(DEFAULT_ID).is_file());
-    assert_eq!(default_access(folder.store()), (false, false));
+    let _ = fs::remove_dir_all(folder.0.join("atlas.profiles"));
+    let access = folder.store().agents_access(DEFAULT_ID).unwrap();
+    assert_eq!((access.read, access.write), (false, false));
 }

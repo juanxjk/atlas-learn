@@ -24,8 +24,6 @@
 
   let stats = $state<ProfileStats[] | null>(null);
   let error = $state("");
-  /** The folder an earlier build was set to use, told once. */
-  let oldFolder = $state<string | null>(null);
   /** The id being renamed. */
   let editing = $state<string | null>(null);
   /** The profile being asked about before it is taken off the list. */
@@ -47,7 +45,6 @@
   let sharing = $state(false);
 
   onMount(async () => {
-    oldFolder = await foldersApi.oldDataFolder().catch(() => null);
     try {
       stats = await profilesApi.stats();
     } catch (e) {
@@ -128,7 +125,6 @@
   <p class="-mt-2 text-muted">
     {t("profile.intro")}
   </p>
-  {#if oldFolder}<p class="panel text-muted" role="status">{t("profile.oldFolder", { folder: oldFolder })}</p>{/if}
   {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
 
   <ul class="my-4 grid list-none grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-4 p-0">

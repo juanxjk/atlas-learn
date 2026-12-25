@@ -106,6 +106,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^that folder does not hold a profile$/, "rejected.folderNoProfile"],
   [/^that folder does not hold a readable profile$/, "rejected.folderUnreadable"],
   [/^this profile was written by a newer version of the app$/, "rejected.profileNewer"],
+  [/^this profile was made by a development version from before the first release, so it cannot be opened; its files were left as they are$/, "rejected.profileDevelopment"],
   [/^this profile has folders nested too deeply to copy$/, "rejected.copyDepth"],
   [/^this profile has too many files to copy$/, "rejected.copyCount"],
   [/^the copy of the database did not pass its integrity check$/, "rejected.copyIntegrity"],
@@ -230,6 +231,8 @@ export function messageOf(raw: Raw): string {
   return t(key, params);
 }
 
+const DEVELOPMENT_FILES = "Files made by a development version from before the first release were left where they are and not imported.";
+
 /** The start-up warning of the profile list: one line for each thing that went wrong. */
 export function warningText(raw: string): string {
   return raw
@@ -239,8 +242,7 @@ export function warningText(raw: string): string {
       if (open?.groups) {
         return t("profile.warnOpen", { name: open.groups.name, reason: messageOf({ message: open.groups.reason, code: "rejected" }) });
       }
-      const migrate = /^These profiles could not be moved into their own folders and are not listed: (?<list>.*)\. Their files are where they were\.$/s.exec(line);
-      return migrate?.groups ? t("profile.warnMigrate", { list: migrate.groups.list }) : line;
+      return line === DEVELOPMENT_FILES ? t("profile.warnDevelopmentFiles") : line;
     })
     .join(" ");
 }

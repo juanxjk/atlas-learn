@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 
-use crate::db::{OLDEST_SCHEMA_VERSION, SCHEMA_VERSION};
+use crate::db::{OLDEST_SCHEMA_VERSION, SCHEMA_VERSION, development_build, is_development};
 use crate::folders::{replace_file, write_then_place};
 use crate::{Error, Result};
 
@@ -37,8 +37,6 @@ pub(crate) const MAX_MANIFEST: u64 = 64 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
-    /// Called `format` in manifests written while this was being built; both are read.
-    #[serde(alias = "format")]
     pub version: u64,
     pub id: String,
     pub name: String,
@@ -89,8 +87,8 @@ pub(crate) fn newer() -> Error {
 }
 
 fn is_newer(manifest: &serde_json::Value) -> bool {
-    let version = manifest.get("version").or_else(|| manifest.get("format"));
-    version
+    manifest
+        .get("version")
         .and_then(|v| v.as_u64())
         .is_some_and(|v| v > VERSION)
 }
@@ -110,16 +108,39 @@ pub(crate) fn refuse_newer(folder: &Path) -> Result<()> {
     }
 }
 
+/// The schema version the database says. A change that was cut off leaves a journal that a
+/// read-only connection cannot roll back, and then it is read from the header of the file, so that
+/// a newer or a development database is still known for what it is.
+pub(crate) fn peek_version(database: &Path) -> Option<i64> {
+    if !is_plain_file(database) {
+        return None;
+    }
+    Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .and_then(|conn| conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0)))
+        .ok()
+        .or_else(|| header_version(database))
+}
+
+/// `user_version` as the header of a SQLite file holds it.
+fn header_version(database: &Path) -> Option<i64> {
+    use std::io::Read;
+    let mut header = [0u8; 64];
+    open_plain(database).ok()??.read_exact(&mut header).ok()?;
+    let version = header[60..].try_into().ok()?;
+    header
+        .starts_with(b"SQLite format 3\0")
+        .then(|| i64::from(i32::from_be_bytes(version)))
+}
+
 /// The manifest or the database says a newer version wrote this folder.
 pub(crate) fn holds_newer(folder: &Path) -> bool {
-    let database = db_path(folder);
     refuse_newer(folder).is_err()
-        || (is_plain_file(&database)
-            && Connection::open_with_flags(&database, OpenFlags::SQLITE_OPEN_READ_ONLY)
-                .and_then(|conn| {
-                    conn.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
-                })
-                .is_ok_and(|version| version > SCHEMA_VERSION))
+        || peek_version(&db_path(folder)).is_some_and(|version| version > SCHEMA_VERSION)
+}
+
+/// The database was made by a development build before the first release.
+pub(crate) fn holds_development(folder: &Path) -> bool {
+    peek_version(&db_path(folder)).is_some_and(is_development)
 }
 
 /// The name in the manifest, of whatever version it is.
@@ -132,7 +153,8 @@ pub(crate) fn has_journal(folder: &Path) -> bool {
     fs::metadata(folder.join(JOURNAL_FILE)).is_ok_and(|m| m.len() > 0)
 }
 
-/// `None` when there is no manifest. A newer `format` is refused.
+/// `None` when there is no manifest. A newer `version` is refused, and so is a development
+/// build's, which called it `format`.
 pub fn read_manifest(folder: &Path) -> Result<Option<Manifest>> {
     let not_a_profile = || Error::Rejected("that folder does not hold a profile".into());
     let bytes = match read_small(&folder.join(MANIFEST_FILE), MAX_MANIFEST) {
@@ -145,6 +167,9 @@ pub fn read_manifest(folder: &Path) -> Result<Option<Manifest>> {
     if is_newer(&value) {
         return Err(newer());
     }
+    if value.get("version").is_none() && value.get("format").is_some() {
+        return Err(development_build());
+    }
     let manifest: Manifest = serde_json::from_value(value).map_err(|_| not_a_profile())?;
     Ok(Some(manifest))
 }
@@ -155,7 +180,7 @@ fn manifest_bytes(folder: &Path, manifest: &Manifest) -> Result<Vec<u8>> {
     let kept = match manifest_value(folder) {
         Some(value) if is_newer(&value) => return Err(newer()),
         Some(serde_json::Value::Object(mut fields)) => {
-            for known in ["version", "format", "id", "name"] {
+            for known in ["version", "id", "name"] {
                 fields.remove(known);
             }
             fields
@@ -353,20 +378,26 @@ fn check_folder(folder: &Path, strict: bool) -> Result<Manifest> {
         .map_err(|_| unreadable())?;
     conn.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
         .map_err(|_| unreadable())?;
+    // Asked of the header when the database cannot be read as it is, so the refusal says why.
     let version: i64 = conn
         .pragma_query_value(None, "user_version", |r| r.get(0))
-        .map_err(|_| unreadable())?;
+        .ok()
+        .or_else(|| header_version(&db))
+        .ok_or_else(unreadable)?;
     if version > SCHEMA_VERSION {
         return Err(Error::Rejected(
             "this profile was written by a newer version of the app".into(),
         ));
+    }
+    if is_development(version) {
+        return Err(development_build());
     }
     if version < OLDEST_SCHEMA_VERSION {
         return Err(unreadable());
     }
     // Before anything reads the data, and so before a check that would run a rule of its own.
     if strict {
-        crate::schema_check::check(&conn, version)?;
+        crate::schema_check::check(&conn)?;
     }
     let answer: String = conn
         .query_row("PRAGMA quick_check", [], |r| r.get(0))
