@@ -42,3 +42,13 @@ export function ancestors(topics: Topic[], id: number): number[] {
   };
   return walk(topics) ?? [];
 }
+
+/** A topic with the list it is in and its place there, so a menu knows whether it can move up or down. */
+export function locate(topics: Topic[], id: number): { topic: Topic; siblings: Topic[]; index: number } | null {
+  for (const [index, topic] of topics.entries()) {
+    if (topic.id === id) return { topic, siblings: topics, index };
+    const below = locate(topic.children, id);
+    if (below) return below;
+  }
+  return null;
+}

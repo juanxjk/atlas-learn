@@ -182,3 +182,25 @@ describe("a discard made to undo the deletion of a topic", () => {
     expect(title()!.value).toBe("typed later");
   });
 });
+
+describe("opening a topic's screen from its right-click menu", () => {
+  it("asks about unsaved work once, then lands on that topic and screen", async () => {
+    answers.topics = [art, { ...art, id: 8, name: "Music" }];
+    const target = document.body.appendChild(document.createElement("div"));
+    app = mount(Workspace, { target, props: { profile: "p" } });
+    await settle();
+    unsaved.dirty = true;
+    target.querySelector('[data-topic="8"]')!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    flushSync();
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((one) => one.textContent!.trim() === "Exam")!.click();
+    flushSync();
+    expect(target.querySelector("main h2")!.textContent).toBe("Art");
+    target.querySelector<HTMLButtonElement>("[role=alertdialog] .btn-primary")!.click();
+    await settle();
+    flushSync();
+    expect(target.querySelector("[role=alertdialog]")).toBeNull();
+    expect(target.querySelector("main h2")!.textContent).toBe("Music");
+    expect(target.querySelector("nav button.active")!.textContent!.trim()).toBe("Exam");
+    answers.topics = [art];
+  });
+});

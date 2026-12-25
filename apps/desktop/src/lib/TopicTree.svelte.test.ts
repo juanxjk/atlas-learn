@@ -27,9 +27,9 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function show(changed = async () => {}) {
+function show(changed = async () => {}, extra: Record<string, unknown> = {}) {
   const target = document.body.appendChild(document.createElement("div"));
-  mounted.push(mount(TopicTree, { target, props: { topics: tree, selected: null, select: () => {}, changed, act: () => {} } }));
+  mounted.push(mount(TopicTree, { target, props: { topics: tree, selected: null, select: () => {}, changed, act: () => {}, go: () => {}, ...extra } }));
   return target;
 }
 const button = (target: HTMLElement, label: string) =>
@@ -95,7 +95,7 @@ describe("topic tree arrows", () => {
   });
 
   it("moves the topic and keeps the focus on its arrow, also at the end of the list", async () => {
-    const props = $state({ topics: tree, selected: null, select: () => {}, act: () => {}, changed: async () => {
+    const props = $state({ topics: tree, selected: null, select: () => {}, act: () => {}, go: () => {}, changed: async () => {
       props.topics = [{ ...tree[0], children: [...tree[0].children].reverse() }, tree[1]];
     } });
     const target = document.body.appendChild(document.createElement("div"));
@@ -119,5 +119,121 @@ describe("forgotten folds", () => {
     pruneCollapsed(new Set([1, 2]));
     expect(treeUi.collapsed).toEqual([1]);
     expect(localStorage.getItem("atlas-learn.collapsed.p")).toBe("[1]");
+  });
+});
+
+describe("topic right-click menu", () => {
+  const menu = () => document.querySelector<HTMLElement>('[role="menu"]');
+  const items = () => [...menu()!.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+  const item = (label: string) => items().find((one) => one.textContent!.trim() === label)!;
+  const name = (target: HTMLElement, id: number) => target.querySelector<HTMLButtonElement>(`[data-topic="${id}"]`)!;
+  function rightClick(element: Element) {
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 60 });
+    element.dispatchEvent(event);
+    flushSync();
+    return event;
+  }
+  function press(key: string, extra: KeyboardEventInit = {}) {
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra }));
+    flushSync();
+  }
+
+  it("replaces the webview's menu and acts on the nested topic, not its parent", () => {
+    const act = vi.fn();
+    const target = show(undefined, { act });
+    expect(rightClick(name(target, 3)).defaultPrevented).toBe(true);
+    expect(menu()!.getAttribute("aria-label")).toBe("Actions for Calculus");
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    item("Delete…").click();
+    flushSync();
+    expect(act).toHaveBeenCalledWith("delete", tree[0].children[1]);
+    expect(menu()).toBeNull();
+    expect(document.activeElement).toBe(name(target, 3));
+  });
+
+  it("opens the screens of its topic", () => {
+    const go = vi.fn();
+    const target = show(undefined, { go });
+    for (const [label, screen] of [["Browse", "browse"], ["Drill (0)", "drill"], ["Exam", "exam"], ["Import", "import"]]) {
+      rightClick(name(target, 4));
+      item(label).click();
+      flushSync();
+      expect(go).toHaveBeenLastCalledWith(screen, 4);
+    }
+  });
+
+  it("renames, adds a subtopic and folds", () => {
+    const target = show();
+    rightClick(name(target, 4));
+    item("Rename").click();
+    flushSync();
+    expect(treeUi.input).toEqual({ id: 4, kind: "rename" });
+    rightClick(name(target, 1));
+    item("Add subtopic").click();
+    flushSync();
+    expect(treeUi.input).toEqual({ id: 1, kind: "add" });
+    rightClick(name(target, 1));
+    item("Collapse").click();
+    flushSync();
+    expect(target.textContent).not.toContain("Algebra");
+  });
+
+  it("opens with Shift+F10 and the menu key, and Escape gives the focus back", () => {
+    const target = show();
+    for (const [key, extra] of [["F10", { shiftKey: true }], ["ContextMenu", {}]] as const) {
+      name(target, 2).focus();
+      press(key, extra);
+      expect(document.activeElement).toBe(item("Browse"));
+      press("Escape");
+      expect(menu()).toBeNull();
+      expect(document.activeElement).toBe(name(target, 2));
+    }
+  });
+
+  it("moves through the entries with the arrows, skipping what is disabled", () => {
+    const target = show();
+    rightClick(name(target, 2));
+    expect(item("Move up").disabled).toBe(true);
+    press("ArrowUp");
+    expect(document.activeElement).toBe(item("Delete…"));
+    press("ArrowDown");
+    expect(document.activeElement).toBe(item("Browse"));
+    press("End");
+    expect(document.activeElement).toBe(item("Delete…"));
+    press("Home");
+    for (let i = 0; i < 6; i++) press("ArrowDown");
+    expect(document.activeElement).toBe(item("Move down"));
+  });
+
+  it("moves the topic and keeps the focus on it", async () => {
+    const changed = vi.fn(async () => {});
+    const target = show(changed);
+    rightClick(name(target, 3));
+    expect(item("Move down").disabled).toBe(true);
+    item("Move up").click();
+    await settle();
+    expect(api.reorderTopic).toHaveBeenCalledWith(3, "up");
+    expect(document.activeElement).toBe(name(target, 3));
+  });
+
+  it("closes on a press or a scroll outside it, and on Tab, but not from inside", () => {
+    const target = show();
+    rightClick(name(target, 4));
+    item("Rename").dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    menu()!.dispatchEvent(new Event("scroll"));
+    flushSync();
+    expect(menu()).not.toBeNull();
+    for (const leave of [
+      () => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })),
+      () => target.querySelector("ul")!.dispatchEvent(new Event("scroll")),
+      () => window.dispatchEvent(new Event("resize")),
+      () => press("Tab"),
+    ]) {
+      rightClick(name(target, 4));
+      expect(menu()).not.toBeNull();
+      leave();
+      flushSync();
+      expect(menu()).toBeNull();
+    }
   });
 });

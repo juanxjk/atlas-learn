@@ -10,6 +10,8 @@
 | Question, answered | Enter | Next |
 | Anywhere, fields included | Cmd+K (macOS), Ctrl+K (others) | Open or close the command picker |
 | Command picker | Up, Down, Home, End, Enter, Esc | Move, run the highlighted command, close |
+| Topic in the sidebar | Shift+F10, menu key | Open the topic's menu |
+| Topic menu | Up, Down, Home, End, Enter, Space, Esc, Tab | Move, run the entry, close |
 | Note editor | Cmd+S (macOS), Ctrl+S (others) | Save |
 | Import, reply box | Cmd+Enter (macOS), Ctrl+Enter (others) | Check the reply (it never imports) |
 | Note editor, not in a field | Esc | Cancel, asking first if there are changes |

@@ -340,6 +340,19 @@
     });
   }
 
+  /** Opens a topic on one of its screens, asking about unsaved work once. */
+  function goTo(next: "browse" | "drill" | "exam" | "import", id: number) {
+    if (next === "import") return importInto(id);
+    // Already there: opening it again would restart a drill or an exam.
+    if (view === next && selected === id) return void refresh();
+    leave(() => {
+      notice = "";
+      selected = id;
+      view = next;
+      refresh();
+    });
+  }
+
   function select(id: number) {
     if (id === selected && !standalone(view)) return;
     leave(() => {
@@ -373,7 +386,7 @@
     {#if addingTop}
       <NewTopicForm label={t("workspace.newTopic")} save={addTopic} cancel={cancelTop} />
     {/if}
-    <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} />
+    <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} go={goTo} />
     <button class="nav-item" aria-current={inTools} onclick={() => open("tools")}><Wrench size={16} /> {t("workspace.tools")}</button>
     <button class="nav-item" aria-current={view === "import"} onclick={openImport}><Upload size={16} /> {t("workspace.import")}</button>
     <div class="flex flex-wrap items-center justify-between gap-1">

@@ -40,7 +40,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Import cards from a spreadsheet (CSV) or a text export from Anki
 - [ ] Text size for the whole app, not only the code editors
 - [ ] Math graph plotter with sliders, opened from the formulas in notes
-- [ ] Right-click a topic in the sidebar to open a menu of what you can do with it
+- [x] Right-click a topic in the sidebar to open a menu of what you can do with it
 - [ ] Search and filter by tag across all topics
 
 ## Later
