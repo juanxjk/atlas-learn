@@ -5,7 +5,7 @@
 mod pack;
 mod unpack;
 
-pub use pack::pack;
+pub use pack::{pack, pack_until};
 pub use unpack::{unpack, unpack_until};
 
 use std::io::{Read, Seek, SeekFrom};

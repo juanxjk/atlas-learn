@@ -416,9 +416,10 @@ export const foldersApi = {
 
 /** The folder and file dialogs are the app's: no path ever goes from the window. */
 export const backupsApi = {
-  /** `null` when the dialog is cancelled. */
+  /** `null` when the dialog or the backup is cancelled. */
   backUp: (id: string, form: BackupForm, title: string) =>
     invoke<{ path: string; figures: Figures | null } | null>("backup_profile", { id, form, title }),
+  cancelBackUp: (id: string) => invoke<void>("backup_cancel", { id }),
   restorePreview: (form: BackupForm, title: string) => invoke<BackupPreview | null>("restore_preview", { form, title }),
   restore: (token: string) => invoke<{ id: string; name: string }>("restore_profile", { token }),
   cancel: () => invoke<void>("restore_cancel"),

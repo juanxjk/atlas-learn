@@ -164,6 +164,16 @@ pub fn copy_into(
 /// The regular files under `from`, copied into new files. Symbolic links are skipped, never
 /// followed, and `from` itself must be a plain folder. The tree is walked and its limits checked before anything is copied, so a refusal is quick and leaves nothing.
 pub(crate) fn copy_files(from: &Path, to: &Path, made: &mut Vec<PathBuf>) -> Result<()> {
+    copy_files_until(from, to, made, &|| false)
+}
+
+/// [`copy_files`], giving up once `stop` says so. What was copied by then is in `made`.
+pub(crate) fn copy_files_until(
+    from: &Path,
+    to: &Path,
+    made: &mut Vec<PathBuf>,
+    stop: &dyn Fn() -> bool,
+) -> Result<()> {
     let mut folders = vec![to.to_path_buf()];
     let mut files: Vec<(PathBuf, PathBuf)> = Vec::new();
     let mut pending = vec![(from.to_path_buf(), to.to_path_buf(), 0_usize)];
@@ -223,7 +233,7 @@ pub(crate) fn copy_files(from: &Path, to: &Path, made: &mut Vec<PathBuf>) -> Res
                 ));
             };
             // Into a new file, so a mode such as read-only is not carried over.
-            std::io::copy(&mut from, file)?;
+            crate::backup::copy_until(&mut from, file, stop)?;
             Ok(())
         })?;
         made.push(destination);

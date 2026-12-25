@@ -13,7 +13,7 @@
   import { onMount } from "svelte";
   import { apiFor, failure, foldersApi, profilesApi, type ProfileStats } from "./api";
   import BackupDialog from "./BackupDialog.svelte";
-  import { backups } from "./backups.svelte";
+  import { backups, cancelBackUp } from "./backups.svelte";
   import RestoreDialog from "./RestoreDialog.svelte";
   import { t } from "./i18n.svelte";
   import NameInput from "./NameInput.svelte";
@@ -201,13 +201,22 @@
         </div>
         {#if available}
           {@const backup = backups.of[profile.id]}
-          <button
-            class="btn self-start text-[.8rem]" disabled={backup?.busy} aria-label={t("backup.title", { name: profile.name })}
-            onclick={() => (backingUp = { id: profile.id, name: profile.name })}>
-            <Archive size={15} /> {backup?.busy ? t("backup.working") : t("backup.button")}
-          </button>
+          <div class="flex flex-wrap gap-2">
+            <button
+              class="btn text-[.8rem]" disabled={backup?.busy} aria-label={t("backup.title", { name: profile.name })}
+              onclick={() => (backingUp = { id: profile.id, name: profile.name })}>
+              <Archive size={15} /> {backup?.busy ? t("backup.working") : t("backup.button")}
+            </button>
+            {#if backup?.busy}
+              <button
+                class="btn text-[.8rem]" disabled={backup.stopping} aria-label={t("backup.cancelFor", { name: profile.name })}
+                onclick={() => cancelBackUp(profile.id)}>
+                {backup.stopping ? t("backup.cancelling") : t("common.cancel")}
+              </button>
+            {/if}
+          </div>
           <!-- There before its text, so a screen reader announces it. -->
-          <p class="m-0 text-[.8rem] [overflow-wrap:anywhere]" role="status">{backup?.path ? t("backup.done", { path: backup.path }) : ""}</p>
+          <p class="m-0 text-[.8rem] [overflow-wrap:anywhere]" role="status">{backup?.path ? t("backup.done", { path: backup.path }) : backup?.cancelled ? t("backup.cancelled") : ""}</p>
           {#if backup?.error}<p class="m-0 text-bad text-[.8rem] [overflow-wrap:anywhere]" role="alert">{backup.error}</p>{/if}
         {/if}
         {#if open}

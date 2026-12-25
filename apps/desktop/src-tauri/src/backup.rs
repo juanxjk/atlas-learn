@@ -3,13 +3,13 @@
 //! The file and folder dialogs open here: the window never sends a path, so it cannot make the app
 //! read or write anywhere it chooses. A restore takes two steps, as the GitHub import does:
 //! `restore_preview` copies and checks the backup and keeps the copy, and `restore_profile` takes
-//! only the token of that preview.
+//! only the token of that preview. A running backup is cancelled by the id of its profile.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use atlas_core::backup::Limits;
+use atlas_core::backup::{CANCELLED, Limits, Stop};
 use atlas_core::profiles::{Figures, Profiles};
 use atlas_core::restore::{Preview, Staged};
 use serde::{Deserialize, Serialize};
@@ -86,6 +86,55 @@ impl Restoring {
     }
 }
 
+/// The flags of the backups being made, by profile.
+type Flags = Arc<Mutex<Vec<(String, Arc<AtomicBool>)>>>;
+
+/// The backups being made, so each can be cancelled. Kept apart from [`Restoring`], so neither
+/// stops the other.
+#[derive(Default)]
+pub struct BackingUp(Flags);
+
+fn flags(flags: &Flags) -> MutexGuard<'_, Vec<(String, Arc<AtomicBool>)>> {
+    // A list of flags stays consistent whatever panicked while holding it.
+    flags.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// One running backup. Dropping it forgets its flag.
+struct Running {
+    all: Flags,
+    flag: Arc<AtomicBool>,
+}
+
+impl Running {
+    fn stop(&self) -> Stop {
+        let flag = self.flag.clone();
+        Arc::new(move || flag.load(Ordering::Relaxed))
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        flags(&self.all).retain(|(_, flag)| !Arc::ptr_eq(flag, &self.flag));
+    }
+}
+
+impl BackingUp {
+    fn start(&self, id: &str) -> Running {
+        let flag = Arc::<AtomicBool>::default();
+        flags(&self.0).push((id.to_owned(), flag.clone()));
+        Running {
+            all: self.0.clone(),
+            flag,
+        }
+    }
+
+    fn cancel(&self, id: &str) {
+        for (_, flag) in flags(&self.0).iter().filter(|(of, _)| of == id) {
+            flag.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
 fn clean(title: &str) -> String {
     title
         .chars()
@@ -118,27 +167,42 @@ pub struct BackedUp {
     figures: Option<Figures>,
 }
 
-fn back_up(store: &Profiles, id: &str, form: Form, parent: PathBuf) -> Reply<BackedUp> {
+/// `None` if it was cancelled, which leaves nothing.
+fn back_up(
+    store: &Profiles,
+    id: &str,
+    form: Form,
+    parent: PathBuf,
+    stop: &Stop,
+) -> Reply<Option<BackedUp>> {
     let version = env!("ATLAS_BUILD_VERSION");
-    let (path, figures) = match form {
-        Form::Folder => {
-            let made = store.back_up(id, &parent, version, now())?;
-            (made.path, made.figures)
-        }
-        Form::Zip => {
-            let (made, parent) = store.back_up_for_zip(id, &parent, version, now())?;
-            let path = atlas_archive::pack(&made.folder, &made.name, &parent)?;
-            (path, made.figures)
-        }
-    };
-    Ok(BackedUp {
-        path: shown(path),
-        figures,
-    })
+    let made = (|| -> atlas_core::Result<_> {
+        Ok(match form {
+            Form::Folder => {
+                let made =
+                    store.back_up_until(id, &parent, version, now(), Limits::default(), stop)?;
+                (made.path, made.figures)
+            }
+            Form::Zip => {
+                let (made, parent) =
+                    store.back_up_for_zip_until(id, &parent, version, now(), stop)?;
+                let path = atlas_archive::pack_until(&made.folder, &made.name, &parent, stop)?;
+                (path, made.figures)
+            }
+        })
+    })();
+    match made {
+        Ok((path, figures)) => Ok(Some(BackedUp {
+            path: shown(path),
+            figures,
+        })),
+        Err(atlas_core::Error::Rejected(message)) if message == CANCELLED => Ok(None),
+        Err(e) => Err(e.into()),
+    }
 }
 
-/// Saves a checked copy of a profile in a folder the user picks. `None` if the dialog was
-/// cancelled.
+/// Saves a checked copy of a profile in a folder the user picks. `None` if the dialog or the
+/// backup was cancelled.
 #[tauri::command]
 pub async fn backup_profile(
     app: AppHandle,
@@ -147,6 +211,8 @@ pub async fn backup_profile(
     title: String,
 ) -> Reply<Option<BackedUp>> {
     let store = store(&app.state::<App>())?;
+    // Before the dialog, so a cancel that comes while it is open is not lost.
+    let running = app.state::<BackingUp>().start(&id);
     let Some(parent) = app
         .dialog()
         .file()
@@ -156,9 +222,17 @@ pub async fn backup_profile(
     else {
         return Ok(None);
     };
-    tauri::async_runtime::spawn_blocking(move || back_up(&store, &id, form, parent).map(Some))
-        .await
-        .unwrap_or_else(|_| Err(unfinished()))
+    tauri::async_runtime::spawn_blocking(move || {
+        back_up(&store, &id, form, parent, &running.stop())
+    })
+    .await
+    .unwrap_or_else(|_| Err(unfinished()))
+}
+
+/// Asks the running backup of a profile to stop. It removes what it made.
+#[tauri::command(async)]
+pub fn backup_cancel(running: State<BackingUp>, id: String) {
+    running.cancel(&id);
 }
 
 #[derive(Serialize)]
@@ -254,6 +328,20 @@ mod tests {
     use atlas_core::profiles::Profiles;
 
     use super::*;
+
+    #[test]
+    fn a_cancel_reaches_only_the_backups_of_that_profile() {
+        let all = BackingUp::default();
+        let (one, other) = (all.start("one"), all.start("other"));
+        all.cancel("one");
+        assert!((one.stop())());
+        assert!(!(other.stop())());
+        // A later backup of the same profile is not born cancelled.
+        drop(one);
+        assert!(!(all.start("one").stop())());
+        drop(other);
+        assert!(flags(&all.0).is_empty());
+    }
 
     #[test]
     fn a_token_is_used_once_and_an_unwanted_preview_is_dropped() {
