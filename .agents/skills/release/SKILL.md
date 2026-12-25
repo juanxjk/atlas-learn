@@ -11,7 +11,7 @@ How the version is stored and shown is in `docs/development.md` ("Version"). Rel
 
 - `VERSION` at the repository root is the only place the number is set: plain `M.m.p`, never a build id. `Cargo.toml`, `Cargo.lock`, `apps/desktop/package.json` and `tauri.conf.json` are copies, kept in step by `node scripts/version.mjs sync` and checked by `pnpm test`.
 - Never write the commit into a tracked file. Bump only when releasing to `main`.
-- A release reaches `main` only through a full pull request from `dev` (step 6): never merge or push to `main` directly.
+- A release reaches `main` only through a full pull request from `dev` (step 6): never merge or push to `main` directly. The only exception is creating `main` on GitHub before the first release (step 1).
 - Every commit is signed (`semantic-commit`), and so is the tag.
 - Agents never push, a branch or a tag: where a step pushes, the user does it.
 
@@ -33,7 +33,7 @@ In this order.
    - If the schema or the app database changed, add a frozen copy beside `crates/core/tests/fixtures/schema_v4.sql` and a migration test that starts from the old one (`change-database-schema`).
 5. **Land** the branch on `dev` (`land-on-dev`). The user pushes `dev`.
 6. **Pull request** from `dev` to `main` (the one PR that starts from `dev`), when the user asks.
-   - Fill in the whole template (`create-pr`), with these differences: the base is `main` (`gh pr create --base main --head dev`), the range is `origin/main..dev`, `dev` is not rebased, and the box saying the PR targets `dev` stays unticked, with the reason in the notes.
+   - Fill in the whole template (`create-pr`), with these differences: the base is `main` (`gh pr create --base main --head dev`), the range is `origin/main..dev`, `dev` is not rebased, and the box saying the PR targets `dev` stays unticked, with the reason in the notes. The `CHANGELOG.md` box refers to the new version's section.
    - Wait for the checks. A fix lands on `dev` first (then check step 4 again); nothing unrelated lands while the PR is open.
    - The user merges it with a merge commit, not squash or rebase.
 7. **Tag** the merge commit on `main`: after `git fetch origin`, `git tag -s vX.Y.Z -m vX.Y.Z origin/main`, then `git tag -v vX.Y.Z`. The user pushes the tag.
