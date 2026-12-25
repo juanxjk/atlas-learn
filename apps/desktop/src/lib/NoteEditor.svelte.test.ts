@@ -44,7 +44,10 @@ function open(note: Note | null = null, close = () => {}) {
 }
 
 const tab = (target: HTMLElement, id: string) => target.querySelector<HTMLButtonElement>(`[id^="note-tab-"][id$="-${id}"]`)!;
-const hidden = (target: HTMLElement, id: string) => target.querySelector(`[id^="note-panel-"][id$="-${id}"]`)!.classList.contains("hidden");
+const hidden = (target: HTMLElement, id: string) => {
+  const { classList } = target.querySelector(`[id^="note-panel-"][id$="-${id}"]`)!;
+  return classList.contains("hidden") || classList.contains("invisible");
+};
 
 describe("note editor", () => {
   it("saves an untitled note with a title made from its body", async () => {
@@ -115,6 +118,38 @@ describe("note editor", () => {
     tab(target, "edit").click();
     flushSync();
     expect(target.querySelector(".cm-content")?.textContent).toBe("**bold**");
+  });
+
+  it("has one switch over both views, moved with the arrow keys", async () => {
+    const target = open({ id: 1, revision: 1, title: "t", body: "b", tags: [] });
+    await settle();
+    const lists = target.querySelectorAll("[role=tablist]");
+    expect(lists).toHaveLength(1);
+    expect(lists[0].parentElement!.querySelectorAll(":scope > [role=tabpanel]")).toHaveLength(2);
+    const press = async (key: string, now: string) => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      await settle();
+      expect(document.activeElement, key).toBe(tab(target, now));
+      expect(tab(target, now).getAttribute("aria-selected"), key).toBe("true");
+      expect(hidden(target, now), key).toBe(false);
+    };
+    tab(target, "edit").focus();
+    for (const [key, now] of [["ArrowDown", "preview"], ["ArrowUp", "edit"], ["ArrowRight", "preview"], ["ArrowLeft", "edit"], ["End", "preview"], ["Home", "edit"]]) await press(key, now);
+  });
+
+  it("names each view, and keeps the place of the formatting buttons in the preview", async () => {
+    const target = open();
+    await settle();
+    for (const id of ["edit", "preview"]) {
+      expect(tab(target, id).getAttribute("aria-label")).toBeTruthy();
+      expect(tab(target, id).title).toBe(tab(target, id).getAttribute("aria-label"));
+    }
+    tab(target, "preview").click();
+    flushSync();
+    // Gone from the page, the row would move the switch under the pointer.
+    const bar = target.querySelector("[role=toolbar]")!;
+    expect(bar.classList.contains("invisible")).toBe(true);
+    expect(bar.classList.contains("hidden")).toBe(false);
   });
 
   it("shows code blocks in the preview without Run or any other tool", async () => {

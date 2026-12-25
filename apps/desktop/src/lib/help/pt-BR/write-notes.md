@@ -14,7 +14,7 @@ Você pode pular o título. A nota passa a ter o nome da primeira linha do texto
 
 ## Editar e visualizar
 
-- Escolha **Editar** para escrever e **Prévia** para ver como a nota vai ficar. Seu texto é mantido quando você alterna.
+- Dois botões pequenos flutuam no canto superior direito do texto. Escolha o lápis (**Editar**) para escrever e o olho (**Prévia**) para ver como a nota vai ficar. Seu texto é mantido quando você alterna.
 - O app lembra qual dos dois você usou por último.
 
 ## Tags

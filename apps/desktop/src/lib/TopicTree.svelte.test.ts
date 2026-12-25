@@ -32,8 +32,8 @@ function show(changed = async () => {}, extra: Record<string, unknown> = {}) {
   mounted.push(mount(TopicTree, { target, props: { topics: tree, selected: null, select: () => {}, changed, act: () => {}, go: () => {}, ...extra } }));
   return target;
 }
-const button = (target: HTMLElement, label: string) =>
-  [...target.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === label || b.textContent?.trim() === label)!;
+const button = (_: HTMLElement, label: string) =>
+  [...document.body.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === label || b.textContent?.trim() === label)!;
 
 describe("topic tree folding", () => {
   it("hides the subtopics of a collapsed topic and shows them again", () => {
@@ -66,7 +66,7 @@ describe("topic tree order", () => {
   it("asks to move a topic up or down, and not past either end", async () => {
     const changed = vi.fn(async () => {});
     const target = show(changed);
-    treeUi.menu = 3;
+    button(target, "More actions for Calculus").click();
     flushSync();
     expect((button(target, "Move down") as HTMLButtonElement).disabled).toBe(true);
     (button(target, "Move up") as HTMLButtonElement).click();
@@ -77,7 +77,7 @@ describe("topic tree order", () => {
 
   it("cannot move the first topic up", () => {
     const target = show();
-    treeUi.menu = 2;
+    button(target, "More actions for Algebra").click();
     flushSync();
     expect((button(target, "Move up") as HTMLButtonElement).disabled).toBe(true);
   });
@@ -235,6 +235,35 @@ describe("topic right-click menu", () => {
       flushSync();
       expect(menu()).toBeNull();
     }
+  });
+
+  it("floats in the body and adds nothing to the list that scrolls", () => {
+    const target = show();
+    const before = target.querySelector("ul")!.querySelectorAll("button").length;
+    for (const open of [
+      () => rightClick(name(target, 2)),
+      () => (button(target, "More actions for Calculus").click(), flushSync()),
+    ]) {
+      open();
+      expect(menu()!.parentElement).toBe(document.body);
+      expect(menu()!.classList).toContain("fixed");
+      expect(target.querySelector("ul")!.querySelectorAll("button")).toHaveLength(before);
+      press("Escape");
+      expect(menu()).toBeNull();
+    }
+    expect(document.activeElement).toBe(button(target, "More actions for Calculus"));
+  });
+
+  it("is closed by the button that opened it", () => {
+    const target = show();
+    const more = button(target, "More actions for Art");
+    more.click();
+    flushSync();
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    more.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    more.click();
+    flushSync();
+    expect(menu()).toBeNull();
   });
 });
 

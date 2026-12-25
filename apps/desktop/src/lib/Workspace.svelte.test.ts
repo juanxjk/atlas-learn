@@ -31,7 +31,7 @@ describe("pasted import text", () => {
     app = mount(Workspace, { target, props: { profile: "p" } });
     await settle();
     const press = async (name: string) => {
-      const found = [...target.querySelectorAll("button, [role=menuitem]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name));
+      const found = [...document.body.querySelectorAll("button, [role=menuitem]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name));
       (found as HTMLElement).click();
       await settle();
       flushSync();
@@ -97,7 +97,7 @@ describe("undoing the deletion of a topic", () => {
     app = mount(Workspace, { target, props: { profile: "p" } });
     await settle();
     const press = async (name: string) => {
-      const found = [...target.querySelectorAll("button, [role=menuitem]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name));
+      const found = [...document.body.querySelectorAll("button, [role=menuitem]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name));
       (found as HTMLElement).click();
       await settle();
       flushSync();
@@ -126,7 +126,7 @@ describe("a discard made to undo the deletion of a topic", () => {
     app = mount(Workspace, { target, props: { profile: "p" } });
     await settle();
     const press = async (name: string) => {
-      const found = [...target.querySelectorAll("button, [role=menuitem]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name));
+      const found = [...document.body.querySelectorAll("button, [role=menuitem]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name));
       (found as HTMLElement).click();
       await settle();
       flushSync();

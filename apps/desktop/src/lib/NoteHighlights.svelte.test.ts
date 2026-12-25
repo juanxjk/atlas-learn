@@ -201,6 +201,15 @@ describe("highlighting in the preview", () => {
     expect(target.querySelector("p[role=status]")).toBeNull();
   });
 
+  it("says so when only part of a selection could be highlighted", async () => {
+    const target = await open("**Note.**, see (tea)**Link:** now\n\nand this line");
+    selectText(target, ", see", "this line");
+    named(target, "Highlight").click();
+    await settle();
+    expect(change).toHaveBeenCalledTimes(1);
+    expect(target.querySelector(".phrase-warn[role=status]")?.textContent).toContain("Part of the selection");
+  });
+
   it("shows a failure to store and does not claim it worked", async () => {
     change.mockImplementation(async () => {
       throw { message: "The note changed meanwhile.", code: "conflict" };

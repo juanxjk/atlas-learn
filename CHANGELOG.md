@@ -11,7 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
-- Right-click a topic in the sidebar (or press Shift+F10 on it) for a menu of everything you can do with it.
+- Right-click a topic in the sidebar (or use its “…” button, or Shift+F10) for a menu of everything you can do with it.
 - Back up a profile to a zip file or folder, and restore it as a new profile. A running backup can be cancelled.
 - Help guides on organizing topics, drawings and coding challenges, and the other guides are brought up to date.
 - Help guides on deleting and restoring, and on Settings and About; the other guides are corrected to match the app.
@@ -41,7 +41,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Track what you are learning with your highlights: mark a word to learn or known (or every word of a selection at once), see how many words you know, list all your highlights across notes on a new Highlights screen, and make cards from highlighted words with their notes, never twice for the same word.
 - Example reading texts for language learning, in English and in Spanish, under a new Languages topic. Only a new database gets them.
 - Highlights for any subject, written into the note's own text (`==text==`) so editing around or inside them never breaks them: select words or whole lines to highlight them, add notes and colors, use a highlighter pen with a default color, erase part of one, highlight every occurrence of a word, remove many at once with an Undo, highlight a draft in the editor's preview, and copy the Markdown without the notes.
-- Tags on notes are now pills: type a tag and press Enter or comma to add it, click × or press Backspace to remove it.
+- Tags on notes are now pills: type a tag and press Enter or comma to add it, click its cross or press Backspace to remove it. The tag field is clearer, with a visible focus and larger targets.
 - Fold and unfold topics with the arrow in the sidebar, and put topics in your own order with Move up and Move down in a topic's menu. New topics go last.
 - A command picker, opened with Cmd+K or Ctrl+K or the search button above the topics: type to jump to a topic or screen, or start an action such as Drill or Import, or change the theme or language.
 - Skip an item during a drill with the Skip button or the S key. It comes back at the end of the session, and nothing is recorded for it.
@@ -95,6 +95,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- In the note editor, Edit and Preview are now two small buttons floating at the top right of the text, in sight while you scroll.
 - Cards and multiple-choice questions use the same tags field as notes: tags show as labels you add and remove one by one.
 - The data formats are settled for 0.1. Profiles and backups made by earlier development builds no longer open; their files are left as they are.
 - The app identifier is now `io.github.juanxjk.atlaslearn`, so the window position and settings such as language and theme start again.
@@ -158,6 +159,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - A paragraph with a bare web address, even in brackets or quotes or with parentheses of its own, can be highlighted; long runs of link marks no longer slow a note down.
 - Text can also be highlighted when an address is stuck to Chinese or Japanese text or to "**Link:**", follows a "=", or follows a stray "<".
 - Changing a highlight never changes the text or formatting of a note: a change that would is refused. A word right before a "=" can be highlighted with a color again.
+- A highlight across bold or crossed-out text now always shows whole, one awkward spot no longer refuses a whole selection, and highlighting a very long line of stray marks is faster.
 - For contributors: the automatic checks no longer fail on Windows line endings or open test databases, or pass over a failed interface test.
 - Leaving the Import screen or closing the window while an import is running now says so, instead of saying the pasted text is simply lost.
 - A study imported from GitHub now starts with agent writing off, like every other new profile.

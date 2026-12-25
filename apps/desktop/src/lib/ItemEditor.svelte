@@ -129,7 +129,7 @@
       disabled={busy || draft.options.length >= MAX_OPTIONS}
       onclick={() => draft.options.push(emptyOption(draft.options))}><Plus size={15} /> {t("item.addOption")}</button>
   {/if}
-  <div>{t("editor.tags")} <TagInput bind:tags={draft.tags} bind:pending={typedTag} readonly={busy} /></div>
+  <TagInput bind:tags={draft.tags} bind:pending={typedTag} readonly={busy} />
   {#if problem}
     <div role="alert">
       <p class="text-bad">{problem.message}</p>

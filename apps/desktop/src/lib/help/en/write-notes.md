@@ -14,7 +14,7 @@ You can skip the title. The note is then named after the first line of its text,
 
 ## Edit and preview
 
-- Choose **Edit** to write, and **Preview** to see the note as it will look. Your text is kept when you switch.
+- Two small buttons float at the top right of the text. Choose the pencil (**Edit**) to write, and the eye (**Preview**) to see the note as it will look. Your text is kept when you switch.
 - The app remembers which one you used last.
 
 ## Tags

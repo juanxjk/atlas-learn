@@ -14,7 +14,7 @@ Puedes omitir el título. La nota se llamará como la primera línea de su texto
 
 ## Editar y previsualizar
 
-- Elige **Editar** para escribir y **Vista previa** para ver cómo quedará la nota. Tu texto se conserva al cambiar.
+- Dos botones pequeños flotan en la esquina superior derecha del texto. Elige el lápiz (**Editar**) para escribir y el ojo (**Vista previa**) para ver cómo quedará la nota. Tu texto se conserva al cambiar.
 - La app recuerda cuál usaste por última vez.
 
 ## Etiquetas

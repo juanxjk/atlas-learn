@@ -85,6 +85,16 @@ describe("theme colors", () => {
     }
   });
 
+  it.each(cases)("keeps tags readable in theme '%s' on a %s system", (theme, system) => {
+    // `tag-pill` in tailwind.css: muted on a card, the text color in the tag field, over 6% of the text color. Its value is
+    // repeated here, because the Tailwind plugin empties that file for a raw import.
+    const color = palette(theme, system);
+    for (const ground of ["--bg", "--panel"]) {
+      const tint = color("--text").map((c, i) => c * 0.06 + color(ground)[i] * 0.94);
+      for (const text of ["--muted", "--text"]) expect(contrast(color(text), tint), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("fixes the color scheme of every named theme", () => {
     for (const [theme, tokens] of blocks) if (theme) expect(["light", "dark"]).toContain(tokens["color-scheme"]);
   });

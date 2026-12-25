@@ -2,12 +2,16 @@
 // returns the new source; none touches the page. A highlight is `==text==` with an optional `{color id=…}`; its note
 // is kept elsewhere under the id. An edit that would change the text shown or its formatting is refused.
 import { type HighlightColor, MAX_MARKERS, WEB_ADDRESS, formatAttributes, masks, newHighlightId, parseMarkers } from "./highlightSyntax";
-import { shape } from "./markdown";
+import { type Formatting, formattingSpans, shape } from "./markdown";
+import { TIME_TOKEN, parseTime } from "./videoTime";
 
 /** A highlight cut in two keeps its id on the first piece; the second gets a new one, and its note is a copy of the first one's. */
 export type Copy = { from: string; to: string };
-/** `starts`: for a paint, where each painted piece starts in the text without marker syntax. */
-export type Edit = { ok: true; body: string; count: number; copies: Copy[]; starts?: number[] } | { ok: false; reason: "none" | "limit" | "touching" | "invalid" };
+/**
+ * `starts`: for a paint, where each painted piece starts in the text without marker syntax. `partial`: some of what was
+ * asked for could not be highlighted and was left as it was.
+ */
+export type Edit = { ok: true; body: string; count: number; copies: Copy[]; starts?: number[]; partial?: boolean } | { ok: false; reason: "none" | "limit" | "touching" | "invalid" };
 
 /** A highlight in the "plain" text: the source with every marker's `==` and attribute block taken out. */
 interface Span {
@@ -89,15 +93,79 @@ function closesLabel(s: string): boolean {
   return false;
 }
 
+const OTHER_ADDRESS = /\b(?:www\.(?=[a-z0-9-])|ftp:\/\/)[^\s<>)]*/gi;
+const ANGLE_EMAIL = /<[^\s<>@]{1,200}@[^\s<>]{1,200}>/g;
+
+/** Where the video times (`[1:30]`) of a text are. A marker inside one would turn it into plain text. */
+function timesIn(plain: string): [number, number][] {
+  return [...plain.matchAll(new RegExp(TIME_TOKEN.source.slice(1), "g"))]
+    .filter((m) => parseTime(m[1]) !== null && plain[m.index - 1] !== "\\")
+    .map((m) => [m.index, m.index + m[0].length]);
+}
+
+/** The time that holds the character at `i` and the one before it, so that a range cannot end between them. */
+const timeAround = (times: [number, number][], i: number) => times.find(([from, to]) => from < i && i < to);
+
+/**
+ * [a, b) cut where a marker pair would not be read as one highlight: `<mark>` opened inside formatting ends for good
+ * where that formatting closes, and struck text also ends a highlight that only closes inside it.
+ */
+function uncrossed(plain: string, a: number, b: number, spans: () => Formatting[]): [number, number][] {
+  while (a < b && /\s/.test(plain[a])) a++;
+  while (b > a && /\s/.test(plain[b - 1])) b--;
+  if (a >= b) return [];
+  // The marks of formatting alone show nothing to highlight; a `*` or `~` that is text does.
+  if (/^[*_~\s]+$/.test(plain.slice(a, b))) {
+    const syntax = (i: number) => /\s/.test(plain[i]) || spans().some((s) => (i >= s.from && i < s.innerFrom) || (i >= s.innerTo && i < s.to));
+    let i = a;
+    while (i < b && syntax(i)) i++;
+    if (i === b) return [];
+  }
+  if (!/[*_~]/.test(plain.slice(a, b + 1))) return [[a, b]];
+  for (const s of spans()) {
+    // Formatting that closes together with what holds it: a highlight from inside it stops before its closing marks.
+    if (a >= s.innerFrom && a < s.innerTo && b > s.innerTo && b <= s.to && spans().some((p) => p !== s && p.innerTo === s.to && p.from < s.from)) return uncrossed(plain, a, s.innerTo, spans);
+    if (a >= s.innerFrom && a < s.to && b > s.to && /[^\s*_~]/.test(plain.slice(s.to, b))) {
+      return [...uncrossed(plain, a, s.innerTo, spans), ...uncrossed(plain, s.to, b, spans)];
+    }
+    if (s.del && a < s.from && b > s.innerFrom && b <= s.innerTo) {
+      return [...uncrossed(plain, a, s.from, spans), ...uncrossed(plain, s.innerFrom, b, spans)];
+    }
+  }
+  return [[a, b]];
+}
+
+/** The formatting of a text, read only when a range has to be checked against it. */
+function formattingOf(plain: string): () => Formatting[] {
+  let found: Formatting[] | undefined;
+  return () => (found ??= formattingSpans(plain));
+}
+
 /**
  * Where no marker can go or be: code and addresses, and after a bare address all up to the next space, as Marked reads
  * that as part of the link (less some punctuation at its end) and a marker there would end up in it. A tag ends the
  * address too, and is left out with it. A tag with an address in an attribute is left out whole.
  */
-function blocked(plain: string) {
+function blocked(plain: string, careful = false) {
   const { code, formula, bare } = masks(plain);
+  const addresses = careful ? [...bare] : bare;
+  if (careful) {
+    // Addresses Marked also makes links of, or draws without their brackets.
+    for (const m of plain.matchAll(OTHER_ADDRESS)) {
+      if (code[m.index]) continue;
+      addresses.push([m.index, m.index + m[0].length]);
+      code.fill(1, m.index, m.index + m[0].length);
+      formula.fill(0, m.index, m.index + m[0].length);
+    }
+    for (const m of plain.matchAll(ANGLE_EMAIL)) {
+      if (formula[m.index]) continue;
+      code.fill(1, m.index, m.index + m[0].length);
+      formula.fill(0, m.index, m.index + m[0].length);
+    }
+    addresses.sort((x, y) => x[0] - y[0]);
+  }
   let done = 0;
-  for (const [from, to] of bare) {
+  for (const [from, to] of addresses) {
     if (to < done) continue;
     let start = to;
     let end = to;
@@ -132,9 +200,9 @@ function blocked(plain: string) {
 }
 
 /** What {@link pieces} reads of a plain text: computed once for all the ranges of it. */
-function reading(plain: string) {
+function reading(plain: string, careful = false) {
   // `shown`: to the helpers below a formula is one word, its marks and punctuation being TeX.
-  return { ...blocked(plain), shown: withoutFormulas(plain, "x") };
+  return { ...blocked(plain, careful), shown: withoutFormulas(plain, "x"), times: timesIn(plain), formatting: formattingOf(plain), careful };
 }
 
 /**
@@ -144,7 +212,7 @@ function reading(plain: string) {
  * so it can close right against a `=`. `cut`: see {@link settle}.
  */
 function pieces(plain: string, from: number, to: number, attributes: boolean, read = reading(plain), cut = true): [number, number][] {
-  const { code, formula, shown } = read;
+  const { code, formula, shown, times, formatting, careful } = read;
   const out: [number, number][] = [];
   let lineStart = from === 0 ? 0 : plain.lastIndexOf("\n", from - 1) + 1;
   while (lineStart <= to && lineStart <= plain.length) {
@@ -220,13 +288,21 @@ function pieces(plain: string, from: number, to: number, attributes: boolean, re
     if (b > a && plain[b - 1] === "\\" && (b === plain.length || plain[b] === "\n" || plain[b] === "\r")) b--;
     // A link's opening bracket left at the end of a piece would be a highlight of nothing, and takes its note.
     if (/^[^[\]\n]*\][([]/.test(plain.slice(b, b + 2000))) b -= /(?:\s*!?\[)+$/.exec(plain.slice(a, b))?.[0].length ?? 0;
+    // Nor can a marker open right after a letter or close right before one: punctuation there is left out.
+    if (careful) {
+      const loose = (i: number) => !code[i] && !formula[i] && !MARKS.includes(plain[i]) && /[\p{P}\p{S}\s]/u.test(plain[i]);
+      while (a < b && isWord(plain[a - 1]) && loose(a)) a++;
+      while (b > a && isWord(plain[b]) && loose(b - 1)) b--;
+    }
     if (b > a) {
-      // A marker cannot sit between a formula and a letter or digit (`$n$th`, `2$x$`): the piece takes them in.
-      if (formula[a]) while (!code[a - 1] && isWord(plain[a - 1])) a--;
-      if (formula[b - 1]) while (!code[b] && isWord(plain[b])) b++;
+      // A time is held whole, like a formula.
+      a = timeAround(times, a)?.[0] ?? a;
+      b = timeAround(times, b)?.[1] ?? b;
+      // A marker cannot sit between a formula or a time and a letter or digit (`$n$th`, `2$x$`): the piece takes them in.
+      if (formula[a] || times.some(([from]) => from === a)) while (!code[a - 1] && isWord(plain[a - 1])) a--;
+      if (formula[b - 1] || times.some(([, to]) => to === b)) while (!code[b] && isWord(plain[b])) b++;
       const whole = hoist(shown, ...reach(shown, a, b));
-      if (cut) trimmedPieces.push(...settle(shown, ...whole, attributes));
-      else trimmedPieces.push(whole);
+      for (const [x, y] of cut ? settle(shown, ...whole, attributes) : [whole]) trimmedPieces.push(...uncrossed(plain, x, y, formatting));
     }
   }
   return trimmedPieces;
@@ -397,8 +473,12 @@ export function plainSpans(body: string): readonly Readonly<Span>[] {
 function looksTheSame(old: string, plain: string, next: string, fewer: boolean): boolean {
   const after = shape(next);
   if (!after) return fewer;
-  const [before, bare] = [shape(old), shape(plain)];
-  return [before, bare].some((s) => s?.join() === after.join()) || (before?.length === after.length && bare?.length === after.length && after.every((block, i) => block === before[i] || block === bare[i]));
+  const before = shape(old);
+  const same = after.join();
+  if (before?.join() === same) return true;
+  // The note without any highlight is read only when the note as it was does not answer.
+  const bare = shape(plain);
+  return bare?.join() === same || (before?.length === after.length && bare?.length === after.length && after.every((block, i) => block === before[i] || block === bare[i]));
 }
 
 /** The source again from the plain text and the highlights of it, or why it cannot be. `old` is the source edited. */
@@ -450,16 +530,50 @@ function build(old: string, plain: string, spans: Span[]): Edit {
 }
 
 /** The highlights with the part [a, b) taken out of them: a highlight it cuts through becomes two. */
-function carve(spans: Span[], a: number, b: number): Span[] {
+function carve(plain: string, spans: Span[], a: number, b: number, formatting: () => Formatting[]): Span[] {
   const out: Span[] = [];
+  const rest = (span: Span, from: number, to: number) => {
+    for (const [x, y] of uncrossed(plain, from, to, formatting)) out.push({ ...span, a: x, b: y });
+  };
   for (const span of spans) {
     if (span.b <= a || span.a >= b) out.push(span);
     else {
-      if (span.a < a) out.push({ ...span, b: a });
-      if (span.b > b) out.push({ ...span, a: b });
+      if (span.a < a) rest(span, span.a, a);
+      if (span.b > b) rest(span, b, span.b);
     }
   }
   return out;
+}
+
+/** The most builds, and the longest time, given to finding which pieces of a refused selection can be highlighted. */
+const SALVAGE_TRIES = 32;
+const SALVAGE_MS = 1500;
+
+/**
+ * For pieces that cannot all be written together: the edit with those that can, found by halves. Each edit kept has
+ * passed every check of {@link build}. `edit`, the refusal, when none can.
+ */
+function salvage<T>(edit: Edit, pieces: T[], attempt: (some: T[]) => Edit): Edit {
+  if (edit.ok || edit.reason !== "invalid" || pieces.length < 2) return edit;
+  const start = performance.now();
+  let tries = SALVAGE_TRIES;
+  let held: T[] = [];
+  let best: Edit = edit;
+  const add = (group: T[]) => {
+    if (tries-- <= 0 || performance.now() - start > SALVAGE_MS) return;
+    const next = attempt([...held, ...group]);
+    if (next.ok) {
+      held = [...held, ...group];
+      best = { ...next, partial: true };
+    } else if (next.reason === "invalid" && group.length > 1) halves(group);
+  };
+  const halves = (group: T[]) => {
+    const middle = group.length >> 1;
+    add(group.slice(0, middle));
+    add(group.slice(middle));
+  };
+  halves(pieces);
+  return best;
 }
 
 /** Trims the spaces off the ends of the spans of the plain text, and drops one when nothing is left. */
@@ -476,34 +590,54 @@ function tidy(plain: string, spans: Span[]): Span[] {
 
 const NOTHING: ReadonlySet<string> = new Set();
 
+/** Whether all that `old` shows is under `span`: formatting marks at its ends show nothing. */
+function within(plain: string, old: Span, span: Span): boolean {
+  let { a, b } = old;
+  while (a < b && MARKS.includes(plain[a])) a++;
+  while (b > a && MARKS.includes(plain[b - 1])) b--;
+  return a >= span.a && b <= span.b;
+}
+
 /** `held` are the ids something is kept for (a note, a status, a card). */
 function paintPlain(old: string, plain: string, spans: Span[], ranges: [number, number][], color: HighlightColor, held: ReadonlySet<string>): Edit {
   // More than a note holds is refused before any of the work.
   if (ranges.length > MAX_MARKERS) return { ok: false, reason: "limit" };
-  const read = reading(plain);
-  const found = (cut: boolean) => ranges.flatMap(([from, to]) => pieces(plain, from, to, color !== "", read, cut)).sort((x, y) => x[0] - y[0]);
   const attempt = (parts: [number, number][]): Edit => {
     let next = spans;
-    const fresh: Span[] = parts.map(([a, b]) => ({ a, b, color, id: "" }));
+    const fresh: Span[] = [...parts].sort((x, y) => x[0] - y[0]).map(([a, b]) => ({ a, b, color, id: "" }));
     if (fresh.length === 0) return { ok: false, reason: "none" };
+    const formatting = formattingOf(plain);
     for (const span of fresh) {
       // A highlight painted over whole hands its id, and so what is kept for it, to the new one. Of several, one with
       // something kept goes on; the caller asks before the others are lost.
-      span.id = next.find((o) => o.id && held.has(o.id) && o.a >= span.a && o.b <= span.b)?.id ?? "";
-      next = carve(next, span.a, span.b);
+      span.id = next.find((o) => o.id && held.has(o.id) && within(plain, o, span))?.id ?? "";
+      next = carve(plain, next, span.a, span.b, formatting);
       next.push(span);
     }
     const edit = build(old, plain, tidy(plain, next));
     return edit.ok ? { ...edit, starts: fresh.map((span) => span.a) } : edit;
   };
-  const parts = found(true);
-  const edit = attempt(parts);
-  if (edit.ok || edit.reason !== "invalid") return edit;
-  // Cut at formatting it cannot be written: the pieces whole may.
-  const uncut = found(false);
-  if (uncut.join() === parts.join()) return edit;
-  const whole = attempt(uncut);
-  return whole.ok ? whole : edit;
+  const read = reading(plain);
+  const found = (read: ReturnType<typeof reading>, cut: boolean) => ranges.flatMap(([from, to]) => pieces(plain, from, to, color !== "", read, cut)).sort((x, y) => x[0] - y[0]);
+  const whole = (read: ReturnType<typeof reading>) => {
+    const parts = found(read, true);
+    const edit = attempt(parts);
+    if (edit.ok || edit.reason !== "invalid") return { edit, parts };
+    // Cut at formatting it cannot be written: the pieces whole may.
+    const uncut = found(read, false);
+    if (uncut.join() === parts.join()) return { edit, parts };
+    const again = attempt(uncut);
+    return { edit: again.ok ? again : edit, parts };
+  };
+  const start = performance.now();
+  const first = whole(read);
+  // A text so slow to check is not tried again.
+  if (first.edit.ok || first.edit.reason !== "invalid" || performance.now() - start > SALVAGE_MS) return first.edit;
+  // Again with more left out: what is awkward for a marker (other addresses, punctuation against a word).
+  const second = whole(reading(plain, true));
+  if (second.edit.ok) return { ...second.edit, partial: true };
+  const some = salvage(second.edit, second.parts, attempt);
+  return some.ok ? some : first.edit;
 }
 
 /**
@@ -552,8 +686,12 @@ export function erase(body: string, from: number, to: number): Edit {
   const { formula } = masks(plain);
   if (formula[a]) a = formula[a] - 1;
   if (b > 0 && formula[b - 1]) b = formulaEnd(formula, b - 1);
+  // So does a time.
+  const times = timesIn(plain);
+  a = timeAround(times, a)?.[0] ?? a;
+  b = timeAround(times, b)?.[1] ?? b;
   if (!spans.some((s) => s.a < b && s.b > a)) return { ok: false, reason: "none" };
-  return without(body, plain, tidy(plain, carve(spans, a, b)), [[a, b]]);
+  return without(body, plain, tidy(plain, carve(plain, spans, a, b, formattingOf(plain))), [[a, b]]);
 }
 
 /** Takes a whole highlight off, by its number in the note. */
@@ -697,12 +835,16 @@ export function paintWords(body: string, from: number, to: number, color: Highli
   const fresh: Span[] = [];
   const blank = withoutEntities(withoutFormulas(plain, " "));
   const shown = withoutFormulas(plain, "x");
+  const times = timesIn(plain);
   for (const [pa, pb] of pieces(plain, a, b, true)) {
     for (const [x, y] of wordRanges(blank.slice(pa, pb))) {
+      // Marks alone are no word, and neither is a part of a time.
+      if (/^[*_~]+$/.test(blank.slice(pa + x, pa + y)) || times.some(([from, to]) => pa + x < to && pa + y > from)) continue;
       const [wa, wb] = hoist(shown, pa + x, pa + y);
       fresh.push({ a: Math.max(pa, wa), b: Math.min(pb, wb), color, id: newId() });
     }
   }
   if (fresh.length < 2) return { ok: false, reason: "none" };
-  return build(body, plain, [...spans, ...fresh]);
+  const attempt = (words: Span[]) => build(body, plain, [...spans, ...words]);
+  return salvage(attempt(fresh), fresh, attempt);
 }

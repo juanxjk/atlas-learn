@@ -109,6 +109,65 @@ const OPEN = "\uE000";
 const CLOSE = "\uE001";
 const END = "\uE002";
 
+/** `read`, with the last few results kept: a long note is read once to be shown, and again by every edit of it. */
+function kept<T>(read: (text: string) => T, size = 4): (text: string) => T {
+  const results = new Map<string, T>();
+  return (text) => {
+    if (results.has(text)) return results.get(text)!;
+    const result = read(text);
+    results.set(text, result);
+    if (results.size > size) results.delete(results.keys().next().value!);
+    return result;
+  };
+}
+
+/** The tokens of a text, shared by what draws and what compares notes: neither changes them. */
+const lexed = kept((text) => marked.lexer(text));
+
+/** Bold, italic or struck text: where it is, marks included, and where its own text is. */
+export type Formatting = { from: number; innerFrom: number; innerTo: number; to: number; del: boolean };
+
+/** The formatting of a source without highlight markers, as ranges of it. One that cannot be placed is left out. */
+export function formattingSpans(source: string): Formatting[] {
+  const found: Formatting[] = [];
+  /** Where `raw` is from `from` on, and how long it is there: its lines in a quote or a list have more before them. */
+  const place = (raw: string, from: number): [number, number] => {
+    if (!raw) return [-1, 0];
+    // A table cell's `\|` reaches the token as `|`, and every line end as `\n`.
+    if (!/[\n|]/.test(raw)) return [source.indexOf(raw, from), raw.length];
+    const literal = (line: string) => line.replace(/[.*+?^${}()[\]\\]/g, "\\$&").replace(/\|/g, "\\\\?\\|");
+    const lines = raw.replace(/\n+$/, "").split("\n").map(literal);
+    const pattern = new RegExp(lines.join("(?:\\r\\n?|\\n)[ \\t>]*"), "g");
+    pattern.lastIndex = from;
+    const hit = pattern.exec(source);
+    return hit ? [hit.index, hit[0].length] : [-1, 0];
+  };
+  const walk = (tokens: Drawn[], start: number, end: number) => {
+    let cursor = start;
+    for (const token of tokens) {
+      const raw = token.raw ?? "";
+      const [at, length] = place(raw, cursor);
+      const placed = at >= 0 && at + length <= end;
+      if (placed && (token.type === "strong" || token.type === "em" || token.type === "del")) {
+        const marks = token.type === "strong" ? 2 : token.type === "em" ? 1 : /^~*/.exec(raw)![0].length;
+        found.push({ from: at, innerFrom: at + marks, innerTo: at + length - marks, to: at + length, del: token.type === "del" });
+      }
+      // A link's label is drawn as written: it holds no formatting.
+      if (token.type !== "link" && token.type !== "image") {
+        const inner = token.items ?? (token.type === "table" ? [token.header!, ...token.rows!].flat().flatMap((cell) => cell.tokens ?? []) : token.tokens);
+        if (inner) walk(inner as Drawn[], placed ? at : cursor, placed ? at + length : end);
+      }
+      if (placed) cursor = at + length;
+    }
+  };
+  try {
+    walk(lexed(source) as unknown as Drawn[], 0, source.length);
+  } catch {
+    // Too deep to be read: the check of what is shown still applies.
+  }
+  return found;
+}
+
 /** The source with each highlight marker replaced by placeholders, so its text is still rendered as Markdown. */
 function withPlaceholders(source: string): { text: string; markers: Marker[] } {
   // The placeholders cannot come from the text itself.
@@ -172,7 +231,7 @@ export function codeBlocks(source: string): CodeBlock[] {
         if (token.items) walk(token.items);
       }
     };
-    walk(marked.lexer(withPlaceholders(source).text) as unknown as Token[]);
+    walk(lexed(withPlaceholders(source).text) as unknown as Token[]);
     return out;
   } catch {
     return [];
@@ -229,7 +288,7 @@ export function shape(source: string): string[] | null {
   };
   try {
     const blocks: string[] = [];
-    for (const token of marked.lexer(withPlaceholders(source).text) as unknown as Drawn[]) {
+    for (const token of lexed(withPlaceholders(source).text) as unknown as Drawn[]) {
       out = "";
       put(token);
       if (out) blocks.push(out);
@@ -243,7 +302,7 @@ export function shape(source: string): string[] | null {
 export function render(source: string): string {
   try {
     const { text, markers } = withPlaceholders(source);
-    let html = marked.parse(text, { async: false });
+    let html = marked.parser(lexed(text)) as string;
     html = html
       .replace(/\uE000(\d+)\uE002/g, (_, i: string) => (markers[Number(i)] ? openTag(markers[Number(i)], Number(i)) : ""))
       .replace(/\uE001/g, "</mark>")
