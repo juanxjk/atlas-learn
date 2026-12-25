@@ -4,6 +4,26 @@
 .editor .cm-scroller { font-family: ui-monospace, monospace; }
 .editor .cm-content { caret-color: var(--text); }
 .editor .cm-cursor { border-left-color: var(--text); }
+/* The note editor and its preview share one switch, floating in the top right corner. Both leave a strip on the right for it
+   at every scroll position, search panel included, so it never covers text; its own offset clears a classic scrollbar. */
+.note-pane { --switch-room: 4rem; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.note-pane > [role="tabpanel"] { grid-area: 1 / 1; }
+.note-pane .editor .cm-content, .note-pane .editor .cm-panels-top, .note-pane .note-preview { padding-right: var(--switch-room); }
+/* CodeMirror puts its panels above everything on the page; here they stay under the switch. */
+.note-pane .editor .cm-panels { z-index: 4; }
+.view-switch { position: absolute; top: .5rem; right: 1.25rem; z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 3px 10px rgb(0 0 0 / .08); }
+.view-switch button { display: grid; place-items: center; width: 1.85rem; height: 1.85rem; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; transition: background-color .12s, color .12s; }
+.view-switch button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+/* A border as well as the tint, so the chosen one is not told by color alone. */
+.view-switch button[aria-selected="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); }
+/* Too narrow to give up a strip: the switch takes a row of its own. */
+@media (max-width: 600px) {
+  .note-pane { --switch-room: .75rem; }
+  .note-pane > [role="tabpanel"] { grid-area: 2 / 1; }
+  .view-switch { position: static; grid-area: 1 / 1; justify-self: end; margin-bottom: .5rem; flex-direction: row; }
+}
+@media (prefers-reduced-motion: reduce) { .view-switch button { transition: none; } }
+@media (forced-colors: active) { .view-switch button[aria-selected="true"] { border-color: Highlight; } .view-switch button { border-color: Canvas; } }
 .tok-keyword, .tok-atom, .tok-bool { color: var(--tok-keyword); }
 .tok-string, .tok-string2, .tok-url { color: var(--tok-string); }
 .tok-number, .tok-literal { color: var(--tok-number); }

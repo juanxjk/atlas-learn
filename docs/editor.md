@@ -2,7 +2,7 @@
 
 Notes can be created and edited in the app.
 
-- CodeMirror 6 editor for Markdown with a formatting toolbar. The editor and the rendered preview are two tabs (`role="tablist"`, arrow keys move between them), not side by side. The choice is remembered on the device in `localStorage` (`atlas-learn.noteView`, see `noteView.ts`), never in study data. The editor stays mounted while the preview shows, so text, cursor and undo history survive a switch; the preview renders only while shown.
+- CodeMirror 6 editor for Markdown with a formatting toolbar. The editor and the rendered preview are two tabs (`role="tablist"`, arrow keys move between them), not side by side. The switch (`.view-switch` in `editor.css`) floats at the top right over both: the text, the preview and the search panel leave a strip for it, so it covers nothing at any scroll position, and the formatting row keeps its place in the preview so the switch does not move. The choice is remembered on the device in `localStorage` (`atlas-learn.noteView`, see `noteView.ts`), never in study data. The editor stays mounted while the preview shows, so text, cursor and undo history survive a switch; the preview renders only while shown.
 - Fenced code blocks are highlighted for the languages in `@codemirror/language-data`, in the editor and wherever content is shown. Others stay plain.
 - A fenced code block of a note in Browse can be run (Lua and JavaScript) or opened in an editor, only on its own button: see [Code blocks in notes](#code-blocks-in-notes). Everywhere else code is only displayed. Blocks over 20,000 characters are shown without highlighting.
 - Language support is loaded on demand from files inside the app.

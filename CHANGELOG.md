@@ -95,6 +95,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Changed
 
+- In the note editor, Edit and Preview are now two small buttons floating at the top right of the text, in sight while you scroll.
 - Cards and multiple-choice questions use the same tags field as notes: tags show as labels you add and remove one by one.
 - The data formats are settled for 0.1. Profiles and backups made by earlier development builds no longer open; their files are left as they are.
 - The app identifier is now `io.github.juanxjk.atlaslearn`, so the window position and settings such as language and theme start again.
