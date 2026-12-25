@@ -507,8 +507,10 @@ export function parseMarkers(body: string): Marker[] {
     else if (c === "=" && body[j + 1] === "=" && !escaped[j] && !escaped[j + 1]) {
       const before = body[j - 1];
       const next = body[j + 2];
-      // A run of three or more, a space before, or a letter after (but that of a web address) is not a closer.
-      here = !(before === "=" || SPACE.test(before ?? "") || next === "=" || (next !== undefined && WORD.test(next) && !WEB_ADDRESS.test(body.slice(j + 2, j + 10))));
+      // A run of three or more, a space before, or a letter after is not a closer. The letter of a web address is no
+      // bar, unless the text and the address would read as one word without the marker (`==tea==https://…`).
+      const address = next !== undefined && !/\w/.test(before ?? "") && WEB_ADDRESS.test(body.slice(j + 2, j + 10));
+      here = !(before === "=" || SPACE.test(before ?? "") || next === "=" || (next !== undefined && WORD.test(next) && !address));
       if (here) closes[j] = 1;
     }
     stop[j] = here ? j : stop[j + 1];
