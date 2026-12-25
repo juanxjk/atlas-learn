@@ -72,7 +72,7 @@ describe("note editor", () => {
   });
 
   it("counts a tag typed and not added as unsaved, and saves it with the keyboard", async () => {
-    const target = open({ id: 1, revision: 1, title: "t", body: "b", tags: [] });
+    const target = open({ id: 1, revision: 1, title: "t", body: "b", tags: ["old"] });
     await settle();
     const box = target.querySelector<HTMLInputElement>("[role=group] input")!;
     const type = (text: string) => {
@@ -84,10 +84,13 @@ describe("note editor", () => {
     expect(unsaved.dirty).toBe(true);
     type(" ");
     expect(unsaved.dirty).toBe(false);
+    // A tag the note has already adds nothing, so it must not hold up quitting.
+    type("old");
+    expect(unsaved.dirty).toBe(false);
     type("typed");
     box.dispatchEvent(new KeyboardEvent("keydown", { key: "s", [navigator.platform.startsWith("Mac") ? "metaKey" : "ctrlKey"]: true, bubbles: true, cancelable: true }));
     await settle();
-    expect(updateNote).toHaveBeenLastCalledWith(1, 1, "t", "b", ["typed"]);
+    expect(updateNote).toHaveBeenLastCalledWith(1, 1, "t", "b", ["old", "typed"]);
   });
 
   it("shows what the title will be as its placeholder", async () => {

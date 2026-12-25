@@ -116,7 +116,7 @@
   const initial = JSON.stringify([title, body, tags]);
   $effect(() => {
     void unsaved.discards;
-    unsaved.dirty = JSON.stringify([title, body, tags]) !== initial || draftNotes.size > 0 || typedTag.trim() !== "";
+    unsaved.dirty = JSON.stringify([title, body, tags]) !== initial || draftNotes.size > 0 || withTags(tags, typedTag).length !== tags.length;
   });
   $effect(() => () => {
     unsaved.dirty = false;

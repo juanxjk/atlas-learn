@@ -46,7 +46,7 @@ Cards and multiple-choice questions are created (**New card**, **New question**)
 
 - A save follows the same rules as a note: import validation, a new revision, the same `key`, and a stale save is refused. An unchanged save adds nothing.
 - The schedule and review log are untouched, even when the correct option changes. Past exams keep the revision they showed.
-- Tags use the chip field of notes and code items (`TagInput.svelte`): Enter or a comma adds one, and stored tags stay as stored, so one containing a comma is not split. In the three editors, text typed there and not yet added counts as unsaved, and Save adds it (`withTags` in `tags.ts`), from the keyboard too, where the field never loses focus.
+- Tags use the chip field of notes and code items (`TagInput.svelte`): Enter or a comma adds one, and stored tags stay as stored, so one containing a comma is not split. In the three editors, text typed there and not yet added counts as unsaved when it names a tag the item lacks, and Save adds it (`withTags` in `tags.ts`), from the keyboard too, where the field never loses focus.
 - The command is `update_item`. It takes a card, question or [code item](code-files.md); notes use `update_note`.
 
 Every item's card has a Delete button, which moves it to the [Trash](data-model.md#trash) and offers Undo in its place. Not included: images, autosave.

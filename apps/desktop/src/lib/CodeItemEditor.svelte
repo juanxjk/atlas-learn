@@ -104,7 +104,7 @@
   let anyChanged = $derived(draftChanged(opened, draft));
   $effect(() => {
     void unsaved.discards;
-    unsaved.dirty = anyChanged || typedTag.trim() !== "";
+    unsaved.dirty = anyChanged || withTags(draft.tags, typedTag).length !== draft.tags.length;
   });
   $effect(() => () => {
     unsaved.dirty = false;

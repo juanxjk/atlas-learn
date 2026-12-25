@@ -40,7 +40,7 @@
 
   $effect(() => {
     void unsaved.discards;
-    unsaved.dirty = JSON.stringify(draft) !== initial || typedTag.trim() !== "";
+    unsaved.dirty = JSON.stringify(draft) !== initial || withTags(draft.tags, typedTag).length !== draft.tags.length;
   });
   $effect(() => () => {
     unsaved.dirty = false;
