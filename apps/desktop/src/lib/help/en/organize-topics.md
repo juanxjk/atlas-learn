@@ -11,6 +11,7 @@ Topics hold your study material. A topic can have subtopics, up to 16 levels dee
 
 - Use the arrow next to a topic to fold or unfold its subtopics.
 - To put topics in your own order, use the up and down arrows of a topic. **Move up** and **Move down** are also in its “…” menu.
+- Right-click a topic for a menu of everything you can do with it: **Browse**, the drill, **Exam**, **Import**, **Add subtopic**, **Rename**, **Move up**, **Move down**, **Move…**, **Merge…** and **Delete…**. From the keyboard, reach the topic and press `Shift+F10` or the menu key, pick with the arrow keys and press `Enter`. `Esc` closes it.
 
 ## Rename, move and merge
 

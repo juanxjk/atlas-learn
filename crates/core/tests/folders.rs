@@ -36,7 +36,9 @@ fn validation_refuses_bad_paths() {
 
     rejected(validate_folder(Path::new("")), "1 to");
     rejected(validate_folder(Path::new("relative/dir")), "absolute");
-    rejected(validate_folder(&folder.0.join("..").join("x")), "..");
+    // Not from `folder.0`: joining onto a canonical Windows path resolves `..` straight away.
+    let parent = std::env::temp_dir().join("..").join("x");
+    rejected(validate_folder(&parent), "..");
     rejected(validate_folder(&folder.0.join("bad\nname")), "control");
     rejected(validate_folder(&folder.0.join("missing")), "does not exist");
     rejected(validate_folder(&file), "not a folder");
@@ -66,7 +68,7 @@ fn validation_refuses_a_folder_that_cannot_be_written() {
 #[test]
 fn network_shares_are_refused() {
     rejected(
-        validate_folder(Path::new(r"\\\\server\\share\\atlas")),
+        validate_folder(Path::new(r"\\server\share\atlas")),
         "network share",
     );
 }

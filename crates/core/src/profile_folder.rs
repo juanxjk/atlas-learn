@@ -522,7 +522,7 @@ mod tests {
         }
     }
 
-    /// Case 47: a manifest that is a link, a FIFO or too large is refused at once.
+    /// Case 47: a manifest that is a link or a FIFO is refused at once.
     #[cfg(unix)]
     #[test]
     fn a_manifest_that_is_not_a_small_plain_file_is_refused_without_waiting() {
@@ -539,8 +539,20 @@ mod tests {
         fs::write(&real, br#"{"version":1,"id":"default","name":"A"}"#).unwrap();
         std::os::unix::fs::symlink(&real, &manifest).unwrap();
         assert!(read_manifest(&target).is_err());
-        fs::remove_file(&manifest).unwrap();
-        fs::write(&manifest, vec![b' '; MAX_MANIFEST as usize + 1]).unwrap();
+        fs::remove_dir_all(target).unwrap();
+    }
+
+    #[test]
+    fn a_manifest_that_is_too_large_is_refused() {
+        let target = folder("large-manifest");
+        let manifest = target.join(MANIFEST_FILE);
+        // Trailing spaces are still valid JSON, so only the size can refuse it.
+        let mut bytes = br#"{"version":1,"id":"default","name":"A"}"#.to_vec();
+        bytes.resize(MAX_MANIFEST as usize, b' ');
+        fs::write(&manifest, &bytes).unwrap();
+        assert!(read_manifest(&target).unwrap().is_some());
+        bytes.push(b' ');
+        fs::write(&manifest, &bytes).unwrap();
         assert!(read_manifest(&target).is_err());
         fs::remove_dir_all(target).unwrap();
     }

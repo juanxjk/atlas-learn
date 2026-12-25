@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Added
 
+- Right-click a topic in the sidebar (or press Shift+F10 on it) for a menu of everything you can do with it.
 - Back up a profile to a zip file or folder, and restore it as a new profile. A running backup can be cancelled.
 - Help guides on organizing topics, drawings and coding challenges, and the other guides are brought up to date.
 - Help guides on deleting and restoring, and on Settings and About; the other guides are corrected to match the app.

@@ -239,8 +239,17 @@ fn long_paths_odd_names_and_limits_are_refused_before_writing() {
         if fs::write(files.join(name), "x").is_err() {
             continue;
         }
-        assert!(f.refused().contains("other systems"), "{name}");
-        fs::remove_file(files.join(name)).unwrap();
+        let made: Vec<_> = fs::read_dir(&files)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        // Windows takes `a:b` for a hidden stream of a file `a`: then no file has the odd name.
+        if made.iter().any(|m| m == name) {
+            assert!(f.refused().contains("other systems"), "{name}");
+        }
+        for file in made {
+            fs::remove_file(files.join(file)).unwrap();
+        }
     }
     fs::create_dir(files.join("sub")).unwrap();
     fs::write(files.join("sub/a.png"), "1234").unwrap();

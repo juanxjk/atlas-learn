@@ -11,6 +11,7 @@ Los temas guardan tu material de estudio. Un tema puede tener subtemas, con hast
 
 - Usa la flecha junto a un tema para contraer o expandir sus subtemas.
 - Para ordenar los temas a tu manera, usa las flechas hacia arriba y hacia abajo de un tema. **Subir** y **Bajar** también están en su menú “…”.
+- Haz clic derecho en un tema para ver un menú con todo lo que puedes hacer con él: **Explorar**, la práctica, **Examen**, **Importar**, **Añadir subtema**, **Renombrar**, **Subir**, **Bajar**, **Mover…**, **Combinar…** y **Eliminar…**. Con el teclado, llega hasta el tema y pulsa `Shift+F10` o la tecla de menú, elige con las flechas y pulsa `Enter`. `Esc` cierra el menú.
 
 ## Renombrar, mover y combinar
 

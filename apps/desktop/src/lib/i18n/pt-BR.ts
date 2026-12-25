@@ -62,6 +62,7 @@ export const ptBR: Record<Entry, string> = {
   "tree.addSubtopicTo": "Adicionar subtópico em {name}",
   "tree.more": "Mais ações para {name}",
   "tree.moreTitle": "Reordenar, mover, mesclar ou excluir",
+  "tree.menu": "Ações de {name}",
   "tree.move": "Mover…",
   "tree.merge": "Mesclar…",
   "tree.delete": "Excluir…",
