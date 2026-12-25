@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_COLOR_KEY } from "./defaultColor.svelte";
+import { SIZE_KEY, WRAP_KEY } from "./editorPrefs.svelte";
+import { KEY as LOCALE_KEY } from "./locale";
+import { NOTE_VIEW_KEY } from "./noteView";
+import { KEY as PROMPT_KEY } from "./promptChoices";
+import { KEY as THEME_KEY } from "./theme";
+import { collapsedKey } from "./treeCollapsed";
+import { PREVIEWS_KEY } from "./videoPreviews.svelte";
+
+// These names are on users' devices. Renaming one loses a setting, so it needs a conversion.
+describe("device setting keys", () => {
+  it("keep their released names", () => {
+    expect([DEFAULT_COLOR_KEY, WRAP_KEY, SIZE_KEY, LOCALE_KEY, NOTE_VIEW_KEY, PROMPT_KEY, THEME_KEY, PREVIEWS_KEY, collapsedKey("x")]).toEqual([
+      "atlas-learn.highlightColor",
+      "atlas-learn.codeWrap",
+      "atlas-learn.codeSize",
+      "atlas-learn.locale",
+      "atlas-learn.noteView",
+      "atlas-learn.import-prompt",
+      "atlas-learn.theme",
+      "atlas-learn.videoPreviews",
+      "atlas-learn.collapsed.x",
+    ]);
+  });
+});
