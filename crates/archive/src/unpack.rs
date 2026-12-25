@@ -205,7 +205,7 @@ pub fn unpack_until(zip: &Path, into: &Path, limits: Limits, stop: &AtomicBool) 
         if path == JOURNAL {
             if entry.size > 0 {
                 return Err(rejected(
-                    "this copy has an unfinished change; open it once in Atlas Learn, close it, then copy it again",
+                    "this copy has an unfinished change; if you still have the original, open it in Atlas Learn, close it and copy it again; if this is your only copy, Help, \"Profiles and your data\", says how to finish the change",
                 ));
             }
             continue;

@@ -1065,7 +1065,7 @@ export const ptBR: Record<Entry, string> = {
   "rejected.restoreNotBackup": "Essa pasta não é um backup.",
   "rejected.restoreCancelled": "A restauração foi cancelada.",
   "rejected.restoreNotPlain": "Um arquivo deste backup não é um arquivo comum.",
-  "rejected.restoreUnfinished": "Esta cópia tem uma alteração inacabada. Abra-a uma vez no Atlas Learn, feche e copie novamente.",
+  "rejected.restoreUnfinished": "Esta cópia tem uma alteração inacabada. Se você ainda tem o original, abra-o no Atlas Learn, feche e copie novamente. Se esta é a sua única cópia, o artigo de Ajuda \"Perfis e seus dados\" explica como concluir a alteração.",
   "rejected.restoreNoDatabase": "Este backup não tem banco de dados.",
   "rejected.restoreChanged": "A cópia mudou enquanto era lida. Tente novamente.",
   "rejected.restoreAgain": "Escolha o backup novamente.",

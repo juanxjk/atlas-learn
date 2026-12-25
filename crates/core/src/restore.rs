@@ -285,7 +285,7 @@ impl Profiles {
                 // Never copied: opening one rolls it back, and a crafted journal can name a
                 // file elsewhere.
                 return Err(rejected(
-                    "this copy has an unfinished change; open it once in Atlas Learn, close it, then copy it again",
+                    "this copy has an unfinished change; if you still have the original, open it in Atlas Learn, close it and copy it again; if this is your only copy, Help, \"Profiles and your data\", says how to finish the change",
                 ));
             }
             // Read before the copy, so a refusal is quick.

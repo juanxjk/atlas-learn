@@ -30,6 +30,18 @@ Los perfiles no tienen contraseña: cualquiera que use tu cuenta del equipo pued
 - Restaura solo respaldos hechos por ti o de confianza: el código que contienen puede ejecutarse sin preguntar.
 - Los agentes de IA no pueden usar un perfil restaurado hasta que lo permitas. Un agente configurado para el original sigue usando el original.
 
+## Una copia con un cambio sin terminar
+
+Una carpeta o un zip copiado mientras se escribía un cambio no se puede abrir ni restaurar. Si aún tienes el original, ábrelo en la app, cierra la app y vuelve a copiarlo.
+
+Si esta es tu única copia, y es tuya, puedes terminar el cambio tú mismo:
+
+1. Si es un zip, descomprímelo.
+2. Haz una segunda copia de toda la carpeta y guárdala aparte. No borres ni muevas ningún archivo de ella, incluido el que termina en `-journal`.
+3. Instala la herramienta gratuita de línea de comandos de SQLite, `sqlite3`, si tu ordenador no la tiene.
+4. En una terminal, entra en la carpeta y ejecuta `sqlite3 profile.db "PRAGMA integrity_check;"`. Termina el cambio y debe responder `ok`.
+5. Abre la carpeta o restáurala de nuevo. Si `sqlite3` responde otra cosa, conserva tu segunda copia.
+
 ## Cuándo se conecta la app a internet
 
 La app solo se conecta a internet en los casos siguientes. El sitio contactado ve tu dirección de red y lo que se pidió. La app nunca envía tus notas.

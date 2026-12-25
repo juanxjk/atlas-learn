@@ -422,7 +422,7 @@ fn check_database(folder: &Path, strict: bool) -> Result<()> {
     // A change that was cut off keeps a read-only connection from reading anything.
     if asked.is_none() && has_journal(folder) {
         return Err(Error::Rejected(
-            "this copy has an unfinished change; open it once in Atlas Learn, close it, then copy it again".into(),
+            "this copy has an unfinished change; if you still have the original, open it in Atlas Learn, close it and copy it again; if this is your only copy, Help, \"Profiles and your data\", says how to finish the change".into(),
         ));
     }
     // Before anything reads the data, and so before a check that would run a rule of its own.
