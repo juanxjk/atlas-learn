@@ -11,9 +11,9 @@ A schema change needs an approved plan with the "Data and migration" section fil
 
 In `crates/core/src/db.rs`:
 
-- `SCHEMA` creates every table; `SCHEMA_VERSION` (now `3`) is stored in `PRAGMA user_version`.
-- `Db::init` runs `SCHEMA` on a new file, migrates versions 1 and 2 after a snapshot (`snapshot`, in `backups/` beside the file), and refuses any other version. `Db::open_shared` (the MCP server) never migrates and accepts only the current version.
-- Some shapes of development builds are still repaired on every open, with no version bump (`ensure_topic_position`, `ensure_highlight_columns`, `ensure_exam_settings`).
+- `SCHEMA` creates every table; `SCHEMA_VERSION` (now `4`, the first released one) is stored in `PRAGMA user_version`.
+- `Db::init` runs `SCHEMA` on a new file and refuses any other version before writing (`refuse_version`); 1 to 3 are development builds' and are never migrated. `Db::open_shared` (the MCP server) accepts only the current version.
+- There is no migration yet: the first one adds its step to `init`, takes a `snapshot` first, lets `OLDEST_SCHEMA_VERSION` stay at 4 and widens `schema_check.rs` to the older shape it accepts. The frozen schema is `crates/core/tests/fixtures/schema_v4.sql`.
 - The app database (`app_db.rs`, its own `VERSION`) has no migration or backup yet: its first change must build both.
 
 ## Steps

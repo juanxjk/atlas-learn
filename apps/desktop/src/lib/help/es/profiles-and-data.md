@@ -15,6 +15,7 @@ Los perfiles no tienen contraseña: cualquiera que use tu cuenta del equipo pued
 - Elige **Cambiar** para abrir otro perfil.
 - Pulsa la estrella de un perfil (**Usar como predeterminado**) para abrirlo cada vez que la app inicie.
 - Un perfil guardado por una versión más nueva de la app lo indica en su tarjeta. Actualiza la app para abrirlo. No se cambia nada en él.
+- Un perfil o copia de seguridad creado por una versión de desarrollo anterior al primer lanzamiento no se puede abrir. Sus archivos se dejan como estaban.
 
 ## Tus datos
 

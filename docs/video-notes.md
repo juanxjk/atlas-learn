@@ -29,7 +29,7 @@ Only transcripts are stored, one row per note and video in `video_transcripts` (
 
 - A line's `t` is the start in whole seconds, or `null` for a line with no time (shown without a seek button). A time is `m:ss` or `h:mm:ss` with ASCII digits, seconds and minutes under 60, at most `99:59:59` (`parse_time`, `format_time`; the cases are shared with the interface in `crates/core/tests/video_time_cases.json`).
 - Limits, counted in characters after NFC: 1,000,000 in all, 20,000 lines, 2,000 in a line. Controls, direction overrides and line or paragraph separators are refused; CRLF becomes LF, a tab becomes a space, a BOM is dropped. `Db::set_video` writes the row (replacing the one of that note and video) in one `BEGIN IMMEDIATE` transaction, only for a note. `Db::video_of(item, video_id)` refuses a stored row whose id, language, source or title is not valid, whose transcript is over 8,000,000 bytes or title over 2,000 bytes (counted in bytes before the transcript is read), or whose lines break any rule above, so a profile file made elsewhere cannot reach the interface.
-- The table is part of schema 3 (not yet released, so changed in place): the app creates it on open when a development database lacks it (`CREATE TABLE IF NOT EXISTS`, safe to run twice) and drops `note_videos`, the one-video-per-note table of earlier development builds. `Db::open_shared` never adds it, and the MCP server never reads it.
+- The table is part of the database schema. The MCP server never reads it.
 
 ## Recognizing and fetching
 

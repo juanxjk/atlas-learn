@@ -33,11 +33,13 @@ Results are JSON in `structuredContent` (a text copy in `content`). Every succes
 
 `Profiles::resolve_shared` finds the folder without writing: it opens `<stem>.app.db` read-only and refuses a missing file, a different version or one the app has not set up (`meta.migrated_legacy`); it re-validates a stored folder (`folders::validate_folder`), requires the manifest to name the same profile and the database file to exist.
 
+The flags `--mcp --profile-id <id>`, `ATLAS_LEARN_DB` and the tool names are saved in agents' settings: after the first release they only gain additions. A flag this build does not know stops it with a usage line, so a new one works only with a newer build.
+
 ## Sharing the database with the app
 
 The server does not take the profile's owner lock, which only means "one copy of the *app* per profile". It relies on SQLite instead:
 
-- Every call opens the database (`Db::open_shared`: existing file only, no create, migrate or seed, `trusted_schema=OFF`, defensive, schema version exactly 3; `quick_check` runs once at start, not per call; a linked `profile.db` is refused), works and closes. A schema of another version is refused with what to do ("open it once in Atlas Learn" / "update this program"); a profile still at schema 1 or 2 is refused as older until the app migrates it; the server never migrates and never snapshots.
+- Every call opens the database (`Db::open_shared`: existing file only, no create, migrate or seed, `trusted_schema=OFF`, defensive, schema version exactly 4; `quick_check` runs once at start, not per call; a linked `profile.db` is refused), works and closes. A schema of another version is refused: a newer one with "update this program", one of a development version (1 to 3) as such, an empty file with "open it once in Atlas Learn". The server never migrates and never snapshots.
 - WAL, a 5 s busy timeout and `BEGIN IMMEDIATE` for imports; one call at a time; a busy database is a tool error, with no retry loop. The import re-checks `user_version` inside its lock.
 - Every write transaction in `core` starts `IMMEDIATE` (study, exams, learned): a deferred read-then-write fails at once with a snapshot error when another writer commits in between, and no busy timeout helps.
 - Moving a profile (`Session::set_folder`, in `core`, not offered in the interface) holds the old database's write lock while it copies, then marks it `PRAGMA application_id = 0x4d4f5645` ("MOVE") before the files are set aside, so a waiting writer finds a "moved" profile and stops, while the app can still open the kept copy (`user_version` is unchanged). An import re-checks `user_version` and the mark inside its own `BEGIN IMMEDIATE`; a new call resolves the new folder.

@@ -15,6 +15,7 @@ Profiles have no password: anyone using your computer account can open them.
 - Choose **Switch** to open another profile.
 - Press the star on a profile (**Set as default**) to open it every time the app starts.
 - A profile saved by a newer version of the app says so on its card. Update the app to open it. Nothing in it is changed.
+- A profile or backup made by a development version from before the first release cannot be opened. Its files are left as they are.
 
 ## Your data
 

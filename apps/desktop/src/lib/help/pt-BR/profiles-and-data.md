@@ -15,6 +15,7 @@ Perfis não têm senha: qualquer pessoa que use a sua conta do computador pode a
 - Escolha **Trocar** para abrir outro perfil.
 - Aperte a estrela de um perfil (**Definir como padrão**) para abri-lo toda vez que o app iniciar.
 - Um perfil salvo por uma versão mais nova do app avisa isso no cartão. Atualize o app para abri-lo. Nada nele é alterado.
+- Um perfil ou backup criado por uma versão de desenvolvimento anterior ao primeiro lançamento não pode ser aberto. Os arquivos são mantidos como estão.
 
 ## Seus dados
 
