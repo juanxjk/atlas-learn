@@ -746,7 +746,7 @@
     }
     const stored = await storeNote(index, marker, text);
     // It comes back over the buttons of a selection made meanwhile, on the highlight it was typed for.
-    if (!stored && was?.opened && pop?.index === undefined) {
+    if (!stored && was?.opened && (pop as typeof was)?.index === undefined) {
       const at = whereIs(was.opened);
       if (at < 0) tell(t("phrases.noteDropped"));
       else {
