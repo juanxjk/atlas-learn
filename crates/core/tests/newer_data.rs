@@ -386,3 +386,32 @@ fn the_sweep_of_restores_leaves_a_newer_profile_it_does_not_know() {
     assert!(made[1].join(pf::DB_FILE).is_file(), "a development one");
     assert!(!made[2].exists(), "the sweep did not run");
 }
+
+/// Kept fields are written sorted, which would put the reserved name first and leave a manifest
+/// that cannot be read.
+#[test]
+fn a_kept_field_that_would_not_read_back_is_dropped() {
+    let folder = Folder::new();
+    let path = folder.0.join(pf::MANIFEST_FILE);
+    fs::write(
+        &path,
+        r#"{"version":1,"id":"aaaaaaaaaaaaaaaa","name":"Ana","color":"red",
+        "a":1,"$serde_json::private::RawValue":"x",
+        "deep":[{"a":1,"$serde_json::private::RawValue":"x"}]}"#,
+    )
+    .unwrap();
+
+    pf::write_manifest(
+        &folder.0,
+        &pf::Manifest {
+            version: pf::VERSION,
+            id: "aaaaaaaaaaaaaaaa".into(),
+            name: "B".into(),
+        },
+    )
+    .unwrap();
+
+    assert_eq!(pf::read_manifest(&folder.0).unwrap().unwrap().name, "B");
+    let value: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert_eq!(value["color"], "red");
+}

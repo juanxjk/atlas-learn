@@ -648,3 +648,23 @@ fn field_names_are_normalized_and_checked_at_every_depth() {
     long["roundness"] = json!({ "k".repeat(101): 1 });
     assert!(errors(&scene(vec![long])).contains("field name"));
 }
+
+/// Stored field names are sorted, which would put this one first, and the scene could not be read
+/// again.
+#[test]
+fn refuses_a_field_name_that_would_not_read_back() {
+    let mut one = element("a");
+    one["roundness"] = json!("HERE");
+    // Written by hand: `json!` would sort the name to the front.
+    let text = scene(vec![one]).to_string().replace(
+        r#""HERE""#,
+        r#"{"a":1,"$serde_json::private::RawValue":"x"}"#,
+    );
+    let item = json!({ "type": "drawing", "title": "t", "scene": text });
+    match format::parse(&payload(&item)) {
+        Err(Error::Invalid(list)) => {
+            assert!(list.join("; ").contains("reserved field name"), "{list:?}")
+        }
+        other => panic!("expected invalid, got {other:?}"),
+    }
+}

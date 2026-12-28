@@ -421,6 +421,9 @@ fn strings_clean(value: &mut Value, depth: usize) -> Result<(), String> {
                 if key.chars().count() > MAX_KEY {
                     return Err("has a field name that is too long".into());
                 }
+                if crate::format::reserved_name(&key) {
+                    return Err("has a reserved field name".into());
+                }
                 strings_clean(&mut v, depth + 1)?;
                 if map.insert(key, v).is_some() {
                     return Err("has two fields with the same name".into());

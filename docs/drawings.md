@@ -12,7 +12,7 @@ Refused, with a message: `image`, `embeddable`, `iframe`, `magicframe` (Excalidr
 
 Cleaned on save: deleted elements and `customData` are removed, `link: null` is dropped, strings are normalized to NFC. Control characters are stripped from element text (`text`, `originalText`, `name`) and refused in ids, keys and colors.
 
-Each element type has a list of the keys Excalidraw 0.18.1 uses. Any other key is dropped without an error, and keys at every depth are NFC-normalized and refused if they hold control characters, are over 100 characters, or collide after normalizing. Very old files lose some legacy keys (`strokeSharpness`, `boundElementIds`, `font`) on import.
+Each element type has a list of the keys Excalidraw 0.18.1 uses. Any other key is dropped without an error, and keys at every depth are NFC-normalized and refused if they hold control characters, are over 100 characters, start with `$serde_json::private::` (the scene could not be read again), or collide after normalizing. Very old files lose some legacy keys (`strokeSharpness`, `boundElementIds`, `font`) on import.
 
 Style values are checked so a scene cannot make drawing it cost minutes: `fillStyle` is `solid`, `hachure`, `cross-hatch` or `zigzag`; `strokeStyle` is `solid`, `dashed` or `dotted`; `strokeWidth` 0.5 to 32; `roughness` 0 to 2; `opacity` 0 to 100; `fontSize` 1 to 1000; `strokeColor` and `backgroundColor` are `#rgb`, `#rrggbb` (with optional alpha) or `transparent`; ids use only letters, digits, `_` and `-`. The sum of width × height ÷ (4 × strokeWidth) over filled shapes may not pass 2e8 (cross-hatch and zigzag count double, solid fills nothing).
 

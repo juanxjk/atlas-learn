@@ -177,6 +177,19 @@ pub fn read_manifest(folder: &Path) -> Result<Option<Manifest>> {
     Ok(Some(manifest))
 }
 
+/// Whether a field would leave the written manifest unreadable ([`crate::format::reserved_name`]).
+fn unreadable(name: &str, value: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    fn inside(value: &Value) -> bool {
+        match value {
+            Value::Object(map) => map.iter().any(|(n, v)| unreadable(n, v)),
+            Value::Array(list) => list.iter().any(inside),
+            _ => false,
+        }
+    }
+    crate::format::reserved_name(name) || inside(value)
+}
+
 /// The bytes to write in `folder`. Fields of the manifest already there that this version does not
 /// know are kept, and a newer manifest is never written over.
 fn manifest_bytes(folder: &Path, manifest: &Manifest) -> Result<Vec<u8>> {
@@ -186,6 +199,7 @@ fn manifest_bytes(folder: &Path, manifest: &Manifest) -> Result<Vec<u8>> {
             for known in ["version", "id", "name"] {
                 fields.remove(known);
             }
+            fields.retain(|name, value| !unreadable(name, value));
             fields
         }
         _ => serde_json::Map::new(),
