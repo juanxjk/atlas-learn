@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "scripts/licenses.mjs!",
+    "vite.excalidraw.ts!",
+    "vite.fonts.ts!",
+    "src/lib/docsCheck.ts!",
+    "src/lib/help/content.ts!"
+  ]
+}

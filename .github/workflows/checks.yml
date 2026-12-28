@@ -57,8 +57,8 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked --no-fail-fast
 
-  # Known flaws in dependencies. Its own job: an advisory is published without a push here, and it
-  # must not hide the results of the tests. One system is enough, since both read only lockfiles.
+  # Known flaws in dependencies. Its own job: an advisory can fail it with no change in this
+  # repository, and it must not hide the results of the tests. One system is enough, since both read only lockfiles.
   audit:
     runs-on: ubuntu-latest
     steps:

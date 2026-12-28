@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "knip": "knip",
+    "knip": "knip --no-config-hints && knip --production --include files",
     "licenses:gen": "node scripts/licenses.mjs",
     "tauri": "tauri",
     "seed:refresh": "cargo run -q -p atlas-core --example refresh_seed"

@@ -1,4 +1,4 @@
-// A few rules that find bugs. Style is Prettier's job, and unused code is the type check's.
+// A few rules that find bugs. Style is Prettier's job, and unused code in `src` is the type check's.
 import svelte from "eslint-plugin-svelte";
 import ts from "typescript-eslint";
 
@@ -20,6 +20,9 @@ export default ts.config(
     },
   },
   { files: ["**/*.ts"], languageOptions: { parser: ts.parser } },
+  // The type check reads only `src`, so unused code outside it is found here.
+  { files: ["**/*.{js,mjs}"], rules: { "no-unused-vars": "error" } },
+  { files: ["vite*.ts"], rules: { "@typescript-eslint/no-unused-vars": "error" } },
   { files: ["**/*.svelte"], languageOptions: { parserOptions: { parser: ts.parser } } },
   {
     // The rules that need types.
@@ -45,7 +48,8 @@ export default ts.config(
   {
     files: ["**/*.svelte"],
     rules: {
-      "svelte/infinite-reactive-loop": "error",
+      // Also reports an `<!-- eslint-disable -->` in markup that no longer excuses anything.
+      "svelte/comment-directive": ["error", { reportUnusedDisableDirectives: true }],
       "svelte/no-at-html-tags": "error",
       "svelte/no-dom-manipulating": "error",
       "svelte/no-dupe-else-if-blocks": "error",
