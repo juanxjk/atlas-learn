@@ -10,7 +10,7 @@
   {"name": "KaTeX fonts", "version": "bundled with KaTeX 0.19.1", "license": "OFL-1.1", "verified": true, "fonts": ["KaTeX_"], "note": "License stated in the font files. The KaTeX package's own code is MIT.", "texts": ["font-katex.txt"]},
   {"name": "Lua", "version": "5.4.9, built into the app", "license": "MIT", "verified": true, "texts": ["lua.txt"]},
   {"name": "QuickJS", "version": "built into the app by rquickjs-sys 0.15.0", "license": "MIT", "verified": true, "texts": ["quickjs.txt"]},
-  {"name": "SQLite", "version": "built into the app by libsqlite3-sys 0.35.0", "license": "Public domain", "verified": true, "texts": ["sqlite.txt"]},
+  {"name": "SQLite", "version": "built into the app by libsqlite3-sys 0.39.1", "license": "Public domain", "verified": true, "texts": ["sqlite.txt"]},
   {"name": "HarfBuzz", "version": "inside Excalidraw 0.18.1", "license": "MIT-Modern-Variant", "verified": true, "texts": ["harfbuzz.txt"]},
   {"name": "harfbuzzjs", "version": "0.3.6, inside Excalidraw 0.18.1", "license": "MIT", "verified": true, "texts": ["harfbuzzjs.txt"]},
   {"name": "WOFF2", "version": "inside Excalidraw 0.18.1", "license": "MIT", "verified": true, "texts": ["woff2.txt"]},

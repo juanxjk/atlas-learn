@@ -195,5 +195,6 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Crafted formulas and extreme nesting are shown as text instead of freezing the window.
 - Scripts get no file or network functions. This is not a full sandbox.
 - Challenges that did not ship with the app ask you to read their code before running it.
+- Updated the built-in SQLite, so a crafted database from elsewhere cannot make the app read stale memory.
 
 [Unreleased]: https://github.com/juanxjk/atlas-learn/commits/dev
