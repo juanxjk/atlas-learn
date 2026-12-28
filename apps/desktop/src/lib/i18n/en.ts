@@ -675,6 +675,7 @@ export const en = {
   "rejected.folderHasData": "That folder already holds Atlas Learn data, so nothing was moved.",
   "rejected.drawingGone": "This drawing no longer exists.",
   "rejected.notDrawing": "This item is not a drawing.",
+  "rejected.reservedField": "This file has a field name that the app cannot store, so it was not imported.",
   "rejected.saveKinds": "Only cards, questions and code can be saved here.",
   "rejected.createKinds": "Only cards and questions can be created here.",
   "rejected.createCode": "Only code can be created here.",

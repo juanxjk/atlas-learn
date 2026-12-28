@@ -135,6 +135,7 @@ const REJECTED: [RegExp, Key][] = [
   [/^that folder already holds Atlas Learn data, so nothing was moved$/, "rejected.folderHasData"],
   [/^this drawing no longer exists$/, "rejected.drawingGone"],
   [/^this item is not a drawing$/, "rejected.notDrawing"],
+  [/^this file has a reserved field name$/, "rejected.reservedField"],
   [/^only cards, questions and code can be saved here$/, "rejected.saveKinds"],
   [/^only cards and questions can be created here$/, "rejected.createKinds"],
   [/^only code can be created here$/, "rejected.createCode"],

@@ -39,7 +39,7 @@ Added to version 1 on the same terms as challenges: an older app refuses the who
   "scene": "{\"elements\":[...],\"appState\":{\"viewBackgroundColor\":\"#ffffff\"}}" }
 ```
 
-A `.excalidraw` file can be imported from Browse. Only `elements`, `appState` and `files` are read from it, through the same checks, and the file name becomes the title.
+A `.excalidraw` file can be imported from Browse. Only `elements`, `appState` and `files` are read from it, through the same checks, and the file name becomes the title. A file refused for a reserved field name (`$serde_json::private::…`) says so, in the interface language.
 
 ## In the app
 

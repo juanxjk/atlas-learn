@@ -524,6 +524,17 @@ fn color_ok(color: &str) -> bool {
             && color[1..].chars().all(|c| c.is_ascii_hexdigit()))
 }
 
+/// Whether a file was refused for a field named as [`crate::format::reserved_name`] says. serde_json
+/// reports some of those as unreadable JSON, though the file is JSON.
+pub(crate) fn reserved_field(file: &str, problems: &[String]) -> bool {
+    problems.iter().any(|why| {
+        why.ends_with("has a reserved field name")
+            || (why.starts_with("is not JSON")
+                && file.contains("$serde_json::private::")
+                && serde_json::from_str::<serde::de::IgnoredAny>(file).is_ok())
+    })
+}
+
 fn clip(text: &str) -> String {
     text.chars().filter(|c| !c.is_control()).take(40).collect()
 }

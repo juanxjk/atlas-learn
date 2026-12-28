@@ -679,6 +679,7 @@ export const es: Record<Entry, string> = {
   "rejected.folderHasData": "Esa carpeta ya tiene datos de Atlas Learn, así que no se movió nada.",
   "rejected.drawingGone": "Este dibujo ya no existe.",
   "rejected.notDrawing": "Este elemento no es un dibujo.",
+  "rejected.reservedField": "Este archivo tiene un nombre de campo que la app no puede guardar, así que no se importó.",
   "rejected.saveKinds": "Aquí solo se pueden guardar tarjetas, preguntas y código.",
   "rejected.createKinds": "Aquí solo se pueden crear tarjetas y preguntas.",
   "rejected.createCode": "Aquí solo se puede crear código.",
