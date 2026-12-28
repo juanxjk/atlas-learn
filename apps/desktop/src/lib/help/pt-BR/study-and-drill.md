@@ -2,7 +2,7 @@
 
 ## Ler e editar
 
-- Abra um tópico e use **Explorar** para ver suas notas, cartões, questões e desafios.
+- Abra um tópico e use **Explorar** para ver suas notas, cartões, questões e desafios. Cada item tem um ícone que mostra o seu tipo.
 - Um desafio ali mostra as chamadas e os resultados de exemplo, e quantos testes são ocultos. Escolha **Abrir desafio** para resolvê-lo.
 - Escolha **Editar** em um item para alterá-lo e depois **Salvar**.
 

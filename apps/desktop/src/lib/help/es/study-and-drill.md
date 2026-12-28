@@ -2,7 +2,7 @@
 
 ## Leer y editar
 
-- Abre un tema y usa **Explorar** para ver sus notas, tarjetas, preguntas y desafíos.
+- Abre un tema y usa **Explorar** para ver sus notas, tarjetas, preguntas y desafíos. Cada elemento tiene un icono que muestra su tipo.
 - Un desafío muestra ahí las llamadas y los resultados de ejemplo, y cuántas pruebas están ocultas. Elige **Abrir desafío** para resolverlo.
 - Elige **Editar** en un elemento para cambiarlo y luego **Guardar**.
 

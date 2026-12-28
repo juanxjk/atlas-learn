@@ -30,4 +30,5 @@ Para desafíos de programación nuevos, elige **Desafíos de programación nuevo
 - Si se rechaza una respuesta, **Copiar petición de corrección para tu IA** te da un mensaje que pide una corregida.
 - Si la respuesta reutiliza la clave de un elemento de otro tipo, **Importar** sigue apagado hasta que se cambien las claves.
 - Un archivo que elijas puede pesar hasta 5 MB.
+- Si sales de la pantalla Importar o cierras la app con texto pegado sin importar, antes te pregunta.
 - El material de estudio se guarda en el idioma en que se escribió.

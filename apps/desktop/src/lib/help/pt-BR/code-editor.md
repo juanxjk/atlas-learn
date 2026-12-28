@@ -40,3 +40,4 @@
 - Um arquivo que mistura tipos de quebra de linha abre somente para leitura e é salvo sem mudanças.
 - Embaixo do editor você vê a linguagem, a linha e a coluna, o tamanho e um interruptor **Quebrar linhas**. Aperte Cmd ou Ctrl com + ou - dentro do editor para mudar o tamanho do texto, ou com 0 para voltar ao padrão. Com vários arquivos, `Ctrl+PageUp` e `Ctrl+PageDown` alternam entre eles.
 - Aperte Cmd ou Ctrl + F dentro do editor para buscar, e Tab para indentar. Para sair do editor pelo teclado, aperte Esc e depois Tab.
+- Enquanto você digita, o editor fecha parênteses e aspas e sugere palavras.
