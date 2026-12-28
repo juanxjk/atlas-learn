@@ -133,7 +133,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
-- Messages about code items, when one is gone, changed or cannot be saved, are now shown in Portuguese and Spanish.
+- Refusals that still showed in English, such as those about code items, exams, videos and imports, are now shown in Portuguese and Spanish.
 - A note typed in a highlight’s panel is now saved when you leave by keyboard, Open under a code block or closing the window.
 - Building installers no longer fails after a version bump: every part of the app now gets the new number.
 - A slow save or load no longer closes, or takes the place of, an editor or name box you opened meanwhile.

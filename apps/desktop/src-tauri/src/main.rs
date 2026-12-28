@@ -82,7 +82,8 @@ impl Runner {
         &self,
         work: impl FnOnce(&Path, &AtomicBool) -> T + Send + 'static,
     ) -> Reply<T> {
-        let program = std::env::current_exe().map_err(|e| fail("other", &e.to_string()))?;
+        let program =
+            std::env::current_exe().map_err(|e| Failure::from(atlas_core::Error::Io(e)))?;
         let stop = Arc::new(AtomicBool::new(false));
         {
             let mut current = self.current();
@@ -739,14 +740,7 @@ async fn export_study(
         github::export(&app.state::<App>(), &profile, &parent).map(Some)
     })
     .await
-    .unwrap_or_else(|_| {
-        Err(Failure {
-            message: "the export did not finish".into(),
-            details: Vec::new(),
-            code: "rejected",
-            params: BTreeMap::new(),
-        })
-    })
+    .unwrap_or_else(|_| Err(fail("rejected", "the export did not finish")))
 }
 
 /// Asks the system for a folder. `title` is the dialog's title, in the interface language.
