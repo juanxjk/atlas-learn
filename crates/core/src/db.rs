@@ -1385,6 +1385,29 @@ mod version_tests {
     }
 
     #[test]
+    fn a_shared_open_takes_what_the_app_wrote_and_is_still_writing() {
+        let path = scratch("app-layout");
+        let mut db = Db::open(&path).unwrap();
+        assert!(db.seed_if_empty(1).unwrap());
+        // The first row in the Trash makes SQLite fill a table of its own.
+        let topic = db.topics(1).unwrap()[0].id;
+        db.trash_topic(topic, 2).unwrap();
+        db.conn.execute_batch("BEGIN IMMEDIATE").unwrap();
+        db.conn.execute("DELETE FROM learned", []).unwrap();
+        assert!(Db::open_shared(&path).is_ok());
+        db.conn.execute_batch("COMMIT").unwrap();
+        // A copy as a backup, a restore and a move make it.
+        let copy = path.with_file_name("copy.db");
+        db.conn
+            .execute("VACUUM INTO ?1", [copy.to_str().unwrap()])
+            .unwrap();
+        assert!(Db::open_shared(&copy).is_ok());
+        drop(db);
+        assert!(Db::open_shared(&path).is_ok());
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
     fn preview_matches_a_real_import_and_writes_nothing() {
         let mut db = Db::in_memory().unwrap();
         let first = r#"{"version":1,"topic":["T"],"items":[
