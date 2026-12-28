@@ -97,7 +97,7 @@ A drawing scene is untrusted data for a canvas. The core refuses images, embedde
 - The server has exactly five tools and no way to delete, move, reset or run anything. `import_content` takes an allowlist of kinds (notes, cards, questions, challenges); code and drawings from an agent are refused. A challenge from an agent counts as not shipped whatever the client is called, so its code asks for the tick; search returns its title and prompt, never its starter code or tests.
 - Everything returned is cut and cleaned: snippets of 200 characters, names and keys of 200, at most 500 topics and 20 results, control, line-ordering and zero-width characters removed.
 - The server shares the profile's database with the app and does not take `profile.lock`: see [MCP server](mcp.md#sharing-the-database-with-the-app). It opens a profile from a path it re-validates and never migrates it. On every open it refuses a schema version other than its own and a database not laid out as the app writes it (the [schema allow-list](#profiles)), before any tool reads or writes a table; damage (`quick_check`) is looked for once, when the server starts.
-- It prints nothing but protocol on stdout, and nothing from study content on stderr. It has no network code.
+- It prints nothing but protocol on stdout, and nothing from study content on stderr. It has no network code of its own: a test bans HTTP and TLS libraries from its dependencies and sockets from its source and `core`'s. That is not a barrier: the MCP library compiles in socket code that is never called, and with `--mcp` the process is the app's own program, which also holds the code for videos and GitHub.
 
 ## Trash
 
