@@ -28,6 +28,8 @@ A database from elsewhere (an added folder, a restored backup) must be of the cu
 
 **Restored backups.** The backup folder or zip is untrusted: it is copied into the app's own place with limits and links never followed before anything reads it, a journal is never copied, and the zip is unpacked entry by entry (no `extract`; unsafe, duplicate, overlapping and encrypted entries refused; entry counts read from both end records, which must end the file and match the list they point to; real bytes counted). Dialogs are opened from Rust and the window holds only a token. A restored profile starts with agents off. **Accepted exception (2026-12-24):** code in a restored backup runs as in your own profile, without the "I read this code" tick, because a backup of your own cannot be told apart from another person's; the dialog warns about it. The same holds for "Open a profile folder…". A backup is not encrypted.
 
+**SQLite.** It is the copy built into the app (by `libsqlite3-sys`), never the system's, and it reads databases from elsewhere, so a flaw in it is a flaw of the app. It must stay at 3.54.0 or later: older ones can return stale memory when a database and its `-wal` disagree on the page size (CVE-2026-119375). `cargo audit` checks it ([development](development.md#code-checks)).
+
 ## Network
 
 The app calls no AI provider: agents connect to it, through [MCP](mcp.md) or by the user pasting their reply (what an agent reads may then reach its own provider). Apart from the player frames, the interface can reach no remote address (content security policy); the MCP server has no network code. Everything that goes out:
