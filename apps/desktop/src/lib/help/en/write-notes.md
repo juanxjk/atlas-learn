@@ -10,7 +10,7 @@ The buttons above the text add **Bold**, **Italic**, **Heading**, **List**, **Co
 
 ## Leave the title empty
 
-You can skip the title. The note is then named after the first line of its text, or "Untitled note" when it has no text. You can change the title later.
+You can skip the title, but a note needs some text to be saved. The note is then named after the first line of its text, or "Untitled note" when no line can name it, for example when the text is only a code block. You can change the title later.
 
 ## Edit and preview
 

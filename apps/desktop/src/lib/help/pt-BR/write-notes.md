@@ -10,7 +10,7 @@ Os botões acima do texto adicionam **Negrito**, **Itálico**, **Cabeçalho**, *
 
 ## Deixar o título vazio
 
-Você pode pular o título. A nota passa a ter o nome da primeira linha do texto, ou "Nota sem título" quando não há texto. Você pode mudar o título depois.
+Você pode pular o título, mas a nota precisa de algum texto para ser salva. A nota passa a ter o nome da primeira linha do texto, ou "Nota sem título" quando nenhuma linha serve de nome, por exemplo quando o texto é só um bloco de código. Você pode mudar o título depois.
 
 ## Editar e visualizar
 
