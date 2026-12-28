@@ -71,7 +71,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 - Exam mode with a score and a review at the end.
 - Import by file or paste, checked before saving, with a prompt for your own AI agent.
 - Topics inside topics, which you can create, rename, move, merge and delete from the sidebar.
-- Markdown note editor with live preview, formatting buttons and code highlighting.
+- Markdown note editor with a preview tab, formatting buttons and code highlighting.
 - Edit your cards and multiple-choice questions, with a preview. Review progress is kept.
 - Drawings in a topic, made offline with the Excalidraw editor, with a preview and `.excalidraw` file import.
 - The About page lists the licenses of the packages, libraries and fonts the app uses.
