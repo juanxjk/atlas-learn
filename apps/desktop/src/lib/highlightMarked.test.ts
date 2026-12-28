@@ -75,7 +75,7 @@ function lines(r: R, next: () => string): string[] {
 /** How Marked shows each marker: as text, or in fenced, indented or inline code. */
 function shown(body: string, ids: string[]) {
   const kinds = new Map<string, string>();
-  marked.walkTokens(marked.lexer(body), (t: any) => {
+  void marked.walkTokens(marked.lexer(body), (t: any) => {
     const kind =
       t.type === "code"
         ? t.codeBlockStyle === "indented"
@@ -150,7 +150,7 @@ describe("inline formulas against Marked", () => {
       const body = "w " + Array.from({ length: 1 + Math.floor(r() * 12) }, () => pick(r, parts)).join("");
       if (body.includes("$$")) continue;
       const theirs: string[] = [];
-      formulas.walkTokens(formulas.lexer(body), (t) => {
+      void formulas.walkTokens(formulas.lexer(body), (t) => {
         if (t.type === "inlineMath") theirs.push(t.raw);
       });
       const { formula } = masks(body);

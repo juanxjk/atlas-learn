@@ -1586,7 +1586,7 @@
             {/each}
           </div>
           <div class="text-[.8rem] text-muted" id="phrase-color-label">{t("phrases.colorLabel")}</div>
-          {@render swatches(marker?.color ?? "", (color) => setColor(index, color), "phrase-color-label")}
+          {@render swatches(marker?.color ?? "", (color) => void setColor(index, color), "phrase-color-label")}
           {#if marker && wordCount(textOf(marker)) > 1}
             <button class="btn w-full justify-start" title={t("phrases.splitTitle")} onclick={() => splitHere(index)}>
               <WholeWord size={16} />

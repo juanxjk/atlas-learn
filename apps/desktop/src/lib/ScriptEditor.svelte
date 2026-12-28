@@ -117,7 +117,7 @@
     const asked = ++latest;
     if (!view) return;
     const target = view;
-    support(name, language).then((next) => {
+    void support(name, language).then((next) => {
       if (asked === latest && view === target) target.dispatch({ effects: syntax.reconfigure(next) });
     });
   });
@@ -153,7 +153,7 @@
     let bytes = 0;
     const report = (doc: EditorView["state"]["doc"], head: number) =>
       status?.(statusFor(doc, head, bytes, locked ? null : separator));
-    support(filename, language).then((loaded) => {
+    void support(filename, language).then((loaded) => {
       if (closed) return;
       view = new EditorView({
         parent: host,

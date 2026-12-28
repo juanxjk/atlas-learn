@@ -93,7 +93,7 @@
   function onkey(event: KeyboardEvent) {
     if (!isSaveChord(event, mac)) return;
     event.preventDefault();
-    save();
+    void save();
   }
 
   // A save can finish after the editor was left: a newer editor may then be open, so it closes nothing

@@ -105,7 +105,7 @@
     const inside = event.target instanceof Node && root.contains(event.target);
     const action = editorKey(event, { busy, mac }, { ...surroundings(event.target), inside });
     if (chord || action) event.preventDefault();
-    if (action === "save") save();
+    if (action === "save") void save();
     else if (action === "cancel") cancel();
   }
 

@@ -32,7 +32,7 @@
   // box, so what `after` added is taken away first and added again.
   $effect(() => {
     if (!html) return;
-    highlightBlocks(box);
+    void highlightBlocks(box);
     const attach = after;
     return attach && untrack(() => attach(box));
   });
@@ -72,4 +72,5 @@
   });
 </script>
 
+<!-- eslint-disable-next-line svelte/no-at-html-tags -- `render` passes the page through DOMPurify -->
 <div class="md" bind:this={box}>{@html html}</div>

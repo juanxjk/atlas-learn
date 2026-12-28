@@ -40,7 +40,7 @@ afterEach(() => {
 
 function close() {
   const event = { preventDefault: vi.fn() };
-  closeRequested(event);
+  void closeRequested(event);
   flushSync();
   return event.preventDefault;
 }

@@ -237,7 +237,7 @@ describe("leaving an exam", () => {
     mounted.push(mount(CloseDialog, { target }));
     await start();
     const event = { preventDefault: vi.fn() };
-    closeRequested(event);
+    void closeRequested(event);
     flushSync();
     expect(event.preventDefault).toHaveBeenCalled();
     expect(asked()).toContain("Close during the exam?");

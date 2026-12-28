@@ -54,7 +54,7 @@
     open = false;
     asking = null;
     failed = false;
-    if (focus) tick().then(() => button?.focus());
+    if (focus) void tick().then(() => button?.focus());
   }
 
   // The menu never outlives what it was opened for: another language, a running script, a locked or hidden file.

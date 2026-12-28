@@ -126,7 +126,7 @@
       error = failure(e).message;
     }
   }
-  refresh();
+  void refresh();
   // A topic chosen from the picker, a link or a new subtopic is never left hidden inside a folded one.
   // Only a change in where the topic sits reopens its parents, so folding one by hand sticks across refreshes.
   let above = $derived(selected === null ? "" : ancestors(topics, selected).join(","));
@@ -135,7 +135,7 @@
     untrack(() => reveal(ids));
   });
   // An agent may add content while the app is open: read the topics and their counts again.
-  onMount(() => listenForOutsideWrites(refresh));
+  onMount(() => listenForOutsideWrites(() => void refresh()));
 
   let addingTop = $state(false);
   let newTopicButton: HTMLButtonElement;
@@ -249,7 +249,7 @@
         notice = "";
         undoable = null;
       }
-      refresh();
+      void refresh();
     });
   }
 
@@ -260,7 +260,7 @@
       importTopic = null;
       importScope = null;
       view = "import";
-      refresh();
+      void refresh();
     });
   }
 
@@ -272,7 +272,7 @@
       importTopic = id;
       importScope = null;
       view = "import";
-      refresh();
+      void refresh();
     });
   }
 
@@ -283,7 +283,7 @@
       importTopic = null;
       importScope = "challenges";
       view = "import";
-      refresh();
+      void refresh();
     });
   }
 
@@ -299,7 +299,7 @@
       notice = "";
       view = "challenges";
       challenge = id;
-      refresh();
+      void refresh();
     });
   }
 
@@ -357,7 +357,7 @@
       notice = "";
       scratchCode = code;
       view = "run";
-      refresh();
+      void refresh();
     });
   }
 
@@ -380,7 +380,7 @@
       notice = "";
       selected = id;
       view = next;
-      refresh();
+      void refresh();
     });
   }
 

@@ -88,8 +88,8 @@
   }
 
   function restoreHere(entry: TrashEntry) {
-    if (place) restore(entry, { topic: Number(place) });
-    else if (entry.kind === "topic") restore(entry, "top");
+    if (place) void restore(entry, { topic: Number(place) });
+    else if (entry.kind === "topic") void restore(entry, "top");
   }
 
   async function purge() {

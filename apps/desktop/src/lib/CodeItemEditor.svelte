@@ -147,7 +147,7 @@
     const at = draft.files.findIndex((f) => f.id === file.id);
     const next = draft.files[(at + step + draft.files.length) % draft.files.length];
     select(next.id);
-    if (focus) focusTab(next.id);
+    if (focus) void focusTab(next.id);
   }
 
   async function startRename(id: number, from?: string) {
@@ -201,13 +201,13 @@
     if (draft.files.length < 2) return;
     if (renaming !== null && !commitRename()) return;
     removing = id;
-    tick().then(() => root.querySelector<HTMLElement>(".confirm-file .btn")?.focus());
+    void tick().then(() => root.querySelector<HTMLElement>(".confirm-file .btn")?.focus());
   }
 
   function keepFile() {
     const id = removing;
     removing = null;
-    if (id !== null) focusTab(id);
+    if (id !== null) void focusTab(id);
   }
 
   function remove() {
@@ -220,7 +220,7 @@
     visited.delete(id!);
     const next = wasOpen ? draft.files[Math.min(at, draft.files.length - 1)] : file;
     select(next.id);
-    focusTab(next.id);
+    void focusTab(next.id);
   }
 
   /** First strong isolate and pop: a right-to-left or odd name cannot reorder the sentence around it. */
@@ -236,7 +236,7 @@
       if (event.target instanceof Node && root.contains(event.target)) {
         event.preventDefault();
         if (!commitRename()) return;
-        move(event.key === "PageDown" ? 1 : -1);
+        void move(event.key === "PageDown" ? 1 : -1);
       }
       return;
     }
@@ -245,7 +245,7 @@
     const inside = event.target instanceof Node && root.contains(event.target);
     const action = editorKey(event, { busy, mac }, { ...surroundings(event.target), inside });
     if (chord || action) event.preventDefault();
-    if (action === "save") save();
+    if (action === "save") void save();
     else if (action === "cancel") cancel();
   }
 
@@ -358,12 +358,12 @@
                   if (event.isComposing) return;
                   if (event.key === "Enter") {
                     event.preventDefault();
-                    if (commitRename()) focusTab(f.id);
+                    if (commitRename()) void focusTab(f.id);
                   } else if (event.key === "Escape") {
                     event.preventDefault();
                     event.stopPropagation();
                     revertRename();
-                    focusTab(f.id);
+                    void focusTab(f.id);
                   }
                 }}
               />
@@ -383,10 +383,10 @@
                 onkeydown={(event) => {
                   if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
                     event.preventDefault();
-                    move(event.key === "ArrowRight" ? 1 : -1, true);
+                    void move(event.key === "ArrowRight" ? 1 : -1, true);
                   } else if (event.key === "F2") {
                     event.preventDefault();
-                    startRename(f.id);
+                    void startRename(f.id);
                   } else if (event.key === "Delete") {
                     event.preventDefault();
                     askClose(f.id);

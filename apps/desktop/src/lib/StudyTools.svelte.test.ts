@@ -17,7 +17,7 @@ describe("study tools page", () => {
       [...s.querySelectorAll("button")].map((b) => b.getAttribute("data-tool")),
     );
     expect(groups).toEqual([["challenges", "scratchpad"], ["words"]]);
-    done();
+    void done();
   });
 
   it("opens the tool of the card pressed, and only that one", () => {
@@ -28,7 +28,7 @@ describe("study tools page", () => {
     expect(open.scratchpad).not.toHaveBeenCalled();
     (target.querySelector('[data-tool="scratchpad"]') as HTMLButtonElement).click();
     expect(open.scratchpad).toHaveBeenCalledTimes(1);
-    done();
+    void done();
   });
 
   it("names each group for assistive technology", () => {
@@ -37,6 +37,6 @@ describe("study tools page", () => {
       const label = document.getElementById(s.getAttribute("aria-labelledby") ?? "");
       expect(label?.textContent?.trim()).toBeTruthy();
     }
-    done();
+    void done();
   });
 });

@@ -158,7 +158,7 @@
     event.preventDefault();
     // A held key, a composition and a panel already open ask for nothing more. It never imports.
     if (event.repeat || event.isComposing || checked?.text === json) return;
-    check();
+    void check();
   }
 
   const focus = (node: HTMLElement) => node.focus();

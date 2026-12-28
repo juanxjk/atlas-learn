@@ -79,10 +79,10 @@
     if (event.key === "Escape") {
       event.stopPropagation();
       close(true);
-    } else if (event.key === "ArrowDown") move(at + 1);
-    else if (event.key === "ArrowUp") move(at - 1);
-    else if (event.key === "Home") move(0);
-    else if (event.key === "End") move(options.length - 1);
+    } else if (event.key === "ArrowDown") void move(at + 1);
+    else if (event.key === "ArrowUp") void move(at - 1);
+    else if (event.key === "Home") void move(0);
+    else if (event.key === "End") void move(options.length - 1);
     else if (event.key === "Enter") {
       if (options[at]) choose(options[at].value);
     } else return;

@@ -38,7 +38,7 @@
   // Read on arrival, and again each time an AI agent writes while the list is on screen.
   $effect(() => {
     void outside.count;
-    untrack(load);
+    void untrack(load);
   });
 
   function pick() {
@@ -54,7 +54,7 @@
       notice = attempt.count ? t("challenges.added", { count: attempt.count }) : t("challenges.addedNone");
     else if (!shown) error = attempt.error;
     added();
-    load();
+    void load();
   }
   const LEVEL: Record<string, string> = { easy: "text-good", medium: "text-accent", hard: "text-bad" };
 </script>

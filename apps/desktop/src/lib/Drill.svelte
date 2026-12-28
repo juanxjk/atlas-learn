@@ -138,11 +138,11 @@
     if (!action) return;
     event.preventDefault();
     if (action.do === "reveal") revealed = true;
-    else if (action.do === "again") rate(false);
-    else if (action.do === "good") rate(true);
+    else if (action.do === "again") void rate(false);
+    else if (action.do === "good") void rate(true);
     else if (action.do === "pick") chosen = options[action.position].index;
-    else if (action.do === "answer") answer(false);
-    else if (action.do === "guess") answer(true);
+    else if (action.do === "answer") void answer(false);
+    else if (action.do === "guess") void answer(true);
     else if (action.do === "skip") skip();
     else next();
   }

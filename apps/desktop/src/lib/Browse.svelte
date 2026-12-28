@@ -267,7 +267,7 @@
   }
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
   onMount(() => {
-    load();
+    void load();
     return () => {
       clearTimeout(flashTimer);
       clearTimeout(copyTimer);
@@ -296,7 +296,7 @@
     const now = outside.count;
     if (now === seen) return;
     seen = now;
-    if (untrack(() => !editing && !drawing)) untrack(load);
+    if (untrack(() => !editing && !drawing)) void untrack(load);
     else stale = true;
   });
 
@@ -313,9 +313,9 @@
     codeFiles = null;
     if (saved) {
       askReset = edited && isLearned(edited) ? edited : null;
-      load();
+      void load();
       done();
-    } else if (stale) load();
+    } else if (stale) void load();
     stale = false;
   }
 

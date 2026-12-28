@@ -98,7 +98,7 @@ describe("deleting a topic", () => {
 describe("a dialog dismissed before its work ends", () => {
   it("says what it did, so that nothing else is taken for it", async () => {
     const { done, submit } = open(topic({ drawings: 2 }));
-    submit();
+    void submit();
     unmount(mounted.pop()!);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(done).toHaveBeenCalledWith(
