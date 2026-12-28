@@ -867,6 +867,11 @@ impl Check {
                 let mut clean = serde_json::Map::new();
                 for (mut name, mut item) in std::mem::take(map) {
                     self.characters(at, &mut name);
+                    // serde_json reads an object starting with such a name as something else,
+                    // and stored names are sorted, which puts it first.
+                    if name.starts_with("$serde_json::private::") {
+                        self.fail(at, "uses a reserved name inside an object");
+                    }
                     self.value(at, &mut item, depth + 1);
                     if clean.insert(name, item).is_some() {
                         self.fail(at, "repeats a name inside an object");

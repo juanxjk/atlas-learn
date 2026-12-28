@@ -78,7 +78,7 @@ Added to version 1: files without challenges are unaffected, and an older app re
 - `starter` has `lua`, `javascript` or both, 5,000 characters each, each naming the function.
 - `compare` is optional: `exact` (default) or `any_order`.
 - 1 to 50 `tests`, at least one not hidden. `args` has 1 to 6 values, the same number in every test; `expected` is required.
-- Test values: `null` only as a whole value, numbers within ±(2^53 − 1), at most 6 arrays or objects deep, and 4,000 bytes per test: the compact UTF-8 JSON of each argument and the expected value, added up. Strings and object keys are converted to NFC and may not contain control characters other than line breaks and tabs, but strings may be empty.
+- Test values: `null` only as a whole value, numbers within ±(2^53 − 1), at most 6 arrays or objects deep, and 4,000 bytes per test: the compact UTF-8 JSON of each argument and the expected value, added up. Strings and object keys are converted to NFC and may not contain control characters other than line breaks and tabs, but strings may be empty. No object key may start with `$serde_json::private::`, a name the JSON library keeps for itself.
 - A rejected upload lists at most 100 problems, then how many more there are. A test with more than 6 arguments ends the checks of that challenge's tests.
 
 What the values mean in each language is in [coding challenges](challenges.md#values). Agents use `prompts/challenge.txt`.
