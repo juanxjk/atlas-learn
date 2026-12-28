@@ -21,7 +21,11 @@ Setting `ATLAS_LEARN_DB` to a temporary file keeps your own data out of developm
 ## Project layout
 
 - `crates/core`: import format, storage, scheduling, exams and seeds
+- `crates/github`: sharing a study through a public GitHub repository (network code)
+- `crates/video`: videos in notes: links, previews and transcripts (network code)
+- `crates/archive`: zip files, their checks and the zip form of a backup
 - `crates/runner`: restricted Lua and JavaScript, run in a child process
+- `crates/mcp`: the MCP server AI agents connect to (no network code)
 - `apps/desktop`: Svelte interface and the Tauri app in `src-tauri`
 - `prompts/`: system prompts for AI agents, kept in step with the import format
 
