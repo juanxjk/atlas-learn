@@ -20,7 +20,7 @@
       "type": "note",
       "key": "welcome-notes",
       "title": "Writing notes",
-      "body": "Notes use **Markdown**, with a live preview while you type. Formulas go between dollar signs, so $a^2 + b^2 = c^2$ is shown as a real formula, and a block formula gets its own line:\n\n$$\\int_0^1 x\\,dx = \\frac{1}{2}$$\n\nCode goes in a fenced block that names the language, and it is colored for you:\n\n```python\nfor n in range(3):\n    print(n * 2)\n```\n\nThis prints `0`, `2` and `4`.",
+      "body": "Notes use **Markdown**. While you write one, the pencil (**Edit**) and eye (**Preview**) buttons at the top right of the text switch between writing and seeing the note as it will look. Formulas go between dollar signs, so $a^2 + b^2 = c^2$ is shown as a real formula, and a block formula gets its own line:\n\n$$\\int_0^1 x\\,dx = \\frac{1}{2}$$\n\nCode goes in a fenced block that names the language, and it is colored for you:\n\n```python\nfor n in range(3):\n    print(n * 2)\n```\n\nThis prints `0`, `2` and `4`.",
       "tags": ["tour", "notes"]
     },
     {
