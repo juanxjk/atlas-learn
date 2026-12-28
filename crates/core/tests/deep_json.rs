@@ -34,7 +34,7 @@ fn payload(case: &str) -> String {
         "version" => format!(r#"{{"version":{},"topic":["A"],"items":[]}}"#, nested()),
         "test value" => format!(
             r#"{{"version":1,"topic":["A"],"items":[{{"type":"challenge","title":"t","prompt":"p",
-            "difficulty":"easy","function":"f","starter":{{"lua":"x"}},
+            "difficulty":"easy","function":"f","starter":{{"lua":"function f(x) end"}},
             "tests":[{{"args":[{}],"expected":1}}]}}]}}"#,
             nested()
         ),
@@ -49,11 +49,17 @@ fn payload(case: &str) -> String {
 fn deeply_nested_json_is_refused_without_overflowing_the_stack() {
     if let Ok(case) = std::env::var(CASE) {
         let text = format!("Here it is:\n```json\n{}\n```\n", payload(&case));
+        // Says the nested value itself was refused, not something else around it.
+        let reason = (case == "test value").then_some("nesting of RawValue");
         let refused = thread::Builder::new()
             .stack_size(STACK)
             .spawn(move || match extract(&text).and_then(parse) {
                 Ok(_) => false,
-                Err(Error::Invalid(_)) => true,
+                Err(Error::Invalid(list)) => {
+                    let list = list.join("; ");
+                    assert!(reason.is_none_or(|r| list.contains(r)), "{list}");
+                    true
+                }
                 Err(other) => panic!("unexpected error: {other:?}"),
             })
             .unwrap()
