@@ -5,7 +5,7 @@ import { HIGHLIGHT_COLORS, type HighlightColor } from "./api";
 export const DEFAULT_COLOR_KEY = "atlas-learn.highlightColor";
 
 /** A stored value is trusted only if it is one of the palette's colors. */
-export const parseDefaultColor = (value: unknown): HighlightColor =>
+const parseDefaultColor = (value: unknown): HighlightColor =>
   (HIGHLIGHT_COLORS as readonly unknown[]).includes(value) ? (value as HighlightColor) : "";
 
 function load(): HighlightColor {

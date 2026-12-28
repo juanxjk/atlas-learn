@@ -123,7 +123,7 @@ function spread(text: string, col: number): string {
 }
 
 /** Where the inline formula (`$...$`) that starts at `i` ends, or -1: the rule `markdown.ts` draws formulas by. */
-export function formulaAt(text: string, i: number): number {
+function formulaAt(text: string, i: number): number {
   const m = /^\$((?:\\.|[^$\\\n])+?)\$/.exec(text.slice(i, i + 2100));
   return m ? i + m[0].length : -1;
 }

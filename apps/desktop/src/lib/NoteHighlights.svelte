@@ -43,7 +43,7 @@
   import HighlightCardsDialog from "./HighlightCardsDialog.svelte";
   import { type CardWord, cardWords, countByStatus } from "./highlightWords";
   import { sentencesOfMarks } from "./sentences";
-  import { type Marker, namedIds, newHighlightId, parseMarkers } from "./highlightSyntax";
+  import { MAX_NOTE, type Marker, namedIds, newHighlightId, parseMarkers } from "./highlightSyntax";
   import { t } from "./i18n.svelte";
   import Markdown from "./Markdown.svelte";
   import { render } from "./markdown";
@@ -1542,7 +1542,7 @@
             <input
               class="field mt-1.5 block w-full"
               type="text"
-              maxlength="500"
+              maxlength={MAX_NOTE}
               bind:value={draft}
               use:focusOnMount
               onkeydown={(e) => {

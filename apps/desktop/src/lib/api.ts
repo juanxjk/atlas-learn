@@ -39,7 +39,7 @@ export type TrashEntry = {
   subtopics: number;
 };
 
-export type Choice = { text: string; correct: boolean; explanation?: string };
+type Choice = { text: string; correct: boolean; explanation?: string };
 
 export type Difficulty = "easy" | "medium" | "hard";
 
@@ -117,7 +117,7 @@ export type VideoNote = {
 export type Item = { id: number; revision: number; content: Content; learned_at: number | null };
 /** What a review would serve now, and the learned items it leaves out. */
 export type Pool = { available: number; learned_excluded: number };
-export type ShownOption = { index: number; text: string };
+type ShownOption = { index: number; text: string };
 
 export type Prompt =
   | { kind: "card"; id: number; front: string; back: string; learned: boolean }
@@ -176,7 +176,7 @@ export type PromptOptions = {
   starters?: "lua" | "javascript" | null;
 };
 export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number; topic_id: number };
-export type ItemKind = "note" | "card" | "multiple_choice" | "challenge" | "drawing" | "code";
+type ItemKind = "note" | "card" | "multiple_choice" | "challenge" | "drawing" | "code";
 /** What an import would do, as `ImportCheck` in `crates/core/src/import_check.rs`. */
 export type ImportCheck = {
   levels: { name: string; new: boolean }[];
@@ -254,7 +254,7 @@ export type Challenge = ChallengeSummary & {
   hidden: number;
 };
 export type TestStatus = "passed" | "failed" | "error" | "timed_out" | "not_run";
-export type TestReport = {
+type TestReport = {
   status: TestStatus;
   hidden: boolean;
   ms: number | null;
@@ -273,7 +273,7 @@ export type ChallengeRun = {
   unsaved: string | null;
 };
 /** `folder` is the profile's own folder; `null` means its place in the data root. */
-export type Profile = { id: string; name: string; folder: string | null; location: string };
+type Profile = { id: string; name: string; folder: string | null; location: string };
 /** `active` is `null` when no profile could be opened. */
 /** `root` is where a new profile is kept unless another folder is chosen. */
 export type ProfileList = {

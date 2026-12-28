@@ -33,7 +33,7 @@ export async function storePanels(): Promise<boolean> {
 }
 
 /** Runs `action` once no panel holds a note: at once when none does, and not at all when one could not be stored. */
-export function afterPanels(action: () => void) {
+function afterPanels(action: () => void) {
   if (!panelPending()) return action();
   void storePanels().then((stored) => stored && action());
 }

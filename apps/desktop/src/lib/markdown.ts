@@ -9,7 +9,7 @@ import { parseTime, TIME_TOKEN } from "./videoTime";
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Longer formulas are shown as their source. */
-export const MAX_FORMULA = 2000;
+const MAX_FORMULA = 2000;
 
 // A formula that defines its own macros can expand into minutes of work or run out of memory.
 const MACROS = /\\(?:[egx]?def|let|futurelet|newcommand|renewcommand|providecommand|global)(?![a-zA-Z])/;

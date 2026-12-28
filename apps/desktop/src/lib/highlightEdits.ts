@@ -14,7 +14,7 @@ import { type Formatting, formattingSpans, shape } from "./markdown";
 import { TIME_TOKEN, parseTime } from "./videoTime";
 
 /** A highlight cut in two keeps its id on the first piece; the second gets a new one, and its note is a copy of the first one's. */
-export type Copy = { from: string; to: string };
+type Copy = { from: string; to: string };
 /**
  * `starts`: for a paint, where each painted piece starts in the text without marker syntax. `partial`: some of what was
  * asked for could not be highlighted and was left as it was.

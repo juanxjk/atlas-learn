@@ -4,7 +4,7 @@ import DOMPurify from "dompurify";
 import { loadExcalidraw } from "./load";
 
 /** Scenes bigger than this are shown as a note instead of a picture. */
-export const MAX_PREVIEW_BYTES = 1_000_000;
+const MAX_PREVIEW_BYTES = 1_000_000;
 
 /** What DOMPurify puts before every `id` and `name`, so none can shadow a page global. */
 const PREFIX = "user-content-";

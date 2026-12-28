@@ -5,7 +5,7 @@ import { ptBR } from "./i18n/pt-BR";
 
 import { detectLocale, rememberLocale, storedLocale, type Locale } from "./locale";
 
-export { LOCALES, type Locale } from "./locale";
+export type { Locale } from "./locale";
 
 const dictionaries: Record<Locale, Record<Entry, string>> = { en, "pt-BR": ptBR, es };
 

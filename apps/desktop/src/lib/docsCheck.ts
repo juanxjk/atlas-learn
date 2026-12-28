@@ -2,14 +2,14 @@
 // nothing private may slip in. Used by `docs.test.ts`.
 
 /** Words and shapes that show private notes, local places or contacts. Branch names are private too. */
-export const PRIVATE =
+const PRIVATE =
   /plans-[a-z]|\bdocumentation`? branch|\/Users\/|\/home\/|[A-Za-z]:\\+Users|\b(?:feat|fix|chore)\/[a-z]|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 
 /** Text allowed to match, per file, because it is meant to be there. */
-export const ALLOWED: Record<string, string[]> = {};
+const ALLOWED: Record<string, string[]> = {};
 
 /** The text without code fences and code spans, where brackets and paths are just characters. */
-export function withoutCode(source: string): string {
+function withoutCode(source: string): string {
   return source
     .replace(/^( {0,3})(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1\2[`~]*[ \t]*$|(?![\s\S]))/gm, "")
     .replace(/`[^`\n]*`/g, "");

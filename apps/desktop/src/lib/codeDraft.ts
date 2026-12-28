@@ -5,7 +5,7 @@ import type { Key } from "./i18n/en";
 
 export const MAX_FILES = 20;
 /** Characters, as `core` counts them. */
-export const MAX_FILE_NAME = 100;
+const MAX_FILE_NAME = 100;
 
 /** `id` follows a file through renames; it is not saved. */
 export type DraftFile = { id: number; name: string; content: string };

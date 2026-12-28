@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
+    "knip": "knip",
     "licenses:gen": "node scripts/licenses.mjs",
     "tauri": "tauri",
     "seed:refresh": "cargo run -q -p atlas-core --example refresh_seed"
@@ -46,6 +47,7 @@
     "eslint": "10.17.0",
     "eslint-plugin-svelte": "3.24.1",
     "jsdom": "^31.0.1",
+    "knip": "6.59.0",
     "prettier": "3.10.3",
     "prettier-plugin-svelte": "4.2.0",
     "svelte": "^5.60.2",
