@@ -125,5 +125,5 @@ The figures come from `profile_stats`, which opens every listed database **read-
 ## Planned
 
 - Planned: deleting a profile, and what protects against doing it by mistake (on the roadmap).
-- Planned: recording which app version last saved a profile (on the roadmap), and backups on a schedule. The backup format is not settled until the data format is, before the first release.
+- Planned: recording which app version last saved a profile (on the roadmap), and backups on a schedule.
 - Which profile the [MCP server](mcp.md) uses is its `--profile-id`, or the default profile. It cannot know which one the app has open, so every result names the profile.
