@@ -107,8 +107,9 @@
     let scene;
     try {
       scene = handle.scene();
-    } catch {
-      // Excalidraw is still starting: nothing has been drawn yet, so there is nothing to save.
+    } catch (e) {
+      // Usually Excalidraw is still starting. The details keep what was thrown, in case it is something else.
+      problem = { message: t("drawing.loading"), details: [String(e)] };
       return;
     }
     const unsupported = sceneProblem(scene);
