@@ -93,6 +93,9 @@ impl Db {
         now: i64,
     ) -> Result<i64> {
         let scene = crate::drawing::from_excalidraw_file(file).map_err(|list| {
+            if crate::drawing::reserved_field(file, &list) {
+                return Error::Rejected("this file has a reserved field name".into());
+            }
             Error::Invalid(list.into_iter().map(|why| format!("file: {why}")).collect())
         })?;
         self.create_drawing(topic, title, &scene, now)

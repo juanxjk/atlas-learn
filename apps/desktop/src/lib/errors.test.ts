@@ -57,6 +57,16 @@ describe("highlight note errors", () => {
   });
 });
 
+describe("a drawing file with a reserved field name", () => {
+  it("is explained in each language", () => {
+    const message = "this file has a reserved field name";
+    for (const locale of ["en", "pt-BR", "es"] as const) {
+      setLocale(locale);
+      expect(failure({ message, code: "rejected" }).message, locale).not.toBe(message);
+    }
+  });
+});
+
 describe("data of a newer version", () => {
   it("is refused in each language", () => {
     for (const locale of ["en", "pt-BR", "es"] as const) {

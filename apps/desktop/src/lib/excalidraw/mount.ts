@@ -13,16 +13,20 @@ export type EditorOptions = {
   initial?: { elements?: readonly unknown[]; viewBackgroundColor?: string; gridSize?: number | null };
   theme: "light" | "dark";
   langCode?: string;
+  /** Called for every change, the first time when the stored scene has loaded. Never before. */
   onChange: () => void;
+  /** The editor stopped on an error and is gone from the page. `scene()` throws from then on. */
+  onFail: (why: string) => void;
 };
 
 export type EditorHandle = {
+  /** What the canvas holds. Throws until the stored scene has loaded, and once the editor stopped. */
   scene(): SceneData;
   unmount(): void;
 };
 
 type Api = {
-  getAppState(): { viewBackgroundColor: string; gridSize: number | null };
+  getAppState(): { viewBackgroundColor: string; gridSize: number | null; isLoading: boolean };
   getSceneElements(): readonly unknown[];
   getSceneElementsIncludingDeleted(): readonly unknown[];
   updateScene(scene: { elements: readonly unknown[]; captureUpdate: unknown }): void;
@@ -38,7 +42,16 @@ export async function mountEditor(host: HTMLElement, options: EditorOptions): Pr
   let api: Api | null = null;
   // Before the root is created, so these listeners run ahead of React's on the same element.
   const unblockDrops = blockDrops(host);
-  const root = createRoot(host);
+  // Excalidraw has no error boundary: an error while drawing takes the whole editor out of the page, and its API
+  // then answers with an empty, loaded canvas.
+  let failed = false;
+  const root = createRoot(host, {
+    onUncaughtError: (error: unknown) => {
+      console.error(error);
+      failed = true;
+      options.onFail(String(error));
+    },
+  });
   const h = React.createElement;
   // A menu with only harmless items: no open, export, library or help links.
   const menu = h(ex.MainMenu, null, h(ex.MainMenu.DefaultItems.ClearCanvas), h(ex.MainMenu.DefaultItems.ToggleTheme));
@@ -80,8 +93,10 @@ export async function mountEditor(host: HTMLElement, options: EditorOptions): Pr
   root.render(h(ex.Excalidraw as never, props as never, menu));
   return {
     scene() {
-      if (!api) throw new Error("editor not ready");
-      const app = api.getAppState();
+      // Excalidraw hands over its API before it has loaded `initialData`: meanwhile the canvas is empty, or has
+      // the shapes and not yet the page settings. Saving that would lose what was stored.
+      const app = api?.getAppState();
+      if (failed || !api || !app || app.isLoading) throw new Error("editor not ready");
       return { elements: api.getSceneElements(), viewBackgroundColor: app.viewBackgroundColor, gridSize: app.gridSize };
     },
     unmount() {

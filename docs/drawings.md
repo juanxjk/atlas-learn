@@ -39,14 +39,15 @@ Added to version 1 on the same terms as challenges: an older app refuses the who
   "scene": "{\"elements\":[...],\"appState\":{\"viewBackgroundColor\":\"#ffffff\"}}" }
 ```
 
-A `.excalidraw` file can be imported from Browse. Only `elements`, `appState` and `files` are read from it, through the same checks, and the file name becomes the title.
+A `.excalidraw` file can be imported from Browse. Only `elements`, `appState` and `files` are read from it, through the same checks, and the file name becomes the title. A file refused for a reserved field name (`$serde_json::private::…`) says so, in the interface language.
 
 ## In the app
 
 - Browse lists drawings without their scene (the list query removes it in SQL). The scene is fetched when a drawing is opened, and a preview is drawn only when its card scrolls into view, one at a time.
 - Pasted pictures, embeds, `customData` and links are refused on paste, and unsupported elements are removed from the canvas as they appear (a drop cannot undo them). OS file drops are taken by Tauri before the page.
+- Excalidraw hands over its API before it has loaded the stored scene, so `mount.ts` gives no scene until it has, and Save waits for that. A stored scene that cannot be read is never saved over. Nor is anything saved once the editor stopped on an error (Excalidraw has no error boundary, and its API then answers with an empty canvas). A drawing that has not loaded after 20 seconds gets a message.
 - The editor is loaded on demand. Its menu has no open, export, library, help or AI items. Embeds, links, images and AI are turned off, and pasted pictures are refused.
-- Saving works like a note: validation, a new revision, and a stale save is refused. An unchanged save adds nothing. No autosave, because each save keeps a full copy.
+- Saving works like a note: validation, a new revision, and a stale save is refused. An unchanged save adds nothing; Excalidraw may itself change a scene on load (a `gridSize` of `null` becomes 20, invisible elements are dropped), and that counts as a change. No autosave, because each save keeps a full copy.
 - The preview is made with `exportToSvg` (`skipInliningFonts`), then sanitized: no scripts, styles, embedded pages, images or outside references.
 - Drawings are never drilled or examined. A re-imported drawing is counted as a duplicate (found in SQL, ignoring the key) but still added, like every other kind.
 - A save is checked before the write lock is taken. A stale save says the drawing changed and must be reopened.

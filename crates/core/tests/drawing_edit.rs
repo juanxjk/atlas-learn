@@ -167,3 +167,31 @@ fn refuses_hostile_or_wrong_files_and_stores_nothing() {
     assert!(db.import_excalidraw(topic, "x", &huge, NOW).is_err());
     assert_eq!(db.listed_items(topic).unwrap().len(), 0);
 }
+
+#[test]
+fn says_a_reserved_field_name_is_the_problem_not_the_json() {
+    let (mut db, topic) = setup();
+    const NAME: &str = "$serde_json::private::RawValue";
+    let shape = |tail: &str| {
+        format!(
+            r#"{{"type":"excalidraw","elements":[{{"id":"a","type":"rectangle","x":0,"y":0{tail}}}]}}"#
+        )
+    };
+    // First in an object, serde_json cannot read the file; later, it cannot read it back sorted.
+    for text in [
+        format!(r#"{{"{NAME}":1,"type":"excalidraw","elements":[]}}"#),
+        shape(&format!(r#","{NAME}":1"#)),
+        format!(r#"{{"type":"excalidraw","elements":[{{"{NAME}":1,"id":"a"}}]}}"#),
+    ] {
+        match db.import_excalidraw(topic, "x", &text, NOW) {
+            Err(Error::Rejected(why)) => assert_eq!(why, "this file has a reserved field name"),
+            other => panic!("{text}: {other:?}"),
+        }
+    }
+    // Broken JSON that mentions the name is still broken JSON.
+    match db.import_excalidraw(topic, "x", &format!(r#"{{"{NAME}""#), NOW) {
+        Err(Error::Invalid(list)) => assert!(list[0].starts_with("file: is not JSON"), "{list:?}"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(db.listed_items(topic).unwrap().len(), 0);
+}

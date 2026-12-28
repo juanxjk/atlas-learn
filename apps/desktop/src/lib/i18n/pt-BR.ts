@@ -605,6 +605,7 @@ export const ptBR: Record<Entry, string> = {
   "drawing.keys": "{keys} salva. Imagens, páginas incorporadas e links não são suportados.",
   "drawing.unreadable": "Não foi possível ler este desenho.",
   "drawing.startFailed": "O editor de desenhos não pôde iniciar.",
+  "drawing.crashed": "O editor de desenho parou de funcionar, por isso nada pode ser salvo a partir dele.",
   "drawing.noImages": "Imagens e páginas incorporadas não são suportadas. Exclua-as para salvar.",
   "drawing.noLinks": "Links não são suportados. Remova-os para salvar.",
   "drawing.preview": "Desenho: {title}",
@@ -680,6 +681,8 @@ export const ptBR: Record<Entry, string> = {
   "rejected.folderHasData": "Essa pasta já tem dados do Atlas Learn, então nada foi movido.",
   "rejected.drawingGone": "Este desenho não existe mais.",
   "rejected.notDrawing": "Este item não é um desenho.",
+  "rejected.reservedField":
+    "Este arquivo tem um nome de campo que o app não consegue guardar, por isso não foi importado.",
   "rejected.saveKinds": "Só cartões, questões e código podem ser salvos aqui.",
   "rejected.createKinds": "Só cartões e questões podem ser criados aqui.",
   "rejected.createCode": "Só código pode ser criado aqui.",
