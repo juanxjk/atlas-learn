@@ -115,7 +115,7 @@ Installers for Linux, Windows and macOS can also be built on GitHub: open Action
 ### Check your changes
 
 ```sh
-cd apps/desktop && pnpm format:check && pnpm lint && pnpm check && pnpm test   # interface
+cd apps/desktop && pnpm format:check && pnpm lint && pnpm knip && pnpm check && pnpm test   # interface
 cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # Rust, from the repository root
 ```
 

@@ -48,7 +48,7 @@ CI (`.github/workflows/checks.yml`) fails on each of these, except `cargo machet
 | --- | --- | --- | --- |
 | `pnpm format:check` (`pnpm format` rewrites) | `apps/desktop` | Formatting of the interface code: Prettier, 120 columns | `.prettierrc.json`, `.prettierignore` |
 | `pnpm lint` | `apps/desktop` | Likely bugs only, such as a promise nobody handles or raw HTML: ESLint | `eslint.config.js` |
-| `pnpm knip` | `apps/desktop` | Unused files, exports and packages: Knip | defaults |
+| `pnpm knip` | `apps/desktop` | Unused files, exports and packages: Knip. A second pass without the tests finds unused files, since one test reads every component | `knip.json` |
 | `pnpm check` | `apps/desktop` | Types, Svelte, unused variables and parameters | `tsconfig.json` |
 | `cargo fmt --check` | root | Formatting of the Rust code | defaults |
 | `cargo clippy --all-targets -- -D warnings` | root | Common Rust mistakes; also `unwrap` and `unsafe` without a `SAFETY:` comment in shipped code | the attribute at the top of each crate root |
@@ -63,6 +63,8 @@ cargo install --locked cargo-audit --version 0.23.0
 cargo install --locked cargo-machete --version 0.9.1   # 0.10.1 does not build with the pinned Rust
 ```
 
+- The repository-root `scripts/` are not covered by Prettier, ESLint or Knip.
+- A file only tests use is listed with `!` in `knip.json`.
 - A new lint rule or `eslint-disable` needs a reason: each disable says it after `--`.
 - `void call()` marks a promise that is deliberately not awaited, because the called function handles its own failure.
 - A new crate root needs the clippy attribute too; without it the two rules are silently off.
