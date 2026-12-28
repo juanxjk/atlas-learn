@@ -749,3 +749,30 @@ fn the_default_profile_of_a_new_install_refuses_an_import() {
     assert_eq!(error.code, "agents_disabled");
     assert!(call(&config, "t", "list_topics", None).is_ok());
 }
+
+#[test]
+fn a_profile_with_a_layout_of_its_own_is_refused_and_left_as_it_is() {
+    let s = scratch();
+    let db = Profiles::new(s.config.main_db.clone())
+        .unwrap()
+        .resolve_shared(s.config.profile_id.as_deref())
+        .unwrap()
+        .db;
+    let other = rusqlite::Connection::open(&db).unwrap();
+    other
+        .execute_batch("CREATE TRIGGER t AFTER INSERT ON items BEGIN DELETE FROM topics; END")
+        .unwrap();
+    let content = payload(&["Math"], json!([card("k", "f")]));
+    let refused = import(&s, content, json!({ "create_topics": true })).unwrap_err();
+    assert!(
+        refused.message.contains("not laid out"),
+        "{}",
+        refused.message
+    );
+    assert!(run(&s, "list_topics", json!({})).is_err());
+    assert!(tools::check_ready(&s.config).is_err());
+    let topics: i64 = other
+        .query_row("SELECT count(*) FROM topics", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(topics, 0);
+}

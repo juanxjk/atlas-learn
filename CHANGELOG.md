@@ -186,6 +186,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Security
 
+- AI agents connected directly (MCP) are refused a profile whose database is not laid out as the app writes it.
 - Opening a profile folder now refuses a database the app did not write, and copying a profile follows no links.
 - Content is shown without raw HTML, remote images or clickable links.
 - Crafted formulas and extreme nesting are shown as text instead of freezing the window.
