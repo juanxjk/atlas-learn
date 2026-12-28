@@ -155,6 +155,20 @@ describe("translated errors", () => {
     expect(failure({ message: "no such exam", code: "rejected" }).message).not.toBe("no such exam");
   });
 
+  it("writes the refusals about code items in every language", () => {
+    const refusals = [
+      "this code item no longer exists",
+      "this code item changed since you opened it; copy your text and open it again",
+      "only cards, questions and code can be saved here",
+    ];
+    for (const locale of ["pt-BR", "es"] as const) {
+      setLocale(locale);
+      for (const message of refusals) expect(failure({ message, code: "rejected" }).message).not.toBe(message);
+    }
+    setLocale("en");
+    expect(failure({ message: refusals[2], code: "rejected" }).message).toBe("Only cards, questions and code can be saved here.");
+  });
+
   it("tells a reply that is not JSON where it went wrong, in every language", () => {
     const params = { line: "2", column: "17" };
     for (const code of ["not_json", "not_json_chat"]) {

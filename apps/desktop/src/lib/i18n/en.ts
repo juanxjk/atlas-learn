@@ -647,7 +647,7 @@ export const en = {
   "rejected.folderHasData": "That folder already holds Atlas Learn data, so nothing was moved.",
   "rejected.drawingGone": "This drawing no longer exists.",
   "rejected.notDrawing": "This item is not a drawing.",
-  "rejected.saveKinds": "Only cards and questions can be saved here.",
+  "rejected.saveKinds": "Only cards, questions and code can be saved here.",
   "rejected.itemGone": "This item no longer exists.",
   "rejected.drawingChanged": "This drawing changed since you opened it. Close it and open it again.",
   "rejected.itemChanged": "This item changed since you opened it. Copy your text and open it again.",
