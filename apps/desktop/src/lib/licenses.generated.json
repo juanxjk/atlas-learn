@@ -2094,11 +2094,6 @@
   },
   {
    "name": "foldhash",
-   "version": "0.1.5",
-   "license": "Zlib"
-  },
-  {
-   "name": "foldhash",
    "version": "0.2.0",
    "license": "Zlib"
   },
@@ -2279,17 +2274,12 @@
   },
   {
    "name": "hashbrown",
-   "version": "0.15.5",
-   "license": "MIT OR Apache-2.0"
-  },
-  {
-   "name": "hashbrown",
    "version": "0.17.2",
    "license": "MIT OR Apache-2.0"
   },
   {
    "name": "hashlink",
-   "version": "0.10.0",
+   "version": "0.12.3",
    "license": "MIT OR Apache-2.0"
   },
   {
@@ -2584,7 +2574,7 @@
   },
   {
    "name": "libsqlite3-sys",
-   "version": "0.35.0",
+   "version": "0.39.1",
    "license": "MIT"
   },
   {
@@ -3108,8 +3098,13 @@
    "license": "MIT"
   },
   {
+   "name": "rsqlite-vfs",
+   "version": "0.2.0",
+   "license": "MIT"
+  },
+  {
    "name": "rusqlite",
-   "version": "0.37.0",
+   "version": "0.41.1",
    "license": "MIT"
   },
   {
@@ -3320,6 +3315,11 @@
   {
    "name": "soup3-sys",
    "version": "0.9.0",
+   "license": "MIT"
+  },
+  {
+   "name": "sqlite-wasm-rs",
+   "version": "0.6.3",
    "license": "MIT"
   },
   {

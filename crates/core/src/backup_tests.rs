@@ -348,14 +348,14 @@ fn what_a_zip_would_leave_out_or_refuse_is_treated_the_same_in_a_folder() {
 fn copying_and_checking_a_database_can_be_interrupted() {
     let base = std::env::temp_dir().join(format!("atlas-stop-{:016x}", rand::random::<u64>()));
     fs::create_dir_all(&base).unwrap();
-    let conn = Connection::open(base.join("from.db")).unwrap();
+    let mut conn = Connection::open(base.join("from.db")).unwrap();
     conn.execute_batch(
         "CREATE TABLE t (i INTEGER PRIMARY KEY, x TEXT);
          WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
          INSERT INTO t SELECT i, printf('%0100d', i) FROM n;",
     )
     .unwrap();
-    watch(&conn, &(std::sync::Arc::new(|| true) as Stop));
+    watch(&mut conn, &(std::sync::Arc::new(|| true) as Stop)).unwrap();
     let to = base.join("to.db").to_string_lossy().into_owned();
     for error in [
         conn.execute("VACUUM INTO ?1", [to]).map(drop),
@@ -368,6 +368,74 @@ fn copying_and_checking_a_database_can_be_interrupted() {
     }
     drop(conn);
     fs::remove_dir_all(base).unwrap();
+}
+
+/// A cancel asked between steps also ends a backup, so this looks at what ended it: only a
+/// statement that was stopped half way tells that its connection is watched.
+#[test]
+fn a_backup_stops_the_statement_that_is_running() {
+    let f = fixture("Work");
+    // Enough rows that copying and checking them both take many steps.
+    let mut db = crate::Db::open(&f.db()).unwrap();
+    let cards: Vec<_> = (0..300)
+        .map(|i| serde_json::json!({"type": "card", "front": format!("card {i}"), "back": "b"}))
+        .collect();
+    let content = serde_json::json!({"version": 1, "topic": ["T"], "items": cards});
+    let options = crate::db::ImportOptions {
+        create_topics: true,
+        update_existing: false,
+    };
+    db.import(&content.to_string(), "app", options, NOW)
+        .unwrap();
+    drop(db);
+    let source = f.store.source(&f.id, Limits::default()).unwrap();
+    let run = |name: &str, stop: &Stop| {
+        let working = f.out.join(name);
+        fs::create_dir(&working).unwrap();
+        write_backup(&source, &working, "0.1.0", NOW, Limits::default(), stop)
+    };
+    // The copy of the database: cancelled once the first check, before it starts, has passed.
+    let error = run("copy", &stop_after(1)).unwrap_err();
+    assert!(
+        matches!(&error, Error::Sql(e)
+            if e.sqlite_error_code() == Some(rusqlite::ErrorCode::OperationInterrupted)),
+        "{error}"
+    );
+    // The check of the copy: cancelled once the database has been copied.
+    let copied = f.out.join("check").join(FILES_DIR);
+    let stop: Stop = std::sync::Arc::new(move || copied.is_dir());
+    let error = run("check", &stop).unwrap_err();
+    // Not the answer of the next check between steps: the integrity check itself was cut off.
+    assert_eq!(error.to_string(), damaged().to_string());
+}
+
+/// A watch that cannot be set up is an error, never a connection that goes on unwatched. SQLite
+/// only refuses one when it is out of memory, and that limit is the whole process's, so the test
+/// runs itself again alone.
+#[test]
+fn a_watch_that_cannot_be_set_up_is_an_error() {
+    const ALONE: &str = "ATLAS_TEST_NO_MEMORY";
+    if std::env::var_os(ALONE).is_none() {
+        let name = std::thread::current().name().unwrap().to_owned();
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([name.as_str(), "--exact", "--nocapture"])
+            .env(ALONE, "1")
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success(), "{text}");
+        assert!(text.contains("1 passed"), "{text}");
+        return;
+    }
+    let mut conn = Connection::open_in_memory().unwrap();
+    conn.pragma_update(None, "hard_heap_limit", 1).unwrap();
+    let watched = watch(&mut conn, &(std::sync::Arc::new(|| true) as Stop));
+    assert!(
+        matches!(&watched, Err(Error::Sql(e))
+            if e.sqlite_error_code() == Some(rusqlite::ErrorCode::OutOfMemory)),
+        "{:?}",
+        watched.err()
+    );
 }
 
 /// Answers `true` from the `k`th time it is asked.

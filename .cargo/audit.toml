@@ -1,9 +1,3 @@
 # Advisories `cargo audit` does not fail on. Each one says why and what removes it.
 [advisories]
-ignore = [
-    # RUSTSEC-2026-0459 (medium), the SQLite bundled by `libsqlite3-sys` 0.35: a crafted database and `-wal` file
-    # opened together can make queries return stale memory of the app. NOT ruled out here: a restored backup or an
-    # added profile folder can bring both files, and this was not tested. It stays ignored until `rusqlite` moves to
-    # 0.41 (SQLite 3.54), which is a separate change with a database review. Remove this entry with that update.
-    "RUSTSEC-2026-0459",
-]
+ignore = []

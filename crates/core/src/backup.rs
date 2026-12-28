@@ -97,10 +97,12 @@ pub fn cancelled_or(error: Error, stop: &Stop, made: &Path) -> Error {
     }
 }
 
-/// Makes a statement of `conn` end with an error soon after `stop` says so.
-fn watch(conn: &Connection, stop: &Stop) {
+/// Makes a statement of `conn` end with an error soon after `stop` says so. An error here must
+/// end the work: a long statement could not be stopped, and the connection must not be used again.
+fn watch(conn: &mut Connection, stop: &Stop) -> Result<()> {
     let stop = stop.clone();
-    conn.progress_handler(STEPS, Some(move || stop()));
+    conn.progress_handler(STEPS, Some(move || stop()))?;
+    Ok(())
 }
 
 /// The same limits for writing and reading: the app never writes what it would refuse to restore.
@@ -495,8 +497,8 @@ fn write_backup(
         .to_str()
         .ok_or_else(|| Error::Rejected("the folder path is not valid text".into()))?;
     // The database first, so the files are never older than the rows that name them.
-    let from = read_only(&profile_folder::db_path(&source.folder))?;
-    watch(&from, stop);
+    let mut from = read_only(&profile_folder::db_path(&source.folder))?;
+    watch(&mut from, stop)?;
     from.execute("VACUUM INTO ?1", [target])
         .map_err(copy_failed)?;
     drop(from);
@@ -518,7 +520,7 @@ fn write_backup(
         // not test `CHECK` rules in an integrity check on a read-only connection.
         let mut copy = Connection::open_with_flags(&db, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         copy.execute_batch("PRAGMA trusted_schema = OFF;")?;
-        watch(&copy, stop);
+        watch(&mut copy, stop)?;
         // What restore would refuse is refused now, while there is still a profile to fix.
         crate::schema_check::check(&copy).map_err(|e| match e {
             Error::Rejected(_) => Error::Rejected(
