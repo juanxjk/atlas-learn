@@ -376,9 +376,18 @@ fn copying_and_checking_a_database_can_be_interrupted() {
 fn a_backup_stops_the_statement_that_is_running() {
     let f = fixture("Work");
     // Enough rows that copying and checking them both take many steps.
-    for i in 0..300 {
-        add(&f.db(), &format!("card {i}"));
-    }
+    let mut db = crate::Db::open(&f.db()).unwrap();
+    let cards: Vec<_> = (0..300)
+        .map(|i| serde_json::json!({"type": "card", "front": format!("card {i}"), "back": "b"}))
+        .collect();
+    let content = serde_json::json!({"version": 1, "topic": ["T"], "items": cards});
+    let options = crate::db::ImportOptions {
+        create_topics: true,
+        update_existing: false,
+    };
+    db.import(&content.to_string(), "app", options, NOW)
+        .unwrap();
+    drop(db);
     let source = f.store.source(&f.id, Limits::default()).unwrap();
     let run = |name: &str, stop: &Stop| {
         let working = f.out.join(name);
@@ -396,7 +405,8 @@ fn a_backup_stops_the_statement_that_is_running() {
     let copied = f.out.join("check").join(FILES_DIR);
     let stop: Stop = std::sync::Arc::new(move || copied.is_dir());
     let error = run("check", &stop).unwrap_err();
-    assert_ne!(error.to_string(), CANCELLED);
+    // Not the answer of the next check between steps: the integrity check itself was cut off.
+    assert_eq!(error.to_string(), damaged().to_string());
 }
 
 /// A watch that cannot be set up is an error, never a connection that goes on unwatched. SQLite

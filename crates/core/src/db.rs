@@ -1053,6 +1053,18 @@ fn similar_paths(conn: &Connection, wanted: &[String]) -> Result<Vec<String>> {
 mod tests {
     use super::*;
 
+    /// Older SQLite can return stale memory when a database and its `-wal` disagree on the page
+    /// size (CVE-2026-119375), and the app opens both from elsewhere. A build that links the
+    /// system's SQLite instead of the bundled one must not be older either.
+    #[test]
+    fn sqlite_has_the_wal_page_size_fix() {
+        assert!(
+            rusqlite::version_number() >= 3_054_000,
+            "{}",
+            rusqlite::version()
+        );
+    }
+
     #[test]
     fn the_bundled_sqlite_counts_text_bytes_with_octet_length() {
         let db = Db::in_memory().unwrap();
