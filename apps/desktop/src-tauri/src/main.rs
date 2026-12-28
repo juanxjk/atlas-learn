@@ -1,5 +1,10 @@
 // Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// Not for tests: shipped code handles an error or says why it cannot happen, and every `unsafe` says why it is safe.
+#![cfg_attr(
+    not(test),
+    warn(clippy::unwrap_used, clippy::undocumented_unsafe_blocks)
+)]
 
 mod backup;
 #[cfg(debug_assertions)]

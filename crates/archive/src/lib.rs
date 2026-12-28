@@ -2,6 +2,12 @@
 //!
 //! No network code. `atlas-core` and the MCP server do not depend on this crate.
 
+// Not for tests: shipped code handles an error or says why it cannot happen, and every `unsafe` says why it is safe.
+#![cfg_attr(
+    not(test),
+    warn(clippy::unwrap_used, clippy::undocumented_unsafe_blocks)
+)]
+
 mod pack;
 mod unpack;
 

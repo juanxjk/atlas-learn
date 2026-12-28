@@ -5,6 +5,12 @@
 //! Protocol messages go to stdout; this crate prints nothing else there. Problems go to stderr
 //! as fixed texts, never as study content.
 
+// Not for tests: shipped code handles an error or says why it cannot happen, and every `unsafe` says why it is safe.
+#![cfg_attr(
+    not(test),
+    warn(clippy::unwrap_used, clippy::undocumented_unsafe_blocks)
+)]
+
 mod format_info;
 mod server;
 pub mod tools;

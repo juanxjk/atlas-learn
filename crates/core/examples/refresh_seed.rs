@@ -3,6 +3,12 @@
 //! database the app would use (`ATLAS_LEARN_DB`, or the real one). The old file is renamed,
 //! not deleted.
 
+// Not for tests: shipped code handles an error or says why it cannot happen, and every `unsafe` says why it is safe.
+#![cfg_attr(
+    not(test),
+    warn(clippy::unwrap_used, clippy::undocumented_unsafe_blocks)
+)]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;

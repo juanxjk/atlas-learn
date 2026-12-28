@@ -6,6 +6,12 @@
 //! answer, and passes the allow-list in `http.rs`; the text of an error is never kept, so every failure is one of a few
 //! fixed kinds.
 
+// Not for tests: shipped code handles an error or says why it cannot happen, and every `unsafe` says why it is safe.
+#![cfg_attr(
+    not(test),
+    warn(clippy::unwrap_used, clippy::undocumented_unsafe_blocks)
+)]
+
 pub mod fetch;
 mod http;
 pub mod link;
