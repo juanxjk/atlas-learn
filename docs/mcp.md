@@ -56,4 +56,4 @@ Agents have no backup or restore tool: it would need file paths, and restoring c
 
 ## Planned
 
-Planned: HTTP transport; trash for single items; approval inbox; MCP resources and prompts; code and drawings through MCP; refusing to write while a different profile is open.
+Planned: HTTP transport; moving single items to the Trash through MCP; approval inbox; MCP resources and prompts; code and drawings through MCP; refusing to write while a different profile is open.
