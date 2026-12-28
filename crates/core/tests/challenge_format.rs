@@ -250,3 +250,35 @@ fn the_list_of_problems_is_capped() {
     let item = with("/tests/0/args", json!(args));
     assert_eq!(errors(&item), "items[0].tests[0].args: needs 1 to 6 values");
 }
+
+/// serde_json reads an object that starts with this name as raw JSON. Stored objects have their
+/// names sorted, which would put it first, and the item could not be read again.
+#[test]
+fn refuses_an_object_name_that_would_not_read_back() {
+    let item = with("/tests/0/args", json!(["HERE"]));
+    let good = payload(&item);
+    // Written by hand: `json!` would sort the name to the front.
+    let bad = good.replace(
+        r#""HERE""#,
+        r#"{"a":1,"$serde_json::private::RawValue":"x"}"#,
+    );
+    let mut db = Db::in_memory().unwrap();
+    db.import(&good, "t", CREATE, NOW).unwrap();
+    let limits = atlas_core::export::Limits {
+        max_items: 500,
+        max_bytes: 5_000_000,
+    };
+    let stored = |db: &Db| format!("{:?}", db.export_payloads(limits).unwrap());
+    let before = stored(&db);
+    let update = ImportOptions {
+        create_topics: true,
+        update_existing: true,
+    };
+    match db.import(&bad, "t", update, NOW) {
+        Err(Error::Invalid(list)) => {
+            assert!(list.join("; ").contains("reserved name"), "{list:?}")
+        }
+        other => panic!("expected invalid, got {other:?}"),
+    }
+    assert_eq!(stored(&db), before);
+}

@@ -186,6 +186,8 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Security
 
+- A crafted import, agent message, shared study, backup or profile folder can no longer crash the app with deeply nested data.
+- A reserved object key in a challenge test, drawing or profile file can no longer leave it unreadable.
 - AI agents connected directly (MCP) are refused a profile whose database is not laid out as the app writes it.
 - Opening a profile folder now refuses a database the app did not write, and copying a profile follows no links.
 - Content is shown without raw HTML, remote images or clickable links.
