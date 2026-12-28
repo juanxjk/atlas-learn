@@ -40,6 +40,35 @@ We do not plan to swap Rust code into a running app. Tools such as [`hot-lib-rel
 - Keep the logic in the `core` crate and test it without opening the app.
 - Use [`bacon`](https://github.com/Canop/bacon) to rerun tests on save.
 
+## Code checks
+
+CI (`.github/workflows/checks.yml`) fails on each of these, except `cargo machete`.
+
+| Command | Where | Finds | Configured in |
+| --- | --- | --- | --- |
+| `pnpm format:check` (`pnpm format` rewrites) | `apps/desktop` | Formatting of the interface code: Prettier, 120 columns | `.prettierrc.json`, `.prettierignore` |
+| `pnpm lint` | `apps/desktop` | Likely bugs only, such as a promise nobody handles or raw HTML: ESLint | `eslint.config.js` |
+| `pnpm knip` | `apps/desktop` | Unused files, exports and packages: Knip | defaults |
+| `pnpm check` | `apps/desktop` | Types, Svelte, unused variables and parameters | `tsconfig.json` |
+| `cargo fmt --check` | root | Formatting of the Rust code | defaults |
+| `cargo clippy --all-targets -- -D warnings` | root | Common Rust mistakes; also `unwrap` and `unsafe` without a `SAFETY:` comment in shipped code | the attribute at the top of each crate root |
+| `pnpm audit` | `apps/desktop` | Published flaws in npm packages | |
+| `cargo audit` | root | Published flaws in Rust crates | `.cargo/audit.toml` |
+| `cargo machete` | root, by hand | Rust dependencies no code names | `package.metadata.cargo-machete` |
+
+The two Rust tools are not part of the toolchain. Install the versions used here:
+
+```sh
+cargo install --locked cargo-audit --version 0.23.0
+cargo install --locked cargo-machete --version 0.9.1   # 0.10.1 does not build with the pinned Rust
+```
+
+- A new lint rule or `eslint-disable` needs a reason: each disable says it after `--`.
+- `void call()` marks a promise that is deliberately not awaited, because the called function handles its own failure.
+- A new crate root needs the clippy attribute too; without it the two rules are silently off.
+- An advisory that cannot be fixed yet is listed in `.cargo/audit.toml` with its reason and what would remove it. `cargo audit` only warns about unmaintained and yanked crates.
+- Commits that only reformat are listed in `.git-blame-ignore-revs`. GitHub reads it; locally run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
+
 ## Refreshing the example data
 
 In `apps/desktop`, with the app closed and agents that use the [MCP server](mcp.md) stopped:

@@ -43,5 +43,5 @@ fn rename_topic(app: State<App>, topic: i64, name: String) -> Reply<()> {
 
 ## 5. Check
 
-- `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked`, `pnpm check`.
+- `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked`, `pnpm format:check`, `pnpm lint`, `pnpm check`.
 - In the real app (`run-app`), call it from the interface, once with good input and once with bad input that shows the error. A mocked `invoke` in a browser does not test the wiring (`verify-ui`).

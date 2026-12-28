@@ -19,10 +19,12 @@ For contributors and maintainers. The template is `.github/pull_request_template
 The same set as CI (`.github/workflows/checks.yml`):
 
 ```sh
-cd apps/desktop && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build && cd ../..
+cd apps/desktop && pnpm install --frozen-lockfile && pnpm format:check && pnpm lint && pnpm knip && pnpm check && pnpm test && pnpm build && cd ../..
 cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
+cargo audit
+cd apps/desktop && pnpm audit && cd ../..
 ```
 
 If something fails, fix it in a new commit and rerun. Never open the PR with a red check. If a check cannot run, say which and why under "How it was tested".

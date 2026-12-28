@@ -58,4 +58,4 @@ A new screen or a feature people use needs a help article in all three languages
 
 A component that edits text sets `unsaved.dirty` while its content differs from what it opened with, and clears `dirty` and `pending` when it closes (see `NoteEditor.svelte`). Navigation that could lose edits goes through `leave(() => ...)` from `unsaved.svelte.ts`; `App.svelte` shows the "Discard unsaved changes?" prompt.
 
-Then run `pnpm check`, `pnpm test`, `pnpm build` and the `verify-ui` skill. In `verify-ui`, look at the screen in all three languages (the picker is in the sidebar): longer texts must not break the layout.
+Then run `pnpm format`, `pnpm lint`, `pnpm knip`, `pnpm check`, `pnpm test`, `pnpm build` and the `verify-ui` skill. In `verify-ui`, look at the screen in all three languages (the picker is in the sidebar): longer texts must not break the layout.

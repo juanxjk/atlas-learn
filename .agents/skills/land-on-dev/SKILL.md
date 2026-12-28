@@ -33,13 +33,15 @@ If it prints a commit, do not report the branch as landed: tell the user (see `s
 
 ## 3. Run the full CI set on the merged result
 
-The same commands as `.github/workflows/checks.yml`, on `dev` after the merge:
+The same commands as `.github/workflows/checks.yml`, on `dev` after the merge (`cargo audit` needs its tool: `docs/development.md`, "Code checks"):
 
 ```sh
-cd apps/desktop && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build && cd ../..
+cd apps/desktop && pnpm install --frozen-lockfile && pnpm format:check && pnpm lint && pnpm knip && pnpm check && pnpm test && pnpm build && cd ../..
 cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
+cargo audit
+cd apps/desktop && pnpm audit && cd ../..
 ```
 
 A green feature branch does not prove the merge is green. If anything fails, fix it on a new commit (not by rewriting the merge) and rerun all of it.
