@@ -36,15 +36,6 @@ function changed(text: string, ...had: string[]) {
   return text.trim() !== "" && !had.some((h) => lines(h) === lines(text));
 }
 
-/** If the check itself fails, the reader is asked rather than the text dropped. */
-function safeLosses(): Loss[] {
-  try {
-    return losses();
-  } catch {
-    return ["editor"];
-  }
-}
-
 export function closeRequested(event: { preventDefault(): void }): void | Promise<void> {
   closing.error = "";
   const ask = () => {

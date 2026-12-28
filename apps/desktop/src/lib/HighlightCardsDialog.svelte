@@ -1,7 +1,7 @@
 <script lang="ts">
   import Layers from "@lucide/svelte/icons/layers";
   import { onMount } from "svelte";
-  import { failure, type HighlightStatus } from "./api";
+  import { failure } from "./api";
   import { useApi } from "./context";
   import FormulaText from "./FormulaText.svelte";
   import { escapeMarkdown, sourceFront } from "./escapeMarkdown";

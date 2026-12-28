@@ -3,7 +3,6 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "./i18n.svelte";
 import VideoPlayer from "./VideoPlayer.svelte";
-import { profiles } from "./profiles.svelte";
 import { forgetPositions } from "./videoPosition";
 import { PLAYER_ORIGIN } from "./videoPlayer";
 

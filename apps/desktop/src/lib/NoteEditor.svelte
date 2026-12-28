@@ -12,7 +12,7 @@
   import { onDestroy } from "svelte";
   import { failure, type Failure } from "./api";
   import { useApi } from "./context";
-  import { i18n, t } from "./i18n.svelte";
+  import { t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
   import CodeEditor from "./CodeEditor.svelte";
   import NoteHighlights from "./NoteHighlights.svelte";

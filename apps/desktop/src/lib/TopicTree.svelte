@@ -91,11 +91,6 @@
     treeUi.moving = null;
   }
 
-  function choose(mode: "move" | "merge" | "delete", topic: Topic) {
-    closeTreeUi();
-    act(mode, topic);
-  }
-
   const row = (id: number) => document.querySelector<HTMLElement>(`[data-topic="${id}"]`);
 
   /** Opens the menu of a topic at the pointer, or under its row when there is none (the keyboard). */

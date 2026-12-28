@@ -238,7 +238,6 @@
   } | null>(null);
   let draft = $state("");
   let pickingColor = $state(false);
-  let colorBox = $state<HTMLElement>();
   // What the last change replaced, kept for ten seconds so Undo can put it back.
   // `label` says what the change did, when it says more than the kind.
   let undo = $state<{
@@ -1368,7 +1367,7 @@
 <div class="mt-2" class:hl-readonly={readonly} bind:this={root}>
   {#if !readonly}
     <div class="mb-2 flex flex-wrap items-center gap-2">
-      <div class="relative inline-flex" bind:this={colorBox}>
+      <div class="relative inline-flex">
         <button
           class="btn !gap-1 !rounded-r-none !px-2 !py-1.5"
           class:active={defaultColor.marker}
