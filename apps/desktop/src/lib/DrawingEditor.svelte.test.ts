@@ -85,6 +85,40 @@ describe("DrawingEditor", () => {
     expect(close).toHaveBeenCalledWith(true);
   });
 
+  it("saves nothing once the editor stopped", async () => {
+    const { target } = await open(stored);
+    load(loaded([shape]));
+    scene = loaded([]);
+    options!.onFail("boom");
+    flushSync();
+    expect(target.querySelector('[role="alert"]')).not.toBeNull();
+    expect(button(target).disabled).toBe(true);
+    await chord();
+    expect(api.updateDrawing).not.toHaveBeenCalled();
+  });
+
+  it("says so when a drawing never loads, and takes the warning back if it does", async () => {
+    vi.useFakeTimers();
+    try {
+      const target = document.body.appendChild(document.createElement("div"));
+      mounted.push(mount(DrawingEditor, { target, props: { topic: 1, drawing: stored, close: vi.fn() } }));
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(target.querySelector('[role="alert"]')).not.toBeNull();
+      expect(button(target).disabled).toBe(true);
+      load(loaded([shape]));
+      expect(target.querySelector('[role="alert"]')).toBeNull();
+      expect(button(target).disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("offers no Save when the editor cannot start", async () => {
+    mountEditor.mockRejectedValueOnce(new Error("no chunk"));
+    const { target } = await open(stored);
+    expect(button(target).disabled).toBe(true);
+  });
+
   it("saves a drawing the reader emptied", async () => {
     const { target } = await open(stored);
     load(loaded([shape]));

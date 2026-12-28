@@ -53,6 +53,7 @@ async function samples(initial: EditorOptions["initial"]) {
     initial,
     theme: "light",
     onChange: () => loaded++,
+    onFail: () => {},
   });
   const seen = [read()];
   for (let turn = 0; turn < 2000 && !(loaded && turn > 100); turn++) {
@@ -83,5 +84,30 @@ describe("mountEditor", () => {
     press("Delete");
     await new Promise((done) => setTimeout(done, 50));
     expect(read()).toBe("0 #ff0000 40");
+  }, 30_000);
+});
+
+describe("mountEditor, when the editor stops", () => {
+  it("hands out no scene and says so, so an emptied canvas is not saved", async () => {
+    // A scene the core accepts and Excalidraw cannot draw: the frame's name is not text. It is far below the
+    // view, so the drawing loads and the editor stops only when the reader gets there.
+    const frame = { type: "frame", id: "f", x: 0, y: 100_000, width: 100, height: 100, name: {} };
+    let failed = 0;
+    let loaded = false;
+    handle = await mountEditor(document.body.appendChild(document.createElement("div")), {
+      initial: { elements: [...stored!.elements!, frame] },
+      theme: "light",
+      onChange: () => (loaded = true),
+      onFail: () => failed++,
+    });
+    for (let turn = 0; turn < 2000 && !loaded; turn++) await new Promise<void>((done) => setImmediate(done));
+    expect(handle.scene().elements).toHaveLength(2);
+    // Scrolls down to the frame.
+    document
+      .querySelector("canvas.interactive")!
+      .dispatchEvent(new WheelEvent("wheel", { deltaY: 100_000, bubbles: true, cancelable: true }));
+    await new Promise((done) => setTimeout(done, 200));
+    expect(failed).toBe(1);
+    expect(read()).toBe("not ready");
   }, 30_000);
 });

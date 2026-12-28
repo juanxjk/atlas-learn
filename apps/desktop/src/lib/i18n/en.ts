@@ -600,6 +600,7 @@ export const en = {
   "drawing.keys": "{keys} saves. Images, embedded pages and links are not supported.",
   "drawing.unreadable": "This drawing could not be read.",
   "drawing.startFailed": "The drawing editor could not start.",
+  "drawing.crashed": "The drawing editor stopped working, so nothing can be saved from it.",
   "drawing.noImages": "Images and embedded pages are not supported. Delete them to save.",
   "drawing.noLinks": "Links are not supported. Remove them to save.",
   "drawing.preview": "Drawing: {title}",

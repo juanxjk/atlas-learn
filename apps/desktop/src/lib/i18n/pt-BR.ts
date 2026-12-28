@@ -605,6 +605,7 @@ export const ptBR: Record<Entry, string> = {
   "drawing.keys": "{keys} salva. Imagens, páginas incorporadas e links não são suportados.",
   "drawing.unreadable": "Não foi possível ler este desenho.",
   "drawing.startFailed": "O editor de desenhos não pôde iniciar.",
+  "drawing.crashed": "O editor de desenho parou de funcionar, por isso nada pode ser salvo a partir dele.",
   "drawing.noImages": "Imagens e páginas incorporadas não são suportadas. Exclua-as para salvar.",
   "drawing.noLinks": "Links não são suportados. Remova-os para salvar.",
   "drawing.preview": "Desenho: {title}",

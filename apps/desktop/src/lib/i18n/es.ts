@@ -604,6 +604,7 @@ export const es: Record<Entry, string> = {
   "drawing.keys": "{keys} guarda. Las imágenes, las páginas incrustadas y los enlaces no son compatibles.",
   "drawing.unreadable": "No se pudo leer este dibujo.",
   "drawing.startFailed": "No se pudo iniciar el editor de dibujos.",
+  "drawing.crashed": "El editor de dibujo dejó de funcionar, así que no se puede guardar nada desde él.",
   "drawing.noImages": "Las imágenes y las páginas incrustadas no son compatibles. Elimínalas para guardar.",
   "drawing.noLinks": "Los enlaces no son compatibles. Quítalos para guardar.",
   "drawing.preview": "Dibujo: {title}",

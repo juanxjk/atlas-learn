@@ -28,8 +28,10 @@
   let busy = $state(false);
   /** Until the stored scene is in the editor, which is after `mountEditor` resolves. */
   let loading = $state(true);
-  /** The stored scene cannot be opened: saving would put an empty canvas over it. */
-  let unreadable = $state(false);
+  /** The stored scene cannot be opened, or the editor stopped: saving would put an empty canvas over it. */
+  let broken = $state(false);
+  /** How long the editor may take before the reader is told. It can still load after that. */
+  const SLOW_MS = 20_000;
   let host: HTMLElement;
   let handle: EditorHandle | null = null;
   /** What the canvas held once it had loaded; `null` until then. */
@@ -57,11 +59,16 @@
         };
       } catch {
         problem = { message: t("drawing.unreadable"), details: [] };
-        unreadable = true;
+        broken = true;
         loading = false;
       }
     }
-    const opening = unreadable
+    // Excalidraw says nothing when it cannot load a scene: it stays loading. Nothing is saved meanwhile.
+    const slow = setTimeout(() => {
+      if (loading && !broken)
+        problem = { message: t(start ? "drawing.unreadable" : "drawing.startFailed"), details: [] };
+    }, SLOW_MS);
+    const opening = broken
       ? null
       : mountEditor(host, {
           initial,
@@ -79,6 +86,11 @@
             if (baseline === null) baseline = now;
             else changed = now !== baseline;
           },
+          onFail: (why) => {
+            broken = true;
+            loading = false;
+            problem = { message: t("drawing.crashed"), details: [why] };
+          },
         });
     opening?.then(
       (h) => {
@@ -86,12 +98,14 @@
         else handle = h;
       },
       (e) => {
+        broken = true;
         loading = false;
         problem = { message: t("drawing.startFailed"), details: [String(e)] };
       },
     );
     return () => {
       gone = true;
+      clearTimeout(slow);
       handle?.unmount();
       unsaved.dirty = false;
       unsaved.pending = null;
@@ -113,7 +127,7 @@
   onDestroy(() => (left = true));
 
   async function save() {
-    if (busy || !handle) return;
+    if (busy || broken || !handle) return;
     problem = null;
     let scene;
     try {
@@ -166,7 +180,7 @@
     <button
       class="btn-primary"
       onclick={save}
-      disabled={busy || loading || unreadable}
+      disabled={busy || loading || broken}
       aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}
     >
       <Save size={16} />
