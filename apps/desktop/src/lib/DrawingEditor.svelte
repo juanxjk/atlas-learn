@@ -104,7 +104,13 @@
   async function save() {
     if (busy || !handle) return;
     problem = null;
-    const scene = handle.scene();
+    let scene;
+    try {
+      scene = handle.scene();
+    } catch {
+      // Excalidraw is still starting: nothing has been drawn yet, so there is nothing to save.
+      return;
+    }
     const unsupported = sceneProblem(scene);
     if (unsupported) {
       problem = { message: unsupported, details: [] };
