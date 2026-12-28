@@ -78,7 +78,7 @@
             if (!handle) return;
             if (loading) {
               loading = false;
-              // What an early Cmd+S said no longer holds.
+              // What was said about a slow load no longer holds.
               problem = null;
             }
             const now = sceneSignature(handle.scene());
@@ -127,13 +127,14 @@
   onDestroy(() => (left = true));
 
   async function save() {
-    if (busy || broken || !handle) return;
+    // While it loads the page already says so, or says what went wrong: an early Cmd+S changes neither.
+    if (busy || broken || loading || !handle) return;
     problem = null;
     let scene;
     try {
       scene = handle.scene();
     } catch (e) {
-      // Usually Excalidraw is still loading. The details keep what was thrown, in case it is something else.
+      // The details keep what was thrown.
       problem = { message: t("drawing.loading"), details: [String(e)] };
       return;
     }

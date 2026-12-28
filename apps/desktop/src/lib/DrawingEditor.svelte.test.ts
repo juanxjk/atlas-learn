@@ -105,6 +105,11 @@ describe("DrawingEditor", () => {
       await vi.advanceTimersByTimeAsync(20_000);
       expect(target.querySelector('[role="alert"]')).not.toBeNull();
       expect(button(target).disabled).toBe(true);
+      const said = target.querySelector('[role="alert"]')!.textContent;
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, cancelable: true }));
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", metaKey: true, cancelable: true }));
+      flushSync();
+      expect(target.querySelector('[role="alert"]')!.textContent).toBe(said);
       load(loaded([shape]));
       expect(target.querySelector('[role="alert"]')).toBeNull();
       expect(button(target).disabled).toBe(false);
