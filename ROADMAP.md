@@ -25,7 +25,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Create cards and questions by hand
 - [x] A warning before leaving an exam in progress
 - [x] Highlighting a whole paragraph selected with a double or triple click works, also next to code or formulas
-- [ ] Automatic checks of code format, common mistakes and known flaws in dependencies
+- [x] Automatic checks of code format, common mistakes and known flaws in dependencies
 
 ## Version 0.1.1
 
