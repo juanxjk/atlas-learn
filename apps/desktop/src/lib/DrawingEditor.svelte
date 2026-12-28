@@ -26,7 +26,10 @@
   let title = $state(start?.title ?? "");
   let problem = $state<Failure | null>(null);
   let busy = $state(false);
+  /** Until the stored scene is in the editor, which is after `mountEditor` resolves. */
   let loading = $state(true);
+  /** The stored scene cannot be opened: saving would put an empty canvas over it. */
+  let unreadable = $state(false);
   let host: HTMLElement;
   let handle: EditorHandle | null = null;
   /** What the canvas held once it had loaded; `null` until then. */
@@ -46,6 +49,7 @@
     if (start) {
       try {
         const parsed = JSON.parse(start.scene);
+        if (!Array.isArray(parsed.elements)) throw new Error("no elements");
         initial = {
           elements: parsed.elements,
           viewBackgroundColor: parsed.appState?.viewBackgroundColor,
@@ -53,26 +57,33 @@
         };
       } catch {
         problem = { message: t("drawing.unreadable"), details: [] };
+        unreadable = true;
+        loading = false;
       }
     }
-    mountEditor(host, {
-      initial,
-      theme: isDark() ? "dark" : "light",
-      langCode: i18n.locale === "en" ? "en" : i18n.locale === "pt-BR" ? "pt-BR" : "es-ES",
-      onChange: () => {
-        if (!handle) return;
-        const now = sceneSignature(handle.scene());
-        // The first change is the editor loading, not the reader editing.
-        if (baseline === null) baseline = now;
-        else changed = now !== baseline;
-      },
-    }).then(
+    const opening = unreadable
+      ? null
+      : mountEditor(host, {
+          initial,
+          theme: isDark() ? "dark" : "light",
+          langCode: i18n.locale === "en" ? "en" : i18n.locale === "pt-BR" ? "pt-BR" : "es-ES",
+          onChange: () => {
+            if (!handle) return;
+            if (loading) {
+              loading = false;
+              // What an early Cmd+S said no longer holds.
+              problem = null;
+            }
+            const now = sceneSignature(handle.scene());
+            // The first change is the editor loading, not the reader editing.
+            if (baseline === null) baseline = now;
+            else changed = now !== baseline;
+          },
+        });
+    opening?.then(
       (h) => {
         if (gone) h.unmount();
-        else {
-          handle = h;
-          loading = false;
-        }
+        else handle = h;
       },
       (e) => {
         loading = false;
@@ -108,7 +119,7 @@
     try {
       scene = handle.scene();
     } catch (e) {
-      // Usually Excalidraw is still starting. The details keep what was thrown, in case it is something else.
+      // Usually Excalidraw is still loading. The details keep what was thrown, in case it is something else.
       problem = { message: t("drawing.loading"), details: [String(e)] };
       return;
     }
@@ -155,7 +166,7 @@
     <button
       class="btn-primary"
       onclick={save}
-      disabled={busy || loading}
+      disabled={busy || loading || unreadable}
       aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}
     >
       <Save size={16} />

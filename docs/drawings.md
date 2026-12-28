@@ -45,6 +45,7 @@ A `.excalidraw` file can be imported from Browse. Only `elements`, `appState` an
 
 - Browse lists drawings without their scene (the list query removes it in SQL). The scene is fetched when a drawing is opened, and a preview is drawn only when its card scrolls into view, one at a time.
 - Pasted pictures, embeds, `customData` and links are refused on paste, and unsupported elements are removed from the canvas as they appear (a drop cannot undo them). OS file drops are taken by Tauri before the page.
+- Excalidraw hands over its API before it has loaded the stored scene, so `mount.ts` gives no scene until it has, and Save waits for that. A stored scene that cannot be read is never saved over.
 - The editor is loaded on demand. Its menu has no open, export, library, help or AI items. Embeds, links, images and AI are turned off, and pasted pictures are refused.
 - Saving works like a note: validation, a new revision, and a stale save is refused. An unchanged save adds nothing. No autosave, because each save keeps a full copy.
 - The preview is made with `exportToSvg` (`skipInliningFonts`), then sanitized: no scripts, styles, embedded pages, images or outside references.

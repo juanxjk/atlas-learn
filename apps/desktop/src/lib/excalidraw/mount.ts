@@ -13,16 +13,18 @@ export type EditorOptions = {
   initial?: { elements?: readonly unknown[]; viewBackgroundColor?: string; gridSize?: number | null };
   theme: "light" | "dark";
   langCode?: string;
+  /** Called for every change, the first time when the stored scene has loaded. Never before. */
   onChange: () => void;
 };
 
 export type EditorHandle = {
+  /** What the canvas holds. Throws until the stored scene has loaded. */
   scene(): SceneData;
   unmount(): void;
 };
 
 type Api = {
-  getAppState(): { viewBackgroundColor: string; gridSize: number | null };
+  getAppState(): { viewBackgroundColor: string; gridSize: number | null; isLoading: boolean };
   getSceneElements(): readonly unknown[];
   getSceneElementsIncludingDeleted(): readonly unknown[];
   updateScene(scene: { elements: readonly unknown[]; captureUpdate: unknown }): void;
@@ -80,8 +82,10 @@ export async function mountEditor(host: HTMLElement, options: EditorOptions): Pr
   root.render(h(ex.Excalidraw as never, props as never, menu));
   return {
     scene() {
-      if (!api) throw new Error("editor not ready");
-      const app = api.getAppState();
+      // Excalidraw hands over its API before it has loaded `initialData`: meanwhile the canvas is empty, or has
+      // the shapes and not yet the page settings. Saving that would lose what was stored.
+      const app = api?.getAppState();
+      if (!api || !app || app.isLoading) throw new Error("editor not ready");
       return { elements: api.getSceneElements(), viewBackgroundColor: app.viewBackgroundColor, gridSize: app.gridSize };
     },
     unmount() {
