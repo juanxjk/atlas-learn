@@ -373,7 +373,7 @@ fn a_profile_whose_folder_is_gone_is_unavailable_and_never_recreated() {
     assert!(of(DEFAULT_ID).available);
     rejected(session.switch(&ana, NOW), "is missing");
     assert!(!drive.exists(), "the missing folder was not made again");
-    // A start that finds it as the last used one falls back, with a reason.
+    // A start that finds it as the default one falls back, with a reason.
     drop(session);
     let store = folder.store();
     store.set_default(&ana).unwrap();

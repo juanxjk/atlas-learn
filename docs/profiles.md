@@ -56,15 +56,15 @@ Development builds from before the first release kept loose files beside the app
 
 ## Ownership and unavailable profiles
 
-- `Session` holds `profile.lock` (`File::try_lock`) in the open profile's folder. The lock is only for copies of the *app*: the [MCP server](mcp.md) does not take it and shares the database through SQLite instead. A second copy of the app, or a move from one, that finds it held is refused ("this profile is open in another copy of the app"). A copy that cannot open its last profile falls back to another.
+- `Session` holds `profile.lock` (`File::try_lock`) in the open profile's folder. The lock is only for copies of the *app*: the [MCP server](mcp.md) does not take it and shares the database through SQLite instead. A second copy of the app, or a move from one, that finds it held is refused ("this profile is open in another copy of the app"). A copy that cannot open its default profile falls back to another.
 - `open` refuses a missing `profile.db` for every profile except the default one in its own place, so a drive that is not connected never produces an empty database. Such a profile is listed with `available: false` (from `profile_stats`, computed off the session lock) and has no switch button.
-- **The app always starts.** `Session::start` tries the last used profile, then the default one, then any other. If none can be opened, the session has **no profile open**: the interface shows the Profiles screen with the reasons, every data command is refused ("no profile is open"), and a profile can be switched to, created or moved.
+- **The app always starts.** `Session::start` tries the default profile (the starred one), then the built-in `default` profile, then any other. If none can be opened, the session has **no profile open**: the interface shows the Profiles screen with the reasons, every data command is refused ("no profile is open"), and a profile can be switched to, created or moved.
 
 ## Behavior
 
 - Names follow the topic name rules, on one line, 40 characters at most, unique ignoring case. They never become file names.
 - A new profile starts empty. The example studies are loaded into the default profile only.
-- The app opens the last used profile. If it cannot, it opens another one and says why, and tries the last used one again next start.
+- The app opens the default profile, not the last one used. If it cannot, it opens another one and says why, and tries the default again next start.
 - Profiles cannot be deleted in the app.
 
 ## Backup and restore
