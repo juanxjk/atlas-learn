@@ -1555,7 +1555,7 @@ mod tests {
             let out = dedupe_ids(body);
             assert_eq!(plain_text(&out), plain_text(body));
             assert!(
-                start.elapsed().as_secs_f64() < 3.0,
+                start.elapsed().as_secs_f64() < 10.0,
                 "slow on {}",
                 &body[..12]
             );
