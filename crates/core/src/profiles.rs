@@ -74,7 +74,7 @@ pub struct ProfileList {
     /// The folder where a new profile is kept when the user picks none. A folder for the profile is made inside.
     pub root: String,
     pub profiles: Vec<Profile>,
-    /// Why the profile used last is not the one open, or what the first start could not move.
+    /// Why the default profile is not the one open, or what the first start could not move.
     pub warning: Option<String>,
 }
 
@@ -142,8 +142,8 @@ pub struct Session {
 }
 
 impl Session {
-    /// Opens the profile used last, or else the default one, or else any that can be opened. If none
-    /// can, the session starts with no profile open and says why, so the profiles can be managed.
+    /// Opens the default profile, or else the built-in one (`DEFAULT_ID`), or else any that can be
+    /// opened. If none can, the session starts with no profile open and says why, so the profiles can be managed.
     pub fn start(store: Profiles, now: i64) -> Result<Self> {
         let registry = store.load()?;
         let notice = store.take_notice()?;

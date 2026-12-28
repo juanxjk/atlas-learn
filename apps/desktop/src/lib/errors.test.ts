@@ -155,6 +155,20 @@ describe("translated errors", () => {
     expect(failure({ message: "no such exam", code: "rejected" }).message).not.toBe("no such exam");
   });
 
+  it("writes the refusals about code items in every language", () => {
+    const refusals = [
+      "this code item no longer exists",
+      "this code item changed since you opened it; copy your text and open it again",
+      "only cards, questions and code can be saved here",
+    ];
+    for (const locale of ["pt-BR", "es"] as const) {
+      setLocale(locale);
+      for (const message of refusals) expect(failure({ message, code: "rejected" }).message).not.toBe(message);
+    }
+    setLocale("en");
+    expect(failure({ message: refusals[2], code: "rejected" }).message).toBe("Only cards, questions and code can be saved here.");
+  });
+
   it("tells a reply that is not JSON where it went wrong, in every language", () => {
     const params = { line: "2", column: "17" };
     for (const code of ["not_json", "not_json_chat"]) {
@@ -238,6 +252,86 @@ describe("backup errors", () => {
         expect(shown).not.toMatch(/\{\w+\}/);
       }
     }
+  });
+});
+
+// The Rust code a refusal can come from. The MCP server writes its own answers, for an agent.
+const rustFiles = import.meta.glob(
+  ["../../../../crates/{core,archive,github}/src/**/*.rs", "../../src-tauri/src/**/*.rs", "!**/*_tests.rs"],
+  { query: "?raw", import: "default", eager: true },
+) as Record<string, string>;
+
+/** The texts inside each `Rejected(...)`, `rejected(...)` and `fail("rejected", ...)`, whatever is around them. */
+function refusals(source: string): string[] {
+  const found: string[] = [];
+  for (const call of source.split("#[cfg(test)]\nmod")[0].matchAll(/\b(?:[Rr]ejected|fail)\(/g)) {
+    const texts: string[] = [];
+    let depth = 1;
+    for (const [part, text] of source.slice(call.index + call[0].length).matchAll(/"((?:[^"\\]|\\.)*)"|[()]/gs)) {
+      if (part === "(") depth += 1;
+      else if (part === ")") depth -= 1;
+      else texts.push(text.replace(/\\"/g, '"'));
+      if (depth === 0) break;
+    }
+    if (call[0] !== "fail(") found.push(...texts);
+    else if (texts[0] === "rejected") found.push(...texts.slice(1));
+  }
+  return found;
+}
+
+/** Said only to an agent or a developer, never in the interface. */
+const NEVER_SHOWN = [
+  // `Db::open_shared`, `check_integrity` and `Profiles::resolve_shared`: the MCP server's own way in.
+  "this profile is not set up yet; open it once in Atlas Learn",
+  "this profile's database file is empty; in Atlas Learn, restore a backup of this profile",
+  "this profile was moved to another folder; start this program again",
+  "this profile was written by a newer version of the app (schema version {version}); update this program to match the app",
+  "the profile database is damaged",
+  "open Atlas Learn once first, so it can set up your profiles",
+  "the list of profiles was written by a different version of Atlas Learn",
+  "no profile has that id",
+  "the profile's folder holds no profile",
+  // `agent.rs`: the searches of an agent.
+  "the search must be 1 to {MAX_QUERY} characters, with no control characters",
+  "that topic does not exist",
+  // `db::snapshot`, which only tests call until there is a migration.
+  "the database file has no usable name",
+  "the backups folder is not a folder",
+  "this backup already exists",
+  "the backup path is not valid text",
+  // A drawing has a text of its own here, so this one is never put together.
+  "this drawing changed since you opened it; copy your text and open it again",
+  // A mistake in the app's own code.
+  "an import cannot use the source of the user's own edits",
+];
+
+describe("every refusal in the Rust code", () => {
+  const written = [...new Set(Object.values(rustFiles).flatMap(refusals))];
+
+  it("is written in the three languages, unless only an agent reads it", () => {
+    expect(written.length).toBeGreaterThanOrEqual(130);
+    const missing = written
+      .flatMap((text) => (text.includes("{noun}") ? ["note", "card", "question", "drawing", "code item"].map((noun) => text.replace("{noun}", noun)) : [text]))
+      .filter((text) => !NEVER_SHOWN.includes(text))
+      .map((text) => text.replace(/\{\w*\}/g, "5"))
+      .filter((message) =>
+        (["en", "pt-BR", "es"] as const).some((locale) => {
+          setLocale(locale);
+          const shown = failure({ message, code: "rejected" }).message;
+          return shown === message || /\{\w+\}/.test(shown);
+        }),
+      );
+    expect(missing).toEqual([]);
+  });
+
+  it("lists no exception that is gone from the code", () => {
+    const known = written.map((text) => text.replace("{noun}", "drawing"));
+    expect(NEVER_SHOWN.filter((text) => !known.includes(text))).toEqual([]);
+  });
+
+  it("names the key that clashes", () => {
+    setLocale("es");
+    expect(failure({ message: 'key "k-1" belongs to a card and cannot become a multiple_choice', code: "rejected" }).message).toContain('"k-1"');
   });
 });
 

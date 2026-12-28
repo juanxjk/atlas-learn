@@ -133,6 +133,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Fixed
 
+- Refusals that still showed in English, such as those about code items, exams, videos and imports, are now shown in Portuguese and Spanish.
 - A note typed in a highlight’s panel is now saved when you leave by keyboard, Open under a code block or closing the window.
 - Building installers no longer fails after a version bump: every part of the app now gets the new number.
 - A slow save or load no longer closes, or takes the place of, an editor or name box you opened meanwhile.
@@ -185,6 +186,7 @@ Nothing has been released yet. This lists what is in the `dev` branch.
 
 ### Security
 
+- AI agents connected directly (MCP) are refused a profile whose database is not laid out as the app writes it.
 - Opening a profile folder now refuses a database the app did not write, and copying a profile follows no links.
 - Content is shown without raw HTML, remote images or clickable links.
 - Crafted formulas and extreme nesting are shown as text instead of freezing the window.

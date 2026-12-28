@@ -99,7 +99,7 @@ pub struct VideoPreview {
     embed: Option<String>,
 }
 
-/// The title and picture of a video (`site` is `youtube`, `vimeo` or `dailymotion`), from that site; nothing is
+/// The title and picture of a video (`site` is `youtube`, `vimeo`, `dailymotion` or `rumble`), from that site; nothing is
 /// stored. Only the video id (and an unlisted Vimeo video's hash) is sent. The interface asks for this by itself when
 /// the person has not turned previews off in Settings.
 pub fn preview(site: &str, video_id: &str, hash: Option<&str>) -> Reply<VideoPreview> {

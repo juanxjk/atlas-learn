@@ -17,12 +17,12 @@ const QUICK_TOTAL_TIMEOUT: Duration = Duration::from_secs(10);
 /// The only things sent besides the address. No cookie, no credential, no identifier.
 const USER_AGENT: &str = "atlas-learn";
 const ACCEPT: &str = "application/json";
-/// The one host a request goes to.
+/// YouTube's own host. The other hosts a request may go to are listed in [`allowed`].
 pub const HOST: &str = "www.youtube.com";
 
 /// Whether an address may be asked at all: `www.youtube.com`, and for a preview the picture of a YouTube video, the
-/// oEmbed address of Vimeo and of Dailymotion, and the picture hosts of those two. Plain ASCII host (no user name,
-/// port or look-alike), `https` only, and nothing else.
+/// oEmbed address of Vimeo, of Dailymotion and of Rumble, and the picture hosts of those three. Plain ASCII host (no
+/// user name, port or look-alike), `https` only, and nothing else.
 pub fn allowed(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
@@ -47,12 +47,12 @@ pub fn allowed(url: &str) -> bool {
     }
 }
 
-/// Gets from YouTube over HTTPS. Redirects are never followed and a status is never an error, so
+/// Gets from the addresses of [`allowed`] over HTTPS. Redirects are never followed and a status is never an error, so
 /// the caller sees exactly what came back.
 pub struct Https {
     agent: Agent,
     max_bytes: usize,
-    /// The real transport refuses any address but the fixed one; tests talk to a local socket.
+    /// The real transport refuses any address that is not [`allowed`]; tests talk to a local socket.
     fixed_host: bool,
 }
 
@@ -182,16 +182,30 @@ mod tests {
 
     use super::*;
 
+    /// Reads one whole request, the body included: closing with bytes still unread resets the
+    /// connection, and the client can then lose the reply.
     fn read_request(stream: &mut TcpStream) -> String {
         let mut seen = Vec::new();
         let mut chunk = [0; 1024];
         loop {
             let n = stream.read(&mut chunk).unwrap_or(0);
             seen.extend_from_slice(&chunk[..n]);
-            if n == 0 || seen.windows(4).any(|w| w == b"\r\n\r\n") {
+            if n == 0 || is_whole(&seen) {
                 return String::from_utf8_lossy(&seen).into_owned();
             }
         }
+    }
+
+    fn is_whole(seen: &[u8]) -> bool {
+        let Some(head) = seen.windows(4).position(|w| w == b"\r\n\r\n") else {
+            return false;
+        };
+        let length = String::from_utf8_lossy(&seen[..head])
+            .to_ascii_lowercase()
+            .lines()
+            .find_map(|line| line.strip_prefix("content-length:")?.trim().parse().ok())
+            .unwrap_or(0);
+        seen.len() - (head + 4) >= length
     }
 
     fn serve(reply: Vec<u8>) -> (String, thread::JoinHandle<String>) {
@@ -284,6 +298,22 @@ mod tests {
     }
 
     #[test]
+    fn the_local_server_reads_the_body_before_it_answers() {
+        // Closing a socket with unread bytes resets the connection, which on Windows can lose the reply.
+        let (url, server) = serve(reply("200 OK", "", b"{}"));
+        let address = url
+            .trim_start_matches("http://")
+            .trim_end_matches("/oembed");
+        let mut client = TcpStream::connect(address).unwrap();
+        client
+            .write_all(b"POST /oembed HTTP/1.1\r\ncontent-length: 4\r\n\r\n")
+            .unwrap();
+        thread::sleep(Duration::from_millis(100));
+        client.write_all(b"body").unwrap();
+        assert!(server.join().unwrap().ends_with("\r\n\r\nbody"));
+    }
+
+    #[test]
     fn sends_only_the_fixed_headers_and_reads_the_answer() {
         let (url, server) = serve(reply("200 OK", "", b"{}"));
         let response = local(1000, SECOND).get(&url).unwrap();
@@ -317,6 +347,7 @@ mod tests {
         let request = server.join().unwrap().to_lowercase();
         assert!(request.starts_with("post /oembed http/1.1"));
         assert!(request.contains("content-type: application/json\r\n"));
+        assert!(request.ends_with(r#"{"videoid":"abcdef_12-x"}"#));
         let names: Vec<&str> = request
             .lines()
             .skip(1)

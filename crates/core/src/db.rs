@@ -344,7 +344,8 @@ impl Db {
     /// Opens a database that already exists, for a program that runs beside the app (the MCP
     /// server). It never creates the file and never seeds: a schema other than
     /// this build's is refused, with what to do about it. The file may have come from elsewhere, so
-    /// it is checked once and its schema is not trusted to run functions.
+    /// its layout is checked on every open (see `schema_check`) and its schema is not trusted to
+    /// run functions.
     pub fn open_shared(path: &Path) -> Result<Self> {
         use rusqlite::OpenFlags;
         if let Some(version) = refuse_cut_off(path, OLDEST_SCHEMA_VERSION, SCHEMA_VERSION) {
@@ -389,6 +390,11 @@ impl Db {
         if version != SCHEMA_VERSION {
             leave_untouched(&conn)?;
             return Err(not_set_up());
+        }
+        // Before any statement touches a table: a rule of the file's own would run with a write.
+        if let Err(error) = crate::schema_check::check(&conn) {
+            leave_untouched(&conn)?;
+            return Err(error);
         }
         crate::trash::create_views(&conn)?;
         Ok(Self { conn, shared: true })
@@ -1357,6 +1363,47 @@ mod version_tests {
         let error = Db::open_shared(&path).err().unwrap().to_string();
         assert!(error.contains("restore a backup"), "{error}");
         assert_eq!(std::fs::read(&path).unwrap(), b"");
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_shared_open_refuses_a_layout_the_app_does_not_write() {
+        for extra in [
+            "CREATE TRIGGER t AFTER INSERT ON items BEGIN DELETE FROM topics; END",
+            "CREATE TABLE extra (x)",
+        ] {
+            let path = scratch("foreign-layout");
+            drop(Db::open(&path).unwrap());
+            Connection::open(&path)
+                .unwrap()
+                .execute_batch(extra)
+                .unwrap();
+            let error = Db::open_shared(&path).err().unwrap().to_string();
+            assert!(error.contains("not laid out"), "{extra}: {error}");
+            std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_shared_open_takes_what_the_app_wrote_and_is_still_writing() {
+        let path = scratch("app-layout");
+        let mut db = Db::open(&path).unwrap();
+        assert!(db.seed_if_empty(1).unwrap());
+        // The first row in the Trash makes SQLite fill a table of its own.
+        let topic = db.topics(1).unwrap()[0].id;
+        db.trash_topic(topic, 2).unwrap();
+        db.conn.execute_batch("BEGIN IMMEDIATE").unwrap();
+        db.conn.execute("DELETE FROM learned", []).unwrap();
+        assert!(Db::open_shared(&path).is_ok());
+        db.conn.execute_batch("COMMIT").unwrap();
+        // A copy as a backup, a restore and a move make it.
+        let copy = path.with_file_name("copy.db");
+        db.conn
+            .execute("VACUUM INTO ?1", [copy.to_str().unwrap()])
+            .unwrap();
+        assert!(Db::open_shared(&copy).is_ok());
+        drop(db);
+        assert!(Db::open_shared(&path).is_ok());
         std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
