@@ -17,12 +17,12 @@ const QUICK_TOTAL_TIMEOUT: Duration = Duration::from_secs(10);
 /// The only things sent besides the address. No cookie, no credential, no identifier.
 const USER_AGENT: &str = "atlas-learn";
 const ACCEPT: &str = "application/json";
-/// The one host a request goes to.
+/// YouTube's own host. The other hosts a request may go to are listed in [`allowed`].
 pub const HOST: &str = "www.youtube.com";
 
 /// Whether an address may be asked at all: `www.youtube.com`, and for a preview the picture of a YouTube video, the
-/// oEmbed address of Vimeo and of Dailymotion, and the picture hosts of those two. Plain ASCII host (no user name,
-/// port or look-alike), `https` only, and nothing else.
+/// oEmbed address of Vimeo, of Dailymotion and of Rumble, and the picture hosts of those three. Plain ASCII host (no
+/// user name, port or look-alike), `https` only, and nothing else.
 pub fn allowed(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
