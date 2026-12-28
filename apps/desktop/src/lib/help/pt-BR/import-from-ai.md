@@ -30,4 +30,5 @@ Para novos desafios de programação, escolha **Novos desafios de programação 
 - Se uma resposta for recusada, **Copiar pedido de correção para a sua IA** dá uma mensagem que pede uma corrigida.
 - Se a resposta reusar a chave de um item de outro tipo, **Importar** fica desligado até as chaves serem mudadas.
 - Um arquivo escolhido pode ter até 5 MB.
+- Se você sair da tela Importar ou fechar o app com um texto colado ainda não importado, ele pergunta antes.
 - O material de estudo é salvo no idioma em que foi escrito.

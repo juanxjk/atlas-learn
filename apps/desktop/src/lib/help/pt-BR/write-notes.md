@@ -23,7 +23,7 @@ Você pode pular o título, mas a nota precisa de algum texto para ser salva. A 
 
 ## Código em uma nota
 
-- Coloque o código em um bloco de código: uma linha com três crases e a linguagem depois delas, como `lua` ou `python`, depois o código e depois outra linha com três crases. O código aparece colorido quando você lê a nota.
+- Coloque o código em um bloco de código: uma linha com três crases e a linguagem depois delas, como `lua` ou `python`, depois o código e depois outra linha com três crases. O código aparece colorido quando você lê a nota. O editor sugere nomes de linguagens enquanto você digita um.
 - Quando você lê um tópico, cada bloco de código mostra **Abrir no editor**, e um bloco em Lua ou JavaScript também mostra **Executar**. O que o código imprime aparece embaixo do bloco. Nada é executado até você apertar **Executar**.
 - **Abrir no editor** leva Lua e JavaScript para o **Rascunho**, e outras linguagens para um novo item de código no mesmo tópico.
 - Se a nota veio de outro lugar, como um estudo importado, leia o código e marque **Li este código e quero executá-lo ou abri-lo** antes.

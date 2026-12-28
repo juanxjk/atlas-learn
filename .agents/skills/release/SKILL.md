@@ -28,6 +28,7 @@ In this order.
    - `node scripts/version.mjs bump patch|minor|major|X.Y.Z`. Before 1.0 a breaking change bumps the minor, anything else the patch; either way released data is migrated. The first release keeps the number already in `VERSION`.
    - Rotate `[Unreleased]` in `CHANGELOG.md` and commit both as `chore: release vX.Y.Z`.
    - First release: also remove the "no release yet" wording in `README.md`, `SECURITY.md` and `CHANGELOG.md`.
+   - First release: its changelog section has only `Added`, saying what the app does for users; no `Changed`, `Fixed` or other list, since nothing earlier was released.
 4. **Release fixtures**, on the same branch, after the bump (a backup records the app version). Keep a backup made by the version being released, so later versions are tested against it: a folder backup in `crates/core/tests/backups/<version>/folder/` and a zip backup as `crates/archive/tests/backups/<version>/backup.zip`, with the same contents as the earlier ones (topics, a note with a highlight note, a card with a review, a question, an exam, a learned mark, one file under `files/`), made by the release code with made-up content only.
    - Never remake the fixture of a released version. One already there for a version not tagged yet is remade if storage or backup code changed since it was made.
    - If the schema or the app database changed, add a frozen copy beside `crates/core/tests/fixtures/schema_v4.sql` and a migration test that starts from the old one (`change-database-schema`).

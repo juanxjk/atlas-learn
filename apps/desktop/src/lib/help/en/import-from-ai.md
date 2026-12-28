@@ -30,4 +30,5 @@ For new coding challenges, choose **New coding challenges from AI** on the Codin
 - If a reply is refused, **Copy a fix request for your AI** gives you a message that asks for a corrected one.
 - If the reply reuses the key of an item of another type, **Import** stays off until the keys are changed.
 - A file you choose can be up to 5 MB.
+- If you leave the Import screen or close the app while pasted text has not been imported, it asks first.
 - Study material is saved in the language it was written in.

@@ -23,7 +23,7 @@ Puedes omitir el título, pero la nota necesita algo de texto para guardarse. La
 
 ## Código en una nota
 
-- Pon el código en un bloque de código: una línea con tres acentos graves y el lenguaje después de ellos, como `lua` o `python`, luego el código y luego otra línea con tres acentos graves. El código aparece coloreado cuando lees la nota.
+- Pon el código en un bloque de código: una línea con tres acentos graves y el lenguaje después de ellos, como `lua` o `python`, luego el código y luego otra línea con tres acentos graves. El código aparece coloreado cuando lees la nota. El editor sugiere nombres de lenguajes mientras escribes uno.
 - Cuando lees un tema, cada bloque de código muestra **Abrir en el editor**, y un bloque en Lua o JavaScript también muestra **Ejecutar**. Lo que imprime el código aparece debajo del bloque. Nada se ejecuta hasta que pulses **Ejecutar**.
 - **Abrir en el editor** lleva Lua y JavaScript al **Borrador**, y otros lenguajes a un nuevo elemento de código en el mismo tema.
 - Si la nota vino de otro lugar, como un estudio importado, lee el código y marca **He leído este código y quiero ejecutarlo o abrirlo** primero.

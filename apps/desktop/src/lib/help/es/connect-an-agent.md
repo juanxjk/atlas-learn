@@ -14,7 +14,7 @@ La entrada conecta el agente al perfil que estaba abierto cuando la copiaste. Si
 ## Mantén el control
 
 - En **Qué pueden hacer los agentes en este perfil**, desactiva la lectura, la escritura o ambas. El cambio vale desde la siguiente petición del agente.
-- Todo perfil nuevo empieza con la escritura desactivada, también el primero. Los perfiles que ya tenías conservan su ajuste.
+- Todo perfil nuevo empieza con la escritura desactivada, también el primero.
 - La app no llama a ninguna IA, pero un agente puede enviar lo que lee en tus temas a su propio servicio de IA.
 - Un desafío que añade un agente contiene código. No se ejecuta nada al añadirlo: antes de ejecutarlo, lee el código y marca que lo has leído.
 - Los agentes no pueden borrar nada. Un agente que importa de nuevo un elemento con la misma clave puede reemplazarlo, incluso uno que añadiste tú.

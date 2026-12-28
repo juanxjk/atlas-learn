@@ -2,7 +2,7 @@
 
 ## Read and edit
 
-- Open a topic and use **Browse** to see its notes, cards, questions and challenges.
+- Open a topic and use **Browse** to see its notes, cards, questions and challenges. Each item has an icon that shows its type.
 - A challenge there shows its example calls and results, and how many tests are hidden. Choose **Open challenge** to solve it.
 - Choose **Edit** on an item to change it, then **Save**.
 

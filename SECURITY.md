@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Atlas Learn is an alpha with no release yet. Fixes go to the latest code, on the `dev` branch. Once there are releases, only the latest one gets fixes.
+Atlas Learn is an alpha. Only the latest release gets fixes; they are made on the `dev` branch and reach you with the next release.
 
 ## Reporting a vulnerability
 
