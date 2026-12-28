@@ -509,7 +509,10 @@ describe("code blocks in lists and quotes, and the tools under code", () => {
   }
 
   it("ignores the tools, at the top and inside a list, and refuses a point in them", () => {
-    for (const source of ["Before text\n\n```lua\nprint(1)\n```\n\nAfter text", "- Before text\n\n  ```lua\n  print(1)\n  ```\n\n- After text"]) {
+    for (const source of [
+      "Before text\n\n```lua\nprint(1)\n```\n\nAfter text",
+      "- Before text\n\n  ```lua\n  print(1)\n  ```\n\n- After text",
+    ]) {
       const box = withTools(source);
       const r = sourceRange(box, source, select(box, "After"));
       expect(r && source.slice(r.from, r.to), source).toBe("After");
@@ -555,10 +558,15 @@ describe("sourceRange: inline formulas are taken whole", () => {
 
   it("maps a block that is only a formula, and element ends around it", () => {
     for (const md of ["$a+b$", "- $a+b$", "| $a+b$ |\n| --- |\n| c |"]) {
-      expect(between(md, (b) => [inside(b), 0, inside(b), 1]), md).toBe("$a+b$");
+      expect(
+        between(md, (b) => [inside(b), 0, inside(b), 1]),
+        md,
+      ).toBe("$a+b$");
     }
     expect(between("$a+b$", (b) => [b.querySelector("p")!, 0, b.querySelector("p")!, 1])).toBe("$a+b$");
-    expect(between("sum $a+b$\n\nnext", (b) => [b.querySelector("p")!, 0, b.querySelectorAll("p")[1], 0])).toBe("sum $a+b$");
+    expect(between("sum $a+b$\n\nnext", (b) => [b.querySelector("p")!, 0, b.querySelectorAll("p")[1], 0])).toBe(
+      "sum $a+b$",
+    );
   });
 
   it("takes the right one of two equal formulas, and a formula shown as source or as an error", () => {
@@ -566,7 +574,10 @@ describe("sourceRange: inline formulas are taken whole", () => {
     for (const md of ["a $\\def\\y{1}\\y$ b", "a $\\frac{$ b"]) {
       const box = dom(md);
       const el = box.querySelector("code, .katex-error")!;
-      expect(between(md, (b) => [textNodes(b.querySelector("code, .katex-error")!)[0], 1, text(b, " b"), 2]), el.outerHTML).toBe(md.slice(2));
+      expect(
+        between(md, (b) => [textNodes(b.querySelector("code, .katex-error")!)[0], 1, text(b, " b"), 2]),
+        el.outerHTML,
+      ).toBe(md.slice(2));
     }
   });
 

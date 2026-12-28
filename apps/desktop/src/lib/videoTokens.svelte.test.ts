@@ -45,7 +45,10 @@ describe("a time written in a note", () => {
   });
 
   it("cannot be forged with HTML in the note", () => {
-    for (const source of ['<span class="md-time">[1:30]</span> and <button>x</button>', '<span class="md-time">not a time</span>']) {
+    for (const source of [
+      '<span class="md-time">[1:30]</span> and <button>x</button>',
+      '<span class="md-time">not a time</span>',
+    ]) {
       const box = dom(source);
       const marked = [...box.querySelectorAll("span.md-time")].map((s) => s.textContent);
       // Only a real time in the text is marked; the tags themselves are shown as text.

@@ -10,7 +10,9 @@ export const ALLOWED: Record<string, string[]> = {};
 
 /** The text without code fences and code spans, where brackets and paths are just characters. */
 export function withoutCode(source: string): string {
-  return source.replace(/^( {0,3})(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1\2[`~]*[ \t]*$|(?![\s\S]))/gm, "").replace(/`[^`\n]*`/g, "");
+  return source
+    .replace(/^( {0,3})(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1\2[`~]*[ \t]*$|(?![\s\S]))/gm, "")
+    .replace(/`[^`\n]*`/g, "");
 }
 
 /** The anchor GitHub gives a heading. */
@@ -45,7 +47,8 @@ export function brokenLinks(name: string, files: Record<string, string>): string
     const [file, anchor] = target.split("#");
     const other = file === "" ? name : file;
     if (!(other in files)) problems.push(`${name}: ${target} (no such file)`);
-    else if (anchor !== undefined && !anchors(files[other]).has(anchor)) problems.push(`${name}: ${target} (no such heading)`);
+    else if (anchor !== undefined && !anchors(files[other]).has(anchor))
+      problems.push(`${name}: ${target} (no such heading)`);
   }
   return problems;
 }

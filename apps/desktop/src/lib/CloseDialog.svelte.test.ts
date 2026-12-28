@@ -138,7 +138,11 @@ describe("closing the window", () => {
   });
 
   it("has the permission it needs to close, and no other new one", () => {
-    expect(capabilities.permissions).toEqual(["core:default", "core:window:allow-destroy", "core:window:allow-set-theme"]);
+    expect(capabilities.permissions).toEqual([
+      "core:default",
+      "core:window:allow-destroy",
+      "core:window:allow-set-theme",
+    ]);
     expect(capabilities).not.toHaveProperty("remote");
   });
 });

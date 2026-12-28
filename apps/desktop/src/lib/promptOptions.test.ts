@@ -4,12 +4,21 @@ import { DEFAULTS, guessKind, toOptions } from "./promptOptions";
 describe("toOptions", () => {
   it("leaves out every choice that was not made", () => {
     expect(toOptions(DEFAULTS)).toEqual({
-      scope: "all", material: "", kind: "subject", language: null, topic: null, quantity: null, difficulty: null, starters: null,
+      scope: "all",
+      material: "",
+      kind: "subject",
+      language: null,
+      topic: null,
+      quantity: null,
+      difficulty: null,
+      starters: null,
     });
   });
 
   it("sends the material as typed, for the core to normalize and judge", () => {
-    expect(toOptions({ ...DEFAULTS, material: "  Derivatives\nand limits " }).material).toBe("  Derivatives\nand limits ");
+    expect(toOptions({ ...DEFAULTS, material: "  Derivatives\nand limits " }).material).toBe(
+      "  Derivatives\nand limits ",
+    );
   });
 
   it("names a preset language, or the typed one", () => {

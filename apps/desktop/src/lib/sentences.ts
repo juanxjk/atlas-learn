@@ -9,7 +9,11 @@ const SKIPPED = "pre, code, .katex, .md-href, .md-video, [data-note-ui]";
 
 let segmenter: Intl.Segmenter | null | undefined;
 function sentences(): Intl.Segmenter | null {
-  if (segmenter === undefined) segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "sentence" }) : null;
+  if (segmenter === undefined)
+    segmenter =
+      typeof Intl !== "undefined" && "Segmenter" in Intl
+        ? new Intl.Segmenter(undefined, { granularity: "sentence" })
+        : null;
   return segmenter;
 }
 
@@ -17,7 +21,9 @@ type Piece = { segment: string; index: number };
 /** The sentences of `text` in order, or the whole text as one when the platform cannot cut it. */
 function pieces(text: string): Piece[] {
   const parts = sentences();
-  return parts ? Array.from(parts.segment(text), ({ segment, index }) => ({ segment, index })) : [{ segment: text, index: 0 }];
+  return parts
+    ? Array.from(parts.segment(text), ({ segment, index }) => ({ segment, index }))
+    : [{ segment: text, index: 0 }];
 }
 
 const literal = (text: string) => text.replace(/[\\$*~]/g, "\\$&");

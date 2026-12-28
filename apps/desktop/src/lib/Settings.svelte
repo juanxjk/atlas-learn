@@ -13,7 +13,11 @@
 
   type Tab = "general" | "agents" | "about";
   const tabs: Tab[] = ["general", "agents", "about"];
-  const labels: Record<Tab, Key> = { general: "settings.general", agents: "workspace.agents", about: "workspace.about" };
+  const labels: Record<Tab, Key> = {
+    general: "settings.general",
+    agents: "workspace.agents",
+    about: "workspace.about",
+  };
 
   const icons = { general: SlidersHorizontal, agents: Bot, about: Info };
 
@@ -25,7 +29,12 @@
   /** Arrow keys, Home and End move between the tabs. */
   function tabKey(e: KeyboardEvent) {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    const next = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (tabs.indexOf(current) + step + tabs.length) % tabs.length;
+    const next =
+      e.key === "Home"
+        ? 0
+        : e.key === "End"
+          ? tabs.length - 1
+          : (tabs.indexOf(current) + step + tabs.length) % tabs.length;
     if (!step && e.key !== "Home" && e.key !== "End") return;
     e.preventDefault();
     current = tabs[next];
@@ -53,13 +62,18 @@
           tabindex={current === id ? 0 : -1}
           onclick={() => (current = id)}
           onkeydown={tabKey}
-        ><Icon size={16} class="flex-none" /> {t(labels[id])}</button>
+        >
+          <Icon size={16} class="flex-none" />
+          {t(labels[id])}
+        </button>
       {/each}
     </div>
   </header>
 
   {#if current === "agents"}
-    <div class="min-w-0" role="tabpanel" id="settings-panel-agents" aria-labelledby="settings-tab-agents"><Agents /></div>
+    <div class="min-w-0" role="tabpanel" id="settings-panel-agents" aria-labelledby="settings-tab-agents">
+      <Agents />
+    </div>
   {:else if current === "about"}
     <div class="min-w-0" role="tabpanel" id="settings-panel-about" aria-labelledby="settings-tab-about"><About /></div>
   {:else}
@@ -69,7 +83,12 @@
         <div class="panel settings-card">
           <div class="settings-row">
             <label class="m-0 min-w-0 flex-[1_1_14rem]" for="setting-theme">{t("theme.label")}</label>
-            <select class="field w-52 max-w-full" id="setting-theme" bind:value={theme} onchange={() => chooseTheme(parseTheme(theme))}>
+            <select
+              class="field w-52 max-w-full"
+              id="setting-theme"
+              bind:value={theme}
+              onchange={() => chooseTheme(parseTheme(theme))}
+            >
               {#each THEMES as option (option.id)}
                 <option value={option.id}>{t(`theme.${option.id}` as Key)}</option>
               {/each}
@@ -77,7 +96,12 @@
           </div>
           <div class="settings-row">
             <label class="m-0 min-w-0 flex-[1_1_14rem]" for="setting-language">{t("language.label")}</label>
-            <select class="field w-52 max-w-full" id="setting-language" bind:value={locale} onchange={() => chooseLocale(parseLocale(locale))}>
+            <select
+              class="field w-52 max-w-full"
+              id="setting-language"
+              bind:value={locale}
+              onchange={() => chooseLocale(parseLocale(locale))}
+            >
               <option value="">{t("language.system")}</option>
               {#each LOCALES as option (option.id)}
                 <option value={option.id}>{option.name}</option>

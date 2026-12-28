@@ -10,7 +10,11 @@
    * End move between lines. Long transcripts are drawn in chunks, so opening one never freezes the window; the line
    * being said is always drawn, and the list scrolls to it while neither the pointer nor the focus is in the list.
    */
-  let { lines, now = null, seek }: { lines: TranscriptLine[]; now?: number | null; seek: (seconds: number) => void } = $props();
+  let {
+    lines,
+    now = null,
+    seek,
+  }: { lines: TranscriptLine[]; now?: number | null; seek: (seconds: number) => void } = $props();
 
   /** How many lines are drawn at first and each time the list is scrolled to its end. */
   const CHUNK = 300;
@@ -36,7 +40,9 @@
   const stop = $derived(Math.min(active, Math.max(rows.length - 1, 0)));
 
   /** The lines that have a time, in time order (lines at the same time keep theirs), made once per transcript. */
-  const order = $derived(lines.flatMap((line, i) => (line.t === null ? [] : [{ t: line.t, i }])).sort((a, b) => a.t - b.t || a.i - b.i));
+  const order = $derived(
+    lines.flatMap((line, i) => (line.t === null ? [] : [{ t: line.t, i }])).sort((a, b) => a.t - b.t || a.i - b.i),
+  );
   /** The line that began last at or before the time of the video: found by halving, as the time is told often. */
   const current = $derived.by(() => {
     if (now === null) return -1;
@@ -77,7 +83,8 @@
 
   function more() {
     if (!list || shown.length >= rows.length) return;
-    if (list.scrollTop + list.clientHeight >= list.scrollHeight - 400) limit = Math.min(rows.length, shown.length + CHUNK);
+    if (list.scrollTop + list.clientHeight >= list.scrollHeight - 400)
+      limit = Math.min(rows.length, shown.length + CHUNK);
   }
 
   async function move(to: number) {
@@ -98,7 +105,14 @@
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
     const from = positionOf(event.target);
     if (from === null) return;
-    const to = { ArrowDown: from + 1, ArrowUp: from - 1, PageDown: from + 10, PageUp: from - 10, Home: 0, End: rows.length - 1 }[event.key];
+    const to = {
+      ArrowDown: from + 1,
+      ArrowUp: from - 1,
+      PageDown: from + 10,
+      PageUp: from - 10,
+      Home: 0,
+      End: rows.length - 1,
+    }[event.key];
     if (to === undefined) return;
     event.preventDefault();
     void move(to);
@@ -118,26 +132,60 @@
 <section class="mt-3" aria-label={t("video.transcript")}>
   <label>
     {t("video.transcript.filter")}
-    <input class="field mt-1 block w-full" type="text" dir="auto" bind:value={query} oninput={narrowed} autocomplete="off" spellcheck="false" />
+    <input
+      class="field mt-1 block w-full"
+      type="text"
+      dir="auto"
+      bind:value={query}
+      oninput={narrowed}
+      autocomplete="off"
+      spellcheck="false"
+    />
   </label>
-  <p class="m-0 text-muted text-[.8rem]" role="status">{needle ? t("video.transcript.count", { shown: formatNumber(rows.length), total: formatNumber(lines.length) }) : ""}</p>
+  <p class="m-0 text-muted text-[.8rem]" role="status">
+    {needle ? t("video.transcript.count", { shown: formatNumber(rows.length), total: formatNumber(lines.length) }) : ""}
+  </p>
   {#if rows.length === 0}
     <p class="text-muted">{t("video.transcript.noMatch")}</p>
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <ul class="m-0 mt-1 max-h-[min(20rem,40vh)] list-none overflow-auto p-0" bind:this={list} aria-label={t("video.transcript")} onkeydown={keydown} onfocusin={focused} onfocusout={left} onpointerenter={() => (hovering = true)} onpointerleave={() => (hovering = false)} onscroll={more}>
+    <ul
+      class="m-0 mt-1 max-h-[min(20rem,40vh)] list-none overflow-auto p-0"
+      bind:this={list}
+      aria-label={t("video.transcript")}
+      onkeydown={keydown}
+      onfocusin={focused}
+      onfocusout={left}
+      onpointerenter={() => (hovering = true)}
+      onpointerleave={() => (hovering = false)}
+      onscroll={more}
+    >
       {#each shown as index, pos (index)}
         {@const line = lines[index]}
         <li>
           {#if line.t !== null}
             {@const time = line.t}
-            <button type="button" class="tl" dir="auto" data-pos={pos} tabindex={pos === stop ? 0 : -1} aria-current={index === current ? "true" : undefined} onclick={() => seek(time)}>
+            <button
+              type="button"
+              class="tl"
+              dir="auto"
+              data-pos={pos}
+              tabindex={pos === stop ? 0 : -1}
+              aria-current={index === current ? "true" : undefined}
+              onclick={() => seek(time)}
+            >
               <span class="tl-time" dir="ltr">{formatTime(time)}</span> <span>{line.text}</span>
             </button>
           {:else}
             <!-- A line with no time does nothing, but the arrow keys still stop on it so it can be read in turn. -->
             <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-            <div class="tl" dir="auto" data-pos={pos} tabindex={pos === stop ? 0 : -1} aria-current={index === current ? "true" : undefined}>
+            <div
+              class="tl"
+              dir="auto"
+              data-pos={pos}
+              tabindex={pos === stop ? 0 : -1}
+              aria-current={index === current ? "true" : undefined}
+            >
               <span>{line.text}</span>
             </div>
           {/if}

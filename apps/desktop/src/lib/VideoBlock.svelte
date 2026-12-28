@@ -19,7 +19,14 @@
    * pressed, and then it is kept with the note. The other sites have no transcript here.
    */
   // `api` is given because a block is mounted by the page, below none of its context.
-  let { videoId, itemId, api, site = "youtube", hash, page = false }: { videoId: string; itemId?: number; api?: Api; site?: Site; hash?: string; page?: boolean } = $props();
+  let {
+    videoId,
+    itemId,
+    api,
+    site = "youtube",
+    hash,
+    page = false,
+  }: { videoId: string; itemId?: number; api?: Api; site?: Site; hash?: string; page?: boolean } = $props();
   const transcribable = $derived(site === "youtube");
 
   // A Rumble link to a video's page names an id that is not the player's: Rumble says the player's id when asked, which
@@ -69,7 +76,9 @@
     } catch (e) {
       const code = (e as { code?: unknown } | null)?.code;
       open = false;
-      problem = TRANSIENT.has(String(code)) ? { kind: "retry", text: failure(e).message } : { kind: "none", text: t("video.transcript.none") };
+      problem = TRANSIENT.has(String(code))
+        ? { kind: "retry", text: failure(e).message }
+        : { kind: "none", text: t("video.transcript.none") };
     }
     busy = false;
   }
@@ -131,27 +140,57 @@
     <button class="video-poster" type="button" onclick={openIt}>
       {#if previewPrefs.on && preview?.thumbnail}<img src={preview.thumbnail} alt="" draggable="false" />{/if}
       <span class="video-poster-play"><ExternalLink size={26} /></span>
-      <span class="video-poster-title" dir="auto">{previewPrefs.on && preview?.title ? preview.title : ""}<span class={previewPrefs.on && preview?.title ? "sr-only" : ""}> {t("video.openOn", { site: "Dailymotion" })}</span></span>
+      <span class="video-poster-title" dir="auto">
+        {previewPrefs.on && preview?.title ? preview.title : ""}<span
+          class={previewPrefs.on && preview?.title ? "sr-only" : ""}
+        >
+          {t("video.openOn", { site: "Dailymotion" })}
+        </span>
+      </span>
     </button>
     <button class="video-bar" type="button" onclick={openIt}>
       <ExternalLink size={16} />
       <span>{t("video.openOn", { site: "Dailymotion" })}</span>
     </button>
-    {#if openProblem}<p class="video-notice" data-kind="retry" role="status"><Info size={16} /><span>{openProblem}</span></p>{/if}
+    {#if openProblem}<p class="video-notice" data-kind="retry" role="status">
+        <Info size={16} /><span>{openProblem}</span>
+      </p>{/if}
   {:else if lookup && !embed}
     <button class="video-poster" type="button" disabled={resolving} onclick={resolve}>
       {#if previewPrefs.on && preview?.thumbnail}<img src={preview.thumbnail} alt="" draggable="false" />{/if}
       <span class="video-poster-play"><Play size={28} /></span>
-      <span class="video-poster-title" dir="auto">{previewPrefs.on && preview?.title ? preview.title : ""}<span class={previewPrefs.on && preview?.title ? "sr-only" : ""}> {t("video.player.load")}</span></span>
+      <span class="video-poster-title" dir="auto">
+        {previewPrefs.on && preview?.title ? preview.title : ""}<span
+          class={previewPrefs.on && preview?.title ? "sr-only" : ""}
+        >
+          {t("video.player.load")}
+        </span>
+      </span>
     </button>
     {#if lookupProblem}
       <p class="video-notice" data-kind="retry" role="status"><WifiOff size={16} /><span>{lookupProblem}</span></p>
     {/if}
   {:else}
-  <VideoPlayer bind:this={player} spot={spotOf(itemId, `${site}:${playId}`)} {site} {hash} videoId={playId ?? videoId} title={previewPrefs.on ? (preview?.title ?? "") : ""} poster={previewPrefs.on ? (preview?.thumbnail ?? null) : null} ontime={(seconds) => (now = seconds)} />
+    <VideoPlayer
+      bind:this={player}
+      spot={spotOf(itemId, `${site}:${playId}`)}
+      {site}
+      {hash}
+      videoId={playId ?? videoId}
+      title={previewPrefs.on ? (preview?.title ?? "") : ""}
+      poster={previewPrefs.on ? (preview?.thumbnail ?? null) : null}
+      ontime={(seconds) => (now = seconds)}
+    />
   {/if}
   {#if itemId !== undefined && api && transcribable}
-    <button class="video-bar" type="button" aria-expanded={open} aria-controls={drawer} disabled={busy || problem?.kind === "none"} onclick={toggle}>
+    <button
+      class="video-bar"
+      type="button"
+      aria-expanded={open}
+      aria-controls={drawer}
+      disabled={busy || problem?.kind === "none"}
+      onclick={toggle}
+    >
       <ChevronDown size={16} class="video-chevron" />
       <span>{t("video.transcript")}</span>
       {#if busy}<span class="video-spinner" role="status" aria-label={t("video.getting")}></span>{/if}

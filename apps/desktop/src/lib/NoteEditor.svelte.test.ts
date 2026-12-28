@@ -43,7 +43,8 @@ function open(note: Note | null = null, close = () => {}) {
   return target;
 }
 
-const tab = (target: HTMLElement, id: string) => target.querySelector<HTMLButtonElement>(`[id^="note-tab-"][id$="-${id}"]`)!;
+const tab = (target: HTMLElement, id: string) =>
+  target.querySelector<HTMLButtonElement>(`[id^="note-tab-"][id$="-${id}"]`)!;
 const hidden = (target: HTMLElement, id: string) => {
   const { classList } = target.querySelector(`[id^="note-panel-"][id$="-${id}"]`)!;
   return classList.contains("hidden") || classList.contains("invisible");
@@ -68,7 +69,9 @@ describe("note editor", () => {
     const field = target.querySelector<HTMLInputElement>("input.field")!;
     field.value = "Mine";
     field.dispatchEvent(new Event("input", { bubbles: true }));
-    EditorView.findFromDOM(target.querySelector<HTMLElement>(".cm-editor")!)!.dispatch({ changes: { from: 0, insert: "body" } });
+    EditorView.findFromDOM(target.querySelector<HTMLElement>(".cm-editor")!)!.dispatch({
+      changes: { from: 0, insert: "body" },
+    });
     target.querySelector<HTMLButtonElement>(".btn-primary")!.click();
     await settle();
     expect(createNote).toHaveBeenCalledWith(7, "Mine", "body", []);
@@ -91,7 +94,14 @@ describe("note editor", () => {
     type("old");
     expect(unsaved.dirty).toBe(false);
     type("typed");
-    box.dispatchEvent(new KeyboardEvent("keydown", { key: "s", [navigator.platform.startsWith("Mac") ? "metaKey" : "ctrlKey"]: true, bubbles: true, cancelable: true }));
+    box.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "s",
+        [navigator.platform.startsWith("Mac") ? "metaKey" : "ctrlKey"]: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
     await settle();
     expect(updateNote).toHaveBeenLastCalledWith(1, 1, "t", "b", ["old", "typed"]);
   });
@@ -134,7 +144,15 @@ describe("note editor", () => {
       expect(hidden(target, now), key).toBe(false);
     };
     tab(target, "edit").focus();
-    for (const [key, now] of [["ArrowDown", "preview"], ["ArrowUp", "edit"], ["ArrowRight", "preview"], ["ArrowLeft", "edit"], ["End", "preview"], ["Home", "edit"]]) await press(key, now);
+    for (const [key, now] of [
+      ["ArrowDown", "preview"],
+      ["ArrowUp", "edit"],
+      ["ArrowRight", "preview"],
+      ["ArrowLeft", "edit"],
+      ["End", "preview"],
+      ["Home", "edit"],
+    ])
+      await press(key, now);
   });
 
   it("names each view, and keeps the place of the formatting buttons in the preview", async () => {

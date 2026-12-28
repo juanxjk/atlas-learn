@@ -32,7 +32,12 @@
   let rows = $state<Row[]>(
     [...words]
       .sort((a, b) => Number(a.status === "known") - Number(b.status === "known"))
-      .map((w) => ({ ...w, original: w.note, made: false, checked: words.length === 1 || (w.status !== "known" && w.note.trim() !== "") })),
+      .map((w) => ({
+        ...w,
+        original: w.note,
+        made: false,
+        checked: words.length === 1 || (w.status !== "known" && w.note.trim() !== ""),
+      })),
   );
   let error = $state("");
   let busy = $state(false);
@@ -84,7 +89,11 @@
       for (let at = 0; at < chosen.length; at += 500) {
         const part = await api.createHighlightCards(
           itemId,
-          chosen.slice(at, at + 500).map((r, k) => ({ id: ready.ids[at + k], front: sourceFront(r.source, r.sentence), back: escapeMarkdown(r.note) })),
+          chosen.slice(at, at + 500).map((r, k) => ({
+            id: ready.ids[at + k],
+            front: sourceFront(r.source, r.sentence),
+            back: escapeMarkdown(r.note),
+          })),
         );
         report = { added: (report?.added ?? 0) + part.added, skipped: (report?.skipped ?? 0) + part.skipped };
       }
@@ -112,7 +121,9 @@
         {t("phrases.cardsSelectNoted")}
       </label>
     {/if}
-    {#if rows.length > 0 && open.length === 0}<p class="text-muted m-0 mt-2 text-[.85rem]">{t("phrases.cardsAllMade")}</p>{/if}
+    {#if rows.length > 0 && open.length === 0}<p class="text-muted m-0 mt-2 text-[.85rem]">
+        {t("phrases.cardsAllMade")}
+      </p>{/if}
     <ul class="m-0 mt-2 max-h-[55vh] list-none overflow-auto p-0">
       {#each rows as row (row.index)}
         <li class="border-t border-line py-2" class:opacity-60={row.made}>
@@ -122,7 +133,9 @@
               <strong class="break-words"><FormulaText source={row.source} /></strong>
               {#if row.made}<small class="text-muted"> — {t("phrases.cardsMade")}</small>
               {:else if row.status === "known"}<small class="text-muted"> — {t("phrases.knownBtn")}</small>{/if}
-              {#if row.sentence}<div class="text-muted break-words text-[.85rem]"><FormulaText source={row.sentence} /></div>{/if}
+              {#if row.sentence}<div class="text-muted break-words text-[.85rem]">
+                  <FormulaText source={row.sentence} />
+                </div>{/if}
               <input
                 class="field mt-1 block w-full"
                 type="text"
@@ -144,7 +157,14 @@
     <div class="actions">
       <button class="btn" type="button" disabled={busy} onclick={() => dialog.close()}>{t("common.cancel")}</button>
       <!-- A ticked word with no note holds the button, and its title says why: each such row also says "needs a note". -->
-      <button class="btn-primary" disabled={busy || ticked.length === 0 || missing} title={missing ? t("phrases.cardsNeedFirst") : undefined}><Layers size={16} /> {t("phrases.cardsCreate", { count: ticked.length })}</button>
+      <button
+        class="btn-primary"
+        disabled={busy || ticked.length === 0 || missing}
+        title={missing ? t("phrases.cardsNeedFirst") : undefined}
+      >
+        <Layers size={16} />
+        {t("phrases.cardsCreate", { count: ticked.length })}
+      </button>
     </div>
   </form>
 </dialog>

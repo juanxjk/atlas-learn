@@ -20,7 +20,8 @@ export function losses(): Loss[] {
     if (unsaved.exam) lost.push("exam");
     const languages = Object.keys(STARTER) as Language[];
     if (languages.some((l) => changed(scratch.source[l], STARTER[l], scratch.clean[l]))) lost.push("scratchpad");
-    if (Object.entries(drafts.source).some(([key, text]) => changed(text, drafts.starter[key] ?? ""))) lost.push("challenges");
+    if (Object.entries(drafts.source).some(([key, text]) => changed(text, drafts.starter[key] ?? "")))
+      lost.push("challenges");
     return lost;
   } catch (e) {
     console.error(e);

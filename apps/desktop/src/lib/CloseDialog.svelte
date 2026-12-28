@@ -44,8 +44,12 @@
     </ul>
     {#if closing.error}<p class="text-bad" role="alert">{t("close.failed", { reason: closing.error })}</p>{/if}
     <div class="actions">
-      <button class="btn" type="button" data-keep onclick={() => (closing.asked = false)}>{t(exam ? "unsaved.stayExam" : "unsaved.keep")}</button>
-      <button class="btn-primary" type="button" data-close onclick={closeAnyway}>{t(exam ? "close.examConfirm" : "close.confirm")}</button>
+      <button class="btn" type="button" data-keep onclick={() => (closing.asked = false)}>
+        {t(exam ? "unsaved.stayExam" : "unsaved.keep")}
+      </button>
+      <button class="btn-primary" type="button" data-close onclick={closeAnyway}>
+        {t(exam ? "close.examConfirm" : "close.confirm")}
+      </button>
     </div>
   </dialog>
 {/if}

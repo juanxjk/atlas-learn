@@ -67,13 +67,18 @@
   /** A code file with mixed or lone-carriage-return line breaks is only shown: saving it would change every break. */
   let locked = $state(false);
   const wording = () => [
-    EditorView.contentAttributes.of({ "aria-label": label ?? t("script.label"), "aria-describedby": locked ? `${noteId} ${hintId}` : hintId }),
+    EditorView.contentAttributes.of({
+      "aria-label": label ?? t("script.label"),
+      "aria-describedby": locked ? `${noteId} ${hintId}` : hintId,
+    }),
     editorPhrases(),
   ];
 
   /** The language for a file name, or else a language name. One that fails to load leaves the text plain. */
   async function support(name: string, tag: string): Promise<Extension> {
-    const description = name ? LanguageDescription.matchFilename(languages, name) : LanguageDescription.matchLanguageName(languages, tag, false);
+    const description = name
+      ? LanguageDescription.matchFilename(languages, name)
+      : LanguageDescription.matchLanguageName(languages, tag, false);
     try {
       return (await description?.load()) ?? [];
     } catch {
@@ -146,7 +151,8 @@
     let closed = false;
     // The size is measured when the text changes, not on every move of the cursor.
     let bytes = 0;
-    const report = (doc: EditorView["state"]["doc"], head: number) => status?.(statusFor(doc, head, bytes, locked ? null : separator));
+    const report = (doc: EditorView["state"]["doc"], head: number) =>
+      status?.(statusFor(doc, head, bytes, locked ? null : separator));
     support(filename, language).then((loaded) => {
       if (closed) return;
       view = new EditorView({

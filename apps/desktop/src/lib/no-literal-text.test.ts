@@ -8,7 +8,10 @@ const ATTRIBUTES = new Set(["title", "aria-label", "placeholder", "alt", "label"
 const ALLOWED = new Set(["Atlas Learn", "Juan Carlos", "Lua", "JavaScript", "Markdown", "JSON", "B"]);
 
 /** Every component, as text. */
-const components = import.meta.glob("../**/*.svelte", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const components = import.meta.glob("../**/*.svelte", { query: "?raw", import: "default", eager: true }) as Record<
+  string,
+  string
+>;
 
 /** A text with two letters in a row is a word; punctuation, numbers and single symbols are not. */
 const isWords = (text: string) => /\p{L}{2}/u.test(text) && !ALLOWED.has(text.trim());
@@ -25,7 +28,8 @@ export function literals(source: string): string[] {
     }
     if (node.type === "Attribute" && ATTRIBUTES.has(String(node.name)) && Array.isArray(node.value)) {
       for (const part of node.value as Node[]) {
-        if (part.type === "Text" && isWords(String(part.data))) found.push(`${node.name}="${String(part.data).trim()}"`);
+        if (part.type === "Text" && isWords(String(part.data)))
+          found.push(`${node.name}="${String(part.data).trim()}"`);
       }
     }
     // The attribute's own text was judged above; its other values (class names, ids) are not for readers.
@@ -44,10 +48,11 @@ export function literals(source: string): string[] {
 
 describe("no literal text in components", () => {
   it("finds a text and an attribute that were written in the markup", () => {
-    expect(literals('<button title="Save it">Hello there</button><i>{t("x")}</i><code>some code</code><p style:width="{n}rem">{t("y")}</p>')).toEqual([
-      'title="Save it"',
-      "Hello there",
-    ]);
+    expect(
+      literals(
+        '<button title="Save it">Hello there</button><i>{t("x")}</i><code>some code</code><p style:width="{n}rem">{t("y")}</p>',
+      ),
+    ).toEqual(['title="Save it"', "Hello there"]);
     expect(literals("<p>Atlas Learn</p><p>{n} / {m}</p>")).toEqual([]);
   });
 

@@ -6,7 +6,10 @@ import type { CardWord } from "./highlightWords";
 
 const api = {
   highlightCardsMade: vi.fn(async (_itemId: number) => [] as number[]),
-  createHighlightCards: vi.fn(async (_itemId: number, cards: { id: string }[]) => ({ added: cards.length, skipped: 0 })),
+  createHighlightCards: vi.fn(async (_itemId: number, cards: { id: string }[]) => ({
+    added: cards.length,
+    skipped: 0,
+  })),
 };
 vi.mock("./context", () => ({ useApi: () => api }));
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -30,10 +33,21 @@ beforeEach(() => {
 
 // As a note writes it: literal marks are escaped.
 const literal = (text: string) => text.replace(/[\\$*~]/g, "\\$&");
-const word = (index: number, shown: string, note = "", status: CardWord["status"] = ""): CardWord => ({ indexes: [index], index, shown, source: literal(shown), sentence: `I like ${literal(shown)}.`, note, status });
+const word = (index: number, shown: string, note = "", status: CardWord["status"] = ""): CardWord => ({
+  indexes: [index],
+  index,
+  shown,
+  source: literal(shown),
+  sentence: `I like ${literal(shown)}.`,
+  note,
+  status,
+});
 
 type Prepare = (chosen: { index: number; note: string }[]) => Promise<{ ids: string[] } | { error: string }>;
-async function open(words: CardWord[], prepare = vi.fn<Prepare>(async (chosen) => ({ ids: chosen.map((c) => `id${c.index}xx`) }))) {
+async function open(
+  words: CardWord[],
+  prepare = vi.fn<Prepare>(async (chosen) => ({ ids: chosen.map((c) => `id${c.index}xx`) })),
+) {
   const close = vi.fn();
   const target = document.body.appendChild(document.createElement("div"));
   mounted.push(mount(HighlightCardsDialog, { target, props: { itemId: 5, words, prepare, close } }));
@@ -42,7 +56,8 @@ async function open(words: CardWord[], prepare = vi.fn<Prepare>(async (chosen) =
   return { target, prepare, close };
 }
 const boxes = (target: HTMLElement) => [...target.querySelectorAll<HTMLInputElement>("li input[type=checkbox]")];
-const create = (target: HTMLElement) => [...target.querySelectorAll("button")].find((b) => b.textContent?.includes("Create cards"))!;
+const create = (target: HTMLElement) =>
+  [...target.querySelectorAll("button")].find((b) => b.textContent?.includes("Create cards"))!;
 
 describe("cards from highlighted words", () => {
   it("lists words to learn first, ticks those with a note, and leaves known words unticked", async () => {
@@ -76,7 +91,9 @@ describe("cards from highlighted words", () => {
     create(target).click();
     await settle();
     expect(prepare).toHaveBeenCalledWith([{ index: 3, note: "chá ==x==" }]);
-    expect(api.createHighlightCards).toHaveBeenCalledWith(5, [{ id: "id3xx", front: "**\\*tea\\***\n\n> I like \\*tea\\*.", back: "chá \\=\\=x\\=\\=" }]);
+    expect(api.createHighlightCards).toHaveBeenCalledWith(5, [
+      { id: "id3xx", front: "**\\*tea\\***\n\n> I like \\*tea\\*.", back: "chá \\=\\=x\\=\\=" },
+    ]);
     expect(close).toHaveBeenCalledWith({ added: 1, skipped: 0 });
   });
 

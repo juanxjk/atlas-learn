@@ -30,7 +30,11 @@ const lexer = new Marked({
 /** The tokens of the last source: each selection in a note reads them again. */
 let last: { source: string; tokens: Tok[] } | null = null;
 function read(source: string): Tok[] {
-  if (last?.source !== source) last = { source, tokens: (lexer.lexer(source) as unknown as Tok[]).filter((t) => t.type !== "space" && t.type !== "def") };
+  if (last?.source !== source)
+    last = {
+      source,
+      tokens: (lexer.lexer(source) as unknown as Tok[]).filter((t) => t.type !== "space" && t.type !== "def"),
+    };
   return last.tokens;
 }
 
@@ -342,7 +346,10 @@ function spans(
   // source: its lines are found in order, each after any spaces, tabs and `>`.
   const locateLines = (raw: string): Span | null => {
     const lines = raw.replace(/\n+$/, "").split("\n");
-    const pattern = new RegExp(lines.map((line) => line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\n[ \\t>]*"), "g");
+    const pattern = new RegExp(
+      lines.map((line) => line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\n[ \\t>]*"),
+      "g",
+    );
     pattern.lastIndex = cursor;
     const found = pattern.exec(plain);
     if (!found || found.index + found[0].length > to) return null;
@@ -357,7 +364,12 @@ function spans(
       case "blockMath": {
         const at = locate(tok.raw);
         if (at >= 0) {
-          opaque.push({ from: at, to: at + tok.raw.length, formula: tok.type === "inlineMath", code: tok.type === "codespan" });
+          opaque.push({
+            from: at,
+            to: at + tok.raw.length,
+            formula: tok.type === "inlineMath",
+            code: tok.type === "codespan",
+          });
           return true;
         }
         const lines = tok.type === "code" ? locateLines(tok.raw) : null;
@@ -387,7 +399,8 @@ function spans(
     for (const child of tok.tokens ?? []) if (!visit(child)) return false;
     for (const item of tok.items ?? []) if (!visit(item)) return false;
     for (const cell of tok.header ?? []) for (const child of cell.tokens) if (!visit(child)) return false;
-    for (const row of tok.rows ?? []) for (const cell of row) for (const child of cell.tokens) if (!visit(child)) return false;
+    for (const row of tok.rows ?? [])
+      for (const cell of row) for (const child of cell.tokens) if (!visit(child)) return false;
     return true;
   };
   if (!visit(token)) return null;
@@ -409,7 +422,15 @@ function spans(
 }
 
 /** Maps a block; returns its opaque stretches, one for each opaque element, when it could. */
-function align(block: Block, norm: string, plain: string, skip: Uint8Array, token: Tok, from: number, to: number): Span[] | undefined {
+function align(
+  block: Block,
+  norm: string,
+  plain: string,
+  skip: Uint8Array,
+  token: Tok,
+  from: number,
+  to: number,
+): Span[] | undefined {
   const found = spans(token, plain, skip, from, to);
   const { t, marker, node } = block;
   const n = t.length;
@@ -737,7 +758,10 @@ function codeOf(map: Mapping, box: HTMLElement, node: Node): Node | null {
 /** Both ends of a selection in the source, trimmed of surrounding whitespace, or `null`. */
 export function sourceRange(box: HTMLElement, source: string, range: Range): { from: number; to: number } | null {
   const map = build(box, source);
-  const at = (r: Range) => [resolve(map, box, r.startContainer, r.startOffset, true, true), resolve(map, box, r.endContainer, r.endOffset, false, true)];
+  const at = (r: Range) => [
+    resolve(map, box, r.startContainer, r.startOffset, true, true),
+    resolve(map, box, r.endContainer, r.endOffset, false, true),
+  ];
   let [first, last] = at(range);
   // Only an end that cannot be placed is moved onto the selected text; one that can is left as it is. The text is also
   // looked at when an end is in inline code. Not otherwise: it reads every text of the note.

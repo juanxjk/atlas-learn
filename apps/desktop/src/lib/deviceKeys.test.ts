@@ -11,7 +11,17 @@ import { PREVIEWS_KEY } from "./videoPreviews.svelte";
 // These names are on users' devices. Renaming one loses a setting, so it needs a conversion.
 describe("device setting keys", () => {
   it("keep their released names", () => {
-    expect([DEFAULT_COLOR_KEY, WRAP_KEY, SIZE_KEY, LOCALE_KEY, NOTE_VIEW_KEY, PROMPT_KEY, THEME_KEY, PREVIEWS_KEY, collapsedKey("x")]).toEqual([
+    expect([
+      DEFAULT_COLOR_KEY,
+      WRAP_KEY,
+      SIZE_KEY,
+      LOCALE_KEY,
+      NOTE_VIEW_KEY,
+      PROMPT_KEY,
+      THEME_KEY,
+      PREVIEWS_KEY,
+      collapsedKey("x"),
+    ]).toEqual([
       "atlas-learn.highlightColor",
       "atlas-learn.codeWrap",
       "atlas-learn.codeSize",

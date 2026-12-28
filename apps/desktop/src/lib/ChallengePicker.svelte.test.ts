@@ -19,7 +19,14 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.dispatchEvent(new Event("close"));
 };
 
-const row = (key: string, topic = "P > C > Arrays", added = false): ExampleChallenge => ({ key, title: `title ${key}`, difficulty: "easy", tags: ["arrays"], topic, added });
+const row = (key: string, topic = "P > C > Arrays", added = false): ExampleChallenge => ({
+  key,
+  title: `title ${key}`,
+  difficulty: "easy",
+  tags: ["arrays"],
+  topic,
+  added,
+});
 const ROWS = [row("a"), row("b"), row("c", "P > C > Arrays", true), row("d", "P > C > Strings", true)];
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -48,7 +55,8 @@ async function open() {
   flushSync();
   return { target, added };
 }
-const button = (target: HTMLElement, text: string) => [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === text)!;
+const button = (target: HTMLElement, text: string) =>
+  [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === text)!;
 const submit = (target: HTMLElement) => target.querySelector<HTMLButtonElement>("dialog .btn-primary")!;
 const dialog = (target: HTMLElement) => target.querySelector("dialog");
 const boxes = (target: HTMLElement) => [...target.querySelectorAll<HTMLInputElement>("dialog li input")];
@@ -116,7 +124,8 @@ describe("the example picker", () => {
     expect([selectAll(target).checked, selectAll(target).indeterminate]).toEqual([true, false]);
     expect(boxes(target).map((b) => b.checked)).toEqual([true, true, false, false]);
     click(boxes(target)[0]);
-    for (const box of [selectAll(target), groupBoxes(target)[0]]) expect([box.checked, box.indeterminate]).toEqual([false, true]);
+    for (const box of [selectAll(target), groupBoxes(target)[0]])
+      expect([box.checked, box.indeterminate]).toEqual([false, true]);
     click(submit(target));
     await settle();
     expect(api.addExampleChallenges).toHaveBeenCalledExactlyOnceWith(["b"]);
@@ -229,9 +238,24 @@ describe("the example picker", () => {
 
   it("says how many were added, in each language", async () => {
     const said = {
-      en: ["Nothing was added: you already have the challenges you chose.", "Added 1 example challenge.", "Added 2 example challenges.", "Added 31 example challenges."],
-      "pt-BR": ["Nada foi adicionado: você já tem os desafios escolhidos.", "1 desafio de exemplo adicionado.", "2 desafios de exemplo adicionados.", "31 desafios de exemplo adicionados."],
-      es: ["No se añadió nada: ya tienes los desafíos que elegiste.", "Se añadió 1 desafío de ejemplo.", "Se añadieron 2 desafíos de ejemplo.", "Se añadieron 31 desafíos de ejemplo."],
+      en: [
+        "Nothing was added: you already have the challenges you chose.",
+        "Added 1 example challenge.",
+        "Added 2 example challenges.",
+        "Added 31 example challenges.",
+      ],
+      "pt-BR": [
+        "Nada foi adicionado: você já tem os desafios escolhidos.",
+        "1 desafio de exemplo adicionado.",
+        "2 desafios de exemplo adicionados.",
+        "31 desafios de exemplo adicionados.",
+      ],
+      es: [
+        "No se añadió nada: ya tienes los desafíos que elegiste.",
+        "Se añadió 1 desafío de ejemplo.",
+        "Se añadieron 2 desafíos de ejemplo.",
+        "Se añadieron 31 desafíos de ejemplo.",
+      ],
     } as const;
     for (const locale of ["en", "pt-BR", "es"] as const) {
       setLocale(locale);

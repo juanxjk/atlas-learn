@@ -85,7 +85,10 @@ describe("example challenge errors", () => {
   it("are written in each language", () => {
     for (const locale of ["en", "pt-BR", "es"] as const) {
       setLocale(locale);
-      for (const message of ["more keys were sent than there are example challenges", "one of the chosen challenges is not an example of this app"]) {
+      for (const message of [
+        "more keys were sent than there are example challenges",
+        "one of the chosen challenges is not an example of this app",
+      ]) {
         const shown = failure({ message, code: "rejected" }).message;
         expect(shown, `${locale}: ${message}`).not.toBe(message);
         expect(shown).not.toContain("{");
@@ -96,7 +99,9 @@ describe("example challenge errors", () => {
 
 describe("video note errors", () => {
   it("writes every code of the video crate and the app in the three languages", () => {
-    const sent = [videoFetch, videoLink].flatMap((source) => [...source.matchAll(/=> "(video_[a-z_]+)",/g)].map((m) => m[1]));
+    const sent = [videoFetch, videoLink].flatMap((source) =>
+      [...source.matchAll(/=> "(video_[a-z_]+)",/g)].map((m) => m[1]),
+    );
     sent.push(...[...videoTauri.matchAll(/(?:fail|coded)\(\s*"(video_[a-z_]+)"/g)].map((m) => m[1]));
     expect(sent.length).toBeGreaterThanOrEqual(19);
     expect(sent).toContain("video_busy");
@@ -131,7 +136,12 @@ describe("video note errors", () => {
 
 describe("translated errors", () => {
   it("writes a known code in the active language, with its values", () => {
-    const e = { message: "topic does not exist: math", details: ["maths"], code: "missing_topic", params: { path: "math" } };
+    const e = {
+      message: "topic does not exist: math",
+      details: ["maths"],
+      code: "missing_topic",
+      params: { path: "math" },
+    };
     expect(failure(e).message).toBe("Topic does not exist: math");
     setLocale("pt-BR");
     expect(failure(e)).toMatchObject({ message: "O tópico não existe: math", details: ["maths"] });
@@ -139,7 +149,9 @@ describe("translated errors", () => {
 
   it("shows the English message for a code it does not know, or none", () => {
     setLocale("es");
-    expect(failure({ message: "something new went wrong", code: "rejected", params: {} }).message).toBe("something new went wrong");
+    expect(failure({ message: "something new went wrong", code: "rejected", params: {} }).message).toBe(
+      "something new went wrong",
+    );
     expect(failure({ message: "boom", code: "invented" }).message).toBe("boom");
     expect(failure({ message: "plain" }).message).toBe("plain");
     expect(failure({ message: "toString", code: "toString" }).message).toBe("toString");
@@ -166,7 +178,9 @@ describe("translated errors", () => {
       for (const message of refusals) expect(failure({ message, code: "rejected" }).message).not.toBe(message);
     }
     setLocale("en");
-    expect(failure({ message: refusals[2], code: "rejected" }).message).toBe("Only cards, questions and code can be saved here.");
+    expect(failure({ message: refusals[2], code: "rejected" }).message).toBe(
+      "Only cards, questions and code can be saved here.",
+    );
   });
 
   it("tells a reply that is not JSON where it went wrong, in every language", () => {
@@ -186,7 +200,9 @@ describe("translated errors", () => {
   });
 
   it("ignores a parameter that is not text", () => {
-    expect(failure({ message: "x", code: "file", params: { detail: { evil: 1 } } }).message).toBe("File error: {detail}");
+    expect(failure({ message: "x", code: "file", params: { detail: { evil: 1 } } }).message).toBe(
+      "File error: {detail}",
+    );
   });
 
   it("lists every code the core can send", () => {
@@ -197,7 +213,9 @@ describe("translated errors", () => {
   });
 
   it("writes every code of the GitHub import in the three languages, with its values", () => {
-    const sent = [archive, download, folder, link].flatMap((source) => [...source.matchAll(/=> "([a-z_]+)",/g)].map((m) => m[1]));
+    const sent = [archive, download, folder, link].flatMap((source) =>
+      [...source.matchAll(/=> "([a-z_]+)",/g)].map((m) => m[1]),
+    );
     expect(sent.length).toBeGreaterThanOrEqual(25);
     sent.push(...[...tauri.matchAll(/code: "([a-z_]+)",/g)].map((m) => m[1]));
     expect(sent).toContain("preview_gone");
@@ -205,13 +223,19 @@ describe("translated errors", () => {
       expect(code in TRANSLATED, code).toBe(true);
       for (const locale of ["en", "pt-BR", "es"] as const) {
         setLocale(locale);
-        const message = failure({ message: "English fallback", code, params: { path: "content/a.json", field: "name" } }).message;
+        const message = failure({
+          message: "English fallback",
+          code,
+          params: { path: "content/a.json", field: "name" },
+        }).message;
         expect(message, `${code} ${locale}`).not.toBe("English fallback");
         expect(message, `${code} ${locale}`).not.toMatch(/\{\w+\}/);
       }
     }
     setLocale("en");
-    expect(failure({ message: "x", code: "archive_unsafe_entry", params: { path: "a/b.json" } }).message).toContain("a/b.json");
+    expect(failure({ message: "x", code: "archive_unsafe_entry", params: { path: "a/b.json" } }).message).toContain(
+      "a/b.json",
+    );
     expect(failure({ message: "x", code: "archive_manifest", params: { field: "name" } }).message).toContain("(name)");
   });
 
@@ -223,9 +247,11 @@ describe("translated errors", () => {
     expect(open).not.toContain("the file of this profile");
     expect(warningText("something unknown")).toBe("something unknown");
     setLocale("es");
-    const files = "Files made by a development version from before the first release were left where they are and not imported.";
+    const files =
+      "Files made by a development version from before the first release were left where they are and not imported.";
     expect(warningText(files)).not.toBe(files);
-    const refused = "this profile was made by a development version from before the first release, so it cannot be opened; its files were left as they are";
+    const refused =
+      "this profile was made by a development version from before the first release, so it cannot be opened; its files were left as they are";
     expect(failure({ message: refused, code: "rejected" }).message).not.toBe(refused);
   });
 });
@@ -240,7 +266,11 @@ describe("backup errors", () => {
       import("../../../../crates/archive/src/unpack.rs?raw"),
     ]);
     const written = sources.flatMap((source) =>
-      [...source.default.split("#[cfg(test)]\nmod")[0].matchAll(/(?:rejected|Rejected)\(\s*(?:format!\(\s*)?"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]),
+      [
+        ...source.default
+          .split("#[cfg(test)]\nmod")[0]
+          .matchAll(/(?:rejected|Rejected)\(\s*(?:format!\(\s*)?"((?:[^"\\]|\\.)*)"/g),
+      ].map((m) => m[1]),
     );
     expect(written.length).toBeGreaterThanOrEqual(30);
     for (const text of written) {
@@ -311,7 +341,11 @@ describe("every refusal in the Rust code", () => {
   it("is written in the three languages, unless only an agent reads it", () => {
     expect(written.length).toBeGreaterThanOrEqual(130);
     const missing = written
-      .flatMap((text) => (text.includes("{noun}") ? ["note", "card", "question", "drawing", "code item"].map((noun) => text.replace("{noun}", noun)) : [text]))
+      .flatMap((text) =>
+        text.includes("{noun}")
+          ? ["note", "card", "question", "drawing", "code item"].map((noun) => text.replace("{noun}", noun))
+          : [text],
+      )
       .filter((text) => !NEVER_SHOWN.includes(text))
       .map((text) => text.replace(/\{\w*\}/g, "5"))
       .filter((message) =>
@@ -331,7 +365,9 @@ describe("every refusal in the Rust code", () => {
 
   it("names the key that clashes", () => {
     setLocale("es");
-    expect(failure({ message: 'key "k-1" belongs to a card and cannot become a multiple_choice', code: "rejected" }).message).toContain('"k-1"');
+    expect(
+      failure({ message: 'key "k-1" belongs to a card and cannot become a multiple_choice', code: "rejected" }).message,
+    ).toContain('"k-1"');
   });
 });
 
@@ -339,11 +375,32 @@ describe("the few things a person is told about a video", () => {
   it("merges the backend's codes into messages that say what to do", () => {
     setLocale("en");
     const say = (code: string) => failure({ message: "x", code, params: {} }).message;
-    for (const code of ["video_offline", "video_timeout", "video_insecure"]) expect(say(code)).toBe("Couldn't reach the video site. Check your internet connection and try again.");
-    for (const code of ["not_found", "unavailable", "restricted", "no_captions", "malformed", "too_large", "too_long", "rate_limited"]) expect(say(`video_${code}`), code).toBe("Couldn't get a transcript for this video. YouTube may not have one, or you may be offline.");
-    for (const code of ["empty", "not_youtube", "playlist", "bad_id"]) expect(say(`video_link_${code}`)).toBe("This isn't a link to a YouTube video.");
-    for (const message of ["a transcript cannot contain control characters", "a transcript has at most 20000 lines", "a transcript has at most 1000000 characters", "a caption has a time that cannot be read"]) {
-      expect(failure({ message, code: "rejected" }).message, message).toBe("Couldn't get a transcript for this video. YouTube may not have one, or you may be offline.");
+    for (const code of ["video_offline", "video_timeout", "video_insecure"])
+      expect(say(code)).toBe("Couldn't reach the video site. Check your internet connection and try again.");
+    for (const code of [
+      "not_found",
+      "unavailable",
+      "restricted",
+      "no_captions",
+      "malformed",
+      "too_large",
+      "too_long",
+      "rate_limited",
+    ])
+      expect(say(`video_${code}`), code).toBe(
+        "Couldn't get a transcript for this video. YouTube may not have one, or you may be offline.",
+      );
+    for (const code of ["empty", "not_youtube", "playlist", "bad_id"])
+      expect(say(`video_link_${code}`)).toBe("This isn't a link to a YouTube video.");
+    for (const message of [
+      "a transcript cannot contain control characters",
+      "a transcript has at most 20000 lines",
+      "a transcript has at most 1000000 characters",
+      "a caption has a time that cannot be read",
+    ]) {
+      expect(failure({ message, code: "rejected" }).message, message).toBe(
+        "Couldn't get a transcript for this video. YouTube may not have one, or you may be offline.",
+      );
     }
   });
 });

@@ -6,7 +6,11 @@
 
   // `pending` is what is typed and not yet a tag. An editor binds it, counts it as unsaved and adds it when it saves:
   // a save from the keyboard does not take the focus, so nothing else would.
-  let { tags = $bindable([]), pending = $bindable(""), readonly = false }: { tags: string[]; pending?: string; readonly?: boolean } = $props();
+  let {
+    tags = $bindable([]),
+    pending = $bindable(""),
+    readonly = false,
+  }: { tags: string[]; pending?: string; readonly?: boolean } = $props();
 
   const id = $props.id();
   let input = $state<HTMLInputElement>();
@@ -63,7 +67,9 @@
           title={t("tags.remove", { tag })}
           disabled={readonly}
           onclick={() => remove(tag)}
-        ><X size={13} aria-hidden="true" /></button>
+        >
+          <X size={13} aria-hidden="true" />
+        </button>
       </span>
     {/each}
     <input
@@ -72,7 +78,10 @@
       {id}
       type="text"
       {readonly}
-      class={["h-[26px] min-w-[min(12ch,100%)] flex-1 text-ellipsis border-0 bg-transparent py-0 pl-1 outline-none", adds ? "pr-6" : "pr-1"]}
+      class={[
+        "h-[26px] min-w-[min(12ch,100%)] flex-1 text-ellipsis border-0 bg-transparent py-0 pl-1 outline-none",
+        adds ? "pr-6" : "pr-1",
+      ]}
       placeholder={tags.length ? t("tags.more") : t("tags.add")}
       onkeydown={keydown}
       onblur={() => add(pending)}
@@ -85,6 +94,10 @@
       }}
     />
     <!-- The placeholder that says to press Enter is gone once something is typed. Out of the flow, so it wraps nothing. -->
-    {#if adds}<CornerDownLeft size={15} class="pointer-events-none absolute bottom-2.5 right-2.5 text-muted" aria-hidden="true" />{/if}
+    {#if adds}<CornerDownLeft
+        size={15}
+        class="pointer-events-none absolute bottom-2.5 right-2.5 text-muted"
+        aria-hidden="true"
+      />{/if}
   </div>
 </div>

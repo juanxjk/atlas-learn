@@ -65,7 +65,9 @@
     await guarded(async () => {
       shared = null;
       sharing = true;
-      const done = await apiFor(open).exportStudy(t("export.pickTitle")).finally(() => (sharing = false));
+      const done = await apiFor(open)
+        .exportStudy(t("export.pickTitle"))
+        .finally(() => (sharing = false));
       if (done) shared = t("export.done", { items: done.items, files: done.files, folder: done.folder });
     });
   }
@@ -141,7 +143,12 @@
       {@const available = stats?.find((s) => s.id === profile.id)?.available ?? true}
       <li class={["panel m-0 flex flex-col gap-3", open && "border-accent"]}>
         {#if editing === profile.id}
-          <NameInput label={t("profile.name")} value={profile.name} save={(name) => rename(profile.id, name)} cancel={close} />
+          <NameInput
+            label={t("profile.name")}
+            value={profile.name}
+            save={(name) => rename(profile.id, name)}
+            cancel={close}
+          />
         {:else}
           <div class="flex items-center gap-2">
             <UserRound size={20} class="flex-none text-muted" />
@@ -151,11 +158,18 @@
               aria-label={t("common.renameTarget", { name: profile.name })}
               title={t("common.rename")}
               {@attach focusIf(profile.id)}
-              onclick={() => ((boxes += 1), (editing = profile.id))}><Pencil size={15} /></button
+              onclick={() => ((boxes += 1), (editing = profile.id))}
             >
+              <Pencil size={15} />
+            </button>
             <!-- Which profile opens at start: a filled star for it, a button on the others. -->
             {#if isDefault}
-              <span class="ml-auto inline-flex flex-none text-accent" role="img" title={t("profile.opensAtStart")} aria-label={t("profile.opensAtStart")}>
+              <span
+                class="ml-auto inline-flex flex-none text-accent"
+                role="img"
+                title={t("profile.opensAtStart")}
+                aria-label={t("profile.opensAtStart")}
+              >
                 <Star size={18} fill="currentColor" />
               </span>
             {:else}
@@ -164,8 +178,10 @@
                 disabled={busy}
                 title={t("profile.setDefault")}
                 aria-label={t("profile.setDefaultFor", { name: profile.name })}
-                onclick={() => makeDefault(profile.id)}><Star size={18} /></button
+                onclick={() => makeDefault(profile.id)}
               >
+                <Star size={18} />
+              </button>
             {/if}
           </div>
         {/if}
@@ -198,10 +214,19 @@
 
         <div class="mt-auto flex min-h-[2.2rem] items-center justify-end">
           {#if open}
-            <span class="inline-flex items-center gap-1.5 font-semibold text-accent"><Check size={16} /> {t("profile.openNow")}</span>
+            <span class="inline-flex items-center gap-1.5 font-semibold text-accent">
+              <Check size={16} />
+              {t("profile.openNow")}
+            </span>
           {:else if available}
-            <button class="btn" disabled={busy} aria-label={t("profile.switchTo", { name: profile.name })} onclick={() => switchProfile(profile.id)}>
-              <ArrowRightLeft size={15} /> {t("profile.switch")}
+            <button
+              class="btn"
+              disabled={busy}
+              aria-label={t("profile.switchTo", { name: profile.name })}
+              onclick={() => switchProfile(profile.id)}
+            >
+              <ArrowRightLeft size={15} />
+              {t("profile.switch")}
             </button>
           {/if}
         </div>
@@ -210,38 +235,65 @@
           {@const backup = backups.of[profile.id]}
           <div class="flex flex-wrap gap-2">
             <button
-              class="btn text-[.8rem]" disabled={backup?.busy} aria-label={t("backup.title", { name: profile.name })}
-              onclick={() => (backingUp = { id: profile.id, name: profile.name })}>
-              <Archive size={15} /> {backup?.busy ? t("backup.working") : t("backup.button")}
+              class="btn text-[.8rem]"
+              disabled={backup?.busy}
+              aria-label={t("backup.title", { name: profile.name })}
+              onclick={() => (backingUp = { id: profile.id, name: profile.name })}
+            >
+              <Archive size={15} />
+              {backup?.busy ? t("backup.working") : t("backup.button")}
             </button>
             {#if backup?.busy}
               <button
-                class="btn text-[.8rem]" disabled={backup.stopping} aria-label={t("backup.cancelFor", { name: profile.name })}
-                onclick={() => cancelBackUp(profile.id)}>
+                class="btn text-[.8rem]"
+                disabled={backup.stopping}
+                aria-label={t("backup.cancelFor", { name: profile.name })}
+                onclick={() => cancelBackUp(profile.id)}
+              >
                 {backup.stopping ? t("backup.cancelling") : t("common.cancel")}
               </button>
             {/if}
           </div>
           <!-- There before its text, so a screen reader announces it. -->
-          <p class="m-0 text-[.8rem] [overflow-wrap:anywhere]" role="status">{backup?.path ? t("backup.done", { path: backup.path }) : backup?.cancelled ? t("backup.cancelled") : ""}</p>
-          {#if backup?.error}<p class="m-0 text-bad text-[.8rem] [overflow-wrap:anywhere]" role="alert">{backup.error}</p>{/if}
+          <p class="m-0 text-[.8rem] [overflow-wrap:anywhere]" role="status">
+            {backup?.path ? t("backup.done", { path: backup.path }) : backup?.cancelled ? t("backup.cancelled") : ""}
+          </p>
+          {#if backup?.error}<p class="m-0 text-bad text-[.8rem] [overflow-wrap:anywhere]" role="alert">
+              {backup.error}
+            </p>{/if}
         {/if}
         {#if open}
-          <button class="btn self-start text-[.8rem]" disabled={busy || !available} title={t("export.hint")} onclick={share}>
-            <Share2 size={15} /> {sharing ? t("export.working") : t("profile.exportStudy")}
+          <button
+            class="btn self-start text-[.8rem]"
+            disabled={busy || !available}
+            title={t("export.hint")}
+            onclick={share}
+          >
+            <Share2 size={15} />
+            {sharing ? t("export.working") : t("profile.exportStudy")}
           </button>
           {#if shared}<p class="m-0 text-[.8rem] [overflow-wrap:anywhere]" role="status">{shared}</p>{/if}
         {:else}
           {#if removing === profile.id}
             <div class="flex flex-col gap-2" role="group" aria-label={t("profile.removeFor", { name: profile.name })}>
-              <p class="m-0 text-[.85rem] [overflow-wrap:anywhere]">{t("profile.removeConfirm", { name: profile.name, folder: profile.location })}</p>
+              <p class="m-0 text-[.85rem] [overflow-wrap:anywhere]">
+                {t("profile.removeConfirm", { name: profile.name, folder: profile.location })}
+              </p>
               <div class="flex flex-wrap gap-2">
-                <button class="btn-primary" disabled={busy} onclick={() => remove(profile.id)}>{t("profile.remove")}</button>
+                <button class="btn-primary" disabled={busy} onclick={() => remove(profile.id)}>
+                  {t("profile.remove")}
+                </button>
                 <button class="btn" disabled={busy} onclick={() => (removing = null)}>{t("common.cancel")}</button>
               </div>
             </div>
           {:else}
-            <button class="btn self-start text-[.8rem]" disabled={busy} title={t("profile.removeHint")} aria-label={t("profile.removeFor", { name: profile.name })} onclick={() => (removing = profile.id)}>
+            <button
+              class="btn self-start text-[.8rem]"
+              disabled={busy}
+              title={t("profile.removeHint")}
+              aria-label={t("profile.removeFor", { name: profile.name })}
+              onclick={() => (removing = profile.id)}
+            >
               {t("profile.remove")}
             </button>
           {/if}
@@ -252,25 +304,45 @@
     <li class="flex flex-col *:flex-1">
       <button
         class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
-        disabled={busy} onclick={() => (creating = true)}><UserPlus size={22} /> {t("profile.new")}</button>
+        disabled={busy}
+        onclick={() => (creating = true)}
+      >
+        <UserPlus size={22} />
+        {t("profile.new")}
+      </button>
     </li>
 
     <li class="flex flex-col *:flex-1">
       <button
         class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
-        disabled={busy} onclick={openFolder}><FolderOpen size={22} /> {t("profile.openFolder")}</button>
+        disabled={busy}
+        onclick={openFolder}
+      >
+        <FolderOpen size={22} />
+        {t("profile.openFolder")}
+      </button>
     </li>
 
     <li class="flex flex-col *:flex-1">
       <button
         class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
-        disabled={busy} onclick={() => (fromGithub = true)}><CloudDownload size={22} /> {t("profile.importGithub")}</button>
+        disabled={busy}
+        onclick={() => (fromGithub = true)}
+      >
+        <CloudDownload size={22} />
+        {t("profile.importGithub")}
+      </button>
     </li>
 
     <li class="flex flex-col *:flex-1">
       <button
         class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
-        disabled={busy} onclick={() => (restoring = true)}><ArchiveRestore size={22} /> {t("restore.open")}</button>
+        disabled={busy}
+        onclick={() => (restoring = true)}
+      >
+        <ArchiveRestore size={22} />
+        {t("restore.open")}
+      </button>
     </li>
   </ul>
 </div>

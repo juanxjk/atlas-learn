@@ -70,10 +70,7 @@ describe("code blocks of a note", () => {
   });
 
   it("keeps a highlight marker in a fenced block as literal text", () => {
-    for (const source of [
-      "```\n==a=={id=abcd1234}\n```",
-      "~~~lua\n==a=={id=abcd1234}\n~~~",
-    ]) {
+    for (const source of ["```\n==a=={id=abcd1234}\n```", "~~~lua\n==a=={id=abcd1234}\n~~~"]) {
       expect(fenced(`==b== first\n\n${source}`)[0].text, source).toBe("==a=={id=abcd1234}");
       expect(dom(source).querySelector("mark"), source).toBeNull();
     }

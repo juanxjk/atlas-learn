@@ -34,7 +34,7 @@ function type(index: number, text: string) {
   flushSync();
 }
 
-const tagBox = () => target.querySelector<HTMLInputElement>('[role=group] input')!;
+const tagBox = () => target.querySelector<HTMLInputElement>("[role=group] input")!;
 function typeTag(text: string) {
   tagBox().value = text;
   tagBox().dispatchEvent(new Event("input", { bubbles: true }));
@@ -161,7 +161,9 @@ describe("a new card or question", () => {
     button("Save").click();
     flushSync();
     expect(button("Cancel").disabled).toBe(true);
-    expect([...target.querySelectorAll<HTMLTextAreaElement>("textarea, input[type=text]")].every((f) => f.readOnly)).toBe(true);
+    expect(
+      [...target.querySelectorAll<HTMLTextAreaElement>("textarea, input[type=text]")].every((f) => f.readOnly),
+    ).toBe(true);
     unmount(app!);
     app = undefined;
     unsaved.dirty = true;

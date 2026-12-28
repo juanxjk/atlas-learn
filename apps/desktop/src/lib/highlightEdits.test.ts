@@ -1,7 +1,18 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { render } from "./markdown";
-import { changeMarker, colorMarkers, countOccurrences, erase, paint, paintAll, paintEvery, removeMarker, removeMarkers, splitMarker } from "./highlightEdits";
+import {
+  changeMarker,
+  colorMarkers,
+  countOccurrences,
+  erase,
+  paint,
+  paintAll,
+  paintEvery,
+  removeMarker,
+  removeMarkers,
+  splitMarker,
+} from "./highlightEdits";
 import { MAX_MARKERS, parseMarkers } from "./highlightSyntax";
 
 const at = (body: string, text: string, nth = 0) => {
@@ -128,7 +139,9 @@ describe("erasing and changing highlights", () => {
     const body = "==a== and ==b=={blue} and ==c==";
     expect(ok(removeMarker(body, 1))).toBe("==a== and b and ==c==");
     expect(ok(removeMarkers(body, [0, 2]))).toBe("a and ==b=={blue} and c");
-    expect(ok(changeMarker(body, 0, { color: "pink", id: "abcd1234" }))).toBe("==a=={pink id=abcd1234} and ==b=={blue} and ==c==");
+    expect(ok(changeMarker(body, 0, { color: "pink", id: "abcd1234" }))).toBe(
+      "==a=={pink id=abcd1234} and ==b=={blue} and ==c==",
+    );
     expect(ok(changeMarker("==a=={id=abcd1234}", 0, { id: "" }))).toBe("==a==");
     expect(ok(changeMarker(body, 1, { color: "" }))).toBe("==a== and ==b== and ==c==");
     expect(ok(colorMarkers(body, [0, 2], "green"))).toBe("==a=={green} and ==b=={blue} and ==c=={green}");
@@ -140,7 +153,10 @@ describe("erasing and changing highlights", () => {
     const edit = erase(body, ...at(body, "two"));
     if (!edit.ok) throw new Error(edit.reason);
     const markers = parseMarkers(edit.body);
-    expect(markers.map((m) => [edit.body.slice(m.textFrom, m.textTo), m.color])).toEqual([["one", "blue"], ["three", "blue"]]);
+    expect(markers.map((m) => [edit.body.slice(m.textFrom, m.textTo), m.color])).toEqual([
+      ["one", "blue"],
+      ["three", "blue"],
+    ]);
     expect(markers[0].id).toBe("abcd1234");
     expect(markers[1].id).not.toBe("abcd1234");
     expect(markers[1].id).toMatch(/^[a-z0-9]{8}$/);
@@ -162,7 +178,9 @@ describe("every occurrence", () => {
   it("counts and highlights whole words, outside code and formulas, ignoring case", () => {
     const body = "Tea, tea and teas.\n\n`tea` and $tea$ and (tea)";
     expect(countOccurrences(body, "tea")).toBe(3);
-    expect(ok(paintEvery(body, "tea", "green"))).toBe("==Tea,=={green} ==tea=={green} and teas.\n\n`tea` and $tea$ and ==(tea)=={green}");
+    expect(ok(paintEvery(body, "tea", "green"))).toBe(
+      "==Tea,=={green} ==tea=={green} and teas.\n\n`tea` and $tea$ and ==(tea)=={green}",
+    );
   });
 
   it("finds words next to combining marks and in notes with a dotted capital I", () => {
@@ -179,7 +197,13 @@ describe("every occurrence", () => {
 describe("setIds and paintWords", () => {
   it("sets and takes off ids of several highlights in one text", async () => {
     const { setIds } = await import("./highlightEdits");
-    const edit = setIds("==a=={blue} ==b=={id=bbbb} ==c==", new Map([[0, "aaaa"], [1, ""]]));
+    const edit = setIds(
+      "==a=={blue} ==b=={id=bbbb} ==c==",
+      new Map([
+        [0, "aaaa"],
+        [1, ""],
+      ]),
+    );
     expect(edit).toMatchObject({ ok: true, body: "==a=={blue id=aaaa} ==b== ==c==" });
     expect(setIds("no highlights", new Map([[0, "aaaa"]]))).toEqual({ ok: false, reason: "none" });
   });
@@ -191,10 +215,16 @@ describe("setIds and paintWords", () => {
     const text = "Say **well-known** words, please.";
     const from = text.indexOf("**well");
     const to = text.indexOf(", please");
-    expect(paintWords(text, from, to, "", next)).toMatchObject({ ok: true, body: "Say **==well-known=={id=id0001}** ==words=={id=id0002}, please." });
+    expect(paintWords(text, from, to, "", next)).toMatchObject({
+      ok: true,
+      body: "Say **==well-known=={id=id0001}** ==words=={id=id0002}, please.",
+    });
     expect(paintWords("one ==two== three", 0, 17, "", next)).toEqual({ ok: false, reason: "none" });
     expect(paintWords("one two", 0, 3, "", next)).toEqual({ ok: false, reason: "none" });
-    expect(paintWords("one two", 0, 7, "green", next)).toMatchObject({ ok: true, body: "==one=={green id=id0004} ==two=={green id=id0005}" });
+    expect(paintWords("one two", 0, 7, "green", next)).toMatchObject({
+      ok: true,
+      body: "==one=={green id=id0004} ==two=={green id=id0005}",
+    });
   });
 });
 
@@ -217,7 +247,12 @@ describe("paint: formatting around code", () => {
       box.innerHTML = render(body);
       return box.textContent;
     };
-    for (const body of ["Use **`npm`**, then go on", "Read (**`npm`** docs) first", "The *`x`*-axis is here", "Use **`npm`**, then go\n\nthree four"]) {
+    for (const body of [
+      "Use **`npm`**, then go on",
+      "Read (**`npm`** docs) first",
+      "The *`x`*-axis is here",
+      "Use **`npm`**, then go\n\nthree four",
+    ]) {
       expect(text(painted(body)), body).toBe(text(body));
     }
   });

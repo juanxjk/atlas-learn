@@ -6,8 +6,7 @@ import { type Marker, parseMarkers } from "./highlightSyntax";
 import { videoOf } from "./videoSites";
 import { parseTime, TIME_TOKEN } from "./videoTime";
 
-const escape = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Longer formulas are shown as their source. */
 export const MAX_FORMULA = 2000;
@@ -80,7 +79,8 @@ export const videoBlock: TokenizerAndRendererExtension = {
     const video = match ? videoOf(match[1]) : null;
     if (match && video) return { type: "videoBlock", raw: match[0], video, url: match[1] };
   },
-  renderer: (token) => `<div class="md-video" data-site="${escape(token.video.site)}" data-video="${escape(token.video.id)}"${token.video.hash ? ` data-hash="${escape(token.video.hash)}"` : ""}${token.video.page ? ' data-page="1"' : ""}><p>${escape(token.url)}</p></div>`,
+  renderer: (token) =>
+    `<div class="md-video" data-site="${escape(token.video.site)}" data-video="${escape(token.video.id)}"${token.video.hash ? ` data-hash="${escape(token.video.hash)}"` : ""}${token.video.page ? ' data-page="1"' : ""}><p>${escape(token.url)}</p></div>`,
 };
 
 /** A highlight's placeholders (see below), whole or in part. */
@@ -150,11 +150,21 @@ export function formattingSpans(source: string): Formatting[] {
       const placed = at >= 0 && at + length <= end;
       if (placed && (token.type === "strong" || token.type === "em" || token.type === "del")) {
         const marks = token.type === "strong" ? 2 : token.type === "em" ? 1 : /^~*/.exec(raw)![0].length;
-        found.push({ from: at, innerFrom: at + marks, innerTo: at + length - marks, to: at + length, del: token.type === "del" });
+        found.push({
+          from: at,
+          innerFrom: at + marks,
+          innerTo: at + length - marks,
+          to: at + length,
+          del: token.type === "del",
+        });
       }
       // A link's label is drawn as written: it holds no formatting.
       if (token.type !== "link" && token.type !== "image") {
-        const inner = token.items ?? (token.type === "table" ? [token.header!, ...token.rows!].flat().flatMap((cell) => cell.tokens ?? []) : token.tokens);
+        const inner =
+          token.items ??
+          (token.type === "table"
+            ? [token.header!, ...token.rows!].flat().flatMap((cell) => cell.tokens ?? [])
+            : token.tokens);
         if (inner) walk(inner as Drawn[], placed ? at : cursor, placed ? at + length : end);
       }
       if (placed) cursor = at + length;
@@ -224,8 +234,16 @@ export function codeBlocks(source: string): CodeBlock[] {
       for (const token of tokens) {
         if (token.type === "code") {
           const fenced = token.codeBlockStyle !== "indented";
-          const lang = fenced ? ((token.lang ?? "").replace(PLACEHOLDERS, "").trim().split(/\s+/)[0] ?? "").toLowerCase() : "";
-          out.push({ index: out.length, fenced, lang, run: fenced ? blockLanguage(lang) : null, text: (token.text ?? "").replace(PLACEHOLDERS, "") });
+          const lang = fenced
+            ? ((token.lang ?? "").replace(PLACEHOLDERS, "").trim().split(/\s+/)[0] ?? "").toLowerCase()
+            : "";
+          out.push({
+            index: out.length,
+            fenced,
+            lang,
+            run: fenced ? blockLanguage(lang) : null,
+            text: (token.text ?? "").replace(PLACEHOLDERS, ""),
+          });
         }
         if (token.tokens) walk(token.tokens);
         if (token.items) walk(token.items);
@@ -245,11 +263,25 @@ export function codeBlocks(source: string): CodeBlock[] {
  */
 export function pairCodeBlocks(root: ParentNode, blocks: CodeBlock[]): { block: CodeBlock; code: HTMLElement }[] {
   const codes = [...root.querySelectorAll<HTMLElement>("pre > code")].filter((code) => !code.closest("[data-note-ui]"));
-  if (codes.length !== blocks.length || blocks.some((block, i) => codes[i].textContent !== `${block.text}\n`)) return [];
+  if (codes.length !== blocks.length || blocks.some((block, i) => codes[i].textContent !== `${block.text}\n`))
+    return [];
   return blocks.map((block, i) => ({ block, code: codes[i] }));
 }
 
-type Drawn = Token & { raw?: string; href?: string; depth?: number; ordered?: boolean; start?: number | string; checked?: boolean; block?: boolean; tex?: string; url?: string; time?: string; header?: Drawn[]; rows?: Drawn[][] };
+type Drawn = Token & {
+  raw?: string;
+  href?: string;
+  depth?: number;
+  ordered?: boolean;
+  start?: number | string;
+  checked?: boolean;
+  block?: boolean;
+  tex?: string;
+  url?: string;
+  time?: string;
+  header?: Drawn[];
+  rows?: Drawn[][];
+};
 
 /** A character reference with a placeholder inside it, which is then shown as written and not as its character. */
 const CUT_ENTITY = /&(?=[#a-z0-9]*[\uE000\uE001])(?:\uE000\d+\uE002|\uE001|[#a-z0-9])+;/i;
@@ -273,14 +305,16 @@ export function shape(source: string): string[] | null {
     if (token.type === "space" || token.type === "def") return;
     // Text is only itself, however Marked cuts it into tokens, and so is a tag in a line, which is shown as written.
     const wrapped = token.type !== "text" && token.type !== "escape" && !(token.type === "html" && !token.block);
-    if (wrapped) out += `\u0001${[token.type, token.depth, token.ordered, token.start, token.checked, token.lang, token.href, token.url, token.time].map((v) => bare(String(v ?? ""))).join("\u0003")}\u0002`;
+    if (wrapped)
+      out += `\u0001${[token.type, token.depth, token.ordered, token.start, token.checked, token.lang, token.href, token.url, token.time].map((v) => bare(String(v ?? ""))).join("\u0003")}\u0002`;
     if (token.type === "del" && endsInside(token.raw ?? "")) out += "\u0005";
     if (token.type === "table") {
       for (const cells of [token.header!, ...token.rows!]) {
         for (const cell of cells) put({ ...cell, type: "cell" });
         out += "\u0004";
       }
-    } else if (token.type === "link" || token.type === "image") out += bare(token.text ?? ""); // Drawn as written.
+    } else if (token.type === "link" || token.type === "image")
+      out += bare(token.text ?? ""); // Drawn as written.
     else if (token.items) token.items.forEach((item) => put(item as Drawn));
     else if (token.tokens) token.tokens.forEach((child) => put(child as Drawn));
     else out += bare(token.text ?? token.tex ?? "");
@@ -304,7 +338,9 @@ export function render(source: string): string {
     const { text, markers } = withPlaceholders(source);
     let html = marked.parser(lexed(text)) as string;
     html = html
-      .replace(/\uE000(\d+)\uE002/g, (_, i: string) => (markers[Number(i)] ? openTag(markers[Number(i)], Number(i)) : ""))
+      .replace(/\uE000(\d+)\uE002/g, (_, i: string) =>
+        markers[Number(i)] ? openTag(markers[Number(i)], Number(i)) : "",
+      )
       .replace(/\uE001/g, "</mark>")
       .replace(/[\uE000-\uE002]/g, "");
     return DOMPurify.sanitize(html, { FORBID_TAGS: ["img", "iframe", "a", "form", "style"] });

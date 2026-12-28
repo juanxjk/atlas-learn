@@ -21,7 +21,11 @@ function load(): HighlightColor {
  * text selected is highlighted at once. `eraser` is the same for taking highlights off (the two are never on
  * together). Neither is kept: both are off whenever the app opens.
  */
-export const defaultColor = $state<{ value: HighlightColor; marker: boolean; eraser: boolean }>({ value: load(), marker: false, eraser: false });
+export const defaultColor = $state<{ value: HighlightColor; marker: boolean; eraser: boolean }>({
+  value: load(),
+  marker: false,
+  eraser: false,
+});
 
 export function setDefaultColor(color: HighlightColor) {
   defaultColor.value = color;

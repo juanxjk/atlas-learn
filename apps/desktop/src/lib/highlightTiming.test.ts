@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { parseMarkers } from "./highlightSyntax";
 
 /** A note at the 20,000-character limit, as `hostile_blocks` in the core makes it. */
-const fill = (start: string, unit: string) => (start + unit.repeat(Math.ceil(20_000 / unit.length))).slice(0, 19_990) + "\n\n==a==";
+const fill = (start: string, unit: string) =>
+  (start + unit.repeat(Math.ceil(20_000 / unit.length))).slice(0, 19_990) + "\n\n==a==";
 
 describe("hostile notes", () => {
   it.each([

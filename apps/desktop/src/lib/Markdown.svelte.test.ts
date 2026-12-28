@@ -30,7 +30,9 @@ describe("videos in a note", () => {
     expect(target.textContent).toContain("Intro");
     expect(target.textContent).toContain("Middle");
     expect(target.textContent).toContain("End");
-    expect([...target.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Transcript")).toHaveLength(2);
+    expect([...target.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Transcript")).toHaveLength(
+      2,
+    );
     expect(target.querySelector("iframe")).toBeNull();
   });
 
@@ -40,8 +42,12 @@ describe("videos in a note", () => {
     // Dailymotion is a card that opens the browser, not a player.
     expect(target.querySelectorAll(".video-box")).toHaveLength(3);
     expect(target.querySelectorAll(".video-poster")).toHaveLength(1);
-    expect([...target.querySelectorAll("button")].some((b) => b.textContent?.includes("Open on Dailymotion"))).toBe(true);
-    expect([...target.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Transcript")).toHaveLength(1);
+    expect([...target.querySelectorAll("button")].some((b) => b.textContent?.includes("Open on Dailymotion"))).toBe(
+      true,
+    );
+    expect([...target.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Transcript")).toHaveLength(
+      1,
+    );
   });
 
   it("shows the link as text where videos are not asked for", () => {

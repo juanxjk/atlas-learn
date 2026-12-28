@@ -69,6 +69,10 @@
     />
   {/if}
   {#if view.result}
-    <RunOutput outcome={view.result.outcome} error={view.result.error} title={t("noteCode.output", { language: name ?? "" })} />
+    <RunOutput
+      outcome={view.result.outcome}
+      error={view.result.error}
+      title={t("noteCode.output", { language: name ?? "" })}
+    />
   {/if}
 </div>

@@ -1,12 +1,23 @@
 <script lang="ts">
   import FilePlus from "@lucide/svelte/icons/file-plus";
   import Save from "@lucide/svelte/icons/save";
-    import X from "@lucide/svelte/icons/x";
+  import X from "@lucide/svelte/icons/x";
   import { onDestroy, onMount, tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { failure, type CodeContent, type CodeFile, type CodeItem, type Failure, type Outcome } from "./api";
   import { consentKey } from "./codeConsent";
-  import { MAX_FILES, checkFileName, draftChanged, fileChanged, fromDraft, newFile, runLanguage, setFirstLanguage, toDraft, type DraftFile } from "./codeDraft";
+  import {
+    MAX_FILES,
+    checkFileName,
+    draftChanged,
+    fileChanged,
+    fromDraft,
+    newFile,
+    runLanguage,
+    setFirstLanguage,
+    toDraft,
+    type DraftFile,
+  } from "./codeDraft";
   import CodeWorkbench from "./CodeWorkbench.svelte";
   import ConsentGate from "./ConsentGate.svelte";
   import { useApi } from "./context";
@@ -43,7 +54,10 @@
   // svelte-ignore state_referenced_locally
   const start = item;
   // svelte-ignore state_referenced_locally
-  const given: CodeContent | undefined = !start && files?.length ? { type: "code", title: "", description: "", tags: [], files: files.map((f) => ({ ...f })) } : undefined;
+  const given: CodeContent | undefined =
+    !start && files?.length
+      ? { type: "code", title: "", description: "", tags: [], files: files.map((f) => ({ ...f })) }
+      : undefined;
   let draft = $state(toDraft(start?.content ?? given));
   // What it was opened with: given files are not an edit, so Cancel asks nothing until they change.
   const opened = toDraft(start?.content ?? given);
@@ -78,7 +92,8 @@
   const own = start === null || start.own === true;
   const consentId = start ? consentKey(profiles.list?.active ?? "", start.id, start.revision, start.content.files) : "";
   let ticked = $derived(own || drafts.accepted[consentId] === true);
-  const blockedFor = (f: DraftFile) => (!runLanguage(f.name) ? t("run.notRunnable") : ticked ? "" : t("runner.mustTick"));
+  const blockedFor = (f: DraftFile) =>
+    !runLanguage(f.name) ? t("run.notRunnable") : ticked ? "" : t("runner.mustTick");
 
   async function runFile(f: DraftFile) {
     const language = runLanguage(f.name);
@@ -105,7 +120,8 @@
 
   let anyChanged = $derived(draftChanged(opened, draft));
   /** A name typed in a tab and not yet given to its file is unsaved text too. */
-  const halfNamed = () => renaming !== null && renameText.normalize("NFC") !== draft.files.find((f) => f.id === renaming)?.name;
+  const halfNamed = () =>
+    renaming !== null && renameText.normalize("NFC") !== draft.files.find((f) => f.id === renaming)?.name;
   $effect(() => {
     void unsaved.discards;
     unsaved.dirty = anyChanged || halfNamed() || withTags(draft.tags, typedTag).length !== draft.tags.length;
@@ -283,7 +299,12 @@
     <label>{t("code.title")} <input class="field" type="text" bind:value={draft.title} bind:this={titleInput} /></label>
     <label>{t("code.description")} <textarea class="field" rows="3" bind:value={draft.description}></textarea></label>
     {#if draft.description.trim()}
-      <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("code.descriptionPreview")}><Markdown source={draft.description} /></section>
+      <section
+        class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
+        aria-label={t("code.descriptionPreview")}
+      >
+        <Markdown source={draft.description} />
+      </section>
     {/if}
     <TagInput bind:tags={draft.tags} bind:pending={typedTag} readonly={busy} />
     {#if !start && !given}
@@ -292,7 +313,8 @@
         <select
           class="select-field ml-1.5"
           value={draft.files[0]?.name.toLowerCase().endsWith(".js") ? "javascript" : "lua"}
-          onchange={(event) => setFirstLanguage(draft.files, event.currentTarget.value === "javascript" ? "javascript" : "lua")}
+          onchange={(event) =>
+            setFirstLanguage(draft.files, event.currentTarget.value === "javascript" ? "javascript" : "lua")}
         >
           <option value="lua">Lua</option>
           <option value="javascript">JavaScript</option>
@@ -372,11 +394,18 @@
                 }}
               >
                 <bdi class="truncate">{f.name || t("code.noName")}</bdi>
-                {#if fileChanged(opened, f)}<span aria-hidden="true">●</span><span class="sr-only">{t("code.fileUnsaved")}</span>{/if}
+                {#if fileChanged(opened, f)}<span aria-hidden="true">●</span><span class="sr-only">
+                    {t("code.fileUnsaved")}
+                  </span>{/if}
               </button>
             {/if}
             {#if draft.files.length > 1}
-              <button class="file-close" aria-label={t("code.closeFile", { name: isolate(f.name) })} title={t("code.deleteFile")} onclick={() => askClose(f.id)}>
+              <button
+                class="file-close"
+                aria-label={t("code.closeFile", { name: isolate(f.name) })}
+                title={t("code.deleteFile")}
+                onclick={() => askClose(f.id)}
+              >
                 <X size={13} />
               </button>
             {/if}
@@ -387,7 +416,9 @@
         <FilePlus size={15} /><span class="sr-only">{t("code.addFile")}</span>
       </button>
     </div>
-    {#if renameError}<p id="file-rename-error" class="text-bad my-1 text-[.85rem]" role="alert">{t(renameError)}</p>{/if}
+    {#if renameError}<p id="file-rename-error" class="text-bad my-1 text-[.85rem]" role="alert">
+        {t(renameError)}
+      </p>{/if}
   </div>
   <div class="code-split">
     <div class="file">
@@ -432,19 +463,26 @@
         {/if}
       {/each}
     </div>
-    <RunOutput {outcome} error={session.error} title={ranFile ? t("code.outputOf", { name: isolate(ranFile) }) : undefined} />
+    <RunOutput
+      {outcome}
+      error={session.error}
+      title={ranFile ? t("code.outputOf", { name: isolate(ranFile) }) : undefined}
+    />
   </div>
 
   {#if problem}
     <div role="alert">
       <p class="text-bad">{problem.message}</p>
-      <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
+      <ul>
+        {#each problem.details as line}<li>{line}</li>{/each}
+      </ul>
     </div>
   {/if}
   <div class="actions">
     <button class="btn" onclick={cancel} aria-keyshortcuts="Escape"><X size={16} /> {t("common.cancel")}</button>
     <button class="btn-primary" onclick={save} disabled={busy} aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}>
-      <Save size={16} /> {t("common.save")}
+      <Save size={16} />
+      {t("common.save")}
     </button>
   </div>
   <p class="text-muted text-[.8rem]">{t("code.keys", { keys: saveKeys })}</p>

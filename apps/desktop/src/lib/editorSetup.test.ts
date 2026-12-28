@@ -26,7 +26,11 @@ function open(doc: string, words = true) {
 }
 
 function press(v: EditorView, key: string, shiftKey = false) {
-  return runScopeHandlers(v, new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }), "editor");
+  return runScopeHandlers(
+    v,
+    new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }),
+    "editor",
+  );
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
@@ -60,7 +64,10 @@ describe("editor setup", () => {
     press(v, "Enter");
     expect(v.state.doc.toString()).toBe("endpoint\nend\n");
 
-    v.dispatch({ changes: { from: v.state.doc.length, insert: "endp" }, selection: { anchor: v.state.doc.length + 4 } });
+    v.dispatch({
+      changes: { from: v.state.doc.length, insert: "endp" },
+      selection: { anchor: v.state.doc.length + 4 },
+    });
     startCompletion(v);
     await settle();
     expect(currentCompletions(v.state).map((c) => c.label)).toContain("endpoint");
@@ -71,7 +78,11 @@ describe("editor setup", () => {
   it("shows its own words, and a live editor follows a language change", () => {
     const compartment = new Compartment();
     const parent = document.body.appendChild(document.createElement("div"));
-    const v = new EditorView({ parent, doc: "", extensions: [editorSetup({ words: false }), compartment.of(editorPhrases())] });
+    const v = new EditorView({
+      parent,
+      doc: "",
+      extensions: [editorSetup({ words: false }), compartment.of(editorPhrases())],
+    });
     views.push(v);
     expect(v.state.phrase("Find")).toBe("Find");
     setLocale("es");

@@ -31,7 +31,15 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && (menu = false)} />
 
 {#if active}
-  <button class={["flex w-full cursor-pointer items-center gap-2 rounded-lg border bg-panel px-2.5 py-1.5 text-left", managing ? "border-accent text-accent" : "border-line text-ink"]} title={t("profile.switchTitle")} aria-expanded={menu} onclick={toggle}>
+  <button
+    class={[
+      "flex w-full cursor-pointer items-center gap-2 rounded-lg border bg-panel px-2.5 py-1.5 text-left",
+      managing ? "border-accent text-accent" : "border-line text-ink",
+    ]}
+    title={t("profile.switchTitle")}
+    aria-expanded={menu}
+    onclick={toggle}
+  >
     <UserRound size={16} class="flex-none" />
     <span class="min-w-0 flex-1 truncate"><span class="sr-only">{t("profile.current")} </span>{active.name}</span>
     <ChevronsUpDown size={15} class="flex-none" />
@@ -40,7 +48,8 @@
     <div class="menu menu-box max-h-[50vh] flex-none overflow-auto">
       {#each profiles.list!.profiles as profile (profile.id)}
         <button class="menu-item" aria-current={profile.id === active.id} onclick={() => choose(profile.id)}>
-          {#if profile.id === active.id}<Check size={15} class="flex-none" />{:else}<i class="w-[15px] flex-none"></i>{/if}
+          {#if profile.id === active.id}<Check size={15} class="flex-none" />{:else}<i class="w-[15px] flex-none"
+            ></i>{/if}
           <span class="min-w-0 flex-1 truncate">{profile.name}</span>
         </button>
       {/each}

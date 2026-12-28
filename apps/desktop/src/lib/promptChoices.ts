@@ -20,7 +20,8 @@ export function parseChoices(raw: unknown): PromptForm {
     language: oneOf(LANGUAGES, stored.language, DEFAULTS.language),
     other: typeof stored.other === "string" ? stored.other.slice(0, MAX_OTHER) : DEFAULTS.other,
     topic: null,
-    quantity: typeof quantity === "number" && Number.isInteger(quantity) && quantity >= 1 && quantity <= 500 ? quantity : null,
+    quantity:
+      typeof quantity === "number" && Number.isInteger(quantity) && quantity >= 1 && quantity <= 500 ? quantity : null,
     difficulty: oneOf(["", ...DIFFICULTIES] as const, stored.difficulty, DEFAULTS.difficulty),
     starters: oneOf(STARTERS, stored.starters, DEFAULTS.starters),
   };

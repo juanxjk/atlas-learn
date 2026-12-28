@@ -21,7 +21,12 @@
     close: () => void;
     /** `trashed` is the Trash entry of the topic, when that is how it was deleted. */
     /** `of` says what was done, and `left` that the dialog was dismissed before it ended: another may be open. */
-    done: (select: number | null, notice: string, trashed: number | undefined, of: { mode: "move" | "merge" | "delete"; topic: Topic; left: boolean }) => void;
+    done: (
+      select: number | null,
+      notice: string,
+      trashed: number | undefined,
+      of: { mode: "move" | "merge" | "delete"; topic: Topic; left: boolean },
+    ) => void;
   } = $props();
 
   // The dialog is created for one topic and action, so these are read once.
@@ -65,7 +70,8 @@
     busy = true;
     // Taken now: the props are gone once the dialog is dismissed.
     const acted = { mode, topic };
-    const finish = (select: number | null, notice: string, trashed?: number) => done(select, notice, trashed, { ...acted, left });
+    const finish = (select: number | null, notice: string, trashed?: number) =>
+      done(select, notice, trashed, { ...acted, left });
     try {
       if (mode === "move") {
         await api.moveTopic(topic.id, target === 0 ? null : Number(target));
@@ -90,7 +96,11 @@
 
 <dialog
   class="w-[min(26rem,90vw)] rounded-xl border border-line bg-panel px-6 py-5 text-ink backdrop:bg-black/45"
-  bind:this={dialog} onclose={close} oncancel={(e) => busy && e.preventDefault()} aria-labelledby="topic-dialog-title">
+  bind:this={dialog}
+  onclose={close}
+  oncancel={(e) => busy && e.preventDefault()}
+  aria-labelledby="topic-dialog-title"
+>
   <form onsubmit={confirm}>
     <h3 class="mt-0" id="topic-dialog-title">{heading()}</h3>
     {#if mode === "delete" && empty}
@@ -99,30 +109,43 @@
       {#if mode === "delete"}
         <fieldset class="m-0 border-0 p-0">
           <legend class="sr-only">{t("dialog.delete.how")}</legend>
-          <label class="!my-1 flex items-center gap-2"><input class="m-0" type="radio" name="how" value="trash" bind:group={how} /> {t("dialog.delete.toTrash")}</label>
-          <label class="!my-1 flex items-center gap-2"><input class="m-0" type="radio" name="how" value="move" bind:group={how} /> {t("dialog.delete.move")}</label>
+          <label class="!my-1 flex items-center gap-2">
+            <input class="m-0" type="radio" name="how" value="trash" bind:group={how} />
+            {t("dialog.delete.toTrash")}
+          </label>
+          <label class="!my-1 flex items-center gap-2">
+            <input class="m-0" type="radio" name="how" value="move" bind:group={how} />
+            {t("dialog.delete.move")}
+          </label>
         </fieldset>
-        <p class="text-muted">{t(toTrash ? "dialog.trashNote" : "dialog.deleteNote", { items: t("count.items", { count: items }), subtopics: t("count.subtopics", { count: topic.children.length }) })}</p>
+        <p class="text-muted">
+          {t(toTrash ? "dialog.trashNote" : "dialog.deleteNote", {
+            items: t("count.items", { count: items }),
+            subtopics: t("count.subtopics", { count: topic.children.length }),
+          })}
+        </p>
       {:else if mode === "merge"}
         <p class="text-muted">{t("dialog.mergeNote", { items: t("count.items", { count: items }) })}</p>
       {/if}
       {#if !toTrash}
-      <label>
-        {t(`dialog.${mode}.target` as Key)}
-        <select class="select-field mt-1 block w-full" bind:value={target}>
-          <option value="" disabled>{t("dialog.choose")}</option>
-          {#if canGoTop}<option value={0}>{t("dialog.topLevel")}</option>{/if}
-          {#each targets as entry (entry.id)}
-            <option value={entry.id}>{entry.path}</option>
-          {/each}
-        </select>
-      </label>
-      {#if !targets.length && !canGoTop}<p class="text-muted">{t("dialog.noOther")}</p>{/if}
+        <label>
+          {t(`dialog.${mode}.target` as Key)}
+          <select class="select-field mt-1 block w-full" bind:value={target}>
+            <option value="" disabled>{t("dialog.choose")}</option>
+            {#if canGoTop}<option value={0}>{t("dialog.topLevel")}</option>{/if}
+            {#each targets as entry (entry.id)}
+              <option value={entry.id}>{entry.path}</option>
+            {/each}
+          </select>
+        </label>
+        {#if !targets.length && !canGoTop}<p class="text-muted">{t("dialog.noOther")}</p>{/if}
       {/if}
     {/if}
     {#if mode !== "move" && ready && !toTrash}
       <p class="text-bad">
-        {targetPath && !(mode === "delete" && empty) ? `${t("dialog.goesTo", { path: targetPath })} ` : ""}{t("dialog.irreversible")}
+        {targetPath && !(mode === "delete" && empty) ? `${t("dialog.goesTo", { path: targetPath })} ` : ""}{t(
+          "dialog.irreversible",
+        )}
       </p>
     {/if}
     {#if error}<p class="text-bad" role="alert">{error}</p>{/if}

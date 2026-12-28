@@ -7,7 +7,10 @@ import { codeSpans, render, setLocale, t } from "./i18n.svelte";
 const holes = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 describe("dictionaries", () => {
-  for (const [name, words] of [["pt-BR", ptBR], ["es", es]] as const) {
+  for (const [name, words] of [
+    ["pt-BR", ptBR],
+    ["es", es],
+  ] as const) {
     it(`${name} has every key and no extra`, () => {
       expect(Object.keys(words).sort()).toEqual(Object.keys(en).sort());
     });
@@ -38,7 +41,11 @@ describe("t", () => {
 
 describe("render", () => {
   const english = { "cards.one": "{count} card", "cards.other": "{count} cards", hello: "Hello, {name}" };
-  const spanish = { "cards.one": "{count} tarjeta", "cards.other": "{count} tarjetas", "cards.many": "{count} de tarjetas" };
+  const spanish = {
+    "cards.one": "{count} tarjeta",
+    "cards.other": "{count} tarjetas",
+    "cards.many": "{count} de tarjetas",
+  };
 
   it("picks the plural form of the language", () => {
     expect(render(english, english, "en", "cards", { count: 1 })).toBe("1 card");

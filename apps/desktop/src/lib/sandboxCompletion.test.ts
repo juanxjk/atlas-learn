@@ -5,7 +5,9 @@ import { sandboxCompletion } from "./sandboxCompletion";
 
 function labels(language: "lua" | "javascript", doc: string, explicit = false) {
   const state = EditorState.create({ doc });
-  const result = sandboxCompletion(language)(new CompletionContext(state, doc.length, explicit)) as CompletionResult | null;
+  const result = sandboxCompletion(language)(
+    new CompletionContext(state, doc.length, explicit),
+  ) as CompletionResult | null;
   return result ? (result.options as { label: string }[]).map((o) => o.label) : null;
 }
 
@@ -17,7 +19,18 @@ describe("sandbox completion", () => {
 
   it("never offers what the sandbox removes", () => {
     const lua = labels("lua", "re") ?? [];
-    for (const gone of ["require", "load", "loadfile", "dofile", "collectgarbage", "warn", "io", "os", "debug", "package"]) {
+    for (const gone of [
+      "require",
+      "load",
+      "loadfile",
+      "dofile",
+      "collectgarbage",
+      "warn",
+      "io",
+      "os",
+      "debug",
+      "package",
+    ]) {
       expect(lua).not.toContain(gone);
     }
     expect(labels("lua", "string.du")).not.toContain("dump");

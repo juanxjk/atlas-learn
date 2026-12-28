@@ -6,7 +6,8 @@
   import { t } from "./i18n.svelte";
 
   /** Each tool opens its own screen; the page only chooses. */
-  let { challenges, scratchpad, words }: { challenges: () => void; scratchpad: () => void; words: () => void } = $props();
+  let { challenges, scratchpad, words }: { challenges: () => void; scratchpad: () => void; words: () => void } =
+    $props();
 
   type Tool = { id: string; name: string; about: string; icon: Component<{ size?: number }>; open: () => void };
   let groups = $derived<{ id: string; title: string; tools: Tool[] }[]>([
@@ -14,8 +15,20 @@
       id: "programming",
       title: t("tools.programming"),
       tools: [
-        { id: "challenges", name: t("workspace.challenges"), about: t("tools.challengesAbout"), icon: Code, open: challenges },
-        { id: "scratchpad", name: t("workspace.scratchpad"), about: t("tools.scratchpadAbout"), icon: Terminal, open: scratchpad },
+        {
+          id: "challenges",
+          name: t("workspace.challenges"),
+          about: t("tools.challengesAbout"),
+          icon: Code,
+          open: challenges,
+        },
+        {
+          id: "scratchpad",
+          name: t("workspace.scratchpad"),
+          about: t("tools.scratchpadAbout"),
+          icon: Terminal,
+          open: scratchpad,
+        },
       ],
     },
     {
@@ -37,7 +50,11 @@
       <ul class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-2.5 p-0">
         {#each group.tools as tool (tool.id)}
           <li class="flex">
-            <button class="btn h-full w-full flex-col items-start gap-1 p-3 text-left" data-tool={tool.id} onclick={tool.open}>
+            <button
+              class="btn h-full w-full flex-col items-start gap-1 p-3 text-left"
+              data-tool={tool.id}
+              onclick={tool.open}
+            >
               <span class="flex items-center gap-2 font-medium"><tool.icon size={16} /> {tool.name}</span>
               <span class="text-[.85rem] font-normal text-muted">{tool.about}</span>
             </button>

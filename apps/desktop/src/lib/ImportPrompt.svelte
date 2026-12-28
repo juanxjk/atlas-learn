@@ -16,7 +16,12 @@
     topics: tree = [],
     chosen = $bindable(null),
     scope = null,
-  }: { topic?: number | null; topics?: Topic[]; chosen?: string[] | null; scope?: PromptForm["scope"] | null } = $props();
+  }: {
+    topic?: number | null;
+    topics?: Topic[];
+    chosen?: string[] | null;
+    scope?: PromptForm["scope"] | null;
+  } = $props();
 
   const remembered = storedChoices();
   // svelte-ignore state_referenced_locally
@@ -130,7 +135,9 @@
   }
 
   const languageName = (language: PromptForm["language"]) =>
-    language === "same" || language === "other" ? t(`import.language.${language}` as Key) : (LOCALES.find((one) => one.id === language)?.name ?? language);
+    language === "same" || language === "other"
+      ? t(`import.language.${language}` as Key)
+      : (LOCALES.find((one) => one.id === language)?.name ?? language);
   const starterName = (starters: PromptForm["starters"]) =>
     starters === "both" ? t("import.starters.both") : starters === "lua" ? "Lua" : "JavaScript";
 
@@ -148,10 +155,17 @@
   );
 </script>
 
-{#snippet chips(name: string, options: readonly { value: string; label: string }[], value: string, choose: (value: string) => void)}
+{#snippet chips(
+  name: string,
+  options: readonly { value: string; label: string }[],
+  value: string,
+  choose: (value: string) => void,
+)}
   <div role="group" aria-label={name} class="flex flex-wrap items-center gap-1.5">
     {#each options as option (option.value)}
-      <button type="button" class="chip" aria-pressed={value === option.value} onclick={() => choose(option.value)}>{option.label}</button>
+      <button type="button" class="chip" aria-pressed={value === option.value} onclick={() => choose(option.value)}>
+        {option.label}
+      </button>
     {/each}
   </div>
 {/snippet}
@@ -166,13 +180,24 @@
 
   <label>
     {t("import.material")}
-    <textarea class="field" bind:value={form.material} rows="6" spellcheck="false" placeholder={t("import.materialHint")} aria-required="true"></textarea>
+    <textarea
+      class="field"
+      bind:value={form.material}
+      rows="6"
+      spellcheck="false"
+      placeholder={t("import.materialHint")}
+      aria-required="true"></textarea>
   </label>
 
-  {@render chips(t("import.scope"), SCOPES.map((scope) => ({ value: scope, label: t(`import.scope.${scope}`) })), form.scope, (value) => {
-    scopeChosen = true;
-    form.scope = value as PromptForm["scope"];
-  })}
+  {@render chips(
+    t("import.scope"),
+    SCOPES.map((scope) => ({ value: scope, label: t(`import.scope.${scope}`) })),
+    form.scope,
+    (value) => {
+      scopeChosen = true;
+      form.scope = value as PromptForm["scope"];
+    },
+  )}
 
   <TopicPicker {topics} bind:value={topicId} label={t("import.topic")} none={t("import.topic.none")} allowNew />
   {#if topicId === "new"}
@@ -188,18 +213,30 @@
   {@render refusedMessage("topic")}
 
   <details class="rounded-lg border border-line px-3 py-2" bind:open={moreOpen}>
-    <summary class="cursor-pointer"><strong>{t("import.more")}</strong> <span class="text-muted">{summary}</span></summary>
+    <summary class="cursor-pointer">
+      <strong>{t("import.more")}</strong> <span class="text-muted">{summary}</span>
+    </summary>
     <div class="mt-3 flex flex-col gap-3">
       <div class="flex flex-col gap-1">
         <span>{t("import.kind")}</span>
-        {@render chips(t("import.kind"), (["subject", "text"] as const).map((kind) => ({ value: kind, label: t(`import.kind.${kind}`) })), form.kind, (value) => {
-          form.kind = value as PromptForm["kind"];
-          kindChosen = true;
-        })}
+        {@render chips(
+          t("import.kind"),
+          (["subject", "text"] as const).map((kind) => ({ value: kind, label: t(`import.kind.${kind}`) })),
+          form.kind,
+          (value) => {
+            form.kind = value as PromptForm["kind"];
+            kindChosen = true;
+          },
+        )}
       </div>
       <div class="flex flex-col gap-1">
         <span>{t("import.language")}</span>
-        {@render chips(t("import.language"), LANGUAGES.map((language) => ({ value: language, label: languageName(language) })), form.language, (value) => (form.language = value as PromptForm["language"]))}
+        {@render chips(
+          t("import.language"),
+          LANGUAGES.map((language) => ({ value: language, label: languageName(language) })),
+          form.language,
+          (value) => (form.language = value as PromptForm["language"]),
+        )}
         {#if form.language === "other"}
           <label>
             {t("import.languageName")}
@@ -210,17 +247,37 @@
       </div>
       <label>
         {t("import.quantity")}
-        <input class="field !w-40" type="number" min="1" max="500" bind:value={form.quantity} placeholder={t("import.any")} />
+        <input
+          class="field !w-40"
+          type="number"
+          min="1"
+          max="500"
+          bind:value={form.quantity}
+          placeholder={t("import.any")}
+        />
       </label>
       {@render refusedMessage("quantity")}
       <div class="flex flex-col gap-1">
         <span>{t("import.difficulty")}</span>
-        {@render chips(t("import.difficulty"), [{ value: "", label: t("import.any") }, ...DIFFICULTIES.map((level) => ({ value: level, label: t(`difficulty.${level}`) }))], form.difficulty, (value) => (form.difficulty = value as PromptForm["difficulty"]))}
+        {@render chips(
+          t("import.difficulty"),
+          [
+            { value: "", label: t("import.any") },
+            ...DIFFICULTIES.map((level) => ({ value: level, label: t(`difficulty.${level}`) })),
+          ],
+          form.difficulty,
+          (value) => (form.difficulty = value as PromptForm["difficulty"]),
+        )}
       </div>
       {#if form.scope === "challenges"}
         <div class="flex flex-col gap-1">
           <span>{t("import.starters")}</span>
-          {@render chips(t("import.starters"), STARTERS.map((starters) => ({ value: starters, label: starterName(starters) })), form.starters, (value) => (form.starters = value as PromptForm["starters"]))}
+          {@render chips(
+            t("import.starters"),
+            STARTERS.map((starters) => ({ value: starters, label: starterName(starters) })),
+            form.starters,
+            (value) => (form.starters = value as PromptForm["starters"]),
+          )}
           {@render refusedMessage("starters")}
         </div>
       {/if}

@@ -14,7 +14,6 @@ describe("formatTime", () => {
     }
   });
 
-
   it("picks a readable unit", () => {
     for (const [ms, text] of [
       [0, "< 0.001 ms"],
@@ -65,8 +64,14 @@ describe("grouped", () => {
     grouped(list, filter).map(([topic, entries]) => [topic, entries.map((c) => c.id)]);
 
   it("groups by topic and filters by difficulty and solved state", () => {
-    expect(ids({ difficulty: "all", unsolved: false })).toEqual([["A", [1, 2]], ["B", [3]]]);
-    expect(ids({ difficulty: "easy", unsolved: false })).toEqual([["A", [1]], ["B", [3]]]);
+    expect(ids({ difficulty: "all", unsolved: false })).toEqual([
+      ["A", [1, 2]],
+      ["B", [3]],
+    ]);
+    expect(ids({ difficulty: "easy", unsolved: false })).toEqual([
+      ["A", [1]],
+      ["B", [3]],
+    ]);
     expect(ids({ difficulty: "easy", unsolved: true })).toEqual([["B", [3]]]);
     expect(ids({ difficulty: "medium", unsolved: false })).toEqual([]);
   });

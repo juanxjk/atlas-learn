@@ -21,7 +21,8 @@ function show(topics = TOPICS) {
   mounted.push(mount(TopicPicker, { target, props: { topics, label: "Topic", none: "None", allowNew: true } }));
   flushSync();
   const button = target.querySelector("button")!;
-  const options = () => [...target.querySelectorAll("[role=option]")].map((o) => o.textContent!.replace("✓", "").trim());
+  const options = () =>
+    [...target.querySelectorAll("[role=option]")].map((o) => o.textContent!.replace("✓", "").trim());
   const open = async () => {
     button.click();
     await tick();
@@ -29,7 +30,9 @@ function show(topics = TOPICS) {
     return target.querySelector("input")!;
   };
   const key = async (name: string) => {
-    target.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+    target
+      .querySelector("input")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
     await tick();
     flushSync();
   };

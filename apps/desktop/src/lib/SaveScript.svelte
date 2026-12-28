@@ -12,7 +12,12 @@
     source,
     close,
     saved,
-  }: { language: Language; source: string; close: () => void; saved: (path: string, language: Language, source: string, left: boolean) => void } = $props();
+  }: {
+    language: Language;
+    source: string;
+    close: () => void;
+    saved: (path: string, language: Language, source: string, left: boolean) => void;
+  } = $props();
 
   // A save can finish after the dialog was dismissed, with another one open in its place.
   let left = false;
@@ -58,7 +63,10 @@
 
 <dialog
   class="w-[min(26rem,90vw)] rounded-xl border border-line bg-panel px-6 py-5 text-ink backdrop:bg-black/45"
-  bind:this={dialog} onclose={close} aria-labelledby="save-script-title">
+  bind:this={dialog}
+  onclose={close}
+  aria-labelledby="save-script-title"
+>
   <form onsubmit={save}>
     <h3 class="mt-0" id="save-script-title">{t("scratch.saveToTopic")}</h3>
     {#if topics && !topics.length}
@@ -73,12 +81,17 @@
         </select>
       </label>
       <label>{t("code.title")} <input class="field" type="text" bind:value={title} /></label>
-      <label>{t("code.fileName")} <input class="field" type="text" bind:value={name} spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
+      <label>
+        {t("code.fileName")}
+        <input class="field" type="text" bind:value={name} spellcheck="false" autocapitalize="off" autocorrect="off" />
+      </label>
     {/if}
     {#if problem}
       <div role="alert">
         <p class="text-bad">{problem.message}</p>
-        <ul class="text-bad text-[.85rem]">{#each problem.details as line}<li>{line}</li>{/each}</ul>
+        <ul class="text-bad text-[.85rem]">
+          {#each problem.details as line}<li>{line}</li>{/each}
+        </ul>
       </div>
     {/if}
     <div class="actions">

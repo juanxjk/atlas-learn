@@ -29,13 +29,17 @@
   let button: HTMLButtonElement;
 
   const path = (names: string[]) => names.join(" › ");
-  let shown = $derived(value === "new" ? t("import.topic.new") : (topics.find((one) => String(one.id) === value)?.names ?? null));
+  let shown = $derived(
+    value === "new" ? t("import.topic.new") : (topics.find((one) => String(one.id) === value)?.names ?? null),
+  );
 
   let options = $derived.by(() => {
     const wanted = searchable(query.trim());
     return [
       ...(wanted ? [] : [{ value: "", text: none }]),
-      ...topics.map((one) => ({ value: String(one.id), text: path(one.names) })).filter((one) => searchable(one.text).includes(wanted)),
+      ...topics
+        .map((one) => ({ value: String(one.id), text: path(one.names) }))
+        .filter((one) => searchable(one.text).includes(wanted)),
       ...(allowNew ? [{ value: "new", text: t("import.topic.new") }] : []),
     ];
   });
@@ -46,7 +50,10 @@
     if (open) return close(true);
     query = "";
     open = true;
-    active = Math.max(options.findIndex((one) => one.value === value), 0);
+    active = Math.max(
+      options.findIndex((one) => one.value === value),
+      0,
+    );
     await tick();
     wrapper.querySelector("input")?.focus();
   }
@@ -89,14 +96,30 @@
 
 <div class="relative flex flex-col gap-1" bind:this={wrapper} onfocusout={focusout}>
   <span id="{id}-label">{label}</span>
-  <button bind:this={button} type="button" class="btn justify-between! text-left" aria-haspopup="listbox" aria-expanded={open} aria-labelledby="{id}-label {id}-value" onmousedown={(event) => event.preventDefault()} onclick={toggle}>
-    <span id="{id}-value" class="min-w-0 truncate">{#if Array.isArray(shown)}<bdi>{path(shown)}</bdi>{:else}{shown ?? none}{/if}</span>
+  <button
+    bind:this={button}
+    type="button"
+    class="btn justify-between! text-left"
+    aria-haspopup="listbox"
+    aria-expanded={open}
+    aria-labelledby="{id}-label {id}-value"
+    onmousedown={(event) => event.preventDefault()}
+    onclick={toggle}
+  >
+    <span id="{id}-value" class="min-w-0 truncate">
+      {#if Array.isArray(shown)}<bdi>{path(shown)}</bdi>{:else}{shown ?? none}{/if}
+    </span>
     <ChevronDown size={16} aria-hidden="true" />
   </button>
   {#if open}
     <!-- Pressing the scrollbar or a gap keeps the focus in the filter, so the list stays open. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="absolute left-0 right-0 top-full z-20 mt-1 rounded-lg border border-line bg-panel p-1 shadow-lg" onmousedown={(event) => { if (!(event.target instanceof HTMLInputElement)) event.preventDefault(); }}>
+    <div
+      class="absolute left-0 right-0 top-full z-20 mt-1 rounded-lg border border-line bg-panel p-1 shadow-lg"
+      onmousedown={(event) => {
+        if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+      }}
+    >
       <input
         class="field"
         type="text"
@@ -112,7 +135,12 @@
         oninput={() => (active = 0)}
         {onkeydown}
       />
-      <ul id="{id}-list" role="listbox" aria-labelledby="{id}-label" class="m-0 mt-1 max-h-60 list-none overflow-auto p-0">
+      <ul
+        id="{id}-list"
+        role="listbox"
+        aria-labelledby="{id}-label"
+        class="m-0 mt-1 max-h-60 list-none overflow-auto p-0"
+      >
         {#each options as option, i (option.value)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <li

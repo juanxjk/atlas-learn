@@ -14,4 +14,6 @@
 </script>
 
 <!-- One line, so that no space is added between the parts. -->
-{#each splitFormulas(source) as part, i (i)}{#if part.tex}{@html renderFormula(part.text.slice(1, -1))}{:else}{spaced(part.text)}{/if}{/each}
+{#each splitFormulas(source) as part, i (i)}{#if part.tex}{@html renderFormula(part.text.slice(1, -1))}{:else}{spaced(
+      part.text,
+    )}{/if}{/each}

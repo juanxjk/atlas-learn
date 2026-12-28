@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { drillKey, editorKey, isSaveChord, surroundings, type DrillState, type Key, type Surroundings } from "./shortcuts";
+import {
+  drillKey,
+  editorKey,
+  isSaveChord,
+  surroundings,
+  type DrillState,
+  type Key,
+  type Surroundings,
+} from "./shortcuts";
 
 const press = (key: string, extra: Partial<Key> = {}): Key => ({
   key,
@@ -15,14 +23,26 @@ const press = (key: string, extra: Partial<Key> = {}): Key => ({
 });
 
 const free: Surroundings = { typing: false, control: false, overlay: false };
-const card: DrillState = { kind: "card", busy: false, revealed: false, options: 0, picked: false, answered: false, canSkip: false };
+const card: DrillState = {
+  kind: "card",
+  busy: false,
+  revealed: false,
+  options: 0,
+  picked: false,
+  answered: false,
+  canSkip: false,
+};
 const shown: DrillState = { ...card, revealed: true };
 const question: DrillState = { ...card, kind: "multiple_choice", options: 4 };
 const picked: DrillState = { ...question, picked: true };
 const answered: DrillState = { ...picked, answered: true };
 
 const states = { card, shown, question, picked, answered };
-const withSkip = { card: { ...card, canSkip: true }, shown: { ...shown, canSkip: true }, question: { ...question, canSkip: true } };
+const withSkip = {
+  card: { ...card, canSkip: true },
+  shown: { ...shown, canSkip: true },
+  question: { ...question, canSkip: true },
+};
 const every = [...Object.values(states), ...Object.values(withSkip)];
 const keys = [" ", "Enter", "0", "1", "2", "3", "4", "5", "g", "G", "a", "s", "S", "Escape"];
 
@@ -62,7 +82,8 @@ describe("drill keys", () => {
     const flags = ["repeat", "isComposing", "defaultPrevented", "ctrlKey", "metaKey", "altKey", "shiftKey"] as const;
     for (const flag of flags)
       for (const state of every)
-        for (const key of keys) expect(drillKey(press(key, { [flag]: true }), state, free), `${flag} ${key}`).toBeNull();
+        for (const key of keys)
+          expect(drillKey(press(key, { [flag]: true }), state, free), `${flag} ${key}`).toBeNull();
   });
 
   it("do nothing while typing, behind a dialog or menu, or while saving", () => {
@@ -92,7 +113,13 @@ describe("note editor keys", () => {
     expect(editorKey(save, idle, inField)).toBe("save");
     expect(editorKey(press("S", { metaKey: true }), idle, outside)).toBe("save");
     expect(editorKey(press("s", { ctrlKey: true }), { ...idle, mac: false }, inField)).toBe("save");
-    for (const extra of [{}, { ctrlKey: true }, { metaKey: true, ctrlKey: true }, { metaKey: true, altKey: true }, { metaKey: true, shiftKey: true }])
+    for (const extra of [
+      {},
+      { ctrlKey: true },
+      { metaKey: true, ctrlKey: true },
+      { metaKey: true, altKey: true },
+      { metaKey: true, shiftKey: true },
+    ])
       expect(editorKey(press("s", extra), idle, inField), JSON.stringify(extra)).toBeNull();
     expect(isSaveChord(press("s", { metaKey: true }), false)).toBe(false);
   });
@@ -151,7 +178,12 @@ describe("surroundings of a key press", () => {
   });
 
   it("sees an open dialog or menu anywhere on the page", () => {
-    for (const html of ["<dialog open></dialog>", '<div role="alertdialog"></div>', '<div class="menu"></div>', '<div class="phrase-toolbar"></div>'])
+    for (const html of [
+      "<dialog open></dialog>",
+      '<div role="alertdialog"></div>',
+      '<div class="menu"></div>',
+      '<div class="phrase-toolbar"></div>',
+    ])
       expect(around(html).overlay, html).toBe(true);
     expect(around("<dialog></dialog>").overlay).toBe(false);
   });

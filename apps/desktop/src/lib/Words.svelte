@@ -14,7 +14,15 @@
   // (and counted) once for each, with its own note and status. The core reads only the notes that hold highlights, a page
   // at a time; the list is read when the screen opens and filtered here, so typing in
   // the filter never asks the core again.
-  let { topicPath, openTopic, openNote }: { topicPath: (id: number) => string; openTopic: (id: number) => void; openNote: (topicId: number, itemId: number) => void } = $props();
+  let {
+    topicPath,
+    openTopic,
+    openNote,
+  }: {
+    topicPath: (id: number) => string;
+    openTopic: (id: number) => void;
+    openNote: (topicId: number, itemId: number) => void;
+  } = $props();
   const api = useApi();
 
   let words = $state<HighlightWord[]>([]);
@@ -92,7 +100,10 @@
     return words.filter(
       (w) =>
         (status === "all" || w.status === status) &&
-        (!wanted || w.text.toLowerCase().includes(wanted) || w.note.toLowerCase().includes(wanted) || w.title.toLowerCase().includes(wanted)),
+        (!wanted ||
+          w.text.toLowerCase().includes(wanted) ||
+          w.note.toLowerCase().includes(wanted) ||
+          w.title.toLowerCase().includes(wanted)),
     );
   });
   // The cards of the To learn tab: one per shown word that has a note and no card yet, made note by note (500 at most per
@@ -111,7 +122,10 @@
       for (const [itemId, group] of byNote) {
         for (let at = 0; at < group.length; at += 500) {
           const part = group.slice(at, at + 500);
-          await api.createHighlightCards(itemId, part.map((w) => ({ id: w.id, front: sourceFront(w.source, ""), back: escapeMarkdown(w.note) })));
+          await api.createHighlightCards(
+            itemId,
+            part.map((w) => ({ id: w.id, front: sourceFront(w.source, ""), back: escapeMarkdown(w.note) })),
+          );
           const done = new Set(part.map(wordKey));
           words = words.map((w) => (done.has(wordKey(w)) ? { ...w, card: true } : w));
         }
@@ -124,21 +138,42 @@
 
   // The status tabs, each with how many of the loaded words it holds (the text filter applies within a tab).
   const TABS: ("all" | HighlightStatus)[] = ["all", "study", "known", ""];
-  const tabName = (tab: "all" | HighlightStatus) => (tab === "all" ? t("words.tabAll") : tab === "study" ? t("phrases.statusStudy") : tab === "known" ? t("phrases.knownBtn") : t("words.noStatus"));
+  const tabName = (tab: "all" | HighlightStatus) =>
+    tab === "all"
+      ? t("words.tabAll")
+      : tab === "study"
+        ? t("phrases.statusStudy")
+        : tab === "known"
+          ? t("phrases.knownBtn")
+          : t("words.noStatus");
   const tabCount = $derived(
-    words.reduce((n, w) => ({ ...n, [w.status]: n[w.status] + 1 }), { all: words.length, study: 0, known: 0, "": 0 } as Record<"all" | HighlightStatus, number>),
+    words.reduce((n, w) => ({ ...n, [w.status]: n[w.status] + 1 }), {
+      all: words.length,
+      study: 0,
+      known: 0,
+      "": 0,
+    } as Record<"all" | HighlightStatus, number>),
   );
   /** Arrows, Home and End move between the tabs, and the focus follows the one chosen. */
   function tabKey(event: KeyboardEvent) {
     const at = TABS.indexOf(status);
     const next =
-      event.key === "ArrowRight" ? (at + 1) % TABS.length : event.key === "ArrowLeft" ? (at + TABS.length - 1) % TABS.length : event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : -1;
+      event.key === "ArrowRight"
+        ? (at + 1) % TABS.length
+        : event.key === "ArrowLeft"
+          ? (at + TABS.length - 1) % TABS.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? TABS.length - 1
+              : -1;
     if (next < 0) return;
     event.preventDefault();
     status = TABS[next];
     (event.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
   }
-  const statusName = (s: HighlightStatus) => (s === "study" ? t("phrases.statusStudy") : s === "known" ? t("phrases.knownBtn") : t("phrases.statusNone"));
+  const statusName = (s: HighlightStatus) =>
+    s === "study" ? t("phrases.statusStudy") : s === "known" ? t("phrases.knownBtn") : t("phrases.statusNone");
 </script>
 
 <h2>{t("words.title")}</h2>
@@ -149,7 +184,9 @@
     {#each TABS as tab, i (tab)}
       {@const on = status === tab}
       <button
-        class="-mb-px cursor-pointer border-0 border-b-2 bg-transparent px-0.5 pb-1.5 pt-1 text-[.9rem] {on ? 'border-accent font-medium text-ink' : 'border-transparent text-muted hover:text-ink'}"
+        class="-mb-px cursor-pointer border-0 border-b-2 bg-transparent px-0.5 pb-1.5 pt-1 text-[.9rem] {on
+          ? 'border-accent font-medium text-ink'
+          : 'border-transparent text-muted hover:text-ink'}"
         role="tab"
         id="words-tab-{i}"
         data-tab={i}
@@ -162,45 +199,69 @@
       </button>
     {/each}
   </div>
-  <input class="field !w-56 mb-1.5" type="search" bind:value={filter} placeholder={t("words.filter")} aria-label={t("words.filter")} />
+  <input
+    class="field !w-56 mb-1.5"
+    type="search"
+    bind:value={filter}
+    placeholder={t("words.filter")}
+    aria-label={t("words.filter")}
+  />
   {#if loaded}<small class="text-muted" role="status">{t("words.count", { count: shown.length })}</small>{/if}
   {#if status === "study" && makeable.length > 0}
-    <button class="btn !gap-1 !px-2 !py-0.5 mb-1.5 text-[.85rem]" disabled={making} onclick={makeCards}><Layers size={14} />{t("words.makeCards", { count: makeable.length })}</button>
+    <button class="btn !gap-1 !px-2 !py-0.5 mb-1.5 text-[.85rem]" disabled={making} onclick={makeCards}>
+      <Layers size={14} />{t("words.makeCards", { count: makeable.length })}
+    </button>
   {/if}
 </div>
 {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
 <div role="tabpanel" id="words-panel" aria-labelledby="words-tab-{TABS.indexOf(status)}">
-{#if loaded && words.length === 0}
-  <p>{t("words.empty")}</p>
-{:else if loaded}
-  <ul class="m-0 list-none p-0">
-    {#each shown as word (wordKey(word))}
-      {@const path = topicPath(word.topic_id)}
-      <li class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-line py-1.5">
-        <strong class="break-words"><FormulaText source={word.source} />{word.cut ? "…" : ""}</strong>
-        {#if word.status}
-          <span class="inline-flex items-center gap-1 text-[.85rem]">
-            {#if word.status === "study"}<BookOpen size={14} />{:else}<CircleCheck size={14} />{/if}{statusName(word.status)}
-          </span>
-        {/if}
-        {#if word.note}<span class="text-muted break-words">{word.note}</span>{/if}
-        <span class="ml-auto inline-flex items-center gap-1.5 text-[.85rem]">
-          {#if word.card}
-            <span class="inline-flex items-center gap-1 text-muted"><Layers size={14} />{t("phrases.cardsMade")}</span>
+  {#if loaded && words.length === 0}
+    <p>{t("words.empty")}</p>
+  {:else if loaded}
+    <ul class="m-0 list-none p-0">
+      {#each shown as word (wordKey(word))}
+        {@const path = topicPath(word.topic_id)}
+        <li class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-line py-1.5">
+          <strong class="break-words"><FormulaText source={word.source} />{word.cut ? "…" : ""}</strong>
+          {#if word.status}
+            <span class="inline-flex items-center gap-1 text-[.85rem]">
+              {#if word.status === "study"}<BookOpen size={14} />{:else}<CircleCheck size={14} />{/if}{statusName(
+                word.status,
+              )}
+            </span>
           {/if}
-          <!-- The note's title opens the note, in its topic; the topic's path opens the topic. -->
-          <button class="cursor-pointer border-0 bg-transparent p-0 text-left text-ink hover:text-accent hover:underline" title={t("words.openNote", { title: word.title })} onclick={() => openNote(word.topic_id, word.item_id)}>{word.title}</button>
-          <button class="cursor-pointer border-0 bg-transparent p-0 text-accent hover:underline" title={t("words.open", { topic: path })} onclick={() => openTopic(word.topic_id)}>{path}</button>
-        </span>
-      </li>
-    {/each}
-  </ul>
-  {#if shown.length === 0}
-    <!-- With more pages to read, the filter has seen only part of the words, so it says so. -->
-    <p class="text-muted m-0 mt-2">{next ? t("words.noMatchMore") : t("words.noMatch")}</p>
+          {#if word.note}<span class="text-muted break-words">{word.note}</span>{/if}
+          <span class="ml-auto inline-flex items-center gap-1.5 text-[.85rem]">
+            {#if word.card}
+              <span class="inline-flex items-center gap-1 text-muted">
+                <Layers size={14} />{t("phrases.cardsMade")}
+              </span>
+            {/if}
+            <!-- The note's title opens the note, in its topic; the topic's path opens the topic. -->
+            <button
+              class="cursor-pointer border-0 bg-transparent p-0 text-left text-ink hover:text-accent hover:underline"
+              title={t("words.openNote", { title: word.title })}
+              onclick={() => openNote(word.topic_id, word.item_id)}
+            >
+              {word.title}
+            </button>
+            <button
+              class="cursor-pointer border-0 bg-transparent p-0 text-accent hover:underline"
+              title={t("words.open", { topic: path })}
+              onclick={() => openTopic(word.topic_id)}
+            >
+              {path}
+            </button>
+          </span>
+        </li>
+      {/each}
+    </ul>
+    {#if shown.length === 0}
+      <!-- With more pages to read, the filter has seen only part of the words, so it says so. -->
+      <p class="text-muted m-0 mt-2">{next ? t("words.noMatchMore") : t("words.noMatch")}</p>
+    {/if}
+    {#if next}
+      <button class="btn mt-3" disabled={busy} onclick={more}>{t("words.more")}</button>
+    {/if}
   {/if}
-  {#if next}
-    <button class="btn mt-3" disabled={busy} onclick={more}>{t("words.more")}</button>
-  {/if}
-{/if}
 </div>

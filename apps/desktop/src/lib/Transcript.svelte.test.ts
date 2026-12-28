@@ -29,7 +29,13 @@ const key = (el: Element, k: string, init: KeyboardEventInit = {}) => {
 };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const line = (t: number | null, text: string): TranscriptLine => ({ t, text });
-const sample = [line(0, "Hello and welcome"), line(5, "Today: tea"), line(null, "(no time here)"), line(65, "A minute later"), line(3723, "Much later")];
+const sample = [
+  line(0, "Hello and welcome"),
+  line(5, "Today: tea"),
+  line(null, "(no time here)"),
+  line(65, "A minute later"),
+  line(3723, "Much later"),
+];
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -40,9 +46,9 @@ afterEach(() => {
 describe("the transcript is plain text", () => {
   it("shows hostile lines as text and draws no element from them", () => {
     const hostile = [
-      '<script>alert(1)</script>',
-      '<img src=x onerror=alert(1)>',
-      '[click](javascript:alert(1))',
+      "<script>alert(1)</script>",
+      "<img src=x onerror=alert(1)>",
+      "[click](javascript:alert(1))",
       "**bold** _italic_ `code`",
       "$x^2$ and ==highlight== and ==w=={id=abcd}",
       "# heading",
@@ -56,7 +62,12 @@ describe("the transcript is plain text", () => {
   });
 
   it("gives each line dir=auto, the time its own left-to-right box, and keeps the time out of the text", () => {
-    const { target } = open([line(3, "مرحبا بالعالم"), line(4, "שלום עולם"), line(5, "👩🏽‍💻 e\u0301"), line(null, "plain")]);
+    const { target } = open([
+      line(3, "مرحبا بالعالم"),
+      line(4, "שלום עולם"),
+      line(5, "👩🏽‍💻 e\u0301"),
+      line(null, "plain"),
+    ]);
     for (const row of rows(target)) expect(row.getAttribute("dir")).toBe("auto");
     const first = rows(target)[0];
     expect(first.querySelector(".tl-time")!.getAttribute("dir")).toBe("ltr");
@@ -66,7 +77,8 @@ describe("the transcript is plain text", () => {
 
   it("has one live region, the count while filtering, so a changing time never speaks", () => {
     const { target, props } = open(sample, { now: 6 });
-    const live = () => [...target.querySelectorAll("[aria-live], [role=status], [role=alert], [role=log]")].map((el) => el.textContent);
+    const live = () =>
+      [...target.querySelectorAll("[aria-live], [role=status], [role=alert], [role=log]")].map((el) => el.textContent);
     expect(live()).toEqual([""]);
     type(target, "tea");
     expect(live()).toEqual(["1 of 5 lines"]);
@@ -230,11 +242,28 @@ describe("a very long transcript", () => {
 });
 
 describe("the line being said", () => {
-  const currentText = (target: HTMLElement) => target.querySelector('[aria-current="true"] span:not(.tl-time)')?.textContent;
+  const currentText = (target: HTMLElement) =>
+    target.querySelector('[aria-current="true"] span:not(.tl-time)')?.textContent;
 
   it("is the last line in time at or before the video, whatever the order, with the later of two at one time", () => {
-    const { target, props } = open([line(20, "late"), line(null, "none"), line(5, "first"), line(10, "a"), line(10, "b")]);
-    for (const [now, want] of [[null, undefined], [0, undefined], [5, "first"], [9.9, "first"], [10, "b"], [19, "b"], [20, "late"], [999, "late"], [NaN, undefined]] as const) {
+    const { target, props } = open([
+      line(20, "late"),
+      line(null, "none"),
+      line(5, "first"),
+      line(10, "a"),
+      line(10, "b"),
+    ]);
+    for (const [now, want] of [
+      [null, undefined],
+      [0, undefined],
+      [5, "first"],
+      [9.9, "first"],
+      [10, "b"],
+      [19, "b"],
+      [20, "late"],
+      [999, "late"],
+      [NaN, undefined],
+    ] as const) {
       props.now = now;
       flushSync();
       expect(currentText(target), String(now)).toBe(want);
@@ -257,7 +286,9 @@ describe("the line being said", () => {
     HTMLElement.prototype.scrollBy = scrollBy;
     HTMLElement.prototype.scrollIntoView = scrollIntoView;
     // The list is 100px high and each row sits 50px below the one before.
-    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
       const top = this.tagName === "UL" ? 0 : Number(this.dataset.pos ?? 0) * 50;
       return { top, bottom: top + (this.tagName === "UL" ? 100 : 50) } as DOMRect;
     });

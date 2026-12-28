@@ -13,7 +13,9 @@ function show() {
 describe("study tools page", () => {
   it("groups the tools by area", () => {
     const { target, done } = show();
-    const groups = [...target.querySelectorAll("section")].map((s) => [...s.querySelectorAll("button")].map((b) => b.getAttribute("data-tool")));
+    const groups = [...target.querySelectorAll("section")].map((s) =>
+      [...s.querySelectorAll("button")].map((b) => b.getAttribute("data-tool")),
+    );
     expect(groups).toEqual([["challenges", "scratchpad"], ["words"]]);
     done();
   });

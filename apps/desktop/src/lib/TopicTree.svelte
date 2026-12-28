@@ -103,7 +103,9 @@
     event.preventDefault();
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const pointed = event instanceof MouseEvent && (event.clientX || event.clientY);
-    const anchor = pointed ? { x: event.clientX, y: event.clientY } : { x: rect.left + 24, y: rect.bottom, above: rect.top };
+    const anchor = pointed
+      ? { x: event.clientX, y: event.clientY }
+      : { x: rect.left + 24, y: rect.bottom, above: rect.top };
     closeTreeUi();
     treeUi.context = { id, anchor };
   }
@@ -148,11 +150,13 @@
       if (document.activeElement === document.body) row(id)?.focus();
     };
     const fold: MenuEntry[] = topic.children.length
-      ? [{
-          label: t(isCollapsed(id) ? "tree.expandTitle" : "tree.collapseTitle"),
-          icon: isCollapsed(id) ? ChevronRight : ChevronDown,
-          run: then(true, () => setCollapsed(id, !isCollapsed(id))),
-        }]
+      ? [
+          {
+            label: t(isCollapsed(id) ? "tree.expandTitle" : "tree.collapseTitle"),
+            icon: isCollapsed(id) ? ChevronRight : ChevronDown,
+            run: then(true, () => setCollapsed(id, !isCollapsed(id))),
+          },
+        ]
       : [];
     return [
       { label: t("workspace.browse"), icon: BookOpen, run: then(false, () => go("browse", id)) },
@@ -166,7 +170,13 @@
       { label: t("tree.moveDown"), icon: ArrowDown, disabled: index === siblings.length - 1, run: move("down") },
       { label: t("tree.move"), icon: FolderInput, run: then(true, () => act("move", topic)) },
       { label: t("tree.merge"), icon: Merge, run: then(true, () => act("merge", topic)) },
-      { label: t("tree.delete"), icon: Trash, divided: true, danger: true, run: then(true, () => act("delete", topic)) },
+      {
+        label: t("tree.delete"),
+        icon: Trash,
+        divided: true,
+        danger: true,
+        run: then(true, () => act("delete", topic)),
+      },
     ];
   });
 </script>
@@ -188,12 +198,20 @@
   {#each topics as topic, index (topic.id)}
     <li>
       {#if treeUi.input?.id === topic.id && treeUi.input.kind === "rename"}
-        <NameInput label={t("tree.topicName")} value={topic.name} save={(name) => rename(topic.id, name)} cancel={closeTreeUi} />
+        <NameInput
+          label={t("tree.topicName")}
+          value={topic.name}
+          save={(name) => rename(topic.id, name)}
+          cancel={closeTreeUi}
+        />
       {:else}
         {@const open = treeUi.context?.id === topic.id}
         {@const shown = topic.id === selected || open}
         <div
-          class={["group flex items-center rounded-lg pr-1 hover:bg-accent/10", topic.id === selected ? "bg-accent/15" : open && "bg-accent/10"]}
+          class={[
+            "group flex items-center rounded-lg pr-1 hover:bg-accent/10",
+            topic.id === selected ? "bg-accent/15" : open && "bg-accent/10",
+          ]}
           role="presentation"
           oncontextmenu={(e) => openMenu(e, topic.id)}
           onkeydown={(e) => menuKey(e, topic.id)}
@@ -212,24 +230,53 @@
             <span class="w-[1.625rem] flex-none" aria-hidden="true"></span>
           {/if}
           <button
-            class={["flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent py-1.5 pr-0.5 pl-0.5 text-left", topic.id === selected ? "font-medium text-accent" : "text-ink"]}
+            class={[
+              "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent py-1.5 pr-0.5 pl-0.5 text-left",
+              topic.id === selected ? "font-medium text-accent" : "text-ink",
+            ]}
             data-topic={topic.id}
             onclick={() => select(topic.id)}
             aria-current={topic.id === selected}
           >
-            {#if topic.id === selected}<FolderOpen size={16} class="flex-none" />{:else}<Folder size={16} class="flex-none text-muted" />{/if}
+            {#if topic.id === selected}<FolderOpen size={16} class="flex-none" />{:else}<Folder
+                size={16}
+                class="flex-none text-muted"
+              />{/if}
             <span class="overflow-hidden text-ellipsis whitespace-nowrap">{topic.name}</span>
           </button>
-          {#if topic.due}<small class={["px-1.5 text-xs font-medium text-accent", shown ? "hidden" : "group-focus-within:hidden group-hover:hidden"]} title={t("tree.readyToDrill")}>{topic.due}</small>{/if}
-          <span class={["flex-none flex-col", treeUi.moving === topic.id ? "flex" : "hidden group-focus-within:flex group-hover:flex"]}>
+          {#if topic.due}<small
+              class={[
+                "px-1.5 text-xs font-medium text-accent",
+                shown ? "hidden" : "group-focus-within:hidden group-hover:hidden",
+              ]}
+              title={t("tree.readyToDrill")}
+            >
+              {topic.due}
+            </small>{/if}
+          <span
+            class={[
+              "flex-none flex-col",
+              treeUi.moving === topic.id ? "flex" : "hidden group-focus-within:flex group-hover:flex",
+            ]}
+          >
             {@render arrow(topic, "up", index === 0)}
             {@render arrow(topic, "down", index === topics.length - 1)}
           </span>
           <span class={["items-center", shown ? "flex" : "hidden group-focus-within:flex group-hover:flex"]}>
-            <button class="icon-btn" aria-label={t("tree.addSubtopicTo", { name: topic.name })} title={t("tree.addSubtopic")} onclick={() => start(topic.id, "add")}>
+            <button
+              class="icon-btn"
+              aria-label={t("tree.addSubtopicTo", { name: topic.name })}
+              title={t("tree.addSubtopic")}
+              onclick={() => start(topic.id, "add")}
+            >
               <Plus size={15} />
             </button>
-            <button class="icon-btn" aria-label={t("common.renameTarget", { name: topic.name })} title={t("common.rename")} onclick={() => start(topic.id, "rename")}>
+            <button
+              class="icon-btn"
+              aria-label={t("common.renameTarget", { name: topic.name })}
+              title={t("common.rename")}
+              onclick={() => start(topic.id, "rename")}
+            >
               <Pencil size={15} />
             </button>
             <button
@@ -247,14 +294,31 @@
       {/if}
       {#if treeUi.input?.id === topic.id && treeUi.input.kind === "add"}
         <div class="ml-4">
-          <NewTopicForm label={t("tree.newSubtopic")} save={(name) => addChild(topic.id, name)} cancel={() => cancelChild(topic.id)} />
+          <NewTopicForm
+            label={t("tree.newSubtopic")}
+            save={(name) => addChild(topic.id, name)}
+            cancel={() => cancelChild(topic.id)}
+          />
         </div>
       {/if}
-      {#if topic.children.length && !isCollapsed(topic.id)}<Tree topics={topic.children} {selected} {select} {changed} {act} {go} nested />{/if}
+      {#if topic.children.length && !isCollapsed(topic.id)}<Tree
+          topics={topic.children}
+          {selected}
+          {select}
+          {changed}
+          {act}
+          {go}
+          nested
+        />{/if}
     </li>
   {/each}
 </ul>
 
 {#if target && treeUi.context}
-  <ContextMenu label={t("tree.menu", { name: target.topic.name })} anchor={treeUi.context.anchor} {entries} close={closeMenu} />
+  <ContextMenu
+    label={t("tree.menu", { name: target.topic.name })}
+    anchor={treeUi.context.anchor}
+    {entries}
+    close={closeMenu}
+  />
 {/if}

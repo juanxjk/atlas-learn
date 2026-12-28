@@ -46,7 +46,13 @@ describe("restoring a backup", () => {
     vi.spyOn(backupsApi, "restorePreview").mockResolvedValue(found);
     const restore = vi.spyOn(backupsApi, "restore").mockResolvedValue({ id: "new", name: "Work (2)" });
     const cancel = vi.spyOn(backupsApi, "cancel").mockResolvedValue();
-    vi.spyOn(profilesApi, "list").mockResolvedValue({ active: null, default: "", root: "", profiles: [], warning: null });
+    vi.spyOn(profilesApi, "list").mockResolvedValue({
+      active: null,
+      default: "",
+      root: "",
+      profiles: [],
+      warning: null,
+    });
     const restored = vi.fn();
     shown = mount(RestoreDialog, { target: document.body, props: { close: () => {}, restored } });
     button("Choose a zip file…").click();
@@ -67,7 +73,10 @@ describe("restoring a backup", () => {
   });
 
   it("drops the checked copy when it is closed, and says why a choice was refused", async () => {
-    vi.spyOn(backupsApi, "restorePreview").mockRejectedValue({ message: "that folder is not a backup", code: "rejected" });
+    vi.spyOn(backupsApi, "restorePreview").mockRejectedValue({
+      message: "that folder is not a backup",
+      code: "rejected",
+    });
     const cancel = vi.spyOn(backupsApi, "cancel").mockResolvedValue();
     const close = vi.fn();
     shown = mount(RestoreDialog, { target: document.body, props: { close, restored: () => {} } });
@@ -98,7 +107,10 @@ describe("backing up", () => {
     const cancel = vi.spyOn(backupsApi, "cancelBackUp").mockResolvedValue();
     for (const [answer, shownAs] of [
       [null, { cancelled: true, path: null }],
-      [{ path: "/b/x.zip", figures: null }, { cancelled: false, path: "/b/x.zip" }],
+      [
+        { path: "/b/x.zip", figures: null },
+        { cancelled: false, path: "/b/x.zip" },
+      ],
     ] as const) {
       const done = backUp("bo", "zip");
       await cancelBackUp("bo");

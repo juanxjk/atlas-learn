@@ -57,13 +57,21 @@ describe("the tick for code in a note", () => {
     setRead(noteConsentKey("p", 1, decoy), true);
     expect(hasRead(noteConsentKey("p", 1, real))).toBe(false);
     // Nor by a profile name or a text that holds it.
-    expect(noteConsentKey("a:1", 2, lua("x"))).not.toBe(noteConsentKey("a", 1, { lang: "2:lua", run: null, text: "x" }));
-    expect(noteConsentKey("p", 1, { lang: 'lua","x', run: null, text: "y" })).not.toBe(noteConsentKey("p", 1, { lang: "lua", run: null, text: 'x","y' }));
+    expect(noteConsentKey("a:1", 2, lua("x"))).not.toBe(
+      noteConsentKey("a", 1, { lang: "2:lua", run: null, text: "x" }),
+    );
+    expect(noteConsentKey("p", 1, { lang: 'lua","x', run: null, text: "y" })).not.toBe(
+      noteConsentKey("p", 1, { lang: "lua", run: null, text: 'x","y' }),
+    );
   });
 
   it("keys a language by how it runs, and other code by its fence word", () => {
-    expect(noteConsentKey("p", 1, { lang: "mjs", run: "javascript", text: "x" })).toBe(noteConsentKey("p", 1, { lang: "js", run: "javascript", text: "x" }));
-    expect(noteConsentKey("p", 1, { lang: "python", run: null, text: "x" })).not.toBe(noteConsentKey("p", 1, { lang: "ruby", run: null, text: "x" }));
+    expect(noteConsentKey("p", 1, { lang: "mjs", run: "javascript", text: "x" })).toBe(
+      noteConsentKey("p", 1, { lang: "js", run: "javascript", text: "x" }),
+    );
+    expect(noteConsentKey("p", 1, { lang: "python", run: null, text: "x" })).not.toBe(
+      noteConsentKey("p", 1, { lang: "ruby", run: null, text: "x" }),
+    );
   });
 
   it("is never stored: ticking calls nothing and writes nothing to the device", () => {
@@ -74,7 +82,17 @@ describe("the tick for code in a note", () => {
 
   it("warns about invisible and text-direction characters", () => {
     // Default-ignorable characters that are not Cf draw nothing too: the Hangul filler, a variation selector, a tag.
-    for (const text of ["a\u202Eb", "zero\u200Bwidth", "\uFEFFbom", "iso\u2066late\u2069", "soft\u00ADhyphen", "x\u3164=1", "a\uFE0Fb", "a\u{E0061}b", "\u115Fx"]) {
+    for (const text of [
+      "a\u202Eb",
+      "zero\u200Bwidth",
+      "\uFEFFbom",
+      "iso\u2066late\u2069",
+      "soft\u00ADhyphen",
+      "x\u3164=1",
+      "a\uFE0Fb",
+      "a\u{E0061}b",
+      "\u115Fx",
+    ]) {
       expect(hasHiddenCharacters(text), JSON.stringify(text)).toBe(true);
     }
     for (const text of ["print('olá')", "tab\there", "line\nbreak", "مرحبا", "😀"]) {

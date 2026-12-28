@@ -4,7 +4,9 @@ export type Format = "bold" | "italic" | "heading" | "list" | "code" | "formula"
 export type Change = { from: number; to: number; insert: string; anchor: number; head: number };
 
 /** The button labels are in the dictionaries, as `toolbar.<id>`. */
-export const formats: { id: Format }[] = (["bold", "italic", "heading", "list", "code", "formula"] as const).map((id) => ({ id }));
+export const formats: { id: Format }[] = (["bold", "italic", "heading", "list", "code", "formula"] as const).map(
+  (id) => ({ id }),
+);
 
 /** Puts marks around the selection and keeps the inner text selected. */
 function wrap(doc: string, from: number, to: number, open: string, close = open): Change {
@@ -27,7 +29,10 @@ function prefix(doc: string, from: number, to: number, mark: string): Change {
   const found = doc.indexOf("\n", to);
   const end = found === -1 ? doc.length : found;
   const lines = doc.slice(start, end);
-  const insert = lines.split("\n").map((line) => mark + line).join("\n");
+  const insert = lines
+    .split("\n")
+    .map((line) => mark + line)
+    .join("\n");
   return { from: start, to: end, insert, anchor: start + insert.length, head: start + insert.length };
 }
 

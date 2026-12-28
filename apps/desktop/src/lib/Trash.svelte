@@ -67,7 +67,8 @@
         place = "";
       } else {
         const said = [t("trash.restored", { name: name(entry) })];
-        if (restored.outcome === "topic" && restored.renamed !== null) said.push(t("trash.renamedTopic", { name: shownText(restored.renamed) }));
+        if (restored.outcome === "topic" && restored.renamed !== null)
+          said.push(t("trash.renamedTopic", { name: shownText(restored.renamed) }));
         if (restored.outcome === "item" && restored.renamed_key !== null) {
           said.push(t("trash.renamedKey", { key: shownText(restored.renamed_key) }));
           if (restored.challenge_reset) said.push(t("trash.challengeReset"));
@@ -117,7 +118,9 @@
   function consequences(list: TrashEntry[]) {
     const items = t("count.items", { count: list.reduce((sum, e) => sum + (e.kind === "topic" ? e.items : 1), 0) });
     const topics = list.reduce((sum, e) => sum + (e.kind === "topic" ? 1 + e.subtopics : 0), 0);
-    return topics ? t("trash.confirmNote", { items, topics: t("count.topics", { count: topics }) }) : t("trash.confirmItems", { items });
+    return topics
+      ? t("trash.confirmNote", { items, topics: t("count.topics", { count: topics }) })
+      : t("trash.confirmItems", { items });
   }
 
   // Removed rather than closed, so the focus is given back by hand, to what opened it.
@@ -137,7 +140,10 @@
 <header class="flex flex-wrap items-center justify-between gap-3">
   <h2 bind:this={heading} tabindex="-1">{t("trash.title")}</h2>
   {#if entries?.length}
-    <button class="btn" disabled={busy} onclick={() => (asking = { entries: entries ?? [], all: true })}><Trash2 size={15} aria-hidden="true" /> {t("trash.emptyAll")}</button>
+    <button class="btn" disabled={busy} onclick={() => (asking = { entries: entries ?? [], all: true })}>
+      <Trash2 size={15} aria-hidden="true" />
+      {t("trash.emptyAll")}
+    </button>
   {/if}
 </header>
 <p class="text-muted">{t("trash.about")}</p>
@@ -150,27 +156,59 @@
   {#each entries ?? [] as entry (entry.id)}
     {@const Icon = entry.kind === "topic" ? Folder : ITEM_ICONS[entry.kind]}
     <li class="panel flex flex-wrap items-center gap-3">
-      <span class="inline-flex shrink-0 rounded-md border border-line bg-bg p-1 text-accent" aria-hidden="true"><Icon size={15} /></span>
+      <span class="inline-flex shrink-0 rounded-md border border-line bg-bg p-1 text-accent" aria-hidden="true">
+        <Icon size={15} />
+      </span>
       <div class="min-w-0 flex-[1_1_12rem]">
         <p class="m-0 truncate font-semibold" title={name(entry)}><bdi>{name(entry)}</bdi></p>
         <p class="m-0 text-[.85rem] text-muted [overflow-wrap:anywhere]">
           {t(KINDS[entry.kind])}
           {#if entry.path.length}· <bdi>{where(entry)}</bdi>{/if}
-          {#if entry.kind === "topic"}· {t("count.items", { count: entry.items })} · {t("count.subtopics", { count: entry.subtopics })}{/if}
+          {#if entry.kind === "topic"}· {t("count.items", { count: entry.items })} · {t("count.subtopics", {
+              count: entry.subtopics,
+            })}{/if}
           · {t("trash.deletedOn", { date: formatDate(entry.at * 1000) })}
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button class="btn" data-restore disabled={busy} aria-label={t("trash.restoreNamed", { name: name(entry) })} onclick={() => restore(entry, "original")}><RotateCcw size={15} aria-hidden="true" /> {t("trash.restore")}</button>
-        <button class="btn" disabled={busy} aria-label={t("trash.purgeNamed", { name: name(entry) })} onclick={() => (asking = { entries: [entry], all: false })}><Trash2 size={15} aria-hidden="true" /> {t("trash.purge")}</button>
+        <button
+          class="btn"
+          data-restore
+          disabled={busy}
+          aria-label={t("trash.restoreNamed", { name: name(entry) })}
+          onclick={() => restore(entry, "original")}
+        >
+          <RotateCcw size={15} aria-hidden="true" />
+          {t("trash.restore")}
+        </button>
+        <button
+          class="btn"
+          disabled={busy}
+          aria-label={t("trash.purgeNamed", { name: name(entry) })}
+          onclick={() => (asking = { entries: [entry], all: false })}
+        >
+          <Trash2 size={15} aria-hidden="true" />
+          {t("trash.purge")}
+        </button>
       </div>
       {#if placing === entry.id}
         <div class="w-full">
           <p role="alert">{t("trash.choosePlace", { name: name(entry) })}</p>
-          <TopicPicker topics={choices} bind:value={place} label={t("trash.place")} none={entry.kind === "topic" ? t("dialog.topLevel") : t("dialog.choose")} />
+          <TopicPicker
+            topics={choices}
+            bind:value={place}
+            label={t("trash.place")}
+            none={entry.kind === "topic" ? t("dialog.topLevel") : t("dialog.choose")}
+          />
           <div class="actions">
             <button class="btn" onclick={() => (placing = null)}>{t("common.cancel")}</button>
-            <button class="btn-primary" disabled={busy || (!place && entry.kind !== "topic")} onclick={() => restoreHere(entry)}>{t("trash.restoreHere")}</button>
+            <button
+              class="btn-primary"
+              disabled={busy || (!place && entry.kind !== "topic")}
+              onclick={() => restoreHere(entry)}
+            >
+              {t("trash.restoreHere")}
+            </button>
           </div>
         </div>
       {/if}
@@ -198,7 +236,9 @@
     <p id="purge-note">{consequences(asking.entries)}</p>
     <div class="actions">
       <button class="btn" type="button" data-keep onclick={() => (asking = null)}>{t("common.cancel")}</button>
-      <button class="btn-primary" type="button" data-purge onclick={purge}>{t(asking.all ? "trash.emptyAll" : "trash.purge")}</button>
+      <button class="btn-primary" type="button" data-purge onclick={purge}>
+        {t(asking.all ? "trash.emptyAll" : "trash.purge")}
+      </button>
     </div>
   </dialog>
 {/if}

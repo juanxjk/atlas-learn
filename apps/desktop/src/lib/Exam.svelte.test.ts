@@ -6,14 +6,31 @@ import { closeRequested, closing } from "./closeGuard.svelte";
 import { unsaved } from "./unsaved.svelte";
 import Workspace from "./Workspace.svelte";
 
-const topic = (id: number, name: string) => ({ id, name, notes: 0, cards: 0, questions: 1, challenges: 0, drawings: 0, code: 0, due: 0, trashed: 0, learned: 0, children: [] });
+const topic = (id: number, name: string) => ({
+  id,
+  name,
+  notes: 0,
+  cards: 0,
+  questions: 1,
+  challenges: 0,
+  drawings: 0,
+  code: 0,
+  due: 0,
+  trashed: 0,
+  learned: 0,
+  children: [],
+});
 const calls: Record<string, ReturnType<typeof vi.fn>> = {};
 const answers: Record<string, unknown> = {};
 const api = new Proxy({}, { get: (_, name: string) => (calls[name] ??= vi.fn(async () => answers[name] ?? [])) });
 vi.mock("./context", () => ({ useApi: () => api, provideApi: () => api }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 vi.mock("@tauri-apps/api/window", () => ({
-  getCurrentWindow: () => ({ destroy: vi.fn(), setTitle: vi.fn(async () => {}), onFocusChanged: vi.fn(async () => () => {}) }),
+  getCurrentWindow: () => ({
+    destroy: vi.fn(),
+    setTitle: vi.fn(async () => {}),
+    onFocusChanged: vi.fn(async () => () => {}),
+  }),
 }));
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -36,7 +53,19 @@ beforeEach(() => {
     items: [],
     importPrompt: "",
     examPool: { available: 1, learned_excluded: 0 },
-    startExam: { id: 1, requested: 1, questions: [{ prompt: "Which?", options: [{ index: 0, text: "one" }, { index: 1, text: "two" }] }] },
+    startExam: {
+      id: 1,
+      requested: 1,
+      questions: [
+        {
+          prompt: "Which?",
+          options: [
+            { index: 0, text: "one" },
+            { index: 1, text: "two" },
+          ],
+        },
+      ],
+    },
     submitExam: { percent: 100, correct: 1, total: 1, review: [] },
     trashTopic: 3,
     restoreEntry: { outcome: "topic", id: 8, renamed: null },
@@ -148,7 +177,10 @@ describe("leaving an exam", () => {
   });
 
   describe("with topics inside topics", () => {
-    const family = () => [{ ...topic(1, "Parent"), children: [{ ...topic(2, "Child"), children: [topic(3, "Grandchild")] }] }, topic(8, "Biology")];
+    const family = () => [
+      { ...topic(1, "Parent"), children: [{ ...topic(2, "Child"), children: [topic(3, "Grandchild")] }] },
+      topic(8, "Biology"),
+    ];
     const open = () => target.querySelector("main header h2")?.textContent;
     const confirm = async () => {
       target.querySelector("dialog form")!.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));

@@ -13,7 +13,9 @@ describe("shared highlight cases", () => {
   for (const c of cases) {
     it(c.name, () => {
       const markers = parseMarkers(c.body);
-      expect(markers.map((m) => ({ text: c.body.slice(m.textFrom, m.textTo), color: m.color, id: m.id }))).toEqual(c.markers);
+      expect(markers.map((m) => ({ text: c.body.slice(m.textFrom, m.textTo), color: m.color, id: m.id }))).toEqual(
+        c.markers,
+      );
       let plain = "";
       let at = 0;
       for (const m of markers) {

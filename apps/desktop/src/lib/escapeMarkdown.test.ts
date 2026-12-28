@@ -30,7 +30,19 @@ describe("escapeMarkdown", () => {
 });
 
 describe("rendered as plain text", () => {
-  for (const hostile of ["$x$", "*b*", "`c`", "<img onerror=alert(1)>", "[a](javascript:x)", "# h", "- l", "1. l", "a | b", "&amp;", "==tea=={blue id=abcd1234}"]) {
+  for (const hostile of [
+    "$x$",
+    "*b*",
+    "`c`",
+    "<img onerror=alert(1)>",
+    "[a](javascript:x)",
+    "# h",
+    "- l",
+    "1. l",
+    "a | b",
+    "&amp;",
+    "==tea=={blue id=abcd1234}",
+  ]) {
     it(hostile, () => {
       const box = shown(phraseFront(hostile, hostile));
       expect(box.querySelector("img, script, a, em, code, .katex, h1, ul, ol, table, mark")).toBeNull();

@@ -89,13 +89,31 @@ export type HighlightChange = { id: string; note?: string; status?: HighlightSta
 /** A card to make from a highlight, by its id. */
 export type HighlightCard = { id: string; front: string; back: string };
 /** A highlight of a note, with its note's title and topic; `id` is empty while it carries no note or status. */
-export type HighlightWord = { item_id: number; topic_id: number; title: string; index: number; id: string; text: string; source: string; cut: boolean; note: string; status: HighlightStatus; card: boolean };
+export type HighlightWord = {
+  item_id: number;
+  topic_id: number;
+  title: string;
+  index: number;
+  id: string;
+  text: string;
+  source: string;
+  cut: boolean;
+  note: string;
+  status: HighlightStatus;
+  card: boolean;
+};
 export type WordsCursor = { item_id: number; skip: number };
 export type WordsPage = { words: HighlightWord[]; next: WordsCursor | null };
 /** One line of a transcript: its start in seconds (null for a line with no time) and its text, which is only ever shown as text. */
 export type TranscriptLine = { t: number | null; text: string };
 /** The video a note keeps: a YouTube id (11 characters), its title, and the transcript. */
-export type VideoNote = { video_id: string; title: string; lang: string; source: "fetched" | "pasted"; transcript: TranscriptLine[] };
+export type VideoNote = {
+  video_id: string;
+  title: string;
+  lang: string;
+  source: "fetched" | "pasted";
+  transcript: TranscriptLine[];
+};
 export type Item = { id: number; revision: number; content: Content; learned_at: number | null };
 /** What a review would serve now, and the learned items it leaves out. */
 export type Pool = { available: number; learned_excluded: number };
@@ -258,7 +276,13 @@ export type ChallengeRun = {
 export type Profile = { id: string; name: string; folder: string | null; location: string };
 /** `active` is `null` when no profile could be opened. */
 /** `root` is where a new profile is kept unless another folder is chosen. */
-export type ProfileList = { active: string | null; default: string; root: string; profiles: Profile[]; warning: string | null };
+export type ProfileList = {
+  active: string | null;
+  default: string;
+  root: string;
+  profiles: Profile[];
+  warning: string | null;
+};
 export type Figures = {
   topics: number;
   notes: number;
@@ -282,9 +306,19 @@ export type BackupPreview = {
   files_missing: boolean;
   broken_references: boolean;
 };
-export type ProfileStats = { id: string; figures: Figures | null; available: boolean; newer?: boolean; development?: boolean };
+export type ProfileStats = {
+  id: string;
+  figures: Figures | null;
+  available: boolean;
+  newer?: boolean;
+  development?: boolean;
+};
 /** What a video shows before it plays; the picture is a `data:` URL. */
-export type VideoPreview = { title: string; thumbnail: string | null; /** Rumble: the id of the video's player. */ embed?: string | null };
+export type VideoPreview = {
+  title: string;
+  thumbnail: string | null;
+  /** Rumble: the id of the video's player. */ embed?: string | null;
+};
 
 export type Failure = { message: string; details: string[] };
 
@@ -295,13 +329,11 @@ export const apiFor = (profile: string) => ({
   renameTopic: (id: number, name: string) => invoke<void>("rename_topic", { profile, id, name }),
   moveTopic: (id: number, parent: number | null) => invoke<void>("move_topic", { profile, id, parent }),
   reorderTopic: (id: number, direction: "up" | "down") => invoke<void>("reorder_topic", { profile, id, direction }),
-  mergeTopic: (source: number, target: number) =>
-    invoke<MergeReport>("merge_topic", { profile, source, target }),
+  mergeTopic: (source: number, target: number) => invoke<MergeReport>("merge_topic", { profile, source, target }),
   deleteTopic: (id: number, destination: number | null) =>
     invoke<MergeReport>("delete_topic", { profile, id, destination }),
   items: (topic: number) => invoke<Item[]>("items", { profile, topic }),
-  drill: (topic: number, includeLearned = false) =>
-    invoke<Prompt[]>("drill", { profile, topic, includeLearned }),
+  drill: (topic: number, includeLearned = false) => invoke<Prompt[]>("drill", { profile, topic, includeLearned }),
   drillPool: (topic: number) => invoke<Pool>("drill_pool", { profile, topic }),
   /** Moves an item to the Trash and returns the entry that holds it. */
   trashItem: (id: number) => invoke<number>("trash_item", { profile, id }),
@@ -317,13 +349,15 @@ export const apiFor = (profile: string) => ({
   videoTranscript: (itemId: number, videoId: string, lang: string | null) =>
     invoke<VideoNote>("video_transcript", { profile, itemId, videoId, lang }),
   /** The title and picture of a video, from its site (`youtube`, `vimeo`, `dailymotion` or `rumble`). Only the video id (and an unlisted Vimeo video's hash) is sent. */
-  videoPreview: (site: string, videoId: string, hash?: string) => invoke<VideoPreview>("video_preview", { site, videoId, hash: hash ?? null }),
+  videoPreview: (site: string, videoId: string, hash?: string) =>
+    invoke<VideoPreview>("video_preview", { site, videoId, hash: hash ?? null }),
   /** Opens the page of a video whose player cannot be shown (Dailymotion) in the browser. */
   openVideo: (site: string, videoId: string) => invoke<void>("open_video", { site, videoId }),
   /** The notes of the highlights of a note, by the id each highlight carries in the text. */
   highlightNotes: (itemId: number) => invoke<HighlightNote[]>("highlight_notes", { profile, itemId }),
   /** Stores or changes notes and statuses by id, all or none; an empty one takes it off, and one left out stays. */
-  setHighlightNotes: (itemId: number, notes: HighlightChange[]) => invoke<void>("set_highlight_notes", { profile, itemId, notes }),
+  setHighlightNotes: (itemId: number, notes: HighlightChange[]) =>
+    invoke<void>("set_highlight_notes", { profile, itemId, notes }),
   /** Makes a card from each highlight given, once; those whose card exists are skipped. */
   createHighlightCards: (itemId: number, cards: HighlightCard[]) =>
     invoke<{ added: number; skipped: number }>("create_highlight_cards", { profile, itemId, cards }),
@@ -387,8 +421,7 @@ export type Api = ReturnType<typeof apiFor>;
 
 // Scripts touch no profile data, so these are not bound to one.
 export const runnerApi = {
-  run: (language: Language, source: string) =>
-    invoke<Outcome>("run_script", { language, source }),
+  run: (language: Language, source: string) => invoke<Outcome>("run_script", { language, source }),
   stop: () => invoke<void>("stop_script"),
 };
 
@@ -441,8 +474,7 @@ export const appApi = {
   setAgentAccess: (profile: string, read: boolean | null, write: boolean | null) =>
     invoke<AgentAccess>("set_agent_access", { profile, read, write }),
   agentBatches: (profile: string) => invoke<AgentBatch[]>("agent_batches", { profile }),
-  undoBatch: (profile: string, batch: number) =>
-    invoke<UndoReport>("undo_batch", { profile, batch }),
+  undoBatch: (profile: string, batch: number) => invoke<UndoReport>("undo_batch", { profile, batch }),
 };
 
 export const appVersion = appApi.version;

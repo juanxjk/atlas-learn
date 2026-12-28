@@ -45,7 +45,8 @@ export function excalidrawAssets(): Plugin {
         if (rel === null) return next();
         const folder = rel.split("/")[0];
         const file = OWN.includes(rel) ? ownFont(rel) : join(dir, rel);
-        if (rel.includes("..") || !folders.includes(folder) || !existsSync(file) || !statSync(file).isFile()) return next();
+        if (rel.includes("..") || !folders.includes(folder) || !existsSync(file) || !statSync(file).isFile())
+          return next();
         res.setHeader("Content-Type", "font/woff2");
         res.end(readFileSync(file));
       });

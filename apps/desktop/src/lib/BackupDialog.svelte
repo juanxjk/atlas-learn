@@ -25,13 +25,22 @@
 
 <dialog
   class="w-[min(30rem,92vw)] rounded-xl border border-line bg-panel px-6 py-5 text-ink backdrop:bg-black/45"
-  bind:this={dialog} onclose={close} aria-labelledby="backup-title">
+  bind:this={dialog}
+  onclose={close}
+  aria-labelledby="backup-title"
+>
   <h3 class="mt-0 [overflow-wrap:anywhere]" id="backup-title">{t("backup.title", { name })}</h3>
   <form onsubmit={make}>
     <fieldset class="m-0 border-0 p-0">
       <legend class="mb-1 p-0">{t("backup.form")}</legend>
-      <label class="flex items-center gap-2"><input type="radio" bind:this={chosen} bind:group={form} value="zip" /> {t("backup.zip")}</label>
-      <label class="flex items-center gap-2"><input type="radio" bind:group={form} value="folder" /> {t("backup.folder")}</label>
+      <label class="flex items-center gap-2">
+        <input type="radio" bind:this={chosen} bind:group={form} value="zip" />
+        {t("backup.zip")}
+      </label>
+      <label class="flex items-center gap-2">
+        <input type="radio" bind:group={form} value="folder" />
+        {t("backup.folder")}
+      </label>
     </fieldset>
     <p class="text-muted text-[.85rem]">{t("backup.notEncrypted")}</p>
     <div class="actions">

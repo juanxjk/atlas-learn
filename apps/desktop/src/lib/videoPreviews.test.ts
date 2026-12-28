@@ -29,7 +29,10 @@ describe("video previews", () => {
 
   it("give null for a failure, and ask again the next time", async () => {
     forgetPreviews();
-    const ask = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ title: "back", thumbnail: null });
+    const ask = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ title: "back", thumbnail: null });
     expect(await previewOf("fffffffffff", ask)).toBeNull();
     expect((await previewOf("fffffffffff", ask))?.title).toBe("back");
     expect(ask).toHaveBeenCalledTimes(2);

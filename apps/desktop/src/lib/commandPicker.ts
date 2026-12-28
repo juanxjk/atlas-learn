@@ -13,11 +13,7 @@ export const isPickerChord = (event: Key, mac: boolean) =>
   !event.isComposing;
 
 /** Text without case and accents, for searching. */
-export const plain = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase();
+export const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Lower is better; null when the query does not match. A run of the query beats letters spread out. */
 function score(label: string, query: string): number | null {

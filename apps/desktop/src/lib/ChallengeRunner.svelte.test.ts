@@ -26,7 +26,9 @@ const base: Challenge = {
 };
 let challenge: Challenge = base;
 const report = (over: Partial<ChallengeRun> = {}): ChallengeRun => ({
-  tests: [{ status: "passed", hidden: false, ms: 1, args: ["1", "2"], expected: "3", got: "3", output: "", error: null }],
+  tests: [
+    { status: "passed", hidden: false, ms: 1, args: ["1", "2"], expected: "3", got: "3", output: "", error: null },
+  ],
   passed: 1,
   total_ms: 3,
   error: null,
@@ -77,11 +79,23 @@ const view = (target: HTMLElement) => EditorView.findFromDOM(target.querySelecto
 
 describe("challenge page", () => {
   it("shows each example, how many tests are hidden and whether order matters", async () => {
-    challenge = { ...base, any_order: true, examples: [{ args: ["1", "2"], expected: "3" }, { args: ["4", "5"], expected: "9" }] };
+    challenge = {
+      ...base,
+      any_order: true,
+      examples: [
+        { args: ["1", "2"], expected: "3" },
+        { args: ["4", "5"], expected: "9" },
+      ],
+    };
     const target = await open();
     const section = target.querySelector('section[aria-label="Challenge"], section')!;
     expect([...section.querySelectorAll("h3")].map((h) => h.textContent)).toContain("Examples");
-    expect([...section.querySelectorAll("dl.example-list code")].map((c) => c.textContent)).toEqual(["add(1, 2)", "3", "add(4, 5)", "9"]);
+    expect([...section.querySelectorAll("dl.example-list code")].map((c) => c.textContent)).toEqual([
+      "add(1, 2)",
+      "3",
+      "add(4, 5)",
+      "9",
+    ]);
     expect(section.textContent).toContain("Submit also tries 2 hidden tests.");
     expect(section.textContent).toContain("The order of the returned list does not matter.");
   });

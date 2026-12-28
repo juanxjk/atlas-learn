@@ -4,14 +4,27 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { unsaved } from "./unsaved.svelte";
 import Workspace from "./Workspace.svelte";
 
-const art = { id: 7, name: "Art", notes: 0, cards: 0, questions: 0, challenges: 0, drawings: 0, code: 0, due: 0, children: [] };
+const art = {
+  id: 7,
+  name: "Art",
+  notes: 0,
+  cards: 0,
+  questions: 0,
+  challenges: 0,
+  drawings: 0,
+  code: 0,
+  due: 0,
+  children: [],
+};
 const calls: Record<string, ReturnType<typeof vi.fn>> = {};
 const answers: Record<string, unknown> = { topics: [art], items: [], importPrompt: "" };
 // Every command answers; only the ones the screen reads need a real value.
 const api = new Proxy({}, { get: (_, name: string) => (calls[name] ??= vi.fn(async () => answers[name] ?? [])) });
 vi.mock("./context", () => ({ useApi: () => api, provideApi: () => api }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
-vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ setTitle: vi.fn(async () => {}), onFocusChanged: vi.fn(async () => () => {}) }) }));
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({ setTitle: vi.fn(async () => {}), onFocusChanged: vi.fn(async () => () => {}) }),
+}));
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 // jsdom has no dialog methods.
@@ -31,7 +44,9 @@ describe("pasted import text", () => {
     app = mount(Workspace, { target, props: { profile: "p" } });
     await settle();
     const press = async (name: string) => {
-      const found = [...document.body.querySelectorAll("button, [role=menuitem]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name));
+      const found = [...document.body.querySelectorAll("button, [role=menuitem]")].find((one) =>
+        (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name),
+      );
       (found as HTMLElement).click();
       await settle();
       flushSync();
@@ -97,7 +112,9 @@ describe("undoing the deletion of a topic", () => {
     app = mount(Workspace, { target, props: { profile: "p" } });
     await settle();
     const press = async (name: string) => {
-      const found = [...document.body.querySelectorAll("button, [role=menuitem]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name));
+      const found = [...document.body.querySelectorAll("button, [role=menuitem]")].find((one) =>
+        (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name),
+      );
       (found as HTMLElement).click();
       await settle();
       flushSync();
@@ -126,7 +143,9 @@ describe("a discard made to undo the deletion of a topic", () => {
     app = mount(Workspace, { target, props: { profile: "p" } });
     await settle();
     const press = async (name: string) => {
-      const found = [...document.body.querySelectorAll("button, [role=menuitem]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name));
+      const found = [...document.body.querySelectorAll("button, [role=menuitem]")].find((one) =>
+        (one.getAttribute("aria-label") ?? one.textContent!.trim()).startsWith(name),
+      );
       (found as HTMLElement).click();
       await settle();
       flushSync();
@@ -190,9 +209,13 @@ describe("opening a topic's screen from its right-click menu", () => {
     app = mount(Workspace, { target, props: { profile: "p" } });
     await settle();
     unsaved.dirty = true;
-    target.querySelector('[data-topic="8"]')!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    target
+      .querySelector('[data-topic="8"]')!
+      .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     flushSync();
-    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((one) => one.textContent!.trim() === "Exam")!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((one) => one.textContent!.trim() === "Exam")!
+      .click();
     flushSync();
     expect(target.querySelector("main h2")!.textContent).toBe("Art");
     target.querySelector<HTMLButtonElement>("[role=alertdialog] .btn-primary")!.click();

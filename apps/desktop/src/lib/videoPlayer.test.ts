@@ -3,7 +3,8 @@ import { embedSrc, isReady, isVideoId, listeningMessage, PLAYER_ORIGIN, seekMess
 
 const frame = {};
 const info = (currentTime: unknown) => JSON.stringify({ event: "infoDelivery", info: { currentTime } });
-const from = (data: unknown, origin = PLAYER_ORIGIN, source: unknown = frame) => timeFrom({ origin, source, data }, frame);
+const from = (data: unknown, origin = PLAYER_ORIGIN, source: unknown = frame) =>
+  timeFrom({ origin, source, data }, frame);
 
 describe("video ids", () => {
   it("accepts exactly 11 characters of letters, digits, underscore and hyphen", () => {
@@ -11,7 +12,21 @@ describe("video ids", () => {
   });
 
   it("refuses anything else, with no iframe address", () => {
-    const bad = ["abc?x=1&yy", '"><script>', "../../x", "abcDEF_12-", "abcDEF_12-xy", "", "abcDEF_12-x\n", " abcDEF_12-x", "abcDEF_12-é", null, undefined, 12345678901, {}];
+    const bad = [
+      "abc?x=1&yy",
+      '"><script>',
+      "../../x",
+      "abcDEF_12-",
+      "abcDEF_12-xy",
+      "",
+      "abcDEF_12-x\n",
+      " abcDEF_12-x",
+      "abcDEF_12-é",
+      null,
+      undefined,
+      12345678901,
+      {},
+    ];
     for (const id of bad) {
       expect(isVideoId(id), String(id)).toBe(false);
       expect(embedSrc(id, "tauri://localhost"), String(id)).toBeNull();
@@ -21,8 +36,12 @@ describe("video ids", () => {
 
 describe("the address of the player", () => {
   it("is the nocookie embed, with the player API on and the page's origin, and nothing else", () => {
-    expect(embedSrc("dQw4w9WgXcQ", "tauri://localhost")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&origin=tauri://localhost");
-    expect(embedSrc("dQw4w9WgXcQ", "http://tauri.localhost")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&origin=http://tauri.localhost");
+    expect(embedSrc("dQw4w9WgXcQ", "tauri://localhost")).toBe(
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&origin=tauri://localhost",
+    );
+    expect(embedSrc("dQw4w9WgXcQ", "http://tauri.localhost")).toBe(
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&origin=http://tauri.localhost",
+    );
   });
 
   it("starts at a whole number of seconds, and only a number", () => {
@@ -30,12 +49,17 @@ describe("the address of the player", () => {
     expect(embedSrc("dQw4w9WgXcQ", "tauri://localhost", 90.9)).toBe(`${base}&start=90`);
     expect(embedSrc("dQw4w9WgXcQ", "tauri://localhost", 0)).toBe(`${base}&start=0`);
     expect(embedSrc("dQw4w9WgXcQ", "tauri://localhost", 9e9)).toBe(`${base}&start=359999`);
-    for (const bad of [null, NaN, -1, Infinity, "5" as unknown as number]) expect(embedSrc("dQw4w9WgXcQ", "tauri://localhost", bad), String(bad)).toBe(base);
+    for (const bad of [null, NaN, -1, Infinity, "5" as unknown as number])
+      expect(embedSrc("dQw4w9WgXcQ", "tauri://localhost", bad), String(bad)).toBe(base);
   });
 
   it("escapes an origin that is not a plain one, so it cannot add parameters", () => {
-    expect(embedSrc("dQw4w9WgXcQ", "null")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&origin=null");
-    expect(embedSrc("dQw4w9WgXcQ", "x://a&autoplay=1")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&origin=x%3A%2F%2Fa%26autoplay%3D1");
+    expect(embedSrc("dQw4w9WgXcQ", "null")).toBe(
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&origin=null",
+    );
+    expect(embedSrc("dQw4w9WgXcQ", "x://a&autoplay=1")).toBe(
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1&origin=x%3A%2F%2Fa%26autoplay%3D1",
+    );
   });
 });
 
@@ -47,7 +71,8 @@ describe("what is said to the player", () => {
   });
 
   it("refuses a time that is not a number of at least 0", () => {
-    for (const bad of [NaN, -1, Infinity, -Infinity, "5" as unknown as number, null as unknown as number]) expect(seekMessage(bad), String(bad)).toBeNull();
+    for (const bad of [NaN, -1, Infinity, -Infinity, "5" as unknown as number, null as unknown as number])
+      expect(seekMessage(bad), String(bad)).toBeNull();
   });
 });
 
@@ -69,7 +94,8 @@ describe("what is believed from the player", () => {
   });
 
   it("ignores a time that is NaN, negative, infinite, a string, an object or missing", () => {
-    for (const time of [-1, -0.001, "7", { v: 1 }, [3], null, true]) expect(from(info(time)), JSON.stringify(time)).toBeNull();
+    for (const time of [-1, -0.001, "7", { v: 1 }, [3], null, true])
+      expect(from(info(time)), JSON.stringify(time)).toBeNull();
     expect(from('{"event":"infoDelivery","info":{"currentTime":NaN}}')).toBeNull();
     expect(from('{"event":"infoDelivery","info":{"currentTime":1e999}}')).toBeNull();
     expect(from('{"event":"infoDelivery","info":{}}')).toBeNull();
@@ -85,7 +111,9 @@ describe("what is believed from the player", () => {
     expect(from("5")).toBeNull();
     expect(from({ event: "infoDelivery", info: { currentTime: 5 } })).toBeNull();
     expect(from(new ArrayBuffer(8))).toBeNull();
-    expect(from(JSON.stringify({ event: "infoDelivery", info: { currentTime: 5, pad: "x".repeat(30_000) } }))).toBeNull();
+    expect(
+      from(JSON.stringify({ event: "infoDelivery", info: { currentTime: 5, pad: "x".repeat(30_000) } })),
+    ).toBeNull();
   });
 
   it("knows the ready message only from the player", () => {

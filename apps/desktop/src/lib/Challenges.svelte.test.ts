@@ -22,10 +22,14 @@ describe("challenges page", () => {
     const importNew = vi.fn();
     mounted.push(mount(Challenges, { target, props: { open: () => {}, added: () => {}, importNew } }));
     await settle();
-    [...target.querySelectorAll("button")].find((b) => b.textContent!.trim() === "New coding challenges from AI")!.click();
+    [...target.querySelectorAll("button")]
+      .find((b) => b.textContent!.trim() === "New coding challenges from AI")!
+      .click();
     expect(importNew).toHaveBeenCalledTimes(1);
 
-    api.challenges.mockResolvedValue([{ id: 1, title: "From the agent", difficulty: "easy", tags: [], topic: "Code", solved: false, shipped: false }]);
+    api.challenges.mockResolvedValue([
+      { id: 1, title: "From the agent", difficulty: "easy", tags: [], topic: "Code", solved: false, shipped: false },
+    ]);
     outside.count += 1;
     flushSync();
     await settle();

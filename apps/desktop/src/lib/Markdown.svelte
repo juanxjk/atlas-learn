@@ -49,7 +49,9 @@
       const hash = place.dataset.hash || undefined;
       const page = place.dataset.page === "1";
       place.replaceChildren();
-      const handle = untrack(() => mount(VideoBlock, { target: place, props: { videoId, site, hash, page, itemId, api } }));
+      const handle = untrack(() =>
+        mount(VideoBlock, { target: place, props: { videoId, site, hash, page, itemId, api } }),
+      );
       handles.push(handle);
       blocks.push({ place, seek: handle.seek });
     }
@@ -57,7 +59,9 @@
       activateTimes(box, (seconds, from) => {
         // The nearest video above the time that a time can move, or else the first one that can (a player that only
         // plays, such as Dailymotion's, is skipped).
-        const above = blocks.filter((b) => !!(b.place.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING));
+        const above = blocks.filter(
+          (b) => !!(b.place.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING),
+        );
         const rest = blocks.filter((b) => !above.includes(b));
         for (const block of [...above.reverse(), ...rest]) if (block.seek(seconds)) return;
       });

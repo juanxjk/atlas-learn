@@ -37,7 +37,13 @@ const load = (target: HTMLElement) => {
 // There is no dialog any more: pressing the button, or asking for a time, loads the player at once.
 const agree = () => flushSync();
 const message = (data: unknown, init: { origin?: string; source?: unknown } = {}) => {
-  window.dispatchEvent(new MessageEvent("message", { data, origin: init.origin ?? PLAYER_ORIGIN, source: (init.source ?? null) as MessageEventSource | null }));
+  window.dispatchEvent(
+    new MessageEvent("message", {
+      data,
+      origin: init.origin ?? PLAYER_ORIGIN,
+      source: (init.source ?? null) as MessageEventSource | null,
+    }),
+  );
   flushSync();
 };
 const info = (currentTime: unknown) => JSON.stringify({ event: "infoDelivery", info: { currentTime } });
@@ -70,7 +76,9 @@ describe("the iframe", () => {
     load(target);
     agree();
     const frame = iframe(target)!;
-    expect(frame.getAttribute("src")).toBe(`https://www.youtube-nocookie.com/embed/${ID}?enablejsapi=1&origin=${window.location.origin}`);
+    expect(frame.getAttribute("src")).toBe(
+      `https://www.youtube-nocookie.com/embed/${ID}?enablejsapi=1&origin=${window.location.origin}`,
+    );
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin allow-presentation");
     expect(frame.getAttribute("allow")).toBe("fullscreen");
     expect(frame.getAttribute("referrerpolicy")).toBe("strict-origin-when-cross-origin");
@@ -80,7 +88,15 @@ describe("the iframe", () => {
   });
 
   it("is never built from an id that is not 11 safe characters", () => {
-    for (const videoId of ["abc?x=1&yy", '"><script>', "../../x", "short", "abcDEF_12-xy", "", null as unknown as string]) {
+    for (const videoId of [
+      "abc?x=1&yy",
+      '"><script>',
+      "../../x",
+      "short",
+      "abcDEF_12-xy",
+      "",
+      null as unknown as string,
+    ]) {
       const { target } = open({ videoId });
       expect(target.querySelector("button"), String(videoId)).toBeNull();
       expect(iframe(target)).toBeNull();
@@ -141,7 +157,9 @@ describe("messages", () => {
     for (const bad of [NaN, -1, Infinity, "10", { a: 1 }, null]) message(info(bad), { source: win });
     message("not json", { source: win });
     message({ event: "infoDelivery", info: { currentTime: 11 } }, { source: win });
-    message(JSON.stringify({ event: "infoDelivery", info: { currentTime: 12, pad: "x".repeat(50_000) } }), { source: win });
+    message(JSON.stringify({ event: "infoDelivery", info: { currentTime: 12, pad: "x".repeat(50_000) } }), {
+      source: win,
+    });
     expect(times).toEqual([7.5]);
   });
 
@@ -242,7 +260,8 @@ describe("seek and the time", () => {
     const player = opened.component as unknown as Player;
     player.seek(3);
     expect(scroll).toHaveBeenLastCalledWith({ block: "nearest", behavior: "smooth" });
-    window.matchMedia = (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)" }) as MediaQueryList;
+    window.matchMedia = (query: string) =>
+      ({ matches: query === "(prefers-reduced-motion: reduce)" }) as MediaQueryList;
     player.seek(4);
     expect(scroll).toHaveBeenLastCalledWith({ block: "nearest", behavior: "instant" });
     delete (window as Partial<Window>).matchMedia;

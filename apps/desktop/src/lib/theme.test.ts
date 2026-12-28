@@ -76,7 +76,9 @@ describe("theme colors", () => {
   it.each(cases)("keeps the current transcript line readable in theme '%s' on a %s system", (theme, system) => {
     // The line and its time are in the text color, over a tint of the accent (app.css).
     const rules = app.replace(/\s+/g, " ");
-    expect(rules).toMatch(/\.tl\[aria-current="true"\] \{ background: color-mix\(in srgb, var\(--accent\) 22%, transparent\); border-inline-start-color: var\(--accent\); font-weight: 600; \}/);
+    expect(rules).toMatch(
+      /\.tl\[aria-current="true"\] \{ background: color-mix\(in srgb, var\(--accent\) 22%, transparent\); border-inline-start-color: var\(--accent\); font-weight: 600; \}/,
+    );
     expect(rules).toContain('.tl[aria-current="true"] .tl-time { color: var(--text); }');
     expect(app).toContain("border-inline-start: 3px solid transparent");
     const color = palette(theme, system);
@@ -92,7 +94,8 @@ describe("theme colors", () => {
     const color = palette(theme, system);
     for (const ground of ["--bg", "--panel"]) {
       const tint = color("--text").map((c, i) => c * 0.06 + color(ground)[i] * 0.94);
-      for (const text of ["--muted", "--text"]) expect(contrast(color(text), tint), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      for (const text of ["--muted", "--text"])
+        expect(contrast(color(text), tint), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 

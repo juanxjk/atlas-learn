@@ -33,7 +33,12 @@ export function emptyOption(options: DraftOption[]): DraftOption {
 /** What a new card or question opens with. A question starts with the fewest options it may have. */
 export function blankItem(type: Editable["type"]): Editable {
   if (type === "card") return { type, tags: [], front: "", back: "" };
-  return { type, tags: [], prompt: "", options: Array.from({ length: MIN_OPTIONS }, () => ({ text: "", correct: false })) };
+  return {
+    type,
+    tags: [],
+    prompt: "",
+    options: Array.from({ length: MIN_OPTIONS }, () => ({ text: "", correct: false })),
+  };
 }
 
 /** `original` is what the editor opened. Validation is left to the backend. */

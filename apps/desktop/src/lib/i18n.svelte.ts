@@ -36,14 +36,22 @@ export type Params = Record<string, string | number>;
  * Looks a key up in `words`, then in `fallback`, then gives the key itself. With a `count`, the plural form
  * of `locale` is used. Parameters are put in as text: the result must be shown as text, never as HTML.
  */
-export function render(words: Record<string, string>, fallback: Record<string, string>, locale: string, key: string, params?: Params): string {
+export function render(
+  words: Record<string, string>,
+  fallback: Record<string, string>,
+  locale: string,
+  key: string,
+  params?: Params,
+): string {
   let text: string | undefined;
   if (params && typeof params.count === "number") {
     const form = new Intl.PluralRules(locale).select(params.count);
     text = words[`${key}.${form}`] ?? words[`${key}.other`] ?? fallback[`${key}.${form}`] ?? fallback[`${key}.other`];
   }
   text ??= words[key] ?? fallback[key] ?? key;
-  return params ? text.replace(/\{(\w+)\}/g, (hole, name: string) => (name in params ? String(params[name]) : hole)) : text;
+  return params
+    ? text.replace(/\{(\w+)\}/g, (hole, name: string) => (name in params ? String(params[name]) : hole))
+    : text;
 }
 
 /** The text for a key in the active language. A missing text falls back to English. */
@@ -60,5 +68,8 @@ export const formatNumber = (value: number, digits?: number) =>
 
 /** Splits a text at its `backtick` pairs, so a component can draw the odd parts as code without any HTML. */
 export function codeSpans(text: string): { text: string; code: boolean }[] {
-  return text.split("`").map((part, i) => ({ text: part, code: i % 2 === 1 })).filter((part) => part.text !== "");
+  return text
+    .split("`")
+    .map((part, i) => ({ text: part, code: i % 2 === 1 }))
+    .filter((part) => part.text !== "");
 }

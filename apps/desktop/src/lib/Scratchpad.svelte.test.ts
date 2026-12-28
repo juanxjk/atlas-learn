@@ -65,7 +65,9 @@ describe("scratchpad", () => {
 
   it("disables Run while running, enables Stop, and Stop calls the runner", async () => {
     let finish!: (v: unknown) => void;
-    invoke.mockImplementation((cmd: string) => (cmd === "run_script" ? new Promise((r) => (finish = r)) : Promise.resolve()));
+    invoke.mockImplementation((cmd: string) =>
+      cmd === "run_script" ? new Promise((r) => (finish = r)) : Promise.resolve(),
+    );
     const target = await open();
     expect(button(target, "Stop")!.disabled).toBe(true);
     button(target, "Run")!.click();
@@ -174,7 +176,10 @@ describe("code opened from a note", () => {
   it("takes the code at once, so leaving before the editor is there brings nothing back later", () => {
     const target = document.body.appendChild(document.createElement("div"));
     const taken = vi.fn();
-    const page = mount(Scratchpad, { target, props: { saved: () => {}, incoming: { language: "lua", text: "print(6)" }, taken } });
+    const page = mount(Scratchpad, {
+      target,
+      props: { saved: () => {}, incoming: { language: "lua", text: "print(6)" }, taken },
+    });
     flushSync();
     expect(taken).toHaveBeenCalledTimes(1);
     unmount(page);

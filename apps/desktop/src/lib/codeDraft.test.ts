@@ -1,7 +1,17 @@
 import { Text } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import type { CodeContent } from "./api";
-import { checkFileName, draftChanged, fileChanged, fromDraft, lineBreak, newFile, runLanguage, setFirstLanguage, toDraft } from "./codeDraft";
+import {
+  checkFileName,
+  draftChanged,
+  fileChanged,
+  fromDraft,
+  lineBreak,
+  newFile,
+  runLanguage,
+  setFirstLanguage,
+  toDraft,
+} from "./codeDraft";
 
 const stored: CodeContent = {
   type: "code",
@@ -80,7 +90,18 @@ describe("runLanguage", () => {
   });
 
   it("does not guess for any other name", () => {
-    const names = ["a.jsx", "a.ts", "a.py", "main.lua.", "main\uFF0Elua", "main.lua\u200B", ".lua", "lua", "", "a.lua "];
+    const names = [
+      "a.jsx",
+      "a.ts",
+      "a.py",
+      "main.lua.",
+      "main\uFF0Elua",
+      "main.lua\u200B",
+      ".lua",
+      "lua",
+      "",
+      "a.lua ",
+    ];
     for (const name of names) expect(runLanguage(name), JSON.stringify(name)).toBeNull();
   });
 
@@ -159,10 +180,12 @@ describe("checkFileName", () => {
     expect(check("...")).toBeNull();
   });
   it("refuses control characters and line separators", () => {
-    for (const name of ["a\nb", "a\u0000b", "a\u007fb", "a\u0085b", "a\u2028b", "a\u2029b"]) expect(check(name)).toBe("code.nameControl");
+    for (const name of ["a\nb", "a\u0000b", "a\u007fb", "a\u0085b", "a\u2028b", "a\u2029b"])
+      expect(check(name)).toBe("code.nameControl");
   });
   it("refuses invisible formatting characters", () => {
-    for (const name of ["a\u200bb", "a\u202eb", "a\ufeffb", "a\u00adb", "a\u{e0041}b", "a\u{1d173}b"]) expect(check(name)).toBe("code.nameInvisible");
+    for (const name of ["a\u200bb", "a\u202eb", "a\ufeffb", "a\u00adb", "a\u{e0041}b", "a\u{1d173}b"])
+      expect(check(name)).toBe("code.nameInvisible");
   });
   it("refuses a name another file has, after NFC and case folding", () => {
     expect(check("MAIN.lua")).toBe("code.nameTaken");

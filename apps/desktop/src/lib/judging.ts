@@ -22,7 +22,10 @@ export function summary(run: ChallengeRun, submitted: boolean): { text: string; 
   const total = run.tests.length;
   const good = total > 0 && run.passed === total;
   if (good) return { text: submitted ? t("judging.solved", { count: total }) : t("judging.examplesPassed"), good };
-  return { text: t(submitted ? "judging.partialTests" : "judging.partialExamples", { passed: run.passed, total }), good };
+  return {
+    text: t(submitted ? "judging.partialTests" : "judging.partialExamples", { passed: run.passed, total }),
+    good,
+  };
 }
 
 export type Filter = { difficulty: Difficulty | "all"; unsolved: boolean };

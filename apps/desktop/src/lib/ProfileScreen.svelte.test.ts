@@ -25,7 +25,16 @@ afterEach(() => {
 
 describe("a profile that cannot be opened here", () => {
   it("says so on its card instead of looking damaged", async () => {
-    profiles.list = { active: null, default: "a", root: "/x", warning: null, profiles: [{ id: "a", name: "Ana", folder: null, location: "/x" }, { id: "b", name: "Bo", folder: null, location: "/y" }] };
+    profiles.list = {
+      active: null,
+      default: "a",
+      root: "/x",
+      warning: null,
+      profiles: [
+        { id: "a", name: "Ana", folder: null, location: "/x" },
+        { id: "b", name: "Bo", folder: null, location: "/y" },
+      ],
+    };
     const target = document.body.appendChild(document.createElement("div"));
     mounted.push(mount(ProfileScreen, { target }));
     await new Promise((resolve) => setTimeout(resolve, 20));

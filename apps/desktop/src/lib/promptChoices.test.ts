@@ -11,7 +11,18 @@ describe("remembered import prompt choices", () => {
   });
 
   it("round-trips the choices, without the topic or the material", () => {
-    const form = { ...DEFAULTS, material: "My notes", kind: "text" as const, scope: "cards" as const, language: "other" as const, other: "Klingon", quantity: 12, difficulty: "hard" as const, starters: "lua" as const, topic: ["A"] };
+    const form = {
+      ...DEFAULTS,
+      material: "My notes",
+      kind: "text" as const,
+      scope: "cards" as const,
+      language: "other" as const,
+      other: "Klingon",
+      quantity: 12,
+      difficulty: "hard" as const,
+      starters: "lua" as const,
+      topic: ["A"],
+    };
     rememberChoices(form);
     expect(localStorage.getItem(KEY)).not.toContain("topic");
     expect(localStorage.getItem(KEY)).not.toContain("My notes");

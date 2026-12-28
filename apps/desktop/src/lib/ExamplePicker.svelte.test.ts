@@ -34,7 +34,16 @@ async function open(props: Props = {}) {
   const target = document.body.appendChild(document.createElement("div"));
   const session = createRunSession();
   const change = vi.fn();
-  const state = $state({ initial: "", change, session, run: vi.fn(), examples: { starter: "start\n" }, language: "lua", active: true, ...props });
+  const state = $state({
+    initial: "",
+    change,
+    session,
+    run: vi.fn(),
+    examples: { starter: "start\n" },
+    language: "lua",
+    active: true,
+    ...props,
+  });
   mounted.push(mount(CodeWorkbench, { target, props: state }));
   await settle();
   return { target, session, change, state };
@@ -99,7 +108,7 @@ describe("example picker", () => {
     await menu(start.target);
     await choose(start.target, "coroutines");
     expect(start.target.querySelector("[role=alert]")).toBeNull();
-    expect(text(start.target)).toBe((await loadExample({ language: "lua", id: "coroutines" })));
+    expect(text(start.target)).toBe(await loadExample({ language: "lua", id: "coroutines" }));
     await menu(start.target);
     await choose(start.target, "coroutines");
     expect(start.target.querySelector("[role=alert]")).toBeNull();
@@ -115,7 +124,7 @@ describe("example picker", () => {
     await menu(target);
     await choose(target, "tables");
     const ask = target.querySelector("[role=alert]")!;
-    expect(ask.textContent).toContain("Replace your text with \"Tables");
+    expect(ask.textContent).toContain('Replace your text with "Tables');
     expect(text(target)).toBe("print('mine')");
     expect(document.activeElement).toBe(target.querySelector("[data-cancel]"));
     (target.querySelector("[data-replace]") as HTMLButtonElement).click();

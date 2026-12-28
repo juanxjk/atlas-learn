@@ -13,7 +13,8 @@ const ID = /^[A-Za-z0-9_-]{11}$/;
 export const isVideoId = (id: unknown): id is string => typeof id === "string" && ID.test(id);
 
 /** The origin written into the address, as the page has it; an odd one (`null`) is escaped, never trusted. */
-const originPart = (origin: string) => (/^[a-z][a-z0-9+.-]*:\/\/[A-Za-z0-9.:[\]-]+$/.test(origin) ? origin : encodeURIComponent(origin));
+const originPart = (origin: string) =>
+  /^[a-z][a-z0-9+.-]*:\/\/[A-Za-z0-9.:[\]-]+$/.test(origin) ? origin : encodeURIComponent(origin);
 
 /** The address of a video's page, as text to read and copy; the id is one that passed `isVideoId`. */
 export const videoAddress = (id: string) => `youtube.com/watch?v=${id}`;
@@ -28,7 +29,10 @@ const MAX_START = 99 * 3600 + 59 * 60 + 59;
  */
 export function embedSrc(id: unknown, origin: string, start: number | null = null): string | null {
   if (!isVideoId(id)) return null;
-  const at = typeof start === "number" && Number.isFinite(start) && start >= 0 ? `&start=${Math.min(Math.floor(start), MAX_START)}` : "";
+  const at =
+    typeof start === "number" && Number.isFinite(start) && start >= 0
+      ? `&start=${Math.min(Math.floor(start), MAX_START)}`
+      : "";
   return `${PLAYER_ORIGIN}/embed/${id}?enablejsapi=1&origin=${originPart(origin)}${at}`;
 }
 
@@ -67,7 +71,14 @@ export function timeFrom(event: Incoming, frame: unknown): number | null {
 
 /** Whether a message is the player saying it is ready, which is when to ask it to report the time. */
 export function isReady(event: Incoming, frame: unknown): boolean {
-  if (event.origin !== PLAYER_ORIGIN || !frame || event.source !== frame || typeof event.data !== "string" || event.data.length > MAX_MESSAGE) return false;
+  if (
+    event.origin !== PLAYER_ORIGIN ||
+    !frame ||
+    event.source !== frame ||
+    typeof event.data !== "string" ||
+    event.data.length > MAX_MESSAGE
+  )
+    return false;
   try {
     const message = JSON.parse(event.data) as { event?: unknown } | null;
     return typeof message === "object" && message !== null && message.event === "onReady";

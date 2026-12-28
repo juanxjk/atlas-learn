@@ -21,7 +21,14 @@ describe("consent key", () => {
 
   it("tells a rename and a split between files apart", () => {
     expect(sourceHash([{ name: "b.lua", content: "print(1)" }])).not.toBe(sourceHash(files));
-    expect(sourceHash([{ name: "a", content: "lua\u0000print(1)" }])).not.toBe(sourceHash([{ name: "a\u0000lua", content: "print(1)" }]));
-    expect(sourceHash([{ name: "a", content: "x" }, { name: "b", content: "" }])).not.toBe(sourceHash([{ name: "a", content: "x\u0001b\u0000" }]));
+    expect(sourceHash([{ name: "a", content: "lua\u0000print(1)" }])).not.toBe(
+      sourceHash([{ name: "a\u0000lua", content: "print(1)" }]),
+    );
+    expect(
+      sourceHash([
+        { name: "a", content: "x" },
+        { name: "b", content: "" },
+      ]),
+    ).not.toBe(sourceHash([{ name: "a", content: "x\u0001b\u0000" }]));
   });
 });

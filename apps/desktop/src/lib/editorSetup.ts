@@ -44,7 +44,8 @@ const PHRASES: Record<string, Key> = {
 };
 
 /** How to leave the editor with the keyboard. CodeMirror binds Tab focus to a different key on a Mac. */
-export const leaveHint = () => t("editor.leaveHint", { keys: navigator.platform.startsWith("Mac") ? "Shift-Alt-M" : "Ctrl-M" });
+export const leaveHint = () =>
+  t("editor.leaveHint", { keys: navigator.platform.startsWith("Mac") ? "Shift-Alt-M" : "Ctrl-M" });
 
 /** The editor's own words in the active language. Put it in a Compartment and reconfigure it when the language changes. */
 export function editorPhrases(): Extension {
@@ -52,7 +53,10 @@ export function editorPhrases(): Extension {
 }
 
 // Enter always inserts a new line: after typing `end` it must not take a suggestion. Tab takes the highlighted one.
-const completionKeys = [{ key: "Tab", run: acceptCompletion }, ...completionKeymap.filter((binding) => binding.key !== "Enter")];
+const completionKeys = [
+  { key: "Tab", run: acceptCompletion },
+  ...completionKeymap.filter((binding) => binding.key !== "Enter"),
+];
 
 /**
  * `words` also suggests words already in the document. It stays off for notes, where it would only suggest prose.

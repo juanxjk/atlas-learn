@@ -6,7 +6,8 @@ import { render } from "./markdown";
 const whole = (s: string) => paint(s, 0, s.length);
 const drawn = (s: string) => Object.assign(document.createElement("div"), { innerHTML: render(s) });
 const text = (s: string) => drawn(s).textContent;
-const formatting = (s: string) => [...drawn(s).querySelectorAll("strong,em,del")].map((e) => `${e.tagName}:${e.textContent}`).join("|");
+const formatting = (s: string) =>
+  [...drawn(s).querySelectorAll("strong,em,del")].map((e) => `${e.tagName}:${e.textContent}`).join("|");
 const marked = (s: string) => [...drawn(s).querySelectorAll("mark")].map((e) => e.textContent).join("|");
 
 describe("painting keeps what is shown", () => {
@@ -123,7 +124,13 @@ describe("what the review found", () => {
     expect(edit.ok && text(edit.body)).toBe(text(source));
   });
 
-  it.each(["Vec<String> grows", "if a<b and c>d then", "see www.foo.com", "<div>\ntea\n</div>", "tea\n\n#\n\n[t]: /u\n\n<!-- hi -->"])("paints the whole of %j", (source) => {
+  it.each([
+    "Vec<String> grows",
+    "if a<b and c>d then",
+    "see www.foo.com",
+    "<div>\ntea\n</div>",
+    "tea\n\n#\n\n[t]: /u\n\n<!-- hi -->",
+  ])("paints the whole of %j", (source) => {
     const edit = whole(source);
     expect(edit.ok && text(edit.body)).toBe(text(source));
   });

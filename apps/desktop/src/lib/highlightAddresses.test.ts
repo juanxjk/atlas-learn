@@ -10,7 +10,10 @@ const body = (edit: ReturnType<typeof paint>) => (edit.ok ? edit.body : edit.rea
 function drawn(source: string) {
   const root = document.createElement("div");
   root.innerHTML = render(source);
-  return { links: [...root.querySelectorAll(".md-href")].map((e) => e.textContent), marks: root.querySelectorAll("mark").length };
+  return {
+    links: [...root.querySelectorAll(".md-href")].map((e) => e.textContent),
+    marks: root.querySelectorAll("mark").length,
+  };
 }
 
 describe("highlighting next to addresses", () => {
@@ -60,15 +63,23 @@ describe("highlighting next to addresses", () => {
     expect(body(whole(source))).toMatch(/==[^=]*then tea and c>/);
   });
 
-  it.each(["(https://a.com/[docs](http://u.v)), now", "see https://a.com/[docs](http://u.v), now"])("puts no marker in the address of %j", (source) => {
-    const edit = whole(source);
-    expect(edit.ok).toBe(true);
-    expect(drawn(body(edit)).links).toEqual(drawn(source).links);
-    expect(body(edit)).toContain("), ==now==");
-  });
+  it.each(["(https://a.com/[docs](http://u.v)), now", "see https://a.com/[docs](http://u.v), now"])(
+    "puts no marker in the address of %j",
+    (source) => {
+      const edit = whole(source);
+      expect(edit.ok).toBe(true);
+      expect(drawn(body(edit)).links).toEqual(drawn(source).links);
+      expect(body(edit)).toContain("), ==now==");
+    },
+  );
 
   it("keeps the link as it was drawn", () => {
-    for (const source of ["(https://a.com) now", "https://a.com/x), now", "https://w.org/A_(b) now", "[x](https://a.com/a_(b_(c))) now"]) {
+    for (const source of [
+      "(https://a.com) now",
+      "https://a.com/x), now",
+      "https://w.org/A_(b) now",
+      "[x](https://a.com/a_(b_(c))) now",
+    ]) {
       const edit = whole(source);
       expect(edit.ok).toBe(true);
       const after = drawn(body(edit));
@@ -121,7 +132,7 @@ describe("highlighting next to addresses", () => {
     ["_**Note.**_ https://a.com", "_**==Note.==**_ https://a.com"],
     ["a <b x= https://a.com now", "==a <b== x= https://a.com ==now=="],
     ["a <b x = https://a.com now", "==a <b x== = https://a.com ==now=="],
-    ["a <b, x=\"1\" y = https://a.com, z> d", "==a <b, x=\"1\" y== = https://a.com, ==z> d=="],
+    ['a <b, x="1" y = https://a.com, z> d', '==a <b, x="1" y== = https://a.com, ==z> d=='],
     ["tea= https://a.com now", "tea= https://a.com ==now=="],
     ["詳細は**https://a.com**", "==詳細は==**https://a.com**"],
     ["Link:**https://a.com** now", "==Link:==**https://a.com** ==now=="],
@@ -133,12 +144,15 @@ describe("highlighting next to addresses", () => {
     expect(shownText(body(edit))).toBe(shownText(source));
   });
 
-  it.each(["[ https://a.com/[docs](http://u.v), now", "x [a https://a.com/[docs](http://u.v)), now"])("puts no marker in the address of %j, after a `[` left open", (source) => {
-    const edit = whole(source);
-    expect(edit.ok).toBe(true);
-    expect(drawn(body(edit)).links).toEqual(drawn(source).links);
-    expect(body(edit)).toContain("), ==now==");
-  });
+  it.each(["[ https://a.com/[docs](http://u.v), now", "x [a https://a.com/[docs](http://u.v)), now"])(
+    "puts no marker in the address of %j, after a `[` left open",
+    (source) => {
+      const edit = whole(source);
+      expect(edit.ok).toBe(true);
+      expect(drawn(body(edit)).links).toEqual(drawn(source).links);
+      expect(body(edit)).toContain("), ==now==");
+    },
+  );
 
   it.each([
     ["詳細= https://a.com", 0, 14],

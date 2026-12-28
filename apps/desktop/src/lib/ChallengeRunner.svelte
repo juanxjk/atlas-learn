@@ -32,9 +32,7 @@
   let version = $state(0);
   let resetting = $state(false);
 
-  let offered = $derived(
-    (Object.keys(names) as Language[]).filter((l) => challenge?.starter[l] !== undefined),
-  );
+  let offered = $derived((Object.keys(names) as Language[]).filter((l) => challenge?.starter[l] !== undefined));
   let language = $derived(offered.includes(drafts.language) ? drafts.language : (offered[0] ?? "lua"));
   let starter = $derived(challenge?.starter[language] ?? "");
   let key = $derived(challenge ? draftKey(profile, challenge.id, challenge.revision, language, starter) : "");
@@ -123,8 +121,13 @@
     <button class="btn flex-none" onclick={back}><ArrowLeft size={16} /> {t("runner.all")}</button>
     {#if challenge}
       <h2 class="my-2 min-w-0 leading-[1.3] [overflow-wrap:anywhere]">{challenge.title}</h2>
-      <span class={["flex-none rounded-full border border-current px-2 text-xs", LEVEL[challenge.difficulty]]}>{difficultyText(challenge.difficulty)}</span>
-      {#if challenge.solved}<span class="inline-flex flex-none items-center gap-1.5 text-good"><Check size={16} /> {t("challenges.solved")}</span>{/if}
+      <span class={["flex-none rounded-full border border-current px-2 text-xs", LEVEL[challenge.difficulty]]}>
+        {difficultyText(challenge.difficulty)}
+      </span>
+      {#if challenge.solved}<span class="inline-flex flex-none items-center gap-1.5 text-good">
+          <Check size={16} />
+          {t("challenges.solved")}
+        </span>{/if}
     {/if}
   </header>
   {#if earlier}
@@ -149,8 +152,13 @@
   {#if !challenge && error}<p class="text-bad">{error}</p>{/if}
 
   {#if challenge}
-    <div class="grid grid-cols-[minmax(0,1fr)] gap-3 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] min-[900px]:grid-rows-[minmax(0,3fr)_minmax(8rem,2fr)] min-[900px]:[grid-template-areas:'description_solution'_'description_results'] min-[1500px]:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_minmax(0,4fr)] min-[1500px]:grid-rows-[minmax(0,1fr)] min-[1500px]:[grid-template-areas:'description_solution_results']">
-      <section class="panel m-0 min-[900px]:min-h-0 min-[900px]:overflow-auto min-[900px]:[grid-area:description]" aria-label={t("runner.description")}>
+    <div
+      class="grid grid-cols-[minmax(0,1fr)] gap-3 min-[900px]:min-h-0 min-[900px]:flex-1 min-[900px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] min-[900px]:grid-rows-[minmax(0,3fr)_minmax(8rem,2fr)] min-[900px]:[grid-template-areas:'description_solution'_'description_results'] min-[1500px]:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_minmax(0,4fr)] min-[1500px]:grid-rows-[minmax(0,1fr)] min-[1500px]:[grid-template-areas:'description_solution_results']"
+    >
+      <section
+        class="panel m-0 min-[900px]:min-h-0 min-[900px]:overflow-auto min-[900px]:[grid-area:description]"
+        aria-label={t("runner.description")}
+      >
         <Markdown source={challenge.prompt} />
         <ChallengeExamples
           fn={challenge.function}
@@ -162,12 +170,17 @@
         <details>
           <summary>{t("runner.valuesTitle")}</summary>
           <p class="text-muted">
-            {#each codeSpans(t("runner.values")) as part}{#if part.code}<code>{part.text}</code>{:else}{part.text}{/if}{/each}
+            {#each codeSpans(t("runner.values")) as part}{#if part.code}<code>
+                  {part.text}
+                </code>{:else}{part.text}{/if}{/each}
           </p>
         </details>
       </section>
 
-      <section class="panel solution m-0 min-[900px]:flex min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:overflow-auto min-[900px]:[grid-area:solution]" aria-label={t("runner.solution")}>
+      <section
+        class="panel solution m-0 min-[900px]:flex min-[900px]:min-h-0 min-[900px]:flex-col min-[900px]:overflow-auto min-[900px]:[grid-area:solution]"
+        aria-label={t("runner.solution")}
+      >
         {#key `${key}:${version}`}
           <CodeWorkbench
             initial={source}
@@ -189,19 +202,31 @@
             {#snippet lead()}
               <label>
                 {t("scratch.language")}
-                <select id="challenge-language" class="select-field ml-1.5" value={language} onchange={(e) => choose(e.currentTarget.value as Language)} disabled={running !== null}>
+                <select
+                  id="challenge-language"
+                  class="select-field ml-1.5"
+                  value={language}
+                  onchange={(e) => choose(e.currentTarget.value as Language)}
+                  disabled={running !== null}
+                >
                   {#each offered as l}<option value={l}>{names[l]}</option>{/each}
                 </select>
               </label>
             {/snippet}
             {#snippet before()}
-              <button class="btn-sm" onclick={reset} onblur={() => (resetting = false)} disabled={running !== null || source === starter}>
+              <button
+                class="btn-sm"
+                onclick={reset}
+                onblur={() => (resetting = false)}
+                disabled={running !== null || source === starter}
+              >
                 {resetting ? t("runner.discard") : t("runner.reset")}
               </button>
             {/snippet}
             {#snippet after()}
               <button class="btn-primary" onclick={() => run(true)} disabled={running !== null || !allowed}>
-                <Send size={15} /> {running === "submit" ? t("scratch.running") : t("runner.submit")}
+                <Send size={15} />
+                {running === "submit" ? t("scratch.running") : t("runner.submit")}
               </button>
             {/snippet}
           </CodeWorkbench>
@@ -209,14 +234,21 @@
         <p class="mb-0 mt-1.5 text-muted text-[.8rem]">{t("runner.kept")}</p>
       </section>
 
-      <section class="panel m-0 min-[900px]:min-h-0 min-[900px]:overflow-auto min-[900px]:[grid-area:results] [&>p:first-child]:mt-0" aria-label={t("runner.results")} aria-live="polite">
+      <section
+        class="panel m-0 min-[900px]:min-h-0 min-[900px]:overflow-auto min-[900px]:[grid-area:results] [&>p:first-child]:mt-0"
+        aria-label={t("runner.results")}
+        aria-live="polite"
+      >
         {#if error || session.error}<p class="text-bad">{error || session.error}</p>{/if}
         {#if running}
           <p class="text-muted">{t("scratch.running")}</p>
         {:else if result && headline}
           <h3 class={["m-0", headline.good ? "text-good" : "text-bad"]}>{headline.text}</h3>
           <p class="text-muted">{t("runner.time", { time: formatTime(result.run.total_ms) })}</p>
-          {#if result.run.error && result.run.error !== "stopped"}<pre class="my-2 max-h-[40vh] overflow-auto whitespace-pre-wrap font-mono text-[.85rem] text-bad">{runnerError(result.run.error)}</pre>{/if}
+          {#if result.run.error && result.run.error !== "stopped"}<pre
+              class="my-2 max-h-[40vh] overflow-auto whitespace-pre-wrap font-mono text-[.85rem] text-bad">{runnerError(
+                result.run.error,
+              )}</pre>{/if}
           {#if result.run.unsaved}<p class="text-bad">{t("runner.unsaved", { reason: result.run.unsaved })}</p>{/if}
           {#if result.run.truncated}<p class="text-muted">{t("runner.cut")}</p>{/if}
           <ol class="m-0 mt-2 list-none p-0">
@@ -224,7 +256,9 @@
               <li class="border-t border-line py-1.5">
                 <details open={!test.hidden && test.status !== "passed" && test.status !== "not_run"}>
                   <summary class="flex cursor-pointer flex-wrap gap-x-3 gap-y-1">
-                    <span>{test.hidden ? t("runner.hiddenTest", { n: i + 1 }) : t("runner.example", { n: i + 1 })}</span>
+                    <span>
+                      {test.hidden ? t("runner.hiddenTest", { n: i + 1 }) : t("runner.example", { n: i + 1 })}
+                    </span>
                     <span class={["flex-1 font-semibold", VERDICT[test.status]]}>{statusText(test.status)}</span>
                     <span class="text-muted">{test.ms === null ? "" : formatTime(test.ms)}</span>
                   </summary>
@@ -240,13 +274,17 @@
                       {/if}
                       {#if test.output}
                         <dt>{t("runner.printed")}</dt>
-                        <dd><pre class="m-0 max-h-[40vh] overflow-auto whitespace-pre-wrap font-mono text-[.85rem]">{test.output}</pre></dd>
+                        <dd>
+                          <pre
+                            class="m-0 max-h-[40vh] overflow-auto whitespace-pre-wrap font-mono text-[.85rem]">{test.output}</pre>
+                        </dd>
                       {/if}
                     </dl>
                   {:else}
                     <p class="text-muted">{t("runner.hiddenValues")}</p>
                   {/if}
-                  {#if test.error}<pre class="my-2 max-h-[40vh] overflow-auto whitespace-pre-wrap font-mono text-[.85rem] text-bad">{test.error}</pre>{/if}
+                  {#if test.error}<pre
+                      class="my-2 max-h-[40vh] overflow-auto whitespace-pre-wrap font-mono text-[.85rem] text-bad">{test.error}</pre>{/if}
                 </details>
               </li>
             {/each}
