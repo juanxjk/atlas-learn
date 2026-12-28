@@ -2,7 +2,7 @@
 
 What Atlas Learn does and what is still to come. It is an alpha: plans can change, and there are no dates.
 
-Open tasks are listed under version 0.1, version 0.2 or later, and checked ones by area. Tasks under later are not tied to a version: they will arrive over several releases.
+Version 0.1 lists all its tasks, checked and open. Version 0.2 and Later list only open ones; other finished tasks are under their area. Tasks under later are not tied to a version: they will arrive over several releases.
 
 A box is checked when the feature is in the `dev` branch. It does not mean it is finished or well tested.
 
@@ -40,7 +40,6 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Import cards from a spreadsheet (CSV) or a text export from Anki
 - [ ] Text size for the whole app, not only the code editors
 - [ ] Math graph plotter with sliders, opened from the formulas in notes
-- [x] Right-click a topic in the sidebar to open a menu of what you can do with it
 - [ ] Search and filter by tag across all topics
 - [ ] Ask before upgrading a profile that older versions of the app could no longer open, and say where the backup is
 - [ ] A notice when a new version of the app is available, with a link to it
@@ -54,7 +53,6 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Seeking on Dailymotion and Rumble videos, writing the current video time into a note, highlights on transcript lines, and searching all notes by transcript
 - [ ] Match inflected forms of a word, and languages written without spaces besides Chinese, Japanese and Korean
 - [ ] Export a topic or the whole library to a file
-- [x] Export and import a whole profile as a single zip file
 - [ ] Delete a profile, with a safeguard against doing it by mistake
 - [ ] A progress bar and a cancel button when a large profile is copied to another folder
 - [ ] Remember which version of the app last saved each profile, and warn before opening data from a newer or older one
@@ -109,6 +107,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Better profile editor
 - [x] A Settings screen for theme, language and profiles
 - [x] A profile is a folder that can live anywhere, such as another disk, with a choice of which profile opens at start
+- [x] Export and import a whole profile as a single zip file
 - [x] Edit cards and questions
 - [x] Mark notes, cards and questions as learned, to hide them or leave them out of drills and exams
 - [x] Drawings with the Excalidraw editor, saved under a topic
@@ -122,6 +121,7 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Filter the items of a topic by text and type
 - [x] A copy button next to Edit on each note ("Copy as Markdown"), which leaves out your highlight notes
 - [x] Up and down arrows on each topic in the sidebar
+- [x] Right-click a topic in the sidebar to open a menu of what you can do with it
 - [x] A redesigned form for creating a new topic
 - [x] A warning before closing the window with unsaved text
 
