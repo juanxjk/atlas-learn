@@ -7,8 +7,9 @@ use serde_json::Value;
 use unicode_normalization::UnicodeNormalization;
 
 // Provisional limits: the design has not fixed these values yet.
-/// Characters of a text field. A note's body is counted as written, highlights included: the
-/// `==`, colors and notes of `==text=={blue note="…"}` count toward it (see `highlights`).
+/// Characters of a text field. A note's body is counted as written, highlight markers included: the
+/// `==`, color and id of `==text=={blue id=k7f2m9qa}` count toward it. A highlight's own note is
+/// kept in the database, not in the text (see `highlights`).
 pub const MAX_TEXT: usize = 20_000;
 pub const MAX_ITEMS: usize = 500;
 pub const MAX_DEPTH: usize = 16;
@@ -121,7 +122,8 @@ pub enum Item {
         title: String,
         scene: String,
     },
-    /// Saved source files, to read and edit. Never drilled and never run.
+    /// Saved source files, to read and edit. Never drilled, and run only when the user asks: never on
+    /// import or preview.
     Code {
         #[serde(skip_serializing_if = "Option::is_none")]
         key: Option<String>,
