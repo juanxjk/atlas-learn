@@ -867,9 +867,7 @@ impl Check {
                 let mut clean = serde_json::Map::new();
                 for (mut name, mut item) in std::mem::take(map) {
                     self.characters(at, &mut name);
-                    // serde_json reads an object starting with such a name as something else,
-                    // and stored names are sorted, which puts it first.
-                    if name.starts_with("$serde_json::private::") {
+                    if reserved_name(&name) {
                         self.fail(at, "uses a reserved name inside an object");
                     }
                     self.value(at, &mut item, depth + 1);
@@ -881,6 +879,12 @@ impl Check {
             }
         }
     }
+}
+
+/// serde_json reads an object starting with such a name as something else. Stored names are
+/// sorted, which puts it first, so what holds one could not be read again.
+pub(crate) fn reserved_name(name: &str) -> bool {
+    name.starts_with("$serde_json::private::")
 }
 
 fn json_length(value: &Value) -> usize {
