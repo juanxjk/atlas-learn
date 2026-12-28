@@ -47,12 +47,12 @@ pub fn allowed(url: &str) -> bool {
     }
 }
 
-/// Gets from YouTube over HTTPS. Redirects are never followed and a status is never an error, so
+/// Gets from the addresses of [`allowed`] over HTTPS. Redirects are never followed and a status is never an error, so
 /// the caller sees exactly what came back.
 pub struct Https {
     agent: Agent,
     max_bytes: usize,
-    /// The real transport refuses any address but the fixed one; tests talk to a local socket.
+    /// The real transport refuses any address that is not [`allowed`]; tests talk to a local socket.
     fixed_host: bool,
 }
 

@@ -1,7 +1,7 @@
 //! The title and the picture of a video, to show before it is played.
 //!
 //! Two requests. The title comes from the public oEmbed address of the site. The picture of a YouTube video is at
-//! `https://i.ytimg.com/vi/<id>/mqdefault.jpg`, built from the checked id; for Vimeo and Dailymotion the oEmbed
+//! `https://i.ytimg.com/vi/<id>/mqdefault.jpg`, built from the checked id; for Vimeo, Dailymotion and Rumble the oEmbed
 //! answer names the picture, and its address is used only if it is on that site's picture host, written with plain
 //! characters and at most a plain query. The picture is kept only if it is a small JPEG, and is handed over as a `data:` URL so
 //! that the page loads nothing from the web. A picture that fails is simply left out; a title that fails is the error.
