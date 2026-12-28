@@ -191,14 +191,37 @@
       ></iframe>
     </div>
   {:else if poster || title}
-    <button class="video-poster" type="button" onclick={() => { pending = null; fromButton = true; ask(); }}>
+    <button
+      class="video-poster"
+      type="button"
+      onclick={() => {
+        pending = null;
+        fromButton = true;
+        ask();
+      }}
+    >
       {#if poster}<img src={poster} alt="" draggable="false" />{/if}
       <span class="video-poster-play"><Play size={28} /></span>
       <span class="video-poster-title" dir="auto">{title}<span class="sr-only"> {t("video.player.load")}</span></span>
     </button>
   {:else}
-    <div class={compact ? "flex flex-wrap items-center gap-2" : "flex aspect-video w-full items-center justify-center rounded-lg border border-dashed border-line"}>
-      <button class={compact ? "btn" : "btn-primary"} type="button" onclick={() => { pending = null; fromButton = true; ask(); }}><Play size={16} /> {t("video.player.load")}</button>
+    <div
+      class={compact
+        ? "flex flex-wrap items-center gap-2"
+        : "flex aspect-video w-full items-center justify-center rounded-lg border border-dashed border-line"}
+    >
+      <button
+        class={compact ? "btn" : "btn-primary"}
+        type="button"
+        onclick={() => {
+          pending = null;
+          fromButton = true;
+          ask();
+        }}
+      >
+        <Play size={16} />
+        {t("video.player.load")}
+      </button>
       {#if compact}<span class="text-muted text-[.8rem]">{t("video.player.notLoaded")}</span>{/if}
     </div>
     {#if !compact}<p class="text-muted text-[.8rem]">{t("video.player.notLoaded")}</p>{/if}

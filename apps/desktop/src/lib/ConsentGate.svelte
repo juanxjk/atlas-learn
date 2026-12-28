@@ -23,7 +23,8 @@
 
 <div class="mb-3 rounded-xl border-2 border-bad px-4 py-2 [&_p]:my-1" role="note">
   <p>
-    <strong>{heading}</strong> {body}
+    <strong>{heading}</strong>
+    {body}
   </p>
   {#if warning}<p class="text-bad" data-warning>{warning}</p>{/if}
   <label>

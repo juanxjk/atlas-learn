@@ -3,7 +3,7 @@
 export const WRAP_KEY = "atlas-learn.codeWrap";
 
 /** A stored value is trusted only if it is one of ours. */
-export const parseWrap = (value: unknown): boolean => value === "on";
+const parseWrap = (value: unknown): boolean => value === "on";
 
 function read(key: string): string | null {
   try {

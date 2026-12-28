@@ -47,9 +47,34 @@ jobs:
         working-directory: apps/desktop
         run: |
           pnpm install --frozen-lockfile
+          pnpm format:check
+          pnpm lint
+          pnpm knip
           pnpm check
           pnpm test
           pnpm build
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked --no-fail-fast
+
+  # Known flaws in dependencies. Its own job: an advisory can fail it with no change in this
+  # repository, and it must not hide the results of the tests. One system is enough, since both read only lockfiles.
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: apps/desktop/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .tool-versions
+      - name: Audit the npm packages
+        working-directory: apps/desktop
+        run: pnpm audit
+      - name: Audit the Rust crates
+        run: |
+          version=$(awk '/^rust /{print $2}' .tool-versions)
+          rustup toolchain install "$version" --profile minimal
+          cargo "+$version" install --locked cargo-audit --version 0.23.0
+          cargo "+$version" audit

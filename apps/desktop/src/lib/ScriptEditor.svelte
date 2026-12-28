@@ -67,13 +67,18 @@
   /** A code file with mixed or lone-carriage-return line breaks is only shown: saving it would change every break. */
   let locked = $state(false);
   const wording = () => [
-    EditorView.contentAttributes.of({ "aria-label": label ?? t("script.label"), "aria-describedby": locked ? `${noteId} ${hintId}` : hintId }),
+    EditorView.contentAttributes.of({
+      "aria-label": label ?? t("script.label"),
+      "aria-describedby": locked ? `${noteId} ${hintId}` : hintId,
+    }),
     editorPhrases(),
   ];
 
   /** The language for a file name, or else a language name. One that fails to load leaves the text plain. */
   async function support(name: string, tag: string): Promise<Extension> {
-    const description = name ? LanguageDescription.matchFilename(languages, name) : LanguageDescription.matchLanguageName(languages, tag, false);
+    const description = name
+      ? LanguageDescription.matchFilename(languages, name)
+      : LanguageDescription.matchLanguageName(languages, tag, false);
     try {
       return (await description?.load()) ?? [];
     } catch {
@@ -112,7 +117,7 @@
     const asked = ++latest;
     if (!view) return;
     const target = view;
-    support(name, language).then((next) => {
+    void support(name, language).then((next) => {
       if (asked === latest && view === target) target.dispatch({ effects: syntax.reconfigure(next) });
     });
   });
@@ -146,8 +151,9 @@
     let closed = false;
     // The size is measured when the text changes, not on every move of the cursor.
     let bytes = 0;
-    const report = (doc: EditorView["state"]["doc"], head: number) => status?.(statusFor(doc, head, bytes, locked ? null : separator));
-    support(filename, language).then((loaded) => {
+    const report = (doc: EditorView["state"]["doc"], head: number) =>
+      status?.(statusFor(doc, head, bytes, locked ? null : separator));
+    void support(filename, language).then((loaded) => {
       if (closed) return;
       view = new EditorView({
         parent: host,

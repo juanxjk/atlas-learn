@@ -18,7 +18,9 @@
     <div class="flex flex-wrap gap-6">
       <nav class="flex min-w-40 flex-col gap-1" aria-label={t("help.topics")}>
         {#each HELP as one (one.slug)}
-          <button class="nav-item" aria-current={one.slug === slug} onclick={() => (slug = one.slug)}>{title(one.slug)}</button>
+          <button class="nav-item" aria-current={one.slug === slug} onclick={() => (slug = one.slug)}>
+            {title(one.slug)}
+          </button>
         {/each}
       </nav>
       <article class="panel min-w-0 flex-1">

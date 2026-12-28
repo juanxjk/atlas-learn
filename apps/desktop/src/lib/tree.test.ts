@@ -3,7 +3,18 @@ import type { Topic } from "./api";
 import { ancestors, destinations, flatten, paths } from "./tree";
 
 const topic = (id: number, name: string, children: Topic[] = []): Topic => ({
-  id, name, notes: 0, cards: 0, questions: 0, challenges: 0, code: 0, drawings: 0, trashed: 0, due: 0, learned: 0, children,
+  id,
+  name,
+  notes: 0,
+  cards: 0,
+  questions: 0,
+  challenges: 0,
+  code: 0,
+  drawings: 0,
+  trashed: 0,
+  due: 0,
+  learned: 0,
+  children,
 });
 const deep = topic(3, "C");
 const middle = topic(2, "B", [deep]);
@@ -12,7 +23,10 @@ const tree = [topic(1, "A", [middle]), topic(4, "D")];
 describe("topic tree", () => {
   it("lists full paths with parents", () => {
     expect(flatten(tree).map((e) => [e.path, e.parent])).toEqual([
-      ["A", null], ["A > B", 1], ["A > B > C", 2], ["D", null],
+      ["A", null],
+      ["A > B", 1],
+      ["A > B > C", 2],
+      ["D", null],
     ]);
   });
 

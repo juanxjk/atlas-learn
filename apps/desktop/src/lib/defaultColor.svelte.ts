@@ -5,7 +5,7 @@ import { HIGHLIGHT_COLORS, type HighlightColor } from "./api";
 export const DEFAULT_COLOR_KEY = "atlas-learn.highlightColor";
 
 /** A stored value is trusted only if it is one of the palette's colors. */
-export const parseDefaultColor = (value: unknown): HighlightColor =>
+const parseDefaultColor = (value: unknown): HighlightColor =>
   (HIGHLIGHT_COLORS as readonly unknown[]).includes(value) ? (value as HighlightColor) : "";
 
 function load(): HighlightColor {
@@ -21,7 +21,11 @@ function load(): HighlightColor {
  * text selected is highlighted at once. `eraser` is the same for taking highlights off (the two are never on
  * together). Neither is kept: both are off whenever the app opens.
  */
-export const defaultColor = $state<{ value: HighlightColor; marker: boolean; eraser: boolean }>({ value: load(), marker: false, eraser: false });
+export const defaultColor = $state<{ value: HighlightColor; marker: boolean; eraser: boolean }>({
+  value: load(),
+  marker: false,
+  eraser: false,
+});
 
 export function setDefaultColor(color: HighlightColor) {
   defaultColor.value = color;

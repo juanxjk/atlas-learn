@@ -1,17 +1,27 @@
 // Changing the highlights of a note by changing its Markdown source. Every function takes the source and
 // returns the new source; none touches the page. A highlight is `==text==` with an optional `{color id=…}`; its note
 // is kept elsewhere under the id. An edit that would change the text shown or its formatting is refused.
-import { type HighlightColor, MAX_MARKERS, WEB_ADDRESS, formatAttributes, masks, newHighlightId, parseMarkers } from "./highlightSyntax";
+import {
+  type HighlightColor,
+  MAX_MARKERS,
+  WEB_ADDRESS,
+  formatAttributes,
+  masks,
+  newHighlightId,
+  parseMarkers,
+} from "./highlightSyntax";
 import { type Formatting, formattingSpans, shape } from "./markdown";
 import { TIME_TOKEN, parseTime } from "./videoTime";
 
 /** A highlight cut in two keeps its id on the first piece; the second gets a new one, and its note is a copy of the first one's. */
-export type Copy = { from: string; to: string };
+type Copy = { from: string; to: string };
 /**
  * `starts`: for a paint, where each painted piece starts in the text without marker syntax. `partial`: some of what was
  * asked for could not be highlighted and was left as it was.
  */
-export type Edit = { ok: true; body: string; count: number; copies: Copy[]; starts?: number[]; partial?: boolean } | { ok: false; reason: "none" | "limit" | "touching" | "invalid" };
+export type Edit =
+  | { ok: true; body: string; count: number; copies: Copy[]; starts?: number[]; partial?: boolean }
+  | { ok: false; reason: "none" | "limit" | "touching" | "invalid" };
 
 /** A highlight in the "plain" text: the source with every marker's `==` and attribute block taken out. */
 interface Span {
@@ -106,7 +116,8 @@ function timesIn(plain: string): [number, number][] {
 /** The time that holds the character at `i` and the one before it, so that a range cannot end between them. */
 const timeAround = (times: [number, number][], i: number) => times.find(([from, to]) => from < i && i < to);
 
-const marksNeedText = (plain: string, s: Formatting) => plain[s.innerTo] === "_" || (!MARKS.includes(plain[s.innerTo - 1]) && PUNCTUATION.test(plain[s.innerTo - 1]));
+const marksNeedText = (plain: string, s: Formatting) =>
+  plain[s.innerTo] === "_" || (!MARKS.includes(plain[s.innerTo - 1]) && PUNCTUATION.test(plain[s.innerTo - 1]));
 
 /**
  * [a, b) cut where a marker pair would not be read as one highlight: `<mark>` opened inside formatting ends for good
@@ -118,7 +129,8 @@ function uncrossed(plain: string, a: number, b: number, spans: () => Formatting[
   if (a >= b) return [];
   // The marks of formatting alone show nothing to highlight; a `*` or `~` that is text does.
   if (/^[*_~\s]+$/.test(plain.slice(a, b))) {
-    const syntax = (i: number) => /\s/.test(plain[i]) || spans().some((s) => (i >= s.from && i < s.innerFrom) || (i >= s.innerTo && i < s.to));
+    const syntax = (i: number) =>
+      /\s/.test(plain[i]) || spans().some((s) => (i >= s.from && i < s.innerFrom) || (i >= s.innerTo && i < s.to));
     let i = a;
     while (i < b && syntax(i)) i++;
     if (i === b) return [];
@@ -127,9 +139,22 @@ function uncrossed(plain: string, a: number, b: number, spans: () => Formatting[
   for (const s of spans()) {
     // A highlight from inside formatting stops before its closing marks when they follow punctuation (`**(a)**`), as a
     // marker after them would stop Markdown reading them, or when they close together with what holds them.
-    if (a >= s.innerFrom && a < s.innerTo && b > s.innerTo && b <= s.to && (marksNeedText(plain, s) || spans().some((p) => p !== s && p.innerTo === s.to && p.from < s.from))) return uncrossed(plain, a, s.innerTo, spans);
+    if (
+      a >= s.innerFrom &&
+      a < s.innerTo &&
+      b > s.innerTo &&
+      b <= s.to &&
+      (marksNeedText(plain, s) || spans().some((p) => p !== s && p.innerTo === s.to && p.from < s.from))
+    )
+      return uncrossed(plain, a, s.innerTo, spans);
     // The same for one that starts before formatting nested at the end of what holds it (`**big *bold***`).
-    if (!s.del && a < s.from && b === s.to && spans().some((p) => p !== s && p.innerTo === s.to && p.from < s.from && a >= p.innerFrom)) return uncrossed(plain, a, s.innerTo, spans);
+    if (
+      !s.del &&
+      a < s.from &&
+      b === s.to &&
+      spans().some((p) => p !== s && p.innerTo === s.to && p.from < s.from && a >= p.innerFrom)
+    )
+      return uncrossed(plain, a, s.innerTo, spans);
     if (a >= s.innerFrom && a < s.to && b > s.to && /[^\s*_~]/.test(plain.slice(s.to, b))) {
       return [...uncrossed(plain, a, s.innerTo, spans), ...uncrossed(plain, s.to, b, spans)];
     }
@@ -177,7 +202,13 @@ function blocked(plain: string, careful = false) {
     const lt = plain.lastIndexOf("<", from);
     const bracket = plain.lastIndexOf("[", from);
     // In a link's label: nothing after the link is part of the address.
-    if (bracket >= 0 && from - bracket < 500 && /^\[[^\]\n]*$/.test(plain.slice(bracket, from)) && closesLabel(plain.slice(from, to))) continue;
+    if (
+      bracket >= 0 &&
+      from - bracket < 500 &&
+      /^\[[^\]\n]*$/.test(plain.slice(bracket, from)) &&
+      closesLabel(plain.slice(from, to))
+    )
+      continue;
     if (lt >= 0 && from - lt < 500 && ATTRIBUTE.test(plain.slice(lt, from))) {
       // In a tag's attribute: the whole tag is left out, as a marker in it would make a link of the address.
       OPEN_TAG.lastIndex = 0;
@@ -189,7 +220,11 @@ function blocked(plain: string, careful = false) {
     }
     if (end === to) {
       const table = /^\s*\|/.test(plain.slice(plain.lastIndexOf("\n", from) + 1, from));
-      for (; end < plain.length && !/\s/.test(plain[end]) && !(table && plain[end] === "|" && plain[end - 1] !== "\\"); end++) {
+      for (
+        ;
+        end < plain.length && !/\s/.test(plain[end]) && !(table && plain[end] === "|" && plain[end - 1] !== "\\");
+        end++
+      ) {
         TAG.lastIndex = end;
         if (plain[end] === "<" && TAG.test(plain)) {
           end = TAG.lastIndex;
@@ -207,7 +242,13 @@ function blocked(plain: string, careful = false) {
 /** What {@link pieces} reads of a plain text: computed once for all the ranges of it. */
 function reading(plain: string, careful = false) {
   // `shown`: to the helpers below a formula is one word, its marks and punctuation being TeX.
-  return { ...blocked(plain, careful), shown: withoutFormulas(plain, "x"), times: timesIn(plain), formatting: formattingOf(plain), careful };
+  return {
+    ...blocked(plain, careful),
+    shown: withoutFormulas(plain, "x"),
+    times: timesIn(plain),
+    formatting: formattingOf(plain),
+    careful,
+  };
 }
 
 /**
@@ -216,7 +257,14 @@ function reading(plain: string, careful = false) {
  * held whole, or left out when the range or a table cell cuts it. `attributes`: each marker gets an attribute block,
  * so it can close right against a `=`. `cut`: see {@link settle}.
  */
-function pieces(plain: string, from: number, to: number, attributes: boolean, read = reading(plain), cut = true): [number, number][] {
+function pieces(
+  plain: string,
+  from: number,
+  to: number,
+  attributes: boolean,
+  read = reading(plain),
+  cut = true,
+): [number, number][] {
   const { code, formula, shown, times, formatting, careful } = read;
   const out: [number, number][] = [];
   let lineStart = from === 0 ? 0 : plain.lastIndexOf("\n", from - 1) + 1;
@@ -228,7 +276,11 @@ function pieces(plain: string, from: number, to: number, attributes: boolean, re
     const isTable = /^\s*\|/.test(line);
     // Rows that hold no text: a table's separator, a rule, a setext underline, an empty heading, a link definition,
     // a tag or comment on its own.
-    const separator = (/^[\s|:-]+$/.test(line) && line.includes("-") && (line.includes("|") || /^\s*-{3,}\s*$/.test(line))) || /^\s*([-*_]\s*){3,}$/.test(line) || /^\s*(=+|-+)\s*$/.test(line) || NO_TEXT.test(line);
+    const separator =
+      (/^[\s|:-]+$/.test(line) && line.includes("-") && (line.includes("|") || /^\s*-{3,}\s*$/.test(line))) ||
+      /^\s*([-*_]\s*){3,}$/.test(line) ||
+      /^\s*(=+|-+)\s*$/.test(line) ||
+      NO_TEXT.test(line);
     if (!separator && lineStart < to && lineTo >= from) {
       let a = Math.max(from, lineStart);
       if (a === lineStart) a += PREFIX.exec(line)?.[0].length ?? 0;
@@ -245,7 +297,8 @@ function pieces(plain: string, from: number, to: number, attributes: boolean, re
       } else cells.push([a, b]);
       for (const [ca, cb] of cells) {
         // Without code, display formulas and cut inline ones: what is left between them.
-        const out_ = (i: number) => code[i] === 1 && !(formula[i] && formula[i] - 1 >= ca && formulaEnd(formula, i) <= cb);
+        const out_ = (i: number) =>
+          code[i] === 1 && !(formula[i] && formula[i] - 1 >= ca && formulaEnd(formula, i) <= cb);
         let i = ca;
         while (i < cb) {
           while (i < cb && out_(i)) i++;
@@ -292,10 +345,12 @@ function pieces(plain: string, from: number, to: number, attributes: boolean, re
     // A hard break written as a backslash at the end of a line is not text.
     if (b > a && plain[b - 1] === "\\" && (b === plain.length || plain[b] === "\n" || plain[b] === "\r")) b--;
     // A link's opening bracket left at the end of a piece would be a highlight of nothing, and takes its note.
-    if (/^[^[\]\n]*\][([]/.test(plain.slice(b, b + 2000))) b -= /(?:\s*!?\[)+$/.exec(plain.slice(a, b))?.[0].length ?? 0;
+    if (/^[^[\]\n]*\][([]/.test(plain.slice(b, b + 2000)))
+      b -= /(?:\s*!?\[)+$/.exec(plain.slice(a, b))?.[0].length ?? 0;
     // Nor can a marker open right after a letter or close right before one: punctuation there is left out.
     if (careful) {
-      const loose = (i: number) => !code[i] && !formula[i] && !MARKS.includes(plain[i]) && /[\p{P}\p{S}\s]/u.test(plain[i]);
+      const loose = (i: number) =>
+        !code[i] && !formula[i] && !MARKS.includes(plain[i]) && /[\p{P}\p{S}\s]/u.test(plain[i]);
       while (a < b && isWord(plain[a - 1]) && loose(a)) a++;
       while (b > a && isWord(plain[b]) && loose(b - 1)) b--;
     }
@@ -307,7 +362,8 @@ function pieces(plain: string, from: number, to: number, attributes: boolean, re
       if (formula[a] || times.some(([from]) => from === a)) while (!code[a - 1] && isWord(plain[a - 1])) a--;
       if (formula[b - 1] || times.some(([, to]) => to === b)) while (!code[b] && isWord(plain[b])) b++;
       const whole = hoist(shown, ...reach(shown, a, b));
-      for (const [x, y] of cut ? settle(shown, ...whole, attributes) : [whole]) trimmedPieces.push(...uncrossed(plain, x, y, formatting));
+      for (const [x, y] of cut ? settle(shown, ...whole, attributes) : [whole])
+        trimmedPieces.push(...uncrossed(plain, x, y, formatting));
     }
   }
   return trimmedPieces;
@@ -375,12 +431,18 @@ function otherHalf(plain: string, run: string, i: number, step: 1 | -1, from: nu
   while (i >= from && i < to && !isMark(plain[i])) i += step;
   if (i < from || i >= to) return -1;
   const at = step === 1 ? i : i - run.length + 1;
-  const whole = at >= from && at + run.length <= to && plain.startsWith(run, at) && !isMark(plain[at - 1]) && !isMark(plain[at + run.length]);
+  const whole =
+    at >= from &&
+    at + run.length <= to &&
+    plain.startsWith(run, at) &&
+    !isMark(plain[at - 1]) &&
+    !isMark(plain[at + run.length]);
   return whole && plain[at - 1] !== "\\" ? at : -1;
 }
 
 /** Whether an odd number of runs of this mark is in `s`: formatting of it is left open. */
-const leftOpen = (s: string, mark: string) => (s.match(/\*+|_+|~+/g) ?? []).filter((run) => run[0] === mark).length % 2 === 1;
+const leftOpen = (s: string, mark: string) =>
+  (s.match(/\*+|_+|~+/g) ?? []).filter((run) => run[0] === mark).length % 2 === 1;
 const lineStartOf = (plain: string, i: number) => plain.lastIndexOf("\n", i - 1) + 1;
 
 /** Whether an address is in the word around `i`: marks there are part of it. */
@@ -411,7 +473,7 @@ function settle(plain: string, from: number, to: number, attributes: boolean): [
   const openBefore = (i: number) => {
     const at = starts[plain[i]];
     let low = 0;
-    for (let high = at.length; low < high; ) {
+    for (let high = at.length; low < high;) {
       const mid = (low + high) >> 1;
       if (at[mid] < i) low = mid + 1;
       else high = mid;
@@ -427,7 +489,15 @@ function settle(plain: string, from: number, to: number, attributes: boolean): [
     const [a, b] = todo.pop()!;
     let n = 0;
     while (n <= 3 && b - n > a && isMark(plain[b - n - 1])) n++;
-    if (n && n <= 3 && b - n > a && plain[b] !== "]" && punctuation(plain[b - n - 1]) && edge(plain[b]) && !inAddress(plain, b - 1)) {
+    if (
+      n &&
+      n <= 3 &&
+      b - n > a &&
+      plain[b] !== "]" &&
+      punctuation(plain[b - n - 1]) &&
+      edge(plain[b]) &&
+      !inAddress(plain, b - 1)
+    ) {
       const i = otherHalf(plain, [...plain.slice(b - n, b)].reverse().join(""), b - n - 1, -1, a, b - n);
       if (i >= 0 && edge(plain[i - 1]) && !blank(plain[i + n]) && !inAddress(plain, i) && !openBefore(i)) {
         part(i + n, b - n);
@@ -437,7 +507,16 @@ function settle(plain: string, from: number, to: number, attributes: boolean): [
     }
     n = 0;
     while (n <= 3 && a + n < b && isMark(plain[a + n])) n++;
-    if (n && n <= 3 && a + n < b && plain[a - 1] !== "[" && plain[a - 1] !== "\\" && punctuation(plain[a + n]) && edge(plain[a - 1]) && !inAddress(plain, a)) {
+    if (
+      n &&
+      n <= 3 &&
+      a + n < b &&
+      plain[a - 1] !== "[" &&
+      plain[a - 1] !== "\\" &&
+      punctuation(plain[a + n]) &&
+      edge(plain[a - 1]) &&
+      !inAddress(plain, a)
+    ) {
       const i = otherHalf(plain, [...plain.slice(a, a + n)].reverse().join(""), a + n, 1, a + n, b);
       if (i >= 0 && !blank(plain[i - 1]) && edge(plain[i + n]) && !inAddress(plain, i) && !openBefore(a)) {
         part(i + n, b);
@@ -447,7 +526,9 @@ function settle(plain: string, from: number, to: number, attributes: boolean): [
     }
     out.push([a, b]);
   }
-  const against = out.some(([a, b]) => [plain[a - 1], plain[a], plain[b - 1], attributes ? "" : plain[b]].includes("="));
+  const against = out.some(([a, b]) =>
+    [plain[a - 1], plain[a], plain[b - 1], attributes ? "" : plain[b]].includes("="),
+  );
   return against ? [[from, to]] : out;
 }
 
@@ -483,7 +564,12 @@ function looksTheSame(old: string, plain: string, next: string, fewer: boolean):
   if (before?.join() === same) return true;
   // The note without any highlight is read only when the note as it was does not answer.
   const bare = shape(plain);
-  return bare?.join() === same || (before?.length === after.length && bare?.length === after.length && after.every((block, i) => block === before[i] || block === bare[i]));
+  return (
+    bare?.join() === same ||
+    (before?.length === after.length &&
+      bare?.length === after.length &&
+      after.every((block, i) => block === before[i] || block === bare[i]))
+  );
 }
 
 /** The source again from the plain text and the highlights of it, or why it cannot be. `old` is the source edited. */
@@ -530,8 +616,15 @@ function build(old: string, plain: string, spans: Span[]): Edit {
   const back = parseMarkers(body);
   const same =
     back.length === merged.length &&
-    back.every((m, i) => body.slice(m.textFrom, m.textTo) === plain.slice(merged[i].a, merged[i].b) && m.color === merged[i].color && m.id === merged[i].id);
-  return same && looksTheSame(old, plain, body, merged.length < parseMarkers(old).length) ? { ok: true, body, count: merged.length, copies } : { ok: false, reason: "invalid" };
+    back.every(
+      (m, i) =>
+        body.slice(m.textFrom, m.textTo) === plain.slice(merged[i].a, merged[i].b) &&
+        m.color === merged[i].color &&
+        m.id === merged[i].id,
+    );
+  return same && looksTheSame(old, plain, body, merged.length < parseMarkers(old).length)
+    ? { ok: true, body, count: merged.length, copies }
+    : { ok: false, reason: "invalid" };
 }
 
 /** The highlights with the part [a, b) taken out of them: a highlight it cuts through becomes two. */
@@ -604,7 +697,14 @@ function within(plain: string, old: Span, span: Span): boolean {
 }
 
 /** `held` are the ids something is kept for (a note, a status, a card). */
-function paintPlain(old: string, plain: string, spans: Span[], ranges: [number, number][], color: HighlightColor, held: ReadonlySet<string>): Edit {
+function paintPlain(
+  old: string,
+  plain: string,
+  spans: Span[],
+  ranges: [number, number][],
+  color: HighlightColor,
+  held: ReadonlySet<string>,
+): Edit {
   // More than a note holds is refused before any of the work.
   if (ranges.length > MAX_MARKERS) return { ok: false, reason: "limit" };
   const attempt = (parts: [number, number][]): Edit => {
@@ -623,7 +723,8 @@ function paintPlain(old: string, plain: string, spans: Span[], ranges: [number, 
     return edit.ok ? { ...edit, starts: fresh.map((span) => span.a) } : edit;
   };
   const read = reading(plain);
-  const found = (read: ReturnType<typeof reading>, cut: boolean) => ranges.flatMap(([from, to]) => pieces(plain, from, to, color !== "", read, cut)).sort((x, y) => x[0] - y[0]);
+  const found = (read: ReturnType<typeof reading>, cut: boolean) =>
+    ranges.flatMap(([from, to]) => pieces(plain, from, to, color !== "", read, cut)).sort((x, y) => x[0] - y[0]);
   const whole = (read: ReturnType<typeof reading>) => {
     const parts = found(read, true);
     const edit = attempt(parts);
@@ -656,7 +757,14 @@ export function paint(body: string, from: number, to: number, color: HighlightCo
 /** The same for several ranges at once. */
 export function paintAll(body: string, ranges: [number, number][], color: HighlightColor = "", held = NOTHING): Edit {
   const { plain, map, spans } = toPlain(body);
-  return paintPlain(body, plain, spans, ranges.map(([from, to]) => [map(from), map(to)] as [number, number]), color, held);
+  return paintPlain(
+    body,
+    plain,
+    spans,
+    ranges.map(([from, to]) => [map(from), map(to)] as [number, number]),
+    color,
+    held,
+  );
 }
 
 /**
@@ -710,7 +818,12 @@ export function removeMarkers(body: string, indexes: number[]): Edit {
   const gone = new Set(indexes);
   if (![...gone].some((i) => spans[i])) return { ok: false, reason: "none" };
   const taken = spans.filter((_, i) => gone.has(i)).map((s): [number, number] => [s.a, s.b]);
-  return without(body, plain, spans.filter((_, i) => !gone.has(i)), taken);
+  return without(
+    body,
+    plain,
+    spans.filter((_, i) => !gone.has(i)),
+    taken,
+  );
 }
 
 /** Changes the color or the id (its note's key) of a highlight, by its number. `undefined` leaves one as it is. */
@@ -726,7 +839,11 @@ export function colorMarkers(body: string, indexes: number[], color: HighlightCo
   const { plain, spans } = toPlain(body);
   const chosen = new Set(indexes);
   if (![...chosen].some((i) => spans[i])) return { ok: false, reason: "none" };
-  return build(body, plain, spans.map((s, i) => (chosen.has(i) ? { ...s, color } : s)));
+  return build(
+    body,
+    plain,
+    spans.map((s, i) => (chosen.has(i) ? { ...s, color } : s)),
+  );
 }
 
 /** Where `text` is in the plain text, as whole words, outside code, on one line. It may hold whole inline formulas. */
@@ -750,7 +867,9 @@ function matchesIn(plain: string, text: string): [number, number][] {
     let fits = true;
     for (let i = at; fits && i < end; i++) {
       // A formula is matched whole and as written (`$X$` is not `$x$`); anything else in code is no match.
-      if (formula[i]) fits = formula[i] - 1 >= at && formulaEnd(formula, i) <= end && own[i - at] !== 0 && plain[i] === needle[i - at];
+      if (formula[i])
+        fits =
+          formula[i] - 1 >= at && formulaEnd(formula, i) <= end && own[i - at] !== 0 && plain[i] === needle[i - at];
       else fits = !code[i] && own[i - at] === 0;
     }
     if (fits) found.push([at, end]);
@@ -762,7 +881,10 @@ function matchesIn(plain: string, text: string): [number, number][] {
 export function plainPosition(body: string, index: number): number {
   let removed = 0;
   for (const m of parseMarkers(body)) {
-    for (const [from, to] of [[m.from, m.textFrom], [m.textTo, m.to]]) {
+    for (const [from, to] of [
+      [m.from, m.textFrom],
+      [m.textTo, m.to],
+    ]) {
       if (index > from) removed += Math.min(index, to) - from;
     }
   }
@@ -793,7 +915,8 @@ function wordRanges(text: string): [number, number][] {
     }
     return found;
   }
-  for (const m of text.matchAll(/[\p{L}\p{N}\p{M}]+(?:['’-][\p{L}\p{N}\p{M}]+)*/gu)) found.push([m.index, m.index + m[0].length]);
+  for (const m of text.matchAll(/[\p{L}\p{N}\p{M}]+(?:['’-][\p{L}\p{N}\p{M}]+)*/gu))
+    found.push([m.index, m.index + m[0].length]);
   return found;
 }
 
@@ -825,7 +948,11 @@ export function splitMarker(body: string, index: number): Edit {
 export function setIds(body: string, ids: ReadonlyMap<number, string>): Edit {
   const { plain, spans } = toPlain(body);
   if (![...ids.keys()].some((i) => spans[i])) return { ok: false, reason: "none" };
-  return build(body, plain, spans.map((s, i) => (ids.has(i) ? { ...s, id: ids.get(i)! } : s)));
+  return build(
+    body,
+    plain,
+    spans.map((s, i) => (ids.has(i) ? { ...s, id: ids.get(i)! } : s)),
+  );
 }
 
 /**
@@ -844,7 +971,8 @@ export function paintWords(body: string, from: number, to: number, color: Highli
   for (const [pa, pb] of pieces(plain, a, b, true)) {
     for (const [x, y] of wordRanges(blank.slice(pa, pb))) {
       // Marks alone are no word, and neither is a part of a time.
-      if (/^[*_~]+$/.test(blank.slice(pa + x, pa + y)) || times.some(([from, to]) => pa + x < to && pa + y > from)) continue;
+      if (/^[*_~]+$/.test(blank.slice(pa + x, pa + y)) || times.some(([from, to]) => pa + x < to && pa + y > from))
+        continue;
       const [wa, wb] = hoist(shown, pa + x, pa + y);
       fresh.push({ a: Math.max(pa, wa), b: Math.min(pb, wb), color, id: newId() });
     }

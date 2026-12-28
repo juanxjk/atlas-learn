@@ -116,9 +116,14 @@
       <div class="panel settings-card">
         <div class="flex min-w-0 flex-col gap-2 px-5 py-4">
           <div class="flex items-center justify-between gap-4">
-            <p class="m-0 min-w-0" id="agent-config-label">{#each codeSpans(t("agents.config")) as part}{#if part.code}<code>{part.text}</code>{:else}{part.text}{/if}{/each}</p>
+            <p class="m-0 min-w-0" id="agent-config-label">
+              {#each codeSpans(t("agents.config")) as part}{#if part.code}<code>
+                    {part.text}
+                  </code>{:else}{part.text}{/if}{/each}
+            </p>
             <button class="btn-sm flex-none" aria-describedby="agent-config-label" onclick={() => copy(setup!.config)}>
-              {#if copied === setup.config}<Check size={14} /> {t("import.copied")}{:else}<Copy size={14} /> {t("import.copy")}{/if}
+              {#if copied === setup.config}<Check size={14} /> {t("import.copied")}{:else}<Copy size={14} />
+                {t("import.copy")}{/if}
             </button>
           </div>
           <pre class="field m-0 max-w-full overflow-x-auto">{setup.config}</pre>
@@ -134,11 +139,23 @@
       <div class="panel settings-card">
         <label class="settings-row m-0 cursor-pointer flex-nowrap!">
           <span class="min-w-0 flex-1">{t("agents.read")}</span>
-          <input class="switch" type="checkbox" role="switch" checked={access.read} onchange={(e) => setAccess({ read: e.currentTarget.checked })} />
+          <input
+            class="switch"
+            type="checkbox"
+            role="switch"
+            checked={access.read}
+            onchange={(e) => setAccess({ read: e.currentTarget.checked })}
+          />
         </label>
         <label class="settings-row m-0 cursor-pointer flex-nowrap!">
           <span class="min-w-0 flex-1">{t("agents.write")}</span>
-          <input class="switch" type="checkbox" role="switch" checked={access.write} onchange={(e) => setAccess({ write: e.currentTarget.checked })} />
+          <input
+            class="switch"
+            type="checkbox"
+            role="switch"
+            checked={access.write}
+            onchange={(e) => setAccess({ write: e.currentTarget.checked })}
+          />
         </label>
       </div>
     </div>
@@ -166,8 +183,13 @@
                 })}
               </span>
               {#if undoing !== batch.id}
-                <button class="btn-sm flex-none" aria-describedby="batch-{batch.id}" onclick={() => (undoing = batch.id)}>
-                  <Undo2 size={14} /> {t("agents.undo")}
+                <button
+                  class="btn-sm flex-none"
+                  aria-describedby="batch-{batch.id}"
+                  onclick={() => (undoing = batch.id)}
+                >
+                  <Undo2 size={14} />
+                  {t("agents.undo")}
                 </button>
               {/if}
             </div>

@@ -41,7 +41,10 @@
   function begin() {
     started = true;
     api.drill(topic, includeLearned).then(
-      (v) => { queue = v; shownAt = Date.now(); },
+      (v) => {
+        queue = v;
+        shownAt = Date.now();
+      },
       (e) => (error = failure(e).message),
     );
   }
@@ -121,17 +124,25 @@
     const options = current.kind === "multiple_choice" ? current.options : [];
     const action = drillKey(
       event,
-      { kind: current.kind, busy, revealed, options: options.length, picked: chosen !== null, answered: !!feedback, canSkip },
+      {
+        kind: current.kind,
+        busy,
+        revealed,
+        options: options.length,
+        picked: chosen !== null,
+        answered: !!feedback,
+        canSkip,
+      },
       surroundings(event.target),
     );
     if (!action) return;
     event.preventDefault();
     if (action.do === "reveal") revealed = true;
-    else if (action.do === "again") rate(false);
-    else if (action.do === "good") rate(true);
+    else if (action.do === "again") void rate(false);
+    else if (action.do === "good") void rate(true);
     else if (action.do === "pick") chosen = options[action.position].index;
-    else if (action.do === "answer") answer(false);
-    else if (action.do === "guess") answer(true);
+    else if (action.do === "answer") void answer(false);
+    else if (action.do === "guess") void answer(true);
     else if (action.do === "skip") skip();
     else next();
   }
@@ -151,7 +162,9 @@
     {#if !pool.available && !includeLearned}<p class="text-muted">{t("review.allLearned")}</p>{/if}
     <label><input type="checkbox" bind:checked={includeLearned} /> {t("review.include")}</label>
     <div class="actions">
-      <button class="btn-primary" onclick={begin} disabled={!pool.available && !includeLearned}>{t("drill.start")}</button>
+      <button class="btn-primary" onclick={begin} disabled={!pool.available && !includeLearned}>
+        {t("drill.start")}
+      </button>
     </div>
   </article>
 {:else if current}
@@ -164,14 +177,24 @@
         <hr />
         <Markdown source={current.back} />
         <div class="actions">
-          {#if canSkip}<button class="btn" onclick={skip} disabled={busy} aria-keyshortcuts="S">{t("drill.skip")}</button>{/if}
-          <button class="btn" onclick={() => rate(false)} disabled={busy} aria-keyshortcuts="1">{t("drill.again")}</button>
-          <button class="btn-primary" onclick={() => rate(true)} disabled={busy} aria-keyshortcuts="2">{t("drill.good")}</button>
+          {#if canSkip}<button class="btn" onclick={skip} disabled={busy} aria-keyshortcuts="S">
+              {t("drill.skip")}
+            </button>{/if}
+          <button class="btn" onclick={() => rate(false)} disabled={busy} aria-keyshortcuts="1">
+            {t("drill.again")}
+          </button>
+          <button class="btn-primary" onclick={() => rate(true)} disabled={busy} aria-keyshortcuts="2">
+            {t("drill.good")}
+          </button>
         </div>
       {:else}
         <div class="actions">
-          {#if canSkip}<button class="btn" onclick={skip} disabled={busy} aria-keyshortcuts="S">{t("drill.skip")}</button>{/if}
-          <button class="btn-primary" onclick={() => (revealed = true)} aria-keyshortcuts="Space Enter">{t("drill.show")}</button>
+          {#if canSkip}<button class="btn" onclick={skip} disabled={busy} aria-keyshortcuts="S">
+              {t("drill.skip")}
+            </button>{/if}
+          <button class="btn-primary" onclick={() => (revealed = true)} aria-keyshortcuts="Space Enter">
+            {t("drill.show")}
+          </button>
         </div>
       {/if}
     {:else}
@@ -189,14 +212,29 @@
         </button>
       {/each}
       {#if feedback}
-        <p class={feedback.correct ? "text-good" : "text-bad"}>{feedback.correct ? t("drill.correct") : t("drill.notQuite")}</p>
+        <p class={feedback.correct ? "text-good" : "text-bad"}>
+          {feedback.correct ? t("drill.correct") : t("drill.notQuite")}
+        </p>
         {#if feedback.explanation}<Markdown source={feedback.explanation} />{/if}
-        <div class="actions"><button class="btn-primary" onclick={next} aria-keyshortcuts="Enter">{t("drill.next")}</button></div>
+        <div class="actions">
+          <button class="btn-primary" onclick={next} aria-keyshortcuts="Enter">{t("drill.next")}</button>
+        </div>
       {:else}
         <div class="actions">
-          {#if canSkip}<button class="btn" onclick={skip} disabled={busy} aria-keyshortcuts="S">{t("drill.skip")}</button>{/if}
-          <button class="btn" onclick={() => answer(true)} disabled={chosen === null || busy} aria-keyshortcuts="G">{t("drill.guessed")}</button>
-          <button class="btn-primary" onclick={() => answer(false)} disabled={chosen === null || busy} aria-keyshortcuts="Enter">{t("drill.answer")}</button>
+          {#if canSkip}<button class="btn" onclick={skip} disabled={busy} aria-keyshortcuts="S">
+              {t("drill.skip")}
+            </button>{/if}
+          <button class="btn" onclick={() => answer(true)} disabled={chosen === null || busy} aria-keyshortcuts="G">
+            {t("drill.guessed")}
+          </button>
+          <button
+            class="btn-primary"
+            onclick={() => answer(false)}
+            disabled={chosen === null || busy}
+            aria-keyshortcuts="Enter"
+          >
+            {t("drill.answer")}
+          </button>
         </div>
       {/if}
     {/if}

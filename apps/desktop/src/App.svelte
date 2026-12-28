@@ -7,7 +7,7 @@
   import ProfileScreen from "./lib/ProfileScreen.svelte";
   import Workspace from "./lib/Workspace.svelte";
 
-  loadProfiles();
+  void loadProfiles();
   watchClose();
 </script>
 

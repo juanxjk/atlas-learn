@@ -37,7 +37,11 @@
 <div class="relative my-4 flex flex-col gap-2.5" role="search">
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
     <div class="relative min-w-0 flex-[1_1_12rem]">
-      <Search size={16} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+      <Search
+        size={16}
+        class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+        aria-hidden="true"
+      />
       <!-- The browser's own clear button is hidden: ours looks the same everywhere and has a name. -->
       <input
         class="field appearance-none !bg-panel !px-9 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
@@ -48,7 +52,13 @@
         aria-label={t("browse.filter")}
       />
       {#if query}
-        <button class="icon-btn absolute right-1 top-1/2 -translate-y-1/2" type="button" aria-label={t("browse.clearText")} title={t("browse.clearText")} onclick={clear}>
+        <button
+          class="icon-btn absolute right-1 top-1/2 -translate-y-1/2"
+          type="button"
+          aria-label={t("browse.clearText")}
+          title={t("browse.clearText")}
+          onclick={clear}
+        >
           <X size={15} aria-hidden="true" />
         </button>
       {/if}
@@ -59,7 +69,14 @@
     <div class="flex flex-wrap gap-1.5" role="group" aria-label={t("browse.filterType")}>
       {#each ["all", ...present] as const as one (one)}
         {@const Icon = one === "all" ? LayoutGrid : ITEM_ICONS[one]}
-        <button class="chip" class:empty={!counts[one]} type="button" data-type={one} aria-pressed={type === one} onclick={() => (type = one)}>
+        <button
+          class="chip"
+          class:empty={!counts[one]}
+          type="button"
+          data-type={one}
+          aria-pressed={type === one}
+          onclick={() => (type = one)}
+        >
           <Icon size={14} aria-hidden="true" />
           {t(`browse.types.${one}`)}
           <span class="chip-count">{formatNumber(counts[one])}</span>
@@ -69,5 +86,7 @@
   {/if}
   <!-- Always in the page, so that screen readers hear the count when it changes. The chips show it to the eye; without
        them this line does. -->
-  <span class={present.length > 1 || shown === null ? "sr-only" : "text-[.85rem] text-muted"} role="status">{shown === null ? "" : t("browse.shownCount", { count: shown })}</span>
+  <span class={present.length > 1 || shown === null ? "sr-only" : "text-[.85rem] text-muted"} role="status">
+    {shown === null ? "" : t("browse.shownCount", { count: shown })}
+  </span>
 </div>

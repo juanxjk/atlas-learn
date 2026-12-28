@@ -3,7 +3,14 @@
 // `importing` is set while pasted text is being imported: leaving does not stop that.
 // `exam` is an exam that was started and not submitted: leaving its screen loses the answers.
 // `discards` makes an editor that stayed open after a Discard raise `dirty` again: its effect reads it.
-export const unsaved = $state({ dirty: false, pasted: false, importing: false, exam: false, pending: null as (() => void) | null, discards: 0 });
+export const unsaved = $state({
+  dirty: false,
+  pasted: false,
+  importing: false,
+  exam: false,
+  pending: null as (() => void) | null,
+  discards: 0,
+});
 
 // A highlight's panel may hold a note that was typed and not stored. It is not discarded and not asked about: every way
 // out stores it first. `pending` also covers a write of it that is still running; `store` resolves to false when it
@@ -26,7 +33,7 @@ export async function storePanels(): Promise<boolean> {
 }
 
 /** Runs `action` once no panel holds a note: at once when none does, and not at all when one could not be stored. */
-export function afterPanels(action: () => void) {
+function afterPanels(action: () => void) {
   if (!panelPending()) return action();
   void storePanels().then((stored) => stored && action());
 }

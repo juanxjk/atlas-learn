@@ -6,7 +6,13 @@ import VideoBlock from "./VideoBlock.svelte";
 import { forgetPreviews, setPreviews } from "./videoPreviews.svelte";
 
 const ID = "dQw4w9WgXcQ";
-const transcript = { video_id: ID, title: "A talk", lang: "en", source: "fetched", transcript: [{ t: 3, text: "hello there" }] };
+const transcript = {
+  video_id: ID,
+  title: "A talk",
+  lang: "en",
+  source: "fetched",
+  transcript: [{ t: 3, text: "hello there" }],
+};
 const mounted: ReturnType<typeof mount>[] = [];
 
 function open(props: { itemId?: number; api?: object } = {}) {
@@ -19,7 +25,8 @@ const settle = async () => {
   await new Promise((resolve) => setTimeout(resolve, 5));
   flushSync();
 };
-const button = (target: HTMLElement, name: string) => [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
+const button = (target: HTMLElement, name: string) =>
+  [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
 
 beforeEach(() => {
   setLocale("en");
@@ -70,7 +77,10 @@ describe("a video block in a note", () => {
   });
 
   it("keeps the button on when it may work later, and tries again on the next press", async () => {
-    const videoTranscript = vi.fn().mockRejectedValueOnce({ message: "x", code: "video_offline", params: {} }).mockResolvedValueOnce(transcript);
+    const videoTranscript = vi
+      .fn()
+      .mockRejectedValueOnce({ message: "x", code: "video_offline", params: {} })
+      .mockResolvedValueOnce(transcript);
     const target = open({ itemId: 9, api: { videoTranscript } });
     button(target, "Transcript")!.click();
     await settle();
@@ -202,7 +212,12 @@ describe("a Dailymotion video", () => {
   it("is a card with its title and picture that opens the browser, and never a player", async () => {
     const openVideo = vi.fn(async () => {});
     const videoPreview = vi.fn(async () => ({ title: "Daily title", thumbnail: "data:image/jpeg;base64,/9j/4P/Z" }));
-    const target = open({ itemId: 1, api: { openVideo, videoPreview }, site: "dailymotion", videoId: "x8abc12" } as never);
+    const target = open({
+      itemId: 1,
+      api: { openVideo, videoPreview },
+      site: "dailymotion",
+      videoId: "x8abc12",
+    } as never);
     await settle();
     expect(target.querySelector("iframe")).toBeNull();
     expect(target.querySelector(".video-box")).toBeNull();
@@ -215,7 +230,9 @@ describe("a Dailymotion video", () => {
   });
 
   it("says when the browser could not be opened", async () => {
-    const openVideo = vi.fn().mockRejectedValue({ message: "Could not open the browser. Copy the address instead.", code: "browser" });
+    const openVideo = vi
+      .fn()
+      .mockRejectedValue({ message: "Could not open the browser. Copy the address instead.", code: "browser" });
     const target = open({ itemId: 1, api: { openVideo }, site: "dailymotion", videoId: "x8abc12" } as never);
     button(target, "Open on Dailymotion")!.click();
     await settle();

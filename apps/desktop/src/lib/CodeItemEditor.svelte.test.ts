@@ -62,7 +62,8 @@ async function open(it: CodeItem | null = item(), close = vi.fn()) {
 const panel = (target: HTMLElement) => target.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')!;
 const runButton = (target: HTMLElement) => panel(target).querySelector<HTMLButtonElement>(".btn-primary")!;
 const visible = (target: HTMLElement) => (target.textContent ?? "").replace(/[\u2068\u2069]/g, "");
-const tab = (target: HTMLElement, name: string) => [...target.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent?.includes(name))!;
+const tab = (target: HTMLElement, name: string) =>
+  [...target.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent?.includes(name))!;
 const editorOf = (el: HTMLElement) => EditorView.findFromDOM(el.querySelector<HTMLElement>(".cm-editor")!)!;
 const key = (el: Element, k: string, init: KeyboardEventInit = {}) => {
   const event = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init });
@@ -83,10 +84,17 @@ async function rename(target: HTMLElement, from: string, to: string) {
   key(renameInput(target)!, "Enter");
   await settle();
 }
-const closeButton = (target: HTMLElement, name: string) => target.querySelector<HTMLButtonElement>(`button.file-close[aria-label*="${name}"]`)!;
-const names = (target: HTMLElement) => [...target.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim().replace("unsaved", "").replace("●", "").trim());
+const closeButton = (target: HTMLElement, name: string) =>
+  target.querySelector<HTMLButtonElement>(`button.file-close[aria-label*="${name}"]`)!;
+const names = (target: HTMLElement) =>
+  [...target.querySelectorAll('[role="tab"]')].map((t) =>
+    t.textContent?.trim().replace("unsaved", "").replace("●", "").trim(),
+  );
 const runCalls = () => invoke.mock.calls.filter(([cmd]) => cmd === "run_script");
-const modEnter = (view: EditorView) => view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+const modEnter = (view: EditorView) =>
+  view.contentDOM.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }),
+  );
 
 describe("running a code item", () => {
   it("runs the text and language of the open file, not the first one, and saves nothing", async () => {
@@ -262,7 +270,12 @@ describe("a new item", () => {
   it("starts a new item with the files of a note's block: Cancel asks nothing, Run says why not, and nothing is saved until Save", async () => {
     const target = document.body.appendChild(document.createElement("div"));
     const close = vi.fn();
-    mounted.push(mount(CodeItemEditor, { target, props: { topic: 1, item: null, files: [{ name: "example.py", content: "print('p')" }], close } }));
+    mounted.push(
+      mount(CodeItemEditor, {
+        target,
+        props: { topic: 1, item: null, files: [{ name: "example.py", content: "print('p')" }], close },
+      }),
+    );
     await settle();
     expect(tab(target, "example.py")).toBeTruthy();
     expect(editorOf(panel(target)).state.doc.toString()).toBe("print('p')");
@@ -272,7 +285,9 @@ describe("a new item", () => {
     expect(runButton(target).disabled).toBe(true);
     expect(visible(target)).toContain("Only Lua and JavaScript files run.");
     expect(api.createCode).not.toHaveBeenCalled();
-    [...target.querySelectorAll<HTMLButtonElement>(".actions .btn")].find((b) => b.textContent?.includes("Cancel"))!.click();
+    [...target.querySelectorAll<HTMLButtonElement>(".actions .btn")]
+      .find((b) => b.textContent?.includes("Cancel"))!
+      .click();
     flushSync();
     expect(unsaved.pending).toBeNull();
     expect(close).toHaveBeenCalledWith(false);
@@ -282,11 +297,22 @@ describe("a new item", () => {
   it("saves the files of a note's block as a new item on Save", async () => {
     const target = document.body.appendChild(document.createElement("div"));
     const close = vi.fn();
-    mounted.push(mount(CodeItemEditor, { target, props: { topic: 3, item: null, files: [{ name: "example.py", content: "print('p')" }], close } }));
+    mounted.push(
+      mount(CodeItemEditor, {
+        target,
+        props: { topic: 3, item: null, files: [{ name: "example.py", content: "print('p')" }], close },
+      }),
+    );
     await settle();
     target.querySelector<HTMLButtonElement>(".actions .btn-primary")!.click();
     await settle();
-    expect(api.createCode).toHaveBeenCalledWith(3, { type: "code", title: "Untitled code", description: "", tags: [], files: [{ name: "example.py", content: "print('p')" }] });
+    expect(api.createCode).toHaveBeenCalledWith(3, {
+      type: "code",
+      title: "Untitled code",
+      description: "",
+      tags: [],
+      files: [{ name: "example.py", content: "print('p')" }],
+    });
   });
 
   it("counts a tag typed and not added as unsaved, and saves it with the keyboard", async () => {
@@ -396,7 +422,9 @@ describe("closing a file from its tab", () => {
     const close = closeButton(target, "main.lua");
     expect(close.closest('[role="tab"]')).toBeNull();
     expect(close.tabIndex).toBe(0);
-    expect(close.getAttribute("aria-label")).toBe(`Close ${String.fromCharCode(0x2068)}main.lua${String.fromCharCode(0x2069)}`);
+    expect(close.getAttribute("aria-label")).toBe(
+      `Close ${String.fromCharCode(0x2068)}main.lua${String.fromCharCode(0x2069)}`,
+    );
     expect([...target.querySelectorAll<HTMLElement>('[role="tab"]')].map((t) => t.tabIndex)).toEqual([0, -1, -1]);
   });
 
@@ -404,7 +432,9 @@ describe("closing a file from its tab", () => {
     const { target } = await open();
     closeButton(target, "notes.md").click();
     flushSync();
-    [...target.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent === "Delete")!.click();
+    [...target.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
+      .find((b) => b.textContent === "Delete")!
+      .click();
     await settle();
     target.querySelector<HTMLButtonElement>(".file-add")!.click();
     await settle();
@@ -551,7 +581,8 @@ describe("renaming a file in its tab", () => {
 
 describe("examples in a code item", () => {
   const picker = (target: HTMLElement) => panel(target).querySelector<HTMLButtonElement>("[aria-haspopup]")!;
-  const listed = (target: HTMLElement) => [...panel(target).querySelectorAll<HTMLElement>("[data-example]")].map((b) => b.dataset.example);
+  const listed = (target: HTMLElement) =>
+    [...panel(target).querySelectorAll<HTMLElement>("[data-example]")].map((b) => b.dataset.example);
   const pick = async (target: HTMLElement, id: string, sure = false) => {
     picker(target).click();
     await settle();
@@ -705,7 +736,11 @@ describe("a file name still being typed", () => {
   it("is saved by the save keys", async () => {
     const { target, close } = await start("half.lua");
     await save(renameInput(target)!);
-    expect(api.updateItem).toHaveBeenCalledWith(5, 1, expect.objectContaining({ files: expect.arrayContaining([{ name: "half.lua", content: "print('a')" }]) }));
+    expect(api.updateItem).toHaveBeenCalledWith(
+      5,
+      1,
+      expect.objectContaining({ files: expect.arrayContaining([{ name: "half.lua", content: "print('a')" }]) }),
+    );
     expect(close).toHaveBeenCalledWith(true);
   });
 

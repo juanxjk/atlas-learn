@@ -100,8 +100,13 @@ describe("script editor", () => {
   /** The completion labels offered at the end of the text, from every source of the editor. */
   async function offered(view: EditorView) {
     const labels: string[] = [];
-    for (const source of view.state.languageDataAt<(context: CompletionContext) => unknown>("autocomplete", view.state.doc.length)) {
-      const result = (await source(new CompletionContext(view.state, view.state.doc.length, true))) as { options: { label: string }[] } | null;
+    for (const source of view.state.languageDataAt<(context: CompletionContext) => unknown>(
+      "autocomplete",
+      view.state.doc.length,
+    )) {
+      const result = (await source(new CompletionContext(view.state, view.state.doc.length, true))) as {
+        options: { label: string }[];
+      } | null;
       labels.push(...(result?.options.map((o) => o.label) ?? []));
     }
     return labels;
@@ -143,7 +148,9 @@ describe("script editor", () => {
     await settle();
     const view = viewOf(target);
     const press = () =>
-      view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }),
+      );
     let runs = 0;
     press();
     expect(runs).toBe(0);
@@ -169,7 +176,9 @@ describe("script editor", () => {
     press("+");
     expect(editorPrefs.fontSize).toBe(SIZE_DEFAULT + 2);
     flushSync();
-    expect(target.querySelector<HTMLElement>(".editor")!.style.getPropertyValue("--code-size")).toBe(`${SIZE_DEFAULT + 2}px`);
+    expect(target.querySelector<HTMLElement>(".editor")!.style.getPropertyValue("--code-size")).toBe(
+      `${SIZE_DEFAULT + 2}px`,
+    );
     expect(localStorage.getItem(SIZE_KEY)).toBe(String(SIZE_DEFAULT + 2));
     press("-");
     expect(editorPrefs.fontSize).toBe(SIZE_DEFAULT + 1);

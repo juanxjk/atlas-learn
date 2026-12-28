@@ -76,14 +76,16 @@
 
   const kinds = $derived(
     preview?.figures
-      ? ([
-          ["github.notes", preview.figures.notes],
-          ["github.cards", preview.figures.cards],
-          ["github.questions", preview.figures.questions],
-          ["github.challenges", preview.figures.challenges],
-          ["github.codeFiles", preview.figures.code],
-          ["github.drawings", preview.figures.drawings],
-        ] as const).filter(([, count]) => count > 0)
+      ? (
+          [
+            ["github.notes", preview.figures.notes],
+            ["github.cards", preview.figures.cards],
+            ["github.questions", preview.figures.questions],
+            ["github.challenges", preview.figures.challenges],
+            ["github.codeFiles", preview.figures.code],
+            ["github.drawings", preview.figures.drawings],
+          ] as const
+        ).filter(([, count]) => count > 0)
       : [],
   );
 </script>
@@ -91,7 +93,11 @@
 <!-- A restore cannot be stopped half way, so Escape waits for it. A check can be left. -->
 <dialog
   class="w-[min(34rem,92vw)] rounded-xl border border-line bg-panel px-6 py-5 text-ink backdrop:bg-black/45"
-  bind:this={dialog} onclose={leave} oncancel={(e) => working === "restoring" && e.preventDefault()} aria-labelledby="restore-title">
+  bind:this={dialog}
+  onclose={leave}
+  oncancel={(e) => working === "restoring" && e.preventDefault()}
+  aria-labelledby="restore-title"
+>
   <h3 class="mt-0" id="restore-title">{t("restore.title")}</h3>
 
   <p class="m-0 text-muted text-[.85rem]" role="status">
@@ -106,16 +112,28 @@
     </div>
   {:else}
     <div class="flex flex-wrap gap-2">
-      <button class="btn" type="button" bind:this={zip} disabled={!!working} onclick={() => choose("zip")}>{t("restore.chooseZip")}</button>
-      <button class="btn" type="button" disabled={!!working} onclick={() => choose("folder")}>{t("restore.chooseFolder")}</button>
+      <button class="btn" type="button" bind:this={zip} disabled={!!working} onclick={() => choose("zip")}>
+        {t("restore.chooseZip")}
+      </button>
+      <button class="btn" type="button" disabled={!!working} onclick={() => choose("folder")}>
+        {t("restore.chooseFolder")}
+      </button>
     </div>
     {#if preview}
       <section aria-labelledby="restore-found">
-        <h4 class="mb-1 [overflow-wrap:anywhere]" id="restore-found" tabindex="-1" bind:this={heading}>{preview.name}</h4>
+        <h4 class="mb-1 [overflow-wrap:anywhere]" id="restore-found" tabindex="-1" bind:this={heading}>
+          {preview.name}
+        </h4>
         {#if preview.made_at !== null}
-          <p class="m-0">{t("restore.madeAt", { date: formatDate(preview.made_at * 1000, { dateStyle: "medium", timeStyle: "short" }) })}</p>
+          <p class="m-0">
+            {t("restore.madeAt", {
+              date: formatDate(preview.made_at * 1000, { dateStyle: "medium", timeStyle: "short" }),
+            })}
+          </p>
         {/if}
-        {#if preview.app}<p class="m-0 text-muted text-[.85rem]">{t("restore.madeWith", { version: preview.app })}</p>{/if}
+        {#if preview.app}<p class="m-0 text-muted text-[.85rem]">
+            {t("restore.madeWith", { version: preview.app })}
+          </p>{/if}
         {#if preview.figures}
           <p class="mb-1">{t("count.topics", { count: preview.figures.topics })}</p>
           <ul class="mt-0">
@@ -134,8 +152,12 @@
     {/if}
     {#if error}<p class="text-bad [overflow-wrap:anywhere]" role="alert">{error}</p>{/if}
     <div class="actions">
-      <button class="btn" type="button" disabled={working === "restoring"} onclick={() => dialog.close()}>{t("common.cancel")}</button>
-      {#if preview}<button class="btn-primary" type="button" disabled={!!working} onclick={restore}>{t("restore.restore")}</button>{/if}
+      <button class="btn" type="button" disabled={working === "restoring"} onclick={() => dialog.close()}>
+        {t("common.cancel")}
+      </button>
+      {#if preview}<button class="btn-primary" type="button" disabled={!!working} onclick={restore}>
+          {t("restore.restore")}
+        </button>{/if}
     </div>
   {/if}
 </dialog>

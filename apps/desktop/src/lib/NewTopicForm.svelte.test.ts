@@ -47,12 +47,15 @@ describe("new topic form", () => {
   it("cancels with Escape from the field or a button", () => {
     const { input, create, type, cancel } = show();
     type("Math");
-    for (const node of [input, create]) node.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    for (const node of [input, create])
+      node.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(cancel).toHaveBeenCalledTimes(2);
   });
 
   it("shows a refusal in place and lets the name be tried again", async () => {
-    const save = vi.fn(async (_name: string) => {}).mockRejectedValueOnce({ message: "Name taken.", details: ["Math"] });
+    const save = vi
+      .fn(async (_name: string) => {})
+      .mockRejectedValueOnce({ message: "Name taken.", details: ["Math"] });
     const { target, input, create, type } = show(save);
     type("Math");
     create.focus();

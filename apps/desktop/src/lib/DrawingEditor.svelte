@@ -93,7 +93,7 @@
   function onkey(event: KeyboardEvent) {
     if (!isSaveChord(event, mac)) return;
     event.preventDefault();
-    save();
+    void save();
   }
 
   // A save can finish after the editor was left: a newer editor may then be open, so it closes nothing
@@ -104,7 +104,14 @@
   async function save() {
     if (busy || !handle) return;
     problem = null;
-    const scene = handle.scene();
+    let scene;
+    try {
+      scene = handle.scene();
+    } catch (e) {
+      // Usually Excalidraw is still starting. The details keep what was thrown, in case it is something else.
+      problem = { message: t("drawing.loading"), details: [String(e)] };
+      return;
+    }
     const unsupported = sceneProblem(scene);
     if (unsupported) {
       problem = { message: unsupported, details: [] };
@@ -139,12 +146,20 @@
   {#if loading}<p class="text-muted">{t("drawing.loading")}</p>{/if}
   {#if problem}
     <p class="text-bad" role="alert">{problem.message}</p>
-    <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
+    <ul>
+      {#each problem.details as line}<li>{line}</li>{/each}
+    </ul>
   {/if}
   <div class="actions">
     <button class="btn" onclick={cancel}><X size={16} /> {t("common.cancel")}</button>
-    <button class="btn-primary" onclick={save} disabled={busy || loading} aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}>
-      <Save size={16} /> {t("common.save")}
+    <button
+      class="btn-primary"
+      onclick={save}
+      disabled={busy || loading}
+      aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}
+    >
+      <Save size={16} />
+      {t("common.save")}
     </button>
   </div>
   <p class="text-muted text-[.8rem]">

@@ -89,7 +89,17 @@
   <article class="panel">
     <h3>{result.percent}%</h3>
     <p>{t("exam.score", { correct: result.correct, total: result.total })}</p>
-    <div class="actions"><button class="btn" onclick={() => { exam = null; result = null; }}>{t("exam.new")}</button></div>
+    <div class="actions">
+      <button
+        class="btn"
+        onclick={() => {
+          exam = null;
+          result = null;
+        }}
+      >
+        {t("exam.new")}
+      </button>
+    </div>
   </article>
   {#each result.review as q, i}
     <article class="panel">
@@ -135,16 +145,30 @@
         {topic.name} <span class="text-muted">({topic.questions})</span>
       </label>
     {/each}
-    <label>{t("exam.count")} <input class="w-20 rounded-md border border-line bg-bg px-2 py-1 text-ink" type="number" min="1" bind:value={count} /></label>
+    <label>
+      {t("exam.count")}
+      <input
+        class="w-20 rounded-md border border-line bg-bg px-2 py-1 text-ink"
+        type="number"
+        min="1"
+        bind:value={count}
+      />
+    </label>
     {#if pool}
       <p>
         {includeLearned
           ? t("review.poolIncluded", { count: drawable })
           : t("review.pool", { count: pool.available, learned: pool.learned_excluded })}
       </p>
-      {#if !pool.available && pool.learned_excluded && !includeLearned}<p class="text-muted">{t("review.allLearned")}</p>{/if}
+      {#if !pool.available && pool.learned_excluded && !includeLearned}<p class="text-muted">
+          {t("review.allLearned")}
+        </p>{/if}
       <label><input type="checkbox" bind:checked={includeLearned} /> {t("review.include")}</label>
     {/if}
-    <div class="actions"><button class="btn-primary" onclick={begin} disabled={!picked.length || (pool !== null && !drawable)}>{t("exam.start")}</button></div>
+    <div class="actions">
+      <button class="btn-primary" onclick={begin} disabled={!picked.length || (pool !== null && !drawable)}>
+        {t("exam.start")}
+      </button>
+    </div>
   </article>
 {/if}

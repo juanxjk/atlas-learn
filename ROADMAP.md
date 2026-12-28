@@ -2,7 +2,7 @@
 
 What Atlas Learn does and what is still to come. It is an alpha: plans can change, and there are no dates.
 
-Version 0.1 lists all its tasks, checked and open. Version 0.2 and Later list only open ones; other finished tasks are under their area. Tasks under later are not tied to a version: they will arrive over several releases.
+Versions 0.1 and 0.1.1 list all their tasks, checked and open. Version 0.2 and Later list only open ones; other finished tasks are under their area. Tasks under later are not tied to a version: they will arrive over several releases.
 
 A box is checked when the feature is in the `dev` branch. It does not mean it is finished or well tested.
 
@@ -25,6 +25,12 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Create cards and questions by hand
 - [x] A warning before leaving an exam in progress
 - [x] Highlighting a whole paragraph selected with a double or triple click works, also next to code or formulas
+- [x] Automatic checks of code format, common mistakes and known flaws in dependencies
+
+## Version 0.1.1
+
+- [ ] Reorganise the code folders, with tests in folders of their own, so the project is easier to read
+- [ ] Clearer comments across the code
 
 ## Version 0.2
 

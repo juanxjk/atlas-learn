@@ -14,7 +14,8 @@ const SENTENCE = "The form $ax + b = 0$, with $a \\neq 0$. It gives $x = -\\frac
 const body = (edit: ReturnType<typeof paint>) => (edit.ok ? edit.body : edit.reason);
 const all = (text: string) => body(paint(text, 0, text.length));
 /** Paints the source range that runs from the start of `from` to the end of `to`. */
-const over = (text: string, from: string, to = from) => body(paint(text, text.indexOf(from), text.indexOf(to) + to.length));
+const over = (text: string, from: string, to = from) =>
+  body(paint(text, text.indexOf(from), text.indexOf(to) + to.length));
 
 describe("painting over inline formulas", () => {
   it("makes one highlight of a sentence with formulas, and erasing gives the source back", () => {
@@ -52,7 +53,9 @@ describe("painting over inline formulas", () => {
     expect(body(splitMarker(text, 0))).toBe("==area=={id=aaaa} $x^2$ ==grows==");
     expect(splitMarker("==area $x^2$==", 0).ok).toBe(false);
     let n = 0;
-    expect(body(paintWords("area $x^2$ grows", 0, 16, "", () => `id${n++}x`))).toBe("==area=={id=id0x} $x^2$ ==grows=={id=id1x}");
+    expect(body(paintWords("area $x^2$ grows", 0, 16, "", () => `id${n++}x`))).toBe(
+      "==area=={id=id0x} $x^2$ ==grows=={id=id1x}",
+    );
     expect(wordCount("$a+b$")).toBe(0);
     expect(wordCount("area $x^2$")).toBe(1);
   });
@@ -69,7 +72,9 @@ describe("painting over inline formulas", () => {
     let seed = 3;
     const r = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     for (let k = 0; k < 4_000; k++) {
-      const text = Array.from({ length: 2 + Math.floor(r() * 12) }, () => parts[Math.floor(r() * parts.length)]).join("");
+      const text = Array.from({ length: 2 + Math.floor(r() * 12) }, () => parts[Math.floor(r() * parts.length)]).join(
+        "",
+      );
       const from = Math.floor(r() * text.length);
       const to = from + 1 + Math.floor(r() * (text.length - from));
       const edit = paint(text, from, to);
@@ -80,7 +85,11 @@ describe("painting over inline formulas", () => {
       for (const m of parseMarkers(edit.body)) {
         plain += edit.body.slice(at, m.from) + edit.body.slice(m.textFrom, m.textTo);
         at = m.to;
-        for (const edge of [m.from, m.to]) expect(formula[edge] && formula[edge - 1] === formula[edge], `${JSON.stringify(text)} ${from} ${to}`).toBeFalsy();
+        for (const edge of [m.from, m.to])
+          expect(
+            formula[edge] && formula[edge - 1] === formula[edge],
+            `${JSON.stringify(text)} ${from} ${to}`,
+          ).toBeFalsy();
       }
       expect(plain + edit.body.slice(at), JSON.stringify(text)).toBe(text);
     }
@@ -110,22 +119,30 @@ describe("formulas in cards and lists", () => {
     const box = document.createElement("div");
     box.innerHTML = render(source);
     const marks = [...box.querySelectorAll("mark")];
-    expect(sentencesOfMarks(marks, formulaSources(box, source))).toEqual(["Second costs \\$5 with $x$ inside 3.5 of it."]);
+    expect(sentencesOfMarks(marks, formulaSources(box, source))).toEqual([
+      "Second costs \\$5 with $x$ inside 3.5 of it.",
+    ]);
   });
 });
 
 describe("what the review found", () => {
-  it.each(["$A^* x = b$", "$x^* \\in X$", "$p^* = 2$", "$V^{**}$", "$a**b$", "$T^*M$"])("draws %s on a card front", (formula) => {
-    const box = document.createElement("div");
-    box.innerHTML = render(sourceFront(`see ${formula}`, "it is here."));
-    expect(box.querySelectorAll(".katex")).toHaveLength(1);
-    box.querySelector(".katex")!.remove();
-    expect(box.textContent).not.toContain("*");
-  });
+  it.each(["$A^* x = b$", "$x^* \\in X$", "$p^* = 2$", "$V^{**}$", "$a**b$", "$T^*M$"])(
+    "draws %s on a card front",
+    (formula) => {
+      const box = document.createElement("div");
+      box.innerHTML = render(sourceFront(`see ${formula}`, "it is here."));
+      expect(box.querySelectorAll(".katex")).toHaveLength(1);
+      box.querySelector(".katex")!.remove();
+      expect(box.textContent).not.toContain("*");
+    },
+  );
 
-  it.each(["Price list https://x.y/?$top=5 says $9 each", "see [x](a$b) c$ d", "see <a:$b> c$ d e"])("paints around an address that runs into a formula: %s", (text) => {
-    expect(paint(text, 0, text.length).ok).toBe(true);
-  });
+  it.each(["Price list https://x.y/?$top=5 says $9 each", "see [x](a$b) c$ d", "see <a:$b> c$ d e"])(
+    "paints around an address that runs into a formula: %s",
+    (text) => {
+      expect(paint(text, 0, text.length).ok).toBe(true);
+    },
+  );
 
   it("does not take letters into an address", () => {
     const text = "$x$https://x.y/ z";
@@ -161,7 +178,10 @@ describe("what the review found", () => {
 describe("highlight text in a list", () => {
   it("draws the formulas and shows the rest as plain text", () => {
     const target = document.createElement("div");
-    const view = mount(FormulaText, { target, props: { source: "**Form** $ax+b=0$, costs \\$5 <img src=x> $\\frac{b}{a}$." } });
+    const view = mount(FormulaText, {
+      target,
+      props: { source: "**Form** $ax+b=0$, costs \\$5 <img src=x> $\\frac{b}{a}$." },
+    });
     flushSync();
     expect(target.querySelectorAll(".katex")).toHaveLength(2);
     expect(target.querySelector("img")).toBeNull();

@@ -1,4 +1,8 @@
-export type Anchor = { x: number; y: number; /** Where a menu that opens upwards ends; `y` when not given. */ above?: number };
+export type Anchor = {
+  x: number;
+  y: number;
+  /** Where a menu that opens upwards ends; `y` when not given. */ above?: number;
+};
 type Size = { width: number; height: number };
 
 /** Where a menu goes: at the anchor, flipped when it would leave the window, and always inside it. */

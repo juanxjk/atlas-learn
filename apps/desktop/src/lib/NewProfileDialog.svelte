@@ -50,7 +50,11 @@
 
 <dialog
   class="w-[min(28rem,90vw)] rounded-xl border border-line bg-panel px-6 py-5 text-ink backdrop:bg-black/45"
-  bind:this={dialog} onclose={close} oncancel={(e) => busy && e.preventDefault()} aria-labelledby="new-profile-title">
+  bind:this={dialog}
+  onclose={close}
+  oncancel={(e) => busy && e.preventDefault()}
+  aria-labelledby="new-profile-title"
+>
   <form onsubmit={create}>
     <h3 class="mt-0" id="new-profile-title">{t("profile.new")}</h3>
     <label>
@@ -64,7 +68,9 @@
       <p class="m-0 text-muted text-[.8rem]">{folder ? t("profile.savedHere") : t("profile.savedInside")}</p>
       <div class="flex flex-wrap gap-2">
         <button class="btn" type="button" disabled={busy} onclick={pick}>{t("profile.chooseWhere")}</button>
-        {#if folder}<button class="btn" type="button" disabled={busy} onclick={() => (folder = null)}>{t("profile.useDefaultPlace")}</button>{/if}
+        {#if folder}<button class="btn" type="button" disabled={busy} onclick={() => (folder = null)}>
+            {t("profile.useDefaultPlace")}
+          </button>{/if}
       </div>
       {#if folder}<p class="m-0 text-muted text-[.8rem]">{t("profile.syncWarning")}</p>{/if}
     </div>

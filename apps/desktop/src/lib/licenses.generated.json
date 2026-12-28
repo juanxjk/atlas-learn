@@ -756,6 +756,11 @@
    "license": "MIT"
   },
   {
+   "name": "@typescript-eslint/types",
+   "version": "8.77.0",
+   "license": "MIT"
+  },
+  {
    "name": "@upsetjs/venn.js",
    "version": "2.0.0",
    "license": "MIT"

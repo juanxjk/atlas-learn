@@ -63,11 +63,15 @@
 
   let status = $state<EditorStatus | null>(null);
   let editor: ScriptEditor | undefined = $state();
-  let language_ = $derived(filename ? runLanguage(filename) : language === "lua" || language === "javascript" ? language : null);
+  let language_ = $derived(
+    filename ? runLanguage(filename) : language === "lua" || language === "javascript" ? language : null,
+  );
   let languageName = $derived(language_ ? names[language_] : t("status.plain"));
   let tooBigToRun = $derived((status?.bytes ?? 0) > MAX_RUN_BYTES);
   let tooBigToSave = $derived(saved && (status?.bytes ?? 0) > MAX_SAVE_BYTES);
-  let blocked = $derived(runBlocked || (tooBigToRun ? t("status.tooBigToRun", { limit: formatNumber(MAX_RUN_BYTES) }) : ""));
+  let blocked = $derived(
+    runBlocked || (tooBigToRun ? t("status.tooBigToRun", { limit: formatNumber(MAX_RUN_BYTES) }) : ""),
+  );
   let canRun = $derived(!session.running && !blocked);
 
   /** The editor's text, with its own line breaks; empty before the editor is there. */
@@ -83,7 +87,8 @@
 
 <div class="workbench flex min-h-0 flex-1 flex-col">
   <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-    <div class="flex flex-wrap items-center gap-2">{@render lead?.()}
+    <div class="flex flex-wrap items-center gap-2">
+      {@render lead?.()}
       {#if examples}
         <ExamplePicker
           language={language_}
@@ -97,15 +102,24 @@
           busy={session.slow}
           locked={status?.lineBreak === "mixed"}
           inactive={!active}
-          compact={compact}
+          {compact}
         />
       {/if}
     </div>
     <div class="flex flex-wrap items-center justify-end gap-2">
       {@render before?.()}
-      <button class={compact ? "btn-sm" : "btn"} onclick={() => session.stop()} disabled={!session.slow}><Square size={15} /> {t("scratch.stop")}</button>
-      <button class={primary ? "btn-primary" : compact ? "btn-sm" : "btn"} onclick={run} disabled={!!blocked || session.slow} title={runTitle ?? t("scratch.runTitle")}>
-        <Play size={15} /> {session.slow ? t("scratch.running") : (runLabel ?? t("scratch.run"))}
+      <button class={compact ? "btn-sm" : "btn"} onclick={() => session.stop()} disabled={!session.slow}>
+        <Square size={15} />
+        {t("scratch.stop")}
+      </button>
+      <button
+        class={primary ? "btn-primary" : compact ? "btn-sm" : "btn"}
+        onclick={run}
+        disabled={!!blocked || session.slow}
+        title={runTitle ?? t("scratch.runTitle")}
+      >
+        <Play size={15} />
+        {session.slow ? t("scratch.running") : (runLabel ?? t("scratch.run"))}
       </button>
       {@render after?.()}
     </div>
@@ -130,11 +144,19 @@
         {#if status}
           <span>{t("status.line", { line: formatNumber(status.line), column: formatNumber(status.column) })}</span>
           <span>{status.lineBreak === "mixed" ? t("status.mixed") : status.lineBreak}</span>
-          <span class={tooBigToRun || tooBigToSave ? "text-bad" : ""}>{t("status.size", { bytes: formatNumber(status.bytes) })}</span>
-          {#if tooBigToSave}<span class="text-bad">{t("status.tooBigToSave", { limit: formatNumber(MAX_SAVE_BYTES) })}</span>{/if}
+          <span class={tooBigToRun || tooBigToSave ? "text-bad" : ""}>
+            {t("status.size", { bytes: formatNumber(status.bytes) })}
+          </span>
+          {#if tooBigToSave}<span class="text-bad">
+              {t("status.tooBigToSave", { limit: formatNumber(MAX_SAVE_BYTES) })}
+            </span>{/if}
         {/if}
         <label class="ml-auto inline-flex items-center gap-1.5">
-          <input type="checkbox" checked={editorPrefs.wrap} onchange={(event) => setWrap(event.currentTarget.checked)} />
+          <input
+            type="checkbox"
+            checked={editorPrefs.wrap}
+            onchange={(event) => setWrap(event.currentTarget.checked)}
+          />
           {t("status.wrap")}
         </label>
       </div>

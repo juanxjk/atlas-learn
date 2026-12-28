@@ -5,6 +5,7 @@ export function keepFocus(): () => Promise<void> {
   const was = document.activeElement;
   return async () => {
     await tick();
-    if (was instanceof HTMLElement && (!document.activeElement || document.activeElement === document.body)) was.focus();
+    if (was instanceof HTMLElement && (!document.activeElement || document.activeElement === document.body))
+      was.focus();
   };
 }

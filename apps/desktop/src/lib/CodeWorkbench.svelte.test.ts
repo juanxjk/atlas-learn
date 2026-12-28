@@ -84,7 +84,9 @@ describe("code workbench status bar", () => {
 
   it("names CRLF, and says mixed for a file that is only shown", async () => {
     expect(bar((await open({ initial: "a\r\nb", filename: "a.txt" })).target).textContent).toContain("CRLF");
-    expect(bar((await open({ initial: "a\r\nb\nc", filename: "a.txt" })).target).textContent).toContain("Mixed line breaks");
+    expect(bar((await open({ initial: "a\r\nb\nc", filename: "a.txt" })).target).textContent).toContain(
+      "Mixed line breaks",
+    );
   });
 
   it("shows a size with thousands separators in the interface language, and is not a live region", async () => {
@@ -109,7 +111,9 @@ describe("code workbench limits", () => {
 
   it("does not run on Mod-Enter over the limit", async () => {
     const { target, run } = await open({ initial: big(102_401) });
-    view(target).contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+    view(target).contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }),
+    );
     expect(run).not.toHaveBeenCalled();
   });
 
@@ -132,7 +136,9 @@ describe("code workbench limits", () => {
     const { target, run } = await open({ runBlocked: "Read the code first." });
     expect(button(target, "Run")!.disabled).toBe(true);
     expect(target.textContent).toContain("Read the code first.");
-    view(target).contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+    view(target).contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }),
+    );
     expect(run).not.toHaveBeenCalled();
   });
 });
@@ -165,7 +171,9 @@ describe("code workbench buttons", () => {
     expect(run).toHaveBeenCalledTimes(1);
     expect(button(target, "Stop")!.disabled).toBe(true);
     let finish!: (v: unknown) => void;
-    invoke.mockImplementation((cmd: string) => (cmd === "run_script" ? new Promise((r) => (finish = r)) : Promise.resolve()));
+    invoke.mockImplementation((cmd: string) =>
+      cmd === "run_script" ? new Promise((r) => (finish = r)) : Promise.resolve(),
+    );
     const pending = session.script("lua", "x");
     flushSync();
     // A quick run changes nothing on screen.

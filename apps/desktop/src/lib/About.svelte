@@ -61,7 +61,8 @@
   <span class="flex flex-wrap items-center justify-between gap-2">
     <code class="select-all [overflow-wrap:anywhere]">{LINKS[link]}</code>
     <button class="btn-sm" aria-label={label} disabled={busy} onclick={() => openLink(link)}>
-      <ExternalLink size={14} /> {t("about.open")}
+      <ExternalLink size={14} />
+      {t("about.open")}
     </button>
   </span>
 {/snippet}
@@ -71,7 +72,9 @@
     <div class="px-5 py-4">
       <div class="flex flex-wrap items-baseline justify-between gap-x-4">
         <h3 class="m-0 text-lg font-semibold">Atlas Learn</h3>
-        <span class="text-[.85rem] text-muted">{t("workspace.version", { version: unavailable ? t("about.unavailable") : version })}</span>
+        <span class="text-[.85rem] text-muted">
+          {t("workspace.version", { version: unavailable ? t("about.unavailable") : version })}
+        </span>
       </div>
       <p class="m-0 mt-1 text-muted">{t("about.tagline")}</p>
     </div>
@@ -94,7 +97,8 @@
 
   <article class="panel settings-card">
     <p class="m-0 px-5 py-4">
-      <strong class="block">{t("about.alphaTitle")}</strong> {t("about.alpha")}
+      <strong class="block">{t("about.alphaTitle")}</strong>
+      {t("about.alpha")}
     </p>
   </article>
 
@@ -111,7 +115,9 @@
           ontoggle={(e) => (open[group.license] = (e.currentTarget as HTMLDetailsElement).open)}
           open={open[group.license] || (search.trim() !== "" && shown.length <= 5)}
         >
-          <summary class="cursor-pointer px-5 py-3 transition-colors hover:bg-accent/5 focus-visible:-outline-offset-2"><strong>{group.license}</strong> <span class="text-muted">({group.entries.length})</span></summary>
+          <summary class="cursor-pointer px-5 py-3 transition-colors hover:bg-accent/5 focus-visible:-outline-offset-2">
+            <strong>{group.license}</strong> <span class="text-muted">({group.entries.length})</span>
+          </summary>
           {#if open[group.license] || (search.trim() !== "" && shown.length <= 5)}
             <ul class="m-0 columns-[16rem] list-none px-5 pb-4 pt-1 text-[.85rem]">
               {#each group.entries as entry (entry.kind + entry.name + entry.version)}
@@ -134,7 +140,11 @@
           <p class="m-0 mt-3 text-bad" role="alert">{t("about.textsFailed")}</p>
         {:else if textsShown && texts}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex (so a keyboard can scroll it) -->
-          <pre class="m-0 mt-3 max-h-96 overflow-auto whitespace-pre-wrap text-[.8rem] [overflow-wrap:anywhere]" tabindex="0" role="region" aria-label={t("about.textsLabel")}>{texts}</pre>
+          <pre
+            class="m-0 mt-3 max-h-96 overflow-auto whitespace-pre-wrap text-[.8rem] [overflow-wrap:anywhere]"
+            tabindex="0"
+            role="region"
+            aria-label={t("about.textsLabel")}>{texts}</pre>
         {/if}
       </div>
     </div>

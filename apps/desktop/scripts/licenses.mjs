@@ -63,7 +63,11 @@ for (const id of seen) {
   if (!p.source) continue; // the project's own crates
   const fixed = overrides[`${p.name}@${p.version}`];
   dirs.set(`${p.name} ${p.version}`, [dirname(p.manifest_path)]);
-  crates.push({ name: clean(p.name), version: clean(p.version), license: clean(fixed?.license ?? p.license ?? "Unknown") });
+  crates.push({
+    name: clean(p.name),
+    version: clean(p.version),
+    license: clean(fixed?.license ?? p.license ?? "Unknown"),
+  });
 }
 
 const order = (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version);

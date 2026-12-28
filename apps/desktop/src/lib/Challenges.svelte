@@ -38,7 +38,7 @@
   // Read on arrival, and again each time an AI agent writes while the list is on screen.
   $effect(() => {
     void outside.count;
-    untrack(load);
+    void untrack(load);
   });
 
   function pick() {
@@ -50,10 +50,11 @@
   // The app's own writes do not refresh the screens, so both lists are read again after every attempt, failed ones
   // included: part of it may be saved.
   function attempted(attempt: Attempt, shown: boolean) {
-    if ("count" in attempt) notice = attempt.count ? t("challenges.added", { count: attempt.count }) : t("challenges.addedNone");
+    if ("count" in attempt)
+      notice = attempt.count ? t("challenges.added", { count: attempt.count }) : t("challenges.addedNone");
     else if (!shown) error = attempt.error;
     added();
-    load();
+    void load();
   }
   const LEVEL: Record<string, string> = { easy: "text-good", medium: "text-accent", hard: "text-bad" };
 </script>
@@ -62,7 +63,10 @@
   <header class="flex flex-wrap items-center justify-between gap-4">
     <h2>{t("workspace.challenges")}</h2>
     <div class="flex flex-wrap gap-2">
-      <button class="btn" onclick={importNew}><Upload size={16} aria-hidden="true" /> {t("challenges.importNew")}</button>
+      <button class="btn" onclick={importNew}>
+        <Upload size={16} aria-hidden="true" />
+        {t("challenges.importNew")}
+      </button>
       <button class="btn" onclick={pick}><Plus size={16} /> {t("challenges.addExamples")}</button>
     </div>
   </header>
@@ -94,10 +98,15 @@
               onclick={() => open(c.id)}
             >
               <span class={["inline-flex", c.solved ? "text-good" : "text-muted"]}>
-                {#if c.solved}<Check size={16} aria-label={t("challenges.solved")} />{:else}<Circle size={16} aria-label={t("challenges.notSolved")} />{/if}
+                {#if c.solved}<Check size={16} aria-label={t("challenges.solved")} />{:else}<Circle
+                    size={16}
+                    aria-label={t("challenges.notSolved")}
+                  />{/if}
               </span>
               <span class="font-semibold [overflow-wrap:anywhere]">{c.title}</span>
-              <span class={["rounded-full border border-current px-2 text-xs", LEVEL[c.difficulty]]}>{difficultyText(c.difficulty)}</span>
+              <span class={["rounded-full border border-current px-2 text-xs", LEVEL[c.difficulty]]}>
+                {difficultyText(c.difficulty)}
+              </span>
               <small class="col-start-2 -col-end-1 flex flex-wrap items-center gap-1 text-muted">
                 <TagList tags={c.tags} />{#if !c.shipped}<span>{t("challenges.imported")}</span>{/if}
               </small>

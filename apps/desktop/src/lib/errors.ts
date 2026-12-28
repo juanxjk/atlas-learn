@@ -106,7 +106,10 @@ const REJECTED: [RegExp, Key][] = [
   [/^that folder does not hold a profile$/, "rejected.folderNoProfile"],
   [/^that folder does not hold a readable profile$/, "rejected.folderUnreadable"],
   [/^this profile was written by a newer version of the app$/, "rejected.profileNewer"],
-  [/^this profile was made by a development version from before the first release, so it cannot be opened; its files were left as they are$/, "rejected.profileDevelopment"],
+  [
+    /^this profile was made by a development version from before the first release, so it cannot be opened; its files were left as they are$/,
+    "rejected.profileDevelopment",
+  ],
   [/^this profile has folders nested too deeply to copy$/, "rejected.copyDepth"],
   [/^this profile has too many files to copy$/, "rejected.copyCount"],
   [/^the copy of the database did not pass its integrity check$/, "rejected.copyIntegrity"],
@@ -153,14 +156,20 @@ const REJECTED: [RegExp, Key][] = [
   [/^the (?:transcript|preview|export|work) did not finish$/, "rejected.unfinished"],
   [/^this (?:card|question|note|script|drawing|code item) no longer exists$/, "rejected.itemGone"],
   [/^this drawing changed since you opened it; close it and open it again$/, "rejected.drawingChanged"],
-  [/^this (?:card|question|note|script|code item) changed since you opened it; copy your text and open it again$/, "rejected.itemChanged"],
+  [
+    /^this (?:card|question|note|script|code item) changed since you opened it; copy your text and open it again$/,
+    "rejected.itemChanged",
+  ],
   [/^a topic cannot move into itself$/, "rejected.topicIntoItself"],
   [/^a topic cannot be merged into itself or its own subtopics$/, "rejected.mergeIntoItself"],
   [/^choose where this topic's content should go$/, "rejected.chooseDestination"],
   [/^topics can be (?<depth>\d+) levels deep at most$/, "rejected.topicDepth"],
   [/^a topic named "(?<name>.*)" is already there; merge them instead$/s, "rejected.topicExists"],
   [/^this topic no longer exists$/, "rejected.topicGone"],
-  [/^the database of that profile is not laid out as Atlas Learn writes it, so it was not opened$/, "rejected.unexpectedSchema"],
+  [
+    /^the database of that profile is not laid out as Atlas Learn writes it, so it was not opened$/,
+    "rejected.unexpectedSchema",
+  ],
   [/^the files folder of this profile is not a plain folder$/, "rejected.filesNotFolder"],
   [/^a file of this profile changed while it was being copied$/, "rejected.fileChanged"],
   [/^this item no longer exists$/, "rejected.itemGone"],
@@ -196,20 +205,32 @@ const REJECTED: [RegExp, Key][] = [
   [/^a caption has a time that cannot be read$/, "error.video_captions"],
   [/^that highlight is in this note more than once; edit the note and save it again$/, "rejected.highlightRepeated"],
   [/^this profile is too large to back up$/, "rejected.backupTooLarge"],
-  [/^the backup was cancelled, but an unfinished copy could not be removed from the folder you chose$/, "rejected.backupNotRemoved"],
+  [
+    /^the backup was cancelled, but an unfinished copy could not be removed from the folder you chose$/,
+    "rejected.backupNotRemoved",
+  ],
   [/^a file of this profile has a name that other systems cannot use$/, "rejected.backupFileName"],
-  [/^the database of this profile holds something Atlas Learn did not write, so no backup was made$/, "rejected.backupSchema"],
+  [
+    /^the database of this profile holds something Atlas Learn did not write, so no backup was made$/,
+    "rejected.backupSchema",
+  ],
   [/^the database of this profile is damaged, so no backup was made$/, "rejected.backupSourceDamaged"],
   [/^a backup cannot be kept inside the folder of a profile$/, "rejected.backupInsideProfile"],
   [/^the folder path is too long$/, "rejected.backupPathLong"],
   [/^there are too many backups with this name there$/, "rejected.backupNames"],
-  [/^the copy of the database did not pass its check, so no backup was made: (?<reason>.*)$/, "rejected.backupCopyCheck"],
+  [
+    /^the copy of the database did not pass its check, so no backup was made: (?<reason>.*)$/,
+    "rejected.backupCopyCheck",
+  ],
   [/^the database of this backup is damaged$/, "rejected.restoreDamaged"],
   [/^this backup was made by a newer version of the app; update the app$/, "rejected.restoreNewer"],
   [/^that folder is not a backup$/, "rejected.restoreNotBackup"],
   [/^the restore was cancelled$/, "rejected.restoreCancelled"],
   [/^a file of this backup is not a plain file$/, "rejected.restoreNotPlain"],
-  [/^this copy has an unfinished change; if you still have the original, open it in Atlas Learn, close it and copy it again; if this is your only copy, Help, "Profiles and your data", says how to recover it$/, "rejected.restoreUnfinished"],
+  [
+    /^this copy has an unfinished change; if you still have the original, open it in Atlas Learn, close it and copy it again; if this is your only copy, Help, "Profiles and your data", says how to recover it$/,
+    "rejected.restoreUnfinished",
+  ],
   [/^this backup has no database$/, "rejected.restoreNoDatabase"],
   [/^the copy changed while it was being read; try again$/, "rejected.restoreChanged"],
   [/^choose the backup again$/, "rejected.restoreAgain"],
@@ -247,11 +268,13 @@ export function messageOf(raw: Raw): string {
     for (const [name, value] of Object.entries(raw.params)) if (typeof value === "string") params[name] = value;
   }
   // Why the data could not be opened is a refusal of the core, with a text of its own.
-  if (raw.code === "open_data" && params.reason) params.reason = messageOf({ message: params.reason, code: "rejected" });
+  if (raw.code === "open_data" && params.reason)
+    params.reason = messageOf({ message: params.reason, code: "rejected" });
   return t(key, params);
 }
 
-const DEVELOPMENT_FILES = "Files made by a development version from before the first release were left where they are and not imported.";
+const DEVELOPMENT_FILES =
+  "Files made by a development version from before the first release were left where they are and not imported.";
 
 /** The start-up warning of the profile list: one line for each thing that went wrong. */
 export function warningText(raw: string): string {
@@ -260,7 +283,10 @@ export function warningText(raw: string): string {
     .map((line) => {
       const open = /^Could not open the profile "(?<name>.*)": (?<reason>.*)$/s.exec(line);
       if (open?.groups) {
-        return t("profile.warnOpen", { name: open.groups.name, reason: messageOf({ message: open.groups.reason, code: "rejected" }) });
+        return t("profile.warnOpen", {
+          name: open.groups.name,
+          reason: messageOf({ message: open.groups.reason, code: "rejected" }),
+        });
       }
       return line === DEVELOPMENT_FILES ? t("profile.warnDevelopmentFiles") : line;
     })

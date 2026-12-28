@@ -54,7 +54,9 @@ function show(props: Record<string, unknown> = {}) {
   const box = target.querySelectorAll<HTMLTextAreaElement>("article textarea")[1]!;
   const picker = target.querySelector<HTMLInputElement>("input[type=file]")!;
   const button = (name: string | RegExp) =>
-    [...target.querySelectorAll("button")].find((b) => (typeof name === "string" ? b.textContent!.trim() === name : name.test(b.textContent!.trim())))!;
+    [...target.querySelectorAll("button")].find((b) =>
+      typeof name === "string" ? b.textContent!.trim() === name : name.test(b.textContent!.trim()),
+    )!;
   const type = (text: string) => {
     box.value = text;
     box.dispatchEvent(new Event("input", { bubbles: true }));
@@ -126,7 +128,14 @@ describe("importing", () => {
   });
 
   it("asks to create topics only when the check said one is new", async () => {
-    const { target, press } = await checked({ levels: [{ name: "Math", new: false }, { name: "Limits", new: true }], topic_id: null, similar: [["Math", "Limit"]] });
+    const { target, press } = await checked({
+      levels: [
+        { name: "Math", new: false },
+        { name: "Limits", new: true },
+      ],
+      topic_id: null,
+      similar: [["Math", "Limit"]],
+    });
     expect(target.textContent).toContain("new");
     expect(target.textContent).toContain("Math › Limit");
     await press("Import 2 items");
@@ -161,7 +170,16 @@ describe("importing", () => {
     expect(api.importContent).not.toHaveBeenCalled();
     const why = target.querySelector(`#${button("Import 25 items").getAttribute("aria-describedby")}`)!;
     expect(why.textContent).toContain("Tick the box");
-    for (const text of ["Old", "New", "edited by you", "and 24 more", "2 highlight notes will be deleted", "learning status of 1 highlight", "1 challenge loses", "cannot be undone"]) {
+    for (const text of [
+      "Old",
+      "New",
+      "edited by you",
+      "and 24 more",
+      "2 highlight notes will be deleted",
+      "learning status of 1 highlight",
+      "1 challenge loses",
+      "cannot be undone",
+    ]) {
       expect(target.textContent).toContain(text);
     }
     target.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
@@ -186,7 +204,20 @@ describe("importing", () => {
   });
 
   it("says when the reply goes elsewhere than the topic chosen in step 1", async () => {
-    const topics = [{ id: 7, name: "Art", notes: 0, cards: 0, questions: 0, challenges: 0, drawings: 0, code: 0, due: 0, children: [] }];
+    const topics = [
+      {
+        id: 7,
+        name: "Art",
+        notes: 0,
+        cards: 0,
+        questions: 0,
+        challenges: 0,
+        drawings: 0,
+        code: 0,
+        due: 0,
+        children: [],
+      },
+    ];
     const { target } = await checked({}, { topic: 7, topics });
     expect(target.textContent).toContain("You chose \u2068Art\u2069 in step 1.");
   });
@@ -234,7 +265,11 @@ describe("importing", () => {
   });
 
   it("says how many keys of another type are not listed, and offers no empty import", async () => {
-    const { target, button } = await checked({ added: 0, clashes: [{ key: "k", from: "card", to: "note" }], clash_count: 30 });
+    const { target, button } = await checked({
+      added: 0,
+      clashes: [{ key: "k", from: "card", to: "note" }],
+      clash_count: 30,
+    });
     expect(target.textContent).toContain("and 29 more");
     expect(button(/^Import \d/)).toBeUndefined();
   });
@@ -304,7 +339,13 @@ describe("importing", () => {
   });
 
   it("keeps the fix request of a refusal that has a translated code", async () => {
-    api.importCheck.mockRejectedValue({ message: "raw", code: "not_json", params: { line: "1", column: "2" }, details: [], fix: "please fix" });
+    api.importCheck.mockRejectedValue({
+      message: "raw",
+      code: "not_json",
+      params: { line: "1", column: "2" },
+      details: [],
+      fix: "please fix",
+    });
     const { type, press, button } = show();
     type("{");
     await press("Check");
@@ -414,7 +455,8 @@ describe("asking your AI", () => {
 
   it("presses one chip at a time and says so in the summary", () => {
     const { target } = show();
-    const chip = (name: string) => [...target.querySelectorAll<HTMLButtonElement>(".chip")].find((b) => b.textContent === name)!;
+    const chip = (name: string) =>
+      [...target.querySelectorAll<HTMLButtonElement>(".chip")].find((b) => b.textContent === name)!;
     chip("Hard").click();
     flushSync();
     expect(chip("Hard").getAttribute("aria-pressed")).toBe("true");
@@ -429,7 +471,9 @@ describe("opened for one category", () => {
   it("chooses it without changing the remembered category, until the user picks one", () => {
     localStorage.setItem(KEY, JSON.stringify({ scope: "cards" }));
     const { target, button } = show({ scope: "challenges" });
-    expect([...target.querySelectorAll('button[aria-pressed="true"]')].map((b) => b.textContent!.trim())).toContain("Coding challenges");
+    expect([...target.querySelectorAll('button[aria-pressed="true"]')].map((b) => b.textContent!.trim())).toContain(
+      "Coding challenges",
+    );
     expect(JSON.parse(localStorage.getItem(KEY)!).scope).toBe("cards");
     button("Notes").click();
     flushSync();
@@ -457,7 +501,11 @@ describe("while an import runs", () => {
       await settle();
       flushSync();
     };
-    return { ...screen, succeed: () => finish(() => answer(REPORT)), fail: (code = "other") => finish(() => refuse({ message: "raw", code, details: [] })) };
+    return {
+      ...screen,
+      succeed: () => finish(() => answer(REPORT)),
+      fail: (code = "other") => finish(() => refuse({ message: "raw", code, details: [] })),
+    };
   };
 
   it("says so, until it succeeds or is refused", async () => {

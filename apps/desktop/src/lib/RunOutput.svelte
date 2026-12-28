@@ -12,9 +12,11 @@
 <section class="panel m-0 flex flex-col" aria-label={title ?? t("scratch.output")}>
   <small>{title ?? t("scratch.output")}</small>
   <span class="sr-only" role="status">{announced}</span>
-  {#if outcome?.output}<pre class="my-2 max-h-[calc(100vh-19rem)] overflow-auto whitespace-pre-wrap font-mono text-[.85rem]">{outcome.output}</pre>{/if}
+  {#if outcome?.output}<pre
+      class="my-2 max-h-[calc(100vh-19rem)] overflow-auto whitespace-pre-wrap font-mono text-[.85rem]">{outcome.output}</pre>{/if}
   {#if outcome?.truncated}<p class="text-muted">{t("scratch.truncated")}</p>{/if}
-  {#if outcome?.error}<pre class="my-2 max-h-[calc(100vh-19rem)] overflow-auto whitespace-pre-wrap font-mono text-[.85rem] text-bad">{outcome.error}</pre>{/if}
+  {#if outcome?.error}<pre
+      class="my-2 max-h-[calc(100vh-19rem)] overflow-auto whitespace-pre-wrap font-mono text-[.85rem] text-bad">{outcome.error}</pre>{/if}
   {#if error}<p class="text-bad">{error}</p>{/if}
   {#if outcome && !outcome.output && !outcome.error}<p class="text-muted">{t("scratch.nothing")}</p>{/if}
 </section>

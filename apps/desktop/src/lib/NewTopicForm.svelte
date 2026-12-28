@@ -52,7 +52,9 @@
       use:focus
     />
   </label>
-  {#if error}<p id={errorId} class="m-0 mt-1 text-[.8rem] text-bad [overflow-wrap:anywhere]" role="alert">{error}</p>{/if}
+  {#if error}<p id={errorId} class="m-0 mt-1 text-[.8rem] text-bad [overflow-wrap:anywhere]" role="alert">
+      {error}
+    </p>{/if}
   <div class="mt-2 flex flex-wrap justify-end gap-1.5">
     <button class="btn-sm" type="button" title={t("common.cancelEsc")} onclick={cancel}>{t("common.cancel")}</button>
     <button class="btn-primary px-2.5! py-1! text-[.85rem]" disabled={busy || !name.trim()}>{t("tree.create")}</button>

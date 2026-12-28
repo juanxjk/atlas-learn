@@ -1,193 +1,761 @@
 :root {
   accent-color: var(--accent);
-  font: 15px/1.55 system-ui, sans-serif;
+  font:
+    15px/1.55 system-ui,
+    sans-serif;
 }
-body { margin: 0; background: var(--bg); color: var(--text); }
-::placeholder { color: var(--muted); }
-.actions { margin-top: 1rem; }
-.panel { margin: 1rem 0; }
-label { display: block; margin: .35rem 0; }
-pre { white-space: pre-wrap; font-size: .85rem; }
-.editor { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
-.md { overflow-wrap: anywhere; }
-.md pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .6rem .8rem; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+::placeholder {
+  color: var(--muted);
+}
+.actions {
+  margin-top: 1rem;
+}
+.panel {
+  margin: 1rem 0;
+}
+label {
+  display: block;
+  margin: 0.35rem 0;
+}
+pre {
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+}
+.editor {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.md {
+  overflow-wrap: anywhere;
+}
+.md pre {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+}
 /* The tools the app adds under a code block of a note (Run, the tick, the output) are not the note's text: they are not
    selected with it, so a highlight never takes them. The output can still be selected and copied. */
-.md [data-note-ui] { -webkit-user-select: none; user-select: none; margin: 0 0 1rem; }
+.md [data-note-ui] {
+  -webkit-user-select: none;
+  user-select: none;
+  margin: 0 0 1rem;
+}
 /* The tools float in the bottom corner of their block, in room the block leaves for them, so they never cover code. */
-.md pre:has(+ [data-note-ui]) { margin-bottom: 0; padding-bottom: 2.9rem; }
-.md [data-note-ui] .note-code-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; margin-top: -2.5rem; min-height: 2.5rem; padding: 0 .5rem .45rem; pointer-events: none; }
-.md [data-note-ui] .note-code-bar > * { pointer-events: auto; }
-.md [data-note-ui] .note-code-bar button { display: inline-flex; align-items: center; gap: .35rem; margin: 0; padding: .25rem .7rem; font-size: .8rem; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 3px 10px rgb(0 0 0 / .08); cursor: pointer; transition: border-color .12s, color .12s, box-shadow .12s; }
-.md [data-note-ui] .note-code-bar button:hover:not([aria-disabled="true"]) { border-color: var(--accent); color: var(--accent); }
-.md [data-note-ui] .note-code-bar button[data-part="run"] { justify-content: center; min-width: 6.5rem; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 600; }
-.md [data-note-ui] .note-code-bar button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; box-shadow: none; }
-@media (prefers-reduced-motion: reduce) { .md [data-note-ui] .note-code-bar button { transition: none; } }
-.md [data-note-ui] pre { -webkit-user-select: text; user-select: text; }
-.md [data-note-ui] .panel { margin: .5rem 0 0; }
+.md pre:has(+ [data-note-ui]) {
+  margin-bottom: 0;
+  padding-bottom: 2.9rem;
+}
+.md [data-note-ui] .note-code-bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: -2.5rem;
+  min-height: 2.5rem;
+  padding: 0 0.5rem 0.45rem;
+  pointer-events: none;
+}
+.md [data-note-ui] .note-code-bar > * {
+  pointer-events: auto;
+}
+.md [data-note-ui] .note-code-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    0 3px 10px rgb(0 0 0 / 0.08);
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    color 0.12s,
+    box-shadow 0.12s;
+}
+.md [data-note-ui] .note-code-bar button:hover:not([aria-disabled="true"]) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.md [data-note-ui] .note-code-bar button[data-part="run"] {
+  justify-content: center;
+  min-width: 6.5rem;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  font-weight: 600;
+}
+.md [data-note-ui] .note-code-bar button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .md [data-note-ui] .note-code-bar button {
+    transition: none;
+  }
+}
+.md [data-note-ui] pre {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.md [data-note-ui] .panel {
+  margin: 0.5rem 0 0;
+}
 /* A highlight in a note: a fill behind the text, with dark text and its own line color. All are fixed colors, not theme
    tokens, so a highlight looks the same in every theme. Without a chosen color it is a pale indigo. Only one with a note
    has an underline, so the line also tells which ones carry a note. */
-.md mark.hl { --hl: #4f46e5; --tint: #d8d6f9; background: var(--tint); color: #14171f; border-radius: 2px; cursor: pointer; }
-.hl-readonly .md mark.hl { cursor: default; }
-.md mark.hl[data-note] { border-bottom: 2px solid var(--hl); }
+.md mark.hl {
+  --hl: #4f46e5;
+  --tint: #d8d6f9;
+  background: var(--tint);
+  color: #14171f;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.hl-readonly .md mark.hl {
+  cursor: default;
+}
+.md mark.hl[data-note] {
+  border-bottom: 2px solid var(--hl);
+}
 /* A chosen color: a bright Tailwind 300 fill, and the 500 shade for the lines. The status stays in the underline, so
    the color is never the only cue. */
-:is(.hl-color, .md mark.hl)[data-color="yellow"] { --hl: #facc15; --tint: #fef08a; }
-:is(.hl-color, .md mark.hl)[data-color="green"] { --hl: #22c55e; --tint: #86efac; }
-:is(.hl-color, .md mark.hl)[data-color="blue"] { --hl: #3b82f6; --tint: #93c5fd; }
-:is(.hl-color, .md mark.hl)[data-color="pink"] { --hl: #ec4899; --tint: #f9a8d4; }
-:is(.hl-color, .md mark.hl)[data-color="orange"] { --hl: #f97316; --tint: #fdba74; }
-:is(.hl-color, .md mark.hl)[data-color="purple"] { --hl: #a855f7; --tint: #d8b4fe; }
+:is(.hl-color, .md mark.hl)[data-color="yellow"] {
+  --hl: #facc15;
+  --tint: #fef08a;
+}
+:is(.hl-color, .md mark.hl)[data-color="green"] {
+  --hl: #22c55e;
+  --tint: #86efac;
+}
+:is(.hl-color, .md mark.hl)[data-color="blue"] {
+  --hl: #3b82f6;
+  --tint: #93c5fd;
+}
+:is(.hl-color, .md mark.hl)[data-color="pink"] {
+  --hl: #ec4899;
+  --tint: #f9a8d4;
+}
+:is(.hl-color, .md mark.hl)[data-color="orange"] {
+  --hl: #f97316;
+  --tint: #fdba74;
+}
+:is(.hl-color, .md mark.hl)[data-color="purple"] {
+  --hl: #a855f7;
+  --tint: #d8b4fe;
+}
 /* A learning status, drawn from what is kept for the highlight (never from the text): an underline under the words, apart
    from the note's line below the box, in the highlight's line color darkened so it shows on yellow too, dashed for something to learn and double for something known, so the status is
    never told by color alone. */
-.md mark.hl[data-status] { text-decoration-line: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; text-decoration-skip-ink: none; text-decoration-color: color-mix(in srgb, var(--hl) 55%, #000); }
-.md mark.hl[data-status="study"] { text-decoration-style: dashed; }
-.md mark.hl[data-status="known"] { text-decoration-style: double; text-decoration-thickness: 1px; }
+.md mark.hl[data-status] {
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+  text-decoration-skip-ink: none;
+  text-decoration-color: color-mix(in srgb, var(--hl) 55%, #000);
+}
+.md mark.hl[data-status="study"] {
+  text-decoration-style: dashed;
+}
+.md mark.hl[data-status="known"] {
+  text-decoration-style: double;
+  text-decoration-thickness: 1px;
+}
 /* The fill reaches a little lower under a status, so the dark line stays on it in dark themes too, and a note's line
    never runs into it. */
-.md mark.hl[data-status] { padding-bottom: 3px; }
+.md mark.hl[data-status] {
+  padding-bottom: 3px;
+}
 /* A formula in a highlight is drawn by KaTeX in boxes of its own, taller than the line: each takes the fill, so the
    dark glyphs never sit on a dark page, and the status line, which does not reach into them. */
 /* A highlight with a formula is as tall as an ordinary formula all along, so its edge is not ragged. */
-.md mark.hl:has(.katex) { padding-block: .22em; }
-.md mark.hl[data-status]:has(.katex) { text-underline-offset: .32em; padding-bottom: calc(.22em + 2px); }
-.md mark.hl .katex .katex-base { background: var(--tint); }
+.md mark.hl:has(.katex) {
+  padding-block: 0.22em;
+}
+.md mark.hl[data-status]:has(.katex) {
+  text-underline-offset: 0.32em;
+  padding-bottom: calc(0.22em + 2px);
+}
+.md mark.hl .katex .katex-base {
+  background: var(--tint);
+}
 /* KaTeX's own sheet sets every border to the text color and wins over layered rules. */
-.md mark.hl[data-status] .katex .katex-base { border-color: color-mix(in srgb, var(--hl) 55%, #000) !important; }
+.md mark.hl[data-status] .katex .katex-base {
+  border-color: color-mix(in srgb, var(--hl) 55%, #000) !important;
+}
 /* The fill of those boxes paints over the note's line, so they draw their own, below the status line. */
-.md mark.hl[data-note] .katex .katex-base { box-shadow: 0 2px 0 var(--hl); }
-.md mark.hl[data-status] .katex .katex-base { border-bottom: 2px dashed color-mix(in srgb, var(--hl) 55%, #000); }
-.md mark.hl[data-status="known"] .katex .katex-base { border-bottom: 3px double color-mix(in srgb, var(--hl) 55%, #000); }
+.md mark.hl[data-note] .katex .katex-base {
+  box-shadow: 0 2px 0 var(--hl);
+}
+.md mark.hl[data-status] .katex .katex-base {
+  border-bottom: 2px dashed color-mix(in srgb, var(--hl) 55%, #000);
+}
+.md mark.hl[data-status="known"] .katex .katex-base {
+  border-bottom: 3px double color-mix(in srgb, var(--hl) 55%, #000);
+}
 /* A highlight with a note: a small round badge with three dots, like an ellipsis, floating at the top right corner of its
    last piece. It is out of the text flow (it takes no room and moves nothing) and cannot be clicked, so the highlight is
    still the click target and shows the note as its tooltip. A ring in the page color cuts it out of any fill and of the
    line above. Pure CSS, in pixels so the dots fall on whole pixels. */
-.md mark.hl[data-note] { position: relative; }
+.md mark.hl[data-note] {
+  position: relative;
+}
 .md mark.hl[data-note]::after {
-  content: ""; position: absolute; top: -7px; right: -6px; width: 12px; height: 12px; box-sizing: border-box;
-  border-radius: 9999px; pointer-events: none;
-  background: radial-gradient(circle, var(--panel) 0 1px, transparent 1.6px) center / 3.5px 100% repeat-x, var(--accent);
+  content: "";
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, var(--panel) 0 1px, transparent 1.6px) center / 3.5px 100% repeat-x,
+    var(--accent);
   box-shadow: 0 0 0 1.5px var(--panel);
 }
 @media (forced-colors: active) {
-  .md mark.hl[data-note]::after { forced-color-adjust: none; background: radial-gradient(circle, Canvas 0 1px, transparent 1.6px) center / 3.5px 100% repeat-x, CanvasText; box-shadow: 0 0 0 1.5px Canvas; }
+  .md mark.hl[data-note]::after {
+    forced-color-adjust: none;
+    background:
+      radial-gradient(circle, Canvas 0 1px, transparent 1.6px) center / 3.5px 100% repeat-x,
+      CanvasText;
+    box-shadow: 0 0 0 1.5px Canvas;
+  }
 }
 /* A round color choice in the highlight panel, and the small dot of a colored highlight in the list: the same
    bright fill as the highlight, with no border. The chosen swatch is shown by its check mark. */
-.hl-color.swatch { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; flex: none; border-radius: 9999px; border: 0; background: var(--tint, transparent); color: #14171f; cursor: pointer; padding: 0; }
-.hl-color.swatch:not([data-color]) { color: var(--muted); background: var(--line); }
-.hl-color.swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.hl-color.pen { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; color: var(--text); }
-.hl-color.pen::after { content: ""; width: 1rem; height: 3px; border-radius: 2px; background: var(--tint, var(--line)); }
-.hl-color.dot { display: inline-block; width: .65rem; height: .65rem; flex: none; border-radius: 9999px; background: var(--tint); }
+.hl-color.swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  border-radius: 9999px;
+  border: 0;
+  background: var(--tint, transparent);
+  color: #14171f;
+  cursor: pointer;
+  padding: 0;
+}
+.hl-color.swatch:not([data-color]) {
+  color: var(--muted);
+  background: var(--line);
+}
+.hl-color.swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.hl-color.pen {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--text);
+}
+.hl-color.pen::after {
+  content: "";
+  width: 1rem;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--tint, var(--line));
+}
+.hl-color.dot {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--tint);
+}
 
 /* Content is a centered column that uses the window; editors and the scratchpad go wider. */
-.layout > main > * { max-width: 64rem; margin-inline: auto; }
-.layout > main > :has(.split) { max-width: 96rem; }
-.layout > main > .scratch-page { max-width: 110rem; }
-.scratch .editor { flex: 1; display: flex; flex-direction: column; }
+.layout > main > * {
+  max-width: 64rem;
+  margin-inline: auto;
+}
+.layout > main > :has(.split) {
+  max-width: 96rem;
+}
+.layout > main > .scratch-page {
+  max-width: 110rem;
+}
+.scratch .editor {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
 
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* Challenges. */
-.layout > main > .challenge-list { max-width: 96rem; }
-.layout > main > .challenge-page { max-width: 120rem; }
+.layout > main > .challenge-list {
+  max-width: 96rem;
+}
+.layout > main > .challenge-page {
+  max-width: 120rem;
+}
 
 @media (min-width: 900px) {
   /* The editor takes what is left, so the buttons above it stay in view. */
-  .solution > * { flex: none; }
-  .solution > .workbench { flex: 1; min-height: 6rem; }
-  .solution .workbench > .editor { flex: 1; min-height: 6rem; display: flex; flex-direction: column; }
+  .solution > * {
+    flex: none;
+  }
+  .solution > .workbench {
+    flex: 1;
+    min-height: 6rem;
+  }
+  .solution .workbench > .editor {
+    flex: 1;
+    min-height: 6rem;
+    display: flex;
+    flex-direction: column;
+  }
 }
 
-.layout > main > .profiles-page { max-width: 96rem; }
+.layout > main > .profiles-page {
+  max-width: 96rem;
+}
 /* Card and question editor. */
 
 /* Code items: the file list beside the editor, or above it in a narrow window. */
-.layout > main > .code-page { max-width: 96rem; }
-.code-work { margin: .75rem 0; }
-.files, .file { min-width: 0; }
+.layout > main > .code-page {
+  max-width: 96rem;
+}
+.code-work {
+  margin: 0.75rem 0;
+}
+.files,
+.file {
+  min-width: 0;
+}
 /* The files are tabs along the top of the editor, as in a code editor. */
-.files { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); margin-bottom: .5rem; }
-.files ul { display: flex; list-style: none; margin: 0; padding: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex: 0 1 auto; min-width: 0; }
-.files li { flex: none; }
-.file-tab, .file-add { display: inline-flex; align-items: center; gap: .4rem; background: transparent; color: var(--muted); border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; padding: .45rem .85rem; font: inherit; font-size: .88rem; cursor: pointer; white-space: nowrap; }
-.file-tab { max-width: 14rem; }
-.file-tab:hover, .file-add:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
-.file-tab.active { color: var(--text); border-bottom-color: var(--accent); background: color-mix(in srgb, var(--text) 4%, transparent); }
-.file-tab:focus-visible, .file-add:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.file-add:disabled { opacity: .4; cursor: default; }
-.file-item { display: inline-flex; align-items: stretch; }
-.file-close { display: inline-flex; align-items: center; background: transparent; color: var(--muted); border: 0; border-radius: 4px; padding: 0 .3rem; margin: .35rem .2rem .35rem -.5rem; cursor: pointer; opacity: .6; }
-.file-item:hover .file-close, .file-close:focus-visible { opacity: 1; }
-.file-close:hover { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
-.file-close:focus-visible { outline: 2px solid var(--accent); }
-.file-rename { font: inherit; font-size: .88rem; margin: .25rem .4rem; min-width: 9rem; }
-.confirm-file { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; padding: .35rem .6rem; border: 1px solid var(--bad); border-radius: 6px; overflow-wrap: anywhere; }
-.saving { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; overflow-wrap: anywhere; }
-.file-names { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; padding: 0; }
-.file-names li { border: 1px solid var(--line); border-radius: 6px; padding: 0 .5rem; overflow-wrap: anywhere; font: .85rem ui-monospace, monospace; }
+.files {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0.5rem;
+}
+.files ul {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.files li {
+  flex: none;
+}
+.file-tab,
+.file-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  padding: 0.45rem 0.85rem;
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.file-tab {
+  max-width: 14rem;
+}
+.file-tab:hover,
+.file-add:hover:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.file-tab.active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.file-tab:focus-visible,
+.file-add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.file-add:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.file-item {
+  display: inline-flex;
+  align-items: stretch;
+}
+.file-close {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: 4px;
+  padding: 0 0.3rem;
+  margin: 0.35rem 0.2rem 0.35rem -0.5rem;
+  cursor: pointer;
+  opacity: 0.6;
+}
+.file-item:hover .file-close,
+.file-close:focus-visible {
+  opacity: 1;
+}
+.file-close:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.file-close:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.file-rename {
+  font: inherit;
+  font-size: 0.88rem;
+  margin: 0.25rem 0.4rem;
+  min-width: 9rem;
+}
+.confirm-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--bad);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.saving {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.file-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  padding: 0;
+}
+.file-names li {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 0.5rem;
+  overflow-wrap: anywhere;
+  font:
+    0.85rem ui-monospace,
+    monospace;
+}
 
 /* The line under a code editor: language, cursor, size, and the wrap switch. */
-.statusbar { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem 1rem; padding: .3rem .1rem 0; font-size: .8rem; color: var(--muted); }
-.statusbar label { margin: 0; }
+.statusbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 1rem;
+  padding: 0.3rem 0.1rem 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.statusbar label {
+  margin: 0;
+}
 
 /* A code item: the files and their editor, with the output beside it when the window is wide and below it when not. */
-.code-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin: .75rem 0; }
-@media (min-width: 1100px) {
-  .code-split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; }
+.code-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0.75rem 0;
 }
-.code-page [hidden] { display: none; }
+@media (min-width: 1100px) {
+  .code-split {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: stretch;
+  }
+}
+.code-page [hidden] {
+  display: none;
+}
 
 /* A line of a video's transcript: a button when it has a time, plain text when it has none. */
-.tl { display: flex; gap: .6rem; align-items: baseline; width: 100%; box-sizing: border-box; padding: .2rem .45rem; border: 0; border-inline-start: 3px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; }
-button.tl { cursor: pointer; }
+.tl {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.2rem 0.45rem;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+button.tl {
+  cursor: pointer;
+}
 /* A transcript can hold thousands of lines: the browser skips drawing and laying out the ones that are off screen. */
-.video-card li { content-visibility: auto; contain-intrinsic-size: auto 1.9rem; }
-button.tl:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.video-card li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1.9rem;
+}
+button.tl:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
 /* The line being said: a bar and a heavier weight as well as the tint, so it is not told by color alone. */
-.tl[aria-current="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); border-inline-start-color: var(--accent); font-weight: 600; }
-.tl-time { flex: none; color: var(--accent); font-variant-numeric: tabular-nums; }
-.tl[aria-current="true"] .tl-time { color: var(--text); }
+.tl[aria-current="true"] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-inline-start-color: var(--accent);
+  font-weight: 600;
+}
+.tl-time {
+  flex: none;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.tl[aria-current="true"] .tl-time {
+  color: var(--text);
+}
 /* A time written in a note, made a button when a player is on the page. */
-.md-time-btn { display: inline; padding: 0 .15em; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
-.md-time-btn:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.md-time-btn {
+  display: inline;
+  padding: 0 0.15em;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.md-time-btn:hover {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
 
 /* A video and its transcript are one card: the Transcript bar is joined to the player, and the transcript grows out of it. */
-.video-card { border: 1px solid var(--line); border-radius: .5rem; overflow: hidden; background: var(--panel); }
-.video-card .video-box > div { border: 0; border-radius: 0; }
-.video-card .video-box > p { margin: .4rem .75rem; }
-.video-bar { display: flex; width: 100%; align-items: center; gap: .5rem; padding: .5rem .75rem; border: 0; border-top: 1px solid var(--line); background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; transition: background-color .15s; }
-.video-bar:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.video-bar:disabled { cursor: progress; }
-.video-bar .video-chevron { transition: transform .25s ease; }
-.video-bar[aria-expanded="true"] .video-chevron { transform: rotate(180deg); }
-.video-drawer { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
-.video-drawer.open { grid-template-rows: 1fr; }
-.video-drawer-inner { min-height: 0; overflow: hidden; padding: 0 .75rem; opacity: 0; transition: opacity .2s ease, padding .25s ease; }
-.video-drawer.open .video-drawer-inner { opacity: 1; padding: 0 .75rem .75rem; }
-.video-spinner { width: .9rem; height: .9rem; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: video-spin .7s linear infinite; }
-@keyframes video-spin { to { transform: rotate(360deg); } }
+.video-card {
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: var(--panel);
+}
+.video-card .video-box > div {
+  border: 0;
+  border-radius: 0;
+}
+.video-card .video-box > p {
+  margin: 0.4rem 0.75rem;
+}
+.video-bar {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.video-bar:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.video-bar:disabled {
+  cursor: progress;
+}
+.video-bar .video-chevron {
+  transition: transform 0.25s ease;
+}
+.video-bar[aria-expanded="true"] .video-chevron {
+  transform: rotate(180deg);
+}
+.video-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s ease;
+}
+.video-drawer.open {
+  grid-template-rows: 1fr;
+}
+.video-drawer-inner {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 0.75rem;
+  opacity: 0;
+  transition:
+    opacity 0.2s ease,
+    padding 0.25s ease;
+}
+.video-drawer.open .video-drawer-inner {
+  opacity: 1;
+  padding: 0 0.75rem 0.75rem;
+}
+.video-spinner {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: video-spin 0.7s linear infinite;
+}
+@keyframes video-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .video-bar, .video-bar .video-chevron, .video-drawer, .video-drawer-inner { transition: none; }
-  .video-spinner { animation-duration: 2s; }
+  .video-bar,
+  .video-bar .video-chevron,
+  .video-drawer,
+  .video-drawer-inner {
+    transition: none;
+  }
+  .video-spinner {
+    animation-duration: 2s;
+  }
 }
 
 /* Why a transcript could not be had: a quiet note under the bar, not an alarm. */
-.video-notice { display: flex; align-items: flex-start; gap: .5rem; margin: 0; padding: .5rem .75rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; animation: video-notice-in .25s ease; }
-.video-notice > svg { flex: none; margin-top: .15rem; }
-.video-notice[data-kind="retry"] { background: color-mix(in srgb, var(--accent) 6%, transparent); }
-@keyframes video-notice-in { from { opacity: 0; transform: translateY(-.25rem); } }
-@media (prefers-reduced-motion: reduce) { .video-notice { animation: none; } }
+.video-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+  animation: video-notice-in 0.25s ease;
+}
+.video-notice > svg {
+  flex: none;
+  margin-top: 0.15rem;
+}
+.video-notice[data-kind="retry"] {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+@keyframes video-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .video-notice {
+    animation: none;
+  }
+}
 
 /* A video before it plays: its picture and title, and a play mark that grows a little when it is pointed at. */
-.video-poster { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; padding: 0; border: 0; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: #fff; cursor: pointer; animation: video-poster-in .3s ease; }
-.video-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
-.video-poster:hover img, .video-poster:focus-visible img { transform: scale(1.03); }
-.video-poster-play { position: absolute; top: 50%; left: 50%; display: grid; width: 3.5rem; height: 3.5rem; place-items: center; border-radius: 50%; background: rgb(0 0 0 / .6); transform: translate(-50%, -50%); transition: transform .2s ease, background-color .2s; }
-.video-poster:hover .video-poster-play, .video-poster:focus-visible .video-poster-play { background: var(--accent); transform: translate(-50%, -50%) scale(1.1); }
-.video-poster-title { position: absolute; inset: auto 0 0 0; padding: 1.5rem .75rem .5rem; background: linear-gradient(transparent, rgb(0 0 0 / .75)); font-weight: 600; text-align: start; text-shadow: 0 1px 2px rgb(0 0 0 / .5); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-@keyframes video-poster-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .video-poster, .video-poster img, .video-poster-play { animation: none; transition: none; } }
+.video-poster {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  color: #fff;
+  cursor: pointer;
+  animation: video-poster-in 0.3s ease;
+}
+.video-poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+.video-poster:hover img,
+.video-poster:focus-visible img {
+  transform: scale(1.03);
+}
+.video-poster-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.6);
+  transform: translate(-50%, -50%);
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s;
+}
+.video-poster:hover .video-poster-play,
+.video-poster:focus-visible .video-poster-play {
+  background: var(--accent);
+  transform: translate(-50%, -50%) scale(1.1);
+}
+.video-poster-title {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 1.5rem 0.75rem 0.5rem;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.75));
+  font-weight: 600;
+  text-align: start;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@keyframes video-poster-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .video-poster,
+  .video-poster img,
+  .video-poster-play {
+    animation: none;
+    transition: none;
+  }
+}

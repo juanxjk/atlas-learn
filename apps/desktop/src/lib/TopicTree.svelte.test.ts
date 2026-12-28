@@ -10,7 +10,18 @@ import TopicTree from "./TopicTree.svelte";
 import { closeTreeUi, setCollapsed, treeUi, useCollapsed } from "./tree-ui.svelte";
 
 const topic = (id: number, name: string, children: Topic[] = []): Topic => ({
-  id, name, notes: 0, cards: 0, questions: 0, challenges: 0, code: 0, drawings: 0, trashed: 0, due: 0, learned: 0, children,
+  id,
+  name,
+  notes: 0,
+  cards: 0,
+  questions: 0,
+  challenges: 0,
+  code: 0,
+  drawings: 0,
+  trashed: 0,
+  due: 0,
+  learned: 0,
+  children,
 });
 const tree = [topic(1, "Math", [topic(2, "Algebra"), topic(3, "Calculus")]), topic(4, "Art")];
 const mounted: ReturnType<typeof mount>[] = [];
@@ -29,11 +40,18 @@ afterEach(() => {
 
 function show(changed = async () => {}, extra: Record<string, unknown> = {}) {
   const target = document.body.appendChild(document.createElement("div"));
-  mounted.push(mount(TopicTree, { target, props: { topics: tree, selected: null, select: () => {}, changed, act: () => {}, go: () => {}, ...extra } }));
+  mounted.push(
+    mount(TopicTree, {
+      target,
+      props: { topics: tree, selected: null, select: () => {}, changed, act: () => {}, go: () => {}, ...extra },
+    }),
+  );
   return target;
 }
 const button = (_: HTMLElement, label: string) =>
-  [...document.body.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === label || b.textContent?.trim() === label)!;
+  [...document.body.querySelectorAll("button")].find(
+    (b) => b.getAttribute("aria-label") === label || b.textContent?.trim() === label,
+  )!;
 
 describe("topic tree folding", () => {
   it("hides the subtopics of a collapsed topic and shows them again", () => {
@@ -95,9 +113,16 @@ describe("topic tree arrows", () => {
   });
 
   it("moves the topic and keeps the focus on its arrow, also at the end of the list", async () => {
-    const props = $state({ topics: tree, selected: null, select: () => {}, act: () => {}, go: () => {}, changed: async () => {
-      props.topics = [{ ...tree[0], children: [...tree[0].children].reverse() }, tree[1]];
-    } });
+    const props = $state({
+      topics: tree,
+      selected: null,
+      select: () => {},
+      act: () => {},
+      go: () => {},
+      changed: async () => {
+        props.topics = [{ ...tree[0], children: [...tree[0].children].reverse() }, tree[1]];
+      },
+    });
     const target = document.body.appendChild(document.createElement("div"));
     mounted.push(mount(TopicTree, { target, props }));
     const down = button(target, "Move Algebra down") as HTMLButtonElement;
@@ -134,7 +159,9 @@ describe("topic right-click menu", () => {
     return event;
   }
   function press(key: string, extra: KeyboardEventInit = {}) {
-    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra }));
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra }),
+    );
     flushSync();
   }
 
@@ -154,7 +181,12 @@ describe("topic right-click menu", () => {
   it("opens the screens of its topic", () => {
     const go = vi.fn();
     const target = show(undefined, { go });
-    for (const [label, screen] of [["Browse", "browse"], ["Drill (0)", "drill"], ["Exam", "exam"], ["Import", "import"]]) {
+    for (const [label, screen] of [
+      ["Browse", "browse"],
+      ["Drill (0)", "drill"],
+      ["Exam", "exam"],
+      ["Import", "import"],
+    ]) {
       rightClick(name(target, 4));
       item(label).click();
       flushSync();
@@ -180,7 +212,10 @@ describe("topic right-click menu", () => {
 
   it("opens with Shift+F10 and the menu key, and Escape gives the focus back", () => {
     const target = show();
-    for (const [key, extra] of [["F10", { shiftKey: true }], ["ContextMenu", {}]] as const) {
+    for (const [key, extra] of [
+      ["F10", { shiftKey: true }],
+      ["ContextMenu", {}],
+    ] as const) {
       name(target, 2).focus();
       press(key, extra);
       expect(document.activeElement).toBe(item("Browse"));

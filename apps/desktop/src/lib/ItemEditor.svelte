@@ -78,28 +78,73 @@
 </script>
 
 <article class="panel" bind:this={form}>
-  <h3>{t("topic" in start ? (card ? "browse.newCard" : "browse.newQuestion") : card ? "item.editCard" : "item.editQuestion")}</h3>
+  <h3>
+    {t(
+      "topic" in start
+        ? card
+          ? "browse.newCard"
+          : "browse.newQuestion"
+        : card
+          ? "item.editCard"
+          : "item.editQuestion",
+    )}
+  </h3>
   <p class="text-muted text-[.8rem]">{t("topic" in start ? "item.newHint" : "item.hint")}</p>
   {#if card}
     <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
-      <label>{t("item.front")} <textarea class="field font-mono text-[.85rem]" rows="5" readonly={busy} bind:value={draft.front}></textarea></label>
-      <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("item.frontPreview")}><Markdown source={draft.front} /></section>
+      <label>
+        {t("item.front")}
+        <textarea class="field font-mono text-[.85rem]" rows="5" readonly={busy} bind:value={draft.front}></textarea>
+      </label>
+      <section
+        class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
+        aria-label={t("item.frontPreview")}
+      >
+        <Markdown source={draft.front} />
+      </section>
     </div>
     <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
-      <label>{t("item.back")} <textarea class="field font-mono text-[.85rem]" rows="5" readonly={busy} bind:value={draft.back}></textarea></label>
-      <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("item.backPreview")}><Markdown source={draft.back} /></section>
+      <label>
+        {t("item.back")}
+        <textarea class="field font-mono text-[.85rem]" rows="5" readonly={busy} bind:value={draft.back}></textarea>
+      </label>
+      <section
+        class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
+        aria-label={t("item.backPreview")}
+      >
+        <Markdown source={draft.back} />
+      </section>
     </div>
   {:else}
     <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
-      <label>{t("item.question")} <textarea class="field font-mono text-[.85rem]" rows="5" readonly={busy} bind:value={draft.prompt}></textarea></label>
-      <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("item.questionPreview")}><Markdown source={draft.prompt} /></section>
+      <label>
+        {t("item.question")}
+        <textarea class="field font-mono text-[.85rem]" rows="5" readonly={busy} bind:value={draft.prompt}></textarea>
+      </label>
+      <section
+        class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
+        aria-label={t("item.questionPreview")}
+      >
+        <Markdown source={draft.prompt} />
+      </section>
     </div>
     {#each draft.options as option, i (option.id)}
-      <fieldset class={["my-3 min-w-0 rounded-md px-3 pb-2.5 pt-1", option.correct ? "border-2 border-good" : "border border-line"]}>
+      <fieldset
+        class={[
+          "my-3 min-w-0 rounded-md px-3 pb-2.5 pt-1",
+          option.correct ? "border-2 border-good" : "border border-line",
+        ]}
+      >
         <legend>{t("item.option", { n: i + 1 })}</legend>
         <div class="flex items-center justify-between gap-2">
           <label>
-            <input type="radio" name="correct" disabled={busy} checked={option.correct} onchange={() => markCorrect(option.id)} />
+            <input
+              type="radio"
+              name="correct"
+              disabled={busy}
+              checked={option.correct}
+              onchange={() => markCorrect(option.id)}
+            />
             {t("item.correct")}
           </label>
           <button
@@ -107,17 +152,28 @@
             aria-label={t("item.removeOption", { n: i + 1 })}
             title={t("item.removeOptionTitle")}
             disabled={busy || draft.options.length <= MIN_OPTIONS}
-            onclick={() => draft.options.splice(i, 1)}><Trash size={15} /></button>
+            onclick={() => draft.options.splice(i, 1)}
+          >
+            <Trash size={15} />
+          </button>
         </div>
         <div class="grid grid-cols-[repeat(auto-fit,minmax(min(20rem,100%),1fr))] items-stretch gap-3 *:min-w-0 split">
           <div>
-            <label>{t("item.answerText")} <textarea class="field font-mono text-[.85rem]" rows="2" readonly={busy} bind:value={option.text}></textarea></label>
+            <label>
+              {t("item.answerText")}
+              <textarea class="field font-mono text-[.85rem]" rows="2" readonly={busy} bind:value={option.text}
+              ></textarea>
+            </label>
             <label>
               {option.correct ? t("item.explanation") : t("item.why")}
-              <textarea class="field font-mono text-[.85rem]" rows="2" readonly={busy} bind:value={option.explanation}></textarea>
+              <textarea class="field font-mono text-[.85rem]" rows="2" readonly={busy} bind:value={option.explanation}
+              ></textarea>
             </label>
           </div>
-          <section class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3" aria-label={t("item.optionPreview", { n: i + 1 })}>
+          <section
+            class="max-h-[60vh] overflow-auto rounded-md border border-dashed border-line px-3"
+            aria-label={t("item.optionPreview", { n: i + 1 })}
+          >
             <Markdown source={option.text} />
             <div class="text-muted"><Markdown source={option.explanation} /></div>
           </section>
@@ -127,17 +183,26 @@
     <button
       class="btn"
       disabled={busy || draft.options.length >= MAX_OPTIONS}
-      onclick={() => draft.options.push(emptyOption(draft.options))}><Plus size={15} /> {t("item.addOption")}</button>
+      onclick={() => draft.options.push(emptyOption(draft.options))}
+    >
+      <Plus size={15} />
+      {t("item.addOption")}
+    </button>
   {/if}
   <TagInput bind:tags={draft.tags} bind:pending={typedTag} readonly={busy} />
   {#if problem}
     <div role="alert">
       <p class="text-bad">{problem.message}</p>
-      <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
+      <ul>
+        {#each problem.details as line}<li>{line}</li>{/each}
+      </ul>
     </div>
   {/if}
   <div class="actions">
-    <button class="btn" onclick={() => leave(() => close(false))} disabled={busy}><X size={16} /> {t("common.cancel")}</button>
+    <button class="btn" onclick={() => leave(() => close(false))} disabled={busy}>
+      <X size={16} />
+      {t("common.cancel")}
+    </button>
     <button class="btn-primary" onclick={save} disabled={busy}><Save size={16} /> {t("common.save")}</button>
   </div>
 </article>

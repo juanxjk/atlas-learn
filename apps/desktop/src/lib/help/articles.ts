@@ -25,7 +25,10 @@ export const HELP: HelpEntry[] = [
 ];
 
 /** Every article file, keyed by `./<language>/<slug>.md`. */
-export const FILES = import.meta.glob("./*/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+export const FILES = import.meta.glob("./*/*.md", { query: "?raw", import: "default", eager: true }) as Record<
+  string,
+  string
+>;
 
 /** The article in the reader's language, or the English one when that language lacks it. Null when neither exists. */
 export function article(files: Record<string, string>, slug: string, locale: Locale): string | null {

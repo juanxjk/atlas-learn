@@ -35,7 +35,13 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
 const BODY = "==cup== and tea\n\n```lua\nprint(1)\n```\n\n```python\nprint(2)\n```";
 const mounted: ReturnType<typeof mount>[] = [];
 let stored: Item[] = [];
-const note = (id: number, body: string) => ({ id, revision: 1, learned_at: null, content: { type: "note", title: `Note ${id}`, body, tags: [] } }) as unknown as Item;
+const note = (id: number, body: string) =>
+  ({
+    id,
+    revision: 1,
+    learned_at: null,
+    content: { type: "note", title: `Note ${id}`, body, tags: [] },
+  }) as unknown as Item;
 const storedBody = () => (stored[0].content as { body: string }).body;
 
 const settle = async () => {
@@ -48,10 +54,16 @@ beforeEach(() => {
   localStorage.clear();
   stored = [note(1, BODY)];
   api.items.mockReset().mockImplementation(async () => stored.map((item) => ({ ...item })));
-  api.updateNote.mockReset().mockImplementation(async (id: number, revision: number, title: string, body: string, tags: string[]) => {
-    stored = stored.map((item) => (item.id === id ? ({ ...item, revision: revision + 1, content: { type: "note", title, body, tags } } as unknown as Item) : item));
-    return revision + 1;
-  });
+  api.updateNote
+    .mockReset()
+    .mockImplementation(async (id: number, revision: number, title: string, body: string, tags: string[]) => {
+      stored = stored.map((item) =>
+        item.id === id
+          ? ({ ...item, revision: revision + 1, content: { type: "note", title, body, tags } } as unknown as Item)
+          : item,
+      );
+      return revision + 1;
+    });
   api.highlightNotes.mockReset().mockImplementation(async () => []);
   api.setHighlightNotes.mockReset().mockImplementation(async () => {});
   api.noteOwn.mockReset().mockImplementation(async () => true);
@@ -74,7 +86,12 @@ async function browse(props: { openScratchpad?: (code: unknown) => void } = {}) 
 async function editor(body: string) {
   localStorage.setItem(NOTE_VIEW_KEY, "preview");
   const target = root();
-  mounted.push(mount(NoteEditor, { target, props: { topic: 1, note: { id: 1, revision: 1, title: "Note 1", body, tags: [] }, close: () => {} } }));
+  mounted.push(
+    mount(NoteEditor, {
+      target,
+      props: { topic: 1, note: { id: 1, revision: 1, title: "Note 1", body, tags: [] }, close: () => {} },
+    }),
+  );
   await settle();
   return target;
 }
@@ -93,7 +110,8 @@ const key = (on: Element | Document, name: string, init: KeyboardEventInit = {})
   on.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }));
   flushSync();
 };
-const written = () => api.setHighlightNotes.mock.calls.flatMap(([, list]) => list as HighlightChange[]).filter((n) => n.note);
+const written = () =>
+  api.setHighlightNotes.mock.calls.flatMap(([, list]) => list as HighlightChange[]).filter((n) => n.note);
 /** The note went to the database under the id that the stored text gives the highlight. */
 function expectStored(text = "hot") {
   const id = /==cup==\{id=([a-z0-9]+)\}/.exec(storedBody())?.[1];
@@ -222,7 +240,8 @@ describe("the list of notes with a note typed in a highlight's panel", () => {
     api.setHighlightNotes.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
     return () => release();
   }
-  const button = (target: ParentNode, name: RegExp) => [...target.querySelectorAll<HTMLButtonElement>("button")].find((b) => name.test(b.textContent ?? ""))!;
+  const button = (target: ParentNode, name: RegExp) =>
+    [...target.querySelectorAll<HTMLButtonElement>("button")].find((b) => name.test(b.textContent ?? ""))!;
 
   it("waits for an Undo that is writing, without hanging", async () => {
     stored = [note(1, "==cup=={id=aaaaaaaa} and tea")];
@@ -282,7 +301,10 @@ describe("the list of notes with a note typed in a highlight's panel", () => {
     const target = await browse();
     await type(target);
     if (how === "Escape") key(field(target)!, "Escape");
-    else [...target.querySelectorAll<HTMLButtonElement>(".phrase-toolbar button")].find((b) => /unmark|remove/i.test(b.textContent ?? ""))!.click();
+    else
+      [...target.querySelectorAll<HTMLButtonElement>(".phrase-toolbar button")]
+        .find((b) => /unmark|remove/i.test(b.textContent ?? ""))!
+        .click();
     await settle();
     expect(panelPending()).toBe(false);
     expect(written()).toEqual([]);

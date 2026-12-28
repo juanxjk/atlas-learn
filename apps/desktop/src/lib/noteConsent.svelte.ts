@@ -58,5 +58,3 @@ export function createOwnership(ask: (id: number, revision: number) => Promise<b
     },
   };
 }
-
-export type Ownership = ReturnType<typeof createOwnership>;

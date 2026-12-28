@@ -63,14 +63,26 @@ describe("groups", () => {
   it("treats `/` as OR and groups equal licenses together", () => {
     expect(normalize("MIT/Apache-2.0")).toBe("MIT OR Apache-2.0");
     expect(normalize("Apache-2.0 / MIT")).toBe("Apache-2.0 OR MIT");
-    const all = groups({ npm: [{ name: "a", version: "1", license: "MIT" }], crates: [{ name: "b", version: "2", license: "MIT" }] } as never, []);
+    const all = groups(
+      {
+        npm: [{ name: "a", version: "1", license: "MIT" }],
+        crates: [{ name: "b", version: "2", license: "MIT" }],
+      } as never,
+      [],
+    );
     expect(all).toHaveLength(1);
     expect(all[0].entries.map((e) => e.kind)).toEqual(["npm", "crate"]);
   });
 
   it("keeps assets marked as unverified, and puts the biggest group first", () => {
     const all = groups(
-      { npm: [{ name: "a", version: "1", license: "MIT" }, { name: "c", version: "1", license: "MIT" }], crates: [] } as never,
+      {
+        npm: [
+          { name: "a", version: "1", license: "MIT" },
+          { name: "c", version: "1", license: "MIT" },
+        ],
+        crates: [],
+      } as never,
       [{ name: "Font", version: "x", license: "OFL-1.1", verified: false }],
     );
     expect(all[0].license).toBe("MIT");
@@ -78,7 +90,10 @@ describe("groups", () => {
   });
 
   it("filters by name or license and treats hostile text as plain data", () => {
-    const all = groups({ npm: [{ name: "<img src=x onerror=alert(1)>", version: "1", license: "MIT" }], crates: [] } as never, []);
+    const all = groups(
+      { npm: [{ name: "<img src=x onerror=alert(1)>", version: "1", license: "MIT" }], crates: [] } as never,
+      [],
+    );
     expect(filter(all, "onerror")[0].entries[0].name).toBe("<img src=x onerror=alert(1)>");
     expect(filter(all, "mit")).toHaveLength(1);
     expect(filter(all, "nothing")).toHaveLength(0);

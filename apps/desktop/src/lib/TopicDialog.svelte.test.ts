@@ -25,13 +25,30 @@ afterEach(() => {
 });
 
 const topic = (over: Partial<Topic>): Topic => ({
-  id: 1, name: "Bio", notes: 0, cards: 0, questions: 0, challenges: 0, code: 0, drawings: 0, trashed: 0, due: 0, learned: 0, children: [], ...over,
+  id: 1,
+  name: "Bio",
+  notes: 0,
+  cards: 0,
+  questions: 0,
+  challenges: 0,
+  code: 0,
+  drawings: 0,
+  trashed: 0,
+  due: 0,
+  learned: 0,
+  children: [],
+  ...over,
 });
 
 function open(shown: Topic) {
   const done = vi.fn();
   const target = document.body.appendChild(document.createElement("div"));
-  mounted.push(mount(TopicDialog, { target, props: { mode: "delete", topic: shown, topics: [shown, topic({ id: 2, name: "Other" })], close: () => {}, done } }));
+  mounted.push(
+    mount(TopicDialog, {
+      target,
+      props: { mode: "delete", topic: shown, topics: [shown, topic({ id: 2, name: "Other" })], close: () => {}, done },
+    }),
+  );
   flushSync();
   const submit = async () => {
     target.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -48,7 +65,12 @@ describe("deleting a topic", () => {
     expect(target.querySelector("select")).toBeNull();
     await submit();
     expect(api.trashTopic).toHaveBeenCalledWith(1);
-    expect(done).toHaveBeenCalledWith(null, expect.stringContaining("Bio"), 9, expect.objectContaining({ mode: "delete", left: false }));
+    expect(done).toHaveBeenCalledWith(
+      null,
+      expect.stringContaining("Bio"),
+      9,
+      expect.objectContaining({ mode: "delete", left: false }),
+    );
   });
 
   it("says the other choice cannot be undone", () => {
@@ -76,9 +98,14 @@ describe("deleting a topic", () => {
 describe("a dialog dismissed before its work ends", () => {
   it("says what it did, so that nothing else is taken for it", async () => {
     const { done, submit } = open(topic({ drawings: 2 }));
-    submit();
+    void submit();
     unmount(mounted.pop()!);
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(done).toHaveBeenCalledWith(null, expect.any(String), 9, expect.objectContaining({ mode: "delete", left: true }));
+    expect(done).toHaveBeenCalledWith(
+      null,
+      expect.any(String),
+      9,
+      expect.objectContaining({ mode: "delete", left: true }),
+    );
   });
 });

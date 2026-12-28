@@ -42,7 +42,9 @@
   let ticket = 0;
 
   let list = $derived(examplesFor(language));
-  let reason = $derived(!language ? t("examples.noLanguage") : busy ? t("examples.running") : locked ? t("script.mixedBreaks") : "");
+  let reason = $derived(
+    !language ? t("examples.noLanguage") : busy ? t("examples.running") : locked ? t("script.mixedBreaks") : "",
+  );
   let disabled = $derived(!!reason || inactive);
 
   const lines = (text: string) => text.replace(/\r\n/g, "\n");
@@ -52,7 +54,7 @@
     open = false;
     asking = null;
     failed = false;
-    if (focus) tick().then(() => button?.focus());
+    if (focus) void tick().then(() => button?.focus());
   }
 
   // The menu never outlives what it was opened for: another language, a running script, a locked or hidden file.
@@ -115,7 +117,9 @@
       close(true);
       return;
     }
-    const items = [...wrapper.querySelectorAll<HTMLElement>(asking ? "[data-cancel], [data-replace]" : "[data-example]")];
+    const items = [
+      ...wrapper.querySelectorAll<HTMLElement>(asking ? "[data-cancel], [data-replace]" : "[data-example]"),
+    ];
     const at = items.indexOf(document.activeElement as HTMLElement);
     if (event.key === "Tab" && asking && items.length) {
       // The confirm step keeps Tab inside itself.
@@ -139,10 +143,16 @@
     title={reason || undefined}
     onclick={toggle}
   >
-    {t("examples.button")} <ChevronDown size={14} />
+    {t("examples.button")}
+    <ChevronDown size={14} />
   </button>
   {#if open && !disabled}
-    <div id="{id}-menu" class="menu absolute left-0 z-20 mt-1 max-h-80 w-[min(28rem,90vw)] overflow-auto rounded-md border border-line bg-panel p-1 shadow-lg" role="group" aria-label={t("examples.menu", { language: names[language!] })}>
+    <div
+      id="{id}-menu"
+      class="menu absolute left-0 z-20 mt-1 max-h-80 w-[min(28rem,90vw)] overflow-auto rounded-md border border-line bg-panel p-1 shadow-lg"
+      role="group"
+      aria-label={t("examples.menu", { language: names[language!] })}
+    >
       {#if asking}
         <div class="p-2" role="alert">
           <p class="mt-0 mb-2">{t("examples.confirm", { title: t(asking.example.title) })}</p>
@@ -156,7 +166,11 @@
         <ul class="m-0 list-none p-0">
           {#each list as example (example.id)}
             <li>
-              <button class="block w-full cursor-pointer rounded border-0 bg-transparent px-2 py-1.5 text-left text-ink hover:bg-line focus:bg-line" data-example={example.id} onclick={() => pick(example)}>
+              <button
+                class="block w-full cursor-pointer rounded border-0 bg-transparent px-2 py-1.5 text-left text-ink hover:bg-line focus:bg-line"
+                data-example={example.id}
+                onclick={() => pick(example)}
+              >
                 <span class="block font-semibold">{t(example.title)}</span>
                 <span class="block text-muted text-[.8rem]">{t(example.description)}</span>
               </button>

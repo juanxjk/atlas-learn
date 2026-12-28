@@ -56,7 +56,7 @@
       role="img"
       aria-label={t("drawing.preview", { title })}
     >
-      <!-- Sanitized by `sanitizeSvg`: scripts, handlers, styles and outside references are gone. -->
+      <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by `sanitizeSvg`: scripts, handlers, styles and outside references are gone -->
       {@html svg}
     </div>
   {:else if failed}

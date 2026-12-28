@@ -45,6 +45,8 @@ export function topicFilter(items: Item[]): (query: string, type: ItemType | "al
   const index = items.map((item) => ({ item, text: plain(texts(item.content).join("\n")) }));
   return (query, type) => {
     const words = plain(query).split(/\s+/).filter(Boolean);
-    return index.filter((e) => (type === "all" || e.item.content.type === type) && words.every((w) => e.text.includes(w))).map((e) => e.item);
+    return index
+      .filter((e) => (type === "all" || e.item.content.type === type) && words.every((w) => e.text.includes(w)))
+      .map((e) => e.item);
   };
 }

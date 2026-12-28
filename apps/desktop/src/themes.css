@@ -73,5 +73,9 @@
   --tok-string: #12662b;
   --tok-number: #0a41b8;
 }
-:root[data-theme="colorful"] aside { border-right: 4px solid var(--bad); }
-:root[data-theme="colorful"] .panel { border-top: 4px solid var(--accent); }
+:root[data-theme="colorful"] aside {
+  border-right: 4px solid var(--bad);
+}
+:root[data-theme="colorful"] .panel {
+  border-top: 4px solid var(--accent);
+}

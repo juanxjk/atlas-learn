@@ -2,7 +2,13 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const cards = [1, 2, 3].map((id) => ({ kind: "card" as const, id, front: `front ${id}`, back: `back ${id}`, learned: false }));
+const cards = [1, 2, 3].map((id) => ({
+  kind: "card" as const,
+  id,
+  front: `front ${id}`,
+  back: `back ${id}`,
+  learned: false,
+}));
 const api = {
   drillPool: vi.fn(async () => ({ available: 3, learned_excluded: 0 })),
   drill: vi.fn(async () => structuredClone(cards)),
@@ -31,7 +37,8 @@ async function start() {
 }
 
 const text = (target: HTMLElement) => target.textContent ?? "";
-const skipButton = (target: HTMLElement) => [...target.querySelectorAll("button")].find((b) => b.textContent === "Skip");
+const skipButton = (target: HTMLElement) =>
+  [...target.querySelectorAll("button")].find((b) => b.textContent === "Skip");
 
 describe("drill skip", () => {
   it("moves the item to the end, records nothing and keeps the count", async () => {
@@ -99,8 +106,26 @@ describe("drill skip", () => {
 describe("drill skip on a question", () => {
   it("clears the picked option and records no answer", async () => {
     api.drill.mockResolvedValueOnce([
-      { kind: "multiple_choice", id: 1, prompt: "q1", options: [{ index: 0, text: "a" }, { index: 1, text: "b" }], learned: false },
-      { kind: "multiple_choice", id: 2, prompt: "q2", options: [{ index: 0, text: "c" }, { index: 1, text: "d" }], learned: false },
+      {
+        kind: "multiple_choice",
+        id: 1,
+        prompt: "q1",
+        options: [
+          { index: 0, text: "a" },
+          { index: 1, text: "b" },
+        ],
+        learned: false,
+      },
+      {
+        kind: "multiple_choice",
+        id: 2,
+        prompt: "q2",
+        options: [
+          { index: 0, text: "c" },
+          { index: 1, text: "d" },
+        ],
+        learned: false,
+      },
     ] as never);
     const target = await start();
     target.querySelector<HTMLButtonElement>("button.option")!.click();

@@ -56,7 +56,8 @@ const HTML_BLOCK_TAGS =
 // All three are matched against the line in ASCII lower case, as marked matches them without regard to case.
 const HTML_BLOCK = new RegExp(`^</?(?:${HTML_BLOCK_TAGS})(?:[ \\t]|/?>|$)`);
 const HTML_LONE_BLOCK = new RegExp(`^</?(?:${HTML_BLOCK_TAGS})$`);
-const HTML_TAG = /^(?:<[a-z][a-z0-9-]*(?:[ \t]+[a-z:_][a-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:"[^"]*"|'[^']*'|[^ \t"'=<>`]+))?)*[ \t]*\/?>|<\/[a-z][a-z0-9-]*[ \t]*>)[ \t]*$/;
+const HTML_TAG =
+  /^(?:<[a-z][a-z0-9-]*(?:[ \t]+[a-z:_][a-z0-9_.:-]*(?:[ \t]*=[ \t]*(?:"[^"]*"|'[^']*'|[^ \t"'=<>`]+))?)*[ \t]*\/?>|<\/[a-z][a-z0-9-]*[ \t]*>)[ \t]*$/;
 /** The 26 ASCII capitals in lower case, nothing else (a Kelvin sign is no `k`). */
 const lowerAscii = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
 
@@ -95,7 +96,11 @@ function startsBlock(s: string): boolean {
 function fenceHeadingOrRule(s: string): boolean {
   const t = /^ {0,3}/.exec(s)![0].length;
   const run = /^(`{3,}|~{3,})/.exec(s.slice(t));
-  return (run !== null && (run[1][0] !== "`" || !s.slice(t + run[1].length).includes("`"))) || HEADING.test(s.slice(t)) || RULE.test(s.slice(t));
+  return (
+    (run !== null && (run[1][0] !== "`" || !s.slice(t + run[1].length).includes("`"))) ||
+    HEADING.test(s.slice(t)) ||
+    RULE.test(s.slice(t))
+  );
 }
 
 /**
@@ -118,7 +123,7 @@ function spread(text: string, col: number): string {
 }
 
 /** Where the inline formula (`$...$`) that starts at `i` ends, or -1: the rule `markdown.ts` draws formulas by. */
-export function formulaAt(text: string, i: number): number {
+function formulaAt(text: string, i: number): number {
   const m = /^\$((?:\\.|[^$\\\n])+?)\$/.exec(text.slice(i, i + 2100));
   return m ? i + m[0].length : -1;
 }
@@ -169,7 +174,8 @@ function linkEnds(s: string): (from: number) => number {
     space[i] = blank ? i : space[i + 1];
     paren[i] = c === ")" ? i : paren[i + 1];
     angle[i] = line ? n : c === ">" || c === "<" ? i : angle[i + 1];
-    for (const open in closers) closers[open][i] = line ? n : c === (open === "(" ? ")" : open) && !escaped[i] ? i : closers[open][i + 1];
+    for (const open in closers)
+      closers[open][i] = line ? n : c === (open === "(" ? ")" : open) && !escaped[i] ? i : closers[open][i + 1];
     if (blank || c === ")") stop[i] = i;
     else if (c === "\\" && i + 1 < n && !SPACE.test(s[i + 1])) stop[i] = stop[i + 2];
     else if (c === "(") stop[i] = s[stop[i + 1]] === ")" ? stop[stop[i + 1] + 1] : stop[i + 1];
@@ -202,7 +208,12 @@ function linkEnds(s: string): (from: number) => number {
  * inline formulas (`$...$`) apart, which a highlight may hold whole: for each of their characters, where the formula
  * starts plus one, and 0 for every other character.
  */
-export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; formula: Int32Array; bare: [number, number][] } {
+export function masks(body: string): {
+  code: Uint8Array;
+  escaped: Uint8Array;
+  formula: Int32Array;
+  bare: [number, number][];
+} {
   const n = body.length;
   const code = new Uint8Array(n);
   const escaped = new Uint8Array(n);
@@ -252,7 +263,8 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; fo
       const pad = Math.max(0, above.indent - width);
       const cut = Math.max(0, width - above.indent);
       const text = cut === 0 ? above.text : spread(above.text, above.indent).slice(cut);
-      if (asked === null || asked.text !== text || asked.pad !== pad) asked = { text, pad, lazy: !endsLazy(" ".repeat(pad) + text) };
+      if (asked === null || asked.text !== text || asked.pad !== pad)
+        asked = { text, pad, lazy: !endsLazy(" ".repeat(pad) + text) };
       return asked.lazy;
     };
     let matched = 0;
@@ -289,7 +301,8 @@ export function masks(body: string): { code: Uint8Array; escaped: Uint8Array; fo
       if (matched < html.depth) html = null;
       else {
         raw.fill(1, at, end + 1);
-        if (blank ? html.end === "" && !html.overBlank : html.end !== "" && lowerAscii(line).includes(html.end)) html = null;
+        if (blank ? html.end === "" && !html.overBlank : html.end !== "" && lowerAscii(line).includes(html.end))
+          html = null;
         else html.overBlank = false;
         last = views;
         text = false;
@@ -510,7 +523,12 @@ export function parseMarkers(body: string): Marker[] {
       // A run of three or more, a space before, or a letter after is not a closer. The letter of a web address is no
       // bar, unless the text and the address would read as one word without the marker (`==tea==https://…`).
       const address = next !== undefined && !/\w/.test(before ?? "") && WEB_ADDRESS.test(body.slice(j + 2, j + 10));
-      here = !(before === "=" || SPACE.test(before ?? "") || next === "=" || (next !== undefined && WORD.test(next) && !address));
+      here = !(
+        before === "=" ||
+        SPACE.test(before ?? "") ||
+        next === "=" ||
+        (next !== undefined && WORD.test(next) && !address)
+      );
       if (here) closes[j] = 1;
     }
     stop[j] = here ? j : stop[j + 1];
@@ -523,7 +541,13 @@ export function parseMarkers(body: string): Marker[] {
     }
     // An opener is not part of a longer run of `=`, does not follow a letter or digit, and is followed by text.
     const after = body[i + 2];
-    if (body[i - 1] === "=" || after === undefined || after === "=" || SPACE.test(after) || (i > 0 && WORD.test(body[i - 1]))) {
+    if (
+      body[i - 1] === "=" ||
+      after === undefined ||
+      after === "=" ||
+      SPACE.test(after) ||
+      (i > 0 && WORD.test(body[i - 1]))
+    ) {
       i++;
       continue;
     }

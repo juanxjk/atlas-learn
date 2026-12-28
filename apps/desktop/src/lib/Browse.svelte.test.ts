@@ -18,7 +18,12 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
 };
 
 const note = (id: number, learned_at: number | null = null) =>
-  ({ id, revision: 1, learned_at, content: { type: "note", title: `Note ${id}`, body: "https://youtu.be/dQw4w9WgXcQ\n\n[0:05]", tags: [] } }) as unknown as Item;
+  ({
+    id,
+    revision: 1,
+    learned_at,
+    content: { type: "note", title: `Note ${id}`, body: "https://youtu.be/dQw4w9WgXcQ\n\n[0:05]", tags: [] },
+  }) as unknown as Item;
 let stored: Item[] = [];
 const api = {
   items: vi.fn(async () => stored.map((item) => ({ ...item }))),
@@ -50,7 +55,9 @@ async function open() {
 }
 const article = (target: HTMLElement, id: number) => target.querySelector<HTMLElement>(`[data-item="${id}"]`)!;
 const press = (root: ParentNode, name: RegExp) => {
-  [...root.querySelectorAll("button")].find((b) => name.test(b.textContent || b.getAttribute("aria-label") || ""))!.click();
+  [...root.querySelectorAll("button")]
+    .find((b) => name.test(b.textContent || b.getAttribute("aria-label") || ""))!
+    .click();
   flushSync();
 };
 
@@ -84,7 +91,16 @@ describe("the header of an item", () => {
       item(1, { type: "note", title: "N", body: "text", tags: [] }),
       item(2, { type: "card", front: "f", back: "b", tags: [] }),
       item(3, { type: "multiple_choice", prompt: "p", options: [], tags: [] }),
-      item(4, { type: "challenge", title: "C", prompt: "p", difficulty: "easy", function: "f", any_order: false, examples: [], hidden: 0 }),
+      item(4, {
+        type: "challenge",
+        title: "C",
+        prompt: "p",
+        difficulty: "easy",
+        function: "f",
+        any_order: false,
+        examples: [],
+        hidden: 0,
+      }),
       item(5, { type: "drawing", title: "D" }),
       item(6, { type: "code", title: "S", description: "", files: [] }),
     ];
@@ -101,8 +117,14 @@ describe("the header of an item", () => {
 describe("the copy button of a note", () => {
   const writeText = vi.fn(async (_text: string) => {});
   const noteWith = (id: number, body: string) =>
-    ({ id, revision: 1, learned_at: null, content: { type: "note", title: `Note ${id}`, body, tags: [] } }) as unknown as Item;
-  const button = (target: HTMLElement, id: number) => article(target, id).querySelector<HTMLButtonElement>('button[aria-label="Copy as Markdown"]')!;
+    ({
+      id,
+      revision: 1,
+      learned_at: null,
+      content: { type: "note", title: `Note ${id}`, body, tags: [] },
+    }) as unknown as Item;
+  const button = (target: HTMLElement, id: number) =>
+    article(target, id).querySelector<HTMLButtonElement>('button[aria-label="Copy as Markdown"]')!;
   const said = (target: HTMLElement, id: number) =>
     [...article(target, id).querySelectorAll('[role="status"]')].map((e) => e.textContent?.trim()).join("");
 
@@ -140,7 +162,14 @@ describe("the copy button of a note", () => {
   });
 
   it("is only on notes", async () => {
-    stored = [{ id: 3, revision: 1, learned_at: null, content: { type: "card", front: "f", back: "b", tags: [] } } as unknown as Item];
+    stored = [
+      {
+        id: 3,
+        revision: 1,
+        learned_at: null,
+        content: { type: "card", front: "f", back: "b", tags: [] },
+      } as unknown as Item,
+    ];
     const target = await open();
     expect(target.querySelector('button[aria-label="Copy as Markdown"]')).toBeNull();
   });
@@ -164,7 +193,8 @@ describe("a challenge in the list", () => {
         ...over,
       },
     }) as unknown as Item;
-  const values = (target: HTMLElement) => [...target.querySelectorAll("dl.example-list code")].map((c) => c.textContent);
+  const values = (target: HTMLElement) =>
+    [...target.querySelectorAll("dl.example-list code")].map((c) => c.textContent);
 
   it("shows its examples under its title, and how many tests are hidden", async () => {
     stored = [challenge()];
@@ -221,13 +251,18 @@ describe("a challenge in the list", () => {
   it("lets the keyboard reach a long value, and adds no stop for a short one", async () => {
     stored = [challenge({ examples: [{ args: ['"a"'], expected: `"${"x".repeat(300)}"` }] })];
     const target = await open();
-    expect([...target.querySelectorAll("dl.example-list dd")].map((d) => d.getAttribute("tabindex"))).toEqual([null, "0"]);
+    expect([...target.querySelectorAll("dl.example-list dd")].map((d) => d.getAttribute("tabindex"))).toEqual([
+      null,
+      "0",
+    ]);
   });
 });
 
 describe("the filter of the topic", () => {
-  const item = (id: number, content: object, learned_at: number | null = null) => ({ id, revision: 1, learned_at, content }) as unknown as Item;
-  const listed = (target: HTMLElement) => [...target.querySelectorAll("[data-item]")].map((a) => Number(a.getAttribute("data-item")));
+  const item = (id: number, content: object, learned_at: number | null = null) =>
+    ({ id, revision: 1, learned_at, content }) as unknown as Item;
+  const listed = (target: HTMLElement) =>
+    [...target.querySelectorAll("[data-item]")].map((a) => Number(a.getAttribute("data-item")));
   const type = (target: HTMLElement, value: string) => {
     const input = target.querySelector<HTMLInputElement>('input[type="search"]')!;
     input.value = value;
@@ -236,9 +271,14 @@ describe("the filter of the topic", () => {
   };
   const chips = (target: HTMLElement) => [...target.querySelectorAll<HTMLButtonElement>("[data-type]")];
   const chipTexts = (target: HTMLElement) => chips(target).map((c) => c.textContent!.replace(/\s+/g, " ").trim());
-  const pressed = (target: HTMLElement) => chips(target).filter((c) => c.getAttribute("aria-pressed") === "true").map((c) => c.dataset.type);
+  const pressed = (target: HTMLElement) =>
+    chips(target)
+      .filter((c) => c.getAttribute("aria-pressed") === "true")
+      .map((c) => c.dataset.type);
   const choose = (target: HTMLElement, value: string) => {
-    chips(target).find((c) => c.dataset.type === value)!.click();
+    chips(target)
+      .find((c) => c.dataset.type === value)!
+      .click();
     flushSync();
   };
   const status = (target: HTMLElement) => target.querySelector('[role="search"] [role="status"]')!.textContent;
@@ -405,12 +445,24 @@ describe("something slow that finishes late", () => {
   it("does not replace a note being written with a code item that arrives late", async () => {
     let arrive!: (item: unknown) => void;
     api.codeItem.mockImplementationOnce(() => new Promise((r) => (arrive = r)));
-    stored = [{ id: 3, revision: 1, learned_at: null, content: { type: "code", title: "C", description: "", tags: [], files: ["a.lua"] } } as unknown as Item];
+    stored = [
+      {
+        id: 3,
+        revision: 1,
+        learned_at: null,
+        content: { type: "code", title: "C", description: "", tags: [], files: ["a.lua"] },
+      } as unknown as Item,
+    ];
     const target = await open();
     press(article(target, 3), /Edit|Open/);
     press(target, /New note/);
     await settle();
-    arrive({ id: 3, revision: 1, own: true, content: { type: "code", title: "C", description: "", tags: [], files: [{ name: "a.lua", content: "" }] } });
+    arrive({
+      id: 3,
+      revision: 1,
+      own: true,
+      content: { type: "code", title: "C", description: "", tags: [], files: [{ name: "a.lua", content: "" }] },
+    });
     await settle();
     expect(target.querySelector('[role="tablist"]')).not.toBeNull();
     expect(target.querySelector(".code-page")).toBeNull();
@@ -419,7 +471,14 @@ describe("something slow that finishes late", () => {
   it("does not replace a note being written with a drawing that arrives late", async () => {
     let arrive!: (drawing: { scene: string }) => void;
     api.drawing.mockImplementationOnce(() => new Promise<{ scene: string }>((r) => (arrive = r)));
-    stored = [{ id: 3, revision: 1, learned_at: null, content: { type: "drawing", title: "D", tags: [], scene: "{}" } } as unknown as Item];
+    stored = [
+      {
+        id: 3,
+        revision: 1,
+        learned_at: null,
+        content: { type: "drawing", title: "D", tags: [], scene: "{}" },
+      } as unknown as Item,
+    ];
     const target = await open();
     press(article(target, 3), /Edit|Open/);
     press(target, /New note/);

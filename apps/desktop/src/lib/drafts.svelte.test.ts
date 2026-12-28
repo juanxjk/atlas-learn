@@ -26,7 +26,12 @@ describe("challenge drafts", () => {
 
   it("drops what was kept for a removed challenge and nothing else", () => {
     const gone = draftKey("p", 5, 1, "lua", "a:b");
-    const kept = [draftKey("p", 50, 1, "lua", "a"), draftKey("q", 5, 1, "lua", "a"), "code:p:5:1:hash", JSON.stringify(["note", "p", 5, "lua", "x"])];
+    const kept = [
+      draftKey("p", 50, 1, "lua", "a"),
+      draftKey("q", 5, 1, "lua", "a"),
+      "code:p:5:1:hash",
+      JSON.stringify(["note", "p", 5, "lua", "x"]),
+    ];
     for (const key of [gone, ...kept]) drafts.accepted[key] = true;
     drafts.source[gone] = "typed";
     dropItemDrafts("p", [5]);
@@ -82,6 +87,8 @@ describe("challenge drafts", () => {
     useEarlier(lua, js, "new");
     const both = draftKey("p", 5, 3, "lua", "third");
     expect(earlierDraft("p", 5, both, "lua", ["lua", "javascript"])).toEqual({ key: js, language: "lua" });
-    expect(earlierDraft("p", 5, draftKey("p", 5, 3, "javascript", "third"), "javascript", ["lua", "javascript"])).toBeNull();
+    expect(
+      earlierDraft("p", 5, draftKey("p", 5, 3, "javascript", "third"), "javascript", ["lua", "javascript"]),
+    ).toBeNull();
   });
 });

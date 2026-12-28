@@ -23,7 +23,7 @@
 - [ ] Branch is based on `dev` and the PR targets `dev`
 - [ ] Commits follow [Conventional Commits](https://www.conventionalcommits.org), one logical change each
 - [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass
-- [ ] `pnpm check`, `pnpm test` and `pnpm build` pass (in `apps/desktop`)
+- [ ] `pnpm format:check`, `pnpm lint`, `pnpm knip`, `pnpm check`, `pnpm test` and `pnpm build` pass (in `apps/desktop`)
 - [ ] `CHANGELOG.md` updated under `[Unreleased]` (1-2 lines, for users), if users or contributors would notice
 - [ ] `ROADMAP.md` ticked or extended, if a feature lands
 - [ ] `README.md` updated, if there is something new for public users

@@ -41,7 +41,27 @@ function blocks(r: R, depth: number, next: () => string): string[] {
   return out;
 }
 
-const PREFIXES = ["   - ", "   1. ", "  10. ", "", "", "", " ", "  ", "    ", "- ", "* ", "1. ", "> ", ">", " > ", "\t", ">\t", "  - ", "   "];
+const PREFIXES = [
+  "   - ",
+  "   1. ",
+  "  10. ",
+  "",
+  "",
+  "",
+  " ",
+  "  ",
+  "    ",
+  "- ",
+  "* ",
+  "1. ",
+  "> ",
+  ">",
+  " > ",
+  "\t",
+  ">\t",
+  "  - ",
+  "   ",
+];
 const BODIES = ["@", "@", "@", "```", "~~~", "````", "", "# h", "---", "<div>", "<!-- c", "-->", "text", "`", "```js"];
 
 /** Lines of any shape. */
@@ -55,8 +75,15 @@ function lines(r: R, next: () => string): string[] {
 /** How Marked shows each marker: as text, or in fenced, indented or inline code. */
 function shown(body: string, ids: string[]) {
   const kinds = new Map<string, string>();
-  marked.walkTokens(marked.lexer(body), (t: any) => {
-    const kind = t.type === "code" ? (t.codeBlockStyle === "indented" ? "indented" : "fenced") : t.type === "codespan" ? "inline" : null;
+  void marked.walkTokens(marked.lexer(body), (t: any) => {
+    const kind =
+      t.type === "code"
+        ? t.codeBlockStyle === "indented"
+          ? "indented"
+          : "fenced"
+        : t.type === "codespan"
+          ? "inline"
+          : null;
     if (kind) for (const m of t.raw.matchAll(/==(w\d+)==/g)) kinds.set(m[1], kind);
   });
   const html = marked.parse(body) as string;
@@ -77,23 +104,27 @@ describe("the parser against Marked", () => {
     ["well-formed nested notes with CRLF", blocks, "\r\n"],
     ["lines of any shape", null, "\n"],
     ["lines of any shape with CRLF", null, "\r\n"],
-  ] as const)("reads %s the same, outside the named gaps", (_name, make, eol) => {
-    const unexplained: string[] = [];
-    let compared = 0;
-    for (let seed = 0; seed < SEEDS; seed++) {
-      const r = random(seed);
-      const ids: string[] = [];
-      const next = () => (ids.push(`w${ids.length}`), `==w${ids.length - 1}==`);
-      const body = (make ? make(r, 0, next) : lines(r, next)).join(eol);
-      if (GAPS.some(([, has]) => has(body))) continue;
-      compared++;
-      const read = new Set(parseMarkers(body).map((m) => body.slice(m.textFrom, m.textTo)));
-      if (shown(body, ids).some((x) => read.has(x.w) !== (x.kind === "text"))) unexplained.push(body);
-    }
-    console.log(_name, "compared", compared, "of", SEEDS, "unexplained", unexplained.length);
-    expect(compared).toBeGreaterThan(SEEDS / 20);
-    expect(unexplained.sort((a, b) => a.length - b.length).slice(0, 3)).toEqual([]);
-  }, 600_000);
+  ] as const)(
+    "reads %s the same, outside the named gaps",
+    (_name, make, eol) => {
+      const unexplained: string[] = [];
+      let compared = 0;
+      for (let seed = 0; seed < SEEDS; seed++) {
+        const r = random(seed);
+        const ids: string[] = [];
+        const next = () => (ids.push(`w${ids.length}`), `==w${ids.length - 1}==`);
+        const body = (make ? make(r, 0, next) : lines(r, next)).join(eol);
+        if (GAPS.some(([, has]) => has(body))) continue;
+        compared++;
+        const read = new Set(parseMarkers(body).map((m) => body.slice(m.textFrom, m.textTo)));
+        if (shown(body, ids).some((x) => read.has(x.w) !== (x.kind === "text"))) unexplained.push(body);
+      }
+      console.log(_name, "compared", compared, "of", SEEDS, "unexplained", unexplained.length);
+      expect(compared).toBeGreaterThan(SEEDS / 20);
+      expect(unexplained.sort((a, b) => a.length - b.length).slice(0, 3)).toEqual([]);
+    },
+    600_000,
+  );
 });
 
 describe("inline formulas against Marked", () => {
@@ -119,7 +150,7 @@ describe("inline formulas against Marked", () => {
       const body = "w " + Array.from({ length: 1 + Math.floor(r() * 12) }, () => pick(r, parts)).join("");
       if (body.includes("$$")) continue;
       const theirs: string[] = [];
-      formulas.walkTokens(formulas.lexer(body), (t) => {
+      void formulas.walkTokens(formulas.lexer(body), (t) => {
         if (t.type === "inlineMath") theirs.push(t.raw);
       });
       const { formula } = masks(body);

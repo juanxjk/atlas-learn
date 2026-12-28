@@ -71,21 +71,27 @@
 
   const counts = $derived(
     preview
-      ? ([
-          ["github.notes", preview.notes],
-          ["github.cards", preview.cards],
-          ["github.questions", preview.questions],
-          ["github.challenges", preview.challenges],
-          ["github.codeFiles", preview.code_files],
-          ["github.drawings", preview.drawings],
-        ] as const).filter(([, count]) => count > 0)
+      ? (
+          [
+            ["github.notes", preview.notes],
+            ["github.cards", preview.cards],
+            ["github.questions", preview.questions],
+            ["github.challenges", preview.challenges],
+            ["github.codeFiles", preview.code_files],
+            ["github.drawings", preview.drawings],
+          ] as const
+        ).filter(([, count]) => count > 0)
       : [],
   );
 </script>
 
 <dialog
   class="w-[min(34rem,92vw)] rounded-xl border border-line bg-panel px-6 py-5 text-ink backdrop:bg-black/45"
-  bind:this={dialog} onclose={leave} oncancel={(e) => busy && e.preventDefault()} aria-labelledby="github-import-title">
+  bind:this={dialog}
+  onclose={leave}
+  oncancel={(e) => busy && e.preventDefault()}
+  aria-labelledby="github-import-title"
+>
   <h3 class="mt-0" id="github-import-title">{t("github.title")}</h3>
 
   {#if made}
@@ -101,7 +107,9 @@
       <p class="mb-1"><strong>{preview.name}</strong></p>
       {#if preview.description}<p class="mt-0 whitespace-pre-line">{preview.description}</p>{/if}
       <p class="m-0 text-[.85rem]">{t("github.willBecome", { name: preview.name })}</p>
-      {#if preview.language}<p class="m-0 text-muted text-[.85rem]">{t("github.language", { language: preview.language })}</p>{/if}
+      {#if preview.language}<p class="m-0 text-muted text-[.85rem]">
+          {t("github.language", { language: preview.language })}
+        </p>{/if}
       <p class="mb-1">{t("github.total", { items: preview.items, files: preview.files })}</p>
       <ul class="mt-0">
         {#each counts as [key, count]}<li>{t(key, { count })}</li>{/each}
@@ -130,15 +138,24 @@
       <label>
         {t("github.link")}
         <input
-          class="field mt-1 block w-full" bind:this={field} bind:value={link} autocomplete="off" spellcheck="false"
-          placeholder={t("github.linkPlaceholder")} />
+          class="field mt-1 block w-full"
+          bind:this={field}
+          bind:value={link}
+          autocomplete="off"
+          spellcheck="false"
+          placeholder={t("github.linkPlaceholder")}
+        />
       </label>
       <p class="text-muted text-[.8rem]">{t("github.privacy")}</p>
       {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
-      {#if details.length}<ul class="text-bad text-[.85rem]">{#each details as line}<li>{line}</li>{/each}</ul>{/if}
+      {#if details.length}<ul class="text-bad text-[.85rem]">
+          {#each details as line}<li>{line}</li>{/each}
+        </ul>{/if}
       <div class="actions">
         <button class="btn" type="button" disabled={busy} onclick={() => dialog.close()}>{t("common.cancel")}</button>
-        <button class="btn-primary" disabled={busy || !link.trim()}>{busy ? t("github.checking") : t("github.check")}</button>
+        <button class="btn-primary" disabled={busy || !link.trim()}>
+          {busy ? t("github.checking") : t("github.check")}
+        </button>
       </div>
     </form>
   {/if}

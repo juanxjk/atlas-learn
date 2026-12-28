@@ -30,7 +30,14 @@ export const draftKey = (profile: string, id: number, revision: number, language
 /** The parts of a challenge's key. Ticks for notes and code items are kept beside them, under other keys. */
 function partsOf(key: string) {
   if (!key.startsWith('["challenge",')) return null;
-  const [, profile, id, revision, language, starter] = JSON.parse(key) as [string, string, number, number, Language, string];
+  const [, profile, id, revision, language, starter] = JSON.parse(key) as [
+    string,
+    string,
+    number,
+    number,
+    Language,
+    string,
+  ];
   return { profile, id, revision, language, starter };
 }
 
@@ -47,7 +54,13 @@ export function markEdited(key: string) {
  * The most recently typed solution of this challenge kept for another revision or other starter code, in this language or in one the
  * challenge no longer has. It is never shown as this code's solution unless the user asks for it.
  */
-export function earlierDraft(profile: string, id: number, current: string, language: Language, offered: Language[]): Earlier | null {
+export function earlierDraft(
+  profile: string,
+  id: number,
+  current: string,
+  language: Language,
+  offered: Language[],
+): Earlier | null {
   let found: Earlier | null = null;
   let newest = -Infinity;
   for (const [key, text] of Object.entries(drafts.source)) {

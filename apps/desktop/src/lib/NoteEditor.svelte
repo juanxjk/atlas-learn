@@ -12,7 +12,7 @@
   import { onDestroy } from "svelte";
   import { failure, type Failure } from "./api";
   import { useApi } from "./context";
-  import { i18n, t } from "./i18n.svelte";
+  import { t } from "./i18n.svelte";
   import type { Key } from "./i18n/en";
   import CodeEditor from "./CodeEditor.svelte";
   import NoteHighlights from "./NoteHighlights.svelte";
@@ -31,8 +31,7 @@
 
   type Note = { id: number; revision: number; title: string; body: string; tags: string[] };
 
-  let { topic, note = null, close }: { topic: number; note?: Note | null; close: (saved: boolean) => void } =
-    $props();
+  let { topic, note = null, close }: { topic: number; note?: Note | null; close: (saved: boolean) => void } = $props();
 
   // The editor works on a copy taken when it opens.
   // svelte-ignore state_referenced_locally
@@ -106,7 +105,7 @@
     const inside = event.target instanceof Node && root.contains(event.target);
     const action = editorKey(event, { busy, mac }, { ...surroundings(event.target), inside });
     if (chord || action) event.preventDefault();
-    if (action === "save") save();
+    if (action === "save") void save();
     else if (action === "cancel") cancel();
   }
 
@@ -145,67 +144,93 @@
 <!-- Nothing can be typed while saving: the editor closes after it, and would drop it. -->
 <article class="panel" bind:this={root} inert={busy}>
   <h3>{start ? t("note.edit") : t("note.new")}</h3>
-  <label>{t("note.title")} <input class="field" type="text" dir="auto" bind:value={title} placeholder={noteTitle("", body, t("note.untitled"))} /></label>
+  <label>
+    {t("note.title")}
+    <input
+      class="field"
+      type="text"
+      dir="auto"
+      bind:value={title}
+      placeholder={noteTitle("", body, t("note.untitled"))}
+    />
+  </label>
   <div>
-  <div class="min-w-0">
-  <!-- Invisible, not gone, in the preview: the switch below must not move under the pointer. -->
-  <div class="mb-2 mt-3 flex flex-wrap items-center gap-1.5" class:invisible={view !== "edit"} role="toolbar" aria-label={t("note.formatting")}>
-    {#each formats as { id }}
-      {@const Icon = icons[id]}
-      {@const label = t(`toolbar.${id}` as Key)}
-      <button class="tool-btn" aria-label={label} title={label} onclick={() => apply(id)}>
-        {#if Icon}<Icon size={16} />{:else}<strong>B</strong>{/if}
-      </button>
-    {/each}
-    <select class="select-field" aria-label={t("note.insertCode")} onchange={insertBlock}>
-      <option value="" disabled selected>{t("note.codeBlock")}</option>
-      {#each codeLanguages as { name, tag }}
-        <option value={tag}>{name}</option>
-      {/each}
-    </select>
-  </div>
-  <div class="note-pane">
-  <div class="view-switch" role="tablist" aria-orientation="vertical" aria-label={t("note.views")}>
-    {#each views as id}
-      {@const label = id === "edit" ? t("common.edit") : t("note.preview")}
-      <button
-        role="tab"
-        id="note-tab-{uid}-{id}"
-        aria-label={label}
-        title={label}
-        aria-selected={view === id}
-        aria-controls="note-panel-{uid}-{id}"
-        tabindex={view === id ? 0 : -1}
-        onclick={() => show(id)}
-        onkeydown={tabKey}
-      >{#if id === "edit"}<Pencil size={15} />{:else}<Eye size={15} />{/if}</button>
-    {/each}
-  </div>
-  <!-- The editor stays mounted while the preview shows, so its text, cursor and undo history survive a switch. It keeps its
+    <div class="min-w-0">
+      <!-- Invisible, not gone, in the preview: the switch below must not move under the pointer. -->
+      <div
+        class="mb-2 mt-3 flex flex-wrap items-center gap-1.5"
+        class:invisible={view !== "edit"}
+        role="toolbar"
+        aria-label={t("note.formatting")}
+      >
+        {#each formats as { id }}
+          {@const Icon = icons[id]}
+          {@const label = t(`toolbar.${id}` as Key)}
+          <button class="tool-btn" aria-label={label} title={label} onclick={() => apply(id)}>
+            {#if Icon}<Icon size={16} />{:else}<strong>B</strong>{/if}
+          </button>
+        {/each}
+        <select class="select-field" aria-label={t("note.insertCode")} onchange={insertBlock}>
+          <option value="" disabled selected>{t("note.codeBlock")}</option>
+          {#each codeLanguages as { name, tag }}
+            <option value={tag}>{name}</option>
+          {/each}
+        </select>
+      </div>
+      <div class="note-pane">
+        <div class="view-switch" role="tablist" aria-orientation="vertical" aria-label={t("note.views")}>
+          {#each views as id}
+            {@const label = id === "edit" ? t("common.edit") : t("note.preview")}
+            <button
+              role="tab"
+              id="note-tab-{uid}-{id}"
+              aria-label={label}
+              title={label}
+              aria-selected={view === id}
+              aria-controls="note-panel-{uid}-{id}"
+              tabindex={view === id ? 0 : -1}
+              onclick={() => show(id)}
+              onkeydown={tabKey}
+            >
+              {#if id === "edit"}<Pencil size={15} />{:else}<Eye size={15} />{/if}
+            </button>
+          {/each}
+        </div>
+        <!-- The editor stays mounted while the preview shows, so its text, cursor and undo history survive a switch. It keeps its
        room too: the page would otherwise get shorter, scroll, and move the switch. -->
-  <div id="note-panel-{uid}-edit" role="tabpanel" aria-labelledby="note-tab-{uid}-edit" class:invisible={view !== "edit"}>
-    <CodeEditor bind:value={body} bind:view={editor} label={t("note.body")} />
-  </div>
-  <div
-    id="note-panel-{uid}-preview"
-    role="tabpanel"
-    aria-labelledby="note-tab-{uid}-preview"
-    class:hidden={view !== "preview"}
-    tabindex="0"
-    class="note-preview max-h-[60vh] min-h-[16rem] overflow-auto rounded-md border border-dashed border-line pl-3"
-  >{#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} readonly />{/if}</div>
-  </div>
-  <TagInput bind:tags bind:pending={typedTag} readonly={busy} />
-  </div>
+        <div
+          id="note-panel-{uid}-edit"
+          role="tabpanel"
+          aria-labelledby="note-tab-{uid}-edit"
+          class:invisible={view !== "edit"}
+        >
+          <CodeEditor bind:value={body} bind:view={editor} label={t("note.body")} />
+        </div>
+        <div
+          id="note-panel-{uid}-preview"
+          role="tabpanel"
+          aria-labelledby="note-tab-{uid}-preview"
+          class:hidden={view !== "preview"}
+          tabindex="0"
+          class="note-preview max-h-[60vh] min-h-[16rem] overflow-auto rounded-md border border-dashed border-line pl-3"
+        >
+          {#if view === "preview"}<NoteHighlights itemId={start?.id} source={body} readonly />{/if}
+        </div>
+      </div>
+      <TagInput bind:tags bind:pending={typedTag} readonly={busy} />
+    </div>
   </div>
   {#if problem}
     <p class="text-bad">{problem.message}</p>
-    <ul>{#each problem.details as line}<li>{line}</li>{/each}</ul>
+    <ul>
+      {#each problem.details as line}<li>{line}</li>{/each}
+    </ul>
   {/if}
   <div class="actions">
     <button class="btn" onclick={cancel} aria-keyshortcuts="Escape"><X size={16} /> {t("common.cancel")}</button>
     <button class="btn-primary" onclick={save} disabled={busy} aria-keyshortcuts={mac ? "Meta+S" : "Control+S"}>
-      <Save size={16} /> {t("common.save")}
+      <Save size={16} />
+      {t("common.save")}
     </button>
   </div>
   <p class="text-muted text-[.8rem]">{t("note.keys", { keys: saveKeys })}</p>

@@ -2,6 +2,12 @@
 //!
 //! This limits what a script can ask for. It is not an operating-system sandbox.
 
+// Not for tests: shipped code handles an error or says why it cannot happen, and every `unsafe` says why it is safe.
+#![cfg_attr(
+    not(test),
+    warn(clippy::unwrap_used, clippy::undocumented_unsafe_blocks)
+)]
+
 mod evaluate;
 mod js;
 pub mod judge;

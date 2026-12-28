@@ -20,7 +20,8 @@ export function losses(): Loss[] {
     if (unsaved.exam) lost.push("exam");
     const languages = Object.keys(STARTER) as Language[];
     if (languages.some((l) => changed(scratch.source[l], STARTER[l], scratch.clean[l]))) lost.push("scratchpad");
-    if (Object.entries(drafts.source).some(([key, text]) => changed(text, drafts.starter[key] ?? ""))) lost.push("challenges");
+    if (Object.entries(drafts.source).some(([key, text]) => changed(text, drafts.starter[key] ?? "")))
+      lost.push("challenges");
     return lost;
   } catch (e) {
     console.error(e);
@@ -33,15 +34,6 @@ const lines = (text: string) => text.replace(/\r\n?/g, "\n");
 /** Text worth a question: not blank, and not one of the texts that can be had again. */
 function changed(text: string, ...had: string[]) {
   return text.trim() !== "" && !had.some((h) => lines(h) === lines(text));
-}
-
-/** If the check itself fails, the reader is asked rather than the text dropped. */
-function safeLosses(): Loss[] {
-  try {
-    return losses();
-  } catch {
-    return ["editor"];
-  }
 }
 
 export function closeRequested(event: { preventDefault(): void }): void | Promise<void> {

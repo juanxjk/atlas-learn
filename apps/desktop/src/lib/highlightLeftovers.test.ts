@@ -19,7 +19,9 @@ function looks(s: string): string {
 /** What each highlight covers on screen, by its number. */
 const covered = (body: string) => {
   const box = drawn(body);
-  return parseMarkers(body).map((_, i) => [...box.querySelectorAll(`mark[data-i="${i}"]`)].map((e) => e.textContent).join(""));
+  return parseMarkers(body).map((_, i) =>
+    [...box.querySelectorAll(`mark[data-i="${i}"]`)].map((e) => e.textContent).join(""),
+  );
 };
 const done = (source: string, edit: Edit) => {
   if (!edit.ok) throw new Error(edit.reason);
@@ -28,7 +30,8 @@ const done = (source: string, edit: Edit) => {
   for (const shown of covered(edit.body)) expect(shown.trim()).not.toBe("");
   return edit;
 };
-const between = (source: string, first: string, last: string) => paint(source, source.indexOf(first), source.indexOf(last) + last.length);
+const between = (source: string, first: string, last: string) =>
+  paint(source, source.indexOf(first), source.indexOf(last) + last.length);
 const squashed = (parts: string[]) => parts.join("").replace(/\s/g, "");
 
 describe("a selection across formatting is highlighted whole", () => {
@@ -103,16 +106,20 @@ describe("what a marker cannot hold is left out", () => {
 
 describe("a long line of unclosed marks", () => {
   // Markdown itself reads such a line in quadratic time; an edit reads it once, not once for every check.
-  it.each(["**a* ", "a_"])("of %j is painted in about the time it takes to show it", (unit) => {
-    const source = unit.repeat(Math.ceil(19_000 / unit.length)).slice(0, 19_000) + " end";
-    let start = performance.now();
-    render(source);
-    const shown = performance.now() - start;
-    start = performance.now();
-    const edit = paint(source, source.length - 3, source.length);
-    if (edit.ok) render(edit.body);
-    expect(performance.now() - start).toBeLessThan(shown * 2.5 + 1000);
-  }, 60_000);
+  it.each(["**a* ", "a_"])(
+    "of %j is painted in about the time it takes to show it",
+    (unit) => {
+      const source = unit.repeat(Math.ceil(19_000 / unit.length)).slice(0, 19_000) + " end";
+      let start = performance.now();
+      render(source);
+      const shown = performance.now() - start;
+      start = performance.now();
+      const edit = paint(source, source.length - 3, source.length);
+      if (edit.ok) render(edit.body);
+      expect(performance.now() - start).toBeLessThan(shown * 2.5 + 1000);
+    },
+    60_000,
+  );
 });
 
 describe("found by the review", () => {
@@ -122,11 +129,14 @@ describe("found by the review", () => {
     if (edit.ok) done(source, edit);
   });
 
-  it.each(["==**tea**=={id=aaaa} x", "==~~tea~~=={id=aaaa} x", "==**tea:**=={id=aaaa} x"])("keeps the id when painting inside %j", (body) => {
-    const from = body.indexOf("tea");
-    const edit = paint(body, from, from + (body.includes("tea:") ? 4 : 3), "green", new Set(["aaaa"]));
-    expect(edit.ok && edit.body).toContain("id=aaaa");
-  });
+  it.each(["==**tea**=={id=aaaa} x", "==~~tea~~=={id=aaaa} x", "==**tea:**=={id=aaaa} x"])(
+    "keeps the id when painting inside %j",
+    (body) => {
+      const from = body.indexOf("tea");
+      const edit = paint(body, from, from + (body.includes("tea:") ? 4 : 3), "green", new Set(["aaaa"]));
+      expect(edit.ok && edit.body).toContain("id=aaaa");
+    },
+  );
 
   it.each([
     ["**big\r\nbold** text", "bold", "text", "boldtext"],

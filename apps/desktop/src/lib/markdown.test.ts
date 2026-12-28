@@ -105,7 +105,9 @@ describe("highlight markers", () => {
   });
 
   it("is inert with hostile text in the note or elsewhere", () => {
-    const box = html('==a=={blue id=abcd1234 note="<script>alert(1)</script>"} ==b=={id=<img>} ==<img src=x onerror=alert(1)>== [x](javascript:alert(1))');
+    const box = html(
+      '==a=={blue id=abcd1234 note="<script>alert(1)</script>"} ==b=={id=<img>} ==<img src=x onerror=alert(1)>== [x](javascript:alert(1))',
+    );
     expect(box.querySelector("script, img, a")).toBeNull();
     const names = [...box.querySelectorAll("mark")].flatMap((m) => [...m.attributes].map((a) => a.name));
     expect(names.every((n) => ["class", "data-i", "data-color", "data-note", "data-id"].includes(n))).toBe(true);
@@ -146,16 +148,30 @@ describe("a YouTube link alone on its line", () => {
   });
 
   it("stays text in a sentence, code or when it is not one video", () => {
-    for (const source of [`See ${link} now`, `${link} is good`, "`" + link + "`", "```\n" + link + "\n```", "https://www.youtube.com/@channel", "https://example.com/watch?v=abcDEF_12-x", `[a](${link})`]) {
+    for (const source of [
+      `See ${link} now`,
+      `${link} is good`,
+      "`" + link + "`",
+      "```\n" + link + "\n```",
+      "https://www.youtube.com/@channel",
+      "https://example.com/watch?v=abcDEF_12-x",
+      `[a](${link})`,
+    ]) {
       expect(render(source), source).not.toContain("md-video");
     }
   });
 
   it("marks the other sites, with the hash of an unlisted Vimeo video", () => {
-    expect(render("https://vimeo.com/76979871/abcdef1234")).toContain('data-site="vimeo" data-video="76979871" data-hash="abcdef1234"');
-    expect(render("https://www.dailymotion.com/video/x8abc12")).toContain('data-site="dailymotion" data-video="x8abc12"');
+    expect(render("https://vimeo.com/76979871/abcdef1234")).toContain(
+      'data-site="vimeo" data-video="76979871" data-hash="abcdef1234"',
+    );
+    expect(render("https://www.dailymotion.com/video/x8abc12")).toContain(
+      'data-site="dailymotion" data-video="x8abc12"',
+    );
     expect(render("https://rumble.com/embed/v5abc12/")).toContain('data-site="rumble" data-video="v5abc12"');
-    expect(render("https://rumble.com/v5abc12-a-title.html")).toContain('data-site="rumble" data-video="v5abc12" data-page="1"');
+    expect(render("https://rumble.com/v5abc12-a-title.html")).toContain(
+      'data-site="rumble" data-video="v5abc12" data-page="1"',
+    );
   });
 
   it("does not break ordinary links or text that merely sits next to one", () => {

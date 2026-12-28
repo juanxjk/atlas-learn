@@ -3,11 +3,20 @@
 // of the player built from the checked parts, and what is said to the player and believed from it. No script from any of
 // them is loaded: the player's own `postMessage` is spoken by hand, and only where it is known to work. Dailymotion and
 // Rumble have no such messages here, so their players only play: a time written in a note does not move them.
-import { embedSrc as youtubeSrc, isReady as youtubeReady, isVideoId, listeningMessage, PLAYER_ORIGIN, seekMessage, timeFrom } from "./videoPlayer";
+import {
+  embedSrc as youtubeSrc,
+  isReady as youtubeReady,
+  isVideoId,
+  listeningMessage,
+  PLAYER_ORIGIN,
+  seekMessage,
+  timeFrom,
+} from "./videoPlayer";
 
 export type Site = "youtube" | "vimeo" | "dailymotion" | "rumble";
 
-export const isSite = (value: unknown): value is Site => value === "youtube" || value === "vimeo" || value === "dailymotion" || value === "rumble";
+export const isSite = (value: unknown): value is Site =>
+  value === "youtube" || value === "vimeo" || value === "dailymotion" || value === "rumble";
 
 /**
  * A video of a site: its id and, for an unlisted Vimeo video, the hash its link carries. For Rumble, `page` says that the id
@@ -161,7 +170,14 @@ const VIMEO_ORIGIN = "https://player.vimeo.com";
 
 /** What Vimeo's player says, as an object: it sends JSON text. Anything else is `null`. */
 function vimeoMessage(event: Incoming, frame: unknown): { event?: unknown; data?: unknown } | null {
-  if (event.origin !== VIMEO_ORIGIN || !frame || event.source !== frame || typeof event.data !== "string" || event.data.length > MAX_MESSAGE) return null;
+  if (
+    event.origin !== VIMEO_ORIGIN ||
+    !frame ||
+    event.source !== frame ||
+    typeof event.data !== "string" ||
+    event.data.length > MAX_MESSAGE
+  )
+    return null;
   try {
     const message = JSON.parse(event.data) as unknown;
     return typeof message === "object" && message !== null ? message : null;
@@ -180,7 +196,10 @@ const vimeo: Player = {
   src: (ref, _origin, start) => {
     if (!isVideo(ref) || ref.site !== "vimeo") return null;
     const hash = ref.hash ? `&h=${ref.hash}` : "";
-    const at = typeof start === "number" && Number.isFinite(start) && start >= 0 ? `#t=${Math.min(Math.floor(start), MAX_START)}s` : "";
+    const at =
+      typeof start === "number" && Number.isFinite(start) && start >= 0
+        ? `#t=${Math.min(Math.floor(start), MAX_START)}s`
+        : "";
     return `${VIMEO_ORIGIN}/video/${ref.id}?app_id=122963${hash}${at}`;
   },
   listening: () => [JSON.stringify({ method: "addEventListener", value: "timeupdate" })],

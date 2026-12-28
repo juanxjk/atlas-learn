@@ -6,7 +6,12 @@ const item = (id: number, content: object) => ({ id, revision: 1, learned_at: nu
 const items = [
   item(1, { type: "note", title: "Verbs", body: "The ==quick fox=={blue id=abcd1234} runs.", tags: ["grammar"] }),
   item(2, { type: "card", front: "Capital of Brazil", back: "Brasília", tags: [] }),
-  item(3, { type: "multiple_choice", prompt: "2 + 2?", options: [{ text: "four", correct: true, explanation: "addition" }], tags: ["math"] }),
+  item(3, {
+    type: "multiple_choice",
+    prompt: "2 + 2?",
+    options: [{ text: "four", correct: true, explanation: "addition" }],
+    tags: ["math"],
+  }),
   item(4, { type: "code", title: "Sorter", description: "bubble sort", files: ["main.lua"] }),
   item(5, { type: "drawing", title: "Water cycle" }),
   item(6, { type: "challenge", title: "Two sum", prompt: "Add a pair", difficulty: "easy" }),

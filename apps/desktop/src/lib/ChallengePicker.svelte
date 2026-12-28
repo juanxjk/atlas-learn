@@ -34,7 +34,10 @@
 
   onMount(() => {
     dialog.showModal();
-    api.exampleChallenges().then((v) => (rows = v), (e) => (loadError = failure(e).message));
+    api.exampleChallenges().then(
+      (v) => (rows = v),
+      (e) => (loadError = failure(e).message),
+    );
   });
 
   const open = $derived((rows ?? []).filter((r) => !r.added));
@@ -104,7 +107,15 @@
     {:else}
       {#if open.length}
         <label class="mb-0 mt-3 flex items-center gap-2">
-          <input type="checkbox" class="check" disabled={busy} checked={all(open)} indeterminate={some(open)} onchange={(e) => tick(open, e.currentTarget.checked)} onkeydown={(e) => e.key === "Enter" && e.preventDefault()} />
+          <input
+            type="checkbox"
+            class="check"
+            disabled={busy}
+            checked={all(open)}
+            indeterminate={some(open)}
+            onchange={(e) => tick(open, e.currentTarget.checked)}
+            onkeydown={(e) => e.key === "Enter" && e.preventDefault()}
+          />
           {t("challenges.pickSelectAll", { count: open.length })}
         </label>
       {:else}
@@ -112,7 +123,12 @@
       {/if}
       <!-- Focusable so the arrow keys scroll it, also when every row is disabled. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="mt-2 max-h-[55vh] overflow-auto pr-1" role="region" aria-label={t("challenges.pickList")} tabindex="0">
+      <div
+        class="mt-2 max-h-[55vh] overflow-auto pr-1"
+        role="region"
+        aria-label={t("challenges.pickList")}
+        tabindex="0"
+      >
         {#each groups as [topic, entries] (topic)}
           {@const left = entries.filter((r) => !r.added)}
           <div class="mt-2 flex items-center justify-between gap-3 border-b border-line pb-1">
@@ -136,10 +152,24 @@
           <ul class="m-0 list-none p-0">
             {#each entries as row (row.key)}
               <li>
-                <label class={["m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md px-1 py-1.5", !row.added && !busy && "cursor-pointer hover:bg-accent/10"]}>
+                <label
+                  class={[
+                    "m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md px-1 py-1.5",
+                    !row.added && !busy && "cursor-pointer hover:bg-accent/10",
+                  ]}
+                >
                   <!-- Enter would add at once, and items cannot be deleted: only the button submits. -->
-                  <input type="checkbox" class="check" disabled={row.added || busy} checked={ticked.has(row.key)} onchange={(e) => tick([row], e.currentTarget.checked)} onkeydown={(e) => e.key === "Enter" && e.preventDefault()} />
-                  <span class={["min-w-0 flex-[1_1_9rem] [overflow-wrap:anywhere]", row.added && "text-muted"]}>{row.title}</span>
+                  <input
+                    type="checkbox"
+                    class="check"
+                    disabled={row.added || busy}
+                    checked={ticked.has(row.key)}
+                    onchange={(e) => tick([row], e.currentTarget.checked)}
+                    onkeydown={(e) => e.key === "Enter" && e.preventDefault()}
+                  />
+                  <span class={["min-w-0 flex-[1_1_9rem] [overflow-wrap:anywhere]", row.added && "text-muted"]}>
+                    {row.title}
+                  </span>
                   <span class={["text-xs", LEVEL[row.difficulty]]}>{difficultyText(row.difficulty)}</span>
                   {#each row.tags as tag}<Tag label={tag} />{/each}
                   {#if row.added}<small class="text-muted">{t("challenges.pickAdded")}</small>{/if}
@@ -152,9 +182,13 @@
     {/if}
     {#if error}<p class="text-bad" role="alert">{error}</p>{/if}
     <div class="actions mt-3">
-      <button class="btn" type="button" disabled={busy} onclick={() => dialog.close()}>{loadError ? t("challenges.pickClose") : t("common.cancel")}</button>
+      <button class="btn" type="button" disabled={busy} onclick={() => dialog.close()}>
+        {loadError ? t("challenges.pickClose") : t("common.cancel")}
+      </button>
       {#if !loadError}
-        <button class="btn-primary" bind:this={submit} disabled={busy || chosen.length === 0}>{t("challenges.pickAdd", { count: chosen.length })}</button>
+        <button class="btn-primary" bind:this={submit} disabled={busy || chosen.length === 0}>
+          {t("challenges.pickAdd", { count: chosen.length })}
+        </button>
       {/if}
     </div>
   </form>

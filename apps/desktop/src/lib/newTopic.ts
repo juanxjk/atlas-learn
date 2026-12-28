@@ -16,7 +16,10 @@ export function newTopic(topics: TopicPath[], parent: string[], name: string): s
   if (!wanted) return null;
   if (parent.length >= MAX_DEPTH) return "deep";
   const sibling = topics.find(
-    (one) => one.names.length === parent.length + 1 && parent.every((above, i) => one.names[i] === above) && same(one.names[parent.length], wanted),
+    (one) =>
+      one.names.length === parent.length + 1 &&
+      parent.every((above, i) => one.names[i] === above) &&
+      same(one.names[parent.length], wanted),
   );
   return sibling ? sibling.names : [...parent, wanted];
 }

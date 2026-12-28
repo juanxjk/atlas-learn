@@ -40,8 +40,7 @@ export type DrillState = {
 };
 
 export type DrillAction =
-  | { do: "reveal" | "again" | "good" | "answer" | "guess" | "next" | "skip" }
-  | { do: "pick"; position: number };
+  { do: "reveal" | "again" | "good" | "answer" | "guess" | "next" | "skip" } | { do: "pick"; position: number };
 
 export function drillKey(event: Key, state: DrillState, around: Surroundings): DrillAction | null {
   if (event.repeat || event.isComposing || event.defaultPrevented) return null;

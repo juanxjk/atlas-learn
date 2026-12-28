@@ -50,7 +50,8 @@ export function toOptions(form: PromptForm): PromptOptions {
     language: language(form),
     topic: form.topic && form.topic.length > 0 ? form.topic : null,
     // Out-of-range numbers are sent on: the core refuses them with a message.
-    quantity: quantity === null || !Number.isFinite(quantity) ? null : Math.min(Math.max(0, Math.trunc(quantity)), 1_000_000),
+    quantity:
+      quantity === null || !Number.isFinite(quantity) ? null : Math.min(Math.max(0, Math.trunc(quantity)), 1_000_000),
     difficulty: form.difficulty || null,
     starters: form.scope === "challenges" && form.starters !== "both" ? form.starters : null,
   };

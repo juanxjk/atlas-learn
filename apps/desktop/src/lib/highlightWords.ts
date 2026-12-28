@@ -21,7 +21,11 @@ const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
  * are written, on one line.
  */
 export function plainWord(text: string): string {
-  return oneLine(splitFormulas(text).map((p) => (p.tex ? p.text : unmarked(p.text))).join(""));
+  return oneLine(
+    splitFormulas(text)
+      .map((p) => (p.tex ? p.text : unmarked(p.text)))
+      .join(""),
+  );
 }
 
 const foldPlain = (part: string) =>
@@ -38,11 +42,18 @@ const foldPlain = (part: string) =>
  * space. Formulas are not folded. Two highlights with the same folded text are the same word.
  */
 export function foldWord(text: string): string {
-  return oneLine(splitFormulas(text).map((p) => (p.tex ? p.text : foldPlain(unmarked(p.text)))).join(""));
+  return oneLine(
+    splitFormulas(text)
+      .map((p) => (p.tex ? p.text : foldPlain(unmarked(p.text))))
+      .join(""),
+  );
 }
 
 /** How many different words are known and how many still to learn: a word counts once, as known if any of its highlights is. */
-export function countByStatus(highlights: { text: string; status: HighlightStatus }[]): { known: number; study: number } {
+export function countByStatus(highlights: { text: string; status: HighlightStatus }[]): {
+  known: number;
+  study: number;
+} {
   const words = new Map<string, HighlightStatus>();
   for (const { text, status } of highlights) {
     if (!status) continue;
@@ -76,7 +87,10 @@ export type CardWord = {
 };
 
 /** The highlights of a note grouped by word, in reading order, for the cards dialog. */
-export function cardWords(highlights: { text: string; id: string; note: string; status: HighlightStatus; sentence: string }[], only?: ReadonlySet<number>): CardWord[] {
+export function cardWords(
+  highlights: { text: string; id: string; note: string; status: HighlightStatus; sentence: string }[],
+  only?: ReadonlySet<number>,
+): CardWord[] {
   const groups = new Map<string, number[]>();
   highlights.forEach((h, i) => {
     const word = foldWord(h.text);

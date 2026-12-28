@@ -42,7 +42,9 @@ export function fileNameFor(block: Pick<CodeBlock, "lang" | "run">): string {
   const language = block.lang ? LanguageDescription.matchLanguageName(languages, block.lang, false) : null;
   const extension = language
     ? (PREFERRED[language.name] ??
-      language.extensions.find((e) => /^[a-z0-9]{1,10}$/.test(e) && LanguageDescription.matchFilename(languages, `example.${e}`) === language))
+      language.extensions.find(
+        (e) => /^[a-z0-9]{1,10}$/.test(e) && LanguageDescription.matchFilename(languages, `example.${e}`) === language,
+      ))
     : undefined;
   const name = extension ? `example.${extension}` : "snippet.txt";
   return checkFileName(name, [], -1) === null && runLanguage(name) === null ? name : "snippet.txt";
@@ -84,9 +86,11 @@ export function createNoteCode(options: {
 
   // A block is its note, its place among the code blocks, its language and its exact text: a change to any of them is
   // another block, so what was shown for the old one goes.
-  const stateKey = (note: number, block: CodeBlock) => `${note}\u0000${block.index}\u0000${block.lang}\u0000${block.text}`;
+  const stateKey = (note: number, block: CodeBlock) =>
+    `${note}\u0000${block.index}\u0000${block.lang}\u0000${block.text}`;
   const consentKey = (note: NoteRef, block: CodeBlock) => noteConsentKey(options.profile(), note.id, block);
-  const allowed = (note: NoteRef, block: CodeBlock) => ownership.own(note.id, note.revision) || hasRead(consentKey(note, block));
+  const allowed = (note: NoteRef, block: CodeBlock) =>
+    ownership.own(note.id, note.revision) || hasRead(consentKey(note, block));
 
   /** Runs a block, on its Run button only. "gated" when the tick is asked for first. */
   async function run(note: NoteRef, block: CodeBlock): Promise<"ran" | "gated" | "refused"> {
@@ -116,7 +120,8 @@ export function createNoteCode(options: {
     const keys = new Set(pairs.map(({ block }) => stateKey(note.id, block)));
     // What belonged to blocks of this note that are gone (its text was saved changed) goes with them.
     const prefix = `${note.id}\u0000`;
-    for (const list of [results, gates]) for (const key of Object.keys(list)) if (key.startsWith(prefix) && !keys.has(key)) delete list[key];
+    for (const list of [results, gates])
+      for (const key of Object.keys(list)) if (key.startsWith(prefix) && !keys.has(key)) delete list[key];
     // A run of a block that is gone can no longer be seen or stopped.
     if (running?.startsWith(prefix) && !keys.has(running)) leave();
     shown.set(note.id, keys);
@@ -222,5 +227,7 @@ function partOf(target: EventTarget | null): string | null {
 }
 
 function find(host: HTMLElement, part: string): HTMLElement | null {
-  return part === "tick" ? host.querySelector<HTMLElement>("input[type=checkbox]") : host.querySelector<HTMLElement>(`[data-part="${part}"]`);
+  return part === "tick"
+    ? host.querySelector<HTMLElement>("input[type=checkbox]")
+    : host.querySelector<HTMLElement>(`[data-part="${part}"]`);
 }

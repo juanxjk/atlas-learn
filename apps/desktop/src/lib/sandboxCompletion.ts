@@ -13,10 +13,12 @@ function typeOf(kind: string, name: string): string {
 
 export function sandboxCompletion(language: "lua" | "javascript"): CompletionSource {
   const { globals, members } = tables[language];
-  const names: Completion[] = globals.filter((g) => g.name !== "globalThis" && g.name !== "_G").map((g) => ({
-    label: g.name,
-    type: typeOf(g.kind, g.name),
-  }));
+  const names: Completion[] = globals
+    .filter((g) => g.name !== "globalThis" && g.name !== "_G")
+    .map((g) => ({
+      label: g.name,
+      type: typeOf(g.kind, g.name),
+    }));
 
   return (context: CompletionContext): CompletionResult | null => {
     const member = context.matchBefore(/[\w$]+\.[\w$]*$/);

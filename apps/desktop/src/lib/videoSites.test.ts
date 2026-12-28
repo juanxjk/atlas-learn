@@ -3,7 +3,11 @@ import { canSeek, isVideo, playerOf, videoOf } from "./videoSites";
 
 const YT = "abcDEF_12-x";
 const frame = {};
-const from = (origin: string, data: unknown) => ({ origin, source: frame, data: typeof data === "string" ? data : JSON.stringify(data) });
+const from = (origin: string, data: unknown) => ({
+  origin,
+  source: frame,
+  data: typeof data === "string" ? data : JSON.stringify(data),
+});
 
 describe("videoOf: YouTube", () => {
   it("reads the links people paste", () => {
@@ -53,9 +57,17 @@ describe("videoOf: Vimeo, Dailymotion and Rumble", () => {
   it("reads Vimeo, with the hash of an unlisted video", () => {
     expect(videoOf("https://vimeo.com/76979871")).toEqual({ site: "vimeo", id: "76979871" });
     expect(videoOf("https://www.vimeo.com/76979871/")).toEqual({ site: "vimeo", id: "76979871" });
-    expect(videoOf("https://vimeo.com/76979871/abcdef1234")).toEqual({ site: "vimeo", id: "76979871", hash: "abcdef1234" });
+    expect(videoOf("https://vimeo.com/76979871/abcdef1234")).toEqual({
+      site: "vimeo",
+      id: "76979871",
+      hash: "abcdef1234",
+    });
     expect(videoOf("https://player.vimeo.com/video/76979871")).toEqual({ site: "vimeo", id: "76979871" });
-    expect(videoOf("https://player.vimeo.com/video/76979871?h=abcdef1234&dnt=1")).toEqual({ site: "vimeo", id: "76979871", hash: "abcdef1234" });
+    expect(videoOf("https://player.vimeo.com/video/76979871?h=abcdef1234&dnt=1")).toEqual({
+      site: "vimeo",
+      id: "76979871",
+      hash: "abcdef1234",
+    });
   });
 
   it("reads Dailymotion", () => {
@@ -66,9 +78,21 @@ describe("videoOf: Vimeo, Dailymotion and Rumble", () => {
 
   it("reads the embed address of Rumble, and the address of a video's page, which names another id", () => {
     expect(videoOf("https://rumble.com/embed/v5abc12/")).toEqual({ site: "rumble", id: "v5abc12" });
-    expect(videoOf("https://rumble.com/v7k3y78-she-was-saving-every-dollar-for-repairs-and-couldnt-keep-up.html")).toEqual({ site: "rumble", id: "v7k3y78", page: true });
-    expect(videoOf("https://www.rumble.com/v5abc12-some-title.html?e9s=src_v1_ucp")).toEqual({ site: "rumble", id: "v5abc12", page: true });
-    for (const link of ["https://rumble.com/v5abc12.html", "https://rumble.com/c/SBMowing", "https://rumble.com/v5abc12-a/b.html", "https://rumble.com/V5ABC12-x.html", "https://rumble.com/user/x-y.html"]) {
+    expect(
+      videoOf("https://rumble.com/v7k3y78-she-was-saving-every-dollar-for-repairs-and-couldnt-keep-up.html"),
+    ).toEqual({ site: "rumble", id: "v7k3y78", page: true });
+    expect(videoOf("https://www.rumble.com/v5abc12-some-title.html?e9s=src_v1_ucp")).toEqual({
+      site: "rumble",
+      id: "v5abc12",
+      page: true,
+    });
+    for (const link of [
+      "https://rumble.com/v5abc12.html",
+      "https://rumble.com/c/SBMowing",
+      "https://rumble.com/v5abc12-a/b.html",
+      "https://rumble.com/V5ABC12-x.html",
+      "https://rumble.com/user/x-y.html",
+    ]) {
       expect(videoOf(link), link).toBeNull();
     }
   });
@@ -107,25 +131,43 @@ describe("videoOf: Vimeo, Dailymotion and Rumble", () => {
 
 describe("the players", () => {
   it("builds the addresses only from checked parts", () => {
-    expect(playerOf("vimeo").src({ site: "vimeo", id: "76979871" }, "https://app", null)).toBe("https://player.vimeo.com/video/76979871?app_id=122963");
-    expect(playerOf("vimeo").src({ site: "vimeo", id: "76979871", hash: "abcdef1234" }, "https://app", 75.9)).toBe("https://player.vimeo.com/video/76979871?app_id=122963&h=abcdef1234#t=75s");
+    expect(playerOf("vimeo").src({ site: "vimeo", id: "76979871" }, "https://app", null)).toBe(
+      "https://player.vimeo.com/video/76979871?app_id=122963",
+    );
+    expect(playerOf("vimeo").src({ site: "vimeo", id: "76979871", hash: "abcdef1234" }, "https://app", 75.9)).toBe(
+      "https://player.vimeo.com/video/76979871?app_id=122963&h=abcdef1234#t=75s",
+    );
     expect(playerOf("vimeo").src({ site: "vimeo", id: "x/../y" }, "https://app", null)).toBeNull();
     // Dailymotion has no player here: nothing is ever built.
     expect(playerOf("dailymotion").src({ site: "dailymotion", id: "x8abc12" }, "https://app", 30)).toBeNull();
-    expect(playerOf("rumble").src({ site: "rumble", id: "v5abc12" }, "https://app", null)).toBe("https://rumble.com/embed/v5abc12/");
+    expect(playerOf("rumble").src({ site: "rumble", id: "v5abc12" }, "https://app", null)).toBe(
+      "https://rumble.com/embed/v5abc12/",
+    );
   });
 
   it("speaks to Vimeo and believes only its own window and origin", () => {
     const vimeo = playerOf("vimeo");
     expect(vimeo.listening().map((m) => JSON.parse(m))).toEqual([{ method: "addEventListener", value: "timeupdate" }]);
-    expect(vimeo.seek(75.5)!.map((m) => JSON.parse(m))).toEqual([{ method: "setCurrentTime", value: 75.5 }, { method: "play" }]);
+    expect(vimeo.seek(75.5)!.map((m) => JSON.parse(m))).toEqual([
+      { method: "setCurrentTime", value: 75.5 },
+      { method: "play" },
+    ]);
     for (const bad of [NaN, -1, Infinity]) expect(vimeo.seek(bad)).toBeNull();
     const origin = "https://player.vimeo.com";
     expect(vimeo.isReady(from(origin, { event: "ready" }), frame)).toBe(true);
     expect(vimeo.time(from(origin, { event: "timeupdate", data: { seconds: 12.5 } }), frame)).toBe(12.5);
     expect(vimeo.time(from("https://evil.test", { event: "timeupdate", data: { seconds: 12.5 } }), frame)).toBeNull();
-    expect(vimeo.time({ ...from(origin, { event: "timeupdate", data: { seconds: 12.5 } }), source: {} }, frame)).toBeNull();
-    for (const data of [{ event: "timeupdate", data: { seconds: -1 } }, { event: "timeupdate", data: { seconds: "5" } }, { event: "timeupdate" }, { event: "play" }, "not json", "[1]"]) {
+    expect(
+      vimeo.time({ ...from(origin, { event: "timeupdate", data: { seconds: 12.5 } }), source: {} }, frame),
+    ).toBeNull();
+    for (const data of [
+      { event: "timeupdate", data: { seconds: -1 } },
+      { event: "timeupdate", data: { seconds: "5" } },
+      { event: "timeupdate" },
+      { event: "play" },
+      "not json",
+      "[1]",
+    ]) {
       expect(vimeo.time(from(origin, data), frame), JSON.stringify(data)).toBeNull();
     }
     expect(vimeo.isReady(from("https://evil.test", { event: "ready" }), frame)).toBe(false);

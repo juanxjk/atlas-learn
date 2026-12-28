@@ -9,8 +9,7 @@
     value = "",
     save,
     cancel,
-  }: { label: string; value?: string; save: (name: string) => Promise<void>; cancel: () => void } =
-    $props();
+  }: { label: string; value?: string; save: (name: string) => Promise<void>; cancel: () => void } = $props();
 
   // svelte-ignore state_referenced_locally
   let name = $state(value);
@@ -47,7 +46,11 @@
     use:focus
     onkeydown={(e) => e.key === "Escape" && cancel()}
   />
-  <button class="icon-btn" aria-label={t("common.save")} title={t("common.saveEnter")} disabled={busy || !name.trim()}><Check size={16} /></button>
-  <button class="icon-btn" type="button" aria-label={t("common.cancel")} title={t("common.cancelEsc")} onclick={cancel}><X size={16} /></button>
+  <button class="icon-btn" aria-label={t("common.save")} title={t("common.saveEnter")} disabled={busy || !name.trim()}>
+    <Check size={16} />
+  </button>
+  <button class="icon-btn" type="button" aria-label={t("common.cancel")} title={t("common.cancelEsc")} onclick={cancel}>
+    <X size={16} />
+  </button>
 </form>
 {#if error}<p class="my-1 text-[.8rem] text-bad" role="alert">{error}</p>{/if}

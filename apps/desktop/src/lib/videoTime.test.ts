@@ -32,6 +32,7 @@ describe("the token that marks a time in a note", () => {
   it("reads a time in brackets, and nothing that is a link or not a time", () => {
     expect(TIME_TOKEN.exec("[1:30] then")?.[1]).toBe("1:30");
     expect(TIME_TOKEN.exec("[1:02:03]")?.[1]).toBe("1:02:03");
-    for (const text of ["[1:30](http://x)", "[130]", "[1:3]", "text [1:30]"]) expect(TIME_TOKEN.exec(text), text).toBeNull();
+    for (const text of ["[1:30](http://x)", "[130]", "[1:3]", "text [1:30]"])
+      expect(TIME_TOKEN.exec(text), text).toBeNull();
   });
 });

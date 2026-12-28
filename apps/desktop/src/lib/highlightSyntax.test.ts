@@ -20,7 +20,18 @@ describe("finding highlights in a note", () => {
 
   it("takes the color and the id in either order, once each", () => {
     expect(parseMarkers("==a=={id=abcd blue}")[0]).toMatchObject({ color: "blue", id: "abcd" });
-    for (const rest of ["{blue blue}", "{id=abcd id=efgh}", "{id=abc}", "{id=ABCD}", "{id=}", `{id=${"a".repeat(17)}}`, "{note=\"x\"}", "{bluee}", "{blue", "{id=ab_cd}"]) {
+    for (const rest of [
+      "{blue blue}",
+      "{id=abcd id=efgh}",
+      "{id=abc}",
+      "{id=ABCD}",
+      "{id=}",
+      `{id=${"a".repeat(17)}}`,
+      '{note="x"}',
+      "{bluee}",
+      "{blue",
+      "{id=ab_cd}",
+    ]) {
       const [m] = parseMarkers(`==a==${rest}`);
       expect(m, rest).toBeDefined();
       // A broken block is plain text after a valid marker.
@@ -38,7 +49,18 @@ describe("finding highlights in a note", () => {
   });
 
   it("does not take equals signs that are not highlights", () => {
-    for (const body of ["x == y", "a==b and c==d", "1 === 2", "==== line", "==  spaced==", "==a ==", "\\==a==", "== a==", "a ==b== c==d", "====a===="]) {
+    for (const body of [
+      "x == y",
+      "a==b and c==d",
+      "1 === 2",
+      "==== line",
+      "==  spaced==",
+      "==a ==",
+      "\\==a==",
+      "== a==",
+      "a ==b== c==d",
+      "====a====",
+    ]) {
       const expected = body === "a ==b== c==d" ? ["b"] : [];
       expect(texts(body), body).toEqual(expected);
     }
@@ -84,7 +106,10 @@ describe("writing attributes, ids and copying", () => {
     expect(formatAttributes("blue", "")).toBe("{blue}");
     expect(formatAttributes("", "abcd1234")).toBe("{id=abcd1234}");
     expect(formatAttributes("pink", "abcd1234")).toBe("{pink id=abcd1234}");
-    expect(parseMarkers(`==x==${formatAttributes("pink", "abcd1234")}`)[0]).toMatchObject({ color: "pink", id: "abcd1234" });
+    expect(parseMarkers(`==x==${formatAttributes("pink", "abcd1234")}`)[0]).toMatchObject({
+      color: "pink",
+      id: "abcd1234",
+    });
   });
 
   it("makes ids that read back and are not taken", () => {
@@ -98,8 +123,11 @@ describe("writing attributes, ids and copying", () => {
   });
 
   it("takes every id out and keeps text, markers and colors", () => {
-    const body = "# T\n\n==a=={blue id=abcd1234} and ==b=={id=wxyz9999} and ==c=={pink} and ==d==\n\n```\n==e=={id=incode01}\n```\n";
-    expect(stripIds(body)).toBe("# T\n\n==a=={blue} and ==b== and ==c=={pink} and ==d==\n\n```\n==e=={id=incode01}\n```\n");
+    const body =
+      "# T\n\n==a=={blue id=abcd1234} and ==b=={id=wxyz9999} and ==c=={pink} and ==d==\n\n```\n==e=={id=incode01}\n```\n";
+    expect(stripIds(body)).toBe(
+      "# T\n\n==a=={blue} and ==b== and ==c=={pink} and ==d==\n\n```\n==e=={id=incode01}\n```\n",
+    );
   });
 
   it("returns a note without ids unchanged", () => {

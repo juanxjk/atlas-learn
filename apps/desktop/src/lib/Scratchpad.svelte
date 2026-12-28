@@ -28,7 +28,8 @@
 
   async function run() {
     if (session.running) return;
-    outcome = (await session.script(scratch.language, scratch.source[scratch.language], () => (outcome = null))) ?? null;
+    outcome =
+      (await session.script(scratch.language, scratch.source[scratch.language], () => (outcome = null))) ?? null;
   }
 
   // Code from a note goes into the editor of its language once that editor is there, in one change that Undo takes
@@ -81,67 +82,79 @@
 </script>
 
 <div class="scratch-page">
-<header class="flex flex-wrap items-center justify-between gap-4">
-  <h2>{t("workspace.scratchpad")}</h2>
-  <div class="flex flex-wrap items-center gap-3">
-    <span class="text-good text-[.85rem]" role="status">{savedTo && t("scratch.savedTo", { path: savedTo })}</span>
-    <button class="btn" onclick={() => ((saving = true), (savedTo = ""))}><Save size={15} /> {t("scratch.saveToTopic")}</button>
-  </div>
-</header>
-<p class="text-muted">
-  {t("scratch.intro")}
-</p>
-<div class="scratch grid grid-cols-[repeat(auto-fit,minmax(min(30rem,100%),1fr))] items-stretch gap-4">
-<article class="panel m-0 flex flex-col">
-  {#if asking !== null}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div
-      class="mb-2.5 rounded-lg border border-bad px-3 py-2"
-      role="alertdialog"
-      aria-label={t("noteCode.replaceLabel")}
-      tabindex="-1"
-      bind:this={confirm}
-      onkeydown={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          event.stopPropagation();
-          answer(false);
-        }
-      }}
-    >
-      <p class="mt-0 mb-2">{t("noteCode.replaceAsk")}</p>
-      <div class="flex gap-2">
-        <button class="btn" data-cancel onclick={() => answer(false)}>{t("common.cancel")}</button>
-        <button class="btn-primary" data-replace onclick={() => answer(true)}>{t("examples.replace")}</button>
-      </div>
+  <header class="flex flex-wrap items-center justify-between gap-4">
+    <h2>{t("workspace.scratchpad")}</h2>
+    <div class="flex flex-wrap items-center gap-3">
+      <span class="text-good text-[.85rem]" role="status">{savedTo && t("scratch.savedTo", { path: savedTo })}</span>
+      <button class="btn" onclick={() => ((saving = true), (savedTo = ""))}>
+        <Save size={15} />
+        {t("scratch.saveToTopic")}
+      </button>
     </div>
-  {/if}
-  {#key scratch.language}
-    <CodeWorkbench
-      bind:this={workbench}
-      ready={arrived}
-      initial={scratch.source[scratch.language]}
-      language={scratch.language}
-      change={(text) => (scratch.source[scratch.language] = text)}
-      {session}
-      {run}
-      examples={{ starter: STARTER[scratch.language], replaced: (text) => (scratch.clean[scratch.language] = text) }}
-    >
-      {#snippet lead()}
-        <label>
-          {t("scratch.language")}
-          <select id="scratch-language" class="select-field ml-1.5" bind:value={scratch.language} disabled={session.slow || asking !== null} onchange={refocus}>
-            <option value="lua">Lua</option>
-            <option value="javascript">JavaScript</option>
-          </select>
-        </label>
-      {/snippet}
-    </CodeWorkbench>
-  {/key}
-</article>
+  </header>
+  <p class="text-muted">
+    {t("scratch.intro")}
+  </p>
+  <div class="scratch grid grid-cols-[repeat(auto-fit,minmax(min(30rem,100%),1fr))] items-stretch gap-4">
+    <article class="panel m-0 flex flex-col">
+      {#if asking !== null}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+        <div
+          class="mb-2.5 rounded-lg border border-bad px-3 py-2"
+          role="alertdialog"
+          aria-label={t("noteCode.replaceLabel")}
+          tabindex="-1"
+          bind:this={confirm}
+          onkeydown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              answer(false);
+            }
+          }}
+        >
+          <p class="mt-0 mb-2">{t("noteCode.replaceAsk")}</p>
+          <div class="flex gap-2">
+            <button class="btn" data-cancel onclick={() => answer(false)}>{t("common.cancel")}</button>
+            <button class="btn-primary" data-replace onclick={() => answer(true)}>{t("examples.replace")}</button>
+          </div>
+        </div>
+      {/if}
+      {#key scratch.language}
+        <CodeWorkbench
+          bind:this={workbench}
+          ready={arrived}
+          initial={scratch.source[scratch.language]}
+          language={scratch.language}
+          change={(text) => (scratch.source[scratch.language] = text)}
+          {session}
+          {run}
+          examples={{
+            starter: STARTER[scratch.language],
+            replaced: (text) => (scratch.clean[scratch.language] = text),
+          }}
+        >
+          {#snippet lead()}
+            <label>
+              {t("scratch.language")}
+              <select
+                id="scratch-language"
+                class="select-field ml-1.5"
+                bind:value={scratch.language}
+                disabled={session.slow || asking !== null}
+                onchange={refocus}
+              >
+                <option value="lua">Lua</option>
+                <option value="javascript">JavaScript</option>
+              </select>
+            </label>
+          {/snippet}
+        </CodeWorkbench>
+      {/key}
+    </article>
 
-<RunOutput {outcome} error={session.error} />
-</div>
+    <RunOutput {outcome} error={session.error} />
+  </div>
 </div>
 
 {#if saving}

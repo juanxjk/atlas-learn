@@ -42,7 +42,9 @@ function hold() {
   const waiting: ((value: unknown) => void)[] = [];
   const failing: ((reason: unknown) => void)[] = [];
   invoke.mockImplementation((cmd: string) =>
-    cmd === "run_script" ? new Promise((resolve, reject) => (waiting.push(resolve), failing.push(reject))) : Promise.resolve(),
+    cmd === "run_script"
+      ? new Promise((resolve, reject) => (waiting.push(resolve), failing.push(reject)))
+      : Promise.resolve(),
   );
   return {
     finish: async (value: unknown) => {
@@ -73,7 +75,11 @@ beforeEach(() => {
   change.mockImplementation(async () => {});
   own = vi.fn(async () => true);
   opened.mockReset();
-  code = createNoteCode({ noteOwn: (id, revision) => own(id, revision), profile: () => "p", open: (block) => opened(block) });
+  code = createNoteCode({
+    noteOwn: (id, revision) => own(id, revision),
+    profile: () => "p",
+    open: (block) => opened(block),
+  });
   for (const key of Object.keys(drafts.accepted)) delete drafts.accepted[key];
   defaultColor.marker = false;
   defaultColor.eraser = false;
@@ -168,11 +174,14 @@ function selectText(root: HTMLElement, from: string, to = from, release = true) 
   flushSync();
 }
 const toolbar = (root: HTMLElement) => root.querySelector<HTMLElement>("[role=toolbar]");
-const key = (target: Element, name: string) => target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
+const key = (target: Element, name: string) =>
+  target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
 
 describe("running a code block of a note", () => {
   it("runs a Lua block only when Run is pressed and shows its output as plain text", async () => {
-    invoke.mockImplementation(async (cmd: string) => (cmd === "run_script" ? ok(`<b>bold</b> ${RLO}right`) : undefined));
+    invoke.mockImplementation(async (cmd: string) =>
+      cmd === "run_script" ? ok(`<b>bold</b> ${RLO}right`) : undefined,
+    );
     const { target } = await open("Intro\n\n```lua\nprint(1)\n```\n\nAfter");
     expect(runs()).toEqual([]);
     expect(tools(target)).toHaveLength(1);
@@ -189,14 +198,20 @@ describe("running a code block of a note", () => {
   });
 
   it("runs JavaScript in JavaScript, and gives no Run to other languages or to indented code", async () => {
-    const { target } = await open("```js\nconsole.log(1)\n```\n\n```python\nprint(1)\n```\n\n    indented\n\n```\nplain\n```");
+    const { target } = await open(
+      "```js\nconsole.log(1)\n```\n\n```python\nprint(1)\n```\n\n    indented\n\n```\nplain\n```",
+    );
     // Every fenced block can be opened; only the JavaScript one runs, and the others say nothing about running.
     expect(tools(target)).toHaveLength(3);
     expect(tools(target).map((t) => !!t.querySelector("[data-part=run]"))).toEqual([true, false, false]);
     expect(tools(target)[1].textContent).not.toContain(t("run.notRunnable"));
-    expect(tools(target)[1].querySelector("[role=group]")?.getAttribute("aria-label")).toBe(t("noteCode.tools", { language: "Python" }));
+    expect(tools(target)[1].querySelector("[role=group]")?.getAttribute("aria-label")).toBe(
+      t("noteCode.tools", { language: "Python" }),
+    );
     expect(tools(target)[2].querySelector("[role=group]")?.getAttribute("aria-label")).toBe(t("noteCode.toolsPlain"));
-    expect(tools(target)[0].querySelector("[role=group]")?.getAttribute("aria-label")).toBe(t("noteCode.tools", { language: "JavaScript" }));
+    expect(tools(target)[0].querySelector("[role=group]")?.getAttribute("aria-label")).toBe(
+      t("noteCode.tools", { language: "JavaScript" }),
+    );
     await press(runOf(target));
     expect(runs()).toEqual([["run_script", { language: "javascript", source: "console.log(1)" }]]);
   });
@@ -220,13 +235,17 @@ describe("running a code block of a note", () => {
 
   it("translates a timeout, says when the output was cut, and shows an error as text", async () => {
     invoke.mockImplementation(async (cmd: string) =>
-      cmd === "run_script" ? { output: "x".repeat(10), error: "took too long and was stopped", truncated: true } : undefined,
+      cmd === "run_script"
+        ? { output: "x".repeat(10), error: "took too long and was stopped", truncated: true }
+        : undefined,
     );
     const { target } = await open("```lua\nwhile true do end\n```\n\n```js\nthrow 1\n```");
     await press(runOf(target, 0));
     expect(tools(target)[0].textContent).toContain(t("run.timedOut"));
     expect(tools(target)[0].textContent).toContain(t("scratch.truncated"));
-    invoke.mockImplementation(async (cmd: string) => (cmd === "run_script" ? { output: "", error: `<b>boom</b>${RLO}`, truncated: false } : undefined));
+    invoke.mockImplementation(async (cmd: string) =>
+      cmd === "run_script" ? { output: "", error: `<b>boom</b>${RLO}`, truncated: false } : undefined,
+    );
     await press(runOf(target, 1));
     expect(tools(target)[1].textContent).toContain(`<b>boom</b>${RLO}`);
     expect(tools(target)[1].querySelector("b")).toBeNull();
@@ -557,7 +576,8 @@ describe("the tools and highlights", () => {
     await settle();
     expect(change).toHaveBeenLastCalledWith("- ==Use== this:\n\n  ```lua\n  print(1)\n  ```\n\n- Then ==that== one.");
     const li = document.createElement("li");
-    li.innerHTML = 'Say <mark class="hl" data-i="0">hi</mark> now.<pre><code>x</code></pre><div data-note-ui=""><button>Run</button></div>';
+    li.innerHTML =
+      'Say <mark class="hl" data-i="0">hi</mark> now.<pre><code>x</code></pre><div data-note-ui=""><button>Run</button></div>';
     expect(sentenceOfMark(li.querySelector("mark")!)).toBe("Say hi now.");
   });
 

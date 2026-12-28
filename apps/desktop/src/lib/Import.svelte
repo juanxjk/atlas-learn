@@ -20,7 +20,13 @@
     topic = null,
     topics = [],
     scope = null,
-  }: { done: () => void; openTopic: (id: number) => void; topic?: number | null; topics?: Topic[]; scope?: "challenges" | null } = $props();
+  }: {
+    done: () => void;
+    openTopic: (id: number) => void;
+    topic?: number | null;
+    topics?: Topic[];
+    scope?: "challenges" | null;
+  } = $props();
 
   let json = $state("");
   /** The check on show, and the exact text it is of. */
@@ -106,7 +112,12 @@
     changed = "";
     unsaved.importing = true;
     try {
-      const result = await api.importContent(text, found.levels.some((level) => level.new), replace, found.seal);
+      const result = await api.importContent(
+        text,
+        found.levels.some((level) => level.new),
+        replace,
+        found.seal,
+      );
       // The topics still changed, so the workspace is told.
       if (gone) return done();
       unsaved.importing = false;
@@ -147,7 +158,7 @@
     event.preventDefault();
     // A held key, a composition and a panel already open ask for nothing more. It never imports.
     if (event.repeat || event.isComposing || checked?.text === json) return;
-    check();
+    void check();
   }
 
   const focus = (node: HTMLElement) => node.focus();
@@ -170,14 +181,31 @@
       rows="10"
       spellcheck="false"
       placeholder={t("import.paste")}
-      aria-describedby="import-paste-hint"
-    ></textarea>
+      aria-describedby="import-paste-hint"></textarea>
   </label>
   <p class="m-0 text-muted" id="import-paste-hint">{t("import.pasteHint")}</p>
-  <input class="sr-only" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true" bind:this={picker} onchange={load} />
+  <input
+    class="sr-only"
+    type="file"
+    accept=".json,application/json"
+    tabindex="-1"
+    aria-hidden="true"
+    bind:this={picker}
+    onchange={load}
+  />
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <button type="button" class="btn" onclick={() => picker.click()}><FileUp size={16} aria-hidden="true" /> {t("import.chooseFile")}</button>
-    <button type="button" class="btn-primary" disabled={busy || !json.trim() || checked?.text === json} title={t("import.checkKeys")} aria-keyshortcuts="Meta+Enter Control+Enter" onclick={check}>
+    <button type="button" class="btn" onclick={() => picker.click()}>
+      <FileUp size={16} aria-hidden="true" />
+      {t("import.chooseFile")}
+    </button>
+    <button
+      type="button"
+      class="btn-primary"
+      disabled={busy || !json.trim() || checked?.text === json}
+      title={t("import.checkKeys")}
+      aria-keyshortcuts="Meta+Enter Control+Enter"
+      onclick={check}
+    >
       {t("import.check")}
     </button>
   </div>
@@ -186,7 +214,9 @@
   {#if problem}
     <div class="text-bad [overflow-wrap:anywhere]" role="alert">
       <p class="m-0">{problem.message}</p>
-      <ul class="m-0">{#each problem.details as line}<li><bdi>{shownText(line, 300)}</bdi></li>{/each}</ul>
+      <ul class="m-0">
+        {#each problem.details as line}<li><bdi>{shownText(line, 300)}</bdi></li>{/each}
+      </ul>
     </div>
     {#if problem.fix}{#key problem}<FixRequest text={problem.fix} />{/key}{/if}
     <div class="actions m-0"><button type="button" class="btn" onclick={edit}>{t("import.edit")}</button></div>
@@ -205,7 +235,9 @@
       </p>
       <div class="actions">
         <button type="button" class="btn" onclick={edit}>{t("import.another")}</button>
-        <button type="button" class="btn-primary" onclick={() => openTopic(report!.topic_id)}>{t("import.openTopic")}</button>
+        <button type="button" class="btn-primary" onclick={() => openTopic(report!.topic_id)}>
+          {t("import.openTopic")}
+        </button>
       </div>
     </section>
   {/if}

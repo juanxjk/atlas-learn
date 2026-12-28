@@ -8,7 +8,9 @@ import Trash from "./Trash.svelte";
 let held: TrashEntry[] = [];
 const api = {
   listTrash: vi.fn(async () => held),
-  restoreEntry: vi.fn(async (_entry: number, _to: Destination): Promise<Restored> => ({ outcome: "needs_destination" })),
+  restoreEntry: vi.fn(async (_entry: number, _to: Destination): Promise<Restored> => ({
+    outcome: "needs_destination",
+  })),
   purgeEntries: vi.fn(async (_entries: number[]) => [5]),
 };
 vi.mock("./context", () => ({ useApi: () => api }));
@@ -18,7 +20,16 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 const mounted: ReturnType<typeof mount>[] = [];
-const entry = (over: Partial<TrashEntry>): TrashEntry => ({ id: 1, at: 0, kind: "card", title: "t", path: ["A"], items: 0, subtopics: 0, ...over });
+const entry = (over: Partial<TrashEntry>): TrashEntry => ({
+  id: 1,
+  at: 0,
+  kind: "card",
+  title: "t",
+  path: ["A"],
+  items: 0,
+  subtopics: 0,
+  ...over,
+});
 
 beforeEach(() => {
   api.purgeEntries.mockClear();
@@ -37,7 +48,8 @@ async function open(list: TrashEntry[]) {
   flushSync();
   return target;
 }
-const button = (target: HTMLElement, text: string) => [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === text)!;
+const button = (target: HTMLElement, text: string) =>
+  [...target.querySelectorAll("button")].find((b) => b.textContent?.trim() === text)!;
 
 describe("the Trash screen", () => {
   it("shows titles and topic names as text, never as markup", async () => {
@@ -71,7 +83,10 @@ describe("the Trash screen", () => {
 
   it("closes the question on Cancel and on Escape without deleting", async () => {
     const target = await open([entry({})]);
-    for (const close of [() => button(target, "Cancel").click(), () => target.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }))]) {
+    for (const close of [
+      () => button(target, "Cancel").click(),
+      () => target.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true })),
+    ]) {
       button(target, "Delete permanently").click();
       flushSync();
       close();

@@ -62,9 +62,30 @@
     setTimeout(() => document.getElementById(field)?.focus(), 50);
   }
 
-  type View = "browse" | "drill" | "exam" | "import" | "run" | "challenges" | "help" | "profiles" | "settings" | "tools" | "words" | "trash";
+  type View =
+    | "browse"
+    | "drill"
+    | "exam"
+    | "import"
+    | "run"
+    | "challenges"
+    | "help"
+    | "profiles"
+    | "settings"
+    | "tools"
+    | "words"
+    | "trash";
   /** Screens that belong to no topic. */
-  const standalone = (v: View) => v === "import" || v === "run" || v === "challenges" || v === "help" || v === "profiles" || v === "settings" || v === "tools" || v === "words" || v === "trash";
+  const standalone = (v: View) =>
+    v === "import" ||
+    v === "run" ||
+    v === "challenges" ||
+    v === "help" ||
+    v === "profiles" ||
+    v === "settings" ||
+    v === "tools" ||
+    v === "words" ||
+    v === "trash";
 
   // One workspace per profile: App remounts it, so nothing carries over.
   let { profile }: { profile: string } = $props();
@@ -105,7 +126,7 @@
       error = failure(e).message;
     }
   }
-  refresh();
+  void refresh();
   // A topic chosen from the picker, a link or a new subtopic is never left hidden inside a folded one.
   // Only a change in where the topic sits reopens its parents, so folding one by hand sticks across refreshes.
   let above = $derived(selected === null ? "" : ancestors(topics, selected).join(","));
@@ -114,7 +135,7 @@
     untrack(() => reveal(ids));
   });
   // An agent may add content while the app is open: read the topics and their counts again.
-  onMount(() => listenForOutsideWrites(refresh));
+  onMount(() => listenForOutsideWrites(() => void refresh()));
 
   let addingTop = $state(false);
   let newTopicButton: HTMLButtonElement;
@@ -148,14 +169,17 @@
   let removals = $state(0);
 
   /** Whether `id` is the open topic or one inside it, so its content shows there. */
-  const within = (id: number) =>
-    selected !== null && (selected === id || ancestors(topics, id).includes(selected));
+  const within = (id: number) => selected !== null && (selected === id || ancestors(topics, id).includes(selected));
 
   /** Whether the open topic is `id` or one inside it, so removing `id` can take it away. */
-  const takesOpen = (id: number) =>
-    selected !== null && (selected === id || ancestors(topics, selected).includes(id));
+  const takesOpen = (id: number) => selected !== null && (selected === id || ancestors(topics, selected).includes(id));
 
-  async function changed(id: number | null, message: string, trashed: number | undefined, of: { mode: "move" | "merge" | "delete"; topic: Topic; left: boolean }) {
+  async function changed(
+    id: number | null,
+    message: string,
+    trashed: number | undefined,
+    of: { mode: "move" | "merge" | "delete"; topic: Topic; left: boolean },
+  ) {
     const gone = of.topic.id;
     const mode = of.mode;
     const deleting = mode === "delete";
@@ -171,7 +195,8 @@
     // A deletion that does not take the open topic away leaves it open. So does any change under a running
     // exam that keeps its topic, since opening another one would end the exam.
     const stays =
-      writing || (unsaved.exam ? mode === "move" || !takesOpen(gone) : deleting && selected !== null && !takesOpen(gone));
+      writing ||
+      (unsaved.exam ? mode === "move" || !takesOpen(gone) : deleting && selected !== null && !takesOpen(gone));
     if (!stays) selected = id;
     if (deleting) {
       removals += 1;
@@ -224,7 +249,7 @@
         notice = "";
         undoable = null;
       }
-      refresh();
+      void refresh();
     });
   }
 
@@ -235,7 +260,7 @@
       importTopic = null;
       importScope = null;
       view = "import";
-      refresh();
+      void refresh();
     });
   }
 
@@ -247,7 +272,7 @@
       importTopic = id;
       importScope = null;
       view = "import";
-      refresh();
+      void refresh();
     });
   }
 
@@ -258,7 +283,7 @@
       importTopic = null;
       importScope = "challenges";
       view = "import";
-      refresh();
+      void refresh();
     });
   }
 
@@ -274,7 +299,7 @@
       notice = "";
       view = "challenges";
       challenge = id;
-      refresh();
+      void refresh();
     });
   }
 
@@ -316,7 +341,8 @@
     add("setting-theme", t("theme.label"), () => openSetting("setting-theme"), t("workspace.settings"));
     add("setting-language", t("language.label"), () => openSetting("setting-language"), t("workspace.settings"));
     add("profiles", t("profile.manage"), () => open("profiles"));
-    for (const topic of flatten(topics)) add(`topic-${topic.id}`, t("picker.goTo", { name: topic.path }), () => select(topic.id));
+    for (const topic of flatten(topics))
+      add(`topic-${topic.id}`, t("picker.goTo", { name: topic.path }), () => select(topic.id));
     return list;
   });
 
@@ -331,7 +357,7 @@
       notice = "";
       scratchCode = code;
       view = "run";
-      refresh();
+      void refresh();
     });
   }
 
@@ -354,7 +380,7 @@
       notice = "";
       selected = id;
       view = next;
-      refresh();
+      void refresh();
     });
   }
 
@@ -371,7 +397,9 @@
 <svelte:window onkeydowncapture={onkey} />
 
 <div class="layout grid h-screen grid-cols-[clamp(200px,26vw,280px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]">
-  <aside class="flex min-h-0 flex-col gap-2 overflow-hidden border-r border-line bg-side px-2.5 py-3 min-[820px]:p-4 [&>:not(.tree)]:flex-none">
+  <aside
+    class="flex min-h-0 flex-col gap-2 overflow-hidden border-r border-line bg-side px-2.5 py-3 min-[820px]:p-4 [&>:not(.tree)]:flex-none"
+  >
     <div class="flex items-center gap-2">
       <img src="/logo.svg" alt="" width="28" height="28" class="size-7 flex-none" />
       <h1 class="m-0 text-[1.05rem] font-bold">Atlas Learn</h1>
@@ -381,37 +409,92 @@
         title={t("picker.openKeys", { keys: mac ? "Cmd+K" : "Ctrl+K" })}
         aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
         onclick={() => (picking = true)}
-      ><Search size={16} /></button>
+      >
+        <Search size={16} />
+      </button>
     </div>
     <ProfileSwitcher manage={() => open("profiles")} managing={view === "profiles"} />
     <div class="mt-2 flex items-center justify-between">
       <h2 class="m-0 text-xs font-semibold uppercase tracking-wider text-muted">{t("workspace.topics")}</h2>
-      <button bind:this={newTopicButton} class="icon-btn" aria-label={t("workspace.newTopic")} title={t("workspace.newTopic")} onclick={() => (addingTop = true)}><Plus size={16} /></button>
+      <button
+        bind:this={newTopicButton}
+        class="icon-btn"
+        aria-label={t("workspace.newTopic")}
+        title={t("workspace.newTopic")}
+        onclick={() => (addingTop = true)}
+      >
+        <Plus size={16} />
+      </button>
     </div>
     {#if addingTop}
       <NewTopicForm label={t("workspace.newTopic")} save={addTopic} cancel={cancelTop} />
     {/if}
     <TopicTree {topics} selected={standalone(view) ? null : selected} {select} changed={refresh} {act} go={goTo} />
-    <button class="nav-item" aria-current={inTools} onclick={() => open("tools")}><Wrench size={16} /> {t("workspace.tools")}</button>
-    <button class="nav-item" aria-current={view === "import"} onclick={openImport}><Upload size={16} /> {t("workspace.import")}</button>
+    <button class="nav-item" aria-current={inTools} onclick={() => open("tools")}>
+      <Wrench size={16} />
+      {t("workspace.tools")}
+    </button>
+    <button class="nav-item" aria-current={view === "import"} onclick={openImport}>
+      <Upload size={16} />
+      {t("workspace.import")}
+    </button>
     <div class="flex flex-wrap items-center justify-between gap-1">
       <div class="flex items-center gap-1.5">
-        <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "help"} onclick={() => open("help")}><LifeBuoy size={14} /> {t("workspace.help")}</button>
+        <button
+          class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent"
+          aria-current={view === "help"}
+          onclick={() => open("help")}
+        >
+          <LifeBuoy size={14} />
+          {t("workspace.help")}
+        </button>
         {#if version}<span class="text-xs text-muted" title={t("workspace.version", { version })}>v{version}</span>{/if}
       </div>
-      <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "trash"} onclick={() => open("trash")}><Trash2 size={14} /> {t("workspace.trash")}</button>
-      <button class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent" aria-current={view === "settings"} onclick={() => openSettings("general")}><SettingsIcon size={14} /> {t("workspace.settings")}</button>
+      <button
+        class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent"
+        aria-current={view === "trash"}
+        onclick={() => open("trash")}
+      >
+        <Trash2 size={14} />
+        {t("workspace.trash")}
+      </button>
+      <button
+        class="flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-[.8rem] text-muted hover:text-accent aria-[current=true]:text-accent"
+        aria-current={view === "settings"}
+        onclick={() => openSettings("general")}
+      >
+        <SettingsIcon size={14} />
+        {t("workspace.settings")}
+      </button>
     </div>
   </aside>
 
   <main class="min-w-0 overflow-auto px-4 pb-8 pt-3 min-[820px]:px-8 min-[820px]:pb-12 min-[820px]:pt-4">
     {#if unsaved.pending}
       {@const importing = unsaved.importing && !unsaved.dirty}
-      <div class="panel confirm sticky top-0 z-10 flex items-center justify-between gap-3 border-bad" role="alertdialog" aria-label={t(unsaved.exam ? "unsaved.examLabel" : "unsaved.label")}>
-        <span>{t(unsaved.exam ? "unsaved.exam" : importing ? "unsaved.importing" : unsaved.pasted && !unsaved.dirty ? "unsaved.pasted" : "unsaved.question")}</span>
+      <div
+        class="panel confirm sticky top-0 z-10 flex items-center justify-between gap-3 border-bad"
+        role="alertdialog"
+        aria-label={t(unsaved.exam ? "unsaved.examLabel" : "unsaved.label")}
+      >
+        <span>
+          {t(
+            unsaved.exam
+              ? "unsaved.exam"
+              : importing
+                ? "unsaved.importing"
+                : unsaved.pasted && !unsaved.dirty
+                  ? "unsaved.pasted"
+                  : "unsaved.question",
+          )}
+        </span>
         <div class="flex shrink-0 items-center gap-2">
-          <button class="btn" onclick={() => (unsaved.pending = null)}>{t(unsaved.exam ? "unsaved.stayExam" : importing ? "unsaved.stay" : "unsaved.keep")}</button>
-          <button class="btn-primary" onclick={discard}>{t(unsaved.exam ? "unsaved.leaveExam" : importing ? "unsaved.leave" : "unsaved.discard")}</button>
+          <button class="btn" onclick={() => (unsaved.pending = null)}>
+            {t(unsaved.exam ? "unsaved.stayExam" : importing ? "unsaved.stay" : "unsaved.keep")}
+          </button>
+          <button class="btn-primary" onclick={discard}>
+            {t(unsaved.exam ? "unsaved.leaveExam" : importing ? "unsaved.leave" : "unsaved.discard")}
+          </button>
         </div>
       </div>
     {/if}
@@ -455,19 +538,43 @@
         <div>
           <h2>{current.name}</h2>
           {#if current.notes + current.cards + current.questions}
-            <small class="text-muted">{t("workspace.learned", { learned: current.learned, total: current.notes + current.cards + current.questions })}</small>
+            <small class="text-muted">
+              {t("workspace.learned", {
+                learned: current.learned,
+                total: current.notes + current.cards + current.questions,
+              })}
+            </small>
           {/if}
         </div>
         <nav class="flex items-center gap-2">
-          <button class="btn" class:active={view === "browse"} onclick={() => open("browse")}><BookOpen size={16} /> {t("workspace.browse")}</button>
-          <button class="btn" class:active={view === "drill"} onclick={() => open("drill")}><Repeat size={16} /> {t("workspace.drill", { due: current.due })}</button>
-          <button class="btn" class:active={view === "exam"} onclick={() => open("exam")}><GraduationCap size={16} /> {t("workspace.exam")}</button>
-          <button class="btn" onclick={() => importInto(current.id)}><Upload size={16} /> {t("workspace.import")}</button>
+          <button class="btn" class:active={view === "browse"} onclick={() => open("browse")}>
+            <BookOpen size={16} />
+            {t("workspace.browse")}
+          </button>
+          <button class="btn" class:active={view === "drill"} onclick={() => open("drill")}>
+            <Repeat size={16} />
+            {t("workspace.drill", { due: current.due })}
+          </button>
+          <button class="btn" class:active={view === "exam"} onclick={() => open("exam")}>
+            <GraduationCap size={16} />
+            {t("workspace.exam")}
+          </button>
+          <button class="btn" onclick={() => importInto(current.id)}>
+            <Upload size={16} />
+            {t("workspace.import")}
+          </button>
         </nav>
       </header>
       {#key `${view}:${current.id}:${view === "browse" ? reloads : 0}`}
         {#if view === "browse"}
-          <Browse topic={current.id} done={refresh} openChallenge={challenges} focus={focusItem} focusDone={() => (focusItem = null)} {openScratchpad} />
+          <Browse
+            topic={current.id}
+            done={refresh}
+            openChallenge={challenges}
+            focus={focusItem}
+            focusDone={() => (focusItem = null)}
+            {openScratchpad}
+          />
         {:else if view === "drill"}
           <Drill topic={current.id} done={refresh} />
         {:else}
