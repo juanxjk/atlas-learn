@@ -22,13 +22,13 @@ The first release. It is an alpha: expect bugs and changes.
 - Highlights written into your notes, with colors and comments; mark words to learn or known and turn them into cards.
 - Videos in notes from YouTube, Vimeo, Rumble and Dailymotion (which opens in your browser), with YouTube transcripts on request.
 - Video titles and pictures load from the video's site by themselves; you can turn this off in Settings, Privacy.
-- Drawings made offline with the built-in Excalidraw editor, including editable diagrams from Mermaid text.
+- Drawings made offline with the built-in Excalidraw editor, which turns Mermaid flowcharts and sequence diagrams into shapes.
 - A Lua and JavaScript scratchpad, code saved in topics with up to 20 files, ready-made examples, and code blocks you run from a note.
 - 31 coding challenges in Lua and JavaScript, with hidden tests and timing. You pick which ones to add, and can get new ones from your AI.
 - Scripts run only when you ask, with time and memory limits and no file or network functions. This is not a full sandbox.
-- Code from someone else, such as a shared study or an AI agent, asks you to read it before it runs.
+- A shared study's or an AI agent's code asks you to read it first. Restored backups and added profile folders are trusted like yours.
 - Import from your own AI agent by copy and paste or a file, with instructions written for you, checked before anything is saved (5 MB at most).
-- AI agents that support MCP can read, search and add content. You can undo their imports; writing starts off in every new profile.
+- AI agents that support MCP can search and add notes, cards, questions and challenges. You can undo that; writing starts off.
 - Share your notes, cards, questions, challenges, code and drawings as a public GitHub repository, or import someone else's study as a new profile.
 - Separate profiles, each a folder you can keep anywhere. They have no passwords.
 - Back up a profile to a zip file or folder and restore it as a new profile. Backups are not encrypted; restore only ones you trust.

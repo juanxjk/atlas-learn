@@ -40,4 +40,4 @@
 - Un archivo que mezcla tipos de salto de línea se abre en solo lectura y se guarda sin cambios.
 - Bajo el editor ves el lenguaje, la línea y la columna, el tamaño y un interruptor **Ajustar líneas**. Pulsa Cmd o Ctrl con + o - dentro del editor para cambiar el tamaño del texto, o con 0 para restablecerlo. Con varios archivos, `Ctrl+PageUp` y `Ctrl+PageDown` pasan de uno a otro.
 - Pulsa Cmd o Ctrl + F dentro del editor para buscar, y Tab para sangrar. Para salir del editor con el teclado, pulsa Esc y después Tab.
-- Mientras escribes, el editor cierra paréntesis y comillas y sugiere palabras.
+- Mientras escribes, el editor cierra paréntesis, corchetes, llaves y comillas y sugiere palabras.

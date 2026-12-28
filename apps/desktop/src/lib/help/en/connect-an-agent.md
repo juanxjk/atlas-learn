@@ -14,7 +14,7 @@ The entry connects the agent to the profile that was open when you copied it. If
 ## Stay in control
 
 - Under **What agents may do in this profile**, turn off reading, writing or both. The change applies from the agent's next request.
-- Every new profile starts with writing off, the first one too. Profiles you already had keep their setting.
+- Every new profile starts with writing off, the first one too.
 - The app calls no AI, but an agent may send what it reads from your topics to its own AI service.
 - A challenge an agent adds contains code. Nothing runs when it is added: before you run it, read the code and tick that you did.
 - Agents cannot delete anything. An agent that imports an item again with the same key can replace it, even one you added yourself.

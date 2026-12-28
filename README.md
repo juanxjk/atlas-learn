@@ -22,7 +22,7 @@ Atlas Learn is an open-source desktop app that keeps your study material in one 
 - **Profiles**, each a folder you can keep anywhere, such as another disk. They keep things tidy but are not private: there are no passwords. You can back one up to a zip file or folder and restore it.
 - **Example studies** to start with: math, programming, and reading in English and Spanish.
 
-Scripts run on your computer, only when you ask. They get no file or network functions, but this is not a full sandbox. Code from someone else, such as a shared study or an AI agent, never runs on import, and the app asks you to read it before you run it. Only run code you understand.
+Scripts run on your computer, only when you ask. They get no file or network functions, but this is not a full sandbox. Code from someone else, such as a shared study or an AI agent, never runs on import, and the app asks you to read it before you run it. A restored backup or an added profile folder is trusted like your own, so use only ones you trust. Only run code you understand.
 
 See the [roadmap](ROADMAP.md) for what comes next and the [changelog](CHANGELOG.md) for what changed.
 
