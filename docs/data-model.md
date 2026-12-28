@@ -27,7 +27,7 @@
 
 ## Editing
 
-Items can be edited in the app, through the same validation as imports. Notes have a Markdown editor with a live preview. An edit, or an update by `key`, keeps the schedule. Planned: a "reset progress" action.
+Items can be edited in the app, through the same validation as imports. Notes have a Markdown editor with Edit and Preview tabs. An edit, or an update by `key`, keeps the schedule. Planned: a "reset progress" action.
 
 ## Highlights
 

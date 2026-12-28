@@ -10,7 +10,7 @@ Los botones sobre el texto añaden **Negrita**, **Cursiva**, **Encabezado**, **L
 
 ## Dejar el título vacío
 
-Puedes omitir el título. La nota se llamará como la primera línea de su texto, o "Nota sin título" si no tiene texto. Puedes cambiar el título después.
+Puedes omitir el título, pero la nota necesita algo de texto para guardarse. La nota se llamará como la primera línea de su texto, o "Nota sin título" si ninguna línea sirve de nombre, por ejemplo cuando el texto es solo un bloque de código. Puedes cambiar el título después.
 
 ## Editar y previsualizar
 
