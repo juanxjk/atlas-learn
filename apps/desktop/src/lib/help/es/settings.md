@@ -19,5 +19,6 @@ Elige **Ajustes** en la parte inferior de la barra lateral. Tiene tres pestañas
 ## Acerca de
 
 - Ve la versión de la app, su autor, la dirección del código fuente y su licencia. **Abrir** muestra una dirección en tu navegador.
-- La app está en una etapa temprana: espera errores y cambios, también en tus datos guardados, y conserva un respaldo.
+- Una versión publicada es beta: espera errores. Tus datos se conservan, y cada nueva versión migra los datos de las versiones publicadas antes. Conserva un respaldo.
+- Una compilación de desarrollo (su versión tiene un `+`) es alfa: puede cambiar o dañar tus datos.
 - La lista de licencias muestra lo que la app usa y que hicieron otras personas. Usa **Buscar por nombre o licencia** para encontrar una, o elige **Mostrar los textos de las licencias** para leerlos.

@@ -593,9 +593,10 @@ export const ptBR: Record<Entry, string> = {
   "about.unavailable": "indisponível",
   "about.tagline":
     "Um app de desktop de código aberto para estudar com notas, cartões rápidos e questões de múltipla escolha.",
-  "about.alphaTitle": "Fase alfa.",
-  "about.alpha":
-    "O Atlas Learn está inacabado. Espere bugs e mudanças incompatíveis, inclusive nos seus dados salvos, e não confie nele para nada que você não possa perder.",
+  "about.betaTitle": "Fase beta.",
+  "about.beta": "Espere bugs. Seus dados são mantidos: cada nova versão migra os dados das versões lançadas antes.",
+  "about.alphaTitle": "Alfa: versão de desenvolvimento.",
+  "about.alpha": "Esta versão tem mudanças ainda não lançadas. Espere bugs: ela pode alterar ou corromper seus dados.",
   "about.author": "Autor",
   "about.source": "Código-fonte",
   "about.license": "Licença",

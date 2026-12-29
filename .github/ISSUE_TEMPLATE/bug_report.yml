@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Atlas Learn is an early prototype, so bugs are expected.
+        Thanks for reporting. Atlas Learn is in beta, so bugs are expected.
         Please do not paste private study material or secrets (such as API tokens) into this form.
   - type: textarea
     id: what-happened

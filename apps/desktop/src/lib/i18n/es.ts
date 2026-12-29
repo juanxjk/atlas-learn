@@ -592,9 +592,11 @@ export const es: Record<Entry, string> = {
   "about.unavailable": "no disponible",
   "about.tagline":
     "Una app de escritorio de código abierto para estudiar con notas, tarjetas rápidas y preguntas de opción múltiple.",
-  "about.alphaTitle": "Fase alfa.",
-  "about.alpha":
-    "Atlas Learn no está terminada. Espera errores y cambios que rompan la compatibilidad, incluso en tus datos guardados, y no confíes en ella para nada que no puedas perder.",
+  "about.betaTitle": "Fase beta.",
+  "about.beta":
+    "Espera errores. Tus datos se conservan: cada nueva versión migra los datos de las versiones publicadas antes.",
+  "about.alphaTitle": "Alfa: compilación de desarrollo.",
+  "about.alpha": "Esta compilación tiene cambios aún no publicados. Espera errores: puede cambiar o dañar tus datos.",
   "about.author": "Autor",
   "about.source": "Código fuente",
   "about.license": "Licencia",

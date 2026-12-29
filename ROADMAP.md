@@ -1,6 +1,6 @@
 # Roadmap
 
-The main features of Atlas Learn, those it has and those still to come. It is an alpha: plans can change, and there are no dates.
+The main features of Atlas Learn, those it has and those still to come. It is in beta: plans can change, and there are no dates.
 
 Version 0.1 lists its tasks, checked and open. Version 0.2 and Later list only open ones; other finished tasks are under their area. Tasks under Later are not tied to a version: they will arrive over several releases.
 
