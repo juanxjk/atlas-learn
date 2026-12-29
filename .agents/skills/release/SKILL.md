@@ -1,6 +1,6 @@
 ---
 name: release
-description: Release Atlas Learn to main, bump the version and build installers. Use when asked to release, tag or publish a version, merge dev into main, change the version number or its copies, or build the Linux, Windows or macOS installers.
+description: Release Atlas Learn to main, bump the version and build installers. Use when asked to release, tag or publish a version, make a patch or hotfix release, create or use a release/* branch, merge dev into main, change the version number or its copies, or build the Linux, Windows or macOS installers.
 ---
 
 # Release
@@ -10,22 +10,40 @@ How the version is stored and shown is in `docs/development.md` ("Version"). Rel
 ## Always
 
 - `VERSION` at the repository root is the only place the number is set: plain `M.m.p`, never a build id. `Cargo.toml`, `Cargo.lock`, `apps/desktop/package.json` and `tauri.conf.json` are copies, kept in step by `node scripts/version.mjs sync` and checked by `pnpm test`.
-- Never write the commit into a tracked file. Bump only when releasing to `main`.
-- A release reaches `main` only through a full pull request from `dev` (step 6): never merge or push to `main` directly. The only exception is creating `main` on GitHub before the first release (step 1).
+- Never write the commit into a tracked file. Bump only when releasing.
+- A release reaches `main` only through a full pull request (step 6), from `dev` or from a release branch: never merge or push to `main` directly. The only exception is creating `main` on GitHub before the first release (step 1).
 - Every commit is signed (`semantic-commit`), and so is the tag.
 - Agents never push, a branch or a tag: where a step pushes, the user does it.
+- One release at a time. If a patch is needed while a release PR from `dev` is open, ask the user which goes first.
+
+## Which branch to release from
+
+The deciding test: **does `dev` hold work for the next minor?**
+
+- **No:** release from `dev`, a patch such as `v0.1.1` too.
+- **Yes:** the next minor (`v0.2.0`) is released from `dev`; a patch goes from `release/vM.m` (`release/v0.1`), see "Patch from a release branch".
+
+To check, look at what `dev` has since the last release (here `v0.1.0`); work on unmerged branches does not count. The answer is yes if any of these shows a new feature, a breaking change or a changed schema or format:
+
+- `git log --oneline --no-merges v0.1.0..dev`: `feat` commits, or `!` after the type.
+- `[Unreleased]` in `CHANGELOG.md` on `dev`: `Added` entries.
+- `git diff v0.1.0 dev -- ROADMAP.md`: boxes ticked under the next minor.
+- `git diff --stat v0.1.0 dev -- crates/core/migrations crates/core/src/db.rs crates/core/src/app_db.rs crates/core/src/format.rs`: open what is listed.
+
+Fixes, docs, tests and internal work are not next-minor work. If it is not clear, ask the user.
 
 ## Checklist
 
-In this order.
+In this order. It is written for a release from `dev`; "Patch from a release branch" says what differs there.
 
 1. **Ready.**
    - The user has private vulnerability reporting enabled on GitHub (`SECURITY.md` relies on it): `gh api repos/{owner}/{repo}/private-vulnerability-reporting` shows `"enabled": true`.
    - Every commit to be released is signed, pushed ones included. This prints nothing: `git rev-list main..dev | while read c; do git cat-file commit $c | sed '/^$/q' | grep -q '^gpgsig' || echo "unsigned: $c"; done`
+   - Every earlier patch is back in `dev`. After `git fetch origin`, this prints nothing: `git log --oneline --no-merges dev..origin/main`. If it prints a commit, do "Copy it back to `dev`" first. For a release from `dev`, run it for each `release/*` branch too: a fix there with no tag yet would be missing from this release, so ask the user whether that patch goes first.
    - `main` is on GitHub. If it is not there yet (before the first release), the user pushes the existing local `main` once; this only creates the branch, with nothing to release on it.
 2. **Help.** Every `Added` or `Changed` entry in `CHANGELOG.md` since the last tag (all of them before the first) maps to a help article or to an `n/a` in a plan; a user-facing entry cannot be `n/a`.
 3. **Version and changelog**, on a `chore/release-vX.Y.Z` branch from `dev`.
-   - `node scripts/version.mjs bump patch|minor|major|X.Y.Z`. Before 1.0 a breaking change bumps the minor, anything else the patch; either way released data is migrated. The first release keeps the number already in `VERSION`.
+   - `node scripts/version.mjs bump patch|minor|major|X.Y.Z`. Before 1.0 next-minor work (above) bumps the minor, anything else the patch; either way released data is migrated. The first release keeps the number already in `VERSION`.
    - Rotate `[Unreleased]` in `CHANGELOG.md` and commit both as `chore: release vX.Y.Z`.
    - First release: also remove the "no release yet" wording in `README.md`, `SECURITY.md` and `CHANGELOG.md`.
    - First release: its changelog section has only `Added`, saying what the app does for users; no `Changed`, `Fixed` or other list, since nothing earlier was released.
@@ -40,6 +58,27 @@ In this order.
 7. **Tag** the merge commit on `main`: after `git fetch origin`, `git tag -s vX.Y.Z -m vX.Y.Z origin/main`, then `git tag -v vX.Y.Z`. The user pushes the tag.
 8. **Build** the installers on the tag (below) and check that the artifact names have no `+<commit>`.
 9. **GitHub release** for the tag, made by the user: attach every installer and every `SHA256SUMS-<system>.txt`.
+
+## Patch from a release branch
+
+`release/vM.m` is a public, long-lived branch for the patches of one minor. Follow the skills as they are on `dev`: the copies on the release branch are as old as its tag.
+
+1. **Branch.** Ask the user before creating one, and only when the first patch needs it: `git branch release/v0.1 v0.1.0`, from the newest tag of that minor. Its worktree is `worktrees/release-v0.1`. If the branch exists, first bring it up to that tag there: `git merge --ff-only v0.1.1`.
+2. **Fixes.** Each on its own branch: `git worktree add -b fix/<topic> worktrees/fix-<topic> release/v0.1`. Land it on the release branch with `land-on-dev`, or with a PR based on it (`create-pr`). Copy a fix that is already on `dev` with `git cherry-pick -x <commit>`. Changelog entries go under `[Unreleased]`, as always. Nothing but fixes lands here.
+3. **Release.** Follow the checklist with `release/v0.1` in place of `dev`, except in step 1's check that earlier patches are back in `dev`, which stays as written. So `chore/release-vX.Y.Z` (bump, changelog, new fixtures) starts from it and lands on it, and the full PR is `gh pr create --base main --head release/v0.1`. The user pushes the branch, merges the PR and keeps the branch.
+4. **Copy it back to `dev`** right after the tag, so no fix is lost and the next PR from `dev` does not conflict. Merge the tag instead of picking commits: on a `chore/merge-vX.Y.Z` branch from `dev`, `git merge --no-ff vX.Y.Z -m "chore: merge vX.Y.Z into dev"`, then `land-on-dev`. Conflicts to expect:
+   - `VERSION` and its copies: keep the higher number in `VERSION` and `dev`'s side of the copies, then run `node scripts/version.mjs sync`. If the patch updated a dependency, update it again here.
+   - `CHANGELOG.md`: keep both sides. `[Unreleased]` stays first, without the entries the patch already lists; released sections follow, highest version first.
+   - Anything else: stop and show the user. If `dev` no longer has the broken code its side can stay, once you checked that the bug is gone there.
+
+**Data and formats.** A patch from a release branch changes nothing the compatibility rule in `AGENTS.md` covers (schema, stored JSON, import format, MCP tools and the rest). `dev` may already use the next schema number for another shape, and two shapes with one number damage data. If a fix cannot do without such a change, stop and ask the user: the patch then takes the next number with its own migration, and the unreleased migrations on `dev` are renumbered to start from it.
+
+**An older minor**, when `main` already has a newer one (`git show origin/main:VERSION`), is not patched by default: only the latest release gets fixes (`SECURITY.md`). If the user asks for it anyway:
+
+- `main` never goes back, so there is no PR to `main`. The full PR goes from `chore/release-vX.Y.Z` to `release/vM.m`, and step 7 tags its merge commit there (`origin/release/vM.m`).
+- Release the fix for the latest version first, so updating never brings the bug back.
+- No data or format change at all: the newer release could not read it.
+- The user leaves "Set as the latest release" off on GitHub. Copy the patch back to `dev` as above.
 
 ## Installers
 

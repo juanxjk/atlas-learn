@@ -20,7 +20,7 @@
 
 ## Checklist
 
-- [ ] Branch is based on `dev` and the PR targets `dev`
+- [ ] Branch is based on `dev` and the PR targets `dev` (for a patch release fix, its `release/*` branch)
 - [ ] Commits follow [Conventional Commits](https://www.conventionalcommits.org), one logical change each
 - [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass
 - [ ] `pnpm format:check`, `pnpm lint`, `pnpm knip`, `pnpm check`, `pnpm test` and `pnpm build` pass (in `apps/desktop`)
