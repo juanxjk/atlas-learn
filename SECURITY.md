@@ -8,7 +8,7 @@ Atlas Learn is in beta. Only the latest release gets fixes; they reach you with 
 
 Please report it in private, with GitHub's private vulnerability reporting: open the repository's **Security** tab and choose **Report a vulnerability**.
 
-If that button is not there, open a bug report that only says you have a security problem to report and asks for a private way to send it. Write only "private report" in the fields the form requires, and no details.
+If that button is not there, open a bug report that only says you have a security problem to report and asks for a private way to send it. Write only "private report" in the required text fields, pick any operating system, and give no details.
 
 Say what you did, what happened, the version (Settings, About) and your operating system. Do not send your own study material or secrets.
 
