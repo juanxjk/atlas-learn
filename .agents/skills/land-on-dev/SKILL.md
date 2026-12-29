@@ -50,10 +50,10 @@ A green feature branch does not prove the merge is green. If anything fails, fix
 
 ## 4. Afterwards
 
-- Do not push unless the user asks. Pushing `dev` starts CI on GitHub. Never push `documentation` or `plans-*`.
+- Do not push unless the user asks. Pushing `dev` starts CI on GitHub. Never push `documentation`, `plans-*` or `backlog`.
 - Update the plan's gates: in `worktrees/plans-<topic>/plans/<topic>.md`, tick the merge gate and commit `docs(plan): tick merge gate` there. If this was the last code branch of the plan and every item and gate except the digest is ticked, run the `digest-plan` skill (it archives the plan on `documentation` and removes the plan branch and worktree). Never merge a plan branch into `dev`. If there is no plan branch (for example in a fresh clone), say so and skip this.
 - Run the `sync-documentation` skill, so `code/` on `documentation` equals the new `dev`.
-- After a branch is merged into `dev`, remove its worktree and delete the branch (`git worktree remove worktrees/feat-<topic>`, then `git branch -d <branch>`), only if the worktree is clean and unused: never one another agent is using or that has uncommitted work. Never delete a `release/*` branch, here or on GitHub, even when it looks merged; only its worktree may go, if clean and unused. Leave unmerged branches, `documentation` and `plans-*` alone (plan branches and worktrees are removed by `digest-plan`, not here). A new branch with no commits of its own also looks merged: do not delete one that is still in use.
+- After a branch is merged into `dev`, remove its worktree and delete the branch (`git worktree remove worktrees/feat-<topic>`, then `git branch -d <branch>`), only if the worktree is clean and unused: never one another agent is using or that has uncommitted work. Never delete a `release/*` branch, here or on GitHub, even when it looks merged; only its worktree may go, if clean and unused. Leave unmerged branches, `documentation`, `plans-*` and `backlog` (with its worktree) alone (plan branches and worktrees are removed by `digest-plan`, not here). A new branch with no commits of its own also looks merged: do not delete one that is still in use.
 - Never rewrite pushed history: no rebase, reset or force-push of `dev`, `release/*` or any pushed branch. Undo with `git revert -m 1 <merge>` instead.
 
 Report: the merge commit, the check results, and what was not done (push, cleanup).

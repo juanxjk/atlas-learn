@@ -14,7 +14,7 @@ Every plan has its own branch, `plans-<topic>`, started from the `documentation`
 - Pick a short kebab-case topic, such as `mcp-server`.
 - From the repository root (the main checkout, not another worktree): `git worktree add -b plans-<topic> worktrees/plans-<topic> documentation` (a plan branch starts from `documentation`; if that branch is missing, say so and use `--orphan` instead)
 - Write the plan to `worktrees/plans-<topic>/plans/<topic>.md`, starting from [template.md](template.md). Extra notes go in more `.md` files under `plans/`. Never write the root `plan.md` (it holds another plan and collides on merge). Plan-branch commits change only `.md` files under `plans/`; the branch tree also holds the `code/` copy. Plans never contain tokens or personal data.
-- Commit it there with the `semantic-commit` skill, for example `docs(plan): draft mcp server plan`. Never push a `plans-*` or `documentation` branch.
+- Commit it there with the `semantic-commit` skill, for example `docs(plan): draft mcp server plan`. Never push a `plans-*`, `documentation` or `backlog` branch.
 
 ## 2. Research before writing
 
