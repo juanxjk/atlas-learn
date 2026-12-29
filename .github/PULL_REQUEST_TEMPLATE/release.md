@@ -1,0 +1,55 @@
+<!-- For release pull requests only: `dev` or `release/vM.m` into `main`. How to fill it in: .agents/skills/release/SKILL.md, step 6. Tick only what you checked, and explain an empty box in the notes. Title: "chore: release vX.Y.Z". -->
+
+## Release
+
+<!-- The version, what kind of release it is (first, minor or patch) and the branch it comes from, in 1-3 sentences for users. -->
+
+## Highlights
+
+<!-- 3 to 6 bullets. The full list is the version's section in CHANGELOG.md. -->
+
+-
+
+## Before merging
+
+**Version and changelog**
+
+- [ ] `VERSION` has the new number and `node scripts/version.mjs check` passes
+- [ ] `CHANGELOG.md` has a dated section for this version, and nothing in it is missing or not in this release
+- [ ] Every commit is signed, and every earlier patch is included
+
+**Data from released versions**
+
+- [ ] Data from every released version still opens, with a tested migration for each change to a schema or format (or this is the first release)
+- [ ] The backups made by this version are in the repository as test data, and those of released versions are unchanged
+
+**Checks and installers**
+
+- [ ] All checks pass on the latest commit: Linux, Windows, macOS and the dependency audit
+- [ ] The `build` workflow made the installers for all three systems from the latest commit
+- [ ] Linux: installed, opened and used
+- [ ] Windows: installed, opened and used
+- [ ] macOS: installed, opened and used
+
+**By hand**
+
+- [ ] The main features and everything new were tried in the app, on made-up data
+- [ ] Every new or changed feature has its help article, in all three languages
+- [ ] `pnpm licenses:gen` changes nothing, and new dependencies and assets have allowed licenses
+- [ ] `README.md` and `SECURITY.md` are right for this version, and private vulnerability reporting is on
+
+## What was tested
+
+<!-- The commit, the systems and their versions, what was tried by hand, and what was not tested. -->
+
+## Known problems and notes
+
+<!-- Known problems users will meet, the reason for each empty box, and anything risky. -->
+
+## Merging and after
+
+1. Merge with a **merge commit**, not squash or rebase.
+2. Tag the merge commit `vX.Y.Z`, signed, and push the tag.
+3. Run the `build` workflow on the tag.
+4. Publish the GitHub release for the tag, with every installer and `SHA256SUMS` file.
+5. For a patch from a `release/*` branch, merge the tag back into `dev`.

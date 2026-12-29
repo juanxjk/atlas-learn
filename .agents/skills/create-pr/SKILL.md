@@ -5,11 +5,11 @@ description: Open a pull request for Atlas Learn with the project's fixed templa
 
 # Create a pull request
 
-For contributors and maintainers. The template is `.github/pull_request_template.md`: GitHub fills it in by itself on the web, and this skill fills it in properly from the command line. Commit rules are in the `semantic-commit` skill. Only open a PR when the user asked for it.
+For contributors and maintainers. The template is `.github/pull_request_template.md`: GitHub fills it in by itself on the web, and this skill fills it in properly from the command line. The release pull request to `main` has its own template and steps: `release`, step 6. Commit rules are in the `semantic-commit` skill. Only open a PR when the user asked for it.
 
 ## 1. Check the branch
 
-- `git branch --show-current`: PRs come from a `feat/*`, `fix/*`, `docs/*` or `chore/*` branch, never from `dev` or `release/*` (only the release pull request does, and `release` says where it differs from this skill), `main`, `documentation`, `plans-*` or `backlog`. The last three are local only and are never pushed or opened as a PR.
+- `git branch --show-current`: PRs come from a `feat/*`, `fix/*`, `docs/*` or `chore/*` branch, never from `dev` or `release/*` (only the release pull request does), `main`, `documentation`, `plans-*` or `backlog`. The last three are local only and are never pushed or opened as a PR.
 - `git status` is clean and everything is committed. Fork contributors: work on a branch in your fork.
 - The base is `dev`, not `main`. The exception is a branch cut from `release/vM.m` for a patch release (`release`): its base is that branch, so read `release/vM.m` for `dev` in every command below. Bring the branch up to date: `git fetch origin`, then `git rebase origin/dev` (only if the branch was never pushed or reviewed; otherwise `git merge origin/dev`). On a conflict, stop and show the user.
 - `git log --oneline origin/dev..HEAD`: every commit is Conventional Commits, one logical change each, with no AI attribution line.
