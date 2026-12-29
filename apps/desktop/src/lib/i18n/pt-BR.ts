@@ -134,6 +134,10 @@ export const ptBR: Record<Entry, string> = {
   "profile.removeHint": "Só a entrada é removida. A pasta e os arquivos do perfil continuam onde estão.",
   "profile.removeConfirm": "Remover “{name}” da lista? Os arquivos continuam em {folder}.",
   "profile.openFolder": "Abrir uma pasta de perfil…",
+  "profile.confirmFolderTitle": "Adicionar esta pasta de perfil?",
+  "profile.codeWarning":
+    "Abra apenas pastas feitas por você ou de confiança: o código nelas pode ser executado sem perguntar.",
+  "profile.addFolder": "Adicionar perfil",
   "profile.importGithub": "Importar do GitHub",
   "github.title": "Importar um estudo do GitHub",
   "github.intro":

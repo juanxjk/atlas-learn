@@ -133,6 +133,10 @@ export const es: Record<Entry, string> = {
   "profile.removeHint": "Solo se quita la entrada. La carpeta y los archivos del perfil se quedan donde están.",
   "profile.removeConfirm": "¿Quitar “{name}” de la lista? Sus archivos se quedan en {folder}.",
   "profile.openFolder": "Abrir una carpeta de perfil…",
+  "profile.confirmFolderTitle": "¿Añadir esta carpeta de perfil?",
+  "profile.codeWarning":
+    "Abre solo carpetas hechas por ti o de confianza: el código que contienen puede ejecutarse sin preguntar.",
+  "profile.addFolder": "Añadir perfil",
   "profile.importGithub": "Importar desde GitHub",
   "github.title": "Importar un estudio desde GitHub",
   "github.intro":
