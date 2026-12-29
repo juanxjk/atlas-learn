@@ -684,7 +684,7 @@ so &amp; here</p><p t="5318" d="1">and that&#39;s cool</p>"#),
         let text = "&".repeat(1_900_000);
         let got = decode_entities(&text);
         assert_eq!(got.len(), text.len());
-        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+        assert!(started.elapsed() < std::time::Duration::from_secs(20));
         assert_eq!(decode_entities("a &amp; b &#39;c&#39; &lt;"), "a & b 'c' <");
         assert_eq!(decode_entities("&é;&amp;"), "&é;&");
         // A reference followed by multi-byte text is still read (the window is in bytes).

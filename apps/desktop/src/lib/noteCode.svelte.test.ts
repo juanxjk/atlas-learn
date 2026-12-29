@@ -417,10 +417,12 @@ describe("one run at a time for the page", () => {
     const start = performance.now();
     const { target } = await open(source);
     expect(tools(target)).toHaveLength(2000);
-    expect(performance.now() - start).toBeLessThan(8000);
+    // About 2 s on a developer's machine and 6 s on a loaded one; work that grows with the square of the blocks
+    // takes twice the limit and more.
+    expect(performance.now() - start).toBeLessThan(20_000);
     await press(runOf(target, 1999));
     expect(runs()).toEqual([["run_script", { language: "lua", source: "print(1999)" }]]);
-  });
+  }, 60_000);
 });
 
 describe("the size of a block", () => {

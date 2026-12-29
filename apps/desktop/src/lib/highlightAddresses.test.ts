@@ -104,10 +104,10 @@ describe("highlighting next to addresses", () => {
   });
 
   it.each(["](", "](<", '](a "', "](a (", "](a ", "](   ", "](\\"])("reads %j repeated quickly", (unit) => {
-    const long = (unit.repeat(Math.ceil(20_000 / unit.length)).slice(0, 19_990) + " ==a==").padEnd(20_000, " ");
+    const long = (unit.repeat(Math.ceil(200_000 / unit.length)).slice(0, 199_990) + " ==a==").padEnd(200_000, " ");
     const start = performance.now();
     parseMarkers(long);
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 
   it("highlights every word of a line full of addresses quickly", () => {

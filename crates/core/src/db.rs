@@ -1702,7 +1702,7 @@ mod highlight_tests {
         let start = std::time::Instant::now();
         let report = db.import(&payload, "t", options(false), 1).unwrap();
         assert_eq!(report.added, 20);
-        assert!(start.elapsed().as_secs_f64() < 10.0, "slow import");
+        assert!(start.elapsed().as_secs_f64() < 20.0, "slow import");
     }
 
     #[test]

@@ -379,13 +379,13 @@ fn limits_time_per_test_and_in_total() {
     // Each test is quick enough on its own, but not all of them together.
     let limits = Limits {
         test: Duration::from_secs(5),
-        total: Duration::from_millis(500),
+        total: Duration::from_millis(2_000),
     };
     let report = judge(
         program(),
         &task(
             Javascript,
-            "function f(x) { const end = Date.now() + 200; while (Date.now() < end); return x }",
+            "function f(x) { const end = Date.now() + 800; while (Date.now() < end); return x }",
             three.clone(),
         ),
         limits,

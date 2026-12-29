@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The real Excalidraw, on a canvas that draws nothing: what `scene()` gives while the editor starts.
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type EditorHandle, type EditorOptions, mountEditor } from "./mount";
 
 const context = () =>
@@ -56,7 +56,9 @@ async function samples(initial: EditorOptions["initial"]) {
     onFail: () => {},
   });
   const seen = [read()];
-  for (let turn = 0; turn < 2000 && !(loaded && turn > 100); turn++) {
+  // Bounded by time and not by a number of turns: how many turns a load takes depends on the machine.
+  const until = Date.now() + 20_000;
+  for (let turn = 0; Date.now() < until && !(loaded && turn > 100); turn++) {
     await new Promise<void>((done) => setImmediate(done));
     const now = read();
     if (seen.at(-1) !== now) seen.push(now);
@@ -100,14 +102,14 @@ describe("mountEditor, when the editor stops", () => {
       onChange: () => (loaded = true),
       onFail: () => failed++,
     });
-    for (let turn = 0; turn < 2000 && !loaded; turn++) await new Promise<void>((done) => setImmediate(done));
+    const until = Date.now() + 20_000;
+    while (Date.now() < until && !loaded) await new Promise<void>((done) => setImmediate(done));
     expect(handle.scene().elements).toHaveLength(2);
     // Scrolls down to the frame.
     document
       .querySelector("canvas.interactive")!
       .dispatchEvent(new WheelEvent("wheel", { deltaY: 100_000, bubbles: true, cancelable: true }));
-    await new Promise((done) => setTimeout(done, 200));
-    expect(failed).toBe(1);
+    await vi.waitFor(() => expect(failed).toBe(1), { timeout: 20_000 });
     expect(read()).toBe("not ready");
   }, 30_000);
 });

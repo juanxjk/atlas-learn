@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseMarkers } from "./highlightSyntax";
 
-/** A note at the 20,000-character limit, as `hostile_blocks` in the core makes it. */
+/**
+ * The shapes of `hostile_blocks` in the core, four times the 20,000 characters of a note: reading in one pass
+ * stays far under the limits below, and work that grows with the square of the text goes far over them.
+ */
 const fill = (start: string, unit: string) =>
-  (start + unit.repeat(Math.ceil(20_000 / unit.length))).slice(0, 19_990) + "\n\n==a==";
+  (start + unit.repeat(Math.ceil(80_000 / unit.length))).slice(0, 79_990) + "\n\n==a==";
 
 describe("hostile notes", () => {
   it.each([
@@ -18,15 +21,15 @@ describe("hostile notes", () => {
   ])("reads %s quickly", (_name, body) => {
     const start = performance.now();
     expect(parseMarkers(body)).toHaveLength(1);
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(performance.now() - start).toBeLessThan(1500);
   });
 });
 
 describe("notes full of formulas", () => {
   it.each(["==a $x$ ", "==$x$ "])("reads %j repeated quickly", (unit) => {
-    const body = unit.repeat(Math.ceil(20_000 / unit.length)).slice(0, 20_000);
+    const body = unit.repeat(Math.ceil(80_000 / unit.length)).slice(0, 80_000);
     const start = performance.now();
     expect(parseMarkers(body)).toHaveLength(0);
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(performance.now() - start).toBeLessThan(1500);
   });
 });
