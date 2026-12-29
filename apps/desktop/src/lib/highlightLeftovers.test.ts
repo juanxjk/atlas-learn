@@ -116,7 +116,7 @@ describe("a long line of unclosed marks", () => {
       start = performance.now();
       const edit = paint(source, source.length - 3, source.length);
       if (edit.ok) render(edit.body);
-      expect(performance.now() - start).toBeLessThan(shown * 4 + 2000);
+      expect(performance.now() - start).toBeLessThan(shown * 3 + 500);
     },
     60_000,
   );

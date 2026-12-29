@@ -164,14 +164,14 @@ describe("what the review found", () => {
     const text = units.slice(0, 20_000) + "z".repeat(Math.max(0, 20_000 - units.length));
     const start = performance.now();
     paintEvery(text, needle);
-    expect(performance.now() - start).toBeLessThan(5000);
+    expect(performance.now() - start).toBeLessThan(1500);
   });
 
   it("splits 1,900 words quickly", () => {
     const text = `==$x$ ${"a ".repeat(1_900)}b==`;
     const start = performance.now();
     expect(splitMarker(text, 0).ok).toBe(true);
-    expect(performance.now() - start).toBeLessThan(5000);
+    expect(performance.now() - start).toBeLessThan(1500);
   });
 });
 
