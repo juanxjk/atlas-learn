@@ -2,7 +2,7 @@
 
 ## Project
 
-Atlas Learn is an open-source, local-first desktop app for studying with notes, quick cards and multiple-choice questions. It is an early prototype.
+Atlas Learn is an open-source, local-first desktop app for studying with notes, quick cards and multiple-choice questions. Released versions are beta.
 
 Stack: Rust, Tauri 2, SQLite, Svelte and an MCP server for AI agents.
 
@@ -42,6 +42,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 ## Released versions
 
+- A released version is Beta, never alpha: expect bugs, but the user's data is kept, and every new release migrates data from older released versions. Only development builds (unpublished changes, version with `+<commit>`) are alpha and may change or break data.
 - Changes not yet published on `main` need no backfills, no migrations for earlier unpublished shapes and no internal API or format version bumps: change the schema, formats and APIs in place. What has shipped, on `main` or in a patch tagged on a `release/*` branch, must never break between releases.
   - "API" means everything another version or program depends on: database schema and stored JSON shape (the app database too), import format, profile folder and manifest, backup folder and zip with `backup.json`, GitHub repository layout, MCP tools and the `--mcp` command saved in agents' settings, settings stored on the device, app identifier.
   - After release, a change to any of it needs: its own versioned migration (script or step) from every released version, tested with data made by that version; a backup before migrating; a changelog entry; and a plan if it is not purely additive or could lose data. Schema and data changes also get the independent review (`model-levels`: a fresh high-level agent, never yourself). Where no script can run (import files, MCP calls, settings, identifier), old input keeps working or is converted.

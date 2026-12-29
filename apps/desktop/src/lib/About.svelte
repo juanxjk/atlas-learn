@@ -34,6 +34,8 @@
   let unavailable = $state(false);
   let busy = $state(false);
   let error = $state("");
+  /** A development build carries `+<commit>` and is alpha; a release is beta. Unknown until loaded. */
+  const stage = $derived(version === "" ? null : version.includes("+") ? "alpha" : "beta");
 
   onMount(async () => {
     try {
@@ -95,12 +97,14 @@
     {#if error}<p class="m-0 px-5 py-3 text-bad" role="alert">{error}</p>{/if}
   </article>
 
-  <article class="panel settings-card">
-    <p class="m-0 px-5 py-4">
-      <strong class="block">{t("about.alphaTitle")}</strong>
-      {t("about.alpha")}
-    </p>
-  </article>
+  {#if stage}
+    <article class="panel settings-card">
+      <p class="m-0 px-5 py-4">
+        <strong class="block">{t(stage === "alpha" ? "about.alphaTitle" : "about.betaTitle")}</strong>
+        {t(stage === "alpha" ? "about.alpha" : "about.beta")}
+      </p>
+    </article>
+  {/if}
 
   <div>
     <h3 class="settings-heading mb-0!">{t("about.licensesTitle")}</h3>

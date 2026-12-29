@@ -1,6 +1,6 @@
 # Contributing to Atlas Learn
 
-Thanks for your interest. Atlas Learn is an early prototype, so things change fast. Please be kind: see the [Code of Conduct](CODE_OF_CONDUCT.md).
+Thanks for your interest. Atlas Learn is in beta and changes fast; released data must keep working (see `AGENTS.md`, "Released versions"). Please be kind: see the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Reporting bugs and suggesting ideas
 

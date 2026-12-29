@@ -19,5 +19,6 @@ Choose **Settings** at the bottom of the sidebar. It has three tabs: **General**
 ## About
 
 - See the version of the app, its author, the address of the source code and its license. **Open** shows an address in your browser.
-- The app is at an early stage: expect bugs and changes, also to your saved data, and keep a backup.
+- A released version is a beta: expect bugs. Your data is kept, and each new release migrates data from older released versions. Keep a backup.
+- A development build (its version has a `+`) is an alpha: it may change or break your data.
 - The list of licenses shows what the app is built from that other people made. Use **Search by name or license** to find one, or choose **Show license texts** to read them.

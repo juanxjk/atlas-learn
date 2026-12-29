@@ -7,7 +7,7 @@
 Atlas Learn is an open-source desktop app that keeps your study material in one place and helps you review it. Your data stays on your computer, with no account needed. The app goes online only for videos in notes and to import studies from GitHub (see below).
 
 > [!WARNING]
-> **Alpha stage.** Atlas Learn is unfinished. Expect bugs and breaking changes, including to your saved data, and don't rely on it for anything you can't lose.
+> **Beta.** Expect bugs. Your data is kept: each new release migrates data from older released versions. A development build, made from unreleased code, is alpha and may change or break your data.
 
 ## Features
 
