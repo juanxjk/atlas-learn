@@ -587,9 +587,10 @@ export const en = {
     "Run examples tries the tests shown. Submit all tests also tries the hidden ones and records whether you solved it. Each test may take 2 seconds, a whole run 10.",
   "about.unavailable": "unavailable",
   "about.tagline": "An open-source desktop app for studying with notes, quick cards and multiple-choice questions.",
-  "about.alphaTitle": "Alpha stage.",
-  "about.alpha":
-    "Atlas Learn is unfinished. Expect bugs and breaking changes, including to your saved data, and don't rely on it for anything you can't lose.",
+  "about.betaTitle": "Beta.",
+  "about.beta": "Expect bugs. Your data is kept: each new release migrates data from older released versions.",
+  "about.alphaTitle": "Alpha: development build.",
+  "about.alpha": "This build has unreleased changes. Expect bugs: it may change or break your data.",
   "about.author": "Author",
   "about.source": "Source code",
   "about.license": "License",

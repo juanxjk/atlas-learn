@@ -19,5 +19,6 @@ Escolha **Configurações** na parte de baixo da barra lateral. Há três abas: 
 ## Sobre
 
 - Veja a versão do app, o autor, o endereço do código-fonte e a licença. **Abrir** mostra um endereço no seu navegador.
-- O app está no começo: espere erros e mudanças, inclusive nos dados salvos, e mantenha um backup.
+- Uma versão lançada é beta: espere erros. Seus dados são mantidos, e cada nova versão migra os dados das versões lançadas antes. Mantenha um backup.
+- Uma versão de desenvolvimento (o número tem um `+`) é alfa: ela pode alterar ou corromper seus dados.
 - A lista de licenças mostra o que o app usa que outras pessoas fizeram. Use **Buscar por nome ou licença** para achar uma, ou escolha **Mostrar os textos das licenças** para lê-los.
