@@ -33,5 +33,12 @@ export default defineConfig({
   // Keep fonts as files, so the content security policy needs no data: URLs.
   build: { assetsInlineLimit: 0 },
   // Tests read the theme colors as text; by default Vitest leaves stylesheets empty.
-  test: { css: { include: /(themes|app)\.css/ }, server: { deps: { inline: [/@excalidraw/] } } },
+  test: {
+    css: { include: /(themes|app)\.css/ },
+    server: { deps: { inline: [/@excalidraw/] } },
+    // Only a guard against a hang: CI runners are several times slower than a developer's machine. Speed is
+    // checked by the assertions that measure it.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
+  },
 });

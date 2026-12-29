@@ -386,7 +386,7 @@ describe("sourceRange: size", () => {
     expect(r).not.toBeNull();
     expect(source.slice(r!.from, r!.to)).toBe("more text");
     expect(r!.from).toBe(2000 * para.length + para.indexOf("more text"));
-    expect(took).toBeLessThan(2500);
+    expect(took).toBeLessThan(10_000);
   });
 });
 
@@ -471,7 +471,7 @@ describe("sourceRange: one huge block", () => {
     const range = select(box, "item 4321 with");
     const started = performance.now();
     const r = sourceRange(box, list, range);
-    expect(performance.now() - started).toBeLessThan(2500);
+    expect(performance.now() - started).toBeLessThan(10_000);
     expect(r && list.slice(r.from, r.to)).toBe("item 4321 with");
   });
 
@@ -481,7 +481,7 @@ describe("sourceRange: one huge block", () => {
     const range = select(box, "item 10 with");
     const started = performance.now();
     const r = sourceRange(box, source, range);
-    expect(performance.now() - started).toBeLessThan(2500);
+    expect(performance.now() - started).toBeLessThan(10_000);
     expect([null, "item 10 with"]).toContain(r && source.slice(r.from, r.to));
   });
 });

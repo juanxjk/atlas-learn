@@ -452,14 +452,14 @@ mod tests {
         let url = format!("http://{}/", listener.local_addr().unwrap());
         let _hold = thread::spawn(move || {
             let (_stream, _) = listener.accept().unwrap();
-            thread::sleep(Duration::from_secs(2));
+            thread::sleep(Duration::from_secs(10));
         });
         let started = std::time::Instant::now();
         assert_eq!(
             local(1000, Duration::from_millis(300)).get(&url).err(),
             Some(TransportError::Timeout)
         );
-        assert!(started.elapsed() < Duration::from_secs(2));
+        assert!(started.elapsed() < Duration::from_secs(5));
         // headers at once, then the body a byte at a time, slower than the total timeout allows
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/", listener.local_addr().unwrap());

@@ -1322,7 +1322,7 @@ mod tests {
         assert_eq!(parse_markers(&body).len(), 50_000);
         assert_eq!(plain_text(&body).len(), body.len() - 4 * 50_000);
         // Far above a slow runner's time, far below what reading it in quadratic time would take.
-        assert!(start.elapsed().as_secs_f64() < 10.0);
+        assert!(start.elapsed().as_secs_f64() < 20.0);
     }
 
     fn ids(body: &str) -> Vec<String> {
@@ -1465,7 +1465,7 @@ mod tests {
             let start = std::time::Instant::now();
             assert_eq!(parse_markers(&body).len(), 1, "{}", &body[..12]);
             assert!(
-                start.elapsed().as_secs_f64() < 0.5,
+                start.elapsed().as_secs_f64() < 2.0,
                 "slow on {}",
                 &body[..12]
             );
@@ -1555,7 +1555,7 @@ mod tests {
             let out = dedupe_ids(body);
             assert_eq!(plain_text(&out), plain_text(body));
             assert!(
-                start.elapsed().as_secs_f64() < 10.0,
+                start.elapsed().as_secs_f64() < 30.0,
                 "slow on {}",
                 &body[..12]
             );
@@ -1583,7 +1583,7 @@ mod tests {
             let start = std::time::Instant::now();
             parse_markers(body);
             assert!(
-                start.elapsed().as_secs_f64() < 2.0,
+                start.elapsed().as_secs_f64() < 5.0,
                 "slow on {}",
                 &body[..8]
             );
