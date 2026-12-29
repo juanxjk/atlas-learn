@@ -7,7 +7,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/spec
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-28
+## [0.1.0] - 2026-12-29
 
 The first release, a beta: expect bugs. Your data is kept, and each new release migrates data from older released versions.
 
