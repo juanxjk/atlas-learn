@@ -9,7 +9,7 @@ For contributors and maintainers. The template is `.github/pull_request_template
 
 ## 1. Check the branch
 
-- `git branch --show-current`: PRs come from a `feat/*`, `fix/*`, `docs/*` or `chore/*` branch, never from `dev` or `release/*` (only the release pull request does, and `release` says where it differs from this skill), `main`, `documentation` or `plans-*`. The last two are local only and are never pushed or opened as a PR.
+- `git branch --show-current`: PRs come from a `feat/*`, `fix/*`, `docs/*` or `chore/*` branch, never from `dev` or `release/*` (only the release pull request does, and `release` says where it differs from this skill), `main`, `documentation`, `plans-*` or `backlog`. The last three are local only and are never pushed or opened as a PR.
 - `git status` is clean and everything is committed. Fork contributors: work on a branch in your fork.
 - The base is `dev`, not `main`. The exception is a branch cut from `release/vM.m` for a patch release (`release`): its base is that branch, so read `release/vM.m` for `dev` in every command below. Bring the branch up to date: `git fetch origin`, then `git rebase origin/dev` (only if the branch was never pushed or reviewed; otherwise `git merge origin/dev`). On a conflict, stop and show the user.
 - `git log --oneline origin/dev..HEAD`: every commit is Conventional Commits, one logical change each, with no AI attribution line.
@@ -40,7 +40,7 @@ Look at `git diff origin/dev...HEAD --stat` and confirm:
 - A behavior or design change updates `docs/` in the same PR.
 - A change people using the app can see has its help article in all three languages (`write-help-article`), or the plan says `n/a` and why.
 - Critical work (as `AGENTS.md` defines it) has had the independent security and performance review by a high-level agent (`model-levels`; a fresh one, never yourself). If not, stop and tell the user.
-- Nothing from `worktrees/`, `documentation` or `plans-*`, and no secrets or any agent's local settings.
+- Nothing from `worktrees/`, `documentation`, `plans-*` or `backlog`, and no secrets or any agent's local settings.
 
 ## 4. Write the PR
 
@@ -64,6 +64,6 @@ git push -u origin <branch>
 gh pr create --base dev --title "<title>" --body-file <file>
 ```
 
-Write the body to a temporary file and use `--body-file`, so formatting survives. Add `--draft` if the work is unfinished or a review is pending. Never push `documentation` or `plans-*`, never force-push a reviewed branch, and never merge the PR yourself.
+Write the body to a temporary file and use `--body-file`, so formatting survives. Add `--draft` if the work is unfinished or a review is pending. Never push `documentation`, `plans-*` or `backlog`, never force-push a reviewed branch, and never merge the PR yourself.
 
 Report: the PR URL, the checks run and their results, and anything left undone.
