@@ -1,6 +1,6 @@
 ---
 name: create-pr
-description: Open a pull request for Atlas Learn with the project's fixed template. Use when asked to create, open or prepare a PR, or when a contributor (human or agent) has a finished branch to send to dev.
+description: Open a pull request for Atlas Learn with the project's fixed template. Use when asked to create, open or prepare a PR, or when a contributor (human or agent) has a finished branch to send to dev or to a release branch.
 ---
 
 # Create a pull request
@@ -9,9 +9,9 @@ For contributors and maintainers. The template is `.github/pull_request_template
 
 ## 1. Check the branch
 
-- `git branch --show-current`: PRs come from a `feat/*`, `fix/*`, `docs/*` or `chore/*` branch, never from `dev` (the release pull request does, and `release` says where it differs from this skill), `main`, `documentation` or `plans-*`. The last two are local only and are never pushed or opened as a PR.
+- `git branch --show-current`: PRs come from a `feat/*`, `fix/*`, `docs/*` or `chore/*` branch, never from `dev` or `release/*` (only the release pull request does, and `release` says where it differs from this skill), `main`, `documentation` or `plans-*`. The last two are local only and are never pushed or opened as a PR.
 - `git status` is clean and everything is committed. Fork contributors: work on a branch in your fork.
-- The base is `dev`, not `main`. Bring the branch up to date: `git fetch origin`, then `git rebase origin/dev` (only if the branch was never pushed or reviewed; otherwise `git merge origin/dev`). On a conflict, stop and show the user.
+- The base is `dev`, not `main`. The exception is a branch cut from `release/vM.m` for a patch release (`release`): its base is that branch, so read `release/vM.m` for `dev` in every command below. Bring the branch up to date: `git fetch origin`, then `git rebase origin/dev` (only if the branch was never pushed or reviewed; otherwise `git merge origin/dev`). On a conflict, stop and show the user.
 - `git log --oneline origin/dev..HEAD`: every commit is Conventional Commits, one logical change each, with no AI attribution line.
 
 ## 2. Run the checks

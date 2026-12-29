@@ -23,7 +23,7 @@ In `crates/core/src/db.rs`:
 
 ## Steps
 
-Whether a migration is needed follows the compatibility rule in `AGENTS.md` ("Released versions"): only versions released on `main` are migrated from; unreleased shapes change in place.
+Whether a migration is needed follows the compatibility rule in `AGENTS.md` ("Released versions"): only released versions are migrated from; unreleased shapes change in place. A patch from a `release/*` branch does not change the schema (`release`).
 
 1. Change `SCHEMA` so a new database is created directly at the new version. After a release, bump `SCHEMA_VERSION`, for a change of stored JSON shape too.
 2. Add one step per version, run by `init` before the database is used, in a transaction that reads `user_version` again after taking the write lock and sets the new one. Use `ALTER TABLE` where SQLite allows it; otherwise create the new table, copy, drop, rename. Keep `foreign_keys` in mind during table rebuilds. Do not add unversioned repairs for released shapes.
