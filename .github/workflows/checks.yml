@@ -19,7 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Intel because GitHub could not assign an arm64 Mac runner; macos-latest can return
+        # when that capacity is back.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     # Bash on Windows too: PowerShell goes on after a failed command in a step.
     defaults:
