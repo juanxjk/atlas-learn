@@ -10,7 +10,8 @@
   import Star from "@lucide/svelte/icons/star";
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import UserRound from "@lucide/svelte/icons/user-round";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import AddFolderDialog from "./AddFolderDialog.svelte";
   import { apiFor, failure, foldersApi, profilesApi, type ProfileStats } from "./api";
   import BackupDialog from "./BackupDialog.svelte";
   import { backups, cancelBackUp } from "./backups.svelte";
@@ -36,6 +37,10 @@
   let backingUp = $state<{ id: string; name: string } | null>(null);
   /** The dialog that restores a backup is open. */
   let restoring = $state(false);
+  /** The folder being asked about before it is added as a profile. */
+  let adding = $state<string | null>(null);
+  /** The button that asked for the folder, focused again when its dialog closes. */
+  let opener: HTMLButtonElement | undefined;
   /** The button to focus again when its name input closes. */
   let refocus = "";
   let busy = $state(false);
@@ -84,13 +89,17 @@
     busy = false;
   }
 
+  /** Only picks: the folder is added from the dialog, after its warning. */
   const openFolder = () =>
     guarded(async () => {
-      const folder = await foldersApi.pick(t("profile.pickOpenTitle"));
-      if (!folder) return;
-      await profilesApi.addFolder(folder);
-      await reload();
+      adding = await foldersApi.pick(t("profile.pickOpenTitle"));
     });
+
+  async function closeFolder() {
+    adding = null;
+    await tick();
+    opener?.focus();
+  }
 
   const makeDefault = (id: string) =>
     guarded(async () => {
@@ -316,6 +325,7 @@
       <button
         class="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-transparent text-muted transition-colors hover:border-accent hover:text-accent"
         disabled={busy}
+        bind:this={opener}
         onclick={openFolder}
       >
         <FolderOpen size={22} />
@@ -353,6 +363,10 @@
 
 {#if backingUp}
   <BackupDialog {...backingUp} close={() => (backingUp = null)} />
+{/if}
+
+{#if adding}
+  <AddFolderDialog folder={adding} close={closeFolder} added={reload} />
 {/if}
 
 {#if restoring}

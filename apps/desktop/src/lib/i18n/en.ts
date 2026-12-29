@@ -133,6 +133,9 @@ export const en = {
   "profile.removeHint": "Only the entry is removed. The profile's folder and files stay where they are.",
   "profile.removeConfirm": "Remove “{name}” from the list? Its files stay in {folder}.",
   "profile.openFolder": "Open a profile folder…",
+  "profile.confirmFolderTitle": "Add this profile folder?",
+  "profile.codeWarning": "Open only folders you made or trust: code in them can run without asking.",
+  "profile.addFolder": "Add profile",
   "profile.importGithub": "Import from GitHub",
   "github.title": "Import a study from GitHub",
   "github.intro":

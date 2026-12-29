@@ -10,7 +10,7 @@ Profiles have no password: anyone using your computer account can open them.
 - Each card shows how much the profile holds, when you last studied it and its folder. A profile marked as not available has lost its folder or file. Connect the drive again, or remove it from the list.
 - A folder synced by Dropbox, iCloud or similar can damage a profile while it is open. Switch to another profile before it syncs.
 - Choose **New profile**, type a name and choose **Create**. A new profile starts empty and opens right away. To keep its files somewhere else, first use **Choose where to keep it…**.
-- Choose **Open a profile folder…** to add a profile you already have in a folder. Open only folders you made or trust: code in them can run without asking.
+- Choose **Open a profile folder…** to add a profile you already have in a folder. Pick the folder, check it and choose **Add profile**. Open only folders you made or trust: code in them can run without asking.
 - Use the pencil on a profile to **Rename** it. **Remove from list** takes it off the list, and its folder and files stay where they are. The open profile cannot be removed.
 - Choose **Switch** to open another profile.
 - Press the star on a profile (**Set as default**) to open it every time the app starts.

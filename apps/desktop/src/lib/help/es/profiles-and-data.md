@@ -10,7 +10,7 @@ Los perfiles no tienen contraseña: cualquiera que use tu cuenta del equipo pued
 - Cada tarjeta muestra cuánto guarda el perfil, cuándo lo estudiaste por última vez y su carpeta. Un perfil marcado como no disponible perdió su carpeta o su archivo: vuelve a conectar la unidad o quítalo de la lista.
 - Una carpeta sincronizada por Dropbox, iCloud o similar puede dañar un perfil mientras está abierto. Cambia a otro perfil antes de que se sincronice.
 - Elige **Nuevo perfil**, escribe un nombre y elige **Crear**. Un perfil nuevo empieza vacío y se abre de inmediato. Para guardar sus archivos en otro lugar, usa antes **Elegir dónde guardarlo…**.
-- Elige **Abrir una carpeta de perfil…** para añadir un perfil que ya tienes en una carpeta. Abre solo carpetas hechas por ti o de confianza: el código que contienen puede ejecutarse sin preguntar.
+- Elige **Abrir una carpeta de perfil…** para añadir un perfil que ya tienes en una carpeta. Elige la carpeta, revísala y elige **Añadir perfil**. Abre solo carpetas hechas por ti o de confianza: el código que contienen puede ejecutarse sin preguntar.
 - Usa el lápiz de un perfil para **Renombrar** el perfil. **Quitar de la lista** lo saca de la lista, y su carpeta y sus archivos se quedan donde están. El perfil abierto no se puede quitar.
 - Elige **Cambiar** para abrir otro perfil.
 - Pulsa la estrella de un perfil (**Usar como predeterminado**) para abrirlo cada vez que la app inicie.
