@@ -21,14 +21,14 @@ The first release, a beta: expect bugs. Your data is kept, and each new release 
 - Exams from one or more topics, with a score and a review. Leaving one before you submit asks first.
 - Highlights written into your notes, with colors and comments; mark words to learn or known, see them all in one list and make cards from them.
 - Copy a note as Markdown, with its highlights.
-- Videos in notes from YouTube, Vimeo, Rumble and Dailymotion (which opens in your browser), with YouTube transcripts on request.
+- Videos in notes from YouTube, Vimeo, Rumble and Dailymotion (which opens in your browser), with YouTube transcripts on request. A time like `[1:30]` jumps there (YouTube, Vimeo).
 - Video titles and pictures load from the video's site by themselves; you can turn this off in Settings, Privacy.
 - Drawings made offline with the built-in Excalidraw editor, which turns Mermaid flowcharts and sequence diagrams into shapes. Import `.excalidraw` files.
 - A Lua and JavaScript scratchpad, code saved in topics with up to 20 files, ready-made examples, and code blocks you run from a note.
 - 31 coding challenges in Lua and JavaScript, with hidden tests and timing. You pick which ones to add, and can get new ones from your AI.
 - Scripts run only when you ask, with time and memory limits and no file or network functions. This is not a full sandbox.
 - A shared study's or AI agent's code asks you to read it first. Restored backups and added folders are trusted like yours, after a warning.
-- Import from your own AI agent by copy and paste or a file, with instructions written for you, for notes, cards, questions, challenges or code, checked before anything is saved (5 MB at most).
+- Import notes, cards, questions, challenges or code from your AI by copy and paste or a file, checked before saving (5 MB at most).
 - AI agents that support MCP can search and add notes, cards, questions and challenges. You can undo that; writing starts off.
 - Share your notes, cards, questions, challenges, code and drawings as a public GitHub repository, or import someone else's study as a new profile.
 - Separate profiles, each a folder you can keep anywhere. They have no passwords.
