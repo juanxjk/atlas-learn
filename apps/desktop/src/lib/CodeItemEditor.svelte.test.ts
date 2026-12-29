@@ -587,7 +587,16 @@ describe("examples in a code item", () => {
     picker(target).click();
     await settle();
     panel(target).querySelector<HTMLButtonElement>(`[data-example="${id}"]`)!.click();
-    await settle(250);
+    // The examples are modules loaded on demand, which takes as long as the machine takes: wait for the answer,
+    // either the question or the closed menu.
+    await vi.waitFor(
+      () => {
+        const cancel = panel(target).querySelector("[data-cancel]");
+        if (!cancel) expect(picker(target).getAttribute("aria-expanded")).toBe("false");
+        expect(document.activeElement).toBe(cancel ?? picker(target));
+      },
+      { timeout: 20_000 },
+    );
     if (sure) {
       panel(target).querySelector<HTMLButtonElement>("[data-replace]")!.click();
       await settle();

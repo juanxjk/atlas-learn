@@ -3,7 +3,7 @@ import { completionStatus, currentCompletions, startCompletion } from "@codemirr
 import { openSearchPanel } from "@codemirror/search";
 import { Compartment } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { editorPhrases, editorSetup } from "./editorSetup";
 import { setLocale } from "./i18n.svelte";
 import { surroundings } from "./shortcuts";
@@ -33,7 +33,11 @@ function press(v: EditorView, key: string, shiftKey = false) {
   );
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 250));
+/** Waits for the suggestions to open, and then past the moment in which CodeMirror ignores a key that takes one. */
+async function suggestions(v: EditorView) {
+  await vi.waitFor(() => expect(completionStatus(v.state)).toBe("active"), { timeout: 20_000 });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+}
 
 describe("editor setup", () => {
   it("indents with Tab and dedents with Shift-Tab", () => {
@@ -58,8 +62,7 @@ describe("editor setup", () => {
     const v = open("endpoint\nend");
     v.dispatch({ selection: { anchor: v.state.doc.length } });
     startCompletion(v);
-    await settle();
-    expect(completionStatus(v.state)).toBe("active");
+    await suggestions(v);
     expect(currentCompletions(v.state).map((c) => c.label)).toContain("endpoint");
     press(v, "Enter");
     expect(v.state.doc.toString()).toBe("endpoint\nend\n");
@@ -69,7 +72,7 @@ describe("editor setup", () => {
       selection: { anchor: v.state.doc.length + 4 },
     });
     startCompletion(v);
-    await settle();
+    await suggestions(v);
     expect(currentCompletions(v.state).map((c) => c.label)).toContain("endpoint");
     expect(press(v, "Tab")).toBe(true);
     expect(v.state.doc.toString()).toBe("endpoint\nend\nendpoint");
@@ -98,7 +101,7 @@ describe("editor setup", () => {
     const v = open(`aa${hostile.replace(/\W/g, "")} x\naa`, true);
     v.dispatch({ selection: { anchor: v.state.doc.length } });
     startCompletion(v);
-    await settle();
+    await suggestions(v);
     expect(v.dom.ownerDocument.querySelector(".cm-tooltip-autocomplete img, script")).toBeNull();
     const direct = open(hostile);
     expect(direct.dom.querySelector("img, script")).toBeNull();

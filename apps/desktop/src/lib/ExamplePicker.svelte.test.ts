@@ -62,8 +62,16 @@ async function menu(target: HTMLElement) {
 }
 async function choose(target: HTMLElement, id: string) {
   item(target, id).click();
-  // Choosing may load every example to compare, and the first load under a busy machine is slow.
-  await settle(250);
+  // The examples are modules loaded on demand, which takes as long as the machine takes: wait for the answer,
+  // either the question or the closed menu, with the focus where each puts it.
+  await vi.waitFor(
+    () => {
+      const cancel = target.querySelector("[data-cancel]");
+      if (!cancel) expect(trigger(target).getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(cancel ?? trigger(target));
+    },
+    { timeout: 20_000 },
+  );
 }
 const text = (target: HTMLElement) => view(target).state.doc.toString();
 
