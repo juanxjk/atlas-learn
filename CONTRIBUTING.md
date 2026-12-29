@@ -39,7 +39,7 @@ Using a coding agent? Any one works: the rules are in [`AGENTS.md`](AGENTS.md), 
    - In `apps/desktop`: `pnpm format:check` (`pnpm format` fixes), `pnpm lint`, `pnpm knip`, `pnpm check`, `pnpm test`, `pnpm build`
    - At the root: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
    - After changing dependencies, the audits (see [code checks](docs/development.md#code-checks))
-4. Open a pull request **against `dev`** and fill in the template.
+4. Open a pull request **against `dev`** and fill in the template. If a patch release needs your fix sooner, a maintainer copies it to the `release/*` branch.
 
 ## Things to keep in mind
 
