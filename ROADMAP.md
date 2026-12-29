@@ -1,14 +1,13 @@
 # Roadmap
 
-What Atlas Learn does and what is still to come. It is an alpha: plans can change, and there are no dates.
+The main features of Atlas Learn, those it has and those still to come. It is an alpha: plans can change, and there are no dates.
 
-Versions 0.1 and 0.1.1 list all their tasks, checked and open. Version 0.2 and Later list only open ones; other finished tasks are under their area. Tasks under later are not tied to a version: they will arrive over several releases.
+Version 0.1 lists its tasks, checked and open. Version 0.2 and Later list only open ones; other finished tasks are under their area. Tasks under Later are not tied to a version: they will arrive over several releases.
 
 A box is checked when the feature is in the `dev` branch. It does not mean it is finished or well tested.
 
 ## Version 0.1
 
-- [x] Automatic checks pass on Linux, Windows and macOS
 - [ ] First tested downloads for Linux, Windows and macOS
 - [x] Help guides for every feature
 - [x] Call challenges "Coding challenges" throughout the app and help, so the name is clear
@@ -20,17 +19,10 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Keep the settings of each exam, so a later score history can include it
 - [x] Back up a profile and restore it
 - [x] License texts shipped with the app, with every bundled font checked
-- [x] Settle what cannot easily change later: import format versions, the data format and the app's identifier
 - [ ] A security policy, install steps for unsigned builds, checksums and a link to releases
 - [x] Create cards and questions by hand
 - [x] A warning before leaving an exam in progress
 - [x] Highlighting a whole paragraph selected with a double or triple click works, also next to code or formulas
-- [x] Automatic checks of code format, common mistakes and known flaws in dependencies
-
-## Version 0.1.1
-
-- [ ] Reorganise the code folders, with tests in folders of their own, so the project is easier to read
-- [ ] Clearer comments across the code
 
 ## Version 0.2
 
@@ -77,7 +69,6 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Reorder topics in the sidebar by drag and drop, keeping Move up and Move down for keyboard use
 - [ ] Your OpenRouter key in Settings
 - [ ] Full keyboard access and clearer feedback for colour-blind users
-- [ ] Rebuild menus, dialogs, pickers and other controls on a ready-made accessible component library, so less is custom-made
 - [ ] AI agents connected directly (MCP) can read a whole note, so they can make cards and questions from what you wrote
 - [ ] Private notes, which AI agents cannot read or search
 - [ ] Error log: when something serious goes wrong, the app records it in a log file on your computer and offers you that file to send to support
@@ -156,8 +147,6 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [x] Command picker opened with Cmd+K or Ctrl+K, like in VS Code, to find and run any action
 - [x] Privacy text that says exactly what the app sends and to whom
 
-## Releases and project
+## Project
 
-- [x] Automatic checks on Linux, Windows and macOS
-- [x] Manual workflow to build installers
 - [x] Choose a license
