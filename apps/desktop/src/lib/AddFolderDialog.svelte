@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { failure, profilesApi } from "./api";
   import { t } from "./i18n.svelte";
 
@@ -27,6 +27,9 @@
     } catch (e) {
       error = failure(e).message;
       busy = false;
+      // The pressed button was disabled, which drops the focus.
+      await tick();
+      cancel.focus();
     }
   }
 </script>

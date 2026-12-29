@@ -88,6 +88,21 @@ describe("adding an existing profile folder", () => {
     button(t("profile.addFolder")).click();
     await settle();
     expect(dialog()!.querySelector('[role="alert"]')!.textContent).toContain("no profile here");
-    expect(button(t("common.cancel")).disabled).toBe(false);
+    expect(document.activeElement).toBe(button(t("common.cancel")));
+  });
+
+  it("cannot be left with Escape while adding", async () => {
+    vi.spyOn(profilesApi, "addFolder").mockReturnValue(new Promise(() => {}));
+    await openFolder("/x");
+    const escape = () => {
+      const event = new Event("cancel", { cancelable: true });
+      dialog()!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(escape()).toBe(false);
+    button(t("profile.addFolder")).click();
+    flushSync();
+    expect(escape()).toBe(true);
+    expect(button(t("common.cancel")).disabled).toBe(true);
   });
 });
