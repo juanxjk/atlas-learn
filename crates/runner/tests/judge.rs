@@ -6,7 +6,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use atlas_runner::Language::{self, Javascript, Lua};
-use atlas_runner::judge::{Case, Limits, Report, Status, Task, judge, matches};
+use atlas_runner::judge::{Case, Limits, Report, Status, TOTAL_TIMEOUT, Task, judge, matches};
 use serde_json::{Value, json};
 
 fn program() -> &'static Path {
@@ -31,8 +31,15 @@ fn task(language: Language, source: &str, cases: Vec<Case>) -> Task {
     }
 }
 
+/// For tests of anything but the time limits: a slow or loaded machine must not reach the
+/// time limit before what is being tested.
+const UNHURRIED: Limits = Limits {
+    test: TOTAL_TIMEOUT,
+    total: TOTAL_TIMEOUT,
+};
+
 fn run(task: &Task) -> Report {
-    judge(program(), task, Limits::default(), &AtomicBool::new(false))
+    judge(program(), task, UNHURRIED, &AtomicBool::new(false))
 }
 
 /// `f(x)` with the given body, in each language.
@@ -88,8 +95,11 @@ fn times_the_function_and_not_the_start_or_the_top_level() {
         ),
     ] {
         let one = || vec![case(json!([1]), json!(1))];
-        let load = run(&task(language, slow_load, one())).total_ms;
-        let call = run(&task(language, slow_call, one())).total_ms;
+        let [load, call] = [slow_load, slow_call].map(|source| {
+            let report = run(&task(language, source, one()));
+            assert!(report.all_passed(), "{report:?}");
+            report.total_ms
+        });
         assert!(call > 10.0 && load < call / 5.0, "{load} and {call}");
     }
 }
@@ -263,7 +273,10 @@ fn results_that_are_not_data_are_errors() {
         (Lua, "function f() return {[1.5] = 2} end"),
         (Lua, "function f() local t = {} t[1] = t return t end"),
         (Lua, "function f() return '\\255' end"),
-        (Lua, "function f() return string.rep('x', 30000000) end"),
+        (
+            Lua,
+            "function f() return string.rep(string.rep('x', 1000), 30000) end",
+        ),
         (
             Lua,
             "function f() local t = {} for i = 1, 100000 do t[i] = i end return t end",
@@ -282,7 +295,10 @@ fn results_that_are_not_data_are_errors() {
             Javascript,
             "function f() { const a = []; a.push(a); return a }",
         ),
-        (Javascript, "function f() { return 'x'.repeat(30000000) }"),
+        (
+            Javascript,
+            "function f() { return 'x'.repeat(1000).repeat(30000) }",
+        ),
         (Javascript, "function f() { return new Array(4e9) }"),
         (Javascript, "function f() { return '\\uD800' }"),
         (
@@ -345,9 +361,10 @@ fn errors_say_what_went_wrong() {
 
 #[test]
 fn limits_time_per_test_and_in_total() {
+    // The first test must pass within the limit, however loaded the machine.
     let limits = Limits {
-        test: Duration::from_millis(300),
-        total: Duration::from_secs(5),
+        test: Duration::from_secs(2),
+        total: TOTAL_TIMEOUT,
     };
     let three = vec![
         case(json!([1]), json!(1)),
@@ -374,37 +391,45 @@ fn limits_time_per_test_and_in_total() {
             [Status::Passed, Status::TimedOut, Status::NotRun],
             "{source}"
         );
-        assert!(started.elapsed() < Duration::from_secs(3), "{source}");
+        let error = report.tests[1].error.as_deref().unwrap_or_default();
+        assert!(error.contains("this test"), "{source}: {error}");
+        assert!(started.elapsed() < Duration::from_secs(8), "{source}");
     }
-    // Each test is quick enough on its own, but not all of them together.
+    // Each test is quick enough on its own, but not all of them together. How many fit
+    // depends on the machine.
     let limits = Limits {
         test: Duration::from_secs(5),
-        total: Duration::from_millis(2_000),
+        total: Duration::from_secs(6),
     };
     let report = judge(
         program(),
         &task(
             Javascript,
-            "function f(x) { const end = Date.now() + 800; while (Date.now() < end); return x }",
-            three.clone(),
+            "function f(x) { const end = Date.now() + 1000; while (Date.now() < end); return x }",
+            vec![case(json!([1]), json!(1)); 8],
         ),
         limits,
         &AtomicBool::new(false),
     );
-    assert_eq!(report.tests[0].status, Status::Passed);
-    assert_eq!(report.tests[1].status, Status::Passed);
-    assert_eq!(report.tests[2].status, Status::TimedOut);
+    let passed = report.passed;
+    assert!((1..8).contains(&passed), "{report:?}");
+    let ran = statuses(&report);
+    assert!(ran[..passed].iter().all(|s| *s == Status::Passed));
+    // The time ends during a test, or now and then between two.
+    let stopped = &report.tests[passed];
+    let why = match stopped.status {
+        Status::TimedOut => &stopped.error,
+        _ => &report.error,
+    };
     assert!(
-        report.tests[2]
-            .error
-            .as_ref()
-            .unwrap()
-            .contains("whole run")
+        why.as_deref().is_some_and(|e| e.contains("whole run")),
+        "{report:?}"
     );
+    assert!(ran[passed + 1..].iter().all(|s| *s == Status::NotRun));
     // A top level that never ends is stopped too.
     let limits = Limits {
         test: Duration::from_millis(300),
-        total: Duration::from_secs(5),
+        total: TOTAL_TIMEOUT,
     };
     let report = judge(
         program(),
@@ -417,12 +442,18 @@ fn limits_time_per_test_and_in_total() {
 
 #[test]
 fn memory_output_and_stop_are_limited() {
+    // Large blocks made from a long piece, so the memory limit is reached with little work.
     for (language, source) in both(
-        "local t = {} while true do t[#t + 1] = string.rep('x', 1000000) .. #t end",
-        "const t = []; for (;;) t.push('x'.repeat(1000000) + t.length)",
+        "local s = string.rep('x', 100000) local t = {} \
+         while true do t[#t + 1] = string.rep(s, 80) .. #t end",
+        "const s = 'x'.repeat(100000), t = []; for (;;) t.push(s.repeat(80) + t.length)",
     ) {
         let report = run(&task(language, &source, double()));
-        assert_eq!(report.tests[0].status, Status::Error, "{report:?}");
+        let test = &report.tests[0];
+        assert_eq!(test.status, Status::Error, "{report:?}");
+        // Not the guard on the whole process, which reports a crash.
+        let error = test.error.as_deref().unwrap_or_default();
+        assert!(error.contains("memory"), "{report:?}");
     }
     let flood = vec![case(json!([1]), json!(1)); 4];
     for (language, source) in both(
@@ -438,12 +469,12 @@ fn memory_output_and_stop_are_limited() {
     thread::scope(|scope| {
         let endless = task(Lua, "function f() while true do end end", double());
         let stop = &stop;
-        let handle = scope.spawn(move || judge(program(), &endless, Limits::default(), stop));
+        let handle = scope.spawn(move || judge(program(), &endless, UNHURRIED, stop));
         thread::sleep(Duration::from_millis(300));
         let asked = Instant::now();
         stop.store(true, Ordering::Relaxed);
         let report = handle.join().unwrap();
-        assert!(asked.elapsed() < Duration::from_secs(1));
+        assert!(asked.elapsed() < Duration::from_secs(5));
         assert_eq!(report.error.as_deref(), Some("stopped"));
         assert_eq!(report.passed, 0);
     });

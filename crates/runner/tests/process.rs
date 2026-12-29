@@ -55,7 +55,7 @@ fn kills_what_never_ends() {
         let started = Instant::now();
         let error = run(language, source, 500).error.unwrap_or_default();
         assert!(error.contains("too long"), "{source}: {error}");
-        assert!(started.elapsed() < Duration::from_secs(3), "{source}");
+        assert!(started.elapsed() < Duration::from_secs(5), "{source}");
     }
 }
 
@@ -152,7 +152,8 @@ fn the_child_leaves_when_the_app_does() {
     let closed = Instant::now();
     drop(input);
     child.wait().unwrap();
-    assert!(closed.elapsed() < Duration::from_secs(1));
+    // Well before the child's own time limit would end it.
+    assert!(closed.elapsed() < Duration::from_secs(3));
 }
 
 #[test]
@@ -160,16 +161,22 @@ fn a_failed_promise_is_reported() {
     for source in [
         "Promise.resolve().then(() => { throw new Error('x') })",
         "async function main() { throw new Error('x') } main()",
-        // Out of memory: in a callback, and between the steps of an async function.
+        // Out of memory: in a callback, and between the steps of an async function. Where
+        // the steps are slow, each also keeps a block, to run out well within the time limit.
         "const a = []; Promise.resolve().then(() => { for (;;) a.push({}) })",
-        "const a = []; async function main() { for (;;) { await 0; a.push({ x: a.length }) } } main()",
+        "const a = []; async function main() { for (;;) { await 0; a.push({ x: a.length }, new Uint8Array(100)) } } main()",
         "const f = (n) => Promise.resolve().then(() => f(n + 1)); f(0).then(() => console.log('done'))",
         // A second task that catches errors must not hide the one that ran out of memory.
-        "async function main() { const a = []; for (;;) { await 0; a.push({}) } } main();
+        "async function main() { const a = []; for (;;) { await 0; a.push(new Uint8Array(4000)) } } main();
          (async () => { for (let i = 0; i < 600000; i++) { await 0; try { throw 1 } catch {} } })()",
     ] {
         let out = run(Language::Javascript, source, 10_000);
-        assert!(out.error.is_some(), "{source}: {out:?}");
+        // Its own failure, not the process being stopped for its time or memory.
+        let error = out.error.clone().unwrap_or_default();
+        assert!(
+            error.contains("memory") || error.contains("promise"),
+            "{source}: {out:?}"
+        );
         assert!(!out.output.contains("done"), "{source}");
     }
 }

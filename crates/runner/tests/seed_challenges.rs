@@ -8,7 +8,7 @@ use std::sync::atomic::AtomicBool;
 use atlas_core::format::{self, Compare, Item, Starter, TestCase};
 use atlas_core::seed;
 use atlas_runner::Language::{self, Javascript, Lua};
-use atlas_runner::judge::{Case, Limits, Report, Task, judge};
+use atlas_runner::judge::{Case, Limits, Report, TOTAL_TIMEOUT, Task, judge};
 
 struct Challenge {
     key: String,
@@ -61,7 +61,12 @@ fn run(language: Language, source: &str, function: &str, challenge: &Challenge) 
         any_order: challenge.any_order,
     };
     let program = Path::new(env!("CARGO_BIN_EXE_atlas-runner"));
-    judge(program, &task, Limits::default(), &AtomicBool::new(false))
+    // What is checked is the answers: a loaded machine must not fail a right one on time.
+    let limits = Limits {
+        test: TOTAL_TIMEOUT,
+        total: TOTAL_TIMEOUT,
+    };
+    judge(program, &task, limits, &AtomicBool::new(false))
 }
 
 fn failures(report: &Report) -> String {

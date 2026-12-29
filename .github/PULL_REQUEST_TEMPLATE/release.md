@@ -1,4 +1,5 @@
-<!-- For release pull requests only: `dev` or `release/vM.m` into `main`. How to fill it in: .agents/skills/release/SKILL.md, step 6. Tick only what you checked, and explain an empty box in the notes. Title: "chore: release vX.Y.Z". -->
+<!-- For release pull requests only: `dev` or `release/vM.m` into `main`. How to fill it in: .agents/skills/release/SKILL.md, step 6. Tick only what you checked, and explain an empty box in the notes. Title: "chore: release vX.Y.Z".
+This pull request is public release documentation and nothing else: no private or personal information, no details of anyone's machine, no internal working notes (who approved what, local files, agent activity, flaky test runs). -->
 
 ## Release
 
@@ -40,11 +41,11 @@
 
 ## What was tested
 
-<!-- The commit, the systems and their versions, what was tried by hand, and what was not tested. -->
+<!-- Only what a public reader needs: the commit, the system names (Linux, Windows, macOS), what was tried by hand and what was not tested. No exact system versions or hardware of anyone's own machine. -->
 
 ## Known problems and notes
 
-<!-- Known problems users will meet, the reason for each empty box, and anything risky. -->
+<!-- Only what a public reader needs: known problems users will meet, the reason for each empty box, and risks of this release for them. -->
 
 ## Merging and after
 
