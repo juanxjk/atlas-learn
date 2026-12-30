@@ -1,0 +1,4 @@
+Copyright notices of code inside the Rust standard library, from COPYRIGHT-library.html of the 1.97.1 toolchain:
+library/std and the rest: The Rust Project Developers (see https://thanks.rust-lang.org)
+library/backtrace: 2014 Alex Crichton
+library/std/src/sync/mpmc: 2019 The Crossbeam Project Developers
