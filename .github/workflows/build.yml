@@ -23,10 +23,12 @@ jobs:
         env:
           PLATFORM: ${{ inputs.platform }}
         run: |
+          # macOS: an Intel runner; the universal target still builds both architectures.
+          # Linux: no AppImage (docs/licenses.md, "Open points").
           all='[
-            {"name":"linux","os":"ubuntu-22.04","args":""},
+            {"name":"linux","os":"ubuntu-22.04","args":"--bundles deb,rpm"},
             {"name":"windows","os":"windows-latest","args":""},
-            {"name":"macos","os":"macos-latest","args":"--target universal-apple-darwin"}
+            {"name":"macos","os":"macos-15-intel","args":"--target universal-apple-darwin"}
           ]'
           echo "matrix=$(jq -c --arg p "$PLATFORM" '{include: map(select($p == "all" or .name == $p))}' <<<"$all")" >> "$GITHUB_OUTPUT"
 
@@ -82,8 +84,10 @@ jobs:
           # One flat folder. GitHub turns spaces in release file names into dots, so do it here:
           # the names in the checksum file must be the names people download.
           mkdir installers
-          find target -path '*/release/bundle/*' -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \
-            -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.dmg' \) -print0 |
+          # Only the installer types, each from its own folder, so build tools are never uploaded.
+          find target -type f \( -path '*/release/bundle/deb/*.deb' -o -path '*/release/bundle/rpm/*.rpm' \
+            -o -path '*/release/bundle/msi/*.msi' -o -path '*/release/bundle/nsis/*-setup.exe' \
+            -o -path '*/release/bundle/dmg/*.dmg' \) -print0 |
             while IFS= read -r -d '' file; do
               name=$(basename "$file")
               cp "$file" "installers/${name// /.}"

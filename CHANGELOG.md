@@ -7,7 +7,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/spec
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-29
+## [0.1.0] - 2026-12-30
 
 The first release, a beta: expect bugs. Your data is kept, and each new release migrates data from older released versions.
 
@@ -37,7 +37,7 @@ The first release, a beta: expect bugs. Your data is kept, and each new release 
 - Example studies in math, programming and reading in English and Spanish, and a Welcome tour.
 - A command picker (Cmd+K or Ctrl+K), color themes including light and dark, and a window that reopens as you left it.
 - The interface in English, Brazilian Portuguese and Spanish, with Help guides inside the app.
-- Unsigned installers for Linux, Windows and macOS, with checksum files and install steps. So far the app has been tried only on macOS.
+- Unsigned installers for Linux (`.deb` and `.rpm`), Windows and macOS, with checksum files and install steps. So far the app has been tried only on macOS.
 - Free software under the GNU AGPL, version 3 or later, with the licenses of what it uses shown in Settings, About.
 
 [Unreleased]: https://github.com/juanxjk/atlas-learn/compare/v0.1.0...dev
