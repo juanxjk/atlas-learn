@@ -76,7 +76,7 @@ This shows the download is complete and matches the list. It does not prove who 
 
 - **macOS** (`.dmg`): drag Atlas Learn to Applications and open it once. After the warning, go to System Settings, Privacy & Security, and choose **Open Anyway**.
 - **Windows** (`-setup.exe` or `.msi`): on "Windows protected your PC", choose **More info**, then **Run anyway**. Smart App Control and some work computers block unsigned apps with no such button.
-- **Linux**: run `sudo apt install ./<file>.deb` or `sudo dnf install ./<file>.rpm`. For the AppImage, run `chmod +x <file>.AppImage`, then open it; if it says FUSE is missing, install `libfuse2` (`libfuse2t64` on Ubuntu 24.04 and later). Linux builds need a system at least as new as Ubuntu 22.04 or Debian 12.
+- **Linux**: run `sudo apt install ./<file>.deb` or `sudo dnf install ./<file>.rpm`. Linux builds need a system at least as new as Ubuntu 22.04 or Debian 12.
 
 To report a security problem, see the [security policy](SECURITY.md).
 

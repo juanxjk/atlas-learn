@@ -13,8 +13,12 @@ The About tab of Settings lists what the app is built from, grouped by license, 
 - A package's own license and notice files are used. For one that ships none, or only a pointer to its license (`crc-32`), the text is kept in `apps/desktop/licenses/`; `sources.json` there says which packages each file covers and where it was read. The generator fails when a text is missing.
 - `is-reference` and `locate-character` publish no license text anywhere, only the word "MIT"; the standard MIT text is used and says so.
 - `src/lib/licenses.overrides.json` fixes a package whose metadata has no license, naming where the real one was read. Today: `khroma`.
-- `src/lib/licenses.extra.json` is kept by hand for what is not a package: the bundled fonts, C code compiled into the app (Lua, QuickJS, SQLite) and code built into Excalidraw (HarfBuzz, WOFF2 and its wrappers). Each entry names its text files and has a `verified` flag.
+- `src/lib/licenses.extra.json` is kept by hand for what is not a package: the bundled fonts, C code compiled into the app (Lua, QuickJS, SQLite) code built into Excalidraw (HarfBuzz, WOFF2 and its wrappers), and the Tauri GStreamer plugin in the Linux packages (below). Each entry names its text files and has a `verified` flag.
 - Generated list fields are cut to 200 characters and stripped of control and direction-changing characters.
+
+## The Linux packages' GStreamer plugin
+
+The Tauri bundler adds `libgsttauriasset.so` (MIT OR Apache-2.0) to the `.deb` and the `.rpm`. It is a prebuilt file, downloaded from the [`gst-plugin-tauri-v0.0.2`](https://github.com/tauri-apps/tauri-gstreamer-plugin/releases/tag/gst-plugin-tauri-v0.0.2) release, so `cargo metadata` does not see it. `licenses.extra.json` lists the plugin and the crates compiled into it that the app's own list does not already have at the same version, taken from the `Cargo.lock` at that tag; their texts are in `apps/desktop/licenses/gst-plugin/`. It loads GStreamer and GLib from the system and does not carry them.
 
 ## Fonts
 
@@ -24,7 +28,7 @@ Every entry of a font in `licenses.extra.json` has `fonts`, the start of its fil
 
 ## Keeping it current
 
-Tests fail when a runtime dependency is missing from the list, when an entry has no license or no text, or when a font is not listed. After changing dependencies, run `pnpm licenses:gen` and commit the result. Adding a bundled asset means adding it to `licenses.extra.json` with its text.
+Tests fail when a runtime dependency is missing from the list, when an entry has no license or no text, or when a font is not listed. After changing dependencies, run `pnpm licenses:gen` and commit the result. Adding a bundled asset means adding it to `licenses.extra.json` with its text. Updating `@tauri-apps/cli` can change the plugin above: check which release the bundler pins (`gst_plugin.rs` in the Tauri repository) and update its entries.
 
 ## Accepted copyleft
 
@@ -32,5 +36,6 @@ Accepted by the project owner on 2026-12-24: the five MPL-2.0 crates that come w
 
 ## Open points
 
-- Not checked: what the installers themselves add. In particular an AppImage is expected to carry system libraries such as WebKitGTK and GTK (LGPL), whose texts are not collected. No installer's contents have been inspected.
+- No AppImage is shipped. It would carry system libraries such as WebKitGTK and GTK (LGPL and GPL), and their license texts, notices and sources are not collected. The `.deb` and `.rpm` use the system's own copies.
+- Not fully checked: what the other installers add by themselves, such as the code of the Windows installer tools.
 - The `objc2` project notes that the terms of Apple's SDKs, from which its crates are generated, may matter for them; its crates themselves are MIT, Zlib or Apache-2.0.
