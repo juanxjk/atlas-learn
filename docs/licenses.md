@@ -38,12 +38,15 @@ Tests fail when a runtime dependency is missing from the list, when an entry has
 
 ## Accepted copyleft
 
-Accepted by the project owner on 2026-12-24: the five MPL-2.0 crates that come with Tauri, `cssparser`, `cssparser-macros`, `dtoa-short`, `selectors` (through `tauri-utils`) and `option-ext` (through `dirs`, which `atlas-core` uses too). MPL-2.0 is file-level copyleft: nothing in the app changes these crates, and a change to one of their files would stay under MPL-2.0. None of their source files is marked "Incompatible With Secondary Licenses", so they can be combined with AGPL code. This covers these five only: any other copyleft dependency still needs asking.
+Accepted by the project owner on 2026-12-24: the five MPL-2.0 crates that come with Tauri, `cssparser`, `cssparser-macros`, `dtoa-short`, `selectors` (through `tauri-utils`) and `option-ext` (through `dirs`, which `atlas-core` uses too). MPL-2.0 is file-level copyleft: nothing in the app changes these crates, and a change to one of their files would stay under MPL-2.0. None of their source files is marked "Incompatible With Secondary Licenses", so they can be combined with AGPL code. This covers these five only.
+
+Accepted by the project owner on 2026-12-30: glibc's `fstat64` wrapper (`io/fstat64-2.32.c`, as shipped by zig), inside the x86_64 GStreamer plugin. It is LGPL-2.1-or-later with a permission in the file's header to link its compiled form with other programs and distribute them without restriction.
+
+Any other copyleft still needs asking, unless it has a linking exception as described in `AGENTS.md`.
 
 ## Open points
 
 - No AppImage is shipped. It would carry system libraries such as WebKitGTK and GTK (LGPL and GPL), and their license texts, notices and sources are not collected. The `.deb` and `.rpm` use the system's own copies.
 - Not fully checked: what the other installers add by themselves, such as the code of the Windows installer tools. No built installer's contents have been inspected: what is said here about the `.deb` and `.rpm` comes from the bundler's source.
-- Not listed, awaiting the owner's decision: the x86_64 GStreamer plugin carries glibc's `fstat64` wrapper (`io/fstat64-2.32.c` as shipped by zig), under LGPL-2.1-or-later with an unlimited linking permission. It is not one of the accepted copyleft parts below.
 - Not checked: whether the plugin also carries parts of zig's `compiler_rt` (MIT).
 - The `objc2` project notes that the terms of Apple's SDKs, from which its crates are generated, may matter for them; its crates themselves are MIT, Zlib or Apache-2.0.

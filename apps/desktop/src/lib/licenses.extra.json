@@ -46,5 +46,6 @@
   {"name": "memchr", "version": "2.7.6, in the Rust standard library 1.97.1, built into the app", "license": "Unlicense OR MIT", "verified": true, "texts": ["rust-std/memchr-copying.txt", "rust-std/memchr-license-mit.txt", "rust-std/memchr-unlicense.txt"]},
   {"name": "object", "version": "0.37.3, in the Rust standard library 1.97.1, built into the app", "license": "Apache-2.0 OR MIT", "verified": true, "texts": ["rust-std/object-license-mit.txt", "rust-std/object-license-apache.txt"]},
   {"name": "rustc-demangle", "version": "0.1.27 in the app and 0.1.28 in the plugin, in the Rust standard library", "license": "MIT OR Apache-2.0", "verified": true, "texts": ["rust-std/rustc-demangle-license-mit.txt", "rust-std/rustc-demangle-license-apache.txt"]},
-  {"name": "LLVM libunwind", "version": "22.1.8, inside libgsttauriasset.so", "license": "Apache-2.0 WITH LLVM-exception", "verified": true, "note": "Linked in by the zig toolchain that built the plugin.", "texts": ["rust-std/libunwind-license.txt"]}
+  {"name": "LLVM libunwind", "version": "22.1.8, inside libgsttauriasset.so", "license": "Apache-2.0 WITH LLVM-exception", "verified": true, "note": "Linked in by the zig toolchain that built the plugin.", "texts": ["rust-std/libunwind-license.txt"]},
+  {"name": "glibc fstat64 wrapper", "version": "2.32, inside the x86_64 libgsttauriasset.so", "license": "LGPL-2.1-or-later with linking exception", "verified": true, "note": "Added by the zig toolchain that built the plugin. Accepted by the project owner.", "texts": ["gst-plugin/glibc-fstat64.txt"]}
 ]
