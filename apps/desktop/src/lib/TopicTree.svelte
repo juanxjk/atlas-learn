@@ -204,7 +204,7 @@
         {@const shown = topic.id === selected || open}
         <div
           class={[
-            "group flex items-center rounded-lg pr-1 hover:bg-accent/10",
+            "group @container flex items-center rounded-lg pr-1 hover:bg-accent/10",
             topic.id === selected ? "bg-accent/15" : open && "bg-accent/10",
           ]}
           role="presentation"
@@ -230,6 +230,7 @@
               topic.id === selected ? "font-medium text-accent" : "text-ink",
             ]}
             data-topic={topic.id}
+            title={topic.name}
             onclick={() => select(topic.id)}
             aria-current={topic.id === selected}
           >
@@ -248,9 +249,11 @@
             >
               {topic.due}
             </small>{/if}
+          <!-- A narrow row (a small window, a deep subtopic) keeps room for the name: the arrows, add and rename are
+               left to the menu, which has them all. -->
           <span
             class={[
-              "flex-none flex-col",
+              "flex-none flex-col @max-[13.5rem]:!hidden",
               treeUi.moving === topic.id ? "flex" : "hidden group-focus-within:flex group-hover:flex",
             ]}
           >
@@ -259,7 +262,7 @@
           </span>
           <span class={["items-center", shown ? "flex" : "hidden group-focus-within:flex group-hover:flex"]}>
             <button
-              class="icon-btn"
+              class="icon-btn @max-[13.5rem]:!hidden"
               aria-label={t("tree.addSubtopicTo", { name: topic.name })}
               title={t("tree.addSubtopic")}
               onclick={() => start(topic.id, "add")}
@@ -267,7 +270,7 @@
               <Plus size={15} />
             </button>
             <button
-              class="icon-btn"
+              class="icon-btn @max-[13.5rem]:!hidden"
               aria-label={t("common.renameTarget", { name: topic.name })}
               title={t("common.rename")}
               onclick={() => start(topic.id, "rename")}
