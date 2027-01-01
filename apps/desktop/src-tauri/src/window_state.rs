@@ -219,7 +219,8 @@ fn apply(window: &Window, placement: &Placement) -> tauri::Result<()> {
 }
 
 fn path<M: Manager<tauri::Wry>>(app: &M) -> Option<PathBuf> {
-    app.path().app_config_dir().ok().map(|dir| dir.join(FILE))
+    let dir = app.path().app_config_dir().ok()?;
+    Some(crate::channel().place(dir).join(FILE))
 }
 
 fn load(path: &Path) -> Option<Saved> {

@@ -16,6 +16,15 @@ const MAX_SLUG: usize = 40;
 
 /// Checks a folder and returns it in its canonical form.
 pub fn validate_folder(path: &Path) -> Result<PathBuf> {
+    validate_folder_unless(path, |_| Ok(()))
+}
+
+/// [`validate_folder`] for a folder that `refuse` may turn down, asked about the path as chosen and
+/// in its canonical form before anything is written there.
+pub(crate) fn validate_folder_unless(
+    path: &Path,
+    refuse: impl Fn(&Path) -> Result<()>,
+) -> Result<PathBuf> {
     let text = path
         .to_str()
         .ok_or_else(|| Error::Rejected("the folder path is not valid text".into()))?;
@@ -55,6 +64,8 @@ pub fn validate_folder(path: &Path) -> Result<PathBuf> {
             "the folder is inside the program's own folder".into(),
         ));
     }
+    refuse(path)?;
+    refuse(&folder)?;
     // Writable: a file that nothing else can already have, removed straight away.
     let probe = folder.join(format!(".atlas-write-test-{:016x}", rand::random::<u64>()));
     OpenOptions::new()

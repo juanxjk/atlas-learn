@@ -76,10 +76,10 @@ cargo install --locked cargo-machete --version 0.9.1   # 0.10.1 does not build w
 In `apps/desktop`, with the app closed and agents that use the [MCP server](mcp.md) stopped:
 
 ```bash
-ATLAS_LEARN_DB=/tmp/atlas-dev.db pnpm seed:refresh
+pnpm seed:refresh
 ```
 
-It gives the default profile a new database loaded from `crates/core/seeds/`, so edited seeds can be seen without deleting files by hand. Challenges are not seeded: add them from the Coding challenges page (see [coding challenges](challenges.md#adding-examples)). **Without `ATLAS_LEARN_DB` it acts on your real default profile.** The old database is not deleted: it stays beside the new one as `profile.before-refresh-<time>-<n>.db`. Other profiles and the profile list are not touched. The new database is built first, so a seed that does not load changes nothing. It refuses while the app has the default profile open or another program holds its database, and when that profile is in a folder of your own (`crates/core/examples/refresh_seed.rs`).
+It gives the default profile a new database loaded from `crates/core/seeds/`, so edited seeds can be seen without deleting files by hand. Challenges are not seeded: add them from the Coding challenges page (see [coding challenges](challenges.md#adding-examples)). It acts on this checkout's development data (`.dev-data/`), or on the database named by `ATLAS_LEARN_DB`. The old database is not deleted: it stays beside the new one as `profile.before-refresh-<time>-<n>.db`. Other profiles and the profile list are not touched. The new database is built first, so a seed that does not load changes nothing. It refuses while the app has the default profile open or another program holds its database, and when that profile is in a folder of your own (`crates/core/examples/refresh_seed.rs`).
 
 ## Test coverage
 
@@ -124,13 +124,39 @@ The interface is styled with [Tailwind CSS](https://tailwindcss.com) v4 (`tailwi
 - `src/app.css` keeps page widths, global type and the hooks the editor rules need (`.editor`, `.solution`, `.scratch`, `.md`). Do not add new screens there: use utilities.
 - Look: flat, no shadows or gradients, thin line borders, solid fills, a vivid accent. `theme.test.ts` keeps every color pair at WCAG AA.
 
+## Released and development builds
+
+Only a released build uses the released app's folders. It needs all three: an optimized (release) build, a plain version, and the released identifier, which only `src-tauri/tauri.released.conf.json` gives:
+
+```sh
+pnpm tauri build --config src-tauri/tauri.released.conf.json   # on a clean checkout of the tag vM.m.p
+```
+
+`build.yml` passes it by itself for a plain version, and fails on a tag that does not give one. The build stops if the file is used for anything else. Everything else is a development build, whatever is unsure included: `tauri.conf.json` alone makes `Atlas Learn Dev` (`io.github.juanxjk.atlaslearn.dev`), which installs beside the released app. A source archive without git needs `ATLAS_RELEASE=1` with the file. A branch cut before this rule, such as a patch branch from an older tag, still builds with the released folders until the change is copied to it.
+
+| | Released | Development from a checkout (debug build: `pnpm tauri dev`, `cargo run`) | Development elsewhere (release profile: `pnpm tauri build`, workflow builds with `+<commit>`) |
+| --- | --- | --- | --- |
+| Databases and profiles | `<data>/atlas-learn/` | `<checkout>/.dev-data/<data below home>/atlas-learn/` | `<data>/atlas-learn-dev/` |
+| Window position | `<config>/io.github.juanxjk.atlaslearn/` | `<checkout>/.dev-data/<config below home>/…atlaslearn.dev/` | `<config>/io.github.juanxjk.atlaslearn.dev/` |
+| Webview storage (device settings), macOS | the system's store of the released identifier | a separate store in `~/Library/WebKit/` (macOS 14 or later) | a separate store (macOS 14 or later), and the development identifier |
+| Webview storage, Windows and Linux | `<local data>/io.github.juanxjk.atlaslearn/` | in `<checkout>/.dev-data/` | `<local data>/io.github.juanxjk.atlaslearn.dev/` |
+| Agent setup | entry `atlas-learn` | entry `atlas-learn-dev`, flag `--development` | as from a checkout |
+
+`<data>`, `<config>` and `<local data>` are the system's folders (on macOS all `~/Library/Application Support`; on Linux `~/.local/share`, `~/.config`; on Windows `AppData\Roaming` and `AppData\Local`). "Below home" is the same path without the home folder, so `.dev-data/` looks like a home folder: on macOS `.dev-data/Library/Application Support/atlas-learn/`. It is worked out from the real location (`crates/core/src/location.rs`), and git ignores it.
+
+- Each checkout and worktree has its own data. Removing a worktree, or `git clean -x`, deletes it. The exception is macOS webview storage (device settings such as the theme), which all development builds share.
+- The checkout's path is compiled into debug builds only, and used only while that checkout is there; a copy of a debug build elsewhere uses `atlas-learn-dev`.
+- The system keeps some things itself and does not let the app move them: on macOS the webview's store, caches and preferences, and the folder a file dialog last showed.
+- `ATLAS_LEARN_DB` names the database in any build, and so can point at any data; the webview and window position stay where the table says.
+- The debug-build webview behaviour was checked on macOS only.
+
 ## Version
 
 `VERSION` at the repository root is the single source: plain `M.m.p`. `Cargo.toml`, `Cargo.lock`, `apps/desktop/package.json` and `tauri.conf.json` are copies kept in step by `node scripts/version.mjs sync`; `pnpm test` fails if one drifts. They stay plain so installer metadata (MSI, macOS bundles) stays valid.
 
-- The app shows `vM.m.p+<short commit>` for every build except one from a commit tagged `vM.m.p`, which shows `vM.m.p`. `src-tauri/build.rs` adds the commit at build time (the `app_version` command returns it); `ATLAS_BUILD_VERSION` overrides it and `ATLAS_RELEASE=1` forces the plain version. `build.yml` sets the same value and names artifacts `atlas-learn-<platform>-<version>`. Build metadata does not change semver precedence, so `0.1.0+abc` and `0.1.0` rank equal.
+- The app shows `vM.m.p` only for a released build (see [Released and development builds](#released-and-development-builds)) and `vM.m.p+<short commit>` for any other (`+dev` or `+unknown` when there is no commit to name). The version is plain only for a commit tagged `vM.m.p` with no changed or new file. `ATLAS_RELEASE=1` forgives changed files on a tagged commit and stands in for git in a source archive, and does nothing else; `ATLAS_BUILD_VERSION` can set a version with a `+`, never a plain one. `src-tauri/channel_rule.rs` holds the rule and `scripts/version.mjs print` repeats it (the `app_version` command returns the result). `build.yml` uses it and names artifacts `atlas-learn-<platform>-<version>`. Build metadata does not change semver precedence, so `0.1.0+abc` and `0.1.0` rank equal.
 - The About tab shows a beta notice for a plain `M.m.p` and an alpha notice when the version has a `+` (none until the version is known). A released version is beta: data is kept and each release migrates data from older released versions. A build with unpublished changes is alpha and may change or break data.
-- A development build (`debug_assertions`, `pnpm tauri dev`) puts the branch in the window title: `Atlas Learn — <branch>`, with `· not committed` while tracked files have uncommitted changes (`src-tauri/src/dev_title.rs`: it reads the repository the app was compiled from with `git`, every 3 seconds; a detached HEAD shows the short commit, untracked files do not count). A release build is plain `Atlas Learn` and has no such code. It lets several running copies, for example one per branch, be told apart.
+- A development build (`debug_assertions`, `pnpm tauri dev`) puts the branch in the window title: `Atlas Learn — <branch>`, with `· not committed` while tracked files have uncommitted changes (`src-tauri/src/dev_title.rs`: it reads the repository the app was compiled from with `git`, every 3 seconds; a detached HEAD shows the short commit, untracked files do not count). A release build has no such code: its title is `Atlas Learn`, or `Atlas Learn Dev` when it is not a released one. It lets several running copies, for example one per branch, be told apart.
 - Installers: the `build` workflow (run by hand) puts them in one artifact per system, with spaces in file names turned into dots (GitHub does that to release files) and a `SHA256SUMS-<system>.txt` of them. Only `.deb`, `.rpm`, `.msi`, `-setup.exe` and `.dmg` files are collected, each from its own bundle folder; Linux builds `.deb` and `.rpm` only (`docs/licenses.md`, "Open points"). The README says how to check them. Nothing is signed with a certificate. macOS builds are signed ad hoc (`signingIdentity: "-"`), which Apple Silicon needs for a downloaded app and which still needs **Open Anyway**. The checksum step was run on made-up files. A local Apple silicon build (`.app` and `.dmg`) is signed ad hoc and passes `codesign --verify --deep --strict`, and Gatekeeper (`spctl`) rejects it, as expected without notarization. The universal macOS build and the Linux and Windows installers were not checked this way, and no downloaded installer has been installed or opened.
 - Releasing (from `dev`, or a patch from a `release/vM.m` branch once `dev` holds work for the next minor; the pull request to `main`, bumping, fixtures, tagging, installers and what to attach): the release skill, `.agents/skills/release/SKILL.md`.
 - Not yet verified: that Tauri's MSI/NSIS bundlers accept the plain version only (they never see the commit).

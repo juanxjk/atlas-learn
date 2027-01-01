@@ -7,6 +7,11 @@
 )]
 
 mod backup;
+#[cfg(test)]
+#[path = "../channel_rule.rs"]
+mod channel_rule;
+#[cfg(test)]
+mod channel_rule_tests;
 #[cfg(debug_assertions)]
 mod dev_title;
 mod github;
@@ -28,6 +33,7 @@ use atlas_core::format::{self, Item};
 use atlas_core::highlight_cards::{HighlightCard, HighlightCards, WordsCursor, WordsPage};
 use atlas_core::highlight_notes::{HighlightChange, HighlightNote};
 use atlas_core::import_check::ImportCheck;
+use atlas_core::location::Channel;
 use atlas_core::notes::CodeItem;
 use atlas_core::profiles::{self, ProfileList, ProfileStats, Profiles, Session};
 use atlas_core::prompt;
@@ -770,9 +776,39 @@ fn app_version() -> &'static str {
     env!("ATLAS_BUILD_VERSION")
 }
 
+/// Which kind of build this is, as `build.rs` decided.
+fn channel() -> Channel {
+    match env!("ATLAS_CHANNEL") {
+        "released" => Channel::Released,
+        _ => Channel::Development,
+    }
+    .effective()
+}
+
+/// The webview storage of development builds on macOS 14 or later, apart from any other store.
+#[cfg(target_os = "macos")]
+const DEVELOPMENT_STORE: [u8; 16] = *b"atlas-learn-dev1";
+
+/// A development build makes its window here, to say where the webview keeps its data.
+fn development_window(
+    app: &AppHandle,
+    mut config: tauri::utils::config::WindowConfig,
+) -> tauri::Result<()> {
+    config.title = "Atlas Learn Dev".into();
+    let window = tauri::WebviewWindowBuilder::from_config(app, &config)?;
+    // Windows and Linux: in the checkout, when there is one. macOS ignores a folder.
+    #[cfg(not(target_os = "macos"))]
+    let window = window.data_directory(channel().place(app.path().app_local_data_dir()?));
+    #[cfg(target_os = "macos")]
+    let window = window.profile_identifier(DEVELOPMENT_STORE);
+    window.build()?;
+    Ok(())
+}
+
 fn open() -> Result<Session, Box<dyn std::error::Error>> {
-    let path = atlas_core::db::default_path().ok_or("no data folder on this system")?;
-    Ok(Session::start(Profiles::new(path)?, now())?)
+    let path = atlas_core::db::default_path(channel()).ok_or("no data folder on this system")?;
+    let profiles = Profiles::new(path)?.for_channel(channel());
+    Ok(Session::start(profiles, now())?)
 }
 
 /// What an AI agent needs to start the MCP server: the common `mcpServers` JSON entry. It
@@ -784,13 +820,26 @@ struct AgentSetup {
     config: String,
 }
 
-fn agent_setup_for(program: &str, database: Option<&str>, id: &str, name: &str) -> AgentSetup {
-    let args = ["--mcp", "--profile-id", id];
+fn agent_setup_for(
+    channel: Channel,
+    program: &str,
+    database: Option<&str>,
+    id: &str,
+    name: &str,
+) -> AgentSetup {
+    // A development build has its own entry name, so pasting it replaces no released one.
+    let (server, args) = match channel {
+        Channel::Released => ("atlas-learn", vec!["--mcp", "--profile-id", id]),
+        Channel::Development => (
+            "atlas-learn-dev",
+            vec!["--mcp", atlas_mcp::DEVELOPMENT_FLAG, "--profile-id", id],
+        ),
+    };
     let mut entry = serde_json::json!({ "command": program, "args": args });
     if let Some(database) = database {
         entry["env"] = serde_json::json!({ "ATLAS_LEARN_DB": database });
     }
-    let config = serde_json::json!({ "mcpServers": { "atlas-learn": entry } });
+    let config = serde_json::json!({ "mcpServers": { server: entry } });
     AgentSetup {
         profile: name.to_string(),
         config: serde_json::to_string_pretty(&config).unwrap_or_default(),
@@ -837,6 +886,7 @@ fn agent_setup(app: State<App>, profile: String) -> Reply<AgentSetup> {
         .ok_or_else(|| rejected("the path of this program is not valid text"))?;
     let database = std::env::var("ATLAS_LEARN_DB").ok();
     Ok(agent_setup_for(
+        channel(),
         program,
         database.as_deref(),
         &profile,
@@ -913,12 +963,23 @@ fn main() {
     // `--mcp` runs the MCP server for AI agents from this same program: no window, and the
     // database is opened per call by the server, never by the app's own session.
     if std::env::args().nth(1).as_deref() == Some("--mcp") {
-        std::process::exit(atlas_mcp::run_from_args(std::env::args().skip(2)));
+        std::process::exit(atlas_mcp::run_from_args(
+            channel(),
+            std::env::args().skip(2),
+        ));
     }
     let session = open().map(Mutex::new).map_err(|e| e.to_string());
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder.menu(quit::menu).on_menu_event(quit::on_menu_event);
+    let mut context = tauri::generate_context!();
+    let mut development = Vec::new();
+    if channel() == Channel::Development {
+        for window in &mut context.config_mut().app.windows {
+            development.push(window.clone());
+            window.create = false;
+        }
+    }
     builder
         .plugin(tauri_plugin_dialog::init())
         .manage(App(session))
@@ -927,7 +988,10 @@ fn main() {
         .manage(backup::Restoring::default())
         .manage(backup::BackingUp::default())
         .manage(video::Fetching::default())
-        .setup(|app| {
+        .setup(move |app| {
+            for config in development {
+                development_window(app.handle(), config)?;
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || watch_for_outside_writes(handle));
             // What a restore or a zip backup cut short by a crash left behind.
@@ -1035,7 +1099,7 @@ fn main() {
             open_link,
             open_video
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("could not start Atlas Learn")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
@@ -1065,7 +1129,13 @@ mod agent_setup_tests {
 
     #[test]
     fn the_entry_holds_a_path_with_spaces_and_quotes_unchanged() {
-        let setup = agent_setup_for("/Apps/Atlas Learn/it's", None, "abc123", "Ana");
+        let setup = agent_setup_for(
+            super::Channel::Released,
+            "/Apps/Atlas Learn/it's",
+            None,
+            "abc123",
+            "Ana",
+        );
         let config: serde_json::Value = serde_json::from_str(&setup.config).unwrap();
         let entry = &config["mcpServers"]["atlas-learn"];
         assert_eq!(entry["command"], "/Apps/Atlas Learn/it's");
@@ -1078,7 +1148,13 @@ mod agent_setup_tests {
 
     #[test]
     fn a_development_database_travels_with_the_entry() {
-        let setup = agent_setup_for("/p", Some("/tmp/dev.db"), "default", "Default");
+        let setup = agent_setup_for(
+            super::Channel::Released,
+            "/p",
+            Some("/tmp/dev.db"),
+            "default",
+            "Default",
+        );
         let config: serde_json::Value = serde_json::from_str(&setup.config).unwrap();
         assert_eq!(
             config["mcpServers"]["atlas-learn"]["env"]["ATLAS_LEARN_DB"],

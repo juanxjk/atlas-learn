@@ -679,6 +679,8 @@ export const es: Record<Entry, string> = {
     "Esa carpeta está en un recurso de red, lo que no es seguro para una base de datos. Elige una carpeta de este equipo.",
   "rejected.folderMissing": "La carpeta no existe.",
   "rejected.folderNotDir": "Eso no es una carpeta.",
+  "rejected.folderDevelopment": "Esa carpeta guarda los datos de una versión de desarrollo.",
+  "rejected.folderReleased": "Esa carpeta guarda los datos de la app publicada.",
   "rejected.folderInProgram": "La carpeta está dentro de la carpeta del propio programa.",
   "rejected.folderNotWritable": "No se puede escribir en la carpeta.",
   "rejected.dbUnreadable": "{name} no es una base de datos de Atlas Learn legible.",

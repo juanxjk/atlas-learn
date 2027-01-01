@@ -7,6 +7,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/spec
 
 ## [Unreleased]
 
+### Changed
+
+- Development builds are now `Atlas Learn Dev`, with their own data and settings, and never use the installed app's.
+
 ## [0.1.0] - 2026-12-30
 
 The first release, a beta: expect bugs. Your data is kept, and each new release migrates data from older released versions.

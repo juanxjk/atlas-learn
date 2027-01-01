@@ -23,7 +23,8 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - Frontend, in `apps/desktop`: `pnpm format:check` (`pnpm format` fixes), `pnpm lint`, `pnpm knip`, `pnpm check`, `pnpm test`, `pnpm build` (build before compiling the app)
 - Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
 - Dependencies: `cargo audit` and, in `apps/desktop`, `pnpm audit`; `cargo machete` by hand after removing code or changing dependencies (`docs/development.md`, "Code checks")
-- Run the app: `pnpm tauri dev`. Set `ATLAS_LEARN_DB` to a temporary file to keep your own data out of it (see `run-app` below).
+- Run the app: `pnpm tauri dev`. It keeps its data in the checkout's `.dev-data/` (see `run-app` below).
+- Development builds must never share a default location with the released app: anything new that is kept per user goes through `crates/core/src/location.rs` (`docs/development.md`).
 
 ## Version
 

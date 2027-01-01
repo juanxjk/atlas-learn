@@ -99,7 +99,7 @@ Each layout has its own number, frozen at the first release, and changes on its 
 - The import format, stored item JSON and the GitHub manifest refuse fields they do not know, so every addition to them is a new version, and the app reads the older ones too. A study or export is to be written with the lowest version that can hold it. `profile.json` and `backup.json` ignore unknown fields (`profile.json` keeps them when rewritten).
 - The `--mcp` flags and MCP tool names saved in agents' settings only gain additions.
 - The names of the settings kept on the device only gain additions; a reader falls back to its default on a value it does not know (`deviceKeys.test.ts`).
-- The app identifier is `io.github.juanxjk.atlaslearn`.
+- The released app's identifier is `io.github.juanxjk.atlaslearn`. Development builds add `.dev`.
 - `crates/core/tests/fixtures/schema_v4.sql` and `app_schema_v1.sql` are frozen copies that migration tests start from, and `tests/backups/` keeps a backup made by each release.
 
 Planned: record which app version wrote a profile.

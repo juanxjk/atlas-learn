@@ -1,6 +1,6 @@
 //! Development tool, run with `pnpm seed:refresh` in `apps/desktop`: gives the default profile,
 //! the only one with the example studies, a new database seeded from `seeds/`. It acts on the
-//! database the app would use (`ATLAS_LEARN_DB`, or the real one). The old file is renamed,
+//! database the app would use (`ATLAS_LEARN_DB`, or this checkout's `.dev-data/`). The old file is renamed,
 //! not deleted.
 
 // Not for tests: shipped code handles an error or says why it cannot happen, and every `unsafe` says why it is safe.
@@ -15,6 +15,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use atlas_core::db::default_path;
+use atlas_core::location::Channel;
 use atlas_core::profile_folder;
 use atlas_core::profiles::{self, Profiles};
 use atlas_core::{Db, Error, Result};
@@ -120,7 +121,7 @@ fn refresh(main: PathBuf, now: i64, fill: fn(&Path, i64) -> Result<()>) -> Resul
 }
 
 fn main() -> ExitCode {
-    let Some(path) = default_path() else {
+    let Some(path) = default_path(Channel::Development) else {
         eprintln!("No data folder on this system; set ATLAS_LEARN_DB.");
         return ExitCode::FAILURE;
     };

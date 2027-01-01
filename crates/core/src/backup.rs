@@ -352,7 +352,7 @@ impl Profiles {
         stop: &Stop,
     ) -> Result<Backup> {
         check_cancel(stop)?;
-        let parent = folders::validate_folder(parent)?;
+        let parent = folders::validate_folder_unless(parent, |f| self.refuse_other_channel(f))?;
         self.outside_profiles(&parent)?;
         let source = self.source(id, limits)?;
         let base = backup_name(&source.name, now)?;
@@ -397,7 +397,7 @@ impl Profiles {
     ) -> Result<(Unpacked, PathBuf)> {
         check_cancel(stop)?;
         let limits = Limits::default();
-        let parent = folders::validate_folder(parent)?;
+        let parent = folders::validate_folder_unless(parent, |f| self.refuse_other_channel(f))?;
         self.outside_profiles(&parent)?;
         let source = self.source(id, limits)?;
         let name = backup_name(&source.name, now)?;
