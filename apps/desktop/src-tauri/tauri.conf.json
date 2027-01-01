@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Atlas Learn",
-  "mainBinaryName": "Atlas Learn",
+  "productName": "Atlas Learn Dev",
+  "mainBinaryName": "Atlas Learn Dev",
   "version": "0.1.0",
-  "identifier": "io.github.juanxjk.atlaslearn",
+  "identifier": "io.github.juanxjk.atlaslearn.dev",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",

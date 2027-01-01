@@ -4,8 +4,9 @@
 //   node scripts/version.mjs sync             write VERSION into every copy
 //   node scripts/version.mjs bump <part|X.Y.Z> part is major, minor or patch; then sync
 //   node scripts/version.mjs print            the build version: M.m.p, plus +<hash> unless this
-//                                             commit is tagged vM.m.p (or ATLAS_RELEASE=1)
-// apps/desktop/src-tauri/build.rs applies the same rule for the number shown in the app.
+//                                             commit is tagged vM.m.p with no changed or new file
+//                                             (or ATLAS_RELEASE=1)
+// apps/desktop/src-tauri/channel_rule.rs applies the same rule for the number shown in the app.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -55,21 +56,25 @@ function sync() {
   writeFileSync(file("Cargo.lock"), lock);
 }
 
+/** Git's answer about this source tree, or null when it cannot say. */
 function git(...args) {
   try {
-    return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync("git", ["--no-optional-locks", ...args], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
-    return "";
+    return null;
   }
 }
 
 function print() {
   const v = version();
+  const given = process.env.ATLAS_BUILD_VERSION;
+  if (given?.includes("+")) return given;
   if (process.env.ATLAS_RELEASE === "1") return v;
-  const hash = (process.env.GITHUB_SHA || git("rev-parse", "HEAD")).slice(0, 7);
-  const tags = git("tag", "--points-at", "HEAD").split("\n");
-  if (!hash || tags.includes(`v${v}`) || process.env.GITHUB_REF_NAME === `v${v}`) return v;
-  return `${v}+${hash}`;
+  const hash = (process.env.GITHUB_SHA || git("rev-parse", "HEAD") || "").slice(0, 7);
+  const onTag = process.env.GITHUB_REF_TYPE === "tag" && process.env.GITHUB_REF_NAME === `v${v}`;
+  const tagged = onTag || (git("tag", "--points-at", "HEAD") ?? "").split("\n").includes(`v${v}`);
+  if (hash && tagged && git("status", "--porcelain") === "") return v;
+  return `${v}+${hash || "unknown"}`;
 }
 
 const [command, arg] = process.argv.slice(2);

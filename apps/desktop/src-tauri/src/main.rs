@@ -7,6 +7,11 @@
 )]
 
 mod backup;
+#[cfg(test)]
+#[path = "../channel_rule.rs"]
+mod channel_rule;
+#[cfg(test)]
+mod channel_rule_tests;
 #[cfg(debug_assertions)]
 mod dev_title;
 mod github;
