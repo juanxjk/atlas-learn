@@ -27,7 +27,8 @@ vi.mock("@tauri-apps/api/window", () => ({
 }));
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
-// jsdom has no dialog methods.
+// jsdom has no dialog methods, and no scrolling.
+Element.prototype.scrollIntoView ??= () => {};
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true;
 };
@@ -225,5 +226,25 @@ describe("opening a topic's screen from its right-click menu", () => {
     expect(target.querySelector("main h2")!.textContent).toBe("Music");
     expect(target.querySelector("nav button.active")!.textContent!.trim()).toBe("Exam");
     answers.topics = [art];
+  });
+});
+
+describe("the command picker chord", () => {
+  it("opens over a highlight's panel, and not over a dialog or menu", async () => {
+    const target = document.body.appendChild(document.createElement("div"));
+    app = mount(Workspace, { target, props: { profile: "p" } });
+    await settle();
+    const front = document.body.appendChild(document.createElement("div"));
+    const chord = async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true }));
+      flushSync();
+      await settle();
+      return !!target.querySelector('input[role="combobox"]');
+    };
+    front.setAttribute("role", "alertdialog");
+    expect(await chord()).toBe(false);
+    front.removeAttribute("role");
+    front.className = "phrase-toolbar";
+    expect(await chord()).toBe(true);
   });
 });

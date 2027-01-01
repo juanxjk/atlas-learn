@@ -10,6 +10,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/spec
 ### Fixed
 
 - Ctrl+PageUp and Ctrl+PageDown in a code item keep working after the first switch.
+- Cmd+K or Ctrl+K opens the command picker while a highlight’s note panel is open; a typed note is saved.
 
 ## [0.1.0] - 2026-12-30
 
