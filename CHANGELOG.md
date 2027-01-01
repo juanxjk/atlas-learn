@@ -10,6 +10,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/spec
 ### Changed
 
 - Development builds are now `Atlas Learn Dev`, with their own data and settings, and never use the installed app's.
+- From 0.1.1, you can check that a downloaded installer was built by this project, with `gh attestation verify` (see the README).
 
 ### Fixed
 

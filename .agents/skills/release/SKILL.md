@@ -57,12 +57,12 @@ In this order. It is written for a release from `dev`; "Patch from a release bra
    - From `create-pr`, follow only its checks (step 2, on `dev`) and its rules for the title and AI attribution. The range is `origin/main..dev`, and `dev` is not rebased.
    - Open it, once the user has pushed `dev`: `gh pr create --base main --head dev --title "chore: release vX.Y.Z" --body-file <file>`. On the web, GitHub fills in the release template only from this address: `https://github.com/juanxjk/atlas-learn/compare/main...dev?quick_pull=1&template=release.md`.
    - Wait for the checks. A fix lands on `dev` first (then check step 4 again); nothing unrelated lands while the PR is open.
-   - Try the installers before the merge: the user runs the `build` workflow on `dev` (their version ends in `+<commit>`: `Atlas Learn Dev`, with its own data, installed beside the released app), then installs and opens the app on each system. The ones to publish are built again in step 8.
+   - Try the installers before the merge: the user runs the `build` workflow on `dev` (their version ends in `+<commit>`: `Atlas Learn Dev`, with its own data, installed beside the released app), then installs and opens the app on each system, and checks one installer's attestation ("Installers" below, with `--source-ref refs/heads/dev`). The ones to publish are built again in step 8.
    - Update the description as boxes become true (`gh pr edit <n> --body-file <file>`, when the user asks). After any new commit on `dev`, untick the checks box until they pass again; untick the installer boxes too if the commit changes anything that ships in the app or how it is built.
    - The user merges it with a merge commit, not squash or rebase.
 7. **Tag** the merge commit on `main`: after `git fetch origin`, `git tag -s vX.Y.Z -m vX.Y.Z origin/main`, then `git tag -v vX.Y.Z`. The user pushes the tag.
-8. **Build** the installers on the tag (below) and check that the artifact names have no `+<commit>` and say `Atlas.Learn`, not `Atlas.Learn.Dev`: only those use the released identifier and folders (`docs/development.md`, "Released and development builds").
-9. **GitHub release** for the tag, made by the user: attach every installer and every `SHA256SUMS-<system>.txt`.
+8. **Build** the installers on the tag (below) and check that the artifact names have no `+<commit>` and say `Atlas.Learn`, not `Atlas.Learn.Dev`: only those use the released identifier and folders (`docs/development.md`, "Released and development builds"). Check the attestation of every installer to be published ("Installers" below).
+9. **GitHub release** for the tag, made by the user: attach every installer and every `SHA256SUMS-<system>.txt`, the same files that were checked in step 8. The release notes say how to verify them, with the command below and the tag filled in, and that it needs a signed-in GitHub CLI.
 
 ## Patch from a release branch
 
@@ -88,3 +88,9 @@ In this order. It is written for a release from `dev`; "Patch from a release bra
 ## Installers
 
 Installers for Linux, Windows and macOS are built by hand with the `build` workflow on GitHub (Actions > build > Run workflow). For a release, pick the tag `vX.Y.Z` under **Use workflow from** (the form preselects `dev`), so the version is plain; any other commit builds `M.m.p+<commit>`. They are unsigned.
+
+From 0.1.1, the workflow also attests each installer. Verify each downloaded file (needs `gh auth login`); a release is not published if one fails:
+
+```sh
+gh attestation verify <file> --repo juanxjk/atlas-learn --signer-workflow juanxjk/atlas-learn/.github/workflows/build.yml --source-ref refs/tags/vX.Y.Z
+```

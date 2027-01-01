@@ -113,3 +113,28 @@ jobs:
           name: atlas-learn-${{ matrix.name }}-${{ steps.version.outputs.full }}
           if-no-files-found: error
           path: installers/*
+
+  # Signs the build provenance of the installers (README, "Download and install"). A job of its
+  # own, so the signing permissions never reach a job that runs project or dependency code: keep
+  # it free of checkout and run steps. Runs only when every selected build succeeded.
+  attest:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: atlas-learn-*
+          path: installers
+          merge-multiple: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          # The checksum files are not attested: verifying is per installer.
+          subject-path: |
+            installers/*.deb
+            installers/*.rpm
+            installers/*.msi
+            installers/*-setup.exe
+            installers/*.dmg
