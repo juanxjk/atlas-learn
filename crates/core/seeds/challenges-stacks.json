@@ -1,0 +1,287 @@
+{
+  "version": 1,
+  "topic": [
+    "Programming",
+    "Challenges",
+    "Stacks"
+  ],
+  "items": [
+    {
+      "type": "challenge",
+      "key": "atlas-balanced-brackets",
+      "tags": [
+        "stacks",
+        "strings"
+      ],
+      "title": "Matching brackets",
+      "difficulty": "medium",
+      "prompt": "`text` holds only the characters `(`, `)`, `[`, `]`, `{` and `}`. Return `true` if every opening bracket is closed by a bracket of the same kind, in the right order, and no closing bracket is left over. Otherwise return `false`.\n\nThe text has at most 200 characters. Empty text is balanced.",
+      "function": "balanced_brackets",
+      "starter": {
+        "lua": "function balanced_brackets(text)\n    -- write your solution here\nend\n",
+        "javascript": "function balanced_brackets(text) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            "([]{})"
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            "([)]"
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            "("
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            ")"
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            ")("
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            "{[()()]}"
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            "(()"
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            "())"
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            "[](){}"
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            "(]"
+          ],
+          "expected": false,
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-evaluate-postfix",
+      "tags": [
+        "stacks",
+        "math"
+      ],
+      "title": "Calculate in postfix order",
+      "difficulty": "medium",
+      "prompt": "`tokens` is a calculation written in postfix order: each operator comes after its two values. Return its result.\n\nEach token is a string holding either a whole number, such as `\"12\"` or `\"-3\"`, or one of `+`, `-`, `*`. For `-`, the value pushed first is the one subtracted from. The calculation is always valid, has at most 100 tokens, and its results are whole numbers of modest size.\n\nFor `2 3 + 4 *` the answer is 20.",
+      "function": "evaluate_postfix",
+      "starter": {
+        "lua": "function evaluate_postfix(tokens)\n    -- write your solution here\nend\n",
+        "javascript": "function evaluate_postfix(tokens) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            [
+              "2",
+              "3",
+              "+",
+              "4",
+              "*"
+            ]
+          ],
+          "expected": 20
+        },
+        {
+          "args": [
+            [
+              "10",
+              "4",
+              "-"
+            ]
+          ],
+          "expected": 6
+        },
+        {
+          "args": [
+            [
+              "7"
+            ]
+          ],
+          "expected": 7,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              "-3",
+              "2",
+              "*"
+            ]
+          ],
+          "expected": -6,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              "4",
+              "10",
+              "-"
+            ]
+          ],
+          "expected": -6,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              "1",
+              "2",
+              "3",
+              "*",
+              "+"
+            ]
+          ],
+          "expected": 7,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              "5",
+              "1",
+              "2",
+              "+",
+              "4",
+              "*",
+              "+",
+              "3",
+              "-"
+            ]
+          ],
+          "expected": 14,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              "-5",
+              "-5",
+              "+"
+            ]
+          ],
+          "expected": -10,
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-remove-pairs",
+      "tags": [
+        "stacks",
+        "strings"
+      ],
+      "title": "Cancel neighbouring twins",
+      "difficulty": "medium",
+      "prompt": "While `text` has two equal letters next to each other, remove those two. Return what is left when no such pair remains.\n\nFor `abbaca`, removing `bb` leaves `aaca`, then removing `aa` leaves `ca`. Pairs are removed from the left first.\n\nThe text holds at most 200 lowercase letters.",
+      "function": "remove_pairs",
+      "starter": {
+        "lua": "function remove_pairs(text)\n    -- write your solution here\nend\n",
+        "javascript": "function remove_pairs(text) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            "abbaca"
+          ],
+          "expected": "ca"
+        },
+        {
+          "args": [
+            "abc"
+          ],
+          "expected": "abc"
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": "",
+          "hidden": true
+        },
+        {
+          "args": [
+            "aa"
+          ],
+          "expected": "",
+          "hidden": true
+        },
+        {
+          "args": [
+            "aaa"
+          ],
+          "expected": "a",
+          "hidden": true
+        },
+        {
+          "args": [
+            "abccba"
+          ],
+          "expected": "",
+          "hidden": true
+        },
+        {
+          "args": [
+            "azxxzy"
+          ],
+          "expected": "ay",
+          "hidden": true
+        },
+        {
+          "args": [
+            "xyyxxz"
+          ],
+          "expected": "xz",
+          "hidden": true
+        }
+      ]
+    }
+  ]
+}

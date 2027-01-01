@@ -1,0 +1,370 @@
+{
+  "version": 1,
+  "topic": [
+    "Programming",
+    "Challenges",
+    "Math"
+  ],
+  "items": [
+    {
+      "type": "challenge",
+      "key": "atlas-fizz-buzz",
+      "tags": [
+        "math"
+      ],
+      "title": "Fizz and Buzz",
+      "difficulty": "easy",
+      "prompt": "Return a list of strings for the numbers 1 to `n`, in order. For a multiple of both 3 and 5 write `FizzBuzz`, for another multiple of 3 write `Fizz`, for another multiple of 5 write `Buzz`, and otherwise write the number itself as a string.\n\n`n` is a whole number from 0 to 100. For 0 return an empty list.",
+      "function": "fizz_buzz",
+      "starter": {
+        "lua": "function fizz_buzz(n)\n    -- write your solution here\nend\n",
+        "javascript": "function fizz_buzz(n) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            3
+          ],
+          "expected": [
+            "1",
+            "2",
+            "Fizz"
+          ]
+        },
+        {
+          "args": [
+            5
+          ],
+          "expected": [
+            "1",
+            "2",
+            "Fizz",
+            "4",
+            "Buzz"
+          ]
+        },
+        {
+          "args": [
+            0
+          ],
+          "expected": [],
+          "hidden": true
+        },
+        {
+          "args": [
+            1
+          ],
+          "expected": [
+            "1"
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            15
+          ],
+          "expected": [
+            "1",
+            "2",
+            "Fizz",
+            "4",
+            "Buzz",
+            "Fizz",
+            "7",
+            "8",
+            "Fizz",
+            "Buzz",
+            "11",
+            "Fizz",
+            "13",
+            "14",
+            "FizzBuzz"
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            6
+          ],
+          "expected": [
+            "1",
+            "2",
+            "Fizz",
+            "4",
+            "Buzz",
+            "Fizz"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-greatest-common-divisor",
+      "tags": [
+        "math",
+        "recursion"
+      ],
+      "title": "Greatest common divisor",
+      "difficulty": "easy",
+      "prompt": "Return the largest whole number that divides both `a` and `b` without a remainder.\n\n`a` and `b` are whole numbers from 0 to 1,000,000,000, and they are not both 0. Every number divides 0.",
+      "function": "greatest_common_divisor",
+      "starter": {
+        "lua": "function greatest_common_divisor(a, b)\n    -- write your solution here\nend\n",
+        "javascript": "function greatest_common_divisor(a, b) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            12,
+            18
+          ],
+          "expected": 6
+        },
+        {
+          "args": [
+            7,
+            5
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            0,
+            9
+          ],
+          "expected": 9,
+          "hidden": true
+        },
+        {
+          "args": [
+            9,
+            0
+          ],
+          "expected": 9,
+          "hidden": true
+        },
+        {
+          "args": [
+            100,
+            100
+          ],
+          "expected": 100,
+          "hidden": true
+        },
+        {
+          "args": [
+            270,
+            192
+          ],
+          "expected": 6,
+          "hidden": true
+        },
+        {
+          "args": [
+            1000000000,
+            35
+          ],
+          "expected": 5,
+          "hidden": true
+        },
+        {
+          "args": [
+            1,
+            999999
+          ],
+          "expected": 1,
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-prime-number",
+      "tags": [
+        "math"
+      ],
+      "title": "Is it prime?",
+      "difficulty": "easy",
+      "prompt": "Return `true` if `n` is a prime number and `false` otherwise. A prime is a whole number greater than 1 whose only divisors are 1 and itself.\n\n`n` is a whole number from -100 to 1,000,000.",
+      "function": "is_prime",
+      "starter": {
+        "lua": "function is_prime(n)\n    -- write your solution here\nend\n",
+        "javascript": "function is_prime(n) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            7
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            9
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            1
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            0
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            -7
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            2
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            3
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            4
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            25
+          ],
+          "expected": false,
+          "hidden": true
+        },
+        {
+          "args": [
+            97
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            999983
+          ],
+          "expected": true,
+          "hidden": true
+        },
+        {
+          "args": [
+            994009
+          ],
+          "expected": false,
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-average",
+      "tags": [
+        "math",
+        "arrays"
+      ],
+      "title": "Average of a list",
+      "difficulty": "easy",
+      "prompt": "Return the average of `numbers`: their sum divided by how many there are. Do not round it. A difference of one part in a billion is accepted.\n\nThe list holds 1 to 100 numbers.",
+      "function": "average",
+      "starter": {
+        "lua": "function average(numbers)\n    -- write your solution here\nend\n",
+        "javascript": "function average(numbers) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          "expected": 2.0
+        },
+        {
+          "args": [
+            [
+              1,
+              2
+            ]
+          ],
+          "expected": 1.5
+        },
+        {
+          "args": [
+            [
+              5
+            ]
+          ],
+          "expected": 5.0,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              -2,
+              2
+            ]
+          ],
+          "expected": 0.0,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1,
+              1,
+              2
+            ]
+          ],
+          "expected": 1.3333333333333333,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              10,
+              20,
+              30,
+              40
+            ]
+          ],
+          "expected": 25.0,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              0.5,
+              0.25
+            ]
+          ],
+          "expected": 0.375,
+          "hidden": true
+        }
+      ]
+    }
+  ]
+}

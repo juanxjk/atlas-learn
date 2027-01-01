@@ -1,0 +1,22 @@
+[package]
+name = "atlas-learn"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+atlas-archive = { path = "../../../crates/archive" }
+atlas-core = { path = "../../../crates/core" }
+atlas-github = { path = "../../../crates/github" }
+atlas-mcp = { path = "../../../crates/mcp" }
+atlas-runner = { path = "../../../crates/runner" }
+atlas-video = { path = "../../../crates/video" }
+open = { version = "5.4", features = ["shellexecute-on-windows"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2.9"

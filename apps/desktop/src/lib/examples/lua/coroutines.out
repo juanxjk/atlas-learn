@@ -1,0 +1,21 @@
+suspended
+start	1	2
+true	3
+suspended
+got	10
+true	20
+got	x	y
+true	finished	99
+dead	false	cannot resume dead coroutine
+1 2 3 4 
+consumed	a
+consumed	b
+consumed	c
+false
+thread	true
+true	false
+false	script:47: boom
+dead
+table	7
+suspended	true	dead
+false	script:58: inside wrap

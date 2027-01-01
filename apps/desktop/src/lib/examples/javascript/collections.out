@@ -1,0 +1,18 @@
+[["a",10],["b",2],["c",3]] 3 10 false undefined
+["a","c"] [10,3] {"a":10,"c":3}
+a => 10
+c => 3
+forEach a 10
+forEach c 3
+object undefined not a number zero
+[3,1,2,4] 4 true false
+["h","e","l","o"] [2,4,6]
+[1,2,3,4] [2,3] [1] [1,4]
+true true true
+{"a":["apple","avocado"],"b":["banana","blueberry"],"c":["cherry"]}
+[5,7,6,9]
+["z","y","x"] object 0
+true false {"owner":"Ana"} true
+first again first
+TypeError
+true function

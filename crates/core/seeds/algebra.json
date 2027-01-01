@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "topic": [
+    "Math",
+    "Algebra",
+    "Linear equations"
+  ],
+  "items": [
+    {
+      "type": "note",
+      "key": "what-is-linear",
+      "title": "Linear equations",
+      "body": "A linear equation in one unknown has the form $ax + b = 0$, with $a \\neq 0$. Its solution is $x = -\\frac{b}{a}$."
+    },
+    {
+      "type": "card",
+      "key": "isolate",
+      "front": "What must you do to both sides of an equation?",
+      "back": "The same operation, so that they stay equal."
+    },
+    {
+      "type": "card",
+      "key": "slope-intercept",
+      "front": "In $y = mx + b$, what are $m$ and $b$?",
+      "back": "$m$ is the slope and $b$ is the value of $y$ at $x = 0$."
+    },
+    {
+      "type": "multiple_choice",
+      "key": "solve-2x",
+      "prompt": "What is $x$ if $2x + 6 = 0$?",
+      "options": [
+        {
+          "text": "$-3$",
+          "correct": true
+        },
+        {
+          "text": "$3$",
+          "correct": false,
+          "explanation": "Moving $6$ to the other side changes its sign."
+        },
+        {
+          "text": "$-12$",
+          "correct": false,
+          "explanation": "Divide by $2$, do not multiply."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "solve-both-sides",
+      "prompt": "Solve $5x - 4 = 2x + 8$.",
+      "options": [
+        {
+          "text": "$x = 4$",
+          "correct": true
+        },
+        {
+          "text": "$x = \\frac{4}{3}$",
+          "correct": false,
+          "explanation": "Adding $4$ to both sides gives $12$ on the right, not $4$."
+        },
+        {
+          "text": "$x = \\frac{12}{7}$",
+          "correct": false,
+          "explanation": "Subtract $2x$ from both sides instead of adding it."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "expand",
+      "prompt": "Expand $3(x - 2)$.",
+      "options": [
+        {
+          "text": "$3x - 6$",
+          "correct": true
+        },
+        {
+          "text": "$3x - 2$",
+          "correct": false,
+          "explanation": "The $3$ multiplies both terms."
+        },
+        {
+          "text": "$3x + 6$",
+          "correct": false,
+          "explanation": "The sign inside the parentheses stays negative."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "slope",
+      "prompt": "What is the slope of the line through $(1, 2)$ and $(3, 8)$?",
+      "options": [
+        {
+          "text": "$3$",
+          "correct": true
+        },
+        {
+          "text": "$\\frac{1}{3}$",
+          "correct": false,
+          "explanation": "Slope is the change in $y$ over the change in $x$."
+        },
+        {
+          "text": "$6$",
+          "correct": false,
+          "explanation": "Divide the change in $y$ by the change in $x$, which is $2$."
+        }
+      ]
+    }
+  ]
+}

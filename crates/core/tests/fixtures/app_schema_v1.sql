@@ -1,0 +1,11 @@
+CREATE TABLE profile (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  folder TEXT COLLATE NOCASE UNIQUE,
+  created_at INTEGER NOT NULL,
+  last_opened_at INTEGER
+);
+CREATE TABLE meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

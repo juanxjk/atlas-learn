@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "topic": [
+    "Math",
+    "Arithmetic"
+  ],
+  "items": [
+    {
+      "type": "note",
+      "key": "order-of-operations",
+      "title": "Order of operations",
+      "body": "Evaluate in this order:\n\n1. Parentheses\n2. Powers\n3. Multiplication and division, left to right\n4. Addition and subtraction, left to right"
+    },
+    {
+      "type": "card",
+      "key": "add-fractions",
+      "front": "How do you add two fractions with different denominators?",
+      "back": "Rewrite both with a common denominator, then add the numerators."
+    },
+    {
+      "type": "card",
+      "key": "divide-fractions",
+      "front": "How do you divide by a fraction?",
+      "back": "Multiply by its reciprocal: $\\frac{a}{b} \\div \\frac{c}{d} = \\frac{a}{b} \\times \\frac{d}{c}$"
+    },
+    {
+      "type": "card",
+      "key": "percent",
+      "front": "What does $25\\%$ mean as a fraction?",
+      "back": "$\\frac{25}{100} = \\frac{1}{4}$"
+    },
+    {
+      "type": "multiple_choice",
+      "key": "precedence",
+      "prompt": "What is $2 + 3 \\times 4$?",
+      "options": [
+        {
+          "text": "$14$",
+          "correct": true
+        },
+        {
+          "text": "$20$",
+          "correct": false,
+          "explanation": "Multiplication comes before addition."
+        },
+        {
+          "text": "$24$",
+          "correct": false,
+          "explanation": "That multiplies all three numbers."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "sum-halves-thirds",
+      "prompt": "What is $\\frac{1}{2} + \\frac{1}{3}$?",
+      "options": [
+        {
+          "text": "$\\frac{5}{6}$",
+          "correct": true
+        },
+        {
+          "text": "$\\frac{2}{5}$",
+          "correct": false,
+          "explanation": "Do not add denominators. Use a common one."
+        },
+        {
+          "text": "$\\frac{1}{6}$",
+          "correct": false,
+          "explanation": "That is the product, not the sum."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "negative-product",
+      "prompt": "What is $(-4) \\times (-5)$?",
+      "options": [
+        {
+          "text": "$20$",
+          "correct": true
+        },
+        {
+          "text": "$-20$",
+          "correct": false,
+          "explanation": "Two negative factors give a positive product."
+        },
+        {
+          "text": "$-9$",
+          "correct": false,
+          "explanation": "This adds the numbers instead of multiplying."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "percent-of",
+      "prompt": "What is $20\\%$ of $150$?",
+      "options": [
+        {
+          "text": "$30$",
+          "correct": true
+        },
+        {
+          "text": "$20$",
+          "correct": false,
+          "explanation": "$20\\%$ is a share of $150$, not the number $20$."
+        },
+        {
+          "text": "$130$",
+          "correct": false,
+          "explanation": "That subtracts $20$ from $150$."
+        }
+      ]
+    }
+  ]
+}

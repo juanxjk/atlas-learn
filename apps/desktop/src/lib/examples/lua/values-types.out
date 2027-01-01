@@ -1,0 +1,23 @@
+1	nil
+2	boolean
+3	number
+4	number
+5	string
+6	table
+7	function
+8	thread
+truthy:	0	yes
+truthy:		yes
+truthy:	false	no
+truthy:	true	yes
+nil is falsy:	true
+12!	31	255	nil
+nil	7	100.0
+15	12	1020
+false	script:19: attempt to compare number with string
+true	false
+limit is	100
+roses\n are red
+violets are blue
+32
+2	6

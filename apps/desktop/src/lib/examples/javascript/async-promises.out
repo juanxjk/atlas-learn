@@ -1,0 +1,16 @@
+main started
+all: [1,2,3]
+settled: fulfilled:a rejected:b
+race: first
+any: winner
+AggregateError 2
+all rejected: nope
+finally runs
+recovered from late
+resolver: resolved by a microtask
+for await sum: 6
+item x
+item y
+sequential: 2,4,6
+ordered log: sync 1 | async start | sync 2 | then 1 | microtask | async after await | then 2
+main done

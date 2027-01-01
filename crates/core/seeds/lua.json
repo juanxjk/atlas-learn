@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "topic": [
+    "Programming",
+    "Lua"
+  ],
+  "items": [
+    {
+      "type": "note",
+      "key": "first-steps",
+      "title": "Lua: first steps",
+      "body": "A **variable** holds a value. Write `local` so it stays inside the current block. `print` shows it, and `..` joins text.\n\n```lua\nlocal name = \"Ana\"\nlocal age = 20\nprint(name .. \" is \" .. age)\n```",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "note",
+      "key": "tables-functions",
+      "title": "Lua: tables, loops and functions",
+      "body": "A **table** is Lua's one container: it works as a list or as named fields. Lists start at position `1`.\n\n```lua\nlocal function double(n)\n    return n * 2\nend\n\nfor i, number in ipairs({1, 2, 3}) do\n    print(i, double(number))\nend\n```",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "local",
+      "front": "What does `local` do before a variable?",
+      "back": "It limits the variable to the current block. Without it, the variable is global.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "comment",
+      "front": "How do you write a one-line comment in Lua?",
+      "back": "Start it with `--`.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "end",
+      "front": "Which word closes a function, an `if` or a loop?",
+      "back": "`end`",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "table",
+      "front": "Which structure does Lua use for lists and records?",
+      "back": "The table, written with `{ }`.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "first-index",
+      "prompt": "What is `t[1]` if `t = {10, 20, 30}`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`10`",
+          "correct": true
+        },
+        {
+          "text": "`20`",
+          "correct": false,
+          "explanation": "Lua lists start at `1`, not `0`."
+        },
+        {
+          "text": "`nil`",
+          "correct": false,
+          "explanation": "`t[0]` would be `nil`. Position `1` holds a value."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "concat",
+      "prompt": "How do you join the texts `\"a\"` and `\"b\"`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`\"a\" .. \"b\"`",
+          "correct": true
+        },
+        {
+          "text": "`\"a\" + \"b\"`",
+          "correct": false,
+          "explanation": "`+` is for numbers. These texts are not numbers, so it fails."
+        },
+        {
+          "text": "`\"a\" & \"b\"`",
+          "correct": false,
+          "explanation": "`&` is a bitwise operator for integers, not for joining text."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "length",
+      "prompt": "How do you get the number of items in the list `t`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`#t`",
+          "correct": true
+        },
+        {
+          "text": "`t.length`",
+          "correct": false,
+          "explanation": "That reads a field named `length`, which a list does not have."
+        },
+        {
+          "text": "`len(t)`",
+          "correct": false,
+          "explanation": "Lua has no built-in `len` function."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "not-equal",
+      "prompt": "Which operator means *not equal*?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`~=`",
+          "correct": true
+        },
+        {
+          "text": "`!=`",
+          "correct": false,
+          "explanation": "Lua does not accept `!=`."
+        },
+        {
+          "text": "`<>`",
+          "correct": false,
+          "explanation": "Lua does not use `<>`."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "truthy",
+      "prompt": "Which of these counts as false in an `if`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`nil`",
+          "correct": true
+        },
+        {
+          "text": "`0`",
+          "correct": false,
+          "explanation": "Only `nil` and `false` count as false. `0` counts as true."
+        },
+        {
+          "text": "`\"\"`",
+          "correct": false,
+          "explanation": "An empty string counts as true."
+        }
+      ]
+    }
+  ]
+}

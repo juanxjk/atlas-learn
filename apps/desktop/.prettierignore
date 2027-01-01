@@ -1,0 +1,16 @@
+# Build output
+dist/
+coverage/
+src-tauri/gen/
+src-tauri/target/
+# Generated files, and data shared with the Rust tests
+pnpm-lock.yaml
+src/lib/*.json
+src/lib/*.generated.*
+# Shown to the person as written: example code and help articles
+src/lib/examples/
+*.md
+# Served or shipped as they are
+public/
+fonts/
+licenses/

@@ -1,0 +1,32 @@
+{"name":"Ana","tags":["a","b"],"nested":{"ok":true,"none":null},"when":"1970-01-01T00:00:00.000Z"}
+{
+  "ok": true,
+  "none": null
+}
+[
+--"a",
+--"b"
+]
+{"name":"Ana","tags":["a","b"]}
+129
+[null,null,null,null,null,0,true]
+{} undefined "q\"uote\n"
+TypeError: BigInt
+TypeError: cycle
+{"now":{"celsius":100,"fahrenheit":212}}
+1 null string
+2020 true 7
+[2,4,6]
+"{bad}" SyntaxError
+"[1,]" SyntaxError
+"" SyntaxError
+"{'a':1}" SyntaxError
+"undefined" SyntaxError
+1970-01-01T00:00:00.000Z 2024-02-29T13:45:30.123Z 1709214330123 true
+2024 1 29 4 13
+2024-03-10T08:00:00.000Z 2024-03-10T06:00:00.000Z
+"2024-02-29T13:45:30.123Z" true
+2024-03-01 86400000 24
+2024-03-01 NaN Invalid Date
+86400000 NaN 2023-03-01
+Thu: Sat, 01 Jan 2000 00:00:00 GMT

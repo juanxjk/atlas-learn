@@ -1,0 +1,219 @@
+/* Layers, lowest first. `legacy` is app.css: rules still to be replaced by utilities, which win over it. */
+@layer theme, base, legacy, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "./app.css" layer(legacy);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Tailwind colors point at the theme tokens in themes.css, so every theme and light/dark keep working.
+   `inline` makes the utilities read the variable at use time, where data-theme applies. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-side: var(--side);
+  --color-line: var(--line);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+}
+
+/* Shared pieces of the sidebar. Flat: no shadows, a tint on hover and on the current item. */
+@utility nav-item {
+  @apply flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2.5 py-1.5 text-left text-ink transition-colors hover:bg-accent/10 aria-[current=true]:bg-accent/15 aria-[current=true]:font-medium aria-[current=true]:text-accent;
+}
+@utility icon-btn {
+  @apply inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted transition-colors hover:bg-accent/10 hover:text-accent disabled:cursor-default disabled:opacity-50 aria-expanded:bg-accent/10 aria-expanded:text-accent;
+}
+@utility menu-item {
+  @apply flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-ink hover:not-disabled:bg-accent/10 disabled:cursor-default disabled:opacity-50;
+}
+@utility menu-box {
+  @apply flex flex-col rounded-lg border border-line bg-panel p-1;
+}
+
+/* Shared pieces of the screens. Flat: thin line borders, solid fills, no shadows. */
+@utility btn {
+  @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-panel px-3 py-1.5 text-ink transition-colors hover:not-disabled:border-accent hover:not-disabled:text-accent disabled:cursor-default disabled:opacity-60;
+  &.active,
+  &.picked {
+    @apply border-accent text-accent;
+  }
+}
+@utility btn-primary {
+  @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-primary bg-primary px-3 py-1.5 text-on-primary transition-[filter] hover:not-disabled:brightness-110 disabled:cursor-default disabled:opacity-60;
+}
+@utility tool-btn {
+  @apply inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-line bg-panel p-0 text-ink transition-colors hover:not-disabled:border-accent hover:not-disabled:text-accent disabled:cursor-default disabled:opacity-60;
+}
+@utility field {
+  @apply block w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-ink placeholder:text-muted;
+}
+@utility select-field {
+  @apply rounded-md border border-line bg-panel px-2 py-0.5 text-[.85rem] text-ink;
+}
+@utility panel {
+  @apply min-w-0 rounded-xl border border-line bg-panel px-5 py-4;
+}
+@utility actions {
+  @apply flex items-center justify-end gap-2;
+}
+
+/* A toggle in a row of filters. The pressed one has a thicker border as well as the tint, so it is not told by color
+   alone; the padding gives back the extra pixel, so nothing moves. One that would list nothing is quiet but still works. */
+@utility chip {
+  @apply inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-line bg-panel px-2.5 py-1 text-[.85rem] text-ink transition-colors hover:border-accent motion-reduce:transition-none;
+  & > svg {
+    @apply flex-none text-muted;
+  }
+  & > .chip-count {
+    @apply text-[.8rem] tabular-nums text-muted;
+  }
+  &.empty {
+    @apply border-dashed bg-transparent text-muted;
+  }
+  &[aria-pressed="true"] {
+    @apply border-2 border-solid border-accent bg-accent/20 px-[calc(.625rem-1px)] py-[calc(.25rem-1px)] text-ink;
+    & > svg {
+      @apply text-accent;
+    }
+    & > .chip-count {
+      @apply text-ink;
+    }
+  }
+}
+
+/* A tag. The tint shows it on every background, and the fixed radius keeps its shape when a long one wraps. */
+@utility tag-pill {
+  @apply inline-flex max-w-full items-center rounded-[.7rem] border border-line bg-ink/6 px-2 py-px text-xs text-muted [overflow-wrap:anywhere];
+}
+
+/* Settings: one flat card per group, with a thin line between its rows. */
+@utility settings-card {
+  @apply m-0! min-w-0 divide-y divide-line overflow-hidden p-0!;
+}
+@utility settings-row {
+  @apply flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3.5;
+}
+@utility settings-heading {
+  @apply m-0 mb-2 text-base font-semibold;
+}
+@utility settings-hint {
+  @apply m-0 mt-0.5 max-w-[60ch] text-[.85rem] text-muted;
+}
+/* A checkbox drawn as a switch. The knob moves, so the state is not told by color alone. */
+@utility switch {
+  @apply relative m-0 h-5 w-9 flex-none cursor-pointer appearance-none rounded-full border border-muted bg-transparent transition-colors checked:border-accent checked:bg-accent motion-reduce:transition-none;
+  &::before {
+    content: "";
+    @apply absolute left-[3px] top-1/2 size-3 -translate-y-1/2 rounded-full bg-muted transition-[left] motion-reduce:transition-none;
+  }
+  &:checked::before {
+    @apply left-[calc(100%-.75rem-3px)] bg-panel;
+  }
+  @media (forced-colors: active) {
+    appearance: auto;
+    &::before {
+      display: none;
+    }
+  }
+}
+
+/* A checkbox drawn to match. The tick and the dash are shapes, so the state is not told by color alone. */
+@utility check {
+  @apply relative m-0 size-4 flex-none cursor-pointer appearance-none rounded border border-muted bg-transparent transition-colors checked:border-accent checked:bg-accent indeterminate:border-accent indeterminate:bg-accent disabled:cursor-default disabled:opacity-50 motion-reduce:transition-none;
+  &:checked::after {
+    content: "";
+    @apply absolute left-[4px] top-px h-[9px] w-[5px] rotate-45 border-0 border-r-2 border-b-2 border-solid border-panel;
+  }
+  &:indeterminate::after {
+    content: "";
+    @apply absolute left-[3px] right-[3px] top-1/2 h-0.5 -translate-y-1/2 bg-panel;
+  }
+  @media (forced-colors: active) {
+    appearance: auto;
+    &::after {
+      display: none;
+    }
+  }
+}
+
+/* An answer in a drill, exam or the browser: right and wrong get a thicker colored border. */
+@utility option {
+  @apply my-2 block w-full cursor-pointer rounded-lg border border-line bg-panel px-3 text-left text-ink disabled:cursor-default disabled:opacity-100;
+  &.picked {
+    @apply border-accent text-accent;
+  }
+  &.right {
+    @apply border-2 border-good;
+  }
+  &.wrong {
+    @apply border-2 border-bad;
+  }
+}
+
+/* The few rules every element needs. Not the full Tailwind reset: the screens that still use app.css rely on browser defaults. */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* A call/expected/got list, as in the challenge description and the test results. */
+@utility example-list {
+  @apply my-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 rounded-md border border-line bg-bg px-2.5 py-1.5;
+  & dt {
+    @apply text-[.85rem] text-muted;
+  }
+  & dd {
+    @apply m-0 max-h-32 min-w-0 overflow-auto text-[.85rem] [overflow-wrap:anywhere];
+  }
+  /* Spaces are part of a value: "a  b" is not "a b". */
+  & dd code {
+    @apply whitespace-pre-wrap;
+  }
+}
+
+@utility btn-sm {
+  @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1 text-[.85rem] text-ink transition-colors hover:not-disabled:border-accent hover:not-disabled:text-accent disabled:cursor-default disabled:opacity-60;
+}
+
+/* Outside the layers, so these win over the `btn` utility inside a card footer. */
+/* The quiet footer of an item card: a thin line, and buttons that only take a shape when pointed at. */
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  margin-top: 1rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+}
+.card-actions .btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.3rem 0.65rem;
+  font-size: 0.85rem;
+}
+.card-actions .btn:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--bg);
+  color: var(--accent);
+}

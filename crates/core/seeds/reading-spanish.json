@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "topic": ["Languages", "Spanish"],
+  "items": [
+    {
+      "type": "note",
+      "key": "reading-es-manana",
+      "title": "Una mañana en casa",
+      "body": "Todas las mañanas me despierto a las siete. Preparo café y como pan con mantequilla. Luego me lavo los dientes y me visto.\n\nA las ocho salgo de casa. Camino hasta la parada y espero el autobús. Casi siempre va lleno, pero me gusta mirar por la ventana.",
+      "tags": ["reading", "beginner"]
+    },
+    {
+      "type": "note",
+      "key": "reading-es-cafe",
+      "title": "En la cafetería",
+      "body": "**Camarero:** ¡Buenas tardes! ¿Qué desea?\n\n**Ana:** Un té, por favor, y un trozo de tarta de limón.\n\n**Camarero:** Por supuesto. ¿Quiere azúcar con el té?\n\n**Ana:** No, gracias. ¿Cuánto es?\n\n**Camarero:** Son seis euros. Puede pagar en la barra.",
+      "tags": ["reading", "beginner", "dialogue"]
+    },
+    {
+      "type": "note",
+      "key": "reading-es-tiempo",
+      "title": "El tiempo de esta semana",
+      "body": "El lunes hace sol y calor. El martes el cielo está gris y por la tarde llueve. El miércoles hace frío y viento, así que me pongo el abrigo.\n\nEspero que el fin de semana sea bonito. Quiero ir al parque con mis amigos.",
+      "tags": ["reading", "beginner"]
+    }
+  ]
+}

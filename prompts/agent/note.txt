@@ -1,0 +1,1 @@
+- { "type": "note", "title": string, "body": string }

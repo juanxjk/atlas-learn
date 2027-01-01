@@ -1,0 +1,23 @@
+try > end of try > finally
+try > catch boom > finally
+finally before return
+from try from finally
+inner cleanup
+outer got inner
+optional catch binding
+Error something broke RangeError true Error: something broke
+string [object Error] {} Error
+HttpError 404 not found true true HttpError: not found
+TypeError TypeError ReferenceError RangeError RangeError URIError SyntaxError SyntaxError RangeError TypeError TypeError TypeError SyntaxError ReferenceError
+released second
+released first
+after release: leaving early
+deferred callback
+released stacked
+AggregateError several Error,TypeError
+wrapped <- first
+number 42
+string "text"
+object {"code":7}
+object null
+1,bad:x,3

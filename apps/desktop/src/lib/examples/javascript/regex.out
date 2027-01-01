@@ -1,0 +1,21 @@
+true 123 #123,#456
+22 2 true
+2024 03 15 22 22-32
+{"year":"2024","month":"03","day":"15"}
+id 123 at 6
+id 456 at 40
+Order #123 shipped on 15/03/2024, order #456 on 02/04/2024.
+a[1]b[2] y-x
+baa aaaaaa $5
+100 40 2
+ab true "hi"
+b true false 2
+true 1 2
+héllo|wörld|日本 true true
+true 3 false 0
+true 1 true false 0
+true
+a|b|c| one|two|three a|1|b
+a\.b\*c true false
+<a><b> <a> aaa
+/x\/y/gi gi true dgimsuy

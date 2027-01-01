@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "topic": [
+    "Programming",
+    "JavaScript"
+  ],
+  "items": [
+    {
+      "type": "note",
+      "key": "first-steps",
+      "title": "JavaScript: first steps",
+      "body": "Use `const` for a name that will not be reassigned and `let` for one that will. `console.log` shows a value.\n\n```javascript\nconst name = \"Ana\";\nlet points = 0;\npoints = points + 1;\nconsole.log(`${name}: ${points}`);\n```\n\nText between backticks can include values with `${ }`.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "note",
+      "key": "arrays-functions",
+      "title": "JavaScript: arrays and functions",
+      "body": "An **array** holds several values. An **arrow function** is a short way to write a function.\n\n```javascript\nconst double = (n) => n * 2;\nconst numbers = [1, 2, 3];\nconsole.log(numbers.map(double)); // [2, 4, 6]\n```",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "log",
+      "front": "How do you show a value in the console?",
+      "back": "`console.log(value)`",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "comment",
+      "front": "How do you write a one-line comment?",
+      "back": "Start it with `//`.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "const-let",
+      "front": "What is the difference between `const` and `let`?",
+      "back": "A `let` name can be assigned again. A `const` name cannot.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "strict-equal",
+      "front": "Which comparison checks both value and type?",
+      "back": "`===`",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "equality",
+      "prompt": "What is `1 === \"1\"`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`false`",
+          "correct": true
+        },
+        {
+          "text": "`true`",
+          "correct": false,
+          "explanation": "`===` does not convert types. A number is not a string."
+        },
+        {
+          "text": "An error",
+          "correct": false,
+          "explanation": "Comparing different types is allowed."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "plus-string",
+      "prompt": "What is `\"5\" + 1`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`\"51\"`",
+          "correct": true
+        },
+        {
+          "text": "`6`",
+          "correct": false,
+          "explanation": "With a string, `+` joins text."
+        },
+        {
+          "text": "An error",
+          "correct": false,
+          "explanation": "JavaScript converts the number to text instead of failing."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "push",
+      "prompt": "How do you add `4` to the end of the array `a`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`a.push(4)`",
+          "correct": true
+        },
+        {
+          "text": "`a.append(4)`",
+          "correct": false,
+          "explanation": "`append` is Python. Arrays use `push`."
+        },
+        {
+          "text": "`a.pop(4)`",
+          "correct": false,
+          "explanation": "`pop` removes the last item."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "filter",
+      "prompt": "What is `[1, 2, 3].filter(n => n > 1)`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`[2, 3]`",
+          "correct": true
+        },
+        {
+          "text": "`[1]`",
+          "correct": false,
+          "explanation": "`filter` keeps the items where the test is true."
+        },
+        {
+          "text": "`[false, true, true]`",
+          "correct": false,
+          "explanation": "That is what `map` would give."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "undefined",
+      "prompt": "What is the value of `x` after `let x;`?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`undefined`",
+          "correct": true
+        },
+        {
+          "text": "`null`",
+          "correct": false,
+          "explanation": "`null` appears only when you assign it."
+        },
+        {
+          "text": "`0`",
+          "correct": false,
+          "explanation": "JavaScript gives no default number."
+        }
+      ]
+    }
+  ]
+}

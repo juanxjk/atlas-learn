@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "topic": [
+    "Programming",
+    "Rust"
+  ],
+  "items": [
+    {
+      "type": "note",
+      "key": "first-steps",
+      "title": "Rust: first steps",
+      "body": "A program starts at `main`. Variables **cannot change** unless you declare them with `mut`.\n\n```rust\nfn main() {\n    let name = \"Ana\";\n    let mut points = 0;\n    points += 1;\n    println!(\"{name}: {points}\");\n}\n```",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "note",
+      "key": "ownership",
+      "title": "Rust: ownership and borrowing",
+      "body": "Each value has one **owner**. Passing `&value` lends it without giving it away.\n\n```rust\nfn length(text: &String) -> usize {\n    text.len()\n}\n\nfn main() {\n    let word = String::from(\"hello\");\n    let n = length(&word);\n    println!(\"{word} has {n} letters\");\n}\n```",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "entry",
+      "front": "Where does a Rust program start?",
+      "back": "In the `main` function.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "mut",
+      "front": "How do you declare a variable that can change?",
+      "back": "With `let mut`.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "println",
+      "front": "How do you print a line of text?",
+      "back": "With the `println!` macro, for example `println!(\"Hi\");`",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "card",
+      "key": "borrow",
+      "front": "What does `&value` do?",
+      "back": "It borrows the value, without taking ownership.",
+      "tags": [
+        "beginner"
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "immutable",
+      "prompt": "What happens here?\n\n```rust\nlet x = 1;\nx = 2;\n```",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "It does not compile",
+          "correct": true
+        },
+        {
+          "text": "`x` becomes `2`",
+          "correct": false,
+          "explanation": "Variables are immutable unless declared with `mut`."
+        },
+        {
+          "text": "It fails while running",
+          "correct": false,
+          "explanation": "The compiler catches this before the program runs."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "moved",
+      "prompt": "What happens here?\n\n```rust\nlet a = String::from(\"hi\");\nlet b = a;\nprintln!(\"{a}\");\n```",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "It does not compile",
+          "correct": true
+        },
+        {
+          "text": "It prints `hi`",
+          "correct": false,
+          "explanation": "The `String` moved to `b`, so `a` can no longer be used."
+        },
+        {
+          "text": "It prints an empty line",
+          "correct": false,
+          "explanation": "Rust does not leave an empty value behind. It rejects the code."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "return",
+      "prompt": "What does this function return for `4`?\n\n```rust\nfn square(n: i32) -> i32 {\n    n * n\n}\n```",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`16`",
+          "correct": true
+        },
+        {
+          "text": "Nothing",
+          "correct": false,
+          "explanation": "The last expression, without `;`, is the returned value."
+        },
+        {
+          "text": "`8`",
+          "correct": false,
+          "explanation": "`n * n` multiplies `4` by itself."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "range",
+      "prompt": "Which numbers does `for i in 0..3` visit?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`0, 1, 2`",
+          "correct": true
+        },
+        {
+          "text": "`0, 1, 2, 3`",
+          "correct": false,
+          "explanation": "`..` leaves out the end. `..=` includes it."
+        },
+        {
+          "text": "`1, 2, 3`",
+          "correct": false,
+          "explanation": "The range starts at the first number, `0`."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "integer-division",
+      "prompt": "What is `7 / 2` with integers?",
+      "tags": [
+        "beginner"
+      ],
+      "options": [
+        {
+          "text": "`3`",
+          "correct": true
+        },
+        {
+          "text": "`3.5`",
+          "correct": false,
+          "explanation": "Dividing integers gives an integer."
+        },
+        {
+          "text": "`4`",
+          "correct": false,
+          "explanation": "The result is cut toward zero, not rounded up."
+        }
+      ]
+    }
+  ]
+}

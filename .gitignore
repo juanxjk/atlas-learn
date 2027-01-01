@@ -1,0 +1,12 @@
+/worktrees/
+/target/
+node_modules/
+dist/
+/apps/desktop/src-tauri/gen/
+/coverage/
+# Links to the skills made by scripts/link-skills.mjs
+/.*/skills
+!/.agents/skills
+/.agents/linked
+# Local agent and editor settings
+/.*/settings*.json

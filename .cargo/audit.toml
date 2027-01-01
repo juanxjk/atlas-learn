@@ -1,0 +1,3 @@
+# Advisories `cargo audit` does not fail on. Each one says why and what removes it.
+[advisories]
+ignore = []

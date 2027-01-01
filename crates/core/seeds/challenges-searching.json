@@ -1,0 +1,367 @@
+{
+  "version": 1,
+  "topic": [
+    "Programming",
+    "Challenges",
+    "Searching"
+  ],
+  "items": [
+    {
+      "type": "challenge",
+      "key": "atlas-binary-search",
+      "tags": [
+        "searching",
+        "arrays"
+      ],
+      "title": "Search a sorted list",
+      "difficulty": "easy",
+      "prompt": "`numbers` is sorted from smallest to largest and holds no repeats. Return the position of `target`, or `-1` if it is not there.\n\n**Positions are counted from 0**, also in Lua. The list holds at most 200 whole numbers. Try to halve the part you still have to search at every step.",
+      "function": "binary_search",
+      "starter": {
+        "lua": "function binary_search(numbers, target)\n    -- write your solution here\nend\n",
+        "javascript": "function binary_search(numbers, target) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              4,
+              7,
+              9
+            ],
+            7
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            [
+              1,
+              4,
+              7,
+              9
+            ],
+            5
+          ],
+          "expected": -1
+        },
+        {
+          "args": [
+            [],
+            1
+          ],
+          "expected": -1,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              3
+            ],
+            3
+          ],
+          "expected": 0,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              3
+            ],
+            4
+          ],
+          "expected": -1,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              2,
+              4,
+              6,
+              8,
+              10
+            ],
+            2
+          ],
+          "expected": 0,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              2,
+              4,
+              6,
+              8,
+              10
+            ],
+            10
+          ],
+          "expected": 4,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              2,
+              4,
+              6,
+              8,
+              10
+            ],
+            11
+          ],
+          "expected": -1,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              -9,
+              -5,
+              0,
+              3,
+              12,
+              20,
+              31
+            ],
+            20
+          ],
+          "expected": 5,
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-insert-position",
+      "tags": [
+        "searching",
+        "arrays"
+      ],
+      "title": "Where would it go?",
+      "difficulty": "easy",
+      "prompt": "`numbers` is sorted from smallest to largest. Return the first position at which `value` could be inserted so that the list stays sorted: the position of the first number that is not smaller than `value`, or the length of the list if all are smaller.\n\n**Positions are counted from 0**, also in Lua. The list holds at most 200 whole numbers and may hold repeats.",
+      "function": "insert_position",
+      "starter": {
+        "lua": "function insert_position(numbers, value)\n    -- write your solution here\nend\n",
+        "javascript": "function insert_position(numbers, value) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              3,
+              5
+            ],
+            4
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              5
+            ],
+            3
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            [],
+            8
+          ],
+          "expected": 0,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              5
+            ],
+            0
+          ],
+          "expected": 0,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              5
+            ],
+            9
+          ],
+          "expected": 3,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              2,
+              2,
+              2
+            ],
+            2
+          ],
+          "expected": 0,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              2,
+              2,
+              5
+            ],
+            2
+          ],
+          "expected": 1,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              2,
+              2,
+              5
+            ],
+            3
+          ],
+          "expected": 4,
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-count-in-sorted",
+      "tags": [
+        "searching",
+        "arrays"
+      ],
+      "title": "How many times?",
+      "difficulty": "medium",
+      "prompt": "`numbers` is sorted from smallest to largest and may hold repeats. Return how many times `target` appears in it.\n\nThe list holds at most 200 whole numbers.",
+      "function": "count_in_sorted",
+      "starter": {
+        "lua": "function count_in_sorted(numbers, target)\n    -- write your solution here\nend\n",
+        "javascript": "function count_in_sorted(numbers, target) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              2,
+              2,
+              3
+            ],
+            2
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              5
+            ],
+            2
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            [],
+            1
+          ],
+          "expected": 0,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              4,
+              4,
+              4,
+              4
+            ],
+            4
+          ],
+          "expected": 4,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ],
+            1
+          ],
+          "expected": 1,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              3
+            ],
+            3
+          ],
+          "expected": 2,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              -2,
+              -2,
+              0,
+              5,
+              5,
+              5,
+              5,
+              9
+            ],
+            5
+          ],
+          "expected": 4,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1,
+              1,
+              2
+            ],
+            9
+          ],
+          "expected": 0,
+          "hidden": true
+        }
+      ]
+    }
+  ]
+}

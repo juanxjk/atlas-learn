@@ -1,0 +1,22 @@
+false	plain
+false	no position
+false	script:4: with position
+false	one level up
+false	nil
+false	table	404	missing
+false	script:13: attempt to index a nil value (local 't')
+false	script:14: attempt to perform arithmetic on a table value
+false	script:15: attempt to get length of a number value
+false	bad argument #1 to 'string.rep' (string expected, got no value)
+false	bad argument #1 to 'setmetatable' (table expected, got number)
+script:18: attempt to call a nil value (method 'bad')
+true	kept	msg
+false	assertion text
+false	assertion failed!
+2
+false	handled: script:30: bad thing
+true	7
+false	outer(inner)
+MyError: custom	true
+false	42
+2

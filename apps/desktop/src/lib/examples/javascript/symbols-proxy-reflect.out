@@ -1,0 +1,17 @@
+false id Symbol(id) true
+app undefined symbol
+{"visible":true} 1 1
+5 $5 $51
+true false
+1,2,3 3
+[object Custom]
+Ana 31 true false
+age must be a number
+set age, get name, get age, delete role name 31
+1 no other
+sum=5
+1
+TypeError
+true a true
+false true 5
+1970-01-01T00:00:00.000Z true {}

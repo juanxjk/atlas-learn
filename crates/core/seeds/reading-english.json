@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "topic": ["Languages", "English"],
+  "items": [
+    {
+      "type": "note",
+      "key": "reading-en-morning",
+      "title": "A morning at home",
+      "body": "Every morning I wake up at seven. I make coffee and eat bread with butter. Then I brush my teeth and get dressed.\n\nAt eight, I leave the house. I walk to the bus stop and wait for the bus. It is usually full, but I like to look out of the window.",
+      "tags": ["reading", "beginner"]
+    },
+    {
+      "type": "note",
+      "key": "reading-en-cafe",
+      "title": "At the café",
+      "body": "**Waiter:** Good afternoon! What would you like?\n\n**Anna:** A cup of tea, please, and a slice of lemon cake.\n\n**Waiter:** Of course. Would you like sugar with your tea?\n\n**Anna:** No, thank you. How much is it?\n\n**Waiter:** That is six euros. You can pay at the counter.",
+      "tags": ["reading", "beginner", "dialogue"]
+    },
+    {
+      "type": "note",
+      "key": "reading-en-weather",
+      "title": "The weather this week",
+      "body": "On Monday it is sunny and warm. On Tuesday the sky is grey, and in the afternoon it rains. Wednesday is cold and windy, so I wear a coat.\n\nI hope the weekend is nice. I want to go to the park with my friends.",
+      "tags": ["reading", "beginner"]
+    }
+  ]
+}

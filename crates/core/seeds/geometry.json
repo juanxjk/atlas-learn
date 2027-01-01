@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "topic": [
+    "Math",
+    "Geometry"
+  ],
+  "items": [
+    {
+      "type": "note",
+      "key": "area-basics",
+      "title": "Areas",
+      "body": "- Rectangle: $A = w h$\n- Triangle: $A = \\frac{1}{2} b h$\n- Circle: $A = \\pi r^2$"
+    },
+    {
+      "type": "card",
+      "key": "angle-sum",
+      "front": "What do the angles of a triangle add up to, on a flat plane?",
+      "back": "$180^\\circ$"
+    },
+    {
+      "type": "card",
+      "key": "pythagoras",
+      "front": "State the Pythagorean theorem.",
+      "back": "In a right triangle, $a^2 + b^2 = c^2$, where $c$ is the hypotenuse."
+    },
+    {
+      "type": "card",
+      "key": "circumference",
+      "front": "What is the circumference of a circle of radius $r$?",
+      "back": "$2 \\pi r$"
+    },
+    {
+      "type": "multiple_choice",
+      "key": "hypotenuse",
+      "prompt": "A right triangle has legs $3$ and $4$. How long is the hypotenuse?",
+      "options": [
+        {
+          "text": "$5$",
+          "correct": true
+        },
+        {
+          "text": "$7$",
+          "correct": false,
+          "explanation": "The legs are squared before adding: $\\sqrt{9 + 16}$."
+        },
+        {
+          "text": "$25$",
+          "correct": false,
+          "explanation": "$25$ is the square of the hypotenuse."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "triangle-area",
+      "prompt": "What is the area of a triangle with base $10$ and height $6$?",
+      "options": [
+        {
+          "text": "$30$",
+          "correct": true
+        },
+        {
+          "text": "$60$",
+          "correct": false,
+          "explanation": "That is the rectangle. A triangle is half of it."
+        },
+        {
+          "text": "$16$",
+          "correct": false,
+          "explanation": "Area multiplies base and height."
+        }
+      ]
+    },
+    {
+      "type": "multiple_choice",
+      "key": "circle-area",
+      "prompt": "What is the area of a circle of radius $3$?",
+      "options": [
+        {
+          "text": "$9\\pi$",
+          "correct": true
+        },
+        {
+          "text": "$6\\pi$",
+          "correct": false,
+          "explanation": "$2\\pi r$ is the circumference."
+        },
+        {
+          "text": "$3\\pi$",
+          "correct": false,
+          "explanation": "The radius must be squared."
+        }
+      ]
+    }
+  ]
+}

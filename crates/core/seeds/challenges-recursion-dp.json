@@ -1,0 +1,507 @@
+{
+  "version": 1,
+  "topic": [
+    "Programming",
+    "Challenges",
+    "Recursion and dynamic programming"
+  ],
+  "items": [
+    {
+      "type": "challenge",
+      "key": "atlas-fibonacci",
+      "tags": [
+        "recursion",
+        "dynamic-programming"
+      ],
+      "title": "Fibonacci numbers",
+      "difficulty": "easy",
+      "prompt": "The Fibonacci sequence starts with 0 and 1, and every later number is the sum of the two before it: 0, 1, 1, 2, 3, 5, 8, …\n\nReturn the number at position `n`, **counted from 0**.\n\n`n` is a whole number from 0 to 70. A plain recursive solution is too slow for the larger values.",
+      "function": "fibonacci",
+      "starter": {
+        "lua": "function fibonacci(n)\n    -- write your solution here\nend\n",
+        "javascript": "function fibonacci(n) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            6
+          ],
+          "expected": 8
+        },
+        {
+          "args": [
+            1
+          ],
+          "expected": 1,
+          "hidden": true
+        },
+        {
+          "args": [
+            2
+          ],
+          "expected": 1,
+          "hidden": true
+        },
+        {
+          "args": [
+            10
+          ],
+          "expected": 55,
+          "hidden": true
+        },
+        {
+          "args": [
+            30
+          ],
+          "expected": 832040,
+          "hidden": true
+        },
+        {
+          "args": [
+            50
+          ],
+          "expected": 12586269025,
+          "hidden": true
+        },
+        {
+          "args": [
+            70
+          ],
+          "expected": 190392490709135,
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-climb-stairs",
+      "tags": [
+        "dynamic-programming"
+      ],
+      "title": "Ways up the stairs",
+      "difficulty": "easy",
+      "prompt": "You climb a staircase of `steps` steps, going up one or two steps at a time. Return in how many different ways you can reach the top. The order of the moves matters.\n\n`steps` is a whole number from 1 to 60.",
+      "function": "climb_stairs",
+      "starter": {
+        "lua": "function climb_stairs(steps)\n    -- write your solution here\nend\n",
+        "javascript": "function climb_stairs(steps) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            2
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            3
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            1
+          ],
+          "expected": 1,
+          "hidden": true
+        },
+        {
+          "args": [
+            4
+          ],
+          "expected": 5,
+          "hidden": true
+        },
+        {
+          "args": [
+            5
+          ],
+          "expected": 8,
+          "hidden": true
+        },
+        {
+          "args": [
+            10
+          ],
+          "expected": 89,
+          "hidden": true
+        },
+        {
+          "args": [
+            45
+          ],
+          "expected": 1836311903,
+          "hidden": true
+        },
+        {
+          "args": [
+            60
+          ],
+          "expected": 2504730781961,
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-flatten",
+      "tags": [
+        "recursion",
+        "arrays"
+      ],
+      "title": "Flatten nested lists",
+      "difficulty": "medium",
+      "prompt": "`nested` is a list whose values are whole numbers or more lists of the same kind. Return a single flat list with all the numbers, in the order they are read from left to right.\n\nThere are at most 5 levels of lists and 100 numbers.",
+      "function": "flatten",
+      "starter": {
+        "lua": "function flatten(nested)\n    -- write your solution here\nend\n",
+        "javascript": "function flatten(nested) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              [
+                2,
+                3
+              ],
+              4
+            ]
+          ],
+          "expected": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "args": [
+            [
+              [
+                1,
+                [
+                  2,
+                  [
+                    3
+                  ]
+                ]
+              ]
+            ]
+          ],
+          "expected": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "expected": [],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              [],
+              [
+                []
+              ]
+            ]
+          ],
+          "expected": [],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              5,
+              6
+            ]
+          ],
+          "expected": [
+            5,
+            6
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              [
+                [
+                  [
+                    [
+                      9
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ],
+          "expected": [
+            9
+          ],
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              [
+                2,
+                1
+              ],
+              [],
+              [
+                3,
+                [
+                  4,
+                  [
+                    5
+                  ]
+                ],
+                6
+              ],
+              7
+            ]
+          ],
+          "expected": [
+            2,
+            1,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-best-run-sum",
+      "tags": [
+        "dynamic-programming",
+        "arrays"
+      ],
+      "title": "Best stretch of a list",
+      "difficulty": "medium",
+      "prompt": "Choose one stretch of neighbouring values of `numbers`, at least one value long, with the largest possible sum. Return that sum.\n\nThe list holds 1 to 200 whole numbers, which may all be negative.",
+      "function": "best_run_sum",
+      "starter": {
+        "lua": "function best_run_sum(numbers)\n    -- write your solution here\nend\n",
+        "javascript": "function best_run_sum(numbers) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            [
+              2,
+              -5,
+              4,
+              -1,
+              3
+            ]
+          ],
+          "expected": 6
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          "expected": 6
+        },
+        {
+          "args": [
+            [
+              5
+            ]
+          ],
+          "expected": 5,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              -4
+            ]
+          ],
+          "expected": -4,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              -3,
+              -1,
+              -2
+            ]
+          ],
+          "expected": -1,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              4,
+              -10,
+              5
+            ]
+          ],
+          "expected": 5,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              8,
+              -1,
+              -1,
+              8
+            ]
+          ],
+          "expected": 14,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              -2,
+              1,
+              -3,
+              4,
+              -1,
+              2,
+              1,
+              -5,
+              4
+            ]
+          ],
+          "expected": 6,
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "type": "challenge",
+      "key": "atlas-fewest-coins",
+      "tags": [
+        "dynamic-programming"
+      ],
+      "title": "Fewest coins",
+      "difficulty": "hard",
+      "prompt": "You have unlimited coins of each value in `coins`. Return the smallest number of coins that adds up to exactly `amount`, or `-1` if it cannot be done.\n\n`coins` holds 1 to 10 different whole numbers from 1 to 1000. `amount` is a whole number from 0 to 5000; an amount of 0 needs 0 coins. Taking the largest coin first does not always give the best answer.",
+      "function": "fewest_coins",
+      "starter": {
+        "lua": "function fewest_coins(coins, amount)\n    -- write your solution here\nend\n",
+        "javascript": "function fewest_coins(coins, amount) {\n    // write your solution here\n}\n"
+      },
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              5,
+              10
+            ],
+            27
+          ],
+          "expected": 5
+        },
+        {
+          "args": [
+            [
+              2
+            ],
+            3
+          ],
+          "expected": -1
+        },
+        {
+          "args": [
+            [
+              1
+            ],
+            0
+          ],
+          "expected": 0,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              7
+            ],
+            49
+          ],
+          "expected": 7,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              4
+            ],
+            6
+          ],
+          "expected": 2,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              5,
+              10
+            ],
+            3
+          ],
+          "expected": -1,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              2,
+              5,
+              10,
+              1
+            ],
+            28
+          ],
+          "expected": 5,
+          "hidden": true
+        },
+        {
+          "args": [
+            [
+              186,
+              419,
+              83,
+              408
+            ],
+            5000
+          ],
+          "expected": 15,
+          "hidden": true
+        }
+      ]
+    }
+  ]
+}
