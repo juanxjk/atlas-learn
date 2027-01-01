@@ -13,6 +13,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/spec
 - Cmd+K or Ctrl+K opens the command picker while a highlight’s note panel is open; a typed note is saved.
 - Highlighting or erasing next to bold or italic text that starts or ends with punctuation is no longer refused.
 - Topic names are no longer cut to a letter in a small window; the row’s other buttons are in its “…” menu.
+- Deleting a topic and moving its content no longer says both that nothing is destroyed and that it cannot be undone.
 
 ## [0.1.0] - 2026-12-30
 

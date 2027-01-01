@@ -89,7 +89,7 @@ export const en = {
   "dialog.merge.target": "Merge into",
   "dialog.delete.target": "Move content to",
   "dialog.empty": "This topic is empty.",
-  "dialog.deleteNote": "Nothing is destroyed. {items} and {subtopics} will be moved.",
+  "dialog.deleteNote": "Only the topic itself is deleted. {items} and {subtopics} will be moved.",
   "dialog.mergeNote": "{items} and their history join the other topic.",
   "dialog.choose": "Choose…",
   "dialog.topLevel": "Top level",
