@@ -122,6 +122,46 @@ describe("a long line of unclosed marks", () => {
   );
 });
 
+describe("the edit beside formatting that starts or ends with punctuation", () => {
+  const words = "continue into";
+  const take = (source: string) => [source.indexOf(words), source.indexOf(words) + words.length] as const;
+
+  it.each([
+    ["**bold words (see this)**", "The "],
+    ["**bold words see this.**", "The "],
+    ["*bold words (see this)*", "The "],
+    ["__bold words (see this)__", "The "],
+    ["~~bold words (see this)~~", "The "],
+    ["***bold words (see this)***", "The "],
+    ["**bold words (see this)**", ""],
+  ])("erases and repaints after %j", (marked, before) => {
+    const source = `==${before}${marked} continue into plain text here.==`;
+    const rest = `${before}${marked.replace(/[*_~]/g, "")}`.replace(/\s/g, "");
+
+    const erased = done(source, erase(source, ...take(source)));
+    expect(squashed(covered(erased.body))).toBe(`${rest}plaintexthere.`);
+
+    const painted = done(source, paint(source, ...take(source), "green"));
+    expect(squashed(covered(painted.body))).toBe(`${rest}continueintoplaintexthere.`);
+    expect(parseMarkers(painted.body).filter((m) => m.color === "green")).toHaveLength(1);
+  });
+
+  it.each(["**(see this) bold**", "*(see this) bold*", "**(see this)**"])("erases before %j", (marked) => {
+    const source = `==continue into ${marked} words.==`;
+    const shown = `${marked.replace(/[*]/g, "")}words.`.replace(/\s/g, "");
+    expect(squashed(covered(done(source, erase(source, ...take(source))).body))).toBe(shown);
+    expect(squashed(covered(done(source, paint(source, ...take(source), "green")).body))).toBe(`continueinto${shown}`);
+  });
+
+  it("keeps the note's id on the first piece and copies it to the other", () => {
+    const source = "==The **bold words (see this)** continue into plain text here.=={green id=abcd}";
+    const edit = done(source, erase(source, ...take(source)));
+    const [first, second] = parseMarkers(edit.body);
+    expect(first.id).toBe("abcd");
+    expect(edit.copies).toEqual([{ from: "abcd", to: second.id }]);
+  });
+});
+
 describe("found by the review", () => {
   it.each(["tea __$x$ cup__ x", "__~~old~~ new__ text"])("highlights no marks alone word by word in %j", (source) => {
     let n = 0;

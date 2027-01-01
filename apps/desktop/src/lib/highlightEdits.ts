@@ -719,7 +719,15 @@ function paintPlain(
       next = carve(plain, next, span.a, span.b, formatting);
       next.push(span);
     }
-    const edit = build(old, plain, tidy(plain, next));
+    const left = tidy(plain, next);
+    let edit = build(old, plain, left);
+    if (!edit.ok && edit.reason === "invalid") {
+      const inner = inward(plain, left, parts, formatting);
+      if (inner && keeps(left, inner)) {
+        const moved = build(old, plain, inner);
+        if (moved.ok) edit = moved;
+      }
+    }
     return edit.ok ? { ...edit, starts: fresh.map((span) => span.a) } : edit;
   };
   const read = reading(plain);
@@ -767,14 +775,59 @@ export function paintAll(body: string, ranges: [number, number][], color: Highli
   );
 }
 
+/** Whether every highlight with an id is still there. */
+const keeps = (spans: Span[], next: Span[]) => spans.every((s) => !s.id || next.some((n) => n.id === s.id));
+
+/**
+ * What is left of highlights beside the `gone` ranges, with an end that sits right after (or a start right before)
+ * formatting that ends (or starts) with punctuation (`==The **bold (a)**== `) moved inside the marks: Markdown stops
+ * reading marks with a marker against that side. Null when no piece has such an end.
+ */
+function inward(plain: string, spans: Span[], gone: [number, number][], formatting: () => Formatting[]): Span[] | null {
+  const apart = (x: number, y: number) => x <= y && !/\S/.test(plain.slice(x, y));
+  let moved = false;
+  const out = spans.flatMap((span) => {
+    let { a, b } = span;
+    const ends = gone.some(([x]) => apart(b, x));
+    const starts = gone.some(([, y]) => apart(y, a));
+    // Again after each move, as marks nest (`***(a)***`).
+    for (let again = ends || starts; again;) {
+      again = false;
+      for (const s of formatting()) {
+        // The piece starts before the formatting and ends with it, or the other way round; or it is the formatting whole.
+        if (ends && s.to === b && a <= s.from && PUNCTUATION.test(plain[s.innerTo - 1])) {
+          if (a === s.from) a = s.innerFrom;
+          b = s.innerTo;
+          again = true;
+        }
+        if (starts && s.from === a && b >= s.to && PUNCTUATION.test(plain[s.innerFrom])) {
+          if (b === s.to) b = s.innerTo;
+          a = s.innerFrom;
+          again = true;
+        }
+      }
+    }
+    if (a === span.a && b === span.b) return [span];
+    moved = true;
+    return uncrossed(plain, a, b, formatting).map(([x, y]) => ({ ...span, a: x, b: y }));
+  });
+  return moved ? out : null;
+}
+
 /**
  * {@link build} of what is left after taking highlighting off the `gone` ranges. A marker left right against formatting
  * that ends in punctuation (`==see (tea)==**Link:**`) stops Markdown reading it: then the highlight next to the marks
- * gives up that punctuation mark. Refused still if that would lose a highlight that has an id, and so maybe a note.
+ * gives up that punctuation mark, or, when the formatting is its own, ends inside the marks ({@link inward}). Refused
+ * still if that would lose a highlight that has an id, and so maybe a note.
  */
 function without(body: string, plain: string, spans: Span[], gone: [number, number][]): Edit {
   const edit = build(body, plain, spans);
   if (edit.ok || edit.reason !== "invalid") return edit;
+  const inner = inward(plain, spans, gone, formattingOf(plain));
+  if (inner && keeps(spans, inner)) {
+    const moved = build(body, plain, inner);
+    if (moved.ok) return moved;
+  }
   const marksOnly = (x: number, y: number) => /^[*_~]+$/.test(plain.slice(x, y));
   const next = tidy(
     plain,
@@ -785,7 +838,7 @@ function without(body: string, plain: string, spans: Span[], gone: [number, numb
       return { ...s, a, b };
     }),
   );
-  if (spans.some((s) => s.id && !next.some((n) => n.id === s.id))) return edit;
+  if (!keeps(spans, next)) return edit;
   const again = build(body, plain, next);
   return again.ok ? again : edit;
 }
