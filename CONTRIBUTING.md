@@ -13,10 +13,10 @@ Rust and Node versions are pinned in `.tool-versions` (use [asdf](https://asdf-v
 ```sh
 cd apps/desktop
 pnpm install
-ATLAS_LEARN_DB=/tmp/atlas-dev.db pnpm tauri dev
+pnpm tauri dev
 ```
 
-Setting `ATLAS_LEARN_DB` to a temporary file keeps your own data out of development.
+A development run keeps its data in `.dev-data/` in your copy of the project, apart from the installed app ([details](docs/development.md#released-and-development-builds)).
 
 ## Project layout
 

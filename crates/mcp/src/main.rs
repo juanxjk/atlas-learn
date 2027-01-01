@@ -7,7 +7,10 @@
     warn(clippy::unwrap_used, clippy::undocumented_unsafe_blocks)
 )]
 
+use atlas_core::location::Channel;
+
 fn main() -> std::process::ExitCode {
-    let code = atlas_mcp::run_from_args(std::env::args().skip(1));
+    // This program is never shipped, so it is always a development build.
+    let code = atlas_mcp::run_from_args(Channel::Development, std::env::args().skip(1));
     std::process::ExitCode::from(u8::try_from(code).unwrap_or(1))
 }

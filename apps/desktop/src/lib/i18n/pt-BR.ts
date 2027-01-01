@@ -679,6 +679,8 @@ export const ptBR: Record<Entry, string> = {
     "Essa pasta está em um compartilhamento de rede, o que não é seguro para um banco de dados. Escolha uma pasta neste computador.",
   "rejected.folderMissing": "A pasta não existe.",
   "rejected.folderNotDir": "Isso não é uma pasta.",
+  "rejected.folderDevelopment": "Essa pasta guarda os dados de uma versão de desenvolvimento.",
+  "rejected.folderReleased": "Essa pasta guarda os dados do app lançado.",
   "rejected.folderInProgram": "A pasta está dentro da pasta do próprio programa.",
   "rejected.folderNotWritable": "Não é possível gravar na pasta.",
   "rejected.dbUnreadable": "{name} não é um banco de dados do Atlas Learn legível.",

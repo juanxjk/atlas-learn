@@ -21,6 +21,7 @@ pub mod highlight_notes;
 pub mod highlights;
 pub mod import_check;
 pub mod learned;
+pub mod location;
 pub mod notes;
 pub mod profile_folder;
 pub mod profiles;

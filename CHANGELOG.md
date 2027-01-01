@@ -7,6 +7,10 @@ and this project intends to follow [Semantic Versioning](https://semver.org/spec
 
 ## [Unreleased]
 
+### Changed
+
+- Development builds are now `Atlas Learn Dev`, with their own data and settings, and never use the installed app's.
+
 ### Fixed
 
 - Ctrl+PageUp and Ctrl+PageDown in a code item keep working after the first switch.

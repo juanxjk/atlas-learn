@@ -57,11 +57,11 @@ In this order. It is written for a release from `dev`; "Patch from a release bra
    - From `create-pr`, follow only its checks (step 2, on `dev`) and its rules for the title and AI attribution. The range is `origin/main..dev`, and `dev` is not rebased.
    - Open it, once the user has pushed `dev`: `gh pr create --base main --head dev --title "chore: release vX.Y.Z" --body-file <file>`. On the web, GitHub fills in the release template only from this address: `https://github.com/juanxjk/atlas-learn/compare/main...dev?quick_pull=1&template=release.md`.
    - Wait for the checks. A fix lands on `dev` first (then check step 4 again); nothing unrelated lands while the PR is open.
-   - Try the installers before the merge: the user runs the `build` workflow on `dev` (their version ends in `+<commit>`), then installs and opens the app on each system. The ones to publish are built again in step 8.
+   - Try the installers before the merge: the user runs the `build` workflow on `dev` (their version ends in `+<commit>`: `Atlas Learn Dev`, with its own data, installed beside the released app), then installs and opens the app on each system. The ones to publish are built again in step 8.
    - Update the description as boxes become true (`gh pr edit <n> --body-file <file>`, when the user asks). After any new commit on `dev`, untick the checks box until they pass again; untick the installer boxes too if the commit changes anything that ships in the app or how it is built.
    - The user merges it with a merge commit, not squash or rebase.
 7. **Tag** the merge commit on `main`: after `git fetch origin`, `git tag -s vX.Y.Z -m vX.Y.Z origin/main`, then `git tag -v vX.Y.Z`. The user pushes the tag.
-8. **Build** the installers on the tag (below) and check that the artifact names have no `+<commit>`.
+8. **Build** the installers on the tag (below) and check that the artifact names have no `+<commit>` and say `Atlas.Learn`, not `Atlas.Learn.Dev`: only those use the released identifier and folders (`docs/development.md`, "Released and development builds").
 9. **GitHub release** for the tag, made by the user: attach every installer and every `SHA256SUMS-<system>.txt`.
 
 ## Patch from a release branch

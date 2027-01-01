@@ -67,9 +67,20 @@ jobs:
         id: version
         shell: bash
         run: |
-          # M.m.p from VERSION, plus +<commit> unless this commit is tagged vM.m.p.
+          # M.m.p from VERSION, plus +<commit> unless this commit is tagged vM.m.p. Only a plain
+          # version gets the released identifier and folders (docs/development.md, "Version").
           version=$(node scripts/version.mjs print)
-          echo "ATLAS_BUILD_VERSION=$version" >> "$GITHUB_ENV"
+          if [[ $version == *+* ]]; then
+            if [[ $GITHUB_REF_TYPE == tag ]]; then
+              echo "::error::this tag builds $version, not a released version"
+              git status --porcelain
+              exit 1
+            fi
+            echo "ATLAS_BUILD_VERSION=$version" >> "$GITHUB_ENV"
+          else
+            echo "ATLAS_RELEASE=1" >> "$GITHUB_ENV"
+            echo "RELEASE_CONFIG=--config src-tauri/tauri.released.conf.json" >> "$GITHUB_ENV"
+          fi
           echo "full=$version" >> "$GITHUB_OUTPUT"
       - name: Build installers
         working-directory: apps/desktop
@@ -77,7 +88,7 @@ jobs:
         run: |
           node ../../scripts/version.mjs check
           pnpm install --frozen-lockfile
-          pnpm tauri build ${{ matrix.args }} -- --locked
+          pnpm tauri build $RELEASE_CONFIG ${{ matrix.args }} -- --locked
       - name: Collect the installers and their checksums
         shell: bash
         run: |
