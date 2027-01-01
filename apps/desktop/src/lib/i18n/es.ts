@@ -89,7 +89,7 @@ export const es: Record<Entry, string> = {
   "dialog.merge.target": "Combinar con",
   "dialog.delete.target": "Mover el contenido a",
   "dialog.empty": "Este tema está vacío.",
-  "dialog.deleteNote": "No se destruye nada. {items} y {subtopics} se moverán.",
+  "dialog.deleteNote": "Solo se elimina el tema en sí. {items} y {subtopics} se moverán.",
   "dialog.mergeNote": "{items} y su historial pasan al otro tema.",
   "dialog.choose": "Elegir…",
   "dialog.topLevel": "Nivel superior",

@@ -74,6 +74,10 @@
   );
   let canRun = $derived(!session.running && !blocked);
 
+  export function focus() {
+    editor?.focus();
+  }
+
   /** The editor's text, with its own line breaks; empty before the editor is there. */
   export function getText(): string {
     return editor?.getText() ?? "";

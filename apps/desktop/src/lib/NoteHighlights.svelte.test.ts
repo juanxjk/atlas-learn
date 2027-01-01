@@ -1357,6 +1357,20 @@ describe("a note typed in a highlight's panel is never dropped", () => {
     expect(host.source).toMatch(/ and tea$/);
   });
 
+  it("when a window such as the command picker takes the typing", async () => {
+    const target = await open("==cup== and tea");
+    await press(target, 0);
+    type(target, "hot");
+    const picker = document.body.appendChild(document.createElement("dialog"));
+    picker.open = true;
+    const box = picker.appendChild(document.createElement("input"));
+    box.focus();
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await settle();
+    flushSync();
+    expect(noteFor(host.source, "cup")).toBe("hot");
+  });
+
   it("when another highlight is clicked", async () => {
     const target = await open("==cup== and ==tea==");
     await press(target, 0);

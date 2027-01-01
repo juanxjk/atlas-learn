@@ -68,6 +68,8 @@
   let file = $derived(draft.files.find((f) => f.id === selected) ?? draft.files[0]);
   /** Files whose editor has been opened. Each keeps its own cursor and undo history until the file is deleted. */
   const visited = new SvelteSet<number>([0]);
+  /** The editor of each file that has one. */
+  const editors: Record<number, CodeWorkbench | undefined> = $state({});
   /** The file a close is being confirmed for. */
   let removing = $state<number | null>(null);
   /** The file whose name is being edited in its tab, the text so far, the name it had, and why the text is refused. */
@@ -142,12 +144,19 @@
     root.querySelector<HTMLElement>(`[data-file="${id}"]`)?.focus();
   };
 
-  /** Moves to the file `step` places away, wrapping round, and focuses its tab when asked. */
-  async function move(step: number, focus = false) {
+  /**
+   * Moves to the file `step` places away, wrapping round. `focus` is what takes the focus there: its tab or its
+   * editor, as what had it may be hidden or gone, and a key pressed next would reach nothing.
+   */
+  async function move(step: number, focus?: "tab" | "editor") {
     const at = draft.files.findIndex((f) => f.id === file.id);
     const next = draft.files[(at + step + draft.files.length) % draft.files.length];
     select(next.id);
-    if (focus) void focusTab(next.id);
+    if (focus === "tab") void focusTab(next.id);
+    else if (focus === "editor") {
+      await tick();
+      editors[next.id]?.focus();
+    }
   }
 
   async function startRename(id: number, from?: string) {
@@ -233,10 +242,15 @@
   function onkey(event: KeyboardEvent) {
     // Ctrl-PageUp and Ctrl-PageDown switch file, as they switch tabs elsewhere.
     if (event.ctrlKey && !event.altKey && !event.metaKey && (event.key === "PageDown" || event.key === "PageUp")) {
-      if (event.target instanceof Node && root.contains(event.target)) {
+      if (event.target instanceof Element && root.contains(event.target)) {
         event.preventDefault();
+        const from = event.target.closest('[role="tabpanel"]')
+          ? "editor"
+          : event.target.closest("[data-file], [data-rename]")
+            ? "tab"
+            : undefined;
         if (!commitRename()) return;
-        void move(event.key === "PageDown" ? 1 : -1);
+        void move(event.key === "PageDown" ? 1 : -1, from);
       }
       return;
     }
@@ -383,7 +397,7 @@
                 onkeydown={(event) => {
                   if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
                     event.preventDefault();
-                    void move(event.key === "ArrowRight" ? 1 : -1, true);
+                    void move(event.key === "ArrowRight" ? 1 : -1, "tab");
                   } else if (event.key === "F2") {
                     event.preventDefault();
                     void startRename(f.id);
@@ -448,6 +462,7 @@
         {#if visited.has(f.id)}
           <div role="tabpanel" id="file-panel-{f.id}" aria-labelledby="file-tab-{f.id}" hidden={f.id !== file.id}>
             <CodeWorkbench
+              bind:this={editors[f.id]}
               initial={f.content}
               filename={f.name}
               label={t("code.fileContent")}

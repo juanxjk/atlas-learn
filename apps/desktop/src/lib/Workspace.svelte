@@ -26,7 +26,7 @@
   import Browse from "./Browse.svelte";
   import CommandPicker from "./CommandPicker.svelte";
   import { isPickerChord, type Command } from "./commandPicker";
-  import { surroundings } from "./shortcuts";
+  import { pickerBlocked } from "./shortcuts";
   import { shownText } from "./shownText";
   import { ancestors, flatten } from "./tree";
   import { pruneCollapsed, reveal, useCollapsed } from "./tree-ui.svelte";
@@ -313,7 +313,7 @@
   function onkey(event: KeyboardEvent) {
     if (!isPickerChord(event, mac)) return;
     if (picking) picking = false;
-    else if (!surroundings(event.target).overlay) picking = true;
+    else if (!pickerBlocked()) picking = true;
     event.preventDefault();
   }
 

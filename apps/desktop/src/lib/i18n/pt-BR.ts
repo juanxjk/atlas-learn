@@ -90,7 +90,7 @@ export const ptBR: Record<Entry, string> = {
   "dialog.merge.target": "Mesclar em",
   "dialog.delete.target": "Mover conteúdo para",
   "dialog.empty": "Este tópico está vazio.",
-  "dialog.deleteNote": "Nada é destruído. {items} e {subtopics} serão movidos.",
+  "dialog.deleteNote": "Apenas o tópico em si é excluído. {items} e {subtopics} serão movidos.",
   "dialog.mergeNote": "{items} e o histórico deles passam para o outro tópico.",
   "dialog.choose": "Escolher…",
   "dialog.topLevel": "Nível principal",

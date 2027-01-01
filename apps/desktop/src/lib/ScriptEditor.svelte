@@ -91,6 +91,15 @@
     return view ? view.state.doc.sliceString(0, view.state.doc.length, locked ? "\n" : separator) : "";
   }
 
+  /** True when the focus was asked for before the editor was there. */
+  let wanted = false;
+
+  /** Puts the cursor in the editor, once it is there when it is still loading. */
+  export function focus() {
+    wanted = !view;
+    view?.focus();
+  }
+
   /**
    * Puts `text` in place of everything, as one undoable change that leaves the cursor at the start.
    * The editor keeps lines only, so the text comes back out with the file's own line break. False when it cannot: no editor yet, or a locked file.
@@ -193,6 +202,9 @@
       });
       bytes = byteSize(view.state.doc.sliceString(0, view.state.doc.length, locked ? "\n" : separator));
       report(view.state.doc, view.state.selection.main.head);
+      // Not when something else has taken the focus since: only from nowhere, or from an editor now out of sight.
+      const held = document.activeElement;
+      if (wanted && active && (held === document.body || held?.closest("[hidden]"))) view.focus();
       ready?.();
     });
     return () => {

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { Marked } from "marked";
+import { describe, expect, it, vi } from "vitest";
 import { type Edit, erase, paint, paintWords } from "./highlightEdits";
 import { parseMarkers } from "./highlightSyntax";
 import { render } from "./markdown";
@@ -109,17 +110,69 @@ describe("a long line of unclosed marks", () => {
   it.each(["**a* ", "a_"])(
     "of %j is painted in about the time it takes to show it",
     (unit) => {
-      const source = unit.repeat(Math.ceil(19_000 / unit.length)).slice(0, 19_000) + " end";
-      let start = performance.now();
-      render(source);
-      const shown = performance.now() - start;
-      start = performance.now();
-      const edit = paint(source, source.length - 3, source.length);
-      if (edit.ok) render(edit.body);
-      expect(performance.now() - start).toBeLessThan(shown * 3 + 500);
+      const line = unit.repeat(Math.ceil(19_000 / unit.length)).slice(0, 19_000);
+      const lexer = vi.spyOn(Marked.prototype, "lexer");
+      let shown = Infinity;
+      let painted = Infinity;
+      // A slow or busy machine gets more tries at the same limit: the best times count. Each is a new line, read anew.
+      for (let run = 0; run < 4 && !(painted < shown * 3 + 500); run++) {
+        const source = `${line} end${run}`;
+        let start = performance.now();
+        render(source);
+        shown = Math.min(shown, performance.now() - start);
+        lexer.mockClear();
+        start = performance.now();
+        const edit = paint(source, line.length + 1, source.length);
+        if (edit.ok) render(edit.body);
+        painted = Math.min(painted, performance.now() - start);
+        // Only the painted line is new, and it is read once however many checks look at it.
+        expect(lexer).toHaveBeenCalledTimes(1);
+      }
+      lexer.mockRestore();
+      expect(painted).toBeLessThan(shown * 3 + 500);
     },
-    60_000,
+    120_000,
   );
+});
+
+describe("the edit beside formatting that starts or ends with punctuation", () => {
+  const words = "continue into";
+  const take = (source: string) => [source.indexOf(words), source.indexOf(words) + words.length] as const;
+
+  it.each([
+    ["**bold words (see this)**", "The "],
+    ["**bold words see this.**", "The "],
+    ["*bold words (see this)*", "The "],
+    ["__bold words (see this)__", "The "],
+    ["~~bold words (see this)~~", "The "],
+    ["***bold words (see this)***", "The "],
+    ["**bold words (see this)**", ""],
+  ])("erases and repaints after %j", (marked, before) => {
+    const source = `==${before}${marked} continue into plain text here.==`;
+    const rest = `${before}${marked.replace(/[*_~]/g, "")}`.replace(/\s/g, "");
+
+    const erased = done(source, erase(source, ...take(source)));
+    expect(squashed(covered(erased.body))).toBe(`${rest}plaintexthere.`);
+
+    const painted = done(source, paint(source, ...take(source), "green"));
+    expect(squashed(covered(painted.body))).toBe(`${rest}continueintoplaintexthere.`);
+    expect(parseMarkers(painted.body).filter((m) => m.color === "green")).toHaveLength(1);
+  });
+
+  it.each(["**(see this) bold**", "*(see this) bold*", "**(see this)**"])("erases before %j", (marked) => {
+    const source = `==continue into ${marked} words.==`;
+    const shown = `${marked.replace(/[*]/g, "")}words.`.replace(/\s/g, "");
+    expect(squashed(covered(done(source, erase(source, ...take(source))).body))).toBe(shown);
+    expect(squashed(covered(done(source, paint(source, ...take(source), "green")).body))).toBe(`continueinto${shown}`);
+  });
+
+  it("keeps the note's id on the first piece and copies it to the other", () => {
+    const source = "==The **bold words (see this)** continue into plain text here.=={green id=abcd}";
+    const edit = done(source, erase(source, ...take(source)));
+    const [first, second] = parseMarkers(edit.body);
+    expect(first.id).toBe("abcd");
+    expect(edit.copies).toEqual([{ from: "abcd", to: second.id }]);
+  });
 });
 
 describe("found by the review", () => {

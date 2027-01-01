@@ -8,6 +8,7 @@ import {
   type DrillState,
   type Key,
   type Surroundings,
+  pickerBlocked,
 } from "./shortcuts";
 
 const press = (key: string, extra: Partial<Key> = {}): Key => ({
@@ -186,5 +187,14 @@ describe("surroundings of a key press", () => {
     ])
       expect(around(html).overlay, html).toBe(true);
     expect(around("<dialog></dialog>").overlay).toBe(false);
+  });
+
+  it("keeps the command picker shut behind a dialog or menu, not over a highlight's panel", () => {
+    for (const html of ["<dialog open></dialog>", '<div role="alertdialog"></div>', '<div class="menu"></div>']) {
+      document.body.innerHTML = html;
+      expect(pickerBlocked(), html).toBe(true);
+    }
+    document.body.innerHTML = '<div role="toolbar" class="phrase-toolbar"></div>';
+    expect(pickerBlocked()).toBe(false);
   });
 });
