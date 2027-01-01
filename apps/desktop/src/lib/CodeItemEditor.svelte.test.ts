@@ -498,6 +498,30 @@ describe("renaming a file in its tab", () => {
     expect(tab(target, "util.js").getAttribute("aria-selected")).toBe("true");
   });
 
+  it("keeps the focus in the editor from file to file, so the keys go on working", async () => {
+    const { target } = await open();
+    const focused = () => document.activeElement!;
+    editorOf(panel(target)).focus();
+    // The second and third files have no editor yet: it loads after the move.
+    for (const name of ["util.js", "notes.md", "main.lua", "util.js"]) {
+      key(focused(), "PageDown", { ctrlKey: true });
+      await settle();
+      expect(tab(target, name).getAttribute("aria-selected")).toBe("true");
+      expect(panel(target).querySelector(".cm-content")).toBe(focused());
+    }
+    key(focused(), "PageUp", { ctrlKey: true });
+    await settle();
+    expect(panel(target).querySelector(".cm-content")).toBe(focused());
+  });
+
+  it("moves the focus to the new tab when Ctrl-PageDown is pressed on a tab", async () => {
+    const { target } = await open();
+    tab(target, "main.lua").focus();
+    key(document.activeElement!, "PageDown", { ctrlKey: true });
+    await settle();
+    expect(document.activeElement).toBe(tab(target, "util.js"));
+  });
+
   it("commits on blur when valid and reverts when not", async () => {
     const { target } = await open();
     key(tab(target, "main.lua"), "F2");
