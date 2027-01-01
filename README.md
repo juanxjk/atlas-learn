@@ -72,7 +72,7 @@ On macOS and Linux, the line for your file must end in `OK`.
 
 The checksum shows the download is complete and matches the list. It does not prove who made it.
 
-**Check who built it** (from version 0.1.1; 0.1.0 has checksums only). Each installer has a signed build record on GitHub. With a recent [GitHub CLI](https://cli.github.com), signed in (`gh auth login`, any GitHub account), run this on one line, with the name of your file and its version in place of `X.Y.Z`:
+**Check who built it** (from version 0.1.1; 0.1.0 has checksums only). Each installer has a signed build record on GitHub. With [GitHub CLI](https://cli.github.com) 2.102.0 or newer (older versions have security flaws in this command), signed in (`gh auth login`, any GitHub account), run this on one line, with the name of your file and its version in place of `X.Y.Z`:
 
 ```sh
 gh attestation verify <file> --repo juanxjk/atlas-learn --signer-workflow juanxjk/atlas-learn/.github/workflows/build.yml --source-ref refs/tags/vX.Y.Z
