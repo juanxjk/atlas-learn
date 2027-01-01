@@ -1,6 +1,6 @@
 //! Development tool, run with `pnpm seed:refresh` in `apps/desktop`: gives the default profile,
 //! the only one with the example studies, a new database seeded from `seeds/`. It acts on the
-//! database the app would use (`ATLAS_LEARN_DB`, or the real one). The old file is renamed,
+//! database the app would use (`ATLAS_LEARN_DB`, or this checkout's `.dev-data/`). The old file is renamed,
 //! not deleted.
 
 // Not for tests: shipped code handles an error or says why it cannot happen, and every `unsafe` says why it is safe.

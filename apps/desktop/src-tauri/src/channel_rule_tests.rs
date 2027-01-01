@@ -4,9 +4,17 @@ fn tagged() -> Facts<'static> {
     Facts {
         version: "1.2.3",
         hash: Some("abc1234"),
+        repository: true,
         clean: true,
         tagged: true,
         ..Facts::default()
+    }
+}
+
+fn untracked_tag() -> Facts<'static> {
+    Facts {
+        tagged: false,
+        ..tagged()
     }
 }
 
@@ -35,12 +43,22 @@ fn channel_rule_only_a_clean_tagged_commit_or_the_explicit_switch_is_plain() {
         }),
         "1.2.3+unknown"
     );
-    let forced = Facts {
+    let archive = Facts {
         version: "1.2.3",
         release_env: Some("1"),
         ..Facts::default()
     };
-    assert_eq!(version(&forced), "1.2.3");
+    assert_eq!(version(&archive), "1.2.3");
+    let touched_by_ci = Facts {
+        release_env: Some("1"),
+        ..dirty
+    };
+    assert_eq!(version(&touched_by_ci), "1.2.3");
+    let left_set = Facts {
+        release_env: Some("1"),
+        ..untracked_tag()
+    };
+    assert_eq!(version(&left_set), "1.2.3+abc1234");
     let other = Facts {
         release_env: Some("yes"),
         tagged: false,
@@ -89,5 +107,17 @@ fn channel_rule_the_configuration_files_keep_the_two_apart() {
     assert_eq!(overlay["mainBinaryName"], "Atlas Learn");
     for key in ["identifier", "productName", "mainBinaryName"] {
         assert_ne!(base[key], overlay[key], "{key}");
+    }
+}
+
+/// `build.rs` reads the base file and `--config`, so no other file may name an identifier.
+#[test]
+fn channel_rule_no_platform_file_changes_the_identifier() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for system in ["linux", "macos", "windows", "android", "ios"] {
+        let file = folder.join(format!("tauri.{system}.conf.json"));
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            assert!(!text.contains("identifier"), "{file:?}");
+        }
     }
 }

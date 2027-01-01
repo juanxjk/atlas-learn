@@ -2,8 +2,8 @@
 //! own name. A development build run from a checkout keeps everything in `<checkout>/.dev-data/`,
 //! laid out as under the home folder; one without a checkout uses `atlas-learn-dev`.
 //!
-//! The path of the checkout is compiled into debug builds only, so a build that can be installed
-//! carries none.
+//! The path of the checkout is compiled into debug builds only, so an optimized build, which is what
+//! installers are made of, carries none.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -114,12 +114,29 @@ fn within(path: &Path, base: &Path) -> bool {
     lower(path).starts_with(&lower(base))
 }
 
+/// `path` or a folder above it is `base` itself under another spelling, such as the second path
+/// macOS has to the same files. Only their identities are asked; nothing is read.
+fn same_place(path: &Path, base: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let id = |p: &Path| std::fs::metadata(p).ok().map(|m| (m.dev(), m.ino()));
+        id(base).is_some_and(|base| path.ancestors().any(|a| id(a) == Some(base)))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (path, base);
+        false
+    }
+}
+
 fn refuse_other_in(channel: Channel, system: &Path, folder: &Path) -> Result<()> {
     // Both spellings of a folder that may sit behind a link; nothing in it is read.
     let holds = |name: &str| {
         let plain = system.join(name);
         std::fs::canonicalize(&plain).is_ok_and(|real| within(folder, &real))
             || within(folder, &plain)
+            || same_place(folder, &plain)
     };
     let refused = match channel {
         Channel::Released => {
@@ -185,6 +202,19 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn location_another_path_to_the_folder_is_refused_too() {
+        let base = std::env::temp_dir().join(format!("atlas-location-{:x}", rand::random::<u64>()));
+        let released = base.join("Support").join(FOLDER);
+        std::fs::create_dir_all(released.join("inner")).unwrap();
+        std::os::unix::fs::symlink(&released, base.join("alias")).unwrap();
+        assert!(same_place(&base.join("alias/inner"), &released));
+        assert!(!same_place(&base.join("Support"), &released));
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[cfg(debug_assertions)]
     #[test]
     fn location_a_debug_build_is_never_released_and_keeps_to_its_checkout() {
         assert_eq!(Channel::Released.effective(), Channel::Development);

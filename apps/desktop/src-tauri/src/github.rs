@@ -168,6 +168,10 @@ pub fn export(app: &App, profile: &str, parent: &Path) -> Reply<Exported> {
         .find(|p| p.id == profile)
         .map(|p| p.name)
         .unwrap_or_default();
+    crate::channel().refuse_other(parent)?;
+    if let Ok(real) = std::fs::canonicalize(parent) {
+        crate::channel().refuse_other(&real)?;
+    }
     let written = atlas_github::write_study(parent, &name, &payloads)?;
     Ok(Exported {
         // Windows adds the \\?\ form to a canonical path; it means nothing to the user.

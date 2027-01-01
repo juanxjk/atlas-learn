@@ -10,12 +10,16 @@ pub const RELEASED_IDENTIFIER: &str = "io.github.juanxjk.atlaslearn";
 pub struct Facts<'a> {
     /// The number in `VERSION`.
     pub version: &'a str,
-    /// `ATLAS_RELEASE`.
+    /// `ATLAS_RELEASE`. It stands in for git when git cannot answer, and on a tagged commit it
+    /// forgives changed files (an install step of CI may touch one). It is ignored otherwise, so
+    /// one left set in a shell releases nothing else.
     pub release_env: Option<&'a str>,
     /// `ATLAS_BUILD_VERSION`: it can mark a build as unreleased, never as released.
     pub build_version: Option<&'a str>,
     /// The short commit, when known.
     pub hash: Option<&'a str>,
+    /// Git describes this source tree; not so for a source archive.
+    pub repository: bool,
     /// Git said that no file differs from the commit.
     pub clean: bool,
     /// The commit is tagged `v<version>`.
@@ -31,7 +35,8 @@ pub fn version(facts: &Facts) -> String {
     {
         return given.to_string();
     }
-    if facts.release_env == Some("1") || (facts.tagged && facts.clean && facts.hash.is_some()) {
+    let forced = facts.release_env == Some("1") && (facts.tagged || !facts.repository);
+    if forced || (facts.tagged && facts.clean && facts.hash.is_some()) {
         plain.to_string()
     } else {
         format!("{plain}+{}", facts.hash.unwrap_or("unknown"))

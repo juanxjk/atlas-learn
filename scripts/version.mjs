@@ -5,10 +5,10 @@
 //   node scripts/version.mjs bump <part|X.Y.Z> part is major, minor or patch; then sync
 //   node scripts/version.mjs print            the build version: M.m.p, plus +<hash> unless this
 //                                             commit is tagged vM.m.p with no changed or new file
-//                                             (or ATLAS_RELEASE=1)
+//                                             (see ATLAS_RELEASE in channel_rule.rs)
 // apps/desktop/src-tauri/channel_rule.rs applies the same rule for the number shown in the app.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -69,11 +69,14 @@ function print() {
   const v = version();
   const given = process.env.ATLAS_BUILD_VERSION;
   if (given?.includes("+")) return given;
-  if (process.env.ATLAS_RELEASE === "1") return v;
   const hash = (process.env.GITHUB_SHA || git("rev-parse", "HEAD") || "").slice(0, 7);
   const onTag = process.env.GITHUB_REF_TYPE === "tag" && process.env.GITHUB_REF_NAME === `v${v}`;
   const tagged = onTag || (git("tag", "--points-at", "HEAD") ?? "").split("\n").includes(`v${v}`);
-  if (hash && tagged && git("status", "--porcelain") === "") return v;
+  // A source tree unpacked inside some other repository says nothing about itself.
+  const top = git("rev-parse", "--show-toplevel");
+  const own = top !== null && realpathSync(top) === realpathSync(root);
+  if (process.env.ATLAS_RELEASE === "1" && (tagged || !own)) return v;
+  if (own && hash && tagged && git("status", "--porcelain", "--untracked-files=normal") === "") return v;
   return `${v}+${hash || "unknown"}`;
 }
 

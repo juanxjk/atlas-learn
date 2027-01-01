@@ -56,7 +56,10 @@ fn build_version(root: &Path) -> String {
         release_env: env("ATLAS_RELEASE").as_deref(),
         build_version: env("ATLAS_BUILD_VERSION").as_deref(),
         hash: hash.as_deref(),
-        clean: ask(&["status", "--porcelain"]).is_some_and(|s| s.is_empty()),
+        repository: own,
+        // The user's own settings could hide new files.
+        clean: ask(&["status", "--porcelain", "--untracked-files=normal"])
+            .is_some_and(|s| s.is_empty()),
         tagged,
     })
 }
@@ -81,8 +84,18 @@ fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let mut version = build_version(&root);
     let release_profile = std::env::var("PROFILE").as_deref() == Ok("release");
-    let released = channel_rule::released(release_profile, &version, &identifier())
-        .unwrap_or_else(|why| panic!("{why}"));
+    let released =
+        channel_rule::released(release_profile, &version, &identifier()).unwrap_or_else(|why| {
+            let changed = git(
+                &root,
+                &["status", "--porcelain", "--untracked-files=normal"],
+            );
+            panic!(
+                "{why}. This build's version is {version}; a published one needs the commit tagged \
+                 with that number and no changed or new file.\n{}",
+                changed.unwrap_or_default()
+            )
+        });
     // A development build never shows a plain version, which would call it a released one.
     if !released && !version.contains('+') {
         version.push_str("+dev");

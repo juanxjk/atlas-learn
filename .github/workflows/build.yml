@@ -73,6 +73,7 @@ jobs:
           if [[ $version == *+* ]]; then
             if [[ $GITHUB_REF_TYPE == tag ]]; then
               echo "::error::this tag builds $version, not a released version"
+              git status --porcelain
               exit 1
             fi
             echo "ATLAS_BUILD_VERSION=$version" >> "$GITHUB_ENV"
