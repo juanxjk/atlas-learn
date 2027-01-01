@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app_db::{self, AppDb, Row};
 use crate::db::{OLDEST_SCHEMA_VERSION, SCHEMA_VERSION};
+use crate::location::Channel;
 use crate::profile_folder::{self, Manifest};
 use crate::{Db, Error, Result, format};
 
@@ -61,6 +62,8 @@ pub struct Profiles {
     name: String,
     app_path: PathBuf,
     pub(crate) root: PathBuf,
+    /// The kind of build asking, when chosen folders are to be checked against it.
+    channel: Option<Channel>,
 }
 
 /// What the interface needs to show the profiles.
@@ -599,6 +602,17 @@ impl Profiles {
         })
     }
 
+    /// Refuses chosen folders that hold the data of the other kind of build (see `location`).
+    pub fn for_channel(mut self, channel: Channel) -> Self {
+        self.channel = Some(channel);
+        self
+    }
+
+    pub(crate) fn refuse_other_channel(&self, folder: &Path) -> Result<()> {
+        self.channel
+            .map_or(Ok(()), |channel| channel.refuse_other(folder))
+    }
+
     /// `main` is normally `db::default_path()`. It names the files
     /// beside it; nothing is read or written until the profiles are first used.
     pub fn new(main: PathBuf) -> Result<Self> {
@@ -618,6 +632,7 @@ impl Profiles {
             root: main.with_file_name(format!("{stem}.profiles")),
             main,
             name,
+            channel: None,
         })
     }
 
@@ -862,6 +877,7 @@ impl Profiles {
             return fs::canonicalize(own).map_err(Error::from);
         };
         let target = crate::folders::validate_folder(chosen)?;
+        self.refuse_other_channel(&target)?;
         let listed: Vec<(String, PathBuf)> = registry
             .profiles
             .iter()
@@ -1102,6 +1118,7 @@ impl Profiles {
     pub fn create_in(&self, name: &str, folder: &Path) -> Result<Profile> {
         let name = valid_name(name)?;
         let target = crate::folders::validate_folder(folder)?;
+        self.refuse_other_channel(&target)?;
         let mut app = self.app()?;
         let id = self.fresh_id(&app.list()?);
         let own = target.to_string_lossy().into_owned();
@@ -1171,6 +1188,7 @@ impl Profiles {
     /// list is listed there again.
     pub fn add_folder(&self, folder: &Path) -> Result<Profile> {
         let target = crate::folders::validate_folder(folder)?;
+        self.refuse_other_channel(&target)?;
         let found = profile_folder::check_foreign(&target)?;
         let mut app = self.app()?;
         let own = target.to_string_lossy().into_owned();

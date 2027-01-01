@@ -4,6 +4,8 @@ node_modules/
 dist/
 /apps/desktop/src-tauri/gen/
 /coverage/
+# Data of development builds run from this checkout
+/.dev-data/
 # Links to the skills made by scripts/link-skills.mjs
 /.*/skills
 !/.agents/skills

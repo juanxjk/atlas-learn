@@ -425,6 +425,7 @@ impl Profiles {
 
     /// Refuses a destination inside the app's own place for profiles or inside a listed one.
     fn outside_profiles(&self, target: &Path) -> Result<()> {
+        self.refuse_other_channel(target)?;
         let inside =
             || Error::Rejected("a backup cannot be kept inside the folder of a profile".into());
         let canonical = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());

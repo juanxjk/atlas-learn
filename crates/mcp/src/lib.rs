@@ -15,6 +15,7 @@ mod format_info;
 mod server;
 pub mod tools;
 
+use atlas_core::location::Channel;
 pub use server::Server;
 use std::path::PathBuf;
 
@@ -29,13 +30,18 @@ pub struct Config {
 
 const USAGE: &str = "usage: atlas-learn-mcp [--profile-id <id>]";
 
+/// Names a setup made by a development build. A released build does not know it and stops, so such a
+/// setup never reaches the released app's data.
+pub const DEVELOPMENT_FLAG: &str = "--development";
+
 /// Reads the command line (`--profile-id <id>`) and runs the server until the client closes stdin.
 /// Returns the exit code of the program.
-pub fn run_from_args(args: impl Iterator<Item = String>) -> i32 {
+pub fn run_from_args(channel: Channel, args: impl Iterator<Item = String>) -> i32 {
     let mut profile_id = None;
     let mut args = args;
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            DEVELOPMENT_FLAG if channel.effective() == Channel::Development => {}
             "--profile-id" => match args.next() {
                 Some(id) if !id.is_empty() => profile_id = Some(id),
                 _ => {
@@ -49,7 +55,7 @@ pub fn run_from_args(args: impl Iterator<Item = String>) -> i32 {
             }
         }
     }
-    let Some(main_db) = atlas_core::db::default_path() else {
+    let Some(main_db) = atlas_core::db::default_path(channel) else {
         eprintln!("atlas-learn-mcp: no data folder found on this computer");
         return 1;
     };

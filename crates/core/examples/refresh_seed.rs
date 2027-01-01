@@ -15,6 +15,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use atlas_core::db::default_path;
+use atlas_core::location::Channel;
 use atlas_core::profile_folder;
 use atlas_core::profiles::{self, Profiles};
 use atlas_core::{Db, Error, Result};
@@ -120,7 +121,7 @@ fn refresh(main: PathBuf, now: i64, fill: fn(&Path, i64) -> Result<()>) -> Resul
 }
 
 fn main() -> ExitCode {
-    let Some(path) = default_path() else {
+    let Some(path) = default_path(Channel::Development) else {
         eprintln!("No data folder on this system; set ATLAS_LEARN_DB.");
         return ExitCode::FAILURE;
     };

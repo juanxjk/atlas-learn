@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::format::{self, Item};
 use crate::highlights;
 use crate::import_check::{self, Action, Clash, Level, Lost, Trace};
+use crate::location::Channel;
 use crate::{Error, Result};
 
 /// The first schema that is released. 1 to 3 were written only by development builds, and nothing
@@ -298,13 +299,13 @@ pub struct ImportReport {
     pub topic_id: i64,
 }
 
-/// Where the database lives. Every program must use this, so they agree.
-/// `ATLAS_LEARN_DB` overrides it, for development.
+/// Where the database lives. Every program must use this, so they agree: `channel` says which
+/// kind of build is asking (see `location`). `ATLAS_LEARN_DB` overrides it.
 /// This is the default profile; the others are kept beside it (see `profiles`).
-pub fn default_path() -> Option<PathBuf> {
+pub fn default_path(channel: Channel) -> Option<PathBuf> {
     match std::env::var_os("ATLAS_LEARN_DB") {
         Some(path) => Some(path.into()),
-        None => Some(dirs::data_dir()?.join("atlas-learn").join("atlas.db")),
+        None => Some(channel.data_folder()?.join("atlas.db")),
     }
 }
 

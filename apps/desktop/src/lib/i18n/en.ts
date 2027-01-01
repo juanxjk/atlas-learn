@@ -673,6 +673,8 @@ export const en = {
     "That folder is on a network share, which is not safe for a database. Choose a folder on this computer.",
   "rejected.folderMissing": "The folder does not exist.",
   "rejected.folderNotDir": "That is not a folder.",
+  "rejected.folderDevelopment": "That folder holds the data of a development version.",
+  "rejected.folderReleased": "That folder holds the data of the released app.",
   "rejected.folderInProgram": "The folder is inside the program's own folder.",
   "rejected.folderNotWritable": "The folder is not writable.",
   "rejected.dbUnreadable": "{name} is not a readable Atlas Learn database.",
