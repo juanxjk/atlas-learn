@@ -70,15 +70,7 @@ The installers are for 64-bit Intel or AMD computers on Windows and Linux, and f
 
 On macOS and Linux, the line for your file must end in `OK`.
 
-The checksum shows the download is complete and matches the list. It does not prove who made it.
-
-**Check who built it** (from version 0.1.1; 0.1.0 has checksums only). Each installer has a signed build record on GitHub. With [GitHub CLI](https://cli.github.com) 2.102.0 or newer (older versions have security flaws in this command), signed in (`gh auth login`, any GitHub account), run this on one line, with the name of your file and its version in place of `X.Y.Z`:
-
-```sh
-gh attestation verify <file> --repo juanxjk/atlas-learn --signer-workflow juanxjk/atlas-learn/.github/workflows/build.yml --source-ref refs/tags/vX.Y.Z
-```
-
-It must report that verification succeeded: the file was built by this repository's build workflow from that release. It does not show that the app is free of faults, and your system still warns you, as the installer is not signed.
+This shows the download is complete and matches the list. It does not prove who made it.
 
 **Install.**
 
