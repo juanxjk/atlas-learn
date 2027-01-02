@@ -8,7 +8,7 @@ fn database(sql: &str) -> Connection {
     conn
 }
 
-/// Case 42: what a new database holds is what is accepted.
+/// What a new database holds is what is accepted.
 #[test]
 fn the_current_schema_is_accepted() {
     check(&database(SCHEMA)).unwrap();
@@ -19,7 +19,7 @@ fn the_current_schema_is_accepted() {
     .unwrap();
 }
 
-/// Cases 16 and 41: one database for each thing that could act on its own.
+/// Refused: one database for each thing that could act on its own or that the app did not write.
 #[test]
 fn anything_the_app_did_not_write_is_refused() {
     let changed = |from: &str, to: &str| {

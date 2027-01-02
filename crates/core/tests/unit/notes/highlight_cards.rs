@@ -420,7 +420,8 @@ fn words_go_on_across_notes_and_a_page_is_never_larger_than_the_limit() {
     assert_eq!(rest.next, None);
 }
 
-/// Writes a body straight into the stored note, as a build before the dedupe could have left it.
+/// Writes a body straight into the stored note, past what a save does to repeated ids, as a file
+/// from elsewhere can hold it.
 fn store_raw(db: &Db, id: i64, body: &str) {
     let content = serde_json::json!({"type":"note","key":"n","tags":[],"title":"Tea","body":body});
     db.conn
@@ -488,8 +489,8 @@ fn a_stored_repeated_id_makes_no_card_and_no_word() {
 
 #[test]
 fn a_development_table_altered_by_hand_works() {
-    // A profile made at schema 3 before these columns: `note` has no default, and the two columns were added with
-    // ALTER TABLE, as the plan says to do after a backup.
+    // A table with columns added by ALTER TABLE, where `note` has no default: writes must not
+    // depend on how the table was made.
     let (mut db, note) = setup("A ==cup=={id=aaaa} of ==tea=={id=bbbb}.");
     db.conn
             .execute_batch(

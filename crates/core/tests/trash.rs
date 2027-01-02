@@ -446,7 +446,7 @@ fn topic_ids(db: &Db) -> std::collections::HashMap<String, i64> {
     out
 }
 
-/// `T > U > V`, with the six kinds spread over the three levels.
+/// `T > U > V`, with the items of [`six`] spread over the three levels.
 fn tree() -> (Db, std::collections::HashMap<String, i64>) {
     let mut db = Db::in_memory().unwrap();
     let items = six();

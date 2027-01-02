@@ -9,7 +9,7 @@ fn folder(label: &str) -> PathBuf {
     folder
 }
 
-/// Case 33 of the backup plan: a linked `files/` or file is not followed.
+/// A linked `files/` or file is not followed, and a copied file is not left read-only.
 #[cfg(unix)]
 #[test]
 fn a_linked_files_folder_or_file_is_not_followed() {
@@ -35,7 +35,7 @@ fn a_linked_files_folder_or_file_is_not_followed() {
     }
 }
 
-/// Case 47: a manifest that is a link or a FIFO is refused at once.
+/// A manifest that is a link or a FIFO is refused at once.
 #[cfg(unix)]
 #[test]
 fn a_manifest_that_is_not_a_small_plain_file_is_refused_without_waiting() {

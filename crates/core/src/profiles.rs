@@ -118,16 +118,16 @@ pub struct ProfileStats {
 /// Said once, on a first start beside the loose files of a development build.
 const DEVELOPMENT_FILES: &str = "Files made by a development version from before the first release were left where they are and not imported.";
 
-/// The first start's notice and what could not be opened, as one text, or nothing.
 /// The agents' switches a profile gets when it is listed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Agents {
-    /// Reading on and writing off, as for any profile made now.
+    /// Reading on and writing off, as for any new profile.
     ReadOnly,
     /// Neither, until the user allows it. Used by restoring a backup.
     Neither,
 }
 
+/// The first start's notice and what could not be opened, as one text, or nothing.
 fn join(notice: Option<String>, problems: Vec<String>) -> Option<String> {
     let all: Vec<String> = notice.into_iter().chain(problems).collect();
     (!all.is_empty()).then(|| all.join("\n"))

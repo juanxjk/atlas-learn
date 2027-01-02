@@ -119,8 +119,8 @@ fn snapshot_of(folder: &Path) -> Vec<(String, Vec<u8>)> {
     files
 }
 
-/// Cases 1, 11, 12, 13, 24 and 48: a new profile every time, the same rows, agents off, and
-/// neither the original nor the backup changed.
+/// A new profile every time, with the same rows and agents off, and neither the original nor the
+/// backup changed.
 #[test]
 fn a_restore_always_makes_a_new_profile_with_the_same_rows() {
     let f = fixture();
@@ -154,13 +154,13 @@ fn a_restore_always_makes_a_new_profile_with_the_same_rows() {
     drop(f.store.open(&first.id, NOW).unwrap());
     assert!(f.leftovers().is_empty());
 
-    // Case 56: removed and added again, it follows the rules of any added folder.
+    // Removed and added again, it follows the rules of any added folder.
     f.store.forget(&first.id).unwrap();
     let again = f.store.add_folder(&folder).unwrap();
     assert!(f.store.agents_access(&again.id).unwrap().read);
 }
 
-/// Cases 8 and 17: an older schema and the mark of a moved profile are dealt with on the copy.
+/// The mark of a moved profile is taken off the copy, and the backup keeps it.
 #[test]
 fn a_moved_backup_loses_its_mark_on_the_copy_only() {
     let f = fixture();
@@ -194,7 +194,7 @@ fn a_backup_of_a_development_build_is_refused_and_left_as_it_is() {
     }
 }
 
-/// Cases 20 and 21: a copy made by hand, with its latest changes only in the log.
+/// A copy made by hand, with its latest changes only in the log.
 #[test]
 fn a_copy_made_by_hand_keeps_what_is_only_in_the_log() {
     let f = fixture();
@@ -221,14 +221,14 @@ fn a_copy_made_by_hand_keeps_what_is_only_in_the_log() {
     assert_eq!(name, "Latest");
     assert_eq!(snapshot_of(&copy), before);
 
-    // Case 46: a log cut short restores what passes the checks or is refused.
+    // A log cut short restores what passes the checks or is refused.
     let wal = fs::read(copy.join(WAL_FILE)).unwrap();
     fs::write(copy.join(WAL_FILE), &wal[..wal.len() / 2]).unwrap();
     let _ = f.restore(&copy);
     assert!(f.leftovers().is_empty());
 }
 
-/// Cases 14, 15, 16, 22 and 50: what is refused, leaving nothing and the source as it was.
+/// A newer, damaged or crafted backup is refused, leaving nothing and the source as it was.
 #[test]
 fn a_newer_damaged_or_crafted_backup_is_refused() {
     let f = fixture();
@@ -267,7 +267,7 @@ fn a_newer_damaged_or_crafted_backup_is_refused() {
             .to_string()
             .contains("is a backup")
     );
-    // Case 58: with a manifest too, it is still a backup.
+    // With a manifest too, it is still a backup.
     fs::copy(f.folder().join(MANIFEST_FILE), good.join(MANIFEST_FILE)).unwrap();
     assert!(
         f.store
@@ -309,7 +309,7 @@ fn a_newer_damaged_or_crafted_backup_is_refused() {
     assert!(f.refused(&good).contains("newer version"));
 }
 
-/// Cases 44, 45 and 57: a journal, a live folder and the parent of a backup.
+/// A journal, a live or locked folder and the parent of a backup are refused.
 #[test]
 fn a_journal_a_live_folder_and_a_parent_are_refused() {
     let f = fixture();
@@ -348,7 +348,7 @@ fn a_journal_a_live_folder_and_a_parent_are_refused() {
     );
 }
 
-/// Cases 38, 49, 51, 52, 53 and the warnings: odd but usable backups are restored.
+/// Odd but usable backups restore, with unsafe names and times replaced, and say what is missing.
 #[test]
 fn odd_backups_restore_with_safe_names_and_times() {
     let f = fixture();
@@ -392,7 +392,7 @@ fn odd_backups_restore_with_safe_names_and_times() {
     f.restore(&unfinished).unwrap();
 }
 
-/// Cases 18, 19, 54 and 55: the copy is what gets restored, and leftovers are swept unless held.
+/// The copy that was previewed is what gets restored, and leftovers are swept unless held.
 #[test]
 fn what_was_previewed_is_restored_and_leftovers_are_swept() {
     let f = fixture();
@@ -432,7 +432,7 @@ fn what_was_previewed_is_restored_and_leftovers_are_swept() {
     assert!(f.leftovers().is_empty());
 }
 
-/// Case 70 on the way in.
+/// The limits of a backup hold on the way in too.
 #[test]
 fn a_backup_over_a_limit_is_refused() {
     let f = fixture();
@@ -460,7 +460,7 @@ fn a_backup_over_a_limit_is_refused() {
     assert!(f.leftovers().is_empty());
 }
 
-/// Case 30: what was in the Trash is still there, and can still be brought back.
+/// What was in the Trash is still there after a restore, and can still be brought back.
 #[test]
 fn a_trashed_item_survives_backup_and_restore() {
     let f = fixture();
@@ -520,7 +520,8 @@ fn exam_settings_survive_backup_and_restore() {
     assert_eq!(dump(&Path::new(&restored.location).join(DB_FILE)), original);
 }
 
-/// Case 59: ids used up make a restored profile refuse new items, and reuse none.
+/// A backup with its item ids used up restores to a profile that refuses new items and reuses
+/// none.
 #[test]
 fn a_backup_with_no_ids_left_restores_and_refuses_new_items() {
     let f = fixture();

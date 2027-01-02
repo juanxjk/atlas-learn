@@ -70,7 +70,7 @@ fn count(file: &Path, table: &str) -> i64 {
 #[test]
 fn lists_every_shipped_challenge_without_what_solves_it() {
     let new = Db::in_memory().unwrap();
-    // A database from before challenges has content and none of them.
+    // A library with content of its own and none of the shipped challenges.
     let mut old = Db::in_memory().unwrap();
     import(&mut old, "app", &["Programming"], note("mine"));
     for db in [&new, &old] {

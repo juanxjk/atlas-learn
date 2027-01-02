@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use unicode_normalization::UnicodeNormalization;
 
-// Provisional limits: the design has not fixed these values yet.
 /// Characters of a text field. A note's body is counted as written, highlight markers included: the
 /// `==`, color and id of `==text=={blue id=k7f2m9qa}` count toward it. A highlight's own note is
 /// kept in the database, not in the text (see `highlights`).

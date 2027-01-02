@@ -2,7 +2,7 @@
 
 use atlas_core::prompt::{self, Scope};
 
-/// What agents were given before the prompts were split into fragments, and still are over MCP.
+/// The whole text of [`Scope::All`], which is also what agents get over MCP.
 const GOLDEN_ALL_RAW: &str = include_str!("golden/agent-all.txt");
 /// The last line of every built task: where the reply goes.
 const REPLY: &str =

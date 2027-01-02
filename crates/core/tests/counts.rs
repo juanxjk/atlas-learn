@@ -67,7 +67,7 @@ fn stays_fast_with_many_topics() {
     }
     let started = std::time::Instant::now();
     db.topics(NOW).unwrap();
-    // A debug build; the old per-topic queries took many times longer.
+    // The bound holds for a debug build; a query for each topic would take many times longer.
     assert!(
         started.elapsed().as_millis() < 250,
         "{:?}",
