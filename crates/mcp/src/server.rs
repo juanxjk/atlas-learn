@@ -14,14 +14,14 @@ use serde_json::{Value, json};
 
 use crate::{Config, tools};
 
-/// Bytes of one incoming message. Clients may escape every non-ASCII character as `\uXXXX`, which
-/// makes a payload at the import limit several times longer on the wire, so this is far above it;
-/// `Args::content` gives the precise size error. Anything bigger is dropped by the transport and
-/// the connection stays up.
 /// Calls that may wait behind the one running, so a client that sends many large calls at once
 /// cannot fill memory with parsed requests.
 const MAX_WAITING: usize = 4;
 
+/// Bytes of one incoming message. Clients may escape every non-ASCII character as `\uXXXX`, which
+/// makes a payload at the import limit several times longer on the wire, so this is far above it;
+/// `Args::content` gives the precise size error. Anything bigger is dropped by the transport and
+/// the connection stays up.
 const MAX_LINE: usize = 32 * 1024 * 1024;
 
 const INSTRUCTIONS: &str = "Atlas Learn stores study material (notes, quick cards, multiple-choice questions, coding challenges) on the user's computer. \

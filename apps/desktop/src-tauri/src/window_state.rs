@@ -1,8 +1,8 @@
 //! Keeps the main window's position and size between runs.
 //!
 //! Everything is in "desktop units", the ones in which all monitors share one coordinate space:
-//! logical points on macOS and Linux, physical pixels on Windows. Saving physical pixels on macOS
-//! moved the window when it opened on a monitor with another scale.
+//! logical points on macOS and Linux, physical pixels on Windows. Physical pixels saved on macOS
+//! would move the window when it opens on a monitor with another scale.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};

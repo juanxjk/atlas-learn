@@ -4,7 +4,7 @@
 //! YouTube returned that starts with the fixed captions address: the public oEmbed address (title),
 //! the player endpoint (the list of caption tracks) and the caption file. The captions endpoint is
 //! not an official, documented API: it can change without notice, and every failure is one of a few
-//! fixed kinds so the interface can offer to paste the transcript instead. Nothing from the answers
+//! fixed kinds, which the interface turns into a message. Nothing from the answers
 //! is run, and no text of the server or of a library is kept in an error.
 
 use atlas_core::format::invisible;
@@ -19,8 +19,8 @@ use crate::transport::{Response, Transport, TransportError};
 
 const PLAYER_URL: &str = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
 const CAPTIONS_PREFIX: &str = "https://www.youtube.com/api/timedtext?";
-/// The client the player endpoint is asked as. YouTube may stop answering it; the paste fallback
-/// then takes over.
+/// The client the player endpoint is asked as. YouTube may stop answering it, and then no transcript
+/// can be fetched.
 const CLIENT_NAME: &str = "ANDROID";
 const CLIENT_VERSION: &str = "20.10.38";
 

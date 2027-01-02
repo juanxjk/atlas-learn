@@ -503,7 +503,7 @@ fn a_fetched_video_passes_the_storing_checks() {
 }
 
 /// Asks the real YouTube, so it never runs in CI: `cargo test -p atlas-video -- --ignored`.
-/// When it fails, the unofficial captions endpoint changed and the paste fallback is all there is.
+/// When it fails, the unofficial captions endpoint changed and transcripts cannot be fetched.
 #[test]
 #[ignore = "uses the network"]
 fn the_real_youtube_still_answers() {

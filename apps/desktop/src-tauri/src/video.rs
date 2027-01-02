@@ -1,6 +1,6 @@
-//! The transcript of a video in a note. The network is used only by the one command that fetches, only when the
-//! person pressed the Transcript button of a video, and never while the database or the session is locked: the
-//! fetch comes first, the write after. One fetch runs at a time.
+//! What a video in a note asks of its site: the transcript, when the person presses Transcript, and the preview
+//! (title and picture), which the interface asks for by itself unless previews are off. Neither request is made
+//! while the database or the session is locked: a transcript is fetched first and written after, one at a time.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -99,7 +99,7 @@ pub struct VideoPreview {
     embed: Option<String>,
 }
 
-/// The title and picture of a video (`site` is `youtube`, `vimeo`, `dailymotion` or `rumble`), from that site; nothing is
+/// The title and picture of a video, from its site (`site` is a name that `Site::parse` reads); nothing is
 /// stored. Only the video id (and an unlisted Vimeo video's hash) is sent. The interface asks for this by itself when
 /// the person has not turned previews off in Settings.
 pub fn preview(site: &str, video_id: &str, hash: Option<&str>) -> Reply<VideoPreview> {
