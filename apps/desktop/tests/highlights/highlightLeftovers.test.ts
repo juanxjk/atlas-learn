@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { Marked } from "marked";
 import { describe, expect, it, vi } from "vitest";
-import { type Edit, erase, paint, paintWords } from "./highlightEdits";
-import { parseMarkers } from "./highlightSyntax";
-import { render } from "./markdown";
+import { type Edit, erase, paint, paintWords } from "$lib/highlights/highlightEdits";
+import { parseMarkers } from "$lib/markdown/highlightSyntax";
+import { render } from "$lib/markdown/markdown";
 
 const drawn = (s: string) => Object.assign(document.createElement("div"), { innerHTML: render(s) });
 const text = (s: string) => drawn(s).textContent;

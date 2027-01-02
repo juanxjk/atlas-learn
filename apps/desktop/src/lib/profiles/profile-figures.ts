@@ -1,5 +1,5 @@
-import type { Figures } from "./api";
-import { formatDate, t } from "./i18n.svelte";
+import type { Figures } from "../api";
+import { formatDate, t } from "../i18n.svelte";
 
 /** The counts of a profile, in the order shown. */
 export const counts = (figures: Figures) => [

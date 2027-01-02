@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { menuPosition } from "./menuPosition";
+import { menuPosition } from "$lib/ui/menuPosition";
 
 const menu = { width: 200, height: 300 };
 const page = { width: 1000, height: 600 };

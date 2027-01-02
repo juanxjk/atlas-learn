@@ -4,14 +4,14 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Upload from "@lucide/svelte/icons/upload";
   import { untrack } from "svelte";
-  import { failure, type ChallengeSummary } from "./api";
+  import { failure, type ChallengeSummary } from "../api";
   import ChallengePicker, { type Attempt } from "./ChallengePicker.svelte";
-  import { useApi } from "./context";
-  import { drafts } from "./drafts.svelte";
-  import { t } from "./i18n.svelte";
-  import { difficultyText, grouped } from "./judging";
-  import { outside } from "./outside.svelte";
-  import TagList from "./TagList.svelte";
+  import { useApi } from "../context";
+  import { drafts } from "../drafts.svelte";
+  import { t } from "../i18n.svelte";
+  import { difficultyText, grouped } from "../judging";
+  import { outside } from "../outside.svelte";
+  import TagList from "../ui/TagList.svelte";
 
   const api = useApi();
 

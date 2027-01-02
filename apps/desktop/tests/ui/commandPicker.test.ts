@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { filterCommands, isPickerChord, type Command } from "./commandPicker";
-import type { Key } from "./shortcuts";
+import { filterCommands, isPickerChord, type Command } from "$lib/ui/commandPicker";
+import type { Key } from "$lib/shortcuts";
 
 const press = (key: string, extra: Partial<Key> = {}): Key => ({
   key,

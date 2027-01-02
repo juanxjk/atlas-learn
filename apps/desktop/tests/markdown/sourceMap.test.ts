@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { render } from "./markdown";
-import { sourceOffset, sourceRange } from "./sourceMap";
+import { render } from "$lib/markdown/markdown";
+import { sourceOffset, sourceRange } from "$lib/markdown/sourceMap";
 
 const dom = (source: string) => {
   const box = document.createElement("div");

@@ -16,11 +16,11 @@
   import Trash from "@lucide/svelte/icons/trash-2";
   import Upload from "@lucide/svelte/icons/upload";
   import { onDestroy, tick } from "svelte";
-  import { type Topic } from "./api";
-  import ContextMenu, { type MenuEntry } from "./ContextMenu.svelte";
-  import { useApi } from "./context";
-  import { t } from "./i18n.svelte";
-  import NameInput from "./NameInput.svelte";
+  import { type Topic } from "../api";
+  import ContextMenu, { type MenuEntry } from "../ui/ContextMenu.svelte";
+  import { useApi } from "../context";
+  import { t } from "../i18n.svelte";
+  import NameInput from "../ui/NameInput.svelte";
   import NewTopicForm from "./NewTopicForm.svelte";
   import Tree from "./TopicTree.svelte";
   import { locate } from "./tree";

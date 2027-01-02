@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
-import TagInput from "./TagInput.svelte";
+import TagInput from "$lib/ui/TagInput.svelte";
 
 let app: ReturnType<typeof mount> | undefined;
 let target: HTMLElement;

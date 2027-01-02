@@ -1,7 +1,7 @@
 // Backups being made. Kept here and not in the Profiles screen, so a slow one still shows its
 // result after the user left the screen and came back.
-import { backupsApi, failure, type BackupForm } from "./api";
-import { t } from "./i18n.svelte";
+import { backupsApi, failure, type BackupForm } from "../api";
+import { t } from "../i18n.svelte";
 
 export type BackupState = {
   busy: boolean;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { anchors, brokenLinks, privateWords, slug } from "./docsCheck";
 
-const raw = import.meta.glob("../../../../docs/*.md", { query: "?raw", import: "default", eager: true }) as Record<
+const raw = import.meta.glob("../../../docs/*.md", { query: "?raw", import: "default", eager: true }) as Record<
   string,
   string
 >;

@@ -1,5 +1,5 @@
 // Small helpers between the editor and the saved scene. The real checks are in `core`.
-import { t } from "../i18n.svelte";
+import { t } from "../../i18n.svelte";
 import type { SceneData } from "./mount";
 
 type Element = {

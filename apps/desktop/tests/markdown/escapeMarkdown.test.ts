@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { escapeMarkdown, phraseFront } from "./escapeMarkdown";
-import { render } from "./markdown";
+import { escapeMarkdown, phraseFront } from "$lib/markdown/escapeMarkdown";
+import { render } from "$lib/markdown/markdown";
 
 const shown = (source: string) => {
   const box = document.createElement("div");

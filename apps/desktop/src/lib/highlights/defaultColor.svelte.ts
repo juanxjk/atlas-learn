@@ -1,6 +1,6 @@
 // The color every new highlight starts in is a choice about this device, like the theme: it stays in the
 // webview's storage and is the same for every note. It is shared, so all notes on the page agree.
-import { HIGHLIGHT_COLORS, type HighlightColor } from "./api";
+import { HIGHLIGHT_COLORS, type HighlightColor } from "../api";
 
 export const DEFAULT_COLOR_KEY = "atlas-learn.highlightColor";
 

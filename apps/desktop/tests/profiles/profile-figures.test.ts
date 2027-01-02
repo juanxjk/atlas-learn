@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { counts, lastStudied } from "./profile-figures";
+import { counts, lastStudied } from "$lib/profiles/profile-figures";
 
 describe("profile figures", () => {
   it("lists each count under its own label", () => {

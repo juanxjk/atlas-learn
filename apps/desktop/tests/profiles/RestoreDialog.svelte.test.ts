@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { backupsApi, profilesApi, type BackupPreview } from "./api";
-import BackupDialog from "./BackupDialog.svelte";
-import { backUp, backups, cancelBackUp } from "./backups.svelte";
-import RestoreDialog from "./RestoreDialog.svelte";
+import { backupsApi, profilesApi, type BackupPreview } from "$lib/api";
+import BackupDialog from "$lib/profiles/BackupDialog.svelte";
+import { backUp, backups, cancelBackUp } from "$lib/profiles/backups.svelte";
+import RestoreDialog from "$lib/profiles/RestoreDialog.svelte";
 
 const found: BackupPreview = {
   token: "t1",

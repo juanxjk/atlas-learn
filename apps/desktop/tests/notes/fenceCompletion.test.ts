@@ -4,7 +4,7 @@ import { ensureSyntaxTree } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
-import { fenceCompletion } from "./fenceCompletion";
+import { fenceCompletion } from "$lib/notes/fenceCompletion";
 
 function at(doc: string) {
   const state = EditorState.create({ doc, extensions: [markdown({ codeLanguages: languages })] });

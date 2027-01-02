@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { appApi, failure, type ImportedStudy, type StudyPreview } from "./api";
-  import { t } from "./i18n.svelte";
+  import { appApi, failure, type ImportedStudy, type StudyPreview } from "../api";
+  import { t } from "../i18n.svelte";
   import { loadProfiles, switchProfile } from "./profiles.svelte";
 
   let { close, imported }: { close: () => void; imported: () => void } = $props();

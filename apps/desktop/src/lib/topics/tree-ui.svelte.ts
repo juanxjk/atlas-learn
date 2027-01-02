@@ -1,4 +1,4 @@
-import type { Anchor } from "./menuPosition";
+import type { Anchor } from "../ui/menuPosition";
 import { loadCollapsed, saveCollapsed } from "./treeCollapsed";
 
 // Which sidebar row is being renamed, getting a subtopic or showing a menu, and which topics are folded.

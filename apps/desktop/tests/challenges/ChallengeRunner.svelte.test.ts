@@ -3,7 +3,7 @@
 import { EditorView } from "@codemirror/view";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Challenge, ChallengeRun } from "./api";
+import type { Challenge, ChallengeRun } from "$lib/api";
 
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
@@ -40,10 +40,10 @@ const api = {
   challenge: vi.fn(async () => structuredClone(challenge)),
   runChallenge: vi.fn(async () => report()),
 };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 
-import ChallengeRunner from "./ChallengeRunner.svelte";
-import { draftKey, drafts } from "./drafts.svelte";
+import ChallengeRunner from "$lib/challenges/ChallengeRunner.svelte";
+import { draftKey, drafts } from "$lib/drafts.svelte";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect = () => new DOMRect();

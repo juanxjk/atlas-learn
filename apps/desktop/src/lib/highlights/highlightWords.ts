@@ -1,6 +1,6 @@
 // Words and their learning status, for the counter and the cards: pure functions.
-import type { HighlightStatus } from "./api";
-import { splitFormulas } from "./highlightSyntax";
+import type { HighlightStatus } from "../api";
+import { splitFormulas } from "../markdown/highlightSyntax";
 
 /** A stretch of text outside formulas without the inline formatting marks and escapes. */
 function unmarked(part: string): string {

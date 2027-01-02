@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { HIGHLIGHT_ID, formatAttributes, namedIds, newHighlightId, parseMarkers, stripIds } from "./highlightSyntax";
+import {
+  HIGHLIGHT_ID,
+  formatAttributes,
+  namedIds,
+  newHighlightId,
+  parseMarkers,
+  stripIds,
+} from "$lib/markdown/highlightSyntax";
 
 const texts = (body: string) => parseMarkers(body).map((m) => body.slice(m.textFrom, m.textTo));
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { draftKey, drafts, dropItemDrafts, earlierDraft, markEdited, useEarlier } from "./drafts.svelte";
+import { draftKey, drafts, dropItemDrafts, earlierDraft, markEdited, useEarlier } from "$lib/drafts.svelte";
 
 beforeEach(() => {
   drafts.source = {};

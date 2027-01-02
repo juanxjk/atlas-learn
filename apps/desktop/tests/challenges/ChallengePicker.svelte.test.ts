@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ExampleChallenge } from "./api";
-import Challenges from "./Challenges.svelte";
-import { setLocale, t } from "./i18n.svelte";
+import type { ExampleChallenge } from "$lib/api";
+import Challenges from "$lib/challenges/Challenges.svelte";
+import { setLocale, t } from "$lib/i18n.svelte";
 
 const api = {
   challenges: vi.fn(async () => []),
   exampleChallenges: vi.fn(async (): Promise<ExampleChallenge[]> => []),
   addExampleChallenges: vi.fn(async (keys: string[]) => keys.length),
 };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.setAttribute("open", "");
 };

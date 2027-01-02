@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { failure } from "./api";
-  import { t } from "./i18n.svelte";
+  import { failure } from "../api";
+  import { t } from "../i18n.svelte";
 
   let { label, save, cancel }: { label: string; save: (name: string) => Promise<void>; cancel: () => void } = $props();
 

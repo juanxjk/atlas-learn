@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import cases from "../../../../crates/core/tests/video_time_cases.json";
-import { formatTime, MAX_SECONDS, parseTime, TIME_TOKEN } from "./videoTime";
+import cases from "../../../../testdata/video_time_cases.json";
+import { formatTime, MAX_SECONDS, parseTime, TIME_TOKEN } from "$lib/video/videoTime";
 
 // The same table is read by crates/core/src/video_notes.rs, so both languages read and write a time the same way.
 describe("times, shared with the core", () => {

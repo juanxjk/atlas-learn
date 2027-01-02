@@ -3,14 +3,14 @@
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { onMount, tick } from "svelte";
-  import { failure, type Destination, type Topic, type TrashEntry } from "./api";
-  import { useApi } from "./context";
-  import { dropItemDrafts } from "./drafts.svelte";
-  import { formatDate, t } from "./i18n.svelte";
+  import { failure, type Destination, type Topic, type TrashEntry } from "../api";
+  import { useApi } from "../context";
+  import { dropItemDrafts } from "../drafts.svelte";
+  import { formatDate, t } from "../i18n.svelte";
   import { ITEM_ICONS } from "./itemIcons";
-  import { shownText } from "./shownText";
-  import TopicPicker from "./TopicPicker.svelte";
-  import { paths } from "./tree";
+  import { shownText } from "../ui/shownText";
+  import TopicPicker from "../topics/TopicPicker.svelte";
+  import { paths } from "../topics/tree";
 
   const api = useApi();
   let { profile, topics, changed }: { profile: string; topics: Topic[]; changed: () => unknown } = $props();

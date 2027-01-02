@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULTS, guessKind, toOptions } from "./promptOptions";
+import { DEFAULTS, guessKind, toOptions } from "$lib/import/promptOptions";
 
 describe("toOptions", () => {
   it("leaves out every choice that was not made", () => {

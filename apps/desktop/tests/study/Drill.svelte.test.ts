@@ -16,9 +16,9 @@ const api = {
   answerChoice: vi.fn(),
   setLearned: vi.fn(),
 };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 
-import Drill from "./Drill.svelte";
+import Drill from "$lib/study/Drill.svelte";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const mounted: ReturnType<typeof mount>[] = [];

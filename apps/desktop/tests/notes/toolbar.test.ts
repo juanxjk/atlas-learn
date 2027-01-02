@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Format, codeBlock, format } from "./toolbar";
+import { type Format, codeBlock, format } from "$lib/notes/toolbar";
 
 function apply(kind: Format, doc: string, from = 0, to = doc.length) {
   const c = format(kind, doc, from, to);

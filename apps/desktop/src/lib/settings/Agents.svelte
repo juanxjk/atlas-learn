@@ -2,11 +2,11 @@
   import Check from "@lucide/svelte/icons/check";
   import Copy from "@lucide/svelte/icons/copy";
   import Undo2 from "@lucide/svelte/icons/undo-2";
-  import { appApi, failure, type AgentAccess, type AgentBatch, type AgentSetup } from "./api";
-  import { dropItemDrafts } from "./drafts.svelte";
-  import { codeSpans, formatDate, t } from "./i18n.svelte";
-  import { outside } from "./outside.svelte";
-  import { profiles } from "./profiles.svelte";
+  import { appApi, failure, type AgentAccess, type AgentBatch, type AgentSetup } from "../api";
+  import { dropItemDrafts } from "../drafts.svelte";
+  import { codeSpans, formatDate, t } from "../i18n.svelte";
+  import { outside } from "../outside.svelte";
+  import { profiles } from "../profiles/profiles.svelte";
 
   /** How to connect an AI agent to the open profile. Read again when the profile changes. */
   let setup = $state<AgentSetup | null>(null);

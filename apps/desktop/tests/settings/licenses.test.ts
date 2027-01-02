@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import pkg from "../../package.json";
-import extra from "./licenses.extra.json";
-import generated from "./licenses.generated.json";
-import texts from "./licenses.texts.generated.txt?raw";
-import { filter, groups, normalize } from "./licenses";
+import extra from "$lib/settings/licenses.extra.json";
+import generated from "$lib/settings/licenses.generated.json";
+import texts from "$lib/settings/licenses.texts.generated.txt?raw";
+import { filter, groups, normalize } from "$lib/settings/licenses";
 
 describe("the generated list", () => {
   it("has every runtime dependency, so a stale list fails here (run `pnpm licenses:gen`)", () => {

@@ -1,5 +1,5 @@
 {
-  "note": "Shared by crates/core/src/video_notes.rs (parse_time, format_time) and apps/desktop/src/lib/videoTime.test.ts (parseTime, formatTime). Change both sides together.",
+  "note": "Shared by crates/core/src/notes/video_notes.rs (parse_time, format_time) and apps/desktop/tests/video/videoTime.test.ts (parseTime, formatTime). Change both sides together.",
   "parse": [
     { "text": "0:00", "seconds": 0 },
     { "text": "0:05", "seconds": 5 },

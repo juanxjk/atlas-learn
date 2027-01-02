@@ -1,7 +1,7 @@
 import { LanguageDescription } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { describe, expect, it } from "vitest";
-import { codeLanguages } from "./languages";
+import { codeLanguages } from "$lib/notes/languages";
 
 describe("code languages", () => {
   it("offers the common ones", () => {

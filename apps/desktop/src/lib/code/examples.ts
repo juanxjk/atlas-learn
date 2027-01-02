@@ -1,7 +1,7 @@
 // The ready-made programs for the code editor. The text of each one is a plain file in
 // `examples/<language>/<id>.<extension>` (with a `.out` sidecar that only the Rust test reads),
 // loaded on demand as its own small chunk. Titles and descriptions are in the dictionaries.
-import type { Key } from "./i18n/en";
+import type { Key } from "../i18n/en";
 
 export type ExampleLanguage = "lua" | "javascript";
 

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import CloseDialog from "./CloseDialog.svelte";
-import { closeRequested, closing } from "./closeGuard.svelte";
-import { unsaved } from "./unsaved.svelte";
-import Workspace from "./Workspace.svelte";
+import CloseDialog from "$lib/shell/CloseDialog.svelte";
+import { closeRequested, closing } from "$lib/closeGuard.svelte";
+import { unsaved } from "$lib/unsaved.svelte";
+import Workspace from "$lib/shell/Workspace.svelte";
 
 const topic = (id: number, name: string) => ({
   id,
@@ -23,7 +23,7 @@ const topic = (id: number, name: string) => ({
 const calls: Record<string, ReturnType<typeof vi.fn>> = {};
 const answers: Record<string, unknown> = {};
 const api = new Proxy({}, { get: (_, name: string) => (calls[name] ??= vi.fn(async () => answers[name] ?? [])) });
-vi.mock("./context", () => ({ useApi: () => api, provideApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api, provideApi: () => api }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({

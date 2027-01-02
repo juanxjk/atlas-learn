@@ -1,8 +1,8 @@
 <script lang="ts">
-  import Markdown from "./Markdown.svelte";
-  import type { Key } from "./i18n/en";
-  import { t, i18n } from "./i18n.svelte";
-  import { article, FILES, HELP, titleKey } from "./help/articles";
+  import Markdown from "../markdown/Markdown.svelte";
+  import type { Key } from "../i18n/en";
+  import { t, i18n } from "../i18n.svelte";
+  import { article, FILES, HELP, titleKey } from "./articles";
 
   let slug = $state(HELP[0]?.slug ?? "");
   const entry = $derived(HELP.find((one) => one.slug === slug));

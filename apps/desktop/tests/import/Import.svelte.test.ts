@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import Import from "./Import.svelte";
-import { MAX_IMPORT_BYTES } from "./importFile";
-import { discard, leave, unsaved } from "./unsaved.svelte";
-import type { ImportCheck as Check } from "./api";
+import Import from "$lib/import/Import.svelte";
+import { MAX_IMPORT_BYTES } from "$lib/import/importFile";
+import { discard, leave, unsaved } from "$lib/unsaved.svelte";
+import type { ImportCheck as Check } from "$lib/api";
 
 const api = {
   importCheck: vi.fn(),
   importContent: vi.fn(),
 };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 
 const CHECK: Check = {
   levels: [{ name: "Math", new: false }],

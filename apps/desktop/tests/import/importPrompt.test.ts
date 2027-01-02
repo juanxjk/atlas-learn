@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import screen from "./ImportPrompt.svelte?raw";
+import screen from "$lib/import/ImportPrompt.svelte?raw";
 
 // The text typed for the AI (a language, a topic) is untrusted markup if it ever reaches the page as HTML.
 describe("the import prompt screen", () => {

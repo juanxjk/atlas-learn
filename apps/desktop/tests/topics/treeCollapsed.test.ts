@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { collapsedKey, loadCollapsed, parseCollapsed, saveCollapsed } from "./treeCollapsed";
+import { collapsedKey, loadCollapsed, parseCollapsed, saveCollapsed } from "$lib/topics/treeCollapsed";
 
 beforeEach(() => localStorage.clear());
 

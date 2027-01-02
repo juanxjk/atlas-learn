@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TranscriptLine } from "./api";
-import { setLocale } from "./i18n.svelte";
-import Transcript from "./Transcript.svelte";
+import type { TranscriptLine } from "$lib/api";
+import { setLocale } from "$lib/i18n.svelte";
+import Transcript from "$lib/video/Transcript.svelte";
 
 const mounted: ReturnType<typeof mount>[] = [];
 type Props = { lines: TranscriptLine[]; now?: number | null; seek: (s: number) => void };

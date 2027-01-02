@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { appApi, failure } from "./api";
-  import { t } from "./i18n.svelte";
-  import type { Key } from "./i18n/en";
-  import { LOCALES } from "./locale";
+  import { appApi, failure } from "../api";
+  import { t } from "../i18n.svelte";
+  import type { Key } from "../i18n/en";
+  import { LOCALES } from "../locale";
   import { rememberChoices, storedChoices } from "./promptChoices";
   import { DIFFICULTIES, guessKind, LANGUAGES, SCOPES, STARTERS, toOptions, type PromptForm } from "./promptOptions";
-  import { paths } from "./tree";
-  import type { Topic } from "./api";
-  import { newTopic } from "./newTopic";
-  import TopicPicker from "./TopicPicker.svelte";
+  import { paths } from "../topics/tree";
+  import type { Topic } from "../api";
+  import { newTopic } from "../topics/newTopic";
+  import TopicPicker from "../topics/TopicPicker.svelte";
 
   /** The topic the screen was opened from, if any, and the topic tree as it is now. */
   let {

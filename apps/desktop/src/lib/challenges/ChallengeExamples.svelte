@@ -1,8 +1,8 @@
 <script lang="ts">
   // The visible tests of a challenge, on its page and on its card in a topic.
-  import type { Example } from "./api";
+  import type { Example } from "../api";
   import CallText from "./CallText.svelte";
-  import { t } from "./i18n.svelte";
+  import { t } from "../i18n.svelte";
 
   let {
     fn,

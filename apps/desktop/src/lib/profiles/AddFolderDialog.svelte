@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { failure, profilesApi } from "./api";
-  import { t } from "./i18n.svelte";
+  import { failure, profilesApi } from "../api";
+  import { t } from "../i18n.svelte";
 
   /** Asks before a folder that already holds a profile is listed: code in it is trusted. */
   let { folder, close, added }: { folder: string; close: () => void; added: () => void } = $props();

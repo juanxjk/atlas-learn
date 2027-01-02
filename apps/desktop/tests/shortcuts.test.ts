@@ -9,7 +9,7 @@ import {
   type Key,
   type Surroundings,
   pickerBlocked,
-} from "./shortcuts";
+} from "$lib/shortcuts";
 
 const press = (key: string, extra: Partial<Key> = {}): Key => ({
   key,

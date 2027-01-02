@@ -12,12 +12,12 @@
   import UserRound from "@lucide/svelte/icons/user-round";
   import { onMount, tick } from "svelte";
   import AddFolderDialog from "./AddFolderDialog.svelte";
-  import { apiFor, failure, foldersApi, profilesApi, type ProfileStats } from "./api";
+  import { apiFor, failure, foldersApi, profilesApi, type ProfileStats } from "../api";
   import BackupDialog from "./BackupDialog.svelte";
   import { backups, cancelBackUp } from "./backups.svelte";
   import RestoreDialog from "./RestoreDialog.svelte";
-  import { t } from "./i18n.svelte";
-  import NameInput from "./NameInput.svelte";
+  import { t } from "../i18n.svelte";
+  import NameInput from "../ui/NameInput.svelte";
   import GithubImportDialog from "./GithubImportDialog.svelte";
   import NewProfileDialog from "./NewProfileDialog.svelte";
   import { counts, lastStudied } from "./profile-figures";

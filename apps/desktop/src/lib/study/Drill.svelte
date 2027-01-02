@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { failure, type Feedback, type Pool, type Prompt } from "./api";
-  import { useApi } from "./context";
-  import { t } from "./i18n.svelte";
-  import LearnedButton from "./LearnedButton.svelte";
-  import Markdown from "./Markdown.svelte";
-  import { drillKey, surroundings } from "./shortcuts";
+  import { failure, type Feedback, type Pool, type Prompt } from "../api";
+  import { useApi } from "../context";
+  import { t } from "../i18n.svelte";
+  import LearnedButton from "../ui/LearnedButton.svelte";
+  import Markdown from "../markdown/Markdown.svelte";
+  import { drillKey, surroundings } from "../shortcuts";
 
   const api = useApi();
 

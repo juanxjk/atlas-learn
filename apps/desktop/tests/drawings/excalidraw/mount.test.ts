@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The real Excalidraw, on a canvas that draws nothing: what `scene()` gives while the editor starts.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { type EditorHandle, type EditorOptions, mountEditor } from "./mount";
+import { type EditorHandle, type EditorOptions, mountEditor } from "$lib/drawings/excalidraw/mount";
 
 const context = () =>
   new Proxy({}, { get: (_, key) => (key === "measureText" ? () => ({ width: 1 }) : () => {}), set: () => true });

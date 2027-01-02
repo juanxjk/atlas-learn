@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import { failure, type Failure, type Language } from "./api";
-  import { useApi } from "./context";
-  import { t } from "./i18n.svelte";
-  import { flatten, type Entry } from "./tree";
+  import { failure, type Failure, type Language } from "../api";
+  import { useApi } from "../context";
+  import { t } from "../i18n.svelte";
+  import { flatten, type Entry } from "../topics/tree";
 
   const api = useApi();
 

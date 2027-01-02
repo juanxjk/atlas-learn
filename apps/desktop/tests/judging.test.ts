@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { ChallengeRun, ChallengeSummary } from "./api";
-import { setLocale } from "./i18n.svelte";
-import { formatTime, grouped, summary } from "./judging";
+import type { ChallengeRun, ChallengeSummary } from "$lib/api";
+import { setLocale } from "$lib/i18n.svelte";
+import { formatTime, grouped, summary } from "$lib/judging";
 
 describe("formatTime", () => {
   it("uses the decimal separator of the language", () => {

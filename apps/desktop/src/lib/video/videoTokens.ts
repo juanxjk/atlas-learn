@@ -1,4 +1,4 @@
-import { t } from "./i18n.svelte";
+import { t } from "../i18n.svelte";
 import { formatTime, parseTime } from "./videoTime";
 
 /**

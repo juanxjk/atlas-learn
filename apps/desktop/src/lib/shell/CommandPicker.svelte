@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { filterCommands, type Command } from "./commandPicker";
-  import { t } from "./i18n.svelte";
+  import { filterCommands, type Command } from "../ui/commandPicker";
+  import { t } from "../i18n.svelte";
 
   let { commands, close }: { commands: Command[]; close: () => void } = $props();
 

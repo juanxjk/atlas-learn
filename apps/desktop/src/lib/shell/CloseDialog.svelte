@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { closeAnyway, closing, losses } from "./closeGuard.svelte";
-  import { t } from "./i18n.svelte";
+  import { closeAnyway, closing, losses } from "../closeGuard.svelte";
+  import { t } from "../i18n.svelte";
 
   const lost = $derived(closing.asked ? losses() : []);
   /** An exam saves nothing to keep, so it gets its own words when it is all there is to lose. */

@@ -9,9 +9,9 @@ import {
   masks,
   newHighlightId,
   parseMarkers,
-} from "./highlightSyntax";
-import { type Formatting, formattingSpans, shape } from "./markdown";
-import { TIME_TOKEN, parseTime } from "./videoTime";
+} from "../markdown/highlightSyntax";
+import { type Formatting, formattingSpans, shape } from "../markdown/markdown";
+import { TIME_TOKEN, parseTime } from "../video/videoTime";
 
 /** A highlight cut in two keeps its id on the first piece; the second gets a new one, and its note is a copy of the first one's. */
 type Copy = { from: string; to: string };

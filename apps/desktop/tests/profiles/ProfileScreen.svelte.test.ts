@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { t } from "./i18n.svelte";
-import ProfileScreen from "./ProfileScreen.svelte";
-import { profiles } from "./profiles.svelte";
+import { t } from "$lib/i18n.svelte";
+import ProfileScreen from "$lib/profiles/ProfileScreen.svelte";
+import { profiles } from "$lib/profiles/profiles.svelte";
 
-vi.mock("./api", async (original) => ({
-  ...(await original<typeof import("./api")>()),
+vi.mock("$lib/api", async (original) => ({
+  ...(await original<typeof import("$lib/api")>()),
   foldersApi: {},
   profilesApi: {
     stats: async () => [

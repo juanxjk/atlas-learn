@@ -1,11 +1,11 @@
 <script lang="ts">
   import { mount, unmount, untrack } from "svelte";
-  import { useApi } from "./context";
+  import { useApi } from "../context";
   import { highlightBlocks } from "./highlight";
   import { render } from "./markdown";
-  import VideoBlock from "./VideoBlock.svelte";
-  import { isSite } from "./videoSites";
-  import { activateTimes } from "./videoTokens";
+  import VideoBlock from "../video/VideoBlock.svelte";
+  import { isSite } from "../video/videoSites";
+  import { activateTimes } from "../video/videoTokens";
 
   // `videos` is given where a link alone on a line can be a video (a note): each one becomes a player, and a time written
   // in the note, `[1:30]`, is a button that moves the nearest video above it. `itemId` is the saved note whose

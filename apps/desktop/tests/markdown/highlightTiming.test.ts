@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMarkers } from "./highlightSyntax";
+import { parseMarkers } from "$lib/markdown/highlightSyntax";
 
 /**
  * The shapes of `hostile_blocks` in the core, four times the 20,000 characters of a note: reading in one pass

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { unsaved } from "./unsaved.svelte";
-import Workspace from "./Workspace.svelte";
+import { unsaved } from "$lib/unsaved.svelte";
+import Workspace from "$lib/shell/Workspace.svelte";
 
 const art = {
   id: 7,
@@ -20,7 +20,7 @@ const calls: Record<string, ReturnType<typeof vi.fn>> = {};
 const answers: Record<string, unknown> = { topics: [art], items: [], importPrompt: "" };
 // Every command answers; only the ones the screen reads need a real value.
 const api = new Proxy({}, { get: (_, name: string) => (calls[name] ??= vi.fn(async () => answers[name] ?? [])) });
-vi.mock("./context", () => ({ useApi: () => api, provideApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api, provideApi: () => api }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ setTitle: vi.fn(async () => {}), onFocusChanged: vi.fn(async () => () => {}) }),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSeek, isVideo, playerOf, videoOf } from "./videoSites";
+import { canSeek, isVideo, playerOf, videoOf } from "$lib/video/videoSites";
 
 const YT = "abcDEF_12-x";
 const frame = {};

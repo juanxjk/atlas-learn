@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { foldersApi, profilesApi } from "./api";
-import { t } from "./i18n.svelte";
-import ProfileScreen from "./ProfileScreen.svelte";
+import { foldersApi, profilesApi } from "$lib/api";
+import { t } from "$lib/i18n.svelte";
+import ProfileScreen from "$lib/profiles/ProfileScreen.svelte";
 
 let shown: Record<string, unknown> | undefined;
 

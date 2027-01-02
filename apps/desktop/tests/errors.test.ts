@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
-import archive from "../../../../crates/github/src/archive.rs?raw";
-import folder from "../../../../crates/github/src/folder.rs?raw";
-import download from "../../../../crates/github/src/download.rs?raw";
-import link from "../../../../crates/github/src/link.rs?raw";
-import rust from "../../../../crates/core/src/lib.rs?raw";
-import tauri from "../../src-tauri/src/github.rs?raw";
-import videoFetch from "../../../../crates/video/src/fetch.rs?raw";
-import videoLink from "../../../../crates/video/src/link.rs?raw";
-import videoTauri from "../../src-tauri/src/video.rs?raw";
-import { failure } from "./api";
-import { TRANSLATED, warningText } from "./errors";
-import { setLocale } from "./i18n.svelte";
+import archive from "../../../crates/github/src/archive.rs?raw";
+import folder from "../../../crates/github/src/folder.rs?raw";
+import download from "../../../crates/github/src/download.rs?raw";
+import link from "../../../crates/github/src/link.rs?raw";
+import rust from "../../../crates/core/src/lib.rs?raw";
+import tauri from "../src-tauri/src/github.rs?raw";
+import videoFetch from "../../../crates/video/src/fetch.rs?raw";
+import videoLink from "../../../crates/video/src/link.rs?raw";
+import videoTauri from "../src-tauri/src/video.rs?raw";
+import { failure } from "$lib/api";
+import { TRANSLATED, warningText } from "$lib/errors";
+import { setLocale } from "$lib/i18n.svelte";
 
 afterEach(() => setLocale("en"));
 
@@ -44,9 +44,9 @@ describe("highlight note errors", () => {
 
   it("match the refusals in the core source", async () => {
     const source =
-      (await import("../../../../crates/core/src/highlight_notes.rs?raw")).default +
-      (await import("../../../../crates/core/src/highlight_cards.rs?raw")).default +
-      (await import("../../../../crates/core/src/seed.rs?raw")).default;
+      (await import("../../../crates/core/src/highlight_notes.rs?raw")).default +
+      (await import("../../../crates/core/src/highlight_cards.rs?raw")).default +
+      (await import("../../../crates/core/src/seed.rs?raw")).default;
     const written = [...source.matchAll(/Error::Rejected\(\s*(?:format!\(\s*)?"([^"]+)"/g)].map((m) => m[1]);
     expect(written.length).toBeGreaterThanOrEqual(messages.length);
     for (const text of written) {
@@ -126,7 +126,7 @@ describe("video note errors", () => {
   });
 
   it("writes every refusal of the video notes in the three languages", async () => {
-    const source = (await import("../../../../crates/core/src/video_notes.rs?raw")).default;
+    const source = (await import("../../../crates/core/src/video_notes.rs?raw")).default;
     const written = [...source.matchAll(/Error::Rejected\(\s*(?:format!\(\s*)?"([^"]+)"/g)].map((m) => m[1]);
     written.push("this note has no video");
     expect(written.length).toBeGreaterThanOrEqual(12);
@@ -269,11 +269,11 @@ describe("translated errors", () => {
 describe("backup errors", () => {
   it("writes every refusal of backing up and restoring in the three languages", async () => {
     const sources = await Promise.all([
-      import("../../../../crates/core/src/backup.rs?raw"),
-      import("../../../../crates/core/src/restore.rs?raw"),
-      import("../../../../crates/core/src/schema_check.rs?raw"),
-      import("../../../../crates/archive/src/pack.rs?raw"),
-      import("../../../../crates/archive/src/unpack.rs?raw"),
+      import("../../../crates/core/src/backup.rs?raw"),
+      import("../../../crates/core/src/restore.rs?raw"),
+      import("../../../crates/core/src/schema_check.rs?raw"),
+      import("../../../crates/archive/src/pack.rs?raw"),
+      import("../../../crates/archive/src/unpack.rs?raw"),
     ]);
     const written = sources.flatMap((source) =>
       [
@@ -297,7 +297,7 @@ describe("backup errors", () => {
 
 // The Rust code a refusal can come from. The MCP server writes its own answers, for an agent.
 const rustFiles = import.meta.glob(
-  ["../../../../crates/{core,archive,github}/src/**/*.rs", "../../src-tauri/src/**/*.rs", "!**/*_tests.rs"],
+  ["../../../crates/{core,archive,github}/src/**/*.rs", "../src-tauri/src/**/*.rs", "!**/*_tests.rs"],
   { query: "?raw", import: "default", eager: true },
 ) as Record<string, string>;
 

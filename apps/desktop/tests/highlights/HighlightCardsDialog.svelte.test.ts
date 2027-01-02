@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import HighlightCardsDialog from "./HighlightCardsDialog.svelte";
-import type { CardWord } from "./highlightWords";
+import HighlightCardsDialog from "$lib/highlights/HighlightCardsDialog.svelte";
+import type { CardWord } from "$lib/highlights/highlightWords";
 
 const api = {
   highlightCardsMade: vi.fn(async (_itemId: number) => [] as number[]),
@@ -11,7 +11,7 @@ const api = {
     skipped: 0,
   })),
 };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.setAttribute("open", "");
 };

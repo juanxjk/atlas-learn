@@ -1,7 +1,7 @@
 // The title and picture shown on a video before it plays. They come from YouTube, so asking is a choice about this
 // device (Settings), on by default and kept in the webview's storage like the theme. Answers are kept in memory for the
 // session, so a video is asked about once; a failure is kept too and is silent: the video is just shown plainly.
-import type { VideoPreview } from "./api";
+import type { VideoPreview } from "../api";
 
 export const PREVIEWS_KEY = "atlas-learn.videoPreviews";
 

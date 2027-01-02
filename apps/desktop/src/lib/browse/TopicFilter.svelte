@@ -3,7 +3,7 @@
   import Search from "@lucide/svelte/icons/search";
   import X from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
-  import { formatNumber, t } from "./i18n.svelte";
+  import { formatNumber, t } from "../i18n.svelte";
   import { ITEM_ICONS } from "./itemIcons";
   import type { ItemType } from "./topicFilter";
 

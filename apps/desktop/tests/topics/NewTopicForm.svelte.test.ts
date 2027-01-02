@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import NewTopicForm from "./NewTopicForm.svelte";
+import NewTopicForm from "$lib/topics/NewTopicForm.svelte";
 
 const mounted: ReturnType<typeof mount>[] = [];
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));

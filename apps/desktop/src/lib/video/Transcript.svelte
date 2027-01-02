@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { TranscriptLine } from "./api";
-  import { formatNumber, t } from "./i18n.svelte";
+  import type { TranscriptLine } from "../api";
+  import { formatNumber, t } from "../i18n.svelte";
   import { formatTime } from "./videoTime";
 
   /**

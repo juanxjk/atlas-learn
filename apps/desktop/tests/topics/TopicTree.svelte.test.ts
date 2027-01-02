@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Topic } from "./api";
+import type { Topic } from "$lib/api";
 
 const api = { reorderTopic: vi.fn(async () => {}), renameTopic: vi.fn(), createTopic: vi.fn() };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 
-import TopicTree from "./TopicTree.svelte";
-import { closeTreeUi, setCollapsed, treeUi, useCollapsed } from "./tree-ui.svelte";
+import TopicTree from "$lib/topics/TopicTree.svelte";
+import { closeTreeUi, setCollapsed, treeUi, useCollapsed } from "$lib/topics/tree-ui.svelte";
 
 const topic = (id: number, name: string, children: Topic[] = []): Topic => ({
   id,
@@ -138,7 +138,7 @@ describe("topic tree arrows", () => {
 
 describe("forgotten folds", () => {
   it("drops folds of topics that are gone", async () => {
-    const { pruneCollapsed } = await import("./tree-ui.svelte");
+    const { pruneCollapsed } = await import("$lib/topics/tree-ui.svelte");
     setCollapsed(1, true);
     setCollapsed(50, true);
     pruneCollapsed(new Set([1, 2]));

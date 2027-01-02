@@ -3,7 +3,7 @@
   import Terminal from "@lucide/svelte/icons/terminal";
   import WholeWord from "@lucide/svelte/icons/whole-word";
   import type { Component } from "svelte";
-  import { t } from "./i18n.svelte";
+  import { t } from "../i18n.svelte";
 
   /** Each tool opens its own screen; the page only chooses. */
   let { challenges, scratchpad, words }: { challenges: () => void; scratchpad: () => void; words: () => void } =

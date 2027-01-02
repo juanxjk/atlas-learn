@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import About from "./About.svelte";
+import About from "$lib/settings/About.svelte";
 
 const appVersion = vi.hoisted(() => vi.fn<() => Promise<string>>());
-vi.mock("./api", async (original) => ({ ...(await original<typeof import("./api")>()), appVersion }));
+vi.mock("$lib/api", async (original) => ({ ...(await original<typeof import("$lib/api")>()), appVersion }));
 
 let mounted: ReturnType<typeof mount> | undefined;
 

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Item } from "./api";
-import Browse from "./Browse.svelte";
-import { setLocale } from "./i18n.svelte";
-import { outside } from "./outside.svelte";
-import { discard, unsaved } from "./unsaved.svelte";
-import { forgetPositions } from "./videoPosition";
+import type { Item } from "$lib/api";
+import Browse from "$lib/browse/Browse.svelte";
+import { setLocale } from "$lib/i18n.svelte";
+import { outside } from "$lib/outside.svelte";
+import { discard, unsaved } from "$lib/unsaved.svelte";
+import { forgetPositions } from "$lib/video/videoPosition";
 
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.setAttribute("open", "");
@@ -39,7 +39,7 @@ const api = {
     stored = stored.map((item) => (ids.includes(item.id) ? { ...item, learned_at: learned ? 1 : null } : item));
   }),
 };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 
 const settle = async () => {
   await new Promise((resolve) => setTimeout(resolve, 10));

@@ -2,7 +2,7 @@
 // The code blocks of a note, found the way the note view draws them: what a block's tools run or open must be the code
 // shown above them, nothing more and nothing else.
 import { describe, expect, it } from "vitest";
-import { blockLanguage, codeBlocks, pairCodeBlocks, render } from "./markdown";
+import { blockLanguage, codeBlocks, pairCodeBlocks, render } from "$lib/markdown/markdown";
 
 const dom = (source: string) => {
   const box = document.createElement("div");

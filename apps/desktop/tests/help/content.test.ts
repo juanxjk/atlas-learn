@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { en } from "../i18n/en";
-import { es } from "../i18n/es";
-import { ptBR } from "../i18n/pt-BR";
-import { LOCALES } from "../locale";
-import { FILES, HELP, titleKey } from "./articles";
+import { en } from "$lib/i18n/en";
+import { es } from "$lib/i18n/es";
+import { ptBR } from "$lib/i18n/pt-BR";
+import { LOCALES } from "$lib/locale";
+import { FILES, HELP, titleKey } from "$lib/help/articles";
 import { boldLabels, hasHtml, hasLink, shape, withoutCode } from "./content";
 
 const dictionaries = { en, "pt-BR": ptBR, es } as Record<string, Record<string, string>>;

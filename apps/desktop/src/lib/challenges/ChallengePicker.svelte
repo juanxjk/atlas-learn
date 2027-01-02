@@ -5,11 +5,11 @@
 <script lang="ts">
   import { onMount, tick as rendered } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import { failure, type ExampleChallenge } from "./api";
-  import { useApi } from "./context";
-  import { t } from "./i18n.svelte";
-  import { difficultyText } from "./judging";
-  import Tag from "./Tag.svelte";
+  import { failure, type ExampleChallenge } from "../api";
+  import { useApi } from "../context";
+  import { t } from "../i18n.svelte";
+  import { difficultyText } from "../judging";
+  import Tag from "../ui/Tag.svelte";
 
   // The challenges that ship with the app, to choose which to add. Only their keys are sent back: the core adds its
   // own copy of each.

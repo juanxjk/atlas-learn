@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { chooseLocale, initLocale, i18n } from "./i18n.svelte";
-import { detectLocale, KEY, parseLocale } from "./locale";
+import { chooseLocale, initLocale, i18n } from "$lib/i18n.svelte";
+import { detectLocale, KEY, parseLocale } from "$lib/locale";
 
 describe("detectLocale", () => {
   it("maps the system languages to ours", () => {

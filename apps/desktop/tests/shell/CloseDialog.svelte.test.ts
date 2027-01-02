@@ -2,11 +2,11 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import capabilities from "../../src-tauri/capabilities/default.json";
-import CloseDialog from "./CloseDialog.svelte";
-import { closeRequested, closing } from "./closeGuard.svelte";
-import { draftKey, drafts, dropDraft } from "./drafts.svelte";
-import { scratch, STARTER } from "./scratch.svelte";
-import { unsaved } from "./unsaved.svelte";
+import CloseDialog from "$lib/shell/CloseDialog.svelte";
+import { closeRequested, closing } from "$lib/closeGuard.svelte";
+import { draftKey, drafts, dropDraft } from "$lib/drafts.svelte";
+import { scratch, STARTER } from "$lib/scratch.svelte";
+import { unsaved } from "$lib/unsaved.svelte";
 
 const destroy = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ destroy }) }));

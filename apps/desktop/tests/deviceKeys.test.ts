@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_COLOR_KEY } from "./defaultColor.svelte";
-import { SIZE_KEY, WRAP_KEY } from "./editorPrefs.svelte";
-import { KEY as LOCALE_KEY } from "./locale";
-import { NOTE_VIEW_KEY } from "./noteView";
-import { KEY as PROMPT_KEY } from "./promptChoices";
-import { KEY as THEME_KEY } from "./theme";
-import { collapsedKey } from "./treeCollapsed";
-import { PREVIEWS_KEY } from "./videoPreviews.svelte";
+import { DEFAULT_COLOR_KEY } from "$lib/highlights/defaultColor.svelte";
+import { SIZE_KEY, WRAP_KEY } from "$lib/code/editorPrefs.svelte";
+import { KEY as LOCALE_KEY } from "$lib/locale";
+import { NOTE_VIEW_KEY } from "$lib/notes/noteView";
+import { KEY as PROMPT_KEY } from "$lib/import/promptChoices";
+import { KEY as THEME_KEY } from "$lib/theme";
+import { collapsedKey } from "$lib/topics/treeCollapsed";
+import { PREVIEWS_KEY } from "$lib/video/videoPreviews.svelte";
 
 // These names are on users' devices. Renaming one loses a setting, so it needs a conversion.
 describe("device setting keys", () => {

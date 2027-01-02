@@ -3,18 +3,18 @@
   import Check from "@lucide/svelte/icons/check";
   import Send from "@lucide/svelte/icons/send";
   import { onDestroy, onMount } from "svelte";
-  import { failure, type Challenge, type ChallengeRun, type Language } from "./api";
-  import { useApi } from "./context";
-  import { draftKey, drafts, dropDraft, earlierDraft, markEdited, useEarlier } from "./drafts.svelte";
-  import { codeSpans, t } from "./i18n.svelte";
-  import { difficultyText, formatTime, statusText, summary } from "./judging";
+  import { failure, type Challenge, type ChallengeRun, type Language } from "../api";
+  import { useApi } from "../context";
+  import { draftKey, drafts, dropDraft, earlierDraft, markEdited, useEarlier } from "../drafts.svelte";
+  import { codeSpans, t } from "../i18n.svelte";
+  import { difficultyText, formatTime, statusText, summary } from "../judging";
   import CallText from "./CallText.svelte";
   import ChallengeExamples from "./ChallengeExamples.svelte";
-  import Markdown from "./Markdown.svelte";
-  import { createRunSession, runnerError } from "./runSession.svelte";
-  import CodeWorkbench from "./CodeWorkbench.svelte";
-  import ConsentGate from "./ConsentGate.svelte";
-  import { hasHiddenCharacters } from "./noteConsent.svelte";
+  import Markdown from "../markdown/Markdown.svelte";
+  import { createRunSession, runnerError } from "../code/runSession.svelte";
+  import CodeWorkbench from "../code/CodeWorkbench.svelte";
+  import ConsentGate from "../code/ConsentGate.svelte";
+  import { hasHiddenCharacters } from "../code/noteConsent.svelte";
 
   const api = useApi();
 

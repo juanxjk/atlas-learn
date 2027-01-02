@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { BackupForm } from "./api";
+  import type { BackupForm } from "../api";
   import { backUp } from "./backups.svelte";
-  import { t } from "./i18n.svelte";
+  import { t } from "../i18n.svelte";
 
   let { id, name, close }: { id: string; name: string; close: () => void } = $props();
 

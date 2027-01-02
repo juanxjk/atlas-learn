@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Editable } from "./api";
-import { emptyOption, fromDraft, toDraft } from "./itemDraft";
+import type { Editable } from "$lib/api";
+import { emptyOption, fromDraft, toDraft } from "$lib/browse/itemDraft";
 
 const card: Editable = { type: "card", front: "f\r\nf", back: "b", tags: ["a, b", "c"] };
 const question: Editable = {

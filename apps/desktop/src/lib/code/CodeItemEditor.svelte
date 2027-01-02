@@ -4,7 +4,7 @@
   import X from "@lucide/svelte/icons/x";
   import { onDestroy, onMount, tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import { failure, type CodeContent, type CodeFile, type CodeItem, type Failure, type Outcome } from "./api";
+  import { failure, type CodeContent, type CodeFile, type CodeItem, type Failure, type Outcome } from "../api";
   import { consentKey } from "./codeConsent";
   import {
     MAX_FILES,
@@ -20,20 +20,20 @@
   } from "./codeDraft";
   import CodeWorkbench from "./CodeWorkbench.svelte";
   import ConsentGate from "./ConsentGate.svelte";
-  import { useApi } from "./context";
-  import { drafts } from "./drafts.svelte";
-  import type { Key } from "./i18n/en";
-  import { t } from "./i18n.svelte";
-  import Markdown from "./Markdown.svelte";
-  import { keepFocus } from "./keepFocus";
-  import { lateWrite } from "./outside.svelte";
-  import { profiles } from "./profiles.svelte";
+  import { useApi } from "../context";
+  import { drafts } from "../drafts.svelte";
+  import type { Key } from "../i18n/en";
+  import { t } from "../i18n.svelte";
+  import Markdown from "../markdown/Markdown.svelte";
+  import { keepFocus } from "../keepFocus";
+  import { lateWrite } from "../outside.svelte";
+  import { profiles } from "../profiles/profiles.svelte";
   import RunOutput from "./RunOutput.svelte";
   import { createRunSession } from "./runSession.svelte";
-  import TagInput from "./TagInput.svelte";
-  import { withTags } from "./tags";
-  import { editorKey, isSaveChord, surroundings } from "./shortcuts";
-  import { leave, unsaved } from "./unsaved.svelte";
+  import TagInput from "../ui/TagInput.svelte";
+  import { withTags } from "../ui/tags";
+  import { editorKey, isSaveChord, surroundings } from "../shortcuts";
+  import { leave, unsaved } from "../unsaved.svelte";
 
   const api = useApi();
 

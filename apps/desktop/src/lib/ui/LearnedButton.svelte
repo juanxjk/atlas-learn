@@ -1,7 +1,7 @@
 <script lang="ts">
   import Circle from "@lucide/svelte/icons/circle";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import { t } from "./i18n.svelte";
+  import { t } from "../i18n.svelte";
 
   /** The learned toggle for the top-right corner of a card. The parent must be `relative`. */
   let { learned, toggle }: { learned: boolean; toggle: () => void } = $props();

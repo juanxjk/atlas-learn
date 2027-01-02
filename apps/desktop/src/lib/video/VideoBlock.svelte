@@ -3,8 +3,8 @@
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import Info from "@lucide/svelte/icons/info";
   import WifiOff from "@lucide/svelte/icons/wifi-off";
-  import { type Api, failure, type TranscriptLine, type VideoPreview } from "./api";
-  import { i18n, t } from "./i18n.svelte";
+  import { type Api, failure, type TranscriptLine, type VideoPreview } from "../api";
+  import { i18n, t } from "../i18n.svelte";
   import Transcript from "./Transcript.svelte";
   import VideoPlayer from "./VideoPlayer.svelte";
   import { spotOf } from "./videoPosition";

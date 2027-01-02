@@ -1,8 +1,8 @@
-import css from "../app.css?raw";
+import css from "../../src/app.css?raw";
 import core from "../../../../crates/core/src/highlights.rs?raw";
 import { describe, expect, it } from "vitest";
-import { HIGHLIGHT_COLORS, HIGHLIGHT_STATUSES } from "./api";
-import { HIGHLIGHT_COLORS as SYNTAX_COLORS } from "./highlightSyntax";
+import { HIGHLIGHT_COLORS, HIGHLIGHT_STATUSES } from "$lib/api";
+import { HIGHLIGHT_COLORS as SYNTAX_COLORS } from "$lib/markdown/highlightSyntax";
 
 // The palette is written in four places: `COLORS` in the core, `HIGHLIGHT_COLORS` in the interface (twice),
 // and the style sheet. They must not drift apart.

@@ -2,15 +2,15 @@
   import Save from "@lucide/svelte/icons/save";
   import X from "@lucide/svelte/icons/x";
   import { onDestroy, onMount } from "svelte";
-  import { failure, type Drawing, type Failure } from "./api";
-  import { useApi } from "./context";
-  import { i18n, t } from "./i18n.svelte";
+  import { failure, type Drawing, type Failure } from "../api";
+  import { useApi } from "../context";
+  import { i18n, t } from "../i18n.svelte";
   import { type EditorHandle, mountEditor } from "./excalidraw/mount";
   import { isDark, sceneProblem, sceneSignature, sceneText } from "./excalidraw/scene";
-  import { keepFocus } from "./keepFocus";
-  import { lateWrite } from "./outside.svelte";
-  import { isSaveChord } from "./shortcuts";
-  import { leave, unsaved } from "./unsaved.svelte";
+  import { keepFocus } from "../keepFocus";
+  import { lateWrite } from "../outside.svelte";
+  import { isSaveChord } from "../shortcuts";
+  import { leave, unsaved } from "../unsaved.svelte";
 
   const api = useApi();
 

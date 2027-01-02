@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Topic } from "./api";
-import TopicDialog from "./TopicDialog.svelte";
+import type { Topic } from "$lib/api";
+import TopicDialog from "$lib/topics/TopicDialog.svelte";
 
 const api = {
   trashTopic: vi.fn(async (_id: number) => 9),
   deleteTopic: vi.fn(async (_id: number, _destination: number | null) => ({ items_moved: 0, renamed_keys: [] })),
 };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.setAttribute("open", "");
 };

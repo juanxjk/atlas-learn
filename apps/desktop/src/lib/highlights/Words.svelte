@@ -4,11 +4,11 @@
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Layers from "@lucide/svelte/icons/layers";
   import { onMount, untrack } from "svelte";
-  import { failure, type HighlightStatus, type HighlightWord, type WordsCursor } from "./api";
-  import { useApi } from "./context";
-  import { escapeMarkdown, sourceFront } from "./escapeMarkdown";
-  import { t } from "./i18n.svelte";
-  import { outside } from "./outside.svelte";
+  import { failure, type HighlightStatus, type HighlightWord, type WordsCursor } from "../api";
+  import { useApi } from "../context";
+  import { escapeMarkdown, sourceFront } from "../markdown/escapeMarkdown";
+  import { t } from "../i18n.svelte";
+  import { outside } from "../outside.svelte";
 
   // Every highlight of every note, in one list: one row per highlight, so a word highlighted in several places is listed
   // (and counted) once for each, with its own note and status. The core reads only the notes that hold highlights, a page

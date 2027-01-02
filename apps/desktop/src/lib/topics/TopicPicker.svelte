@@ -1,7 +1,7 @@
 <script lang="ts">
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import { tick } from "svelte";
-  import { t } from "./i18n.svelte";
+  import { t } from "../i18n.svelte";
   import { searchable } from "./newTopic";
   import type { TopicPath } from "./tree";
 

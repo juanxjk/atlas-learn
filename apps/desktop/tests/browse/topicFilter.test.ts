@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Item } from "./api";
-import { topicFilter, type ItemType } from "./topicFilter";
+import type { Item } from "$lib/api";
+import { topicFilter, type ItemType } from "$lib/browse/topicFilter";
 
 const item = (id: number, content: object) => ({ id, revision: 1, learned_at: null, content }) as unknown as Item;
 const items = [

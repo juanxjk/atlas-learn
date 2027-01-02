@@ -4,9 +4,9 @@ import { openSearchPanel } from "@codemirror/search";
 import { Compartment } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { editorPhrases, editorSetup } from "./editorSetup";
-import { setLocale } from "./i18n.svelte";
-import { surroundings } from "./shortcuts";
+import { editorPhrases, editorSetup } from "$lib/ui/editorSetup";
+import { setLocale } from "$lib/i18n.svelte";
+import { surroundings } from "$lib/shortcuts";
 
 // jsdom does not measure text; the editor only needs these to exist.
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;

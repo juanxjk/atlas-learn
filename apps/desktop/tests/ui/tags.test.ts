@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withTags } from "./tags";
+import { withTags } from "$lib/ui/tags";
 
 describe("tags typed but not added", () => {
   it("adds each name once, split at commas and trimmed", () => {

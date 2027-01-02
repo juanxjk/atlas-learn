@@ -4,8 +4,16 @@ import { CompletionContext } from "@codemirror/autocomplete";
 import { EditorView } from "@codemirror/view";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
-import { editorPrefs, setFontSize, SIZE_DEFAULT, SIZE_KEY, SIZE_MAX, SIZE_MIN, parseSize } from "./editorPrefs.svelte";
-import ScriptEditor from "./ScriptEditor.svelte";
+import {
+  editorPrefs,
+  setFontSize,
+  SIZE_DEFAULT,
+  SIZE_KEY,
+  SIZE_MAX,
+  SIZE_MIN,
+  parseSize,
+} from "$lib/code/editorPrefs.svelte";
+import ScriptEditor from "$lib/code/ScriptEditor.svelte";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect = () => new DOMRect();

@@ -4,11 +4,11 @@
 import { LanguageDescription } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { mount, unmount } from "svelte";
-import type { Outcome } from "./api";
+import type { Outcome } from "../api";
 import { checkFileName, runLanguage } from "./codeDraft";
 import { byteSize, MAX_RUN_BYTES } from "./codeStatus";
-import { formatNumber, t } from "./i18n.svelte";
-import { codeBlocks, pairCodeBlocks, type CodeBlock } from "./markdown";
+import { formatNumber, t } from "../i18n.svelte";
+import { codeBlocks, pairCodeBlocks, type CodeBlock } from "../markdown/markdown";
 import { createOwnership, hasRead, noteConsentKey, setRead } from "./noteConsent.svelte";
 import NoteCodeTools from "./NoteCodeTools.svelte";
 import { createRunSession } from "./runSession.svelte";

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createProfile, profiles, switchProfile } from "./profiles.svelte";
-import { treeUi } from "./tree-ui.svelte";
-import { discard, unsaved } from "./unsaved.svelte";
+import { createProfile, profiles, switchProfile } from "$lib/profiles/profiles.svelte";
+import { treeUi } from "$lib/topics/tree-ui.svelte";
+import { discard, unsaved } from "$lib/unsaved.svelte";
 
 const backend = vi.hoisted(() => ({
   active: "default",

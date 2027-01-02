@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { Outcome } from "./api";
-  import { t } from "./i18n.svelte";
+  import type { Outcome } from "../api";
+  import { t } from "../i18n.svelte";
 
   /** The outcome of a run, with the runner's own messages already translated, and the text of a refused run. */
   let { outcome, error = "", title }: { outcome: Outcome | null; error?: string; title?: string } = $props();

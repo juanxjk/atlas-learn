@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { excalidrawAssets, fontPath, OWN } from "./vite.excalidraw";
+import { excalidrawAssets, fontPath, OWN } from "../../vite.excalidraw";
 
 // The OFL file of liberation-fonts 2.1.5 as WOFF2 (docs/licenses.md); Excalidraw's own is GPL.
 const LIBERATION = "53bf7b267c9c7bb4cb69d30877432ede3853b331807421c419858a2ac64205ee";

@@ -1,5 +1,5 @@
 // Helpers over the topic tree.
-import type { Topic } from "./api";
+import type { Topic } from "../api";
 
 export type Entry = { id: number; path: string; parent: number | null };
 

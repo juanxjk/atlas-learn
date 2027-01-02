@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "./i18n.svelte";
-import VideoBlock from "./VideoBlock.svelte";
-import { forgetPreviews, setPreviews } from "./videoPreviews.svelte";
+import { setLocale } from "$lib/i18n.svelte";
+import VideoBlock from "$lib/video/VideoBlock.svelte";
+import { forgetPreviews, setPreviews } from "$lib/video/videoPreviews.svelte";
 
 const ID = "dQw4w9WgXcQ";
 const transcript = {

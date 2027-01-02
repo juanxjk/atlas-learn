@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { MAX_HIGHLIGHT, highlightBlocks } from "./highlight";
-import { render } from "./markdown";
+import { MAX_HIGHLIGHT, highlightBlocks } from "$lib/markdown/highlight";
+import { render } from "$lib/markdown/markdown";
 
 async function show(source: string) {
   const box = document.createElement("div");

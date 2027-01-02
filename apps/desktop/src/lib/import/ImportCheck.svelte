@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { ImportCheck } from "./api";
+  import type { ImportCheck } from "../api";
   import FixRequest from "./FixRequest.svelte";
-  import { t } from "./i18n.svelte";
-  import { shownText } from "./shownText";
+  import { t } from "../i18n.svelte";
+  import { shownText } from "../ui/shownText";
 
   let {
     check,

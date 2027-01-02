@@ -1,6 +1,6 @@
 import { Text } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
-import type { CodeContent } from "./api";
+import type { CodeContent } from "$lib/api";
 import {
   checkFileName,
   draftChanged,
@@ -11,7 +11,7 @@ import {
   runLanguage,
   setFirstLanguage,
   toDraft,
-} from "./codeDraft";
+} from "$lib/code/codeDraft";
 
 const stored: CodeContent = {
   type: "code",

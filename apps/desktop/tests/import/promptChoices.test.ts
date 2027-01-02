@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { KEY, parseChoices, rememberChoices, storedChoices } from "./promptChoices";
-import { DEFAULTS } from "./promptOptions";
+import { KEY, parseChoices, rememberChoices, storedChoices } from "$lib/import/promptChoices";
+import { DEFAULTS } from "$lib/import/promptOptions";
 
 beforeEach(() => localStorage.clear());
 

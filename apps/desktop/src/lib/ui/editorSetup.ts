@@ -13,8 +13,8 @@ import { bracketMatching, indentOnInput } from "@codemirror/language";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { EditorState, type Extension } from "@codemirror/state";
 import { drawSelection, highlightActiveLine, highlightSpecialChars, keymap } from "@codemirror/view";
-import { t } from "./i18n.svelte";
-import type { Key } from "./i18n/en";
+import { t } from "../i18n.svelte";
+import type { Key } from "../i18n/en";
 
 /** CodeMirror's English phrase, and the dictionary key that replaces it. */
 const PHRASES: Record<string, Key> = {

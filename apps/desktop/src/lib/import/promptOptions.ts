@@ -1,5 +1,5 @@
 // What the Import screen's form sends to `import_prompt`, kept apart from the component so it can be tested.
-import type { PromptLanguage, PromptOptions, PromptScope } from "./api";
+import type { PromptLanguage, PromptOptions, PromptScope } from "../api";
 
 export const SCOPES: readonly PromptScope[] = ["all", "notes", "cards", "multiple_choice", "challenges", "code"];
 export const DIFFICULTIES = ["easy", "medium", "hard"] as const;

@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 
-import { setLocale } from "./i18n.svelte";
-import { createRunSession, SLOW_RUN_MS, runnerError } from "./runSession.svelte";
+import { setLocale } from "$lib/i18n.svelte";
+import { createRunSession, SLOW_RUN_MS, runnerError } from "$lib/code/runSession.svelte";
 
 const ok = { output: "", error: null, truncated: false };
 const stopCalls = () => invoke.mock.calls.filter(([cmd]) => cmd === "stop_script").length;

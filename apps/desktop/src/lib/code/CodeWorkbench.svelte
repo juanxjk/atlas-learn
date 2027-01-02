@@ -2,12 +2,12 @@
   import Play from "@lucide/svelte/icons/play";
   import Square from "@lucide/svelte/icons/square";
   import type { Snippet } from "svelte";
-  import type { Language } from "./api";
+  import type { Language } from "../api";
   import { runLanguage } from "./codeDraft";
   import { MAX_RUN_BYTES, MAX_SAVE_BYTES, type EditorStatus } from "./codeStatus";
   import { editorPrefs, setWrap } from "./editorPrefs.svelte";
   import ExamplePicker from "./ExamplePicker.svelte";
-  import { formatNumber, t } from "./i18n.svelte";
+  import { formatNumber, t } from "../i18n.svelte";
   import type { createRunSession } from "./runSession.svelte";
   import ScriptEditor from "./ScriptEditor.svelte";
 

@@ -1,5 +1,5 @@
-// Writes src/lib/licenses.generated.json: every npm package and Rust crate that ships in the app.
-// It also writes src/lib/licenses.texts.generated.txt, the full license texts, and fails when one is
+// Writes src/lib/settings/licenses.generated.json: every npm package and Rust crate that ships in the app.
+// It also writes src/lib/settings/licenses.texts.generated.txt, the full license texts, and fails when one is
 // missing. Run it by hand with `pnpm licenses:gen` after changing dependencies. It reads local lockfiles
 // and installed packages only, and never touches the network.
 import { execFileSync } from "node:child_process";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const desktop = join(here, "..");
 const root = join(desktop, "..", "..");
-const lib = join(desktop, "src", "lib");
+const lib = join(desktop, "src", "lib", "settings");
 
 /** Names and licenses come from package files: one line, no control characters, bounded. */
 const clean = (value) =>

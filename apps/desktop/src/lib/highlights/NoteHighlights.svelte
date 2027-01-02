@@ -20,9 +20,9 @@
     type HighlightChange,
     type HighlightColor,
     type HighlightStatus,
-  } from "./api";
-  import { closing } from "./closeGuard.svelte";
-  import { useApi } from "./context";
+  } from "../api";
+  import { closing } from "../closeGuard.svelte";
+  import { useApi } from "../context";
   import { defaultColor, setDefaultColor } from "./defaultColor.svelte";
   import {
     type Edit,
@@ -43,13 +43,13 @@
   import HighlightCardsDialog from "./HighlightCardsDialog.svelte";
   import { type CardWord, cardWords, countByStatus } from "./highlightWords";
   import { sentencesOfMarks } from "./sentences";
-  import { MAX_NOTE, type Marker, namedIds, newHighlightId, parseMarkers } from "./highlightSyntax";
-  import { t } from "./i18n.svelte";
-  import Markdown from "./Markdown.svelte";
-  import { render } from "./markdown";
-  import type { NoteCode } from "./noteCode.svelte";
-  import { formulaSources, sourceRange } from "./sourceMap";
-  import { holdPanel } from "./unsaved.svelte";
+  import { MAX_NOTE, type Marker, namedIds, newHighlightId, parseMarkers } from "../markdown/highlightSyntax";
+  import { t } from "../i18n.svelte";
+  import Markdown from "../markdown/Markdown.svelte";
+  import { render } from "../markdown/markdown";
+  import type { NoteCode } from "../code/noteCode.svelte";
+  import { formulaSources, sourceRange } from "../markdown/sourceMap";
+  import { holdPanel } from "../unsaved.svelte";
 
   // A note's text with its highlights. A highlight is part of the Markdown (`==text==`), so every change here is
   // a new text for the note, which `change` stores (and the parent then gives back as `source`).

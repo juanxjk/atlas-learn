@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { forgetPreviews, parsePreviews, previewOf, setPreviews } from "./videoPreviews.svelte";
+import { forgetPreviews, parsePreviews, previewOf, setPreviews } from "$lib/video/videoPreviews.svelte";
 
 describe("video previews", () => {
   it("are on unless the stored value says off", () => {

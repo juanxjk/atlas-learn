@@ -3,8 +3,8 @@ import DOMPurify from "dompurify";
 import katex from "katex";
 import { Marked, type TokenizerAndRendererExtension } from "marked";
 import { type Marker, parseMarkers } from "./highlightSyntax";
-import { videoOf } from "./videoSites";
-import { parseTime, TIME_TOKEN } from "./videoTime";
+import { videoOf } from "../video/videoSites";
+import { parseTime, TIME_TOKEN } from "../video/videoTime";
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

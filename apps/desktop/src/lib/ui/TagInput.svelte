@@ -1,7 +1,7 @@
 <script lang="ts">
   import CornerDownLeft from "@lucide/svelte/icons/corner-down-left";
   import X from "@lucide/svelte/icons/x";
-  import { t } from "./i18n.svelte";
+  import { t } from "../i18n.svelte";
   import { withTags } from "./tags";
 
   // `pending` is what is typed and not yet a tag. An editor binds it, counts it as unsaved and adds it when it saves:

@@ -3,9 +3,9 @@
   import ChevronsUpDown from "@lucide/svelte/icons/chevrons-up-down";
   import UserRound from "@lucide/svelte/icons/user-round";
   import UsersRound from "@lucide/svelte/icons/users-round";
-  import { t } from "./i18n.svelte";
+  import { t } from "../i18n.svelte";
   import { profiles, switchProfile } from "./profiles.svelte";
-  import { closeTreeUi } from "./tree-ui.svelte";
+  import { closeTreeUi } from "../topics/tree-ui.svelte";
 
   let { manage, managing }: { manage: () => void; managing: boolean } = $props();
 

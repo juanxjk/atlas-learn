@@ -1,5 +1,5 @@
 // The command picker: which key opens it and how typing narrows the list.
-import type { Key } from "./shortcuts";
+import type { Key } from "../shortcuts";
 
 export type Command = { id: string; label: string; hint?: string; run: () => void };
 

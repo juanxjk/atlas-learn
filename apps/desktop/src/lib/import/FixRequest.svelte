@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "./i18n.svelte";
+  import { t } from "../i18n.svelte";
 
   /** The text is built by the core when the refusal happens, so copying waits for nothing. */
   let { text }: { text: string } = $props();

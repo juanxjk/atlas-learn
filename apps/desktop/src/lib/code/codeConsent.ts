@@ -1,7 +1,7 @@
 // Code that did not start in the app runs only after the user says they read it. The tick is kept in memory, never saved,
 // and belongs to one profile, one item, one revision and one text: a different item that reuses a number, a saved edit,
 // or code replaced behind the same number is not covered by an earlier tick.
-import type { CodeFile } from "./api";
+import type { CodeFile } from "../api";
 
 /** cyrb53, a 53-bit hash, over every file, name and content, each written with its length first so no two sources spell the same. It tells sources apart so a tick is not reused for other code. */
 export function sourceHash(files: CodeFile[]): string {

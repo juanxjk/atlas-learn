@@ -6,8 +6,8 @@
   import Square from "@lucide/svelte/icons/square";
   import { tick } from "svelte";
   import ConsentGate from "./ConsentGate.svelte";
-  import { t } from "./i18n.svelte";
-  import type { CodeBlock } from "./markdown";
+  import { t } from "../i18n.svelte";
+  import type { CodeBlock } from "../markdown/markdown";
   import { hasHiddenCharacters } from "./noteConsent.svelte";
   import { languageName, runBlocked, type NoteCode, type NoteRef } from "./noteCode.svelte";
   import RunOutput from "./RunOutput.svelte";

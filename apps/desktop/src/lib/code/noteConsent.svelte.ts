@@ -1,6 +1,6 @@
 // Code in a note that did not start in the app runs, or opens in an editor, only after the user says they read it.
 // The tick is the interface's, kept in memory and never saved; nothing below the interface enforces it (docs/security.md).
-import { drafts } from "./drafts.svelte";
+import { drafts } from "../drafts.svelte";
 
 /** What a tick is for: the block's language and its exact text. */
 export type ConsentBlock = { lang: string; run: "lua" | "javascript" | null; text: string };

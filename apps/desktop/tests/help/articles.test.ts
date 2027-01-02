@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { article, titleKey } from "./articles";
+import { article, titleKey } from "$lib/help/articles";
 
 const files = { "./en/a.md": "English A", "./es/a.md": "Español A", "./en/b.md": "English B" };
 

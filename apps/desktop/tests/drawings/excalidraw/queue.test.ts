@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Cancelled, createQueue, JOB_TIMEOUT_MS, TimedOut } from "./queue";
+import { Cancelled, createQueue, JOB_TIMEOUT_MS, TimedOut } from "$lib/drawings/excalidraw/queue";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 

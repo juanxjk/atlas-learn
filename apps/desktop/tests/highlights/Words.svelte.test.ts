@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { outside } from "./outside.svelte";
-import Words from "./Words.svelte";
+import { outside } from "$lib/outside.svelte";
+import Words from "$lib/highlights/Words.svelte";
 
 let at = 0;
 const word = (item_id: number, id: string, text: string, status: "" | "study" | "known", note = "") => ({
@@ -34,7 +34,7 @@ const api = {
         },
   ),
 };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const mounted: ReturnType<typeof mount>[] = [];
 afterEach(() => {

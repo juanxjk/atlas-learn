@@ -1,5 +1,5 @@
 // The editable copy of a card or question, and what to save from it.
-import type { Editable } from "./api";
+import type { Editable } from "../api";
 
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 6;

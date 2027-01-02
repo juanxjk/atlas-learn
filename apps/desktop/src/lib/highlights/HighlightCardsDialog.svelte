@@ -1,12 +1,12 @@
 <script lang="ts">
   import Layers from "@lucide/svelte/icons/layers";
   import { onMount } from "svelte";
-  import { failure } from "./api";
-  import { useApi } from "./context";
+  import { failure } from "../api";
+  import { useApi } from "../context";
   import FormulaText from "./FormulaText.svelte";
-  import { escapeMarkdown, sourceFront } from "./escapeMarkdown";
+  import { escapeMarkdown, sourceFront } from "../markdown/escapeMarkdown";
   import type { CardWord as Word } from "./highlightWords";
-  import { t } from "./i18n.svelte";
+  import { t } from "../i18n.svelte";
 
   // Cards from the highlighted words of a note, reviewed in one place: the word and its sentence on the front, its note on
   // the back. A word highlighted several times is one row and one card. A word that already has its card is shown as

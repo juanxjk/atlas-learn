@@ -1,8 +1,8 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
   import X from "@lucide/svelte/icons/x";
-  import { failure } from "./api";
-  import { t } from "./i18n.svelte";
+  import { failure } from "../api";
+  import { t } from "../i18n.svelte";
 
   let {
     label,

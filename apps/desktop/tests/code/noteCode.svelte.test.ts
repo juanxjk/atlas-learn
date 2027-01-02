@@ -12,21 +12,21 @@ const api = {
   highlightCardsMade: vi.fn(async () => [] as number[]),
   createHighlightCards: vi.fn(async () => ({ added: 0, skipped: 0 })),
 };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 // The real tick, watched: how often the page reads it.
-vi.mock("./noteConsent.svelte", async (importOriginal) => {
-  const real = await importOriginal<typeof import("./noteConsent.svelte")>();
+vi.mock("$lib/code/noteConsent.svelte", async (importOriginal) => {
+  const real = await importOriginal<typeof import("$lib/code/noteConsent.svelte")>();
   return { ...real, hasRead: vi.fn(real.hasRead) };
 });
 
-import { defaultColor } from "./defaultColor.svelte";
-import { drafts } from "./drafts.svelte";
-import { setLocale, t } from "./i18n.svelte";
-import type { CodeBlock } from "./markdown";
-import { createNoteCode, fileNameFor, runBlocked, type NoteCode } from "./noteCode.svelte";
-import { hasRead } from "./noteConsent.svelte";
-import NoteHighlights from "./NoteHighlights.svelte";
-import { sentenceOfMark } from "./sentences";
+import { defaultColor } from "$lib/highlights/defaultColor.svelte";
+import { drafts } from "$lib/drafts.svelte";
+import { setLocale, t } from "$lib/i18n.svelte";
+import type { CodeBlock } from "$lib/markdown/markdown";
+import { createNoteCode, fileNameFor, runBlocked, type NoteCode } from "$lib/code/noteCode.svelte";
+import { hasRead } from "$lib/code/noteConsent.svelte";
+import NoteHighlights from "$lib/highlights/NoteHighlights.svelte";
+import { sentenceOfMark } from "$lib/highlights/sentences";
 
 Range.prototype.getBoundingClientRect = () => new DOMRect(300, 200, 60, 18);
 Element.prototype.scrollIntoView ??= () => {};

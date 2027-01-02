@@ -1,16 +1,16 @@
 <script lang="ts">
   import FileUp from "@lucide/svelte/icons/file-up";
   import { onDestroy, tick } from "svelte";
-  import { failure, type Failure, type ImportCheck as Check, type ImportReport, type Topic } from "./api";
-  import { useApi } from "./context";
-  import { t } from "./i18n.svelte";
-  import type { Key } from "./i18n/en";
+  import { failure, type Failure, type ImportCheck as Check, type ImportReport, type Topic } from "../api";
+  import { useApi } from "../context";
+  import { t } from "../i18n.svelte";
+  import type { Key } from "../i18n/en";
   import FixRequest from "./FixRequest.svelte";
   import ImportCheck from "./ImportCheck.svelte";
   import { readImportFile } from "./importFile";
   import ImportPrompt from "./ImportPrompt.svelte";
-  import { shownText } from "./shownText";
-  import { unsaved } from "./unsaved.svelte";
+  import { shownText } from "../ui/shownText";
+  import { unsaved } from "../unsaved.svelte";
 
   const api = useApi();
 

@@ -1,9 +1,9 @@
 <script lang="ts">
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import { onMount } from "svelte";
-  import { appApi, appVersion, failure } from "./api";
-  import { t } from "./i18n.svelte";
-  import { LINKS, type LinkName } from "./links";
+  import { appApi, appVersion, failure } from "../api";
+  import { t } from "../i18n.svelte";
+  import { LINKS, type LinkName } from "../links";
 
   import { filter, groups } from "./licenses";
 

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "./i18n.svelte";
-import { render } from "./markdown";
-import { activateTimes } from "./videoTokens";
+import { setLocale } from "$lib/i18n.svelte";
+import { render } from "$lib/markdown/markdown";
+import { activateTimes } from "$lib/video/videoTokens";
 
 const dom = (source: string) => {
   const box = document.createElement("div");

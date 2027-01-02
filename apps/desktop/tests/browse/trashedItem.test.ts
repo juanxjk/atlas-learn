@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deletedAt, itemName } from "./trashedItem";
+import { deletedAt, itemName } from "$lib/browse/trashedItem";
 
 describe("deleting an item from the list", () => {
   it("names each kind by its first line, with hidden characters written out", () => {

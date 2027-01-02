@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
-import { MAX_DEPTH, newTopic } from "./newTopic";
-import TopicPicker from "./TopicPicker.svelte";
-import type { TopicPath } from "./tree";
+import { MAX_DEPTH, newTopic } from "$lib/topics/newTopic";
+import TopicPicker from "$lib/topics/TopicPicker.svelte";
+import type { TopicPath } from "$lib/topics/tree";
 
 const TOPICS: TopicPath[] = [
   { id: 1, names: ["Math"] },

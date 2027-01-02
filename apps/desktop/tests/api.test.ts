@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import backup from "../../src-tauri/src/backup.rs?raw";
-import main from "../../src-tauri/src/main.rs?raw";
-import { apiFor, appApi, backupsApi, foldersApi, profilesApi, runnerApi } from "./api";
+import backup from "../src-tauri/src/backup.rs?raw";
+import main from "../src-tauri/src/main.rs?raw";
+import { apiFor, appApi, backupsApi, foldersApi, profilesApi, runnerApi } from "$lib/api";
 
 const calls = vi.hoisted(() => [] as [string, Record<string, unknown>][]);
 vi.mock("@tauri-apps/api/core", () => ({

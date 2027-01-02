@@ -1,11 +1,11 @@
 <script lang="ts">
   import Save from "@lucide/svelte/icons/save";
   import { onDestroy, onMount, tick } from "svelte";
-  import type { Language, Outcome } from "./api";
-  import { t } from "./i18n.svelte";
+  import type { Language, Outcome } from "../api";
+  import { t } from "../i18n.svelte";
   import { createRunSession } from "./runSession.svelte";
   import SaveScript from "./SaveScript.svelte";
-  import { scratch, STARTER } from "./scratch.svelte";
+  import { scratch, STARTER } from "../scratch.svelte";
   import CodeWorkbench from "./CodeWorkbench.svelte";
   import RunOutput from "./RunOutput.svelte";
 

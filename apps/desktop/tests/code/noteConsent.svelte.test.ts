@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 
-import ConsentGate from "./ConsentGate.svelte";
-import { drafts } from "./drafts.svelte";
-import { setLocale, t } from "./i18n.svelte";
-import { createOwnership, hasHiddenCharacters, hasRead, noteConsentKey, setRead } from "./noteConsent.svelte";
+import ConsentGate from "$lib/code/ConsentGate.svelte";
+import { drafts } from "$lib/drafts.svelte";
+import { setLocale, t } from "$lib/i18n.svelte";
+import { createOwnership, hasHiddenCharacters, hasRead, noteConsentKey, setRead } from "$lib/code/noteConsent.svelte";
 
 const lua = (text: string) => ({ lang: "lua", run: "lua" as const, text });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { mount, unmount } from "svelte";
 import { describe, expect, it, vi } from "vitest";
-import StudyTools from "./StudyTools.svelte";
+import StudyTools from "$lib/shell/StudyTools.svelte";
 
 function show() {
   const open = { challenges: vi.fn(), scratchpad: vi.fn(), words: vi.fn() };

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { render } from "./markdown";
+import { render } from "$lib/markdown/markdown";
 
 const dom = (source: string) => {
   const box = document.createElement("div");

@@ -3,18 +3,18 @@ import { undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CodeItem } from "./api";
+import type { CodeItem } from "$lib/api";
 
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 const api = { createCode: vi.fn(async () => 9), updateItem: vi.fn(async () => 2) };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 
-import CodeItemEditor from "./CodeItemEditor.svelte";
-import { drafts } from "./drafts.svelte";
-import { examplesFor, loadExample } from "./examples";
-import { setLocale } from "./i18n.svelte";
-import { discard, leave, unsaved } from "./unsaved.svelte";
+import CodeItemEditor from "$lib/code/CodeItemEditor.svelte";
+import { drafts } from "$lib/drafts.svelte";
+import { examplesFor, loadExample } from "$lib/code/examples";
+import { setLocale } from "$lib/i18n.svelte";
+import { discard, leave, unsaved } from "$lib/unsaved.svelte";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect = () => new DOMRect();

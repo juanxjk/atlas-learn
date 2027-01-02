@@ -1,7 +1,7 @@
 // Narrowing the list of a topic by type and by text. Pure functions; nothing here touches the page.
-import type { Content, Item } from "./api";
-import { plain } from "./commandPicker";
-import { parseMarkers } from "./highlightSyntax";
+import type { Content, Item } from "../api";
+import { plain } from "../ui/commandPicker";
+import { parseMarkers } from "../markdown/highlightSyntax";
 
 export type ItemType = Content["type"];
 

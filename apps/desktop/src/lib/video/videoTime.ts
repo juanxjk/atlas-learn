@@ -1,5 +1,5 @@
 // Times in a video note, written `m:ss` or `h:mm:ss`. These must read and write times exactly as `parse_time` and
-// `format_time` in crates/core/src/video_notes.rs do: both are tested against crates/core/tests/video_time_cases.json.
+// `format_time` in crates/core/src/video_notes.rs do: both are tested against testdata/video_time_cases.json.
 
 /** The largest time a line or a note can hold: 99:59:59. */
 export const MAX_SECONDS = 99 * 3600 + 59 * 60 + 59;

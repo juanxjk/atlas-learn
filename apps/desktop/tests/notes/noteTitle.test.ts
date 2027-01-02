@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_NOTE_TITLE, noteTitle } from "./noteTitle";
+import { MAX_NOTE_TITLE, noteTitle } from "$lib/notes/noteTitle";
 
 const none = "Untitled note";
 

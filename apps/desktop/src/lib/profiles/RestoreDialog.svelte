@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { backupsApi, failure, type BackupForm, type BackupPreview, type ImportedStudy } from "./api";
-  import { formatDate, t } from "./i18n.svelte";
+  import { backupsApi, failure, type BackupForm, type BackupPreview, type ImportedStudy } from "../api";
+  import { formatDate, t } from "../i18n.svelte";
   import { lastStudied } from "./profile-figures";
   import { loadProfiles, switchProfile } from "./profiles.svelte";
 

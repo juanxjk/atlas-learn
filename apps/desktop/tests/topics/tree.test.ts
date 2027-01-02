@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Topic } from "./api";
-import { ancestors, destinations, flatten, paths } from "./tree";
+import type { Topic } from "$lib/api";
+import { ancestors, destinations, flatten, paths } from "$lib/topics/tree";
 
 const topic = (id: number, name: string, children: Topic[] = []): Topic => ({
   id,

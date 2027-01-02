@@ -1,6 +1,6 @@
 import { Text } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
-import { byteSize, cursorPosition, describeText, MAX_RUN_BYTES, MAX_SAVE_BYTES } from "./codeStatus";
+import { byteSize, cursorPosition, describeText, MAX_RUN_BYTES, MAX_SAVE_BYTES } from "$lib/code/codeStatus";
 
 const doc = (text: string) => Text.of(text.split(/\r\n?|\n/));
 

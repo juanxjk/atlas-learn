@@ -2,7 +2,7 @@
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import { tick } from "svelte";
   import { EXAMPLES, examplesFor, loadExample, type Example, type ExampleLanguage } from "./examples";
-  import { t } from "./i18n.svelte";
+  import { t } from "../i18n.svelte";
 
   let {
     language,

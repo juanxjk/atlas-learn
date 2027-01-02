@@ -1,7 +1,7 @@
 // The editable copy of a code item, and what to save from it. Names, sizes and
 // counts are checked by the backend; the limit here only disables a button.
-import type { CodeContent } from "./api";
-import type { Key } from "./i18n/en";
+import type { CodeContent } from "../api";
+import type { Key } from "../i18n/en";
 
 export const MAX_FILES = 20;
 /** Characters, as `core` counts them. */

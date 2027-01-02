@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "./i18n.svelte";
-import VideoPlayer from "./VideoPlayer.svelte";
-import { forgetPositions } from "./videoPosition";
-import { PLAYER_ORIGIN } from "./videoPlayer";
+import { setLocale } from "$lib/i18n.svelte";
+import VideoPlayer from "$lib/video/VideoPlayer.svelte";
+import { forgetPositions } from "$lib/video/videoPosition";
+import { PLAYER_ORIGIN } from "$lib/video/videoPlayer";
 
 // jsdom has no modal dialogs.
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {

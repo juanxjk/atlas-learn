@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import type { SceneData } from "./mount";
-import { blockDrops, pasteAllowed, sceneProblem, sceneSignature, sceneText, withoutForeign } from "./scene";
+import type { SceneData } from "$lib/drawings/excalidraw/mount";
+import {
+  blockDrops,
+  pasteAllowed,
+  sceneProblem,
+  sceneSignature,
+  sceneText,
+  withoutForeign,
+} from "$lib/drawings/excalidraw/scene";
 
 const scene = (elements: object[]): SceneData => ({ elements, viewBackgroundColor: "#ffffff", gridSize: null });
 const box = { id: "a", type: "rectangle", version: 1 };

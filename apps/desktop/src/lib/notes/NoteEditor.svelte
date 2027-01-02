@@ -10,22 +10,22 @@
   import SquareCode from "@lucide/svelte/icons/square-code";
   import X from "@lucide/svelte/icons/x";
   import { onDestroy } from "svelte";
-  import { failure, type Failure } from "./api";
-  import { useApi } from "./context";
-  import { t } from "./i18n.svelte";
-  import type { Key } from "./i18n/en";
+  import { failure, type Failure } from "../api";
+  import { useApi } from "../context";
+  import { t } from "../i18n.svelte";
+  import type { Key } from "../i18n/en";
   import CodeEditor from "./CodeEditor.svelte";
-  import NoteHighlights from "./NoteHighlights.svelte";
+  import NoteHighlights from "../highlights/NoteHighlights.svelte";
   import { noteTitle } from "./noteTitle";
   import { loadNoteView, type NoteView, saveNoteView } from "./noteView";
-  import { editorKey, isSaveChord, surroundings } from "./shortcuts";
+  import { editorKey, isSaveChord, surroundings } from "../shortcuts";
   import { codeLanguages } from "./languages";
   import { type Change, type Format, codeBlock, format, formats } from "./toolbar";
-  import { keepFocus } from "./keepFocus";
-  import { lateWrite } from "./outside.svelte";
-  import TagInput from "./TagInput.svelte";
-  import { withTags } from "./tags";
-  import { leave, unsaved } from "./unsaved.svelte";
+  import { keepFocus } from "../keepFocus";
+  import { lateWrite } from "../outside.svelte";
+  import TagInput from "../ui/TagInput.svelte";
+  import { withTags } from "../ui/tags";
+  import { leave, unsaved } from "../unsaved.svelte";
 
   const api = useApi();
 

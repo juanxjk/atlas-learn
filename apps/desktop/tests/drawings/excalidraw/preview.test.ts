@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { sanitizeSvg } from "./preview";
+import { sanitizeSvg } from "$lib/drawings/excalidraw/preview";
 
 const show = (svg: string) => {
   const box = document.createElement("div");

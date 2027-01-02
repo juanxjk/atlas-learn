@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import boot from "../../public/theme.js?raw";
-import app from "../app.css?raw";
-import css from "../themes.css?raw";
-import { chooseTheme, currentTheme, KEY, parseTheme, THEMES } from "./theme";
+import boot from "../public/theme.js?raw";
+import app from "../src/app.css?raw";
+import css from "../src/themes.css?raw";
+import { chooseTheme, currentTheme, KEY, parseTheme, THEMES } from "$lib/theme";
 
 type Tokens = Record<string, string>;
 

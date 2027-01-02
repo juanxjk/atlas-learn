@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import cases from "./highlightCases.json";
-import randomCases from "./highlightRandomCases.json";
-import { parseMarkers, stripIds } from "./highlightSyntax";
+import cases from "../../../../testdata/highlightCases.json";
+import randomCases from "../../../../testdata/highlightRandomCases.json";
+import { parseMarkers, stripIds } from "$lib/markdown/highlightSyntax";
 
 // The same cases are checked against the Rust core (crates/core/src/highlights.rs), so both read
 // highlights the same way.

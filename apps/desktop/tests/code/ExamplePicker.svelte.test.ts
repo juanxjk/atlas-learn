@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 
-import CodeWorkbench from "./CodeWorkbench.svelte";
-import { examplesFor, loadExample } from "./examples";
-import { setLocale } from "./i18n.svelte";
-import { createRunSession } from "./runSession.svelte";
+import CodeWorkbench from "$lib/code/CodeWorkbench.svelte";
+import { examplesFor, loadExample } from "$lib/code/examples";
+import { setLocale } from "$lib/i18n.svelte";
+import { createRunSession } from "$lib/code/runSession.svelte";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect = () => new DOMRect();

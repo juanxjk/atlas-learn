@@ -4,12 +4,12 @@
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import About from "./About.svelte";
   import Agents from "./Agents.svelte";
-  import { chooseLocale, i18n, t } from "./i18n.svelte";
-  import type { Key } from "./i18n/en";
-  import { LOCALES, parseLocale } from "./locale";
-  import { profiles, switchProfile } from "./profiles.svelte";
-  import { previewPrefs, setPreviews } from "./videoPreviews.svelte";
-  import { chooseTheme, currentTheme, parseTheme, THEMES } from "./theme";
+  import { chooseLocale, i18n, t } from "../i18n.svelte";
+  import type { Key } from "../i18n/en";
+  import { LOCALES, parseLocale } from "../locale";
+  import { profiles, switchProfile } from "../profiles/profiles.svelte";
+  import { previewPrefs, setPreviews } from "../video/videoPreviews.svelte";
+  import { chooseTheme, currentTheme, parseTheme, THEMES } from "../theme";
 
   type Tab = "general" | "agents" | "about";
   const tabs: Tab[] = ["general", "agents", "about"];

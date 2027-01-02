@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { render } from "./markdown";
+import { render } from "$lib/markdown/markdown";
 import {
   changeMarker,
   colorMarkers,
@@ -12,8 +12,8 @@ import {
   removeMarker,
   removeMarkers,
   splitMarker,
-} from "./highlightEdits";
-import { MAX_MARKERS, parseMarkers } from "./highlightSyntax";
+} from "$lib/highlights/highlightEdits";
+import { MAX_MARKERS, parseMarkers } from "$lib/markdown/highlightSyntax";
 
 const at = (body: string, text: string, nth = 0) => {
   let i = -1;
@@ -196,7 +196,7 @@ describe("every occurrence", () => {
 
 describe("setIds and paintWords", () => {
   it("sets and takes off ids of several highlights in one text", async () => {
-    const { setIds } = await import("./highlightEdits");
+    const { setIds } = await import("$lib/highlights/highlightEdits");
     const edit = setIds(
       "==a=={blue} ==b=={id=bbbb} ==c==",
       new Map([
@@ -209,7 +209,7 @@ describe("setIds and paintWords", () => {
   });
 
   it("paints each word apart, with new ids, and refuses a range that touches a highlight or has one word", async () => {
-    const { paintWords } = await import("./highlightEdits");
+    const { paintWords } = await import("$lib/highlights/highlightEdits");
     let n = 0;
     const next = () => `id${String(++n).padStart(4, "0")}`;
     const text = "Say **well-known** words, please.";

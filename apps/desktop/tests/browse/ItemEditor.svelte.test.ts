@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { unsaved } from "./unsaved.svelte";
+import { unsaved } from "$lib/unsaved.svelte";
 
 const api = { createItem: vi.fn(async () => 1), updateItem: vi.fn() };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 
-import { blankItem } from "./itemDraft";
-import ItemEditor from "./ItemEditor.svelte";
+import { blankItem } from "$lib/browse/itemDraft";
+import ItemEditor from "$lib/browse/ItemEditor.svelte";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 let app: ReturnType<typeof mount> | undefined;

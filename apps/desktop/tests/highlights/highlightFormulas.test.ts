@@ -1,14 +1,22 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
-import FormulaText from "./FormulaText.svelte";
-import { countOccurrences, erase, paint, paintEvery, paintWords, splitMarker, wordCount } from "./highlightEdits";
-import { masks, parseMarkers } from "./highlightSyntax";
-import { foldWord, plainWord } from "./highlightWords";
-import { sourceFront } from "./escapeMarkdown";
-import { render } from "./markdown";
-import { sentencesOfMarks } from "./sentences";
-import { formulaSources } from "./sourceMap";
+import FormulaText from "$lib/highlights/FormulaText.svelte";
+import {
+  countOccurrences,
+  erase,
+  paint,
+  paintEvery,
+  paintWords,
+  splitMarker,
+  wordCount,
+} from "$lib/highlights/highlightEdits";
+import { masks, parseMarkers } from "$lib/markdown/highlightSyntax";
+import { foldWord, plainWord } from "$lib/highlights/highlightWords";
+import { sourceFront } from "$lib/markdown/escapeMarkdown";
+import { render } from "$lib/markdown/markdown";
+import { sentencesOfMarks } from "$lib/highlights/sentences";
+import { formulaSources } from "$lib/markdown/sourceMap";
 
 const SENTENCE = "The form $ax + b = 0$, with $a \\neq 0$. It gives $x = -\\frac{b}{a}$.";
 const body = (edit: ReturnType<typeof paint>) => (edit.ok ? edit.body : edit.reason);

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_COLOR_KEY, defaultColor, setDefaultColor } from "./defaultColor.svelte";
-import NoteHighlights from "./NoteHighlights.svelte";
+import { DEFAULT_COLOR_KEY, defaultColor, setDefaultColor } from "$lib/highlights/defaultColor.svelte";
+import NoteHighlights from "$lib/highlights/NoteHighlights.svelte";
 
 // The notes of the highlights are kept in the database under the id each one has in the text.
 const api = {
@@ -14,7 +14,7 @@ const api = {
     skipped: 0,
   })),
 };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 
 // jsdom has no layout: a selection sits at the top left of the window.
 Range.prototype.getBoundingClientRect = () => new DOMRect(300, 200, 60, 18);

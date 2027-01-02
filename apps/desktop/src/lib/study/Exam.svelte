@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { failure, type Exam, type ExamResult, type Pool, type Topic } from "./api";
-  import { useApi } from "./context";
-  import { t } from "./i18n.svelte";
-  import Markdown from "./Markdown.svelte";
-  import { unsaved } from "./unsaved.svelte";
+  import { failure, type Exam, type ExamResult, type Pool, type Topic } from "../api";
+  import { useApi } from "../context";
+  import { t } from "../i18n.svelte";
+  import Markdown from "../markdown/Markdown.svelte";
+  import { unsaved } from "../unsaved.svelte";
 
   const api = useApi();
 

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { embedSrc, isReady, isVideoId, listeningMessage, PLAYER_ORIGIN, seekMessage, timeFrom } from "./videoPlayer";
+import {
+  embedSrc,
+  isReady,
+  isVideoId,
+  listeningMessage,
+  PLAYER_ORIGIN,
+  seekMessage,
+  timeFrom,
+} from "$lib/video/videoPlayer";
 
 const frame = {};
 const info = (currentTime: unknown) => JSON.stringify({ event: "infoDelivery", info: { currentTime } });

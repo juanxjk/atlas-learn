@@ -8,8 +8,8 @@
   import { lineBreak, runLanguage } from "./codeDraft";
   import { byteSize, statusFor, type EditorStatus } from "./codeStatus";
   import { editorPrefs, setFontSize, SIZE_DEFAULT } from "./editorPrefs.svelte";
-  import { editorPhrases, editorSetup, leaveHint } from "./editorSetup";
-  import { t } from "./i18n.svelte";
+  import { editorPhrases, editorSetup, leaveHint } from "../ui/editorSetup";
+  import { t } from "../i18n.svelte";
   import { sandboxCompletion } from "./sandboxCompletion";
 
   let {

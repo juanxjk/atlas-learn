@@ -3,12 +3,13 @@ dist/
 coverage/
 src-tauri/gen/
 src-tauri/target/
-# Generated files, and data shared with the Rust tests
+# Generated files, and data kept in the shape its script writes
 pnpm-lock.yaml
-src/lib/*.json
-src/lib/*.generated.*
+src/lib/code/*.json
+src/lib/settings/*.json
+src/lib/settings/*.generated.*
 # Shown to the person as written: example code and help articles
-src/lib/examples/
+src/lib/code/examples/
 *.md
 # Served or shipped as they are
 public/

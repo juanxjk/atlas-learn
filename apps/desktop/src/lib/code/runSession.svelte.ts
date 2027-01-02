@@ -1,7 +1,7 @@
 // One run of the user's code at a time, as the scratchpad, the challenge page and code items all need it:
 // the state of the button, the text of a refusal, and not leaving a script behind when the screen is left.
-import { failure, runnerApi, type Language, type Outcome } from "./api";
-import { t } from "./i18n.svelte";
+import { failure, runnerApi, type Language, type Outcome } from "../api";
+import { t } from "../i18n.svelte";
 
 /** The runner's own English messages that mean the same everywhere, in the interface's language. Any other text is the user's code speaking. */
 export function runnerError(error: string): string {

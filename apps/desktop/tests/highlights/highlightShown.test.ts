@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { changeMarker, colorMarkers, erase, paint, paintEvery, paintWords, removeMarkers } from "./highlightEdits";
-import { render } from "./markdown";
+import {
+  changeMarker,
+  colorMarkers,
+  erase,
+  paint,
+  paintEvery,
+  paintWords,
+  removeMarkers,
+} from "$lib/highlights/highlightEdits";
+import { render } from "$lib/markdown/markdown";
 
 const whole = (s: string) => paint(s, 0, s.length);
 const drawn = (s: string) => Object.assign(document.createElement("div"), { innerHTML: render(s) });

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { paint, paintEvery } from "./highlightEdits";
-import { render } from "./markdown";
-import { parseMarkers } from "./highlightSyntax";
+import { paint, paintEvery } from "$lib/highlights/highlightEdits";
+import { render } from "$lib/markdown/markdown";
+import { parseMarkers } from "$lib/markdown/highlightSyntax";
 
 const whole = (body: string) => paint(body, 0, body.length);
 const body = (edit: ReturnType<typeof paint>) => (edit.ok ? edit.body : edit.reason);

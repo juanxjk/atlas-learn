@@ -8,9 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 
-import { t } from "./i18n.svelte";
-import Scratchpad from "./Scratchpad.svelte";
-import { scratch, STARTER } from "./scratch.svelte";
+import { t } from "$lib/i18n.svelte";
+import Scratchpad from "$lib/code/Scratchpad.svelte";
+import { scratch, STARTER } from "$lib/scratch.svelte";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect = () => new DOMRect();

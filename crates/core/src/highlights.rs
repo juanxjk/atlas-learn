@@ -3,10 +3,10 @@
 //! The text holds only the color and an opaque id; the note of a highlight is kept in the
 //! database under that id (see `highlight_notes`), so it never leaves with the text.
 //!
-//! A port of `apps/desktop/src/lib/highlightSyntax.ts`, which is the reference: the same masks
+//! A port of `apps/desktop/src/lib/markdown/highlightSyntax.ts`, which is the reference: the same masks
 //! (fenced code, inline code, formulas, link addresses, autolinks, bare addresses, backslash
 //! escapes), the same flanking rules and the same attribute block. Both are checked against the
-//! shared cases in `apps/desktop/src/lib/highlightCases.json`. See docs/editor.md.
+//! shared cases in `testdata/highlightCases.json`. See docs/editor.md.
 //!
 //! The interface counts in UTF-16 code units; this module works on characters and gives byte
 //! positions. Where the two could differ it follows the interface: a character outside the
@@ -1259,7 +1259,7 @@ mod tests {
     #[test]
     fn agrees_with_the_interface_on_every_shared_case() {
         let cases: Vec<Case> = serde_json::from_str(include_str!(
-            "../../../apps/desktop/src/lib/highlightCases.json"
+            "../../../testdata/highlightCases.json"
         ))
         .unwrap();
         assert!(cases.len() >= 50);
@@ -1421,7 +1421,7 @@ mod tests {
     #[test]
     fn every_shared_case_reads_the_same_with_crlf_and_cr_line_ends() {
         let cases: Vec<Case> = serde_json::from_str(include_str!(
-            "../../../apps/desktop/src/lib/highlightCases.json"
+            "../../../testdata/highlightCases.json"
         ))
         .unwrap();
         for case in cases {
@@ -1475,7 +1475,7 @@ mod tests {
     #[test]
     fn reads_the_generated_cases_as_the_interface_does() {
         let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
-            "../../../apps/desktop/src/lib/highlightRandomCases.json"
+            "../../../testdata/highlightRandomCases.json"
         ))
         .unwrap();
         assert!(cases.len() >= 300);
@@ -1506,7 +1506,7 @@ mod tests {
     #[test]
     fn dedupe_follows_the_parser_on_every_shared_case() {
         let cases: Vec<Case> = serde_json::from_str(include_str!(
-            "../../../apps/desktop/src/lib/highlightCases.json"
+            "../../../testdata/highlightCases.json"
         ))
         .unwrap();
         for case in &cases {

@@ -7,8 +7,8 @@
   import { classHighlighter } from "@lezer/highlight";
   import { onMount } from "svelte";
   import { fenceCompletion } from "./fenceCompletion";
-  import { editorPhrases, editorSetup, leaveHint } from "./editorSetup";
-  import { t } from "./i18n.svelte";
+  import { editorPhrases, editorSetup, leaveHint } from "../ui/editorSetup";
+  import { t } from "../i18n.svelte";
 
   let {
     value = $bindable(),

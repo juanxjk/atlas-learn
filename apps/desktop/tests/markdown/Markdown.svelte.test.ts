@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import Markdown from "./Markdown.svelte";
+import Markdown from "$lib/markdown/Markdown.svelte";
 
-vi.mock("./context", () => ({ useApi: () => ({ videoTranscript: vi.fn() }) }));
+vi.mock("$lib/context", () => ({ useApi: () => ({ videoTranscript: vi.fn() }) }));
 
 const A = "dQw4w9WgXcQ";
 const B = "abcDEF_12-x";

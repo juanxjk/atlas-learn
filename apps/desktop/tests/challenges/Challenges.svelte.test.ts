@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ChallengeSummary } from "./api";
+import type { ChallengeSummary } from "$lib/api";
 
 const api = { challenges: vi.fn(async (): Promise<ChallengeSummary[]> => []) };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 
-import Challenges from "./Challenges.svelte";
-import { outside } from "./outside.svelte";
+import Challenges from "$lib/challenges/Challenges.svelte";
+import { outside } from "$lib/outside.svelte";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 const mounted: ReturnType<typeof mount>[] = [];

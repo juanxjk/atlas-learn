@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import cargo from "../../../../Cargo.toml?raw";
-import lock from "../../../../Cargo.lock?raw";
-import versionFile from "../../../../VERSION?raw";
-import pkg from "../../package.json";
-import tauri from "../../src-tauri/tauri.conf.json";
+import cargo from "../../../Cargo.toml?raw";
+import lock from "../../../Cargo.lock?raw";
+import versionFile from "../../../VERSION?raw";
+import pkg from "../package.json";
+import tauri from "../src-tauri/tauri.conf.json";
 
 describe("the app version", () => {
   const version = versionFile.trim();

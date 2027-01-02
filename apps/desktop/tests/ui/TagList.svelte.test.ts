@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { mount, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
-import TagList from "./TagList.svelte";
+import TagList from "$lib/ui/TagList.svelte";
 
 describe("tag list", () => {
   it("shows repeated tags without failing", () => {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { en } from "./i18n/en";
-import { es } from "./i18n/es";
-import { ptBR } from "./i18n/pt-BR";
-import { codeSpans, render, setLocale, t } from "./i18n.svelte";
+import { en } from "$lib/i18n/en";
+import { es } from "$lib/i18n/es";
+import { ptBR } from "$lib/i18n/pt-BR";
+import { codeSpans, render, setLocale, t } from "$lib/i18n.svelte";
 
 const holes = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 

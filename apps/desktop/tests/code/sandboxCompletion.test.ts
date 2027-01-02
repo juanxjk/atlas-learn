@@ -1,7 +1,7 @@
 import { CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
-import { sandboxCompletion } from "./sandboxCompletion";
+import { sandboxCompletion } from "$lib/code/sandboxCompletion";
 
 function labels(language: "lua" | "javascript", doc: string, explicit = false) {
   const state = EditorState.create({ doc });

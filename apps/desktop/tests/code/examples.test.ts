@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { EXAMPLES, EXTENSION, examplesFor, loadExample, type ExampleLanguage } from "./examples";
-import { en } from "./i18n/en";
-import { es } from "./i18n/es";
-import { ptBR } from "./i18n/pt-BR";
+import { EXAMPLES, EXTENSION, examplesFor, loadExample, type ExampleLanguage } from "$lib/code/examples";
+import { en } from "$lib/i18n/en";
+import { es } from "$lib/i18n/es";
+import { ptBR } from "$lib/i18n/pt-BR";
 
-const files = import.meta.glob("./examples/*/*.{lua,js}", { query: "?raw", import: "default", eager: true }) as Record<
-  string,
-  string
->;
+const files = import.meta.glob("../../src/lib/code/examples/*/*.{lua,js}", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
 const dictionaries = { en, "pt-BR": ptBR, es } as Record<string, Record<string, string>>;
 
 describe("the example files and the index", () => {
   it("has a file for every entry and an entry for every file", () => {
     const fromFiles = Object.keys(files)
-      .map((path) => path.match(/^\.\/examples\/(\w+)\/([\w-]+)\.(\w+)$/)!)
+      .map((path) => path.match(/^\.\.\/\.\.\/src\/lib\/code\/examples\/(\w+)\/([\w-]+)\.(\w+)$/)!)
       .map(([, language, id, extension]) => `${language}/${id}.${extension}`)
       .sort();
     const fromIndex = EXAMPLES.map((e) => `${e.language}/${e.id}.${EXTENSION[e.language]}`).sort();
@@ -63,7 +64,7 @@ describe("the example files and the index", () => {
 
   it("loads the text of an example on demand", async () => {
     for (const e of EXAMPLES) {
-      const path = `./examples/${e.language}/${e.id}.${EXTENSION[e.language]}`;
+      const path = `../../src/lib/code/examples/${e.language}/${e.id}.${EXTENSION[e.language]}`;
       expect(await loadExample(e), path).toBe(files[path]);
     }
     await expect(loadExample({ language: "lua", id: "missing" })).rejects.toThrow();

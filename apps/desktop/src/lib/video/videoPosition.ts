@@ -1,7 +1,7 @@
 // The last time the player of each video reported, kept in memory for this session and this profile only. A player that
 // is loaded again (after reading turns to editing, after the note is changed) starts there instead of at the
 // beginning. Nothing is stored on disk. A video is told apart by its note and its id: the same video can be in two notes.
-import { profiles } from "./profiles.svelte";
+import { profiles } from "../profiles/profiles.svelte";
 
 const positions = new Map<string, number>();
 

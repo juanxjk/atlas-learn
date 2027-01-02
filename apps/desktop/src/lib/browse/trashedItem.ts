@@ -1,6 +1,6 @@
 // What the list of a topic needs to delete one item: the name of its button, and where "Deleted" goes.
-import type { Content } from "./api";
-import { shownText } from "./shownText";
+import type { Content } from "../api";
+import { shownText } from "../ui/shownText";
 
 /** What names an item in the list: its title, or the start of its front or prompt. */
 export function itemName(content: Content): string {

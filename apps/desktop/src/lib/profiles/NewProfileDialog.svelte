@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { failure, foldersApi } from "./api";
-  import { t } from "./i18n.svelte";
+  import { failure, foldersApi } from "../api";
+  import { t } from "../i18n.svelte";
   import { createProfile, profiles } from "./profiles.svelte";
 
   let { close, created }: { close: () => void; created: () => void } = $props();

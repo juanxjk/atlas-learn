@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardWords, countByStatus, foldWord } from "./highlightWords";
+import { cardWords, countByStatus, foldWord } from "$lib/highlights/highlightWords";
 
 describe("foldWord", () => {
   it("folds a highlight's text as the core does for a card's key", () => {

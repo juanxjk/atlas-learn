@@ -1,7 +1,7 @@
 // Compares the highlight parser with Marked, which draws the note, on seeded random notes.
 import { Marked } from "marked";
 import { describe, expect, it } from "vitest";
-import { masks, parseMarkers } from "./highlightSyntax";
+import { masks, parseMarkers } from "$lib/markdown/highlightSyntax";
 
 const marked = new Marked();
 

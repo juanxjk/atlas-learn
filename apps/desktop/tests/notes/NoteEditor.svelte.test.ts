@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const createNote = vi.fn(async () => 1);
 const updateNote = vi.fn(async (_id: number, revision: number, ..._rest: unknown[]) => revision + 1);
 const setHighlightNotes = vi.fn(async (_id: number, _notes: unknown[]) => {});
-vi.mock("./context", () => ({
+vi.mock("$lib/context", () => ({
   useApi: () => ({
     createNote,
     updateNote,
@@ -16,9 +16,9 @@ vi.mock("./context", () => ({
   }),
 }));
 
-import NoteEditor from "./NoteEditor.svelte";
-import { unsaved } from "./unsaved.svelte";
-import { NOTE_VIEW_KEY } from "./noteView";
+import NoteEditor from "$lib/notes/NoteEditor.svelte";
+import { unsaved } from "$lib/unsaved.svelte";
+import { NOTE_VIEW_KEY } from "$lib/notes/noteView";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect = () => new DOMRect();

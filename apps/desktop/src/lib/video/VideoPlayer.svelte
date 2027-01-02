@@ -1,7 +1,7 @@
 <script lang="ts">
   import Play from "@lucide/svelte/icons/play";
   import { tick } from "svelte";
-  import { t } from "./i18n.svelte";
+  import { t } from "../i18n.svelte";
   import { positionOf, rememberPosition } from "./videoPosition";
   import { isVideo, playerOf, type Site } from "./videoSites";
 

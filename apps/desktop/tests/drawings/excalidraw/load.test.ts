@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { ASSET_PATH, loadExcalidraw } from "./load";
+import { ASSET_PATH, loadExcalidraw } from "$lib/drawings/excalidraw/load";
 
 const seen = vi.hoisted(() => ({ path: undefined as unknown }));
 

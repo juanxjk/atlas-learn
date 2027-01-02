@@ -3,9 +3,9 @@ import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import extra from "./src/lib/licenses.extra.json";
-import { SKIP } from "./vite.excalidraw";
-import { unlistedFonts } from "./vite.fonts";
+import extra from "../../src/lib/settings/licenses.extra.json";
+import { SKIP } from "../../vite.excalidraw";
+import { unlistedFonts } from "../../vite.fonts";
 
 const require = createRequire(import.meta.url);
 const all = (dir: string) => readdirSync(dir, { recursive: true, encoding: "utf8" });

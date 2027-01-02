@@ -1,7 +1,7 @@
 // The profiles, shared by the app and the settings screen.
-import { failure, profilesApi, type ProfileList } from "./api";
-import { closeTreeUi } from "./tree-ui.svelte";
-import { leave } from "./unsaved.svelte";
+import { failure, profilesApi, type ProfileList } from "../api";
+import { closeTreeUi } from "../topics/tree-ui.svelte";
+import { leave } from "../unsaved.svelte";
 
 export const profiles = $state({
   list: null as ProfileList | null,

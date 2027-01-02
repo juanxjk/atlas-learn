@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Drawing } from "./api";
-import type { EditorOptions, SceneData } from "./excalidraw/mount";
+import type { Drawing } from "$lib/api";
+import type { EditorOptions, SceneData } from "$lib/drawings/excalidraw/mount";
 
 const api = { createDrawing: vi.fn(async () => 9), updateDrawing: vi.fn(async () => 2) };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 
 // The editor as `mountEditor` behaves: it resolves before the stored scene is in, `scene()` throws
 // until then, and the first `onChange` says it has loaded. `mount.test.ts` holds the real one to this.
@@ -22,11 +22,11 @@ mountEditor.mockImplementation(async (_host: HTMLElement, given: EditorOptions) 
     unmount: () => {},
   };
 });
-vi.mock("./excalidraw/mount", () => ({ mountEditor }));
+vi.mock("$lib/drawings/excalidraw/mount", () => ({ mountEditor }));
 
-import DrawingEditor from "./DrawingEditor.svelte";
-import { setLocale } from "./i18n.svelte";
-import { unsaved } from "./unsaved.svelte";
+import DrawingEditor from "$lib/drawings/DrawingEditor.svelte";
+import { setLocale } from "$lib/i18n.svelte";
+import { unsaved } from "$lib/unsaved.svelte";
 
 const shape = { id: "a", type: "rectangle", version: 1 };
 const loaded = (elements: unknown[]): SceneData => ({ elements, viewBackgroundColor: "#ff0000", gridSize: 40 });

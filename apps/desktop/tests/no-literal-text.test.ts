@@ -8,7 +8,7 @@ const ATTRIBUTES = new Set(["title", "aria-label", "placeholder", "alt", "label"
 const ALLOWED = new Set(["Atlas Learn", "Juan Carlos", "Lua", "JavaScript", "Markdown", "JSON", "B"]);
 
 /** Every component, as text. */
-const components = import.meta.glob("../**/*.svelte", { query: "?raw", import: "default", eager: true }) as Record<
+const components = import.meta.glob("../src/**/*.svelte", { query: "?raw", import: "default", eager: true }) as Record<
   string,
   string
 >;
@@ -61,7 +61,7 @@ describe("no literal text in components", () => {
   });
 
   for (const [file, source] of Object.entries(components)) {
-    it(file.replace("../", ""), () => {
+    it(file.replace("../src/", ""), () => {
       expect(literals(source)).toEqual([]);
     });
   }

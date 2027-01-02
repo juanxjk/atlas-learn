@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import dialog from "./GithubImportDialog.svelte?raw";
-import screen from "./ProfileScreen.svelte?raw";
+import dialog from "$lib/profiles/GithubImportDialog.svelte?raw";
+import screen from "$lib/profiles/ProfileScreen.svelte?raw";
 
 describe("the GitHub import dialog", () => {
   it("shows what a repository says as text only", () => {

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Destination, Restored, TrashEntry } from "./api";
-import { draftKey, drafts } from "./drafts.svelte";
-import Trash from "./Trash.svelte";
+import type { Destination, Restored, TrashEntry } from "$lib/api";
+import { draftKey, drafts } from "$lib/drafts.svelte";
+import Trash from "$lib/browse/Trash.svelte";
 
 let held: TrashEntry[] = [];
 const api = {
@@ -13,7 +13,7 @@ const api = {
   })),
   purgeEntries: vi.fn(async (_entries: number[]) => [5]),
 };
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.setAttribute("open", "");
 };

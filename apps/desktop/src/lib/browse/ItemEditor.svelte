@@ -4,15 +4,15 @@
   import Trash from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
   import { onDestroy, onMount } from "svelte";
-  import { failure, type Editable, type Failure } from "./api";
-  import { useApi } from "./context";
-  import { t } from "./i18n.svelte";
+  import { failure, type Editable, type Failure } from "../api";
+  import { useApi } from "../context";
+  import { t } from "../i18n.svelte";
   import { MAX_OPTIONS, MIN_OPTIONS, emptyOption, fromDraft, toDraft } from "./itemDraft";
-  import Markdown from "./Markdown.svelte";
-  import { lateWrite } from "./outside.svelte";
-  import TagInput from "./TagInput.svelte";
-  import { withTags } from "./tags";
-  import { leave, unsaved } from "./unsaved.svelte";
+  import Markdown from "../markdown/Markdown.svelte";
+  import { lateWrite } from "../outside.svelte";
+  import TagInput from "../ui/TagInput.svelte";
+  import { withTags } from "../ui/tags";
+  import { leave, unsaved } from "../unsaved.svelte";
 
   const api = useApi();
 

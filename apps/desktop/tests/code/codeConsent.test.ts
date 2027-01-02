@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consentKey, sourceHash } from "./codeConsent";
+import { consentKey, sourceHash } from "$lib/code/codeConsent";
 
 const files = [{ name: "a.lua", content: "print(1)" }];
 

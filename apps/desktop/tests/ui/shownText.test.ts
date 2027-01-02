@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_SHOWN, shownText } from "./shownText";
+import { MAX_SHOWN, shownText } from "$lib/ui/shownText";
 
 describe("shown text", () => {
   it("writes out what draws nothing or turns text, and keeps emoji", () => {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { useApi } from "./context";
-  import { t } from "./i18n.svelte";
+  import { useApi } from "../context";
+  import { t } from "../i18n.svelte";
   import { previewSvg } from "./excalidraw/preview";
   import { previewQueue, type Ticket } from "./excalidraw/queue";
 

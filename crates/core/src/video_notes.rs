@@ -963,7 +963,7 @@ mod tests {
     #[test]
     fn times_match_the_shared_table() {
         let table: serde_json::Value =
-            serde_json::from_str(include_str!("../tests/video_time_cases.json")).unwrap();
+            serde_json::from_str(include_str!("../../../testdata/video_time_cases.json")).unwrap();
         let parse = table["parse"].as_array().unwrap();
         assert!(parse.len() >= 30);
         for case in parse {

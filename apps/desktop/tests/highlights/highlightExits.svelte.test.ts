@@ -2,7 +2,7 @@
 // The ways out of a highlight's panel that are not a click on the page: each stores the note typed there first.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { HighlightChange, Item } from "./api";
+import type { HighlightChange, Item } from "$lib/api";
 
 const api = vi.hoisted(() => ({
   items: vi.fn(),
@@ -11,17 +11,17 @@ const api = vi.hoisted(() => ({
   setHighlightNotes: vi.fn(),
   noteOwn: vi.fn(),
 }));
-vi.mock("./context", () => ({ useApi: () => api }));
+vi.mock("$lib/context", () => ({ useApi: () => api }));
 const destroy = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ destroy }) }));
 
-import Browse from "./Browse.svelte";
-import CloseDialog from "./CloseDialog.svelte";
-import { closeRequested, closing, losses } from "./closeGuard.svelte";
-import { setLocale } from "./i18n.svelte";
-import NoteEditor from "./NoteEditor.svelte";
-import { NOTE_VIEW_KEY } from "./noteView";
-import { leave, panelPending, unsaved } from "./unsaved.svelte";
+import Browse from "$lib/browse/Browse.svelte";
+import CloseDialog from "$lib/shell/CloseDialog.svelte";
+import { closeRequested, closing, losses } from "$lib/closeGuard.svelte";
+import { setLocale } from "$lib/i18n.svelte";
+import NoteEditor from "$lib/notes/NoteEditor.svelte";
+import { NOTE_VIEW_KEY } from "$lib/notes/noteView";
+import { leave, panelPending, unsaved } from "$lib/unsaved.svelte";
 
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect = () => new DOMRect(300, 200, 60, 18);

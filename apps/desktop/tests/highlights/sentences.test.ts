@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { render } from "./markdown";
-import { MAX_SENTENCE, sentenceAt, sentenceOfMark, sentencesOfMarks } from "./sentences";
+import { render } from "$lib/markdown/markdown";
+import { MAX_SENTENCE, sentenceAt, sentenceOfMark, sentencesOfMarks } from "$lib/highlights/sentences";
 
 describe("sentenceAt", () => {
   it("takes the sentence that holds the position", () => {

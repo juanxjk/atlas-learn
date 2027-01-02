@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadNoteView, NOTE_VIEW_KEY, parseNoteView, saveNoteView } from "./noteView";
+import { loadNoteView, NOTE_VIEW_KEY, parseNoteView, saveNoteView } from "$lib/notes/noteView";
 
 describe("note view", () => {
   beforeEach(() => localStorage.clear());
