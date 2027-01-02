@@ -266,7 +266,7 @@ fn patterned_fills_are_bounded_across_the_scene() {
         json!({ "id": id, "type": "rectangle", "x": 0, "y": 0, "width": size, "height": size,
                 "fillStyle": style, "strokeWidth": stroke, "backgroundColor": "#ffc9c9" })
     };
-    // The case that made this limit: a huge shape with a dense fill and the thinnest stroke.
+    // A huge shape with a dense fill and a thin stroke is what the limit is for.
     let why = errors(&scene(vec![filled("a", 1e6, "hachure", 0.5)]));
     assert!(why.contains("too large to draw"), "{why}");
     // The renderer's own `dots` pattern and a hair-thin stroke never get that far.

@@ -488,8 +488,7 @@ fn a_trashed_item_survives_backup_and_restore() {
     assert!(db.items(topic).unwrap().iter().any(|item| item.id == id));
 }
 
-/// The settings of each exam come back as they were, and a backup made before they were kept gets
-/// the places for them in the copy only, with its exams unchanged.
+/// The settings of each exam come back as they were.
 #[test]
 fn exam_settings_survive_backup_and_restore() {
     let f = fixture();

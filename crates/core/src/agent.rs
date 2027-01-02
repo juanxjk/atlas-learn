@@ -177,8 +177,7 @@ fn fold(text: &str) -> String {
     text.nfc().collect::<String>().to_lowercase()
 }
 
-/// The fields of an item that a search reads, in the order a snippet prefers them.
-/// An item's kind, key and the texts a search reads.
+/// An item's kind, key and the texts a search reads, in the order a snippet prefers them.
 type Fields<'a> = (&'static str, Option<&'a str>, Vec<Cow<'a, str>>);
 
 /// The texts of an item that a search reads. A note's body is read without its highlights, so

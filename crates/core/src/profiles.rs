@@ -84,7 +84,7 @@ pub struct ProfileList {
     /// The folder where a new profile is kept when the user picks none. A folder for the profile is made inside.
     pub root: String,
     pub profiles: Vec<Profile>,
-    /// Why the default profile is not the one open, or what the first start could not move.
+    /// Why the default profile is not the one open, or what the first start has to say.
     pub warning: Option<String>,
 }
 
