@@ -3,7 +3,7 @@ import type { Text } from "@codemirror/state";
 
 /** The most the runner takes as source, in bytes (`MAX_SOURCE` in `crates/runner`). */
 export const MAX_RUN_BYTES = 102_400;
-/** The most a saved file may hold (`MAX_FILE_BYTES` in `crates/core/src/format.rs`). */
+/** The most a saved file may hold (`MAX_FILE_BYTES` in `crates/core/src/content/format.rs`). */
 export const MAX_SAVE_BYTES = 100_000;
 
 export type EditorStatus = {

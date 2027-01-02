@@ -1,7 +1,7 @@
 // A note needs a title to be stored, so one left empty is made from the note itself.
 // A title the user typed is only trimmed: core sets no length limit on note titles, so it is never shortened here.
 
-/** The longest title made from the body, the same as `MAX_TITLE` in `crates/core/src/format.rs` for other items. */
+/** The longest title made from the body, the same as `MAX_TITLE` in `crates/core/src/content/format.rs` for other items. */
 export const MAX_NOTE_TITLE = 120;
 
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;

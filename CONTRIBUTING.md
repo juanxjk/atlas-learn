@@ -26,8 +26,11 @@ A development run keeps its data in `.dev-data/` in your copy of the project, ap
 - `crates/archive`: zip files, their checks and the zip form of a backup
 - `crates/runner`: restricted Lua and JavaScript, run in a child process
 - `crates/mcp`: the MCP server AI agents connect to (no network code)
-- `apps/desktop`: Svelte interface and the Tauri app in `src-tauri`
+- `apps/desktop`: Svelte interface (`src/lib`, a folder per feature) and the Tauri app in `src-tauri`
+- `tests/` in each of these holds its tests (`tests/unit` for private Rust code); `testdata/` holds cases that Rust and TypeScript share
 - `prompts/`: system prompts for AI agents, kept in step with the import format
+
+[Where to find each feature](docs/architecture.md#folders) is in the technical documentation.
 
 Using a coding agent? Any one works: the rules are in [`AGENTS.md`](AGENTS.md), and [`docs/development.md`](docs/development.md#coding-agents) says what each needs.
 

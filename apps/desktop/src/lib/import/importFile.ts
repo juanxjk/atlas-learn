@@ -2,7 +2,7 @@
 // file that is not UTF-8 is refused instead of being imported with replaced characters.
 import type { Key } from "../i18n/en";
 
-/** The same limit as `MAX_PAYLOAD_BYTES` in `crates/core/src/format.rs`. */
+/** The same limit as `MAX_PAYLOAD_BYTES` in `crates/core/src/content/format.rs`. */
 export const MAX_IMPORT_BYTES = 5_000_000;
 
 export async function readImportFile(file: File): Promise<{ text: string } | { problem: Key }> {

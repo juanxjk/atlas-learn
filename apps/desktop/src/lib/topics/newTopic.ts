@@ -1,7 +1,7 @@
 // The topic a new name stands for in the instructions for an AI agent.
 import type { TopicPath } from "./tree";
 
-/** The same as `MAX_DEPTH` in `crates/core/src/format.rs`. */
+/** The same as `MAX_DEPTH` in `crates/core/src/content/format.rs`. */
 export const MAX_DEPTH = 16;
 
 /** Names that the core holds to be the same: without case, whichever way their accents are written. */

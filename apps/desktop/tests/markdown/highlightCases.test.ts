@@ -3,7 +3,7 @@ import cases from "../../../../testdata/highlightCases.json";
 import randomCases from "../../../../testdata/highlightRandomCases.json";
 import { parseMarkers, stripIds } from "$lib/markdown/highlightSyntax";
 
-// The same cases are checked against the Rust core (crates/core/src/highlights.rs), so both read
+// The same cases are checked against the Rust core (crates/core/src/notes/highlights.rs), so both read
 // highlights the same way.
 describe("shared highlight cases", () => {
   it("has enough cases", () => {

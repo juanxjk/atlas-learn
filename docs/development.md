@@ -102,7 +102,7 @@ The script installs nothing, and says what is missing. It needs:
 
 Excluded: tests, type declarations, the three interface dictionaries, everything that is not `.ts`, `.svelte` or `.rs` (so also generated JSON), and code outside `apps/desktop/src` and each crate's `src/`. How to read the numbers:
 
-- `#[cfg(test)]` code inside `src/` counts toward the Rust percentages.
+- `#[cfg(test)]` code inside `src/` counts toward the Rust percentages. The tests are not there but in `tests/unit/`, which does not count.
 - Code for other operating systems is not compiled, so not measured.
 - A script runner child that is killed records nothing, and the challenge judge kills its child when it is done with it, so code that runs in the child can show less than the tests reach. The child starts with an empty environment, so the script points the temporary folder at one of its own and collects the profiles there.
 - The frontend run allows 30 seconds per test, since instrumented code is slower.

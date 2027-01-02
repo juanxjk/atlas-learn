@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import cases from "../../../../testdata/video_time_cases.json";
 import { formatTime, MAX_SECONDS, parseTime, TIME_TOKEN } from "$lib/video/videoTime";
 
-// The same table is read by crates/core/src/video_notes.rs, so both languages read and write a time the same way.
+// The same table is read by crates/core/src/notes/video_notes.rs, so both languages read and write a time the same way.
 describe("times, shared with the core", () => {
   it("has enough cases", () => {
     expect(cases.parse.length).toBeGreaterThanOrEqual(30);

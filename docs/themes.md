@@ -19,7 +19,7 @@ The palettes are our own. The app shows no company names or logos.
 - The choice is on `<html data-theme>` and in `localStorage` under `atlas-learn.theme`. It is per device, shared by all profiles, with no database change.
 - `public/theme.js` sets the attribute before the first paint. It is a file because the content security policy blocks inline scripts.
 - The title bar follows with `setTheme`, which needs `core:window:allow-set-theme`. Besides `core:window:allow-destroy` (closing the window after asking, see [editor](editor.md)), it is the only capability added to the core defaults.
-- `src/lib/theme.test.ts` checks WCAG AA (4.5:1) for text, muted, accent, status and syntax colors on every background, for main buttons and for selected editor text.
+- `tests/theme.test.ts` checks WCAG AA (4.5:1) for text, muted, accent, status and syntax colors on every background, for main buttons and for selected editor text.
 
 ## Adding a theme
 

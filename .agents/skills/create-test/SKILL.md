@@ -13,10 +13,27 @@ Tests go in the same commit as the code they cover (`create-plan`). Run them wit
 
 | Code | Tests | Run |
 | --- | --- | --- |
-| `crates/core/src/*.rs` | Integration tests in `crates/core/tests/*.rs`, through the public API (`Db`, `format`, `seed`). One file per area: `prototype.rs` (import, drill, exam, seeds), `notes.rs` (note editing) | `cargo test --locked` |
-| `apps/desktop/src/lib/*.ts` | `<name>.test.ts` beside the module, with Vitest. Add `// @vitest-environment jsdom` as the first line when the test needs `document` | `pnpm test` in `apps/desktop` |
-| Svelte components | No component tests exist and no testing library is installed. Move logic into a `.ts` module and test that; check the component with `verify-ui` | |
-| `apps/desktop/src-tauri/src/main.rs` | No tests. Keep commands thin so the logic is tested in `core` | |
+| A crate's public behavior | Integration tests in `crates/<crate>/tests/*.rs`, flat (Cargo runs nothing in a subfolder). For `core`, through the public API (`Db`, `format`, `seed`). One file per area: `prototype.rs` (import, drill, exam, seeds), `notes.rs` (note editing) | `cargo test --locked` |
+| Private Rust code, the Tauri app included | `<crate>/tests/unit/<module>.rs`, in the same folders as `src` (see below) | `cargo test --locked` |
+| `apps/desktop/src/lib/<folder>/*.ts` | `apps/desktop/tests/<folder>/<name>.test.ts`, with Vitest. Name the code as `$lib/<folder>/<name>`, in `vi.mock` too. Add `// @vitest-environment jsdom` as the first line when the test needs `document` | `pnpm test` in `apps/desktop` |
+| Svelte components | `apps/desktop/tests/<folder>/<Name>.svelte.test.ts`, mounting with Svelte's own `mount` in jsdom (no testing library is installed). Prefer moving logic into a `.ts` module and testing that; check the component with `verify-ui` | `pnpm test` |
+| The Vite plugins | `apps/desktop/tests/vite/`. Not type-checked: they use Node | `pnpm test` |
+| Cases shared by Rust and TypeScript | A JSON file in `testdata/`, read by both | both |
+| `apps/desktop/src-tauri/src/commands/` | Keep commands thin so the logic is tested in `core` | |
+
+No test sits beside the code. A Rust file with private tests ends with these lines, which keep the tests inside the module, so nothing is made public for them:
+
+```rust
+#[cfg(test)]
+#[path = "../tests/unit/undo.rs"]
+mod tests;
+```
+
+- Put them last: the tests that read the source (`no_source_file_inserts_an_item_without_choosing_its_id`, `items_are_read_through_the_view`) stop at the first `#[cfg(test)]`.
+- The path starts at the folder of the source file (`../../tests/unit/notes/highlights.rs` from `src/notes/`). Without the lines the test file is never compiled, with no warning: see that the new tests are in the output.
+- `include_str!` in a test file starts from the test file.
+- Never name a file `tests/unit/main.rs`: Cargo would build it as a test program of its own.
+- Several test modules for one file go in a folder: `tests/unit/trash/purge_tests.rs`.
 
 ## Patterns used here
 

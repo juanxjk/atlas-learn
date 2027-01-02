@@ -1,6 +1,6 @@
 ---
 name: add-tauri-command
-description: Add or change a Tauri command between the Atlas Learn interface and the Rust core. Use when the interface needs a new backend action or query, when a command's arguments or return type change, or when touching apps/desktop/src-tauri/src/main.rs or apps/desktop/src/lib/api.ts.
+description: Add or change a Tauri command between the Atlas Learn interface and the Rust core. Use when the interface needs a new backend action or query, when a command's arguments or return type change, or when touching apps/desktop/src-tauri/src/commands or apps/desktop/src/lib/api.ts.
 ---
 
 # Add a Tauri command
@@ -11,25 +11,25 @@ Commands are thin: the logic and validation live in `crates/core`, where they ca
 
 ## 1. Core function
 
-- Add a method on `Db` in the right module of `crates/core/src` (`study.rs`, `exam.rs`, `notes.rs`, `db.rs`). Take `now: i64` as an argument instead of reading the clock.
+- Add a method on `Db` in the right module of `crates/core/src` (`study.rs`, `study/exam.rs`, `items.rs`, `db.rs`). Take `now: i64` as an argument instead of reading the clock.
 - Return `crate::Result<T>`. Use the existing `Error` variants in `lib.rs` (`Invalid` with a list for validation, `Rejected` for a refused action); add one only if the interface must treat it differently.
-- Validate all input there, with parameterized SQL and a transaction for writes. User content goes through `format::parse` (see `notes.rs`).
+- Validate all input there, with parameterized SQL and a transaction for writes. User content goes through `format::parse` (see `items.rs`).
 - Test it in `crates/core/tests/` (`create-test`), including bad input.
 
-## 2. Command in `apps/desktop/src-tauri/src/main.rs`
+## 2. Command in `apps/desktop/src-tauri/src/commands/<area>.rs`
 
 Shape only (`rename_topic` is an example name), following the existing commands:
 
 ```rust
-#[tauri::command]
-fn rename_topic(app: State<App>, topic: i64, name: String) -> Reply<()> {
-    Ok(app.db().rename_topic(topic, &name, now())?)
+#[tauri::command(async)]
+pub fn rename_topic(app: State<App>, profile: String, id: i64, name: String) -> Reply<()> {
+    app.with(&profile, |db| db.rename_topic(id, &name))
 }
 ```
 
 - Return `Reply<T>` (`Result<T, Failure>`). The `?` turns `atlas_core::Error` into `Failure { message, details }`, which the interface reads with `failure(e)`. Never `unwrap` or `expect` inside a command. A new `Error` variant also needs a stable code in `Error::code()` (and `params()` for variable parts) in `lib.rs`, and an entry in `errors.ts` with an `errors.<code>` text in all three dictionaries; `errors.test.ts` fails if one is missing. The English `message` stays as the fallback.
 - Return types must be `Serialize`; arguments `Deserialize`.
-- Add the function name to `tauri::generate_handler![...]` in `main()`. Without it the interface call fails at runtime, so do not rely on the build to catch it.
+- Add the function, as `commands::<area>::<name>`, to `tauri::generate_handler![...]` in `main()` (`main.rs`). The interface calls it by its name alone, so names are unique across areas. Without it the interface call fails at runtime, so do not rely on the build to catch it.
 
 ## 3. `apps/desktop/src/lib/api.ts`
 
