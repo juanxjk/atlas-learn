@@ -13,8 +13,8 @@ In `crates/core/src/db.rs`:
 
 - `SCHEMA` creates every table; `SCHEMA_VERSION` (now `4`, the first released one) is stored in `PRAGMA user_version`.
 - `Db::init` runs `SCHEMA` on a new file and refuses any other version before writing (`refuse_version`); 1 to 3 are development builds' and are never migrated. `Db::open_shared` (the MCP server) accepts only the current version.
-- There is no migration yet: the first one adds its step to `init`, takes a `snapshot` first, lets `OLDEST_SCHEMA_VERSION` stay at 4 and widens `schema_check.rs` to the older shape it accepts. The frozen schema is `crates/core/tests/fixtures/schema_v4.sql`.
-- The app database (`app_db.rs`, its own `VERSION`) has no migration or backup yet: its first change must build both.
+- There is no migration yet: the first one adds its step to `init`, takes a `snapshot` first, lets `OLDEST_SCHEMA_VERSION` stay at 4 and widens `profiles/schema_check.rs` to the older shape it accepts. The frozen schema is `crates/core/tests/fixtures/schema_v4.sql`.
+- The app database (`profiles/app_db.rs`, its own `VERSION`) has no migration or backup yet: its first change must build both.
 
 ## Migration files and confirmation
 

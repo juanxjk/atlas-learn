@@ -7,7 +7,7 @@ description: Add or change the example studies that ship with Atlas Learn (crate
 
 Read `docs/import-format.md` first.
 
-Seeds are ordinary import payloads, loaded through the same `Db::import` as any user content. The contract lives in `crates/core/src/format.rs` and `prompts/` (see `contract-sync`).
+Seeds are ordinary import payloads, loaded through the same `Db::import` as any user content. The contract lives in `crates/core/src/content/format.rs` and `prompts/` (see `contract-sync`).
 
 ## 1. Write the file
 
@@ -28,7 +28,7 @@ Seeds are ordinary import payloads, loaded through the same `Db::import` as any 
 
 ## 3. Register it
 
-- Add `include_str!("../seeds/<name>.json")` to `SEEDS` in `crates/core/src/seed.rs`, in the order topics should be created.
+- Add `include_str!("../../seeds/<name>.json")` to `SEEDS` in `crates/core/src/content/seed.rs`, in the order topics should be created.
 - Update the counts in `seeds_follow_the_contract` (`crates/core/tests/prototype.rs`): top-level topic names, children per topic, notes and questions. Change the numbers to the new exact values; do not loosen them. Challenges are not seeded, so their total (31) is asserted in `crates/core/tests/examples.rs` and `challenges.rs` instead.
 - Run `cargo test --locked` and the rest of the checks in `AGENTS.md`.
 

@@ -177,7 +177,7 @@ export type PromptOptions = {
 };
 export type ImportReport = { added: number; updated: number; unchanged: number; duplicates: number; topic_id: number };
 type ItemKind = "note" | "card" | "multiple_choice" | "challenge" | "drawing" | "code";
-/** What an import would do, as `ImportCheck` in `crates/core/src/import_check.rs`. */
+/** What an import would do, as `ImportCheck` in `crates/core/src/content/import_check.rs`. */
 export type ImportCheck = {
   levels: { name: string; new: boolean }[];
   topic_id: number | null;

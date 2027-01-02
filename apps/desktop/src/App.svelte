@@ -1,11 +1,11 @@
 <script lang="ts">
-  import CloseDialog from "./lib/CloseDialog.svelte";
+  import CloseDialog from "./lib/shell/CloseDialog.svelte";
   import { watchClose } from "./lib/closeGuard.svelte";
   import { warningText } from "./lib/errors";
   import { t } from "./lib/i18n.svelte";
-  import { loadProfiles, profiles } from "./lib/profiles.svelte";
-  import ProfileScreen from "./lib/ProfileScreen.svelte";
-  import Workspace from "./lib/Workspace.svelte";
+  import { loadProfiles, profiles } from "./lib/profiles/profiles.svelte";
+  import ProfileScreen from "./lib/profiles/ProfileScreen.svelte";
+  import Workspace from "./lib/shell/Workspace.svelte";
 
   void loadProfiles();
   watchClose();

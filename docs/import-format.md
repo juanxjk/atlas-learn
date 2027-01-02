@@ -104,7 +104,7 @@ Added to version 1 on the same terms as challenges. It has `title` (120 characte
 
 ## Prompts for your AI agent
 
-For agents without MCP support. The Import screen builds the instructions to paste into the agent's chat; the user then imports its reply. The text is not copied here, so it cannot go stale: it lives in `prompts/` (`agent/head.txt`, `common.txt`, `note.txt`, `card.txt`, `multiple_choice.txt`, and `challenge.txt`, `code.txt`) and `crates/core/src/prompt.rs` puts it together.
+For agents without MCP support. The Import screen builds the instructions to paste into the agent's chat; the user then imports its reply. The text is not copied here, so it cannot go stale: it lives in `prompts/` (`agent/head.txt`, `common.txt`, `note.txt`, `card.txt`, `multiple_choice.txt`, and `challenge.txt`, `code.txt`) and `crates/core/src/content/prompt.rs` puts it together.
 
 ### Scopes
 

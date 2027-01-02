@@ -28,7 +28,7 @@ To check, look at what `dev` has since the last release (here `v0.1.0`); work on
 - `git log --oneline --no-merges v0.1.0..dev`: `feat` commits, or `!` after the type.
 - `[Unreleased]` in `CHANGELOG.md` on `dev`: `Added` entries.
 - `git diff v0.1.0 dev -- ROADMAP.md`: boxes ticked under the next minor.
-- `git diff --stat v0.1.0 dev -- crates/core/migrations crates/core/src/db.rs crates/core/src/app_db.rs crates/core/src/format.rs`: open what is listed.
+- `git diff --stat v0.1.0 dev -- crates/core/migrations crates/core/src/db.rs crates/core/src/app_db.rs crates/core/src/format.rs crates/core/src/profiles/app_db.rs crates/core/src/content/format.rs`: open what is listed. The last two are where `app_db.rs` and `format.rs` are since 0.1.1; with both places named, git shows a move as a move.
 
 Fixes, docs, tests and internal work are not next-minor work. If it is not clear, ask the user.
 

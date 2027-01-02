@@ -13,8 +13,10 @@ Stack: Rust, Tauri 2, SQLite, Svelte and an MCP server for AI agents.
 - Network code lives only in `github` and `video`, so `core` and the MCP server have none
 - `crates/archive`: zip files (the checks every zip passes, and the zip form of a profile backup); no network code, and not used by `core` or the MCP server
 - `crates/runner`: restricted Lua and JavaScript, run in a child process; it also judges coding challenges
-- `apps/desktop`: Svelte interface and the Tauri app in `src-tauri`
-- `prompts/agent/*.txt` and `prompts/challenge.txt`: the instructions for AI agents, put together by `crates/core/src/prompt.rs`; they must stay in step with the import format
+- `apps/desktop`: Svelte interface (`src/lib`, a folder per feature) and the Tauri app in `src-tauri` (`src/commands`, a file per area)
+- Tests are never beside the code: `apps/desktop/tests`, `crates/<crate>/tests`, with tests of private Rust code in `tests/unit`, and cases both languages share in `testdata` (`create-test`)
+- Where to find what: `docs/architecture.md`, "Folders"
+- `prompts/agent/*.txt` and `prompts/challenge.txt`: the instructions for AI agents, put together by `crates/core/src/content/prompt.rs`; they must stay in step with the import format
 
 ## Toolchain and checks
 

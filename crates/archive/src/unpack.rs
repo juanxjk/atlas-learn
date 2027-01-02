@@ -254,5 +254,5 @@ pub fn unpack_until(zip: &Path, into: &Path, limits: Limits, stop: &AtomicBool) 
 }
 
 #[cfg(test)]
-#[path = "unpack_tests.rs"]
+#[path = "../tests/unit/unpack.rs"]
 mod tests;

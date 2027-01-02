@@ -375,7 +375,7 @@ fn move_items(
             let content = serde_json::to_string(&serde_json::from_value::<Item>(value)?)?;
             let batch = match batch {
                 Some(id) => id,
-                None => *batch.insert(crate::notes::edit_batch(conn, now)?),
+                None => *batch.insert(crate::items::edit_batch(conn, now)?),
             };
             conn.execute(
                 "UPDATE items SET topic_id = ?1, key = ?2, content = ?3, revision = ?4 WHERE id = ?5",

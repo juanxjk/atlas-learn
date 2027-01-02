@@ -1,5 +1,9 @@
 //! Browsing the topic tree and drilling with FSRS.
 
+pub mod challenges;
+pub mod exam;
+pub mod learned;
+
 use std::collections::HashMap;
 
 use fsrs::{FSRS, MemoryState};

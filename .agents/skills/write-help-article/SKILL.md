@@ -14,8 +14,8 @@ The Help section is the documentation for people using the app. Technical materi
 | Articles | `help/<locale>/<slug>.md`, with `<locale>` one of `en`, `pt-BR`, `es` |
 | The list, order and "see also" | `HELP` in `help/articles.ts` |
 | Article titles | `help.<slug>.title` in `i18n/en.ts`, `pt-BR.ts` and `es.ts` |
-| The screen | `Help.svelte` (screen texts go through `t(...)`) |
-| The checks | `help/content.test.ts`, with the helpers in `help/content.ts` |
+| The screen | `help/Help.svelte` (screen texts go through `t(...)`) |
+| The checks | `apps/desktop/tests/help/content.test.ts`, with the helpers in `content.ts` beside it |
 
 ## Write it
 

@@ -1,11 +1,11 @@
 ---
 name: contract-sync
-description: Keep every copy of the Atlas Learn import contract in step. Use whenever a change touches the import format, validation rules or limits in crates/core/src/format.rs, the agent prompts in prompts/, the MCP tools, the item types, or documentation that describes them, and for any new feature that agents could use when creating content.
+description: Keep every copy of the Atlas Learn import contract in step. Use whenever a change touches the import format, validation rules or limits in crates/core/src/content/format.rs, the agent prompts in prompts/, the MCP tools, the item types, or documentation that describes them, and for any new feature that agents could use when creating content.
 ---
 
 # Keep the contract in sync
 
-The import format is the one contract every content source follows: files, pasted JSON, seeds, in-app notes (`crates/core/src/notes.rs` runs them through `format::parse`) and the MCP server. Any change to it is planned first (`create-plan`, section "Security, data and contract").
+The import format is the one contract every content source follows: files, pasted JSON, seeds, in-app notes (`crates/core/src/items.rs` runs them through `format::parse`) and the MCP server. Any change to it is planned first (`create-plan`, section "Security, data and contract").
 
 ## New features
 
@@ -15,9 +15,9 @@ Every new feature keeps `prompts/` and the MCP server in sync, in the same piece
 
 | Place | What it holds |
 | --- | --- |
-| `crates/core/src/format.rs` | The source of truth: types (`deny_unknown_fields`), `version`, limits (`MAX_TEXT`, `MAX_ITEMS`, `MAX_DEPTH`), every rule in `parse` |
+| `crates/core/src/content/format.rs` | The source of truth: types (`deny_unknown_fields`), `version`, limits (`MAX_TEXT`, `MAX_ITEMS`, `MAX_DEPTH`), every rule in `parse` |
 | `crates/core/tests/prototype.rs` | `rejects_each_broken_rule`, `seeds_follow_the_contract` and import tests |
-| `prompts/agent/*.txt`, `prompts/challenge.txt` | What agents are told: fragments compiled into `crates/core/src/prompt.rs` with `include_str!`, put together for the scope chosen on the Import screen. `crates/core/tests/golden/agent-all.txt` pins the text of the scope "All", so change both together |
+| `prompts/agent/*.txt`, `prompts/challenge.txt` | What agents are told: fragments compiled into `crates/core/src/content/prompt.rs` with `include_str!`, put together for the scope chosen on the Import screen. `crates/core/tests/golden/agent-all.txt` pins the text of the scope "All", so change both together |
 | `crates/core/seeds/*.json` | Must all still parse (see `seed-content`) |
 | `apps/desktop/src/lib/api.ts` | `Content` and `Choice` types the interface reads |
 | `docs/import-format.md`, `docs/mcp.md` | The design, public; update them in the same branch as the code |

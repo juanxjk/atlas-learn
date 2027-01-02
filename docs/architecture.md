@@ -28,6 +28,35 @@ See also [data model](data-model.md), [scheduling](scheduling.md) and [security]
 
 The main window's size, position, maximized and fullscreen state are saved by `src-tauri/src/window_state.rs` in `window.json` in the app's config folder (on close and on exit; a killed process saves nothing), and restored at start. Values are points on macOS and Linux and physical pixels on Windows, the units in which all monitors share one coordinate space, so mixed scales do not move the window. A window whose title bar would not be reachable is centred on the primary monitor. The 1100x760 in `tauri.conf.json` is only the first-run size.
 
+## Folders
+
+The code of a feature has the same name on both sides where it can. Paths are below `apps/desktop/src/lib/` (interface), `apps/desktop/src-tauri/src/commands/` (Tauri commands) and `crates/core/src/` (core).
+
+| Feature | Interface | Commands | Core |
+| --- | --- | --- | --- |
+| Topic tree | `topics/` | `topics.rs` | `topics.rs`; read by `study.rs` |
+| Items of a topic, cards, questions | `browse/` | `items.rs` | `items.rs`; listed by `study.rs`, learned marks in `study/learned.rs` |
+| Trash | `browse/` | `trash.rs` | `trash.rs` |
+| Note editor | `notes/` | `items.rs` | `items.rs` |
+| Showing Markdown, where highlights are parsed | `markdown/` | | `notes/highlights.rs` |
+| Highlights, their notes and cards | `highlights/` | `highlights.rs` | `notes/` |
+| Videos in notes | `video/` | `video.rs` | `notes/video_notes.rs`, and the `video` crate |
+| Code items, Scratchpad, running code in notes | `code/` | `code.rs` | `items.rs`, and the `runner` crate |
+| Coding challenges | `challenges/` | `challenges.rs` | `study/challenges.rs`, the shipped ones in `content/seed.rs`, and the `runner` crate |
+| Drawings | `drawings/` | `drawings.rs` | `content/drawing.rs`, `items.rs` |
+| Drills and exams | `study/` | `study.rs` | `study.rs`, `study/` |
+| Import, and the instructions for agents | `import/` | `import.rs` | `content/`, and `prompts/` |
+| Profiles | `profiles/` | `profiles.rs` | `profiles.rs`, `profiles/` |
+| Backup and restore | `profiles/` | `backup.rs`, beside `main.rs` | `profiles/backup.rs`, `profiles/restore.rs`, and the `archive` crate |
+| Studies on GitHub | `profiles/` | `github.rs` | `content/export.rs`, and the `github` crate |
+| Settings, About, licenses | `settings/` | `app.rs` | |
+| AI agents | `settings/` | `agents.rs` | `agent.rs`, `undo.rs`, the read and write switches in `profiles.rs` and `profiles/app_db.rs`, and the `mcp` crate |
+
+- Interface: `shell/` is the window around the screens (`Workspace.svelte`, the command picker, the close dialog), `help/` and `i18n/` the help articles and the dictionaries, `ui/` the pieces several features use. Files at the root of `lib/` are used everywhere (`api.ts`, `errors.ts`, `theme.ts`). Neither the root nor `ui/` imports from a feature folder, and folders do not import each other in a circle.
+- Tauri app: `main.rs` starts the app and registers the commands. The files beside it do the longer work (`github.rs`, `video.rs`, `backup.rs`, `window_state.rs`).
+- Core: `db.rs` opens the database and holds the schema and the import. Modules in folders are also exported by their short name (`atlas_core::format`).
+- Tests are in `apps/desktop/tests/`, in the same folders as `src/lib`, and in each crate's `tests/`, where `tests/unit/` has the tests of private code in the same folders as `src`. `testdata/` holds the cases that the Rust and TypeScript tests share.
+
 ## Sidebar
 
 Below the topic tree the sidebar holds **Study tools** and **Import**. Study tools (`StudyTools.svelte`, view `tools` in `Workspace.svelte`) is a page of cards grouped by area: Programming (Coding challenges, Scratchpad) and Languages (Highlights). Each card opens that tool's own screen; the Study tools row stays current while the page or any of its tools is open. A new tool is a new card. Import stays in the sidebar because it serves every topic.

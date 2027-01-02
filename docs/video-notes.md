@@ -17,7 +17,7 @@ A Rumble page link needs Rumble to say the player's id: `video_preview` does it 
 
 ## What is stored
 
-Only transcripts are stored, one row per note and video in `video_transcripts` (`crates/core/src/video_notes.rs`). The row is the person's own copy, like a [highlight note](data-model.md#highlights): it creates no item revision, is not part of the content fingerprint, is never exported, imported or returned by the [MCP server](mcp.md), and is never searched. The link itself is ordinary note text. Deleting the item deletes its rows (`ON DELETE CASCADE`), and `undo_batch` keeps a note that has one.
+Only transcripts are stored, one row per note and video in `video_transcripts` (`crates/core/src/notes/video_notes.rs`). The row is the person's own copy, like a [highlight note](data-model.md#highlights): it creates no item revision, is not part of the content fingerprint, is never exported, imported or returned by the [MCP server](mcp.md), and is never searched. The link itself is ordinary note text. Deleting the item deletes its rows (`ON DELETE CASCADE`), and `undo_batch` keeps a note that has one.
 
 | Column | Holds |
 | --- | --- |
@@ -27,7 +27,7 @@ Only transcripts are stored, one row per note and video in `video_transcripts` (
 | `source` | `fetched` or `pasted` (`CHECK`) |
 | `transcript` | JSON `[{"t": seconds or null, "text": "…"}]` |
 
-- A line's `t` is the start in whole seconds, or `null` for a line with no time (shown without a seek button). A time is `m:ss` or `h:mm:ss` with ASCII digits, seconds and minutes under 60, at most `99:59:59` (`parse_time`, `format_time`; the cases are shared with the interface in `crates/core/tests/video_time_cases.json`).
+- A line's `t` is the start in whole seconds, or `null` for a line with no time (shown without a seek button). A time is `m:ss` or `h:mm:ss` with ASCII digits, seconds and minutes under 60, at most `99:59:59` (`parse_time`, `format_time`; the cases are shared with the interface in `testdata/video_time_cases.json`).
 - Limits, counted in characters after NFC: 1,000,000 in all, 20,000 lines, 2,000 in a line. Controls, direction overrides and line or paragraph separators are refused; CRLF becomes LF, a tab becomes a space, a BOM is dropped. `Db::set_video` writes the row (replacing the one of that note and video) in one `BEGIN IMMEDIATE` transaction, only for a note. `Db::video_of(item, video_id)` refuses a stored row whose id, language, source or title is not valid, whose transcript is over 8,000,000 bytes or title over 2,000 bytes (counted in bytes before the transcript is read), or whose lines break any rule above, so a profile file made elsewhere cannot reach the interface.
 - The table is part of the database schema. The MCP server never reads it.
 

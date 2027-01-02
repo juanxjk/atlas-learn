@@ -11,6 +11,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/spec
 
 - Development builds are now `Atlas Learn Dev`, with their own data and settings, and never use the installed app's.
 - From 0.1.1, you can check that a downloaded installer was built by this project, with `gh attestation verify`.
+- For contributors: the code is in a folder per feature and tests are in folders of their own ([where to find what](docs/architecture.md#folders)).
 
 ### Fixed
 

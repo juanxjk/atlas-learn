@@ -7,35 +7,38 @@
 )]
 
 pub mod agent;
-pub mod app_db;
-pub mod backup;
-pub mod challenges;
+/// What content looks like: the import format, its check, the export, the instructions for agents and the examples.
+pub mod content {
+    pub mod drawing;
+    pub mod export;
+    pub mod format;
+    pub mod import_check;
+    pub mod prompt;
+    pub mod seed;
+}
 pub mod db;
-pub mod drawing;
-pub mod exam;
-pub mod export;
-pub mod folders;
-pub mod format;
-pub mod highlight_cards;
-pub mod highlight_notes;
-pub mod highlights;
-pub mod import_check;
-pub mod learned;
+pub mod items;
 pub mod location;
-pub mod notes;
-pub mod profile_folder;
+/// What a note holds besides its text: highlights, their notes and cards, and videos.
+pub mod notes {
+    pub mod highlight_cards;
+    pub mod highlight_notes;
+    pub mod highlights;
+    pub mod video_notes;
+}
 pub mod profiles;
-pub mod prompt;
-pub mod restore;
-mod schema_check;
-pub mod seed;
 pub mod study;
 pub mod topics;
 pub mod trash;
 pub mod undo;
-pub mod video_notes;
 
+// The modules in folders, by the short names the rest of the code uses.
+pub use content::{drawing, export, format, import_check, prompt, seed};
 pub use db::{Db, ImportOptions, ImportReport};
+pub use notes::{highlight_cards, highlight_notes, highlights, video_notes};
+use profiles::schema_check;
+pub use profiles::{app_db, backup, folders, profile_folder, restore};
+pub use study::{challenges, exam, learned};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -133,61 +136,5 @@ impl Error {
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn error_code_is_stable_and_unique_for_every_variant() {
-        let errors = [
-            Error::Invalid(vec![]),
-            Error::MissingTopic {
-                path: "a/b".into(),
-                similar: vec![],
-            },
-            Error::ExistingKeys(vec![]),
-            Error::Rejected("x".into()),
-            Error::Io(std::io::Error::other("x")),
-            Error::Sql(rusqlite::Error::InvalidQuery),
-            Error::Json(serde_json::from_str::<u8>("x").unwrap_err()),
-            Error::Scheduling("x".into()),
-            Error::PromptOption("language"),
-            Error::Changed,
-            Error::Trashed,
-            Error::NewerFormat(2),
-            Error::NotJson {
-                line: 1,
-                column: 1,
-                copied_from_chat: false,
-            },
-            Error::NotJson {
-                line: 1,
-                column: 1,
-                copied_from_chat: true,
-            },
-        ];
-        let codes: Vec<_> = errors.iter().map(Error::code).collect();
-        let mut unique = codes.clone();
-        unique.sort_unstable();
-        unique.dedup();
-        assert_eq!(
-            unique.len(),
-            codes.len(),
-            "two errors share a code: {codes:?}"
-        );
-        assert!(
-            codes
-                .iter()
-                .all(|c| c.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_'))
-        );
-    }
-
-    #[test]
-    fn error_code_params_carry_what_the_message_needs() {
-        let missing = Error::MissingTopic {
-            path: "math/algebra".into(),
-            similar: vec![],
-        };
-        assert_eq!(missing.params(), vec![("path", "math/algebra".to_string())]);
-        assert!(Error::Invalid(vec![]).params().is_empty());
-    }
-}
+#[path = "../tests/unit/lib.rs"]
+mod tests;
