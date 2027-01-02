@@ -637,6 +637,30 @@ mod view_tests {
 
 #[cfg(test)]
 mod source_tests {
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    /// Every source file under `src`, by its path from there (with `/` on every system), up to its tests.
+    pub(super) fn sources() -> BTreeMap<String, String> {
+        fn read(folder: &Path, below: &str, found: &mut BTreeMap<String, String>) {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                let name = format!("{below}{}", path.file_name().unwrap().to_str().unwrap());
+                if path.is_dir() {
+                    read(&path, &format!("{name}/"), found);
+                } else {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    let code = text.split("#[cfg(test)]").next().unwrap();
+                    found.insert(name, code.to_string());
+                }
+            }
+        }
+        let mut found = BTreeMap::new();
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        read(&src, "", &mut found);
+        found
+    }
+
     /// How many times each file reads `items` itself, trashed rows included. A new read goes
     /// through `live_items`; if it must see the Trash, raise the number here and say why.
     const RAW_ITEMS: [(&str, usize); 5] = [
@@ -654,12 +678,11 @@ mod source_tests {
 
     #[test]
     fn items_are_read_through_the_view() {
-        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        for entry in std::fs::read_dir(src).unwrap() {
-            let path = entry.unwrap().path();
-            let name = path.file_name().unwrap().to_str().unwrap().to_string();
-            let text = std::fs::read_to_string(&path).unwrap();
-            let code = text.split("#[cfg(test)]").next().unwrap();
+        let sources = sources();
+        for (file, _) in RAW_ITEMS {
+            assert!(sources.contains_key(file), "{file} was not read");
+        }
+        for (name, code) in sources {
             let words: Vec<&str> = code.split_whitespace().collect();
             let raw = words
                 .windows(2)
@@ -681,6 +704,8 @@ mod source_tests {
 
 #[cfg(test)]
 mod topic_source_tests {
+    use super::source_tests::sources;
+
     /// How many times each file reads `topics` itself. A new read goes through `live_topics`.
     const RAW_TOPICS: [(&str, usize); 5] = [
         // Whether the library was ever used.
@@ -697,12 +722,11 @@ mod topic_source_tests {
 
     #[test]
     fn topics_are_read_through_the_view() {
-        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        for entry in std::fs::read_dir(src).unwrap() {
-            let path = entry.unwrap().path();
-            let name = path.file_name().unwrap().to_str().unwrap().to_string();
-            let text = std::fs::read_to_string(&path).unwrap();
-            let code = text.split("#[cfg(test)]").next().unwrap();
+        let sources = sources();
+        for (file, _) in RAW_TOPICS {
+            assert!(sources.contains_key(file), "{file} was not read");
+        }
+        for (name, code) in sources {
             let words: Vec<&str> = code.split_whitespace().collect();
             let raw = words
                 .windows(2)

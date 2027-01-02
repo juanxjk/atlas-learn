@@ -1,5 +1,7 @@
 //! A removed item's id is never given to another one.
 
+use std::path::{Path, PathBuf};
+
 use atlas_core::{Db, ImportOptions};
 
 const NOW: i64 = 1_800_000_000;
@@ -73,14 +75,30 @@ fn a_refused_import_and_a_check_leave_no_mark() {
     assert_eq!(ids(&db), vec![before[0], before[0] + 1]);
 }
 
+fn rust_files(folder: &Path, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            rust_files(&path, found);
+        } else {
+            found.push(path);
+        }
+    }
+}
+
 #[test]
 fn no_source_file_inserts_an_item_without_choosing_its_id() {
-    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    for entry in std::fs::read_dir(src).unwrap() {
-        let path = entry.unwrap().path();
+    let mut files = Vec::new();
+    rust_files(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut files,
+    );
+    let mut inserts = 0;
+    for path in files {
         let text = std::fs::read_to_string(&path).unwrap();
         let code = text.split("#[cfg(test)]").next().unwrap();
         for (at, _) in code.match_indices("INTO items") {
+            inserts += 1;
             assert!(
                 code[at..].starts_with("INTO items (id,"),
                 "{} inserts an item without next_item_id",
@@ -88,4 +106,5 @@ fn no_source_file_inserts_an_item_without_choosing_its_id() {
             );
         }
     }
+    assert!(inserts >= 3, "only {inserts} inserts were read");
 }
