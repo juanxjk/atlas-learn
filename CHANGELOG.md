@@ -7,6 +7,25 @@ and this project intends to follow [Semantic Versioning](https://semver.org/spec
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-01
+
+### Changed
+
+- Development builds are now `Atlas Learn Dev`, with their own data and settings, and never use the installed app's.
+- The installed app no longer keeps a profile, or saves a backup or exported study, in a development
+  build's data folder.
+- From 0.1.1, you can check that a downloaded installer was built by this project, with `gh attestation verify`.
+- For contributors: the code is in a folder per feature and tests are in folders of their own ([where to find what](docs/architecture.md#folders)).
+
+### Fixed
+
+- Ctrl+PageUp and Ctrl+PageDown in a code item keep working after the first switch.
+- Cmd+K or Ctrl+K opens the command picker while a highlight’s note panel is open; a typed note is saved.
+- Highlighting or erasing next to bold or italic text that starts or ends with punctuation is refused
+  less often; some cases, such as erasing only the bold words inside a longer highlight, still are.
+- Topic names are no longer cut to a letter in a small window; the row’s other buttons are in its “…” menu.
+- Deleting a topic and moving its content no longer says both that nothing is destroyed and that it cannot be undone.
+
 ## [0.1.0] - 2026-12-30
 
 The first release, a beta: expect bugs. Your data is kept, and each new release migrates data from older released versions.
@@ -40,5 +59,6 @@ The first release, a beta: expect bugs. Your data is kept, and each new release 
 - Unsigned installers for Linux (`.deb` and `.rpm`), Windows and macOS, with checksum files and install steps. So far the app has been tried only on macOS.
 - Free software under the GNU AGPL, version 3 or later, with the licenses of what it uses shown in Settings, About.
 
-[Unreleased]: https://github.com/juanxjk/atlas-learn/compare/v0.1.0...dev
+[Unreleased]: https://github.com/juanxjk/atlas-learn/compare/v0.1.1...dev
+[0.1.1]: https://github.com/juanxjk/atlas-learn/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/juanxjk/atlas-learn/releases/tag/v0.1.0

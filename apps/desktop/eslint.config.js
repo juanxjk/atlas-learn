@@ -3,7 +3,7 @@ import svelte from "eslint-plugin-svelte";
 import ts from "typescript-eslint";
 
 export default ts.config(
-  { ignores: ["dist/", "coverage/", "src-tauri/", "public/", "src/lib/examples/"] },
+  { ignores: ["dist/", "coverage/", "src-tauri/", "public/", "src/lib/code/examples/"] },
   // Registers the plugins and the parser for Svelte files; no preset rules are turned on by these two.
   ...svelte.configs.base,
   { plugins: { "@typescript-eslint": ts.plugin } },
@@ -20,16 +20,16 @@ export default ts.config(
     },
   },
   { files: ["**/*.ts"], languageOptions: { parser: ts.parser } },
-  // The type check reads only `src`, so unused code outside it is found here.
+  // The type check reads only `src` and `tests`, so unused code outside it is found here.
   { files: ["**/*.{js,mjs}"], rules: { "no-unused-vars": "error" } },
-  { files: ["vite*.ts"], rules: { "@typescript-eslint/no-unused-vars": "error" } },
+  { files: ["vite*.ts", "tests/vite/*.ts"], rules: { "@typescript-eslint/no-unused-vars": "error" } },
   { files: ["**/*.svelte"], languageOptions: { parserOptions: { parser: ts.parser } } },
   {
     // The rules that need types.
     files: ["**/*.{ts,svelte}"],
     languageOptions: {
       parserOptions: {
-        projectService: { allowDefaultProject: ["vite*.ts"] },
+        projectService: { allowDefaultProject: ["vite*.ts", "tests/vite/*.ts"] },
         tsconfigRootDir: import.meta.dirname,
         extraFileExtensions: [".svelte"],
       },

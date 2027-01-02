@@ -67,9 +67,20 @@ jobs:
         id: version
         shell: bash
         run: |
-          # M.m.p from VERSION, plus +<commit> unless this commit is tagged vM.m.p.
+          # M.m.p from VERSION, plus +<commit> unless this commit is tagged vM.m.p. Only a plain
+          # version gets the released identifier and folders (docs/development.md, "Version").
           version=$(node scripts/version.mjs print)
-          echo "ATLAS_BUILD_VERSION=$version" >> "$GITHUB_ENV"
+          if [[ $version == *+* ]]; then
+            if [[ $GITHUB_REF_TYPE == tag ]]; then
+              echo "::error::this tag builds $version, not a released version"
+              git status --porcelain
+              exit 1
+            fi
+            echo "ATLAS_BUILD_VERSION=$version" >> "$GITHUB_ENV"
+          else
+            echo "ATLAS_RELEASE=1" >> "$GITHUB_ENV"
+            echo "RELEASE_CONFIG=--config src-tauri/tauri.released.conf.json" >> "$GITHUB_ENV"
+          fi
           echo "full=$version" >> "$GITHUB_OUTPUT"
       - name: Build installers
         working-directory: apps/desktop
@@ -77,7 +88,7 @@ jobs:
         run: |
           node ../../scripts/version.mjs check
           pnpm install --frozen-lockfile
-          pnpm tauri build ${{ matrix.args }} -- --locked
+          pnpm tauri build $RELEASE_CONFIG ${{ matrix.args }} -- --locked
       - name: Collect the installers and their checksums
         shell: bash
         run: |
@@ -102,3 +113,28 @@ jobs:
           name: atlas-learn-${{ matrix.name }}-${{ steps.version.outputs.full }}
           if-no-files-found: error
           path: installers/*
+
+  # Signs the build provenance of the installers (README, "Download and install"). A job of its
+  # own, so the signing permissions never reach a job that runs project or dependency code: keep
+  # it free of checkout and run steps. Runs only when every selected build succeeded.
+  attest:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: atlas-learn-*
+          path: installers
+          merge-multiple: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          # The checksum files are not attested: verifying is per installer.
+          subject-path: |
+            installers/*.deb
+            installers/*.rpm
+            installers/*.msi
+            installers/*-setup.exe
+            installers/*.dmg

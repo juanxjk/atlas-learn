@@ -13,8 +13,10 @@ Stack: Rust, Tauri 2, SQLite, Svelte and an MCP server for AI agents.
 - Network code lives only in `github` and `video`, so `core` and the MCP server have none
 - `crates/archive`: zip files (the checks every zip passes, and the zip form of a profile backup); no network code, and not used by `core` or the MCP server
 - `crates/runner`: restricted Lua and JavaScript, run in a child process; it also judges coding challenges
-- `apps/desktop`: Svelte interface and the Tauri app in `src-tauri`
-- `prompts/agent/*.txt` and `prompts/challenge.txt`: the instructions for AI agents, put together by `crates/core/src/prompt.rs`; they must stay in step with the import format
+- `apps/desktop`: Svelte interface (`src/lib`, a folder per feature) and the Tauri app in `src-tauri` (`src/commands`, a file per area)
+- Tests are never beside the code: `apps/desktop/tests`, `crates/<crate>/tests`, with tests of private Rust code in `tests/unit`, and cases both languages share in `testdata` (`create-test`)
+- Where to find what: `docs/architecture.md`, "Folders"
+- `prompts/agent/*.txt` and `prompts/challenge.txt`: the instructions for AI agents, put together by `crates/core/src/content/prompt.rs`; they must stay in step with the import format
 
 ## Toolchain and checks
 
@@ -23,7 +25,8 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - Frontend, in `apps/desktop`: `pnpm format:check` (`pnpm format` fixes), `pnpm lint`, `pnpm knip`, `pnpm check`, `pnpm test`, `pnpm build` (build before compiling the app)
 - Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
 - Dependencies: `cargo audit` and, in `apps/desktop`, `pnpm audit`; `cargo machete` by hand after removing code or changing dependencies (`docs/development.md`, "Code checks")
-- Run the app: `pnpm tauri dev`. Set `ATLAS_LEARN_DB` to a temporary file to keep your own data out of it (see `run-app` below).
+- Run the app: `pnpm tauri dev`. It keeps its data in the checkout's `.dev-data/` (see `run-app` below).
+- Development builds must never share a default location with the released app: anything new that is kept per user goes through `crates/core/src/location.rs` (`docs/development.md`).
 
 ## Version
 
@@ -59,7 +62,7 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 
 - Update `CHANGELOG.md` with every change users or contributors would notice, in the same piece of work. Follow [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/): newest first, under `[Unreleased]`, grouped as `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`.
 - Each changelog entry is 1 to 2 lines at most, written for users, not a copy of commit messages.
-- `ROADMAP.md` is the public checklist of important features, the ones that matter to people using the app: no cleanup, sweeps, chores, CI, tooling or refactors. In the same piece of work, tick a box when a feature reaches `dev` and add new feature tasks when they are agreed. Keep it non-technical, with no private plans or local branch names. Internal tasks are filed on the `backlog` branch (`worktrees/backlog/backlog/`), not there.
+- `ROADMAP.md` is the public checklist of important features, the ones that matter to people using the app: no cleanup, sweeps, chores, CI, tooling or refactors. In the same piece of work, tick a box when a feature reaches `dev` and add new feature tasks when they are agreed. After a release is published, remove the completed items it contains (`CHANGELOG.md` records them; `release`). Keep it non-technical, with no private plans or local branch names. Internal tasks are filed on the `backlog` branch (`worktrees/backlog/backlog/`), not there.
 - Scripts run only when the user asks, through `crates/runner`: never on import, preview, drill or exam load, and never with the system's own interpreters. Do not give scripts file, network, process or database functions.
 - Challenge tests are data, never code. Expected values are never sent to the process that runs the solution: results are compared in the app. Code from a challenge that did not ship with the app runs only after the user says they read it. The one exception, decided by the user: a restored backup or added profile folder is trusted like the user's own, with a warning.
 - Be careful with licenses. Anything that enters the repository or ships in the app (a crate, a package, a font, an icon, an image, copied code, seed or challenge content, a doc excerpt) needs a license read from its own source, never from memory or a registry summary. Permissive licenses (MIT, Apache-2.0, BSD, ISC, Zlib, Unlicense, CC0, CDLA-Permissive, and OFL for fonts) are fine. Stop and ask the user before adding anything copyleft or restricted (GPL, AGPL, LGPL, MPL, EUPL, CC-BY-SA, SSPL, BUSL, non-commercial or no-derivatives terms), with no license, or whose license you could not verify. One case needs no prior approval: copyleft whose copyright holders' official linking exception, read at its source, removes the copyleft duties for the way we use it. Record it under "Accepted copyleft" in `docs/licenses.md` and say so in your report. An exception for compiled or linked output does not cover copying source into the repository. Do not copy code or text from a project whose license you have not checked. Keep attribution and license files, and after changing dependencies or assets run `pnpm licenses:gen` and update `licenses.extra.json` for bundled assets. The project's own license is `AGPL-3.0-or-later` (`LICENSE`, with the copyright notice in `NOTICE`): do not change it, add a CLA or add license exceptions without the user.
@@ -70,6 +73,15 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - The app calls no AI provider. Agents connect to it.
 - All content, from any source, passes the same validation.
 - Every new feature keeps the import instructions for AI agents (`prompts/`) and the MCP server in sync, in the same piece of work: if agents could or should use it when creating content, tell them how and support it through MCP, or say in `docs/mcp.md` why not (see the `contract-sync` skill).
+
+## Comments
+
+- Comment what the code cannot say: why, a limit or unit, a guarantee, a security reason, a trap. Do not restate the code, and leave no commented-out code.
+- Describe how things are now: no history ("no longer", "any more"), and nothing a reader of `dev` cannot open, such as a plan, its case numbers or a task.
+- A stale comment is a bug. A change in behavior includes searching for the comments elsewhere that describe it. Avoid counts and lists that will grow; name the constant, function or doc instead. If a comment and the code disagree, find out which is right before editing either.
+- Rust: `//!` says what a file is for and what it guarantees; `///` where the name and signature are not enough; `SAFETY:` on every `unsafe`.
+- TypeScript: `/** */` on an export under the same test, without repeating its types.
+- Svelte: the component's purpose at the top of the script, notes on props in the props type, and comments in markup only to say why.
 
 ## Commits
 

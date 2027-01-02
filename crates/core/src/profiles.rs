@@ -8,6 +8,13 @@
 //! development builds (`<name>`, `<name>.profiles.json`, `<name>.profile-<id>.db`) are only looked
 //! for, to say that they are not read. No file name comes from text the user typed.
 
+pub mod app_db;
+pub mod backup;
+pub mod folders;
+pub mod profile_folder;
+pub mod restore;
+pub(crate) mod schema_check;
+
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,9 +23,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
-use crate::app_db::{self, AppDb, Row};
+use crate::app_db::{AppDb, Row};
 use crate::db::{OLDEST_SCHEMA_VERSION, SCHEMA_VERSION};
-use crate::profile_folder::{self, Manifest};
+use crate::location::Channel;
+use crate::profile_folder::Manifest;
 use crate::{Db, Error, Result, format};
 
 pub const DEFAULT_ID: &str = "default";
@@ -61,6 +69,8 @@ pub struct Profiles {
     name: String,
     app_path: PathBuf,
     pub(crate) root: PathBuf,
+    /// The kind of build asking, when chosen folders are to be checked against it.
+    channel: Option<Channel>,
 }
 
 /// What the interface needs to show the profiles.
@@ -74,7 +84,7 @@ pub struct ProfileList {
     /// The folder where a new profile is kept when the user picks none. A folder for the profile is made inside.
     pub root: String,
     pub profiles: Vec<Profile>,
-    /// Why the default profile is not the one open, or what the first start could not move.
+    /// Why the default profile is not the one open, or what the first start has to say.
     pub warning: Option<String>,
 }
 
@@ -108,16 +118,16 @@ pub struct ProfileStats {
 /// Said once, on a first start beside the loose files of a development build.
 const DEVELOPMENT_FILES: &str = "Files made by a development version from before the first release were left where they are and not imported.";
 
-/// The first start's notice and what could not be opened, as one text, or nothing.
 /// The agents' switches a profile gets when it is listed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Agents {
-    /// Reading on and writing off, as for any profile made now.
+    /// Reading on and writing off, as for any new profile.
     ReadOnly,
     /// Neither, until the user allows it. Used by restoring a backup.
     Neither,
 }
 
+/// The first start's notice and what could not be opened, as one text, or nothing.
 fn join(notice: Option<String>, problems: Vec<String>) -> Option<String> {
     let all: Vec<String> = notice.into_iter().chain(problems).collect();
     (!all.is_empty()).then(|| all.join("\n"))
@@ -599,6 +609,17 @@ impl Profiles {
         })
     }
 
+    /// Refuses chosen folders that hold the data of the other kind of build (see `location`).
+    pub fn for_channel(mut self, channel: Channel) -> Self {
+        self.channel = Some(channel);
+        self
+    }
+
+    pub(crate) fn refuse_other_channel(&self, folder: &Path) -> Result<()> {
+        self.channel
+            .map_or(Ok(()), |channel| channel.refuse_other(folder))
+    }
+
     /// `main` is normally `db::default_path()`. It names the files
     /// beside it; nothing is read or written until the profiles are first used.
     pub fn new(main: PathBuf) -> Result<Self> {
@@ -618,6 +639,7 @@ impl Profiles {
             root: main.with_file_name(format!("{stem}.profiles")),
             main,
             name,
+            channel: None,
         })
     }
 
@@ -861,7 +883,8 @@ impl Profiles {
             fs::create_dir_all(&own)?;
             return fs::canonicalize(own).map_err(Error::from);
         };
-        let target = crate::folders::validate_folder(chosen)?;
+        let target =
+            crate::folders::validate_folder_unless(chosen, |f| self.refuse_other_channel(f))?;
         let listed: Vec<(String, PathBuf)> = registry
             .profiles
             .iter()
@@ -1101,7 +1124,8 @@ impl Profiles {
     /// profile already; anything else in it is left alone.
     pub fn create_in(&self, name: &str, folder: &Path) -> Result<Profile> {
         let name = valid_name(name)?;
-        let target = crate::folders::validate_folder(folder)?;
+        let target =
+            crate::folders::validate_folder_unless(folder, |f| self.refuse_other_channel(f))?;
         let mut app = self.app()?;
         let id = self.fresh_id(&app.list()?);
         let own = target.to_string_lossy().into_owned();
@@ -1170,7 +1194,8 @@ impl Profiles {
     /// share an identity. A profile that was kept in the app's own place and then removed from the
     /// list is listed there again.
     pub fn add_folder(&self, folder: &Path) -> Result<Profile> {
-        let target = crate::folders::validate_folder(folder)?;
+        let target =
+            crate::folders::validate_folder_unless(folder, |f| self.refuse_other_channel(f))?;
         let found = profile_folder::check_foreign(&target)?;
         let mut app = self.app()?;
         let own = target.to_string_lossy().into_owned();
@@ -1486,94 +1511,5 @@ fn check_free(rows: &[Row], name: &str, except: Option<&str>) -> Result<()> {
 }
 
 #[cfg(test)]
-mod resolve_profile {
-    use super::*;
-
-    fn store(label: &str) -> (Profiles, PathBuf) {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!("atlas-resolve-{label}-{nanos}"));
-        fs::create_dir_all(&dir).unwrap();
-        (Profiles::new(dir.join("dev.db")).unwrap(), dir)
-    }
-
-    #[test]
-    fn a_missing_or_unprepared_app_database_is_refused_and_not_created() {
-        let (store, dir) = store("missing");
-        assert!(store.resolve_shared(None).is_err());
-        assert!(!store.app_path.exists());
-        // An app database the app has not finished setting up.
-        drop(AppDb::open(&store.app_path).unwrap());
-        let error = store.resolve_shared(None).unwrap_err().to_string();
-        assert!(
-            error.contains("Open Atlas Learn once") || error.contains("open Atlas Learn once"),
-            "{error}"
-        );
-        fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn it_finds_the_default_and_other_profiles_without_writing() {
-        let (store, dir) = store("find");
-        let session = Session::start(Profiles::new(dir.join("dev.db")).unwrap(), 100).unwrap();
-        let other = session.create("Other").unwrap();
-        drop(session);
-        let before = fs::read(&store.app_path).unwrap();
-
-        let default = store.resolve_shared(None).unwrap();
-        assert_eq!(default.id, DEFAULT_ID);
-        assert!(default.db.is_file());
-        let found = store.resolve_shared(Some(&other)).unwrap();
-        assert_eq!(found.name, "Other");
-        assert!(store.resolve_shared(Some("0000000000000000")).is_err());
-        assert_eq!(fs::read(&store.app_path).unwrap(), before);
-        fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_linked_database_is_not_served() {
-        let (store, dir) = store("link");
-        let session = Session::start(Profiles::new(dir.join("dev.db")).unwrap(), 100).unwrap();
-        let other = session.create("Other").unwrap();
-        drop(session);
-        let db = profile_folder::db_path(&store.root.join(&other));
-        let real = dir.join("elsewhere.db");
-        fs::rename(&db, &real).unwrap();
-        std::os::unix::fs::symlink(&real, &db).unwrap();
-        assert!(store.resolve_shared(Some(&other)).is_err());
-        fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn an_unsafe_stored_folder_or_a_foreign_manifest_is_refused() {
-        let (store, dir) = store("unsafe");
-        let session = Session::start(Profiles::new(dir.join("dev.db")).unwrap(), 100).unwrap();
-        let other = session.create("Other").unwrap();
-        drop(session);
-        let conn = Connection::open(&store.app_path).unwrap();
-        conn.execute(
-            "UPDATE profile SET folder = 'relative/path' WHERE id = ?1",
-            [&other],
-        )
-        .unwrap();
-        drop(conn);
-        assert!(store.resolve_shared(Some(&other)).is_err());
-
-        let conn = Connection::open(&store.app_path).unwrap();
-        conn.execute("UPDATE profile SET folder = NULL WHERE id = ?1", [&other])
-            .unwrap();
-        drop(conn);
-        let folder = store.root.join(&other);
-        fs::write(
-            folder.join(profile_folder::MANIFEST_FILE),
-            r#"{"version":1,"id":"default","name":"x"}"#,
-        )
-        .unwrap();
-        let error = store.resolve_shared(Some(&other)).unwrap_err().to_string();
-        assert!(error.contains("another profile"), "{error}");
-        fs::remove_dir_all(dir).unwrap();
-    }
-}
+#[path = "../tests/unit/profiles/resolve_profile.rs"]
+mod resolve_profile;

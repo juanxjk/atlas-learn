@@ -62,7 +62,7 @@ fn sandbox_globals_match_the_editor_file() {
 
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../apps/desktop/src/lib/sandboxGlobals.json"
+        "/../../apps/desktop/src/lib/code/sandboxGlobals.json"
     );
     if std::env::var_os("UPDATE_SANDBOX_GLOBALS").is_some() {
         std::fs::write(path, &text).unwrap();

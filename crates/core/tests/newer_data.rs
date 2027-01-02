@@ -242,7 +242,8 @@ fn a_newer_manifest_is_never_written_over() {
 #[test]
 fn a_rebuilt_list_does_not_replace_a_newer_profile_with_an_older_copy() {
     let folder = Folder::new();
-    // An old layout database, which the first start copies into the default profile's folder.
+    // A loose database of a development build, which is not read: the first start makes the
+    // default profile in its own folder.
     drop(Db::open(&folder.0.join("atlas.db")).unwrap());
     let store = Profiles::new(folder.0.join("atlas.db")).unwrap();
     drop(Session::start(store.clone(), NOW).unwrap());

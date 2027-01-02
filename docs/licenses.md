@@ -6,14 +6,14 @@ The About tab of Settings lists what the app is built from, grouped by license, 
 
 ## Where the list and the texts come from
 
-`apps/desktop/scripts/licenses.mjs` (run `pnpm licenses:gen` in `apps/desktop`) writes `src/lib/licenses.generated.json` (the list) and `src/lib/licenses.texts.generated.txt` (the texts). It reads `pnpm licenses list --prod --json`, `cargo metadata --locked` and the files of the installed packages, so it uses local files only and never the network.
+`apps/desktop/scripts/licenses.mjs` (run `pnpm licenses:gen` in `apps/desktop`) writes `src/lib/settings/licenses.generated.json` (the list) and `src/lib/settings/licenses.texts.generated.txt` (the texts). It reads `pnpm licenses list --prod --json`, `cargo metadata --locked` and the files of the installed packages, so it uses local files only and never the network.
 
 - npm: production dependencies only. Dev tools are not shipped.
 - Rust: normal and build dependencies of the app crate. This includes crates used only on other operating systems, and not the project's own crates.
 - A package's own license and notice files are used. For one that ships none, or only a pointer to its license (`crc-32`), the text is kept in `apps/desktop/licenses/`; `sources.json` there says which packages each file covers and where it was read. The generator fails when a text is missing.
 - `is-reference` and `locate-character` publish no license text anywhere, only the word "MIT"; the standard MIT text is used and says so.
-- `src/lib/licenses.overrides.json` fixes a package whose metadata has no license, naming where the real one was read. Today: `khroma`.
-- `src/lib/licenses.extra.json` is kept by hand for what is not a package: the bundled fonts, C code compiled into the app (Lua, QuickJS, SQLite), code built into Excalidraw (HarfBuzz, WOFF2 and its wrappers), the Rust standard library and what comes inside it (below), and the Tauri GStreamer plugin in the Linux packages (below). Each entry names its text files and has a `verified` flag.
+- `src/lib/settings/licenses.overrides.json` fixes a package whose metadata has no license, naming where the real one was read. Today: `khroma`.
+- `src/lib/settings/licenses.extra.json` is kept by hand for what is not a package: the bundled fonts, C code compiled into the app (Lua, QuickJS, SQLite), code built into Excalidraw (HarfBuzz, WOFF2 and its wrappers), the Rust standard library and what comes inside it (below), and the Tauri GStreamer plugin in the Linux packages (below). Each entry names its text files and has a `verified` flag.
 - Generated list fields are cut to 200 characters and stripped of control and direction-changing characters.
 
 ## The Rust standard library

@@ -5,7 +5,7 @@ description: Write or change a Svelte 5 component in the Atlas Learn desktop app
 
 # Create a component
 
-Components live in `apps/desktop/src/lib/` (PascalCase `.svelte`) and are mounted from `App.svelte`. Logic that can be tested without the DOM goes in a plain `.ts` module beside them (as `toolbar.ts` and `languages.ts`), see `create-test`.
+Components live in the folder of their feature in `apps/desktop/src/lib/` (PascalCase `.svelte`; the folders are in `docs/architecture.md`) and are mounted from `App.svelte` or `shell/Workspace.svelte`. A piece several features use goes in `ui/`; neither `ui/` nor the files at the root of `lib/` import from a feature folder, and folders never import each other in a circle. Logic that can be tested without the DOM goes in a plain `.ts` module beside them (as `notes/toolbar.ts` and `notes/languages.ts`), with its test in `apps/desktop/tests/` (see `create-test`).
 
 ## Svelte 5 runes only
 

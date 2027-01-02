@@ -130,6 +130,8 @@ const REJECTED: [RegExp, Key][] = [
   [/^that is not a folder$/, "rejected.folderNotDir"],
   [/^the folder is inside the program's own folder$/, "rejected.folderInProgram"],
   [/^the folder is not writable$/, "rejected.folderNotWritable"],
+  [/^that folder holds the data of a development version$/, "rejected.folderDevelopment"],
+  [/^that folder holds the data of the released app$/, "rejected.folderReleased"],
   [/^(?<name>.+) is not a readable Atlas Learn database$/, "rejected.dbUnreadable"],
   [/^(?<name>.+) was written by a newer version of the app$/, "rejected.dbNewer"],
   [/^that folder already holds Atlas Learn data, so nothing was moved$/, "rejected.folderHasData"],

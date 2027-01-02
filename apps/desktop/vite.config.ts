@@ -2,6 +2,7 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { excalidrawAssets } from "./vite.excalidraw";
 
@@ -28,7 +29,11 @@ export default defineConfig({
   plugins: [...(process.env.VITEST ? [rawComponents] : []), tailwindcss(), svelte(), excalidrawAssets()],
   clearScreen: false,
   // Component tests mount Svelte in jsdom, which needs the browser build of Svelte. Builds are unchanged.
-  resolve: process.env.VITEST ? { conditions: ["browser"] } : {},
+  resolve: {
+    ...(process.env.VITEST ? { conditions: ["browser"] } : {}),
+    // How the tests, in folders of their own, name the code. The code itself uses relative paths.
+    alias: { $lib: fileURLToPath(new URL("./src/lib", import.meta.url)) },
+  },
   server: { port: 1420, strictPort: true },
   // Keep fonts as files, so the content security policy needs no data: URLs.
   build: { assetsInlineLimit: 0 },

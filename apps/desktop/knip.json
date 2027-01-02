@@ -4,7 +4,7 @@
     "scripts/licenses.mjs!",
     "vite.excalidraw.ts!",
     "vite.fonts.ts!",
-    "src/lib/docsCheck.ts!",
-    "src/lib/help/content.ts!"
+    "tests/docsCheck.ts!",
+    "tests/help/content.ts!"
   ]
 }

@@ -37,11 +37,11 @@ if (args.length > 1 || args.some((a) => a !== "--frontend" && a !== "--rust")) {
 }
 
 const FRONTEND_INCLUDE = "src/**/*.{ts,svelte}";
-const FRONTEND_EXCLUDE = ["src/**/*.test.ts", "src/**/*.d.ts", "src/lib/i18n/{en,es,pt-BR}.ts"];
-const FRONTEND_EXCLUDED = /(\.test\.ts|\.d\.ts|\/src\/lib\/i18n\/(en|es|pt-BR)\.ts)$/;
+const FRONTEND_EXCLUDE = ["src/**/*.d.ts", "src/lib/i18n/{en,es,pt-BR}.ts"];
+const FRONTEND_EXCLUDED = /(\.d\.ts|\/src\/lib\/i18n\/(en|es|pt-BR)\.ts)$/;
 
 const EXCLUDED = [
-  "Frontend: tests (`*.test.ts`), type declarations (`*.d.ts`) and the dictionaries `src/lib/i18n/{en,es,pt-BR}.ts`.",
+  "Frontend: tests (`apps/desktop/tests`), type declarations (`*.d.ts`) and the dictionaries `src/lib/i18n/{en,es,pt-BR}.ts`.",
   "Frontend: everything that is not `.ts` or `.svelte` (CSS, JSON including the generated license list, help articles, example programs) and everything outside `apps/desktop/src` (Vite and build scripts).",
   "Rust: `tests/`, `examples/`, `build.rs`, dependencies and code generated into the target directory.",
 ];
@@ -241,7 +241,8 @@ async function rust() {
   }
   const members = JSON.parse(metadata).packages.map((p) => dirname(p.manifest_path));
   const sources = members.flatMap((dir) => walk(join(dir, "src"), (p) => p.endsWith(".rs")));
-  const inline = sources.filter((p) => /#\[cfg\((all\()?test\b/.test(readFileSync(p, "utf8"))).length;
+  // A test module in a file of its own, under `tests/`, is named by a `#[path]` and does not count.
+  const inline = sources.filter((p) => /#\[cfg\((all\()?test\b.*\n(?!#\[path)/.test(readFileSync(p, "utf8"))).length;
   return {
     title: "Rust (crates/* and src-tauri)",
     columns: ["Regions", "Functions"],

@@ -67,7 +67,8 @@ const JS_FORBIDDEN: &[&str] = &[
 ];
 
 fn root() -> PathBuf {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop/src/lib/examples");
+    let root =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop/src/lib/code/examples");
     assert!(
         root.is_dir(),
         "example folder not found: {}",

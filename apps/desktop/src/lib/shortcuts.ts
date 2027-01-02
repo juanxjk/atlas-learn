@@ -17,7 +17,11 @@ export type Surroundings = {
 
 const FIELDS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor';
 const CONTROLS = 'button, a[href], summary, [role="button"], [tabindex]:not([tabindex="-1"])';
-const OVERLAYS = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], .menu, .phrase-toolbar';
+const WINDOWS = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], .menu';
+const OVERLAYS = `${WINDOWS}, .phrase-toolbar`;
+
+/** A dialog or menu is in front, so the command picker stays shut. A highlight's bar or note panel is not one. */
+export const pickerBlocked = (page: Document = document) => !!page.querySelector(WINDOWS);
 
 export function surroundings(target: EventTarget | null, page: Document = document): Surroundings {
   const element = target instanceof Element ? target : null;

@@ -92,11 +92,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-The first run compiles the Rust side and takes a few minutes. After that the interface reloads as you edit it, and Rust changes rebuild and restart the app. To keep your own data out of it, point `ATLAS_LEARN_DB` at a temporary file:
-
-```sh
-ATLAS_LEARN_DB=/tmp/atlas-learn.db pnpm tauri dev
-```
+The first run compiles the Rust side and takes a few minutes. After that the interface reloads as you edit it, and Rust changes rebuild and restart the app. It keeps its data in `.dev-data/` in your copy of the project, apart from the installed app.
 
 ### Build
 
@@ -109,6 +105,8 @@ pnpm tauri build
 ```
 
 This builds the interface and the Rust code, then packages an installer for the system you are on. You'll find it under `target/release/bundle/` at the repository root. Installers are unsigned.
+
+A build made this way is **Atlas Learn Dev**, which keeps its own data. To build the released app, check out the tag of a version (`vM.m.p`), change nothing and run `pnpm tauri build --config src-tauri/tauri.released.conf.json`.
 
 Installers for Linux, Windows and macOS can also be built on GitHub: open Actions, choose **build**, then **Run workflow**.
 

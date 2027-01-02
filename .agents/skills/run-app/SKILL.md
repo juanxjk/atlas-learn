@@ -5,7 +5,7 @@ description: Start, restart or move the running Atlas Learn desktop app during d
 
 # Run the app
 
-While the app is running, keep it up to date: run `pnpm tauri dev` from the worktree being changed, with `ATLAS_LEARN_DB` pointing at a temporary file, so the interface hot reloads and Rust changes rebuild and restart it. If work moves to another worktree, restart it from there, keeping the same `ATLAS_LEARN_DB`. After a change, confirm the running app picked it up and report build errors.
+While the app is running, keep it up to date: run `pnpm tauri dev` from the worktree being changed, so the interface hot reloads and Rust changes rebuild and restart it. If work moves to another worktree, restart it from there. After a change, confirm the running app picked it up and report build errors.
 
 ## 1. Find what is already running
 
@@ -15,11 +15,13 @@ Only one dev server fits: Vite uses port 1420 with `strictPort`, so a second `pn
 - The database in use: `ps -wwE -p <app pid> | tr ' ' '\n' | grep ATLAS_LEARN_DB` (macOS) or `lsof -p <app pid> | grep '\.db'`.
 - If it belongs to another agent or the user and is not from your worktree, do not stop it. Ask first.
 
-## 2. Pick the database
+## 2. Know which data it uses
 
-- Use a temporary file, for example `ATLAS_LEARN_DB=<temp dir>/atlas-dev.db`. Reuse the same path for every restart and when moving between worktrees, so test data survives. If one is already in use, keep it.
-- Without `ATLAS_LEARN_DB` the app opens the real one (`atlas-learn/atlas.db` in the system data folder, see `default_path` in `crates/core/src/db.rs`). Never do that silently; say so if it ever happens.
-- A new, empty file is seeded with the example studies on first start.
+- A development run keeps its data in `.dev-data/` at the root of the checkout or worktree it runs from, laid out like a home folder, and never in the released app's folders (`docs/development.md`, "Released and development builds"). Each worktree has its own, deleted with the worktree.
+- To take test data along to another worktree, point both at one file with `ATLAS_LEARN_DB=<temp dir>/atlas-dev.db`, or copy `.dev-data/` while neither app runs. If a running app already uses `ATLAS_LEARN_DB`, keep it.
+- A checkout from before this layout opens the released app's data without `ATLAS_LEARN_DB`: check that `crates/core/src/location.rs` is there, and set the variable if it is not.
+- A new database is seeded with the example studies on first start.
+- Never share a target directory between checkouts (no `CARGO_TARGET_DIR` pointing at another's `target/`): the build can run the other checkout's code and paths.
 - A database from a newer schema is refused at start (see `change-database-schema`).
 
 ## 3. Start it
@@ -27,20 +29,20 @@ Only one dev server fits: Vite uses port 1420 with `strictPort`, so a second `pn
 From `apps/desktop` of the worktree being changed, after `pnpm install` if `node_modules` is missing:
 
 ```sh
-ATLAS_LEARN_DB=<temp dir>/atlas-dev.db pnpm tauri dev > <temp dir>/tauri-dev.log 2>&1
+pnpm tauri dev > <temp dir>/tauri-dev.log 2>&1
 ```
 
 Run it in the background. Svelte and CSS changes hot reload; Rust changes rebuild and restart the app (in-memory state such as the current screen is lost, data stays).
 
-**An alternative app for a branch.** When asked to run an alternative app for a specific branch, the person only wants to know which branch the app came from, and to run it beside the others. Start it from that branch's worktree, on its own port and with its own copy of the database, and leave every other running app alone:
+**An alternative app for a branch.** When asked to run an alternative app for a specific branch, the person only wants to know which branch the app came from, and to run it beside the others. Start it from that branch's worktree, on its own port (its worktree already has its own data), and leave every other running app alone:
 
 ```sh
-ATLAS_LEARN_DB=<temp dir>/<branch>/atlas-dev.db pnpm tauri dev --config '{"build":{"devUrl":"http://localhost:<free port>","beforeDevCommand":"pnpm exec vite --port <free port>"}}'
+pnpm tauri dev --config '{"build":{"devUrl":"http://localhost:<free port>","beforeDevCommand":"pnpm exec vite --port <free port>"}}'
 ```
 
 Check the port is free first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`). Say in the reply which branch, worktree and port it runs from. A development build also names its branch in the window title, with "not committed" while tracked files have changes (`docs/development.md`); nothing else is needed to identify it.
 
-To move to another worktree: stop the old one (only if it is yours or you were told to), then start from the new worktree with the same `ATLAS_LEARN_DB`.
+To move to another worktree: stop the old one (only if it is yours or you were told to), then start from the new worktree.
 
 ## 4. Check the log
 

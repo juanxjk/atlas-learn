@@ -1,6 +1,6 @@
 //! Development builds only: the window title says which branch the app was started from and whether
 //! it has changes that are not committed, so several running copies are easy to tell apart. It reads
-//! the repository the app was compiled from with the `git` program, every few seconds, and changes
+//! the checkout the app runs from with the `git` program, every few seconds, and changes
 //! nothing. A release build has none of this.
 
 use std::path::Path;
@@ -51,7 +51,9 @@ fn current(repo: &Path) -> Option<String> {
 
 /// Keeps the main window's title in step with the branch, until the app ends.
 pub fn follow(app: AppHandle) {
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let Some(repo) = atlas_core::location::checkout() else {
+        return;
+    };
     let mut shown = String::new();
     loop {
         if let Some(next) = current(&repo)
@@ -66,22 +68,5 @@ pub fn follow(app: AppHandle) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_title_names_the_branch_and_uncommitted_changes() {
-        assert_eq!(title("feat/x", false), "Atlas Learn — feat/x");
-        assert_eq!(
-            title("feat/x", true),
-            "Atlas Learn — feat/x · not committed"
-        );
-    }
-
-    #[test]
-    fn a_folder_that_is_not_a_repository_has_no_title() {
-        let dir = std::env::temp_dir().join("atlas-dev-title-none");
-        std::fs::create_dir_all(&dir).unwrap();
-        assert_eq!(current(&dir), None);
-    }
-}
+#[path = "../tests/unit/dev_title.rs"]
+mod tests;

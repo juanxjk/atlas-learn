@@ -1,6 +1,6 @@
-//! The transcript of a video in a note. The network is used only by the one command that fetches, only when the
-//! person pressed the Transcript button of a video, and never while the database or the session is locked: the
-//! fetch comes first, the write after. One fetch runs at a time.
+//! What a video in a note asks of its site: the transcript, when the person presses Transcript, and the preview
+//! (title and picture), which the interface asks for by itself unless previews are off. Neither request is made
+//! while the database or the session is locked: a transcript is fetched first and written after, one at a time.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -99,7 +99,7 @@ pub struct VideoPreview {
     embed: Option<String>,
 }
 
-/// The title and picture of a video (`site` is `youtube`, `vimeo`, `dailymotion` or `rumble`), from that site; nothing is
+/// The title and picture of a video, from its site (`site` is a name that `Site::parse` reads); nothing is
 /// stored. Only the video id (and an unlisted Vimeo video's hash) is sent. The interface asks for this by itself when
 /// the person has not turned previews off in Settings.
 pub fn preview(site: &str, video_id: &str, hash: Option<&str>) -> Reply<VideoPreview> {
@@ -120,36 +120,5 @@ pub fn preview(site: &str, video_id: &str, hash: Option<&str>) -> Reply<VideoPre
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_one_fetch_runs_at_a_time_and_a_finished_one_makes_room() {
-        let fetching = Fetching::default();
-        let first = fetching.start().unwrap();
-        assert_eq!(fetching.start().err().map(|f| f.code), Some("video_busy"));
-        drop(first);
-        let again = fetching.start();
-        assert!(again.is_ok());
-        assert_eq!(fetching.start().err().map(|f| f.code), Some("video_busy"));
-    }
-
-    #[test]
-    fn a_video_id_that_is_not_one_is_refused_before_anything_is_asked() {
-        let app = App(Err("none".into()));
-        let flight = Fetching::default();
-        for bad in ["", "short", "abc?list=PL", "has space!"] {
-            let refused = transcript(&app, &flight, "p", 1, bad, None).err();
-            assert_eq!(refused.map(|f| f.code), Some("rejected"), "{bad:?}");
-        }
-    }
-
-    #[test]
-    fn link_and_fetch_failures_carry_their_stable_codes() {
-        let link: Failure = LinkError::NotYoutube.into();
-        assert_eq!(link.code, "video_link_not_youtube");
-        let fetch: Failure = FetchError::NoCaptions.into();
-        assert_eq!(fetch.code, "video_no_captions");
-        assert!(!fetch.message.is_empty());
-    }
-}
+#[path = "../tests/unit/video.rs"]
+mod tests;
