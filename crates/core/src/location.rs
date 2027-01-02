@@ -2,8 +2,8 @@
 //! own name. A development build run from a checkout keeps everything in `<checkout>/.dev-data/`,
 //! laid out as under the home folder; one without a checkout uses `atlas-learn-dev`.
 //!
-//! The path of the checkout is compiled into debug builds only, so an optimized build, which is what
-//! installers are made of, carries none.
+//! Only debug builds look for a checkout, and only they have its path compiled in, so an optimized
+//! build, which is what installers are made of, carries none.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -63,17 +63,41 @@ impl Channel {
     }
 }
 
-/// The checkout this debug build was made from, while it is still there. A copy of the program on
-/// another computer finds none, and must not create the folders.
-fn checkout() -> Option<PathBuf> {
+/// The checkout this debug build runs from, if any. A copy of the program on another computer finds
+/// none, and must not create the folders. Always `None` in an optimized build.
+pub fn checkout() -> Option<PathBuf> {
     #[cfg(debug_assertions)]
     {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent()?.parent()?;
-        (root.join("Cargo.toml").is_file() && root.join("crates/core/Cargo.toml").is_file())
-            .then(|| root.to_path_buf())
+        find_checkout(
+            std::env::var_os("CARGO_MANIFEST_DIR").map(PathBuf::from),
+            std::env::current_exe().ok(),
+            Path::new(env!("CARGO_MANIFEST_DIR")),
+        )
     }
     #[cfg(not(debug_assertions))]
     None
+}
+
+/// The path compiled in can be another checkout's, because Cargo reuses code between checkouts that
+/// share a target directory. So it comes last, for a target directory outside the checkout: first
+/// the package folder Cargo names at run time (`cargo run`, `cargo test`), then where the program
+/// is (started directly from `target/`).
+#[cfg(debug_assertions)]
+fn find_checkout(
+    package: Option<PathBuf>,
+    program: Option<PathBuf>,
+    compiled: &Path,
+) -> Option<PathBuf> {
+    let is_checkout = |root: &&Path| {
+        root.join("Cargo.toml").is_file() && root.join("crates/core/Cargo.toml").is_file()
+    };
+    [package, program]
+        .iter()
+        .flatten()
+        .find_map(|path| path.ancestors().find(is_checkout))
+        // Exactly the checkout it names: above a removed worktree is the main checkout.
+        .or_else(|| compiled.parent()?.parent().filter(is_checkout))
+        .map(Path::to_path_buf)
 }
 
 /// `system` as it would be if the checkout's `.dev-data` were the home folder. A system folder

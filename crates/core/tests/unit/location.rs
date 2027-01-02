@@ -60,6 +60,34 @@ fn location_a_debug_build_is_never_released_and_keeps_to_its_checkout() {
     assert_ne!(folder, dirs::data_dir().unwrap().join(FOLDER));
 }
 
+#[cfg(debug_assertions)]
+#[test]
+fn location_a_path_compiled_in_another_checkout_is_not_preferred() {
+    let base = std::env::temp_dir().join(format!("atlas-checkout-{:x}", rand::random::<u64>()));
+    let checkout = |root: PathBuf| {
+        std::fs::create_dir_all(root.join("crates/core")).unwrap();
+        std::fs::write(root.join("Cargo.toml"), "").unwrap();
+        std::fs::write(root.join("crates/core/Cargo.toml"), "").unwrap();
+        root
+    };
+    let main = checkout(base.join("main"));
+    let worktree = checkout(main.join("worktrees/x"));
+    let other = checkout(base.join("other"));
+    // The compiled path still exists, and is another checkout's.
+    let stale = other.join("crates/core");
+    let package = Some(worktree.join("apps/desktop/src-tauri"));
+    let program = Some(main.join("target/debug/atlas-learn"));
+    let outside = Some(base.join("target/debug/atlas-learn"));
+
+    let found = find_checkout(package, program.clone(), &stale);
+    assert_eq!(found, Some(worktree));
+    assert_eq!(find_checkout(None, program, &stale), Some(main.clone()));
+    assert_eq!(find_checkout(None, outside.clone(), &stale), Some(other));
+    let removed = main.join("worktrees/gone/crates/core");
+    assert_eq!(find_checkout(None, outside, &removed), None);
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
 #[test]
 fn location_each_kind_refuses_the_others_folder() {
     let system = at(&["nowhere", "Support"]);

@@ -15,6 +15,7 @@ and this project intends to follow [Semantic Versioning](https://semver.org/spec
 
 ### Fixed
 
+- For contributors: a development build no longer takes another checkout's folder, and its data, from a path left in the build.
 - Ctrl+PageUp and Ctrl+PageDown in a code item keep working after the first switch.
 - Cmd+K or Ctrl+K opens the command picker while a highlight’s note panel is open; a typed note is saved.
 - Highlighting or erasing next to bold or italic text that starts or ends with punctuation is no longer refused.
