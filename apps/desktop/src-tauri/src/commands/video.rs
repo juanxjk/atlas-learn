@@ -32,7 +32,8 @@ pub async fn video_transcript(
     .unwrap_or_else(|_| Err(fail("rejected", "the transcript did not finish")))
 }
 
-/// The title and picture of a video, to show before it plays. Only the video id is sent.
+/// The title and picture of a video, to show before it plays. Only the video id (and an unlisted Vimeo
+/// video's hash) is sent.
 #[tauri::command]
 pub async fn video_preview(
     site: String,

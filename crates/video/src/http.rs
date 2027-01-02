@@ -11,7 +11,7 @@ use crate::transport::{MAX_BODY_BYTES, Response, Transport, TransportError};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const TOTAL_TIMEOUT: Duration = Duration::from_secs(60);
-/// A preview is only decoration: it gives up sooner.
+/// The limits of [`Https::quick`], meant for a preview, which is only decoration.
 const QUICK_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const QUICK_TOTAL_TIMEOUT: Duration = Duration::from_secs(10);
 /// The only things sent besides the address. No cookie, no credential, no identifier.
@@ -70,7 +70,8 @@ impl Https {
         Self::with(config(), MAX_BODY_BYTES, true)
     }
 
-    /// The same transport with short time limits, for a preview.
+    /// The same transport with short time limits, meant for a preview. The app does not call it: its previews
+    /// use [`Https::new`].
     pub fn quick() -> Self {
         Self::with(
             config()

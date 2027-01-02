@@ -1,7 +1,8 @@
 //! Studies shared through public GitHub repositories: the link, the download and the zip.
 //!
-//! This crate holds all the network and zip code of the feature. `atlas-core` has none, so the
-//! MCP server, which links `core`, still has no network code.
+//! This crate holds all the network code of the feature and reads the repository's zip, with the
+//! checks of `atlas-archive`. `atlas-core` has no network code, so neither has the MCP server, which
+//! links it.
 
 // Not for tests: shipped code handles an error or says why it cannot happen, and every `unsafe` says why it is safe.
 #![cfg_attr(
