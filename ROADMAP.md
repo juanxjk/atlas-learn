@@ -1,28 +1,10 @@
 # Roadmap
 
-The main features of Atlas Learn, those it has and those still to come. It is in beta: plans can change, and there are no dates.
+What is still to come in Atlas Learn. It is in beta: plans can change, and there are no dates. What released versions already do is in the [changelog](CHANGELOG.md).
 
-Version 0.1 lists its tasks, checked and open. Version 0.2 and Later list only open ones; other finished tasks are under their area. Tasks under Later are not tied to a version: they will arrive over several releases.
+Tasks under Later are not tied to a version: they will arrive over several releases.
 
-A box is checked when the feature is in the `dev` branch. It does not mean it is finished or well tested.
-
-## Version 0.1
-
-- [ ] First tested downloads for Linux, Windows and macOS
-- [x] Help guides for every feature
-- [x] Call challenges "Coding challenges" throughout the app and help, so the name is clear
-- [x] Delete notes, cards, questions, challenges, drawings and code, with a trash
-- [x] Highlighting a selection that includes a math formula works without breaking the formula or the note
-- [x] Pick which example challenges to add to your list, instead of adding them all. Each challenge stays an item of its topic, and the page under Study tools only gathers them all
-- [x] Import new challenges made by an AI agent from the challenges page, including agents connected directly (MCP)
-- [x] A redesigned Import screen that is easier to follow
-- [x] Keep the settings of each exam, so a later score history can include it
-- [x] Back up a profile and restore it
-- [x] License texts shipped with the app, with every bundled font checked
-- [ ] A security policy, install steps for unsigned builds, checksums and a link to releases
-- [x] Create cards and questions by hand
-- [x] A warning before leaving an exam in progress
-- [x] Highlighting a whole paragraph selected with a double or triple click works, also next to code or formulas
+A box is checked when the feature is in the `dev` branch but not released yet. It does not mean it is finished or well tested.
 
 ## Version 0.2
 
@@ -80,73 +62,4 @@ A box is checked when the feature is in the `dev` branch. It does not mean it is
 - [ ] Print a note or save it as a PDF
 - [ ] Open web links found in notes
 - [ ] Import errors in your own language
-
-## Studying
-
-- [x] Notes, quick cards and multiple-choice questions, with formulas
-- [x] Drilling with spaced repetition, with an explanation when you get one wrong
-- [x] Exam mode with a score and review at the end
-- [x] Example studies: basic math, Python, JavaScript, Rust and Lua for beginners, and reading texts in English and Spanish
-- [x] Keyboard shortcuts for drilling and editing
-- [x] Skip an item during a drill
-- [x] Highlights for any subject: highlight terms and phrases in a note, in colors, with notes, and keep them when the text is edited
-- [x] Videos in notes: a YouTube, Vimeo, Dailymotion or Rumble link on its own line becomes a video, with a YouTube transcript on demand, and jump to any moment
-- [x] Vocabulary from highlights: mark words to learn or known, count them, see all your highlights, and make cards from them
-- [x] Highlight marks written inside code in lists and quotes stay plain code
-
-## Organizing and writing
-
-- [x] Topics inside topics: create, rename, move, merge and delete
-- [x] Fold topics in the sidebar and put them in your own order
-- [x] Markdown note editor with a preview tab and code highlighting
-- [x] Notes without a title get a placeholder, an edit and preview tab, and tags shown as labels
-- [x] Separate profiles
-- [x] Better profile editor
-- [x] A Settings screen for theme, language and profiles
-- [x] A profile is a folder that can live anywhere, such as another disk, with a choice of which profile opens at start
-- [x] Export and import a whole profile as a single zip file
-- [x] Edit cards and questions
-- [x] Mark notes, cards and questions as learned, to hide them or leave them out of drills and exams
-- [x] Drawings with the Excalidraw editor, saved under a topic
-- [x] Turn Mermaid text into editable drawings
-- [x] List the licenses of everything the app uses in the About page
-- [x] Friendlier code editor: Tab indent, auto-closing brackets, suggestions and search
-- [x] Save code with several files under a topic
-- [x] Import a study shared as a public GitHub repository, as a new profile
-- [x] Share a profile's content as a GitHub repository (export)
-- [x] Each item in a topic shows an icon for its type
-- [x] Filter the items of a topic by text and type
-- [x] A copy button next to Edit on each note ("Copy as Markdown"), which leaves out your highlight notes
-- [x] Up and down arrows on each topic in the sidebar
-- [x] Right-click a topic in the sidebar to open a menu of what you can do with it
-- [x] A redesigned form for creating a new topic
-- [x] A warning before closing the window with unsaved text
-
-## Code practice
-
-- [x] Lua and JavaScript scratchpad
-- [x] Run the code of a saved code item, with files as tabs in a real code editor
-- [x] Ready-made Lua and JavaScript examples to start from in the code editor
-- [x] Coding challenges that check your answer and time it
-- [x] Each challenge in a topic shows its example inputs and expected outputs, without revealing the hidden tests
-- [x] Run or open the code blocks of a note from the note itself
-
-## Working with AI
-
-- [x] Import content, with a ready-made prompt for your own AI agent
-- [x] Import instructions for one category only, in the language you choose
-- [x] Let AI agents add content directly (MCP)
-- [x] Undo what an AI agent imported, and switch agent reading and writing off for each profile
-
-## Interface
-
-- [x] About page
-- [x] Help section with guides in three languages
-- [x] Color themes built in: light, dark, black-and-white (Vercel style), GitHub style and colorful
-- [x] English, Brazilian Portuguese and Spanish
-- [x] Command picker opened with Cmd+K or Ctrl+K, like in VS Code, to find and run any action
-- [x] Privacy text that says exactly what the app sends and to whom
-
-## Project
-
-- [x] Choose a license
+- [ ] Downloads for Windows and Linux tried on those systems
