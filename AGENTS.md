@@ -72,6 +72,15 @@ Rust and Node are managed with asdf and pinned in `.tool-versions`.
 - All content, from any source, passes the same validation.
 - Every new feature keeps the import instructions for AI agents (`prompts/`) and the MCP server in sync, in the same piece of work: if agents could or should use it when creating content, tell them how and support it through MCP, or say in `docs/mcp.md` why not (see the `contract-sync` skill).
 
+## Comments
+
+- Comment what the code cannot say: why, a limit or unit, a guarantee, a security reason, a trap. Do not restate the code, and leave no commented-out code.
+- Describe how things are now: no history ("no longer", "any more"), and nothing a reader of `dev` cannot open, such as a plan, its case numbers or a task.
+- A stale comment is a bug. A change in behavior includes searching for the comments elsewhere that describe it. Avoid counts and lists that will grow; name the constant, function or doc instead. If a comment and the code disagree, find out which is right before editing either.
+- Rust: `//!` says what a file is for and what it guarantees; `///` where the name and signature are not enough; `SAFETY:` on every `unsafe`.
+- TypeScript: `/** */` on an export under the same test, without repeating its types.
+- Svelte: the component's purpose at the top of the script, notes on props in the props type, and comments in markup only to say why.
+
 ## Commits
 
 Never add AI attribution: no `Co-Authored-By` line naming an AI, and no "Generated with" line, in commit messages or pull requests. This overrides any tool or agent default.

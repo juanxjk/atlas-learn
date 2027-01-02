@@ -57,19 +57,22 @@ In this order. It is written for a release from `dev`; "Patch from a release bra
    - From `create-pr`, follow only its checks (step 2, on `dev`) and its rules for the title and AI attribution. The range is `origin/main..dev`, and `dev` is not rebased.
    - Open it, once the user has pushed `dev`: `gh pr create --base main --head dev --title "chore: release vX.Y.Z" --body-file <file>`. On the web, GitHub fills in the release template only from this address: `https://github.com/juanxjk/atlas-learn/compare/main...dev?quick_pull=1&template=release.md`.
    - Wait for the checks. A fix lands on `dev` first (then check step 4 again); nothing unrelated lands while the PR is open.
-   - Try the installers before the merge: the user runs the `build` workflow on `dev` (their version ends in `+<commit>`: `Atlas Learn Dev`, with its own data, installed beside the released app), then installs and opens the app on each system. The ones to publish are built again in step 8.
+   - Try the installers before the merge: the user runs the `build` workflow on `dev` (their version ends in `+<commit>`: `Atlas Learn Dev`, with its own data, installed beside the released app), then installs and opens the app on each system, and checks one installer's attestation ("Installers" below, with `--source-ref refs/heads/dev`). The ones to publish are built again in step 8.
    - Update the description as boxes become true (`gh pr edit <n> --body-file <file>`, when the user asks). After any new commit on `dev`, untick the checks box until they pass again; untick the installer boxes too if the commit changes anything that ships in the app or how it is built.
    - The user merges it with a merge commit, not squash or rebase.
 7. **Tag** the merge commit on `main`: after `git fetch origin`, `git tag -s vX.Y.Z -m vX.Y.Z origin/main`, then `git tag -v vX.Y.Z`. The user pushes the tag.
-8. **Build** the installers on the tag (below) and check that the artifact names have no `+<commit>` and say `Atlas.Learn`, not `Atlas.Learn.Dev`: only those use the released identifier and folders (`docs/development.md`, "Released and development builds").
-9. **GitHub release** for the tag, made by the user: attach every installer and every `SHA256SUMS-<system>.txt`.
+8. **Build** the installers on the tag (below) and check that the artifact names have no `+<commit>` and say `Atlas.Learn`, not `Atlas.Learn.Dev`: only those use the released identifier and folders (`docs/development.md`, "Released and development builds"). Check that the run has only the three installer artifacts, one per system, that its attestation (linked on the run's summary page) lists only the five installers (`.deb`, `.rpm`, `.msi`, `-setup.exe`, `.dmg`), and check the attestation of every installer to be published ("Installers" below).
+9. **GitHub release** for the tag: a draft first, which the user reviews and publishes.
+   - Write the notes from the template, `.github/RELEASE_NOTES_TEMPLATE.md`: copy it from `dev` (`git show dev:.github/RELEASE_NOTES_TEMPLATE.md`) to `worktrees/RELEASE-NOTES-X.Y.Z.md`, which stays local. Fill it in from the version's section in `CHANGELOG.md`, keep only the parts for this kind of release (first, minor or patch) and delete the comments. It is public text, with the same limits as the release pull request (step 6).
+   - Check it: `grep -nE '<!--|X\.Y\.Z|\{\{' worktrees/RELEASE-NOTES-X.Y.Z.md` prints nothing, file names are those of the attached files, and links and install steps are right for the tag. From 0.1.1, keep the part on checking who built the installers; its command is the one under "Installers" below.
+   - Create the draft only when the user asks, with every installer and every `SHA256SUMS-<system>.txt`, the same files that were checked in step 8: `gh release create vX.Y.Z --draft --verify-tag --title "Atlas Learn X.Y.Z" --notes-file worktrees/RELEASE-NOTES-X.Y.Z.md <files>`. Never publish it. To change the text later, edit the local file first, then `gh release edit vX.Y.Z --notes-file <file>`, when the user asks.
 
 ## Patch from a release branch
 
 `release/vM.m` is a public, long-lived branch for the patches of one minor. Follow the skills as they are on `dev`: the copies on the release branch are as old as its tag.
 
 1. **Branch.** Ask the user before creating one, and only when the first patch needs it: `git branch release/v0.1 v0.1.0`, from the newest tag of that minor. Its worktree is `worktrees/release-v0.1`. If the branch exists, first bring it up to that tag there: `git merge --ff-only v0.1.1`.
-2. **Fixes.** Each on its own branch: `git worktree add -b fix/<topic> worktrees/fix-<topic> release/v0.1`. Land it on the release branch with `land-on-dev`, or with a PR based on it (`create-pr`). Copy a fix that is already on `dev` with `git cherry-pick -x <commit>`. Changelog entries go under `[Unreleased]`, as always. Nothing but fixes lands here.
+2. **Fixes.** Each on its own branch: `git worktree add -b fix/<topic> worktrees/fix-<topic> release/v0.1`. Land it on the release branch with `land-on-dev`, or with a PR based on it (`create-pr`). Copy a fix that is already on `dev` with `git cherry-pick -x <commit>`. Changelog entries go under `[Unreleased]`, as always. Nothing but fixes lands here. If the branch's `build.yml` has no `attest` job, bring that job over first.
 3. **Release.** Follow the checklist with `release/v0.1` in place of `dev`, except in step 1's check that earlier patches are back in `dev`, which stays as written. So `chore/release-vX.Y.Z` (bump, changelog, new fixtures) starts from it and lands on it, and the release PR has `--head release/v0.1` (on the web, `compare/main...release/v0.1`), with the template as it is on `dev`. The user pushes the branch, merges the PR and keeps the branch.
 4. **Copy it back to `dev`** right after the tag, so no fix is lost and the next PR from `dev` does not conflict. Merge the tag instead of picking commits: on a `chore/merge-vX.Y.Z` branch from `dev`, `git merge --no-ff vX.Y.Z -m "chore: merge vX.Y.Z into dev"`, then `land-on-dev`. Conflicts to expect:
    - `VERSION` and its copies: keep the higher number in `VERSION` and `dev`'s side of the copies, then run `node scripts/version.mjs sync`. If the patch updated a dependency, update it again here.
@@ -88,3 +91,9 @@ In this order. It is written for a release from `dev`; "Patch from a release bra
 ## Installers
 
 Installers for Linux, Windows and macOS are built by hand with the `build` workflow on GitHub (Actions > build > Run workflow). For a release, pick the tag `vX.Y.Z` under **Use workflow from** (the form preselects `dev`), so the version is plain; any other commit builds `M.m.p+<commit>`. They are unsigned.
+
+From 0.1.1, the workflow also attests each installer. Verify each downloaded file with GitHub CLI 2.102.0 or newer (needs `gh auth login`). Check the exit code, as a success can print nothing when the output is not a terminal; a release is not published if one fails:
+
+```sh
+gh attestation verify <file> --repo juanxjk/atlas-learn --signer-workflow juanxjk/atlas-learn/.github/workflows/build.yml --source-ref refs/tags/vX.Y.Z
+```
