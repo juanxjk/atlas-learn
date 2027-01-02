@@ -1237,5 +1237,5 @@ pub fn repeated_ids(markers: &[Marker]) -> std::collections::HashSet<&str> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/notes/highlights.rs"]
+#[path = "../../tests/unit/notes/highlights.rs"]
 mod tests;

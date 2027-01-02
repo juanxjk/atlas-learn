@@ -598,5 +598,5 @@ fn wrong_folder(picked: &Path) -> Error {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/profiles/restore.rs"]
+#[path = "../../tests/unit/profiles/restore.rs"]
 mod tests;

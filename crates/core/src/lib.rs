@@ -7,35 +7,38 @@
 )]
 
 pub mod agent;
-pub mod app_db;
-pub mod backup;
-pub mod challenges;
+/// What content looks like: the import format, its check, the export, the instructions for agents and the examples.
+pub mod content {
+    pub mod drawing;
+    pub mod export;
+    pub mod format;
+    pub mod import_check;
+    pub mod prompt;
+    pub mod seed;
+}
 pub mod db;
-pub mod drawing;
-pub mod exam;
-pub mod export;
-pub mod folders;
-pub mod format;
-pub mod highlight_cards;
-pub mod highlight_notes;
-pub mod highlights;
-pub mod import_check;
-pub mod learned;
+pub mod items;
 pub mod location;
-pub mod notes;
-pub mod profile_folder;
+/// What a note holds besides its text: highlights, their notes and cards, and videos.
+pub mod notes {
+    pub mod highlight_cards;
+    pub mod highlight_notes;
+    pub mod highlights;
+    pub mod video_notes;
+}
 pub mod profiles;
-pub mod prompt;
-pub mod restore;
-mod schema_check;
-pub mod seed;
 pub mod study;
 pub mod topics;
 pub mod trash;
 pub mod undo;
-pub mod video_notes;
 
+// The modules in folders, by the short names the rest of the code uses.
+pub use content::{drawing, export, format, import_check, prompt, seed};
 pub use db::{Db, ImportOptions, ImportReport};
+pub use notes::{highlight_cards, highlight_notes, highlights, video_notes};
+use profiles::schema_check;
+pub use profiles::{app_db, backup, folders, profile_folder, restore};
+pub use study::{challenges, exam, learned};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

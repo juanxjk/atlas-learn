@@ -15,7 +15,7 @@ use crate::db::add_revision;
 use crate::format::{Item, invisible};
 use crate::highlight_notes::{MAX_HIGHLIGHT_NOTES_PER_NOTE, require_note};
 use crate::highlights::{Marker, formula_at, parse_markers, repeated_ids};
-use crate::notes::{edit_batch, validate};
+use crate::items::{edit_batch, validate};
 use crate::{Db, Error, Result};
 
 /// Most cards one `create_highlight_cards` call can add.
@@ -541,5 +541,5 @@ impl Db {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/notes/highlight_cards.rs"]
+#[path = "../../tests/unit/notes/highlight_cards.rs"]
 mod tests;

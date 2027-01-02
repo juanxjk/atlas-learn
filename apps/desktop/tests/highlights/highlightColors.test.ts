@@ -1,5 +1,5 @@
 import css from "../../src/app.css?raw";
-import core from "../../../../crates/core/src/highlights.rs?raw";
+import core from "../../../../crates/core/src/notes/highlights.rs?raw";
 import { describe, expect, it } from "vitest";
 import { HIGHLIGHT_COLORS, HIGHLIGHT_STATUSES } from "$lib/api";
 import { HIGHLIGHT_COLORS as SYNTAX_COLORS } from "$lib/markdown/highlightSyntax";
@@ -47,7 +47,7 @@ describe("highlights in every theme", () => {
 // The learning statuses are written in the core (`STATUSES` and the table's check in the schema) and once here.
 describe("highlight statuses", () => {
   it("are the same in the core, its schema and the interface", async () => {
-    const notes = (await import("../../../../crates/core/src/highlight_notes.rs?raw")).default;
+    const notes = (await import("../../../../crates/core/src/notes/highlight_notes.rs?raw")).default;
     const db = (await import("../../../../crates/core/src/db.rs?raw")).default;
     const inCore = /pub const STATUSES: \[&str; \d+\] = \[([^\]]*)\]/
       .exec(notes)![1]

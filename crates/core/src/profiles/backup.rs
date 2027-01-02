@@ -604,5 +604,5 @@ fn rename_patiently(
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/profiles/backup.rs"]
+#[path = "../../tests/unit/profiles/backup.rs"]
 mod tests;

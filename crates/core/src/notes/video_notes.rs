@@ -496,5 +496,5 @@ impl<'a> Checked<'a> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/notes/video_notes.rs"]
+#[path = "../../tests/unit/notes/video_notes.rs"]
 mod tests;

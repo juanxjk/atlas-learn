@@ -44,9 +44,9 @@ describe("highlight note errors", () => {
 
   it("match the refusals in the core source", async () => {
     const source =
-      (await import("../../../crates/core/src/highlight_notes.rs?raw")).default +
-      (await import("../../../crates/core/src/highlight_cards.rs?raw")).default +
-      (await import("../../../crates/core/src/seed.rs?raw")).default;
+      (await import("../../../crates/core/src/notes/highlight_notes.rs?raw")).default +
+      (await import("../../../crates/core/src/notes/highlight_cards.rs?raw")).default +
+      (await import("../../../crates/core/src/content/seed.rs?raw")).default;
     const written = [...source.matchAll(/Error::Rejected\(\s*(?:format!\(\s*)?"([^"]+)"/g)].map((m) => m[1]);
     expect(written.length).toBeGreaterThanOrEqual(messages.length);
     for (const text of written) {
@@ -126,7 +126,7 @@ describe("video note errors", () => {
   });
 
   it("writes every refusal of the video notes in the three languages", async () => {
-    const source = (await import("../../../crates/core/src/video_notes.rs?raw")).default;
+    const source = (await import("../../../crates/core/src/notes/video_notes.rs?raw")).default;
     const written = [...source.matchAll(/Error::Rejected\(\s*(?:format!\(\s*)?"([^"]+)"/g)].map((m) => m[1]);
     written.push("this note has no video");
     expect(written.length).toBeGreaterThanOrEqual(12);
@@ -269,9 +269,9 @@ describe("translated errors", () => {
 describe("backup errors", () => {
   it("writes every refusal of backing up and restoring in the three languages", async () => {
     const sources = await Promise.all([
-      import("../../../crates/core/src/backup.rs?raw"),
-      import("../../../crates/core/src/restore.rs?raw"),
-      import("../../../crates/core/src/schema_check.rs?raw"),
+      import("../../../crates/core/src/profiles/backup.rs?raw"),
+      import("../../../crates/core/src/profiles/restore.rs?raw"),
+      import("../../../crates/core/src/profiles/schema_check.rs?raw"),
       import("../../../crates/archive/src/pack.rs?raw"),
       import("../../../crates/archive/src/unpack.rs?raw"),
     ]);

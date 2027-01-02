@@ -35,7 +35,7 @@ pub fn drawing(
     app: State<App>,
     profile: String,
     id: i64,
-) -> Reply<atlas_core::notes::StoredDrawing> {
+) -> Reply<atlas_core::items::StoredDrawing> {
     app.with(&profile, |db| db.drawing(id))
 }
 

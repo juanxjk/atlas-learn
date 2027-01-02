@@ -259,5 +259,5 @@ fn check_revision(current: i64, seen: i64) -> Result<()> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/study/challenges.rs"]
+#[path = "../../tests/unit/study/challenges.rs"]
 mod tests;

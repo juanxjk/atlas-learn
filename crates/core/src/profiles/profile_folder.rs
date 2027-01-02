@@ -498,5 +498,5 @@ pub fn lock(folder: &Path) -> Result<Option<fs::File>> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/profiles/profile_folder.rs"]
+#[path = "../../tests/unit/profiles/profile_folder.rs"]
 mod tests;

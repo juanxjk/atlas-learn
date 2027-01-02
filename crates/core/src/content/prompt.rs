@@ -19,14 +19,14 @@ pub const MAX_LANGUAGE: usize = 40;
 /// Characters in the material, the same limit as any text in an import.
 pub const MAX_MATERIAL: usize = format::MAX_TEXT;
 
-const HEAD: &str = include_str!("../../../prompts/agent/head.txt");
-const COMMON: &str = include_str!("../../../prompts/agent/common.txt");
-const NOTE: &str = include_str!("../../../prompts/agent/note.txt");
-const CARD: &str = include_str!("../../../prompts/agent/card.txt");
-const CHOICE: &str = include_str!("../../../prompts/agent/multiple_choice.txt");
-const CODE: &str = include_str!("../../../prompts/agent/code.txt");
-const CHALLENGE: &str = include_str!("../../../prompts/challenge.txt");
-const FIX: &str = include_str!("../../../prompts/agent/fix.txt");
+const HEAD: &str = include_str!("../../../../prompts/agent/head.txt");
+const COMMON: &str = include_str!("../../../../prompts/agent/common.txt");
+const NOTE: &str = include_str!("../../../../prompts/agent/note.txt");
+const CARD: &str = include_str!("../../../../prompts/agent/card.txt");
+const CHOICE: &str = include_str!("../../../../prompts/agent/multiple_choice.txt");
+const CODE: &str = include_str!("../../../../prompts/agent/code.txt");
+const CHALLENGE: &str = include_str!("../../../../prompts/challenge.txt");
+const FIX: &str = include_str!("../../../../prompts/agent/fix.txt");
 /// Most problems a fix request lists, and the characters of each.
 const FIX_LINES: usize = 20;
 const FIX_LINE: usize = 200;

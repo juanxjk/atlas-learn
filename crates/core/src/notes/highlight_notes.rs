@@ -197,5 +197,5 @@ impl Db {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/notes/highlight_notes.rs"]
+#[path = "../../tests/unit/notes/highlight_notes.rs"]
 mod tests;

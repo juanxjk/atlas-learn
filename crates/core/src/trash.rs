@@ -234,7 +234,7 @@ fn restore_item(
             .ok_or_else(|| Error::Rejected("this entry of the Trash is damaged".into()))?
             .insert("key".into(), new.clone().into());
         let content = serde_json::to_string(&serde_json::from_value::<Item>(value)?)?;
-        let batch = crate::notes::edit_batch(tx, now)?;
+        let batch = crate::items::edit_batch(tx, now)?;
         tx.execute(
             "UPDATE items SET key = ?1, content = ?2, revision = ?3 WHERE id = ?4",
             params![new, content, revision + 1, id],

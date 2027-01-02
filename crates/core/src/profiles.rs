@@ -8,6 +8,13 @@
 //! development builds (`<name>`, `<name>.profiles.json`, `<name>.profile-<id>.db`) are only looked
 //! for, to say that they are not read. No file name comes from text the user typed.
 
+pub mod app_db;
+pub mod backup;
+pub mod folders;
+pub mod profile_folder;
+pub mod restore;
+pub(crate) mod schema_check;
+
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,10 +23,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
-use crate::app_db::{self, AppDb, Row};
+use crate::app_db::{AppDb, Row};
 use crate::db::{OLDEST_SCHEMA_VERSION, SCHEMA_VERSION};
 use crate::location::Channel;
-use crate::profile_folder::{self, Manifest};
+use crate::profile_folder::Manifest;
 use crate::{Db, Error, Result, format};
 
 pub const DEFAULT_ID: &str = "default";

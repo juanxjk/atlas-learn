@@ -322,5 +322,5 @@ pub(crate) fn check(conn: &Connection) -> Result<()> {
 }
 
 #[cfg(test)]
-#[path = "../tests/unit/profiles/schema_check.rs"]
+#[path = "../../tests/unit/profiles/schema_check.rs"]
 mod tests;

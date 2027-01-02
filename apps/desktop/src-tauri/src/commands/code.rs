@@ -3,7 +3,7 @@
 use std::sync::atomic::Ordering;
 
 use atlas_core::format::Item;
-use atlas_core::notes::CodeItem;
+use atlas_core::items::CodeItem;
 use atlas_runner::{Language, Outcome, process};
 use tauri::State;
 

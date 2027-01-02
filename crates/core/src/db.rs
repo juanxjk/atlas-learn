@@ -539,7 +539,7 @@ pub(crate) fn apply(
 ) -> Result<Applied> {
     // `edit` marks what the user wrote in the app, which code items run without being asked about.
     // No import may claim it, or imported code would pass for the user's own.
-    if source == crate::notes::APP_EDIT {
+    if source == crate::items::APP_EDIT {
         return Err(Error::Rejected(
             "an import cannot use the source of the user's own edits".into(),
         ));
