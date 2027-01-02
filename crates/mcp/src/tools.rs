@@ -1,4 +1,4 @@
-//! The five tools, as plain functions. They never touch the protocol, so they can be tested
+//! The MCP tools, as plain functions. They never touch the protocol, so they can be tested
 //! without a client.
 //!
 //! Every call finds the profile again, opens its database, works and lets go. A long-lived

@@ -1,4 +1,5 @@
-//! The link a user pastes, turned into a YouTube video id.
+//! A link to a YouTube video, turned into its id. The app does not call [`parse_link`]: the interface reads
+//! the links of a note (`videoOf` in `videoSites.ts`) and follows the rules here.
 //!
 //! `https://` or no scheme is accepted; the host must be one of a few fixed YouTube hosts, in
 //! plain ASCII, with no user name and no port. The id is the one thing kept: 11 characters of
@@ -27,7 +28,7 @@ pub enum LinkError {
     NotHttps,
     /// Not a YouTube address (including look-alike hosts, user names and ports).
     NotYoutube,
-    /// A playlist, not one video (a later version may support it).
+    /// A playlist, not one video.
     Playlist,
     /// A channel, search, clip or any other page that is not one video.
     NotAVideo,
@@ -76,7 +77,7 @@ fn is_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-/// The video a pasted link points at, as its 11-character id.
+/// The video a link points at, as its 11-character id.
 pub fn parse_link(text: &str) -> Result<String, LinkError> {
     if text.len() > MAX_LINK_BYTES {
         return Err(LinkError::TooLong);
