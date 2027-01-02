@@ -33,7 +33,7 @@ const load = (target: HTMLElement) => {
   target.querySelector<HTMLButtonElement>("button")!.click();
   flushSync();
 };
-// There is no dialog any more: pressing the button, or asking for a time, loads the player at once.
+// Nothing asks first: pressing the button, or asking for a time, loads the player at once.
 const agree = () => flushSync();
 const message = (data: unknown, init: { origin?: string; source?: unknown } = {}) => {
   window.dispatchEvent(

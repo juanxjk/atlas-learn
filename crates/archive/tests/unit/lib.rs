@@ -41,7 +41,7 @@ fn count(zip: &[u8], max: usize) -> Result<(), Refused> {
     refuse_too_many_entries(&mut Cursor::new(zip), max)
 }
 
-/// Case 64.
+/// Both end records are counted, and a locator that points elsewhere is not followed.
 #[test]
 fn the_entry_limit_counts_the_classic_and_the_zip64_records() {
     let zip = zip_of(3);

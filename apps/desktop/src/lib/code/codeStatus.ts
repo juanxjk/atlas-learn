@@ -17,7 +17,7 @@ export type EditorStatus = {
 
 const encoder = new TextEncoder();
 
-/** The UTF-8 size of a text, without building the text when it is plain ASCII is not worth the trouble: the editor holds at most a few hundred KB. */
+/** The UTF-8 size of a text. It encodes the whole text, which is cheap enough: the editor holds at most a few hundred KB. */
 export const byteSize = (text: string) => encoder.encode(text).length;
 
 export function cursorPosition(doc: Text, head: number): { line: number; column: number } {

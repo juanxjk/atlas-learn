@@ -112,7 +112,7 @@ describe("highlight markers", () => {
     const names = [...box.querySelectorAll("mark")].flatMap((m) => [...m.attributes].map((a) => a.name));
     expect(names.every((n) => ["class", "data-i", "data-color", "data-note", "data-id"].includes(n))).toBe(true);
     expect(box.innerHTML).not.toMatch(/<[^>]+ on\w+=/i);
-    // A block with a note in it is not valid any more: it shows as text, and the marker has no id.
+    // A block with a `note=` in it is not valid: it shows as text, and the marker has no id.
     expect(box.querySelector("mark")?.hasAttribute("data-id")).toBe(false);
   });
 

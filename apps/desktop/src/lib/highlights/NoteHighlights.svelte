@@ -77,7 +77,7 @@
 
   /** The most highlights one write changes (`MAX_HIGHLIGHT_NOTES_PER_CALL` in core). */
   const PER_CALL = 500;
-  /** The most characters a note has (`MAX_TEXT` in core): markers and notes count. */
+  /** The most characters a note has (`MAX_TEXT` in core): highlight markers count. */
   const MAX_BODY = 20_000;
 
   let box = $state<HTMLDivElement>();

@@ -17,7 +17,7 @@ function type(key: string, text: string, starter: string) {
 }
 
 describe("challenge drafts", () => {
-  // Found in review: these two share a 53-bit hash, so a key built from one carried the tick over to the other.
+  // These two share a 53-bit hash: a key built from the hash would carry the tick over from one to the other.
   it("keeps starters that collide under a short hash apart", () => {
     const harmless = "function sum(n)\n  -- write your solution here 8ce780a\nend\n";
     const other = "function sum(n)\n  while true do end -- 8231e97\nend\n";

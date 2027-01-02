@@ -109,7 +109,7 @@ fn contents(zip: &Path) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
-/// Cases 6, 62 and 67: a round trip, with and without a root folder and with what a file manager
+/// A round trip, with and without a root folder and with what a file manager
 /// adds, and no name taken twice.
 #[test]
 fn a_zip_backup_restores_also_when_zipped_again_by_hand() {
@@ -157,7 +157,7 @@ fn a_zip_backup_restores_also_when_zipped_again_by_hand() {
     assert_eq!(hidden(&t), 0);
 }
 
-/// Cases 60 and 61: nothing is written outside the staging folder.
+/// Nothing is written outside the staging folder.
 #[test]
 fn unsafe_and_ambiguous_names_are_refused() {
     let t = temp();
@@ -202,7 +202,7 @@ fn unsafe_and_ambiguous_names_are_refused() {
     assert!(unpacked(&t, &journal, Limits::default()).0.is_err());
 }
 
-/// Case 63: sizes are refused from what is declared, and counted from what comes out.
+/// A newer backup is refused for its version, before anything else in its zip is judged.
 #[test]
 fn a_newer_backup_is_called_newer_whatever_else_its_zip_holds() {
     let temp = temp();
@@ -219,6 +219,7 @@ fn a_newer_backup_is_called_newer_whatever_else_its_zip_holds() {
     }
 }
 
+/// Sizes are refused from what is declared, and counted from what comes out.
 #[test]
 fn sizes_are_limited_and_must_be_what_the_zip_says() {
     let t = temp();
@@ -257,7 +258,7 @@ fn sizes_are_limited_and_must_be_what_the_zip_says() {
     }
 }
 
-/// Case 65: a damaged zip is refused, never a crash, and leaves nothing behind.
+/// A damaged zip is refused, never a crash, and leaves nothing behind.
 #[test]
 fn a_cut_or_changed_zip_is_refused() {
     let t = temp();
@@ -284,7 +285,7 @@ fn a_cut_or_changed_zip_is_refused() {
     assert_eq!(hidden(&t), 0);
 }
 
-/// Case 66, run by hand: `cargo test -p atlas-archive -- --ignored`. Needs about 15 GB free.
+/// A backup over 4 GiB, run by hand: `cargo test -p atlas-archive -- --ignored`. Needs about 15 GB free.
 #[test]
 #[ignore = "writes several gigabytes"]
 fn a_backup_over_four_gigabytes_round_trips() {
@@ -306,7 +307,7 @@ fn a_backup_over_four_gigabytes_round_trips() {
     assert_eq!(fs::metadata(back).unwrap().len(), big);
 }
 
-/// Case 70: the small files that describe a backup are not counted, so what was accepted when
+/// The small files that describe a backup are not counted, so what was accepted when
 /// writing is accepted here.
 #[test]
 fn a_backup_at_the_size_limit_restores() {
@@ -336,7 +337,7 @@ fn a_backup_at_the_size_limit_restores() {
     );
 }
 
-/// Case 67: what fails half way leaves no zip, and a file already there stays as it is.
+/// What fails half way leaves no zip, and a file already there stays as it is.
 #[test]
 fn packing_never_replaces_a_file_or_leaves_half_a_zip() {
     let t = temp();

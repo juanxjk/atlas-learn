@@ -158,7 +158,7 @@
                     !row.added && !busy && "cursor-pointer hover:bg-accent/10",
                   ]}
                 >
-                  <!-- Enter would add at once, and items cannot be deleted: only the button submits. -->
+                  <!-- Enter would add at once: only the button submits. -->
                   <input
                     type="checkbox"
                     class="check"

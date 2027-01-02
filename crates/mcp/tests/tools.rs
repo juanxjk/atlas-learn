@@ -1,4 +1,4 @@
-//! The five tools against a real profile in a scratch folder.
+//! The MCP tools against a real profile in a scratch folder.
 
 use std::fs;
 use std::path::PathBuf;

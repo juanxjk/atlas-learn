@@ -26,7 +26,7 @@ export function listenForOutsideWrites(onChange: () => void): () => void {
   })
     .then((off) => (stopped ? off() : (stop = off)))
     .catch(() => {
-      // Without the event the lists refresh when the user moves around, as before.
+      // Without the event the lists still refresh when the user moves around.
     });
   return () => {
     stopped = true;

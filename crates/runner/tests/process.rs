@@ -86,7 +86,7 @@ fn stops_on_request_and_survives_crashes() {
 
 #[test]
 fn printing_cannot_use_memory_past_the_limits() {
-    // Each of these once copied about a gigabyte outside the interpreter's limit.
+    // Each of these would copy about a gigabyte outside the interpreter's limit, if copied whole.
     for (language, source) in [
         (
             Language::Lua,
