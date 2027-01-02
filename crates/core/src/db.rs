@@ -1066,7 +1066,7 @@ mod snapshot_tests;
 #[path = "../tests/unit/db/version_tests.rs"]
 mod version_tests;
 
-/// Highlights inside a note's body do not make it another note.
+/// What highlights in a note's body mean to importing it.
 #[cfg(test)]
 #[path = "../tests/unit/db/highlight_tests.rs"]
 mod highlight_tests;
