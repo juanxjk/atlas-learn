@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Pins what the scratchpad does today, so that moving it onto a shared editor changes none of it.
+// What the scratchpad does with its editor, which other screens share, and its runs.
 import { undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { flushSync, mount, unmount } from "svelte";

@@ -1,4 +1,4 @@
-// The title and picture shown on a video before it plays. They come from YouTube, so asking is a choice about this
+// The title and picture shown on a video before it plays. They come from the video's site, so asking is a choice about this
 // device (Settings), on by default and kept in the webview's storage like the theme. Answers are kept in memory for the
 // session, so a video is asked about once; a failure is kept too and is silent: the video is just shown plainly.
 import type { VideoPreview } from "../api";
@@ -29,7 +29,7 @@ export function setPreviews(on: boolean) {
 
 /** Most requests at once, so a note with many videos does not open many connections together. */
 const AT_ONCE = 3;
-/** Most previews kept (a picture is up to about 270 KB as text): the oldest are forgotten first. */
+/** Most previews kept (each holds its picture as text, see `MAX_PICTURE_BYTES` in `crates/video`): the oldest are forgotten first. */
 const KEEP = 60;
 const seen = new Map<string, Promise<VideoPreview | null>>();
 const waiting: (() => void)[] = [];

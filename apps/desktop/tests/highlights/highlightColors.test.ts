@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { HIGHLIGHT_COLORS, HIGHLIGHT_STATUSES } from "$lib/api";
 import { HIGHLIGHT_COLORS as SYNTAX_COLORS } from "$lib/markdown/highlightSyntax";
 
-// The palette is written in four places: `COLORS` in the core, `HIGHLIGHT_COLORS` in the interface (twice),
-// and the style sheet. They must not drift apart.
+// The palette is written in the core (`COLORS`), in the interface (each `HIGHLIGHT_COLORS`) and in the style sheet.
+// They must not drift apart.
 describe("highlight colors", () => {
   it("are the same in the core, the interface and the style sheet", () => {
     const inCore = /pub const COLORS: \[&str; \d+\] = \[([^\]]*)\]/

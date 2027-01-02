@@ -8,7 +8,8 @@
   /**
    * A video in a note. Nothing is loaded, and nothing is sent to anyone, until the user presses the button (or a
    * time that asks for the player). The address is built from the stored id,
-   * checked again here, and no script from YouTube is loaded: seeking and the time use the player's messages.
+   * checked again here, and no script from the video's site is loaded: seeking and the time use the player's
+   * messages, where `videoSites.ts` has them.
    * A time asked for while there is no player asks for one and starts it there; otherwise a player starts at the
    * last time it reported for this video in this session.
    */

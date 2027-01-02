@@ -58,7 +58,7 @@
     if (blocks.length) {
       activateTimes(box, (seconds, from) => {
         // The nearest video above the time that a time can move, or else the first one that can (a player that only
-        // plays, such as Dailymotion's, is skipped).
+        // plays, such as Rumble's, is skipped).
         const above = blocks.filter(
           (b) => !!(b.place.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING),
         );

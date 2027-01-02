@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Pins what the challenge page does today, so that moving it onto a shared editor changes none of it.
+// What the challenge page does with its editor, which other screens share, its tick and its runs.
 import { EditorView } from "@codemirror/view";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
