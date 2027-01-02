@@ -12,7 +12,8 @@ and this project intends to follow [Semantic Versioning](https://semver.org/spec
 ### Changed
 
 - Development builds are now `Atlas Learn Dev`, with their own data and settings, and never use the installed app's.
-- The installed app now refuses profile and backup folders inside a development build's data folders.
+- The installed app no longer keeps a profile, or saves a backup or exported study, in a development
+  build's data folder.
 - From 0.1.1, you can check that a downloaded installer was built by this project, with `gh attestation verify`.
 - For contributors: the code is in a folder per feature and tests are in folders of their own ([where to find what](docs/architecture.md#folders)).
 
