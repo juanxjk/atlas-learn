@@ -1647,7 +1647,7 @@ SOFTWARE.
 @tauri-apps/api 2.13.0
 Tauri asset protocol GStreamer plugin (libgsttauriasset.so) (0.0.2, in the .deb and .rpm)
 fdeflate 0.3.7
-field-offset 0.3.6
+field-offset 0.3.8
 miniz_oxide 0.8.9
 miniz_oxide 0.9.1
 num-conv 0.2.2
@@ -3243,10 +3243,10 @@ ref-cast-impl 1.0.27
 rustc-hash 2.1.4
 rustversion 1.0.23
 semver 1.0.28
-serde 1.0.229
+serde 1.0.230
 serde-untagged 0.1.9
-serde_core 1.0.229
-serde_derive 1.0.229
+serde_core 1.0.230
+serde_derive 1.0.230
 serde_derive_internals 0.29.1
 serde_derive_internals 0.30.0
 serde_json 1.0.157
@@ -4103,10 +4103,10 @@ ref-cast-impl 1.0.27
 rustc-hash 2.1.4
 rustversion 1.0.23
 semver 1.0.28
-serde 1.0.229
+serde 1.0.230
 serde-untagged 0.1.9
-serde_core 1.0.229
-serde_derive 1.0.229
+serde_core 1.0.230
+serde_derive 1.0.230
 serde_derive_internals 0.29.1
 serde_derive_internals 0.30.0
 serde_json 1.0.157
@@ -11255,7 +11255,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-field-offset 0.3.6
+field-offset 0.3.8
 ========================================================================
 
 MIT License

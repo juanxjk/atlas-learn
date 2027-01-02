@@ -2074,7 +2074,7 @@
   },
   {
    "name": "field-offset",
-   "version": "0.3.6",
+   "version": "0.3.8",
    "license": "MIT OR Apache-2.0"
   },
   {
@@ -3189,17 +3189,17 @@
   },
   {
    "name": "serde",
-   "version": "1.0.229",
+   "version": "1.0.230",
    "license": "MIT OR Apache-2.0"
   },
   {
    "name": "serde_core",
-   "version": "1.0.229",
+   "version": "1.0.230",
    "license": "MIT OR Apache-2.0"
   },
   {
    "name": "serde_derive",
-   "version": "1.0.229",
+   "version": "1.0.230",
    "license": "MIT OR Apache-2.0"
   },
   {
