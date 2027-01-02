@@ -11,11 +11,19 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
+// `main.rs` registers the commands; `commands/` and `backup.rs` hold them.
+const areas = import.meta.glob("../src-tauri/src/commands/*.rs", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
+const rust = [main, backup, ...Object.values(areas)].join("\n");
+
 const camel = (name: string) => name.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase());
 
 /** Commands of the app with the argument names the webview must send. */
 const commands = new Map(
-  [...(main + backup).matchAll(/#\[tauri::command(?:\(async\))?\]\s*(?:pub )?(?:async )?fn (\w+)\(([^)]*)\)/g)].map(
+  [...rust.matchAll(/#\[tauri::command(?:\(async\))?\]\s*(?:pub )?(?:async )?fn (\w+)\(([^)]*)\)/g)].map(
     ([, name, list]) => [
       name,
       [...list.matchAll(/(\w+):(?!:)\s*([\w:<>]+)/g)]
@@ -37,22 +45,22 @@ describe("api", () => {
     calls.length = 0;
   });
 
-  it("matches the command and argument names in main.rs", () => {
+  it("matches the command and argument names in the Rust code", () => {
     callEverything("p");
     const sent = new Map(calls.map(([command, args]) => [command, Object.keys(args).sort()]));
     expect(sent).toEqual(commands);
   });
 
   it("never imports a paste without the seal of a check", () => {
-    expect(main).toMatch(/fn import_content\([^)]*\bseal: String,/);
-    expect(main).not.toMatch(/fn import_content\([^)]*seal: Option/);
+    expect(rust).toMatch(/fn import_content\([^)]*\bseal: String,/);
+    expect(rust).not.toMatch(/fn import_content\([^)]*seal: Option/);
   });
 
   it("registers every command", () => {
     const handler = main.match(/generate_handler!\[([^\]]*)\]/)![1];
     const registered = handler
       .split(",")
-      .map((name) => name.trim().replace(/^\w+::/, ""))
+      .map((name) => name.trim().replace(/^(?:\w+::)+/, ""))
       .filter(Boolean);
     expect(registered.sort()).toEqual([...commands.keys()].sort());
   });
