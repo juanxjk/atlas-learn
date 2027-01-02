@@ -226,8 +226,8 @@ fn restore_item(
             tx.query_row("SELECT content FROM items WHERE id = ?1", [id], |r| {
                 r.get(0)
             })?;
-        // Only the key changes, as for a merge: content an earlier build stored is not judged
-        // again, which would leave no way to bring it back.
+        // Only the key changes, as for a merge. The content is not judged again: content that
+        // today's rules refuse could then never be brought back.
         let mut value: serde_json::Value = serde_json::from_str(&content)?;
         value
             .as_object_mut()

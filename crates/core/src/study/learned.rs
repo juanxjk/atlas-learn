@@ -10,7 +10,7 @@ use crate::{Db, Error, Result};
 /// Most items one call can change, so a request stays small.
 pub const MAX_IDS: usize = 500;
 
-/// Kinds that can be learned. Drawings and challenges are left out for now.
+/// Kinds that can be learned. Drawings and challenges cannot.
 const LEARNABLE: &str = "('note', 'card', 'multiple_choice')";
 
 impl Db {

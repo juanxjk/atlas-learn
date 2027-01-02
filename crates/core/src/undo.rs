@@ -61,8 +61,9 @@ impl Db {
 
     /// Removes what an agent batch added and puts back what it replaced, in one transaction.
     /// An item is left alone when it has a review or an exam answer, is marked as learned, has
-    /// highlight notes, was moved to another topic, or was changed after the batch; the batch stays
-    /// listed while anything is left, so the rest can be dealt with later.
+    /// highlight notes or a video transcript, is in the Trash, was moved to another topic, or was
+    /// changed after the batch; the batch stays listed while anything is left, so the rest can be
+    /// dealt with later.
     pub fn undo_batch(&mut self, batch: i64) -> Result<UndoReport> {
         let tx = self
             .conn

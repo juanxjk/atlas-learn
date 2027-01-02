@@ -90,8 +90,8 @@ fn cards(db: &Path) -> i64 {
         .unwrap()
 }
 
-/// Cases 2 and 3: the copy holds what is only in the `-wal`, while others keep writing, and is
-/// one checked file.
+/// The copy holds what is only in the `-wal` and no uncommitted write of another connection, and
+/// is one checked file.
 #[test]
 fn a_backup_is_one_moment_with_the_latest_writes() {
     let f = fixture("Work");
@@ -121,7 +121,7 @@ fn a_backup_is_one_moment_with_the_latest_writes() {
     assert_eq!(info["profile"]["name"], "Work");
 }
 
-/// Cases 6, 7 and 37: names are safe, and nothing there is replaced.
+/// Names are safe, and nothing already there is replaced.
 #[test]
 fn names_are_safe_and_never_replace_anything() {
     let f = fixture("../X: 日本 CON");
@@ -143,7 +143,7 @@ fn names_are_safe_and_never_replace_anything() {
     );
 }
 
-/// Case 5: a destination that would mix a backup with a profile, or that cannot be written.
+/// A destination that would mix a backup with a profile, or that is not there, is refused.
 #[test]
 fn a_destination_inside_a_profile_or_missing_is_refused() {
     let mut f = fixture("Work");
@@ -168,7 +168,7 @@ fn a_destination_inside_a_profile_or_missing_is_refused() {
     drop(other);
 }
 
-/// Cases 9, 10, 31 and 32: a source that cannot be copied leaves nothing.
+/// A source that is damaged, empty, missing or newer is refused and leaves nothing.
 #[test]
 fn a_missing_damaged_empty_or_newer_source_is_refused() {
     let f = fixture("Work");
@@ -196,7 +196,7 @@ fn a_missing_damaged_empty_or_newer_source_is_refused() {
     assert!(f.refused().contains("newer version"));
 }
 
-/// Case 33: a linked database or `files/` is not followed.
+/// A linked database or `files/` is not followed.
 #[cfg(unix)]
 #[test]
 fn a_linked_database_or_files_folder_is_refused() {
@@ -213,7 +213,8 @@ fn a_linked_database_or_files_folder_is_refused() {
     assert!(f.refused().contains("missing"));
 }
 
-/// Case 34: a row that breaks a rule of the schema is named, and the source is left as it is.
+/// A row that breaks a rule of the schema is refused, naming its table, and the source is left as
+/// it is.
 #[test]
 fn a_row_that_breaks_a_check_is_reported() {
     let f = fixture("Work");
@@ -230,7 +231,7 @@ fn a_row_that_breaks_a_check_is_reported() {
     assert_eq!(rows, 1);
 }
 
-/// Cases 36, 40 and 70: what a restore would refuse is not written.
+/// What a restore would refuse (odd names, long paths, a limit passed) is not written.
 #[test]
 fn long_paths_odd_names_and_limits_are_refused_before_writing() {
     let mut f = fixture("Work");
@@ -292,7 +293,7 @@ fn long_paths_odd_names_and_limits_are_refused_before_writing() {
     assert!(f.made().is_empty());
 }
 
-/// Case 39: a rename that keeps failing keeps the finished backup where it is.
+/// A held file is tried again, and a rename that keeps failing is given up.
 #[test]
 fn a_held_file_is_waited_for_and_then_the_backup_stays_where_it_is() {
     let named = std::env::temp_dir().join(format!("atlas-none-{:016x}", rand::random::<u64>()));

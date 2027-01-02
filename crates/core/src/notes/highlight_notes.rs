@@ -4,8 +4,8 @@
 //!
 //! Like the learned flag, a highlight note is the user's own work: it lives in its own table,
 //! creates no revision, is never exported and never reaches the import format, the MCP server or
-//! search. Editing the note's text leaves it alone; a note whose id is no longer in the text is
-//! simply not shown. Deleting the item deletes its highlight notes.
+//! search. Saving the note's text deletes the rows whose id the text does not hold (see `prune`).
+//! Deleting the item deletes its highlight notes.
 
 use rusqlite::{Transaction, params};
 use serde::{Deserialize, Serialize};

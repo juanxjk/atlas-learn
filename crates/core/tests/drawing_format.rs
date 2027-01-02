@@ -106,9 +106,8 @@ fn normalizes_text_and_strips_or_refuses_control_characters() {
     text["text"] = json!("e\u{301}");
     assert_eq!(stored(&scene(vec![text]))["elements"][0]["text"], "\u{e9}");
 
-    // Changed on purpose: control characters in what the reader wrote used to refuse the whole
-    // scene, which lost a drawing over one stray pasted character. They are now taken out of
-    // the text, while line breaks and tabs stay.
+    // Control characters are taken out of what the reader wrote, while line breaks and tabs
+    // stay: refusing the scene would lose a drawing over one stray pasted character.
     let mut typed = element("t");
     typed["type"] = json!("text");
     typed["text"] = json!("a\u{7}b\n\tc\r\u{1b}");
@@ -185,8 +184,8 @@ fn with(key: &str, value: Value) -> Value {
 
 #[test]
 fn style_fields_hold_at_their_limits_and_are_refused_past_them() {
-    // Changed when unused fields began to be dropped before the checks: `fontSize` only counts
-    // on a text, so it is tried on one.
+    // Unused fields are dropped before the checks and `fontSize` only counts on a text, so it is
+    // tried on one.
     let element_for = |key: &str, value: Value| {
         let mut e = with(key, value);
         if key == "fontSize" {
@@ -274,7 +273,7 @@ fn patterned_fills_are_bounded_across_the_scene() {
     let why = errors(&scene(vec![filled("a", 1e6, "dots", 0.001)]));
     assert!(why.contains("fillStyle"), "{why}");
     // Each shape alone is fine; together they are over the limit.
-    // Changed with the measure: the limit counts hatch lines, not area. One 1000 x 1000 shape at
+    // The limit counts hatch lines, not area. One 1000 x 1000 shape at
     // 0.5 draws (1000 + 1000) / 2 = 1000 lines, so 500 of them reach the limit.
     let unit = (1000.0 + 1000.0) / (4.0 * 0.5);
     let count = (MAX_FILL_LINES / unit) as usize;

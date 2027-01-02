@@ -141,7 +141,7 @@ fn a_new_database_has_no_challenges_until_they_are_chosen() {
 #[test]
 fn adding_examples_is_safe_to_repeat_and_changes_nothing_else() {
     let mut db = Db::in_memory().unwrap();
-    // A database from before challenges: it has content, so it was never seeded again.
+    // A library with content and no challenges: it is not empty, so it is not seeded.
     import(
         &mut db,
         "app",

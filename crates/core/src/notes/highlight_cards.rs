@@ -436,7 +436,7 @@ impl Db {
     /// Every highlight of the notes of a topic (or of all topics), with its text, note, status and
     /// card, in note order and then reading order: those that carry nothing are listed too, with
     /// an empty note and status. Only the notes whose text holds `==` are read, one page at a time:
-    /// at most `limit` highlights (500 at most), and `next` says where the following page starts.
+    /// at most `limit` highlights ([`MAX_WORDS_PER_PAGE`] at most), and `next` says where the following page starts.
     /// A highlight whose id the text repeats is listed with no id, note or status: which one the
     /// kept data belongs to is unclear. A note kept for an id that is no longer in the text is
     /// not listed.

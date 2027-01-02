@@ -1,7 +1,8 @@
-//! Video notes: a note that also keeps a YouTube video id, its title and a transcript. The video
-//! belongs to the person's own copy, like a highlight note: it lives in its own table, creates no
-//! revision, is not part of the content hash, is never exported or imported, and never reaches the
-//! MCP server or search. Deleting the item deletes it, and `undo_batch` keeps a note that has one.
+//! Transcripts of the videos in notes: for each YouTube video of a note, its id, title and
+//! transcript. They belong to the person's own copy, like a highlight note: they live in their own
+//! table, create no revision, are not part of the content hash, are never exported or imported, and
+//! never reach the MCP server or search. Deleting the item deletes them, and `undo_batch` keeps a
+//! note that has one.
 //!
 //! The transcript is plain text only. Its lines are stored as a JSON list of `{t, text}`, where `t`
 //! is the start in seconds or `null` for a line with no time, so a line whose text begins like a
@@ -42,7 +43,7 @@ pub struct Line {
     pub text: String,
 }
 
-/// What a video note keeps, as the interface reads it.
+/// What is kept for one video of a note, as the interface reads it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VideoNote {
     pub video_id: String,
@@ -374,9 +375,9 @@ fn clean_title(title: &str) -> Result<String> {
 }
 
 impl Db {
-    /// The video of a note, or `None` when it has none (an item that is not a note never has one). A row of a
-    /// database that was not made by this program (a bad id, source or language, or a transcript
-    /// that is too heavy) is refused, so it never reaches the interface.
+    /// What is kept for one video of a note, or `None` when nothing is (an item that is not a note
+    /// has nothing kept). A row of a database that was not made by this program (a bad id, source or
+    /// language, or a transcript that is too heavy) is refused, so it never reaches the interface.
     pub fn video_of(&self, item_id: i64, video_id: &str) -> Result<Option<VideoNote>> {
         crate::trash::refuse_trashed(&self.conn, item_id)?;
         // Sizes first, in bytes, before any value is read: a profile file made elsewhere may hold a huge title,
@@ -433,7 +434,7 @@ impl Db {
         }))
     }
 
-    /// Stores the video of a note, replacing the one it had. All or nothing, in one write
+    /// Stores one video of a note, replacing what was kept for that video. All or nothing, in one write
     /// transaction: the item must be a note, the id, language and source must be valid, and the
     /// title and lines must pass the checks above.
     pub fn set_video(&mut self, item_id: i64, input: &VideoInput) -> Result<()> {

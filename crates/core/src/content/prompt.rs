@@ -1,8 +1,8 @@
 //! The instructions an AI agent follows to write content for the import format.
 //!
 //! The text lives in `prompts/`: one fragment per item type and a shared part,
-//! put together here for the category the user wants. The scope `All` gives the
-//! same text the app always showed (a test compares it with a copy).
+//! put together here for the category the user wants. A test compares the text of
+//! the scope `All` with `tests/golden/agent-all.txt`.
 //!
 //! The user can also name a language, a topic, a quantity and a difficulty. They
 //! are added as a short `Task for this reply:` block after the fragments. Free
