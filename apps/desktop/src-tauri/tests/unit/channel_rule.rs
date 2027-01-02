@@ -100,8 +100,8 @@ fn channel_rule_released_needs_optimized_plain_and_the_released_identifier() {
 #[test]
 fn channel_rule_the_configuration_files_keep_the_two_apart() {
     let read = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
-    let base = read(include_str!("../tauri.conf.json"));
-    let overlay = read(include_str!("../tauri.released.conf.json"));
+    let base = read(include_str!("../../tauri.conf.json"));
+    let overlay = read(include_str!("../../tauri.released.conf.json"));
     assert_eq!(overlay["identifier"], RELEASED_IDENTIFIER);
     assert_eq!(overlay["productName"], "Atlas Learn");
     assert_eq!(overlay["mainBinaryName"], "Atlas Learn");

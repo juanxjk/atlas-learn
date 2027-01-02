@@ -276,11 +276,7 @@ describe("backup errors", () => {
       import("../../../crates/archive/src/unpack.rs?raw"),
     ]);
     const written = sources.flatMap((source) =>
-      [
-        ...source.default
-          .split("#[cfg(test)]\nmod")[0]
-          .matchAll(/(?:rejected|Rejected)\(\s*(?:format!\(\s*)?"((?:[^"\\]|\\.)*)"/g),
-      ].map((m) => m[1]),
+      [...source.default.matchAll(/(?:rejected|Rejected)\(\s*(?:format!\(\s*)?"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]),
     );
     expect(written.length).toBeGreaterThanOrEqual(30);
     for (const text of written) {
@@ -296,15 +292,16 @@ describe("backup errors", () => {
 });
 
 // The Rust code a refusal can come from. The MCP server writes its own answers, for an agent.
-const rustFiles = import.meta.glob(
-  ["../../../crates/{core,archive,github}/src/**/*.rs", "../src-tauri/src/**/*.rs", "!**/*_tests.rs"],
-  { query: "?raw", import: "default", eager: true },
-) as Record<string, string>;
+const rustFiles = import.meta.glob(["../../../crates/{core,archive,github}/src/**/*.rs", "../src-tauri/src/**/*.rs"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
 
 /** The texts inside each `Rejected(...)`, `rejected(...)` and `fail("rejected", ...)`, whatever is around them. */
 function refusals(source: string): string[] {
   const found: string[] = [];
-  for (const call of source.split("#[cfg(test)]\nmod")[0].matchAll(/\b(?:[Rr]ejected|fail)\(/g)) {
+  for (const call of source.matchAll(/\b(?:[Rr]ejected|fail)\(/g)) {
     const texts: string[] = [];
     let depth = 1;
     for (const [part, text] of source.slice(call.index + call[0].length).matchAll(/"((?:[^"\\]|\\.)*)"|[()]/gs)) {
