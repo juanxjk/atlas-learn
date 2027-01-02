@@ -53,6 +53,6 @@ This pull request is public release documentation and nothing else: no private o
 1. Merge with a **merge commit**, not squash or rebase.
 2. Tag the merge commit `vX.Y.Z`, signed, and push the tag.
 3. Run the `build` workflow on the tag.
-4. Check every installer from that run with `gh attestation verify` (README, "Download and install").
+4. Check every installer from that run with `gh attestation verify` (the command in `.github/RELEASE_NOTES_TEMPLATE.md`).
 5. Publish the GitHub release for the tag, with those installers, every `SHA256SUMS` file and notes written from `.github/RELEASE_NOTES_TEMPLATE.md`.
 6. For a patch from a `release/*` branch, merge the tag back into `dev`.

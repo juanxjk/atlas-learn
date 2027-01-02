@@ -79,13 +79,7 @@ On macOS and Linux, the line for your file must end in `OK`. If it does not, or 
 This shows that the download is complete and matches the list. It does not prove who made it.
 
 <!-- From 0.1.1, and only if the installers were attested: 0.1.0 has checksums only. -->
-**Check who built it (optional).** With [GitHub CLI](https://cli.github.com) 2.102.0 or newer (older versions have security flaws in this command), signed in to any GitHub account (`gh auth login`), run this on one line, with the name of your file:
-
-```sh
-gh attestation verify <file> --repo juanxjk/atlas-learn --signer-workflow juanxjk/atlas-learn/.github/workflows/build.yml --source-ref refs/tags/vX.Y.Z
-```
-
-It must report that verification succeeded: this project's build workflow made the file from this release. It does not show that the app is free of faults, and your system still warns you.
+**Check who built it (optional):** with [GitHub CLI](https://cli.github.com) 2.102.0 or newer, signed in (`gh auth login`), run `gh attestation verify <file> --repo juanxjk/atlas-learn --signer-workflow juanxjk/atlas-learn/.github/workflows/build.yml --source-ref refs/tags/vX.Y.Z`.
 
 ## Install
 
