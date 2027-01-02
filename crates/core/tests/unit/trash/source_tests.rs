@@ -9,7 +9,7 @@ pub(super) fn sources() -> BTreeMap<String, String> {
             let name = format!("{below}{}", path.file_name().unwrap().to_str().unwrap());
             if path.is_dir() {
                 read(&path, &format!("{name}/"), found);
-            } else {
+            } else if path.extension().is_some_and(|e| e == "rs") {
                 let text = std::fs::read_to_string(&path).unwrap();
                 let code = text.split("#[cfg(test)]").next().unwrap();
                 found.insert(name, code.to_string());

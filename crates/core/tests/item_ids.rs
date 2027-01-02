@@ -80,7 +80,7 @@ fn rust_files(folder: &Path, found: &mut Vec<PathBuf>) {
         let path = entry.unwrap().path();
         if path.is_dir() {
             rust_files(&path, found);
-        } else {
+        } else if path.extension().is_some_and(|e| e == "rs") {
             found.push(path);
         }
     }
