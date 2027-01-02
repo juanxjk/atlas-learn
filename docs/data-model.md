@@ -74,7 +74,7 @@ Deleting an item or a topic moves it to the Trash (`trash.rs`). Nothing is copie
 | `items.trash_id`, `topics.trash_id` | The entry that holds the row; empty when live |
 | `item_ids` (`id` = 1, `last`) | The highest item id ever removed |
 
-- Every read of items and topics goes through the temporary views `live_items` and `live_topics`, made on each connection, so a file cannot define them. A test (`source_tests` in `trash.rs`) fails when a query names `items` or `topics` directly and is not on its list. A write to a trashed item (review, edit, mark, highlight) is refused with the code `in_trash`.
+- Every read of items and topics goes through the temporary views `live_items` and `live_topics`, made on each connection, so a file cannot define them. A test (`crates/core/tests/unit/trash/source_tests.rs`) fails when a query names `items` or `topics` directly and is not on its list. A write to a trashed item (review, edit, mark, highlight) is refused with the code `in_trash`.
 - Indexes on `items(topic_id)`, `items(trash_id)`, `topics(parent_id)`, `review_log(item_id)`, `exam_questions(item_id)` and `exam_topics(topic_id)` keep a large permanent delete short, so it does not hold the write lock for seconds.
 - An entry for a single item that holds more than one (a damaged file) is neither restored nor purged.
 - The unique indexes `items_key` and `topics_sibling` cover live rows only, so a new item or topic can take the key or name of a trashed one, including by import: the import adds, it never touches what is in the Trash.

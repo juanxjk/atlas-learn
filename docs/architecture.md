@@ -34,15 +34,15 @@ The code of a feature has the same name on both sides where it can. Paths are be
 
 | Feature | Interface | Commands | Core |
 | --- | --- | --- | --- |
-| Topic tree | `topics/` | `topics.rs` | `topics.rs` |
-| Items of a topic, cards, questions | `browse/` | `items.rs` | `items.rs` |
+| Topic tree | `topics/` | `topics.rs` | `topics.rs`; read by `study.rs` |
+| Items of a topic, cards, questions | `browse/` | `items.rs` | `items.rs`; listed by `study.rs`, learned marks in `study/learned.rs` |
 | Trash | `browse/` | `trash.rs` | `trash.rs` |
 | Note editor | `notes/` | `items.rs` | `items.rs` |
 | Showing Markdown, where highlights are parsed | `markdown/` | | `notes/highlights.rs` |
 | Highlights, their notes and cards | `highlights/` | `highlights.rs` | `notes/` |
 | Videos in notes | `video/` | `video.rs` | `notes/video_notes.rs`, and the `video` crate |
 | Code items, Scratchpad, running code in notes | `code/` | `code.rs` | `items.rs`, and the `runner` crate |
-| Coding challenges | `challenges/` | `challenges.rs` | `study/challenges.rs`, and the `runner` crate |
+| Coding challenges | `challenges/` | `challenges.rs` | `study/challenges.rs`, the shipped ones in `content/seed.rs`, and the `runner` crate |
 | Drawings | `drawings/` | `drawings.rs` | `content/drawing.rs`, `items.rs` |
 | Drills and exams | `study/` | `study.rs` | `study.rs`, `study/` |
 | Import, and the instructions for agents | `import/` | `import.rs` | `content/`, and `prompts/` |
@@ -50,7 +50,7 @@ The code of a feature has the same name on both sides where it can. Paths are be
 | Backup and restore | `profiles/` | `backup.rs`, beside `main.rs` | `profiles/backup.rs`, `profiles/restore.rs`, and the `archive` crate |
 | Studies on GitHub | `profiles/` | `github.rs` | `content/export.rs`, and the `github` crate |
 | Settings, About, licenses | `settings/` | `app.rs` | |
-| AI agents | `settings/` | `agents.rs` | `agent.rs`, `undo.rs`, and the `mcp` crate |
+| AI agents | `settings/` | `agents.rs` | `agent.rs`, `undo.rs`, the read and write switches in `profiles.rs` and `profiles/app_db.rs`, and the `mcp` crate |
 
 - Interface: `shell/` is the window around the screens (`Workspace.svelte`, the command picker, the close dialog), `help/` and `i18n/` the help articles and the dictionaries, `ui/` the pieces several features use. Files at the root of `lib/` are used everywhere (`api.ts`, `errors.ts`, `theme.ts`). Neither the root nor `ui/` imports from a feature folder, and folders do not import each other in a circle.
 - Tauri app: `main.rs` starts the app and registers the commands. The files beside it do the longer work (`github.rs`, `video.rs`, `backup.rs`, `window_state.rs`).
