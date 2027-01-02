@@ -31,8 +31,8 @@
 
   // A Rumble link to a video's page names an id that is not the player's: Rumble says the player's id when asked, which
   // happens by itself with the preview, or when the person presses the video.
-  // Dailymotion no longer lets a page embed its player without a player of the page's own, so its video is a card that
-  // opens the video in the browser.
+  // Dailymotion does not let a page embed its player without a Player ID of the page's own, so its video is a card
+  // that opens the video in the browser.
   const card_only = $derived(site === "dailymotion");
   let openProblem = $state("");
   async function openIt() {
@@ -54,8 +54,8 @@
   let lines = $state.raw<TranscriptLine[] | null>(null);
   let open = $state(false);
   let busy = $state(false);
-  /** `none`: this video has no transcript to get, so the button stays off. `retry`: it may work later, so it stays on. */
   let preview = $state.raw<VideoPreview | null>(null);
+  /** `none`: this video has no transcript to get, so the button stays off. `retry`: it may work later, so it stays on. */
   let problem = $state.raw<{ kind: "none" | "retry"; text: string } | null>(null);
   const TRANSIENT = new Set(["video_offline", "video_timeout", "video_insecure", "video_busy", "video_rate_limited"]);
   const uid = $props.id();

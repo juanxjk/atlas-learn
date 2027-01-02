@@ -1,8 +1,8 @@
 // The video sites a note can show: YouTube, Vimeo, Dailymotion and Rumble. Everything that differs between them is here:
 // which links are a video (only a whole, exact video link, `https:` only, fixed hosts, no user name or port), the address
 // of the player built from the checked parts, and what is said to the player and believed from it. No script from any of
-// them is loaded: the player's own `postMessage` is spoken by hand, and only where it is known to work. Dailymotion and
-// Rumble have no such messages here, so their players only play: a time written in a note does not move them.
+// them is loaded: the player's own `postMessage` is spoken by hand, and only where it is known to work. Dailymotion has no
+// player here at all, and Rumble's only plays: a time written in a note does not move it.
 import {
   embedSrc as youtubeSrc,
   isReady as youtubeReady,
