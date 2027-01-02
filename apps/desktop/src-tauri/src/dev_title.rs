@@ -1,6 +1,6 @@
 //! Development builds only: the window title says which branch the app was started from and whether
 //! it has changes that are not committed, so several running copies are easy to tell apart. It reads
-//! the repository the app was compiled from with the `git` program, every few seconds, and changes
+//! the checkout the app runs from with the `git` program, every few seconds, and changes
 //! nothing. A release build has none of this.
 
 use std::path::Path;
@@ -51,7 +51,9 @@ fn current(repo: &Path) -> Option<String> {
 
 /// Keeps the main window's title in step with the branch, until the app ends.
 pub fn follow(app: AppHandle) {
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let Some(repo) = atlas_core::location::checkout() else {
+        return;
+    };
     let mut shown = String::new();
     loop {
         if let Some(next) = current(&repo)

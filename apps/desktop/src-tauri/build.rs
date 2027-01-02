@@ -81,7 +81,9 @@ fn identifier() -> String {
 }
 
 fn main() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    // Read at run time: Cargo may reuse this script, compiled, in a checkout at another path.
+    let manifest = std::env::var_os("CARGO_MANIFEST_DIR").expect("set by Cargo");
+    let root = Path::new(&manifest).join("../../..");
     let mut version = build_version(&root);
     let release_profile = std::env::var("PROFILE").as_deref() == Ok("release");
     let released =

@@ -21,6 +21,7 @@ Only one dev server fits: Vite uses port 1420 with `strictPort`, so a second `pn
 - To take test data along to another worktree, point both at one file with `ATLAS_LEARN_DB=<temp dir>/atlas-dev.db`, or copy `.dev-data/` while neither app runs. If a running app already uses `ATLAS_LEARN_DB`, keep it.
 - A checkout from before this layout opens the released app's data without `ATLAS_LEARN_DB`: check that `crates/core/src/location.rs` is there, and set the variable if it is not.
 - A new database is seeded with the example studies on first start.
+- Never share a target directory between checkouts (no `CARGO_TARGET_DIR` pointing at another's `target/`): the build can run the other checkout's code and paths.
 - A database from a newer schema is refused at start (see `change-database-schema`).
 
 ## 3. Start it
